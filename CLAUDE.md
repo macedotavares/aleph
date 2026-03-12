@@ -1,0 +1,130 @@
+# CLAUDE.md — Aleph Development Brief
+
+You are helping build Aleph, a block-based tool for thought and open knowledge network.
+The full product specification is at `docs/spec.md`. Read it when you need
+deeper context on any feature or design decision.
+
+These instructions apply to every session. Follow them without exception.
+
+---
+
+## Repository Structure
+aleph/
+packages/
+desktop/    ← Tauri shell + React frontend (TypeScript)
+api/        ← tRPC backend for published graph (Node.js, TypeScript)
+shared/     ← Shared types, constants, utilities
+docs/
+spec.md     ← Full product specification (read this for context)
+CLAUDE.md     ← This file
+docker-compose.yml
+.env.example
+
+New capabilities are added as new packages. Nothing is bolted onto existing ones.
+
+---
+
+## Two Layers — Keep Them Separate
+
+Aleph has two distinct layers that share a block model but are otherwise independent:
+
+- **Private graph**: local SQLite, no server required, no auth required.
+- **Published graph**: Supabase-backed, tRPC API, requires auth.
+
+The UI never conflates these. Local operations go through the local data service.
+Remote operations go through tRPC. The data service interface abstracts the
+difference — components and hooks never know which layer they're talking to.
+
+---
+
+## Architectural Rules
+
+These are non-negotiable. Never violate them, even for speed or convenience.
+
+### 1. Components never touch data directly
+All local data access goes through the local data service.
+All remote data access goes through tRPC procedures.
+Business logic lives in `packages/desktop/src/services/` or `packages/api/services/`.
+Never put business logic in components, hooks, or routers.
+
+### 2. One responsibility per file
+- tRPC routers → routing only, call service functions
+- `api/services/` → remote business logic only
+- `desktop/src/services/` → local business logic only
+- React components → render UI only, call hooks
+- `desktop/src/hooks/` → data fetching and state, bridge between components and services
+
+### 3. Shared types first
+When implementing any feature touching multiple packages:
+1. Define types in `packages/shared/` first
+2. Implement the service (local or remote)
+3. Implement the hook and component
+Types are the contract. They come before implementation.
+
+### 4. No hardcoded environment values
+Never hardcode URLs, ports, API keys, secrets, or environment-specific strings.
+All such values live in environment variables, imported from a central config module.
+Every new variable must be added to `.env.example` with a description.
+The `.env` file is never committed.
+This applies to the published graph layer only — the local layer has no
+environment-specific configuration by design.
+
+### 5. Multi-tenancy in the published graph
+Every new table in the published graph must include:
+- `workspace_id` (tenant isolation)
+- `created_at`, `updated_at`
+- `author_id` where applicable
+Every new table must have a Supabase RLS policy in the same migration.
+
+### 6. Migrations are forward-only
+Every schema change is a new migration file. Never edit existing migrations.
+Never modify the database directly. If something needs to be undone, write a
+new migration.
+
+### 7. Rendering decoupled from querying
+Search node results are fetched by a query layer independent of how they are
+displayed. New view types are new renderers, not changes to the query system.
+
+### 8. AI provider abstraction
+No component or service calls Anthropic or OpenAI APIs directly.
+All AI calls go through a provider-agnostic interface.
+
+### 9. No server-side in-memory shared state
+Avoid anything that breaks under horizontal scaling.
+Background jobs must be queueable and retriable.
+
+---
+
+## Before Writing Any Code
+
+1. Read the relevant section of `docs/spec.md` for the feature you are building.
+2. Determine whether this is a local (private graph) or remote (published graph) operation.
+3. Check that your approach conforms to all architectural rules above.
+4. Define shared types in `packages/shared/` before writing any implementation.
+5. If the task is ambiguous or has architectural implications, stop and ask.
+
+---
+
+## Critical Paths That Must Have Tests
+
+- Block promotion and demotion logic
+- Version creation and pruning
+- Orphan detachment on trash
+- Embed edit propagation
+- Publishing and unpublishing a block
+- All tRPC procedures that write to the database
+
+---
+
+## No Orphaned Code
+
+When removing or refactoring a feature, remove all associated code:
+types, routes, services, hooks, components, and migration references.
+Do not leave dead code in the codebase.
+
+---
+
+## When in Doubt
+
+If a task could be implemented in multiple ways with different architectural
+implications, stop and ask rather than picking arbitrarily.

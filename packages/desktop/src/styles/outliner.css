@@ -1,0 +1,21 @@
+/* Reset paragraph margin inside outlineItems */
+.ProseMirror .outline-content > p {
+  margin: 0;
+  line-height: 1.5;
+  padding: 2px 0;
+}
+
+/* Collapse: hide outlineItem children (everything after the first <p>) */
+[data-collapsed="true"] .outline-content > *:not(:first-child) {
+  display: none;
+}
+
+/* Remove default focus outline */
+.ProseMirror:focus {
+  outline: none;
+}
+
+/* Ensure the editor fills its container */
+.ProseMirror {
+  cursor: text;
+}

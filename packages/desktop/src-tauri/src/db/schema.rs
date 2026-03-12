@@ -1,0 +1,53 @@
+pub const SCHEMA_VERSION: i32 = 1;
+
+pub const CREATE_SCHEMA_VERSION: &str = "
+CREATE TABLE IF NOT EXISTS schema_version (
+    version INTEGER NOT NULL
+);
+";
+
+pub const V1_MIGRATION: &str = "
+CREATE TABLE IF NOT EXISTS blocks (
+    id          TEXT PRIMARY KEY,
+    content     TEXT NOT NULL DEFAULT '',
+    type        TEXT,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS placements (
+    id          TEXT PRIMARY KEY,
+    block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+    parent_id   TEXT REFERENCES blocks(id) ON DELETE CASCADE,
+    position    REAL NOT NULL,
+    created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS block_tags (
+    block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+    tag         TEXT NOT NULL,
+    created_at  INTEGER NOT NULL,
+    PRIMARY KEY (block_id, tag)
+);
+
+CREATE TABLE IF NOT EXISTS block_properties (
+    id          TEXT PRIMARY KEY,
+    block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+    key         TEXT NOT NULL,
+    value       TEXT NOT NULL DEFAULT '',
+    source      TEXT NOT NULL CHECK(source IN ('tag', 'adhoc')),
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS trash (
+    block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
+    trashed_at  INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_placements_block_id ON placements(block_id);
+CREATE INDEX IF NOT EXISTS idx_placements_parent_id ON placements(parent_id);
+CREATE INDEX IF NOT EXISTS idx_block_tags_block_id ON block_tags(block_id);
+CREATE INDEX IF NOT EXISTS idx_block_properties_block_id ON block_properties(block_id);
+CREATE INDEX IF NOT EXISTS idx_trash_trashed_at ON trash(trashed_at);
+";

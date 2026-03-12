@@ -1,0 +1,139 @@
+use crate::db::DbState;
+use crate::error::AppError;
+use serde::{Deserialize, Serialize};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::State;
+use uuid::Uuid;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Block {
+    pub id: String,
+    pub content: String,
+    #[serde(rename = "type")]
+    pub block_type: Option<String>,
+    #[serde(rename = "createdAt")]
+    pub created_at: i64,
+    #[serde(rename = "updatedAt")]
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Placement {
+    pub id: String,
+    #[serde(rename = "blockId")]
+    pub block_id: String,
+    #[serde(rename = "parentId")]
+    pub parent_id: Option<String>,
+    pub position: f64,
+    #[serde(rename = "createdAt")]
+    pub created_at: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct BlockWithPlacement {
+    pub block: Block,
+    pub placement: Placement,
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64
+}
+
+#[tauri::command]
+pub fn get_block(id: String, state: State<DbState>) -> Result<Block, AppError> {
+    let conn = state.0.lock().unwrap();
+    let block = conn.query_row(
+        "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+        [&id],
+        |row| {
+            Ok(Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            })
+        },
+    ).map_err(|_| AppError::NotFound(id))?;
+    Ok(block)
+}
+
+#[tauri::command]
+pub fn create_block(
+    content: String,
+    block_type: Option<String>,
+    parent_id: Option<String>,
+    position: f64,
+    state: State<DbState>,
+) -> Result<BlockWithPlacement, AppError> {
+    let conn = state.0.lock().unwrap();
+    let now = now_ms();
+    let block_id = Uuid::new_v4().to_string();
+    let placement_id = Uuid::new_v4().to_string();
+
+    conn.execute(
+        "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+        rusqlite::params![block_id, content, block_type, now],
+    )?;
+
+    conn.execute(
+        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![placement_id, block_id, parent_id, position, now],
+    )?;
+
+    Ok(BlockWithPlacement {
+        block: Block {
+            id: block_id.clone(),
+            content,
+            block_type,
+            created_at: now,
+            updated_at: now,
+        },
+        placement: Placement {
+            id: placement_id,
+            block_id,
+            parent_id,
+            position,
+            created_at: now,
+        },
+    })
+}
+
+#[tauri::command]
+pub fn update_block(
+    id: String,
+    content: String,
+    block_type: Option<String>,
+    state: State<DbState>,
+) -> Result<Block, AppError> {
+    let conn = state.0.lock().unwrap();
+    let now = now_ms();
+
+    let rows = conn.execute(
+        "UPDATE blocks SET content = ?1, type = ?2, updated_at = ?3 WHERE id = ?4",
+        rusqlite::params![content, block_type, now, id],
+    )?;
+
+    if rows == 0 {
+        return Err(AppError::NotFound(id));
+    }
+
+    let block = conn.query_row(
+        "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+        [&id],
+        |row| {
+            Ok(Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            })
+        },
+    )?;
+
+    Ok(block)
+}
