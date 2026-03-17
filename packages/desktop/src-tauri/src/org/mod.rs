@@ -7,22 +7,32 @@
 ///   :PROPERTIES:
 ///   :ID: 00000000-0000-0000-0000-000000000001
 ///   :END:
-///   ** A tagged block   :mytag:anothertag:
+///   ** A plain block (no ID — gets a fresh UUID on each load)
+///   ** A linked block   :mytag:
 ///   :PROPERTIES:
 ///   :ID: <uuid>
 ///   :END:
 ///
 /// Rules:
 ///   - Heading nesting encodes parent/child; document order encodes siblings.
-///   - ALL blocks have an :ID: drawer (stable across restarts).
+///   - :ID: is written ONLY for the three anchor blocks (Root, Library, Days)
+///     and for blocks that are referenced by at least one [[id:uuid][label]]
+///     link in any block's content. All other blocks receive a fresh UUID on
+///     each load. IDs are assigned lazily — only when a block is first linked.
 ///   - Supertags are written as org heading tags: `  :tag1:tag2:` at line end.
 ///   - Trashed blocks are not serialized.
 
 use rusqlite::Connection;
+use std::collections::HashSet;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const ROOT_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000001";
+const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
+const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
+
+/// Block IDs that always get an :ID: drawer regardless of link status.
+const ANCHOR_IDS: &[&str] = &[ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID];
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -116,9 +126,39 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
 // ---------------------------------------------------------------------------
 
 fn serialize(conn: &Connection) -> Result<String, rusqlite::Error> {
+    // Collect IDs of blocks referenced by [[id:uuid][label]] links so they
+    // get a stable :ID: drawer. All other non-anchor blocks are written
+    // without an ID and receive a fresh UUID on the next load.
+    let linked_ids = collect_linked_ids(conn)?;
     let mut out = String::new();
-    write_block(conn, ROOT_BLOCK_ID, 1, &mut out)?;
+    write_block(conn, ROOT_BLOCK_ID, 1, &mut out, &linked_ids)?;
     Ok(out)
+}
+
+/// Scan every block's content for [[id:uuid][label]] patterns and return the
+/// set of referenced UUIDs. These blocks need stable IDs in the org file.
+fn collect_linked_ids(conn: &Connection) -> Result<HashSet<String>, rusqlite::Error> {
+    let mut ids = HashSet::new();
+    let mut stmt = conn.prepare("SELECT content FROM blocks")?;
+    let contents: Vec<String> = stmt
+        .query_map([], |r| r.get(0))?
+        .filter_map(|r| r.ok())
+        .collect();
+    for content in &contents {
+        let mut s = content.as_str();
+        while let Some(start) = s.find("[[id:") {
+            let after = &s[start + 5..];
+            if let Some(end) = after.find(']') {
+                let id = &after[..end];
+                // UUIDs are 36 chars: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+                if id.len() == 36 {
+                    ids.insert(id.to_string());
+                }
+            }
+            s = &s[start + 1..];
+        }
+    }
+    Ok(ids)
 }
 
 fn write_block(
@@ -126,6 +166,7 @@ fn write_block(
     block_id: &str,
     level: usize,
     out: &mut String,
+    linked_ids: &HashSet<String>,
 ) -> Result<(), rusqlite::Error> {
     let content: String = conn
         .query_row(
@@ -153,10 +194,13 @@ fn write_block(
     let stars = "*".repeat(level);
     out.push_str(&format!("{} {}{}\n", stars, content, tag_suffix));
 
-    // Every block gets an :ID: drawer — stable addresses are required for linking.
-    out.push_str(":PROPERTIES:\n");
-    out.push_str(&format!(":ID: {}\n", block_id));
-    out.push_str(":END:\n");
+    // Write :ID: only for anchor blocks and blocks that have been linked to.
+    // Plain unlinked blocks get a fresh UUID on each load — no drawer needed.
+    if ANCHOR_IDS.contains(&block_id) || linked_ids.contains(block_id) {
+        out.push_str(":PROPERTIES:\n");
+        out.push_str(&format!(":ID: {}\n", block_id));
+        out.push_str(":END:\n");
+    }
 
     let mut stmt = conn.prepare(
         "SELECT b.id \
@@ -172,7 +216,7 @@ fn write_block(
         .collect();
 
     for child_id in children {
-        write_block(conn, &child_id, level + 1, out)?;
+        write_block(conn, &child_id, level + 1, out, linked_ids)?;
     }
 
     Ok(())
