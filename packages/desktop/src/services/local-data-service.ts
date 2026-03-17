@@ -8,19 +8,19 @@ export interface LocalDataService {
     content: string,
     blockType: string | null,
     parentId: string | null,
-    position: number,
+    position: string,
   ): Promise<BlockWithPlacement>
   updateBlock(id: string, content: string, blockType: string | null): Promise<Block>
   getChildren(parentId: string | null): Promise<BlockWithPlacement[]>
   createPlacement(
     blockId: string,
     parentId: string | null,
-    position: number,
+    position: string,
   ): Promise<Placement>
   movePlacement(
     placementId: string,
     newParentId: string | null,
-    newPosition: number,
+    newPosition: string,
   ): Promise<Placement>
   getBacklinks(blockId: string): Promise<BlockWithPlacement[]>
   trashBlock(blockId: string): Promise<void>
@@ -36,7 +36,7 @@ class TauriLocalDataService implements LocalDataService {
     content: string,
     blockType: string | null,
     parentId: string | null,
-    position: number,
+    position: string,
   ) {
     return tauri.createBlock(content, blockType, parentId, position)
   }
@@ -46,10 +46,10 @@ class TauriLocalDataService implements LocalDataService {
   getChildren(parentId: string | null) {
     return tauri.getChildren(parentId)
   }
-  createPlacement(blockId: string, parentId: string | null, position: number) {
+  createPlacement(blockId: string, parentId: string | null, position: string) {
     return tauri.createPlacement(blockId, parentId, position)
   }
-  movePlacement(placementId: string, newParentId: string | null, newPosition: number) {
+  movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
     return tauri.movePlacement(placementId, newParentId, newPosition)
   }
   getBacklinks(blockId: string) {

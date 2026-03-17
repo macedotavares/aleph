@@ -1,4 +1,4 @@
-import { OutlinerV2 } from './components/OutlinerV2.js'
+import { Outliner } from './components/Outliner.js'
 import { ROOT_BLOCK_ID } from '@aleph/shared'
 
 export default function App() {
@@ -11,7 +11,7 @@ export default function App() {
         padding: '48px 24px',
       }}
     >
-      <OutlinerV2 rootId={ROOT_BLOCK_ID} />
+      <Outliner rootId={ROOT_BLOCK_ID} />
     </div>
   )
 }

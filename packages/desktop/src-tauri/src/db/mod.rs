@@ -26,8 +26,17 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         )
         .unwrap_or(0);
 
-    if version < schema::SCHEMA_VERSION {
+    // Run migrations incrementally — each migration only runs if the DB is
+    // behind that version. Fresh installs (version=0) run all migrations in
+    // sequence; existing installs run only the ones they're missing.
+    if version < 1 {
         conn.execute_batch(schema::V1_MIGRATION)?;
+    }
+    if version < 2 {
+        conn.execute_batch(schema::V2_MIGRATION)?;
+    }
+
+    if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(
             "INSERT INTO schema_version (version) VALUES (?1)",

@@ -1,5 +1,6 @@
 use crate::db::DbState;
 use crate::error::AppError;
+use crate::OrgState;
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
@@ -24,7 +25,7 @@ pub struct Placement {
     pub block_id: String,
     #[serde(rename = "parentId")]
     pub parent_id: Option<String>,
-    pub position: f64,
+    pub position: String,
     #[serde(rename = "createdAt")]
     pub created_at: i64,
 }
@@ -66,8 +67,9 @@ pub fn create_block(
     content: String,
     block_type: Option<String>,
     parent_id: Option<String>,
-    position: f64,
+    position: String,
     state: State<DbState>,
+    org_state: State<OrgState>,
 ) -> Result<BlockWithPlacement, AppError> {
     let conn = state.0.lock().unwrap();
     let now = now_ms();
@@ -84,7 +86,7 @@ pub fn create_block(
         rusqlite::params![placement_id, block_id, parent_id, position, now],
     )?;
 
-    Ok(BlockWithPlacement {
+    let result = BlockWithPlacement {
         block: Block {
             id: block_id.clone(),
             content,
@@ -99,7 +101,13 @@ pub fn create_block(
             position,
             created_at: now,
         },
-    })
+    };
+
+    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
+        eprintln!("[org] sync failed after create_block: {e}");
+    }
+
+    Ok(result)
 }
 
 #[tauri::command]
@@ -108,6 +116,7 @@ pub fn update_block(
     content: String,
     block_type: Option<String>,
     state: State<DbState>,
+    org_state: State<OrgState>,
 ) -> Result<Block, AppError> {
     let conn = state.0.lock().unwrap();
     let now = now_ms();
@@ -134,6 +143,10 @@ pub fn update_block(
             })
         },
     )?;
+
+    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
+        eprintln!("[org] sync failed after update_block: {e}");
+    }
 
     Ok(block)
 }

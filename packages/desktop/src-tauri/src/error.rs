@@ -10,6 +10,8 @@ pub enum AppError {
     InvalidInput(String),
     #[error("UUID error: {0}")]
     Uuid(#[from] uuid::Error),
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 impl Serialize for AppError {

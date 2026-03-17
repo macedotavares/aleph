@@ -11,6 +11,9 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "fractional-indexing": "^3.2.0"
+  },
   "devDependencies": {
     "typescript": "^5.4.0"
   }

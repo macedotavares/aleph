@@ -1,6 +1,14 @@
-# Aleph — Product Specification (Draft 12)
+# Aleph — Product Specification (Draft 16)
 
 > A tool for thought. Everything is a block. Every block is addressable. The network is open.
+
+---
+
+## Changelog (Draft 16)
+
+- **TipTap removed.** Plain `contenteditable` div per block replaces TipTap as the editor primitive. See sections 10, 11. TipTap and Lexical both produced intractable regressions: DB sync timing overwrote in-progress edits, cursor position was inconsistent on block navigation, node merge and split on Backspace/Enter failed or corrupted state. The root cause was a fundamental conflict between the editor framework owning its internal state and the data layer also trying to own it. A plain contenteditable per block eliminates the framework, puts all tree operations under direct control, and keeps the editor surface appropriately thin for MVP (plain text).
+- **Full outliner interaction model specified.** Section 11 now covers the complete keyboard model, cursor and selection behaviour, split/merge semantics, multi-block selection, paste handling, undo/redo, and edge cases. These were underspecified in previous drafts and were a primary source of implementation ambiguity.
+- **Draft 15 changes carried forward:** Org file as canonical local store; SQLite as derived index; org syntax throughout; uniorg as JS org parser candidate; aleph-mode as post-MVP community target.
 
 ---
 
@@ -38,7 +46,6 @@ These instructions apply to every session. Follow them without exception.
 
 ## Repository Structure
 
-```
 aleph/
   packages/
     desktop/    ← Tauri shell + React frontend (TypeScript)
@@ -49,9 +56,27 @@ aleph/
   CLAUDE.md     ← This file
   docker-compose.yml
   .env.example
-```
 
 New capabilities are added as new packages. Nothing is bolted onto existing ones.
+
+---
+
+## The Org File Is the Source of Truth
+
+The workspace is a single `.org` file. This is the canonical store for the private graph.
+SQLite is a derived index — it is populated by parsing the org file and is always rebuildable
+from it. Never treat SQLite as the primary write target for local data.
+
+The write path is:
+  User edits in the UI → Aleph writes to the org file → org file is parsed → SQLite index updated
+
+The org file structure encodes the block hierarchy:
+  - Org heading nesting = parent/child relationships
+  - Org heading sequence = sibling order
+  - Org IDs (`:PROPERTIES: :ID: uuid :END:`) = stable block addresses
+
+The SQLite index exists for fast querying only. If it is deleted or corrupt, it is rebuilt
+from the org file. It is never the source of truth.
 
 ---
 
@@ -59,7 +84,7 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 
 Aleph has two distinct layers that share a block model but are otherwise independent:
 
-- **Private graph**: local SQLite, no server required, no auth required.
+- **Private graph**: org file on disk + SQLite index. No server required, no auth required.
 - **Published graph**: Supabase-backed, tRPC API, requires auth.
 
 The UI never conflates these. Local operations go through the local data service.
@@ -143,6 +168,7 @@ Background jobs must be queueable and retriable.
 - Orphan detachment on trash
 - Embed edit propagation
 - Publishing and unpublishing a block
+- Org file → SQLite index sync
 - All tRPC procedures that write to the database
 
 ---
@@ -179,7 +205,7 @@ Aleph addresses this directly: closed/proprietary data format, no offline suppor
 
 ### 1.3 The Larger Ambition
 
-Aleph is not just a personal tool. Every user's workspace is a node in a larger graph of publicly addressable knowledge. A block in Aleph has a real address — `@handle/block-identifier` — that resolves across the network. Public blocks are embeddable by anyone. The data format is open and Obsidian-compatible. Self-hosting is a first-class deployment model, not an afterthought.
+Aleph is not just a personal tool. Every user's workspace is a node in a larger graph of publicly addressable knowledge. A block in Aleph has a real address — `@handle/block-identifier` — that resolves across the network. Public blocks are embeddable by anyone. The data format is open org syntax. Self-hosting is a first-class deployment model, not an afterthought.
 
 The goal is to be the best personal knowledge tool someone has ever used — and to make every architectural decision as if that tool might one day become infrastructure for a more open, networked, democratic web of thought.
 
@@ -189,9 +215,10 @@ Aleph is a solo passion project built with AI assistance. It will not ship the f
 
 ### 1.5 MVP Scope
 
-The MVP is a local-first desktop app built with Tauri. No server, no account, and no internet connection are required to use it. The private graph lives in a local SQLite database.
+The MVP is a local-first desktop app built with Tauri. No server, no account, and no internet connection are required to use it. The private graph is stored in a single `.org` file. SQLite is a derived index built from that file.
 
 **What's in the MVP:**
+
 - The outliner with keyboard navigation and drag-and-drop
 - The block model: tagging, the Library, primitive type detection
 - Day nodes as the default home
@@ -200,6 +227,7 @@ The MVP is a local-first desktop app built with Tauri. No server, no account, an
 - Thin publishing: publish a block to a public URL (`aleph.so/@handle/block-title`), embeddable by other Aleph users via @mention
 
 **What's explicitly out of the MVP:**
+
 - Versioning history and the orphan/detachment flow — ship simple deletion first
 - Visual graph
 - Rich text formatting
@@ -218,24 +246,28 @@ Publishing is not optional for the vision. Without it, Aleph is a local PKM clon
 ## 2. Core Principles
 
 **On knowledge:**
+
 - Everything is a block. The block is the atom of thought.
 - Every block has a unique, stable, globally addressable identity.
 - No distinction between "original" and "reference" — embeds are true clones.
 - Knowledge is relational. Backlinks are first-class citizens.
 
 **On openness:**
-- Your data is always yours — portable, exportable, Obsidian-compatible.
+
+- Your data is always yours — the workspace is a plain `.org` file, readable by any text editor or Emacs without Aleph installed.
 - The block format is open and documented. Anyone could implement it.
 - Self-hosting is a first-class deployment model.
 - Every architectural decision should keep the door open to federation.
 
 **On people:**
+
 - Discussion happens in the graph, not outside it — no meta-blocks, no comment threads.
 - No social gimmicks — relationships between users are expressed through regular blocks.
 - Author identity can be erased; content that others have built on cannot be unilaterally destroyed.
 - From the outside world's perspective, a block is either alive or orphaned — the trash is invisible to everyone but the author.
 
 **On AI:**
+
 - AI writes to a sandbox first — users always approve before changes commit to the graph.
 - AI is a collaborator, not an author. The graph belongs to its human builders.
 
@@ -262,35 +294,49 @@ aleph/
 
 The desktop package contains both the Tauri shell and the React frontend. The api package is only needed for the published graph. New capabilities are added as new packages.
 
-### 3.2 Two Layers, Clean Interface
+### 3.2 The Org File Is the Source of Truth
 
-The private graph and the published graph are separate systems that share a block model. The frontend never conflates them. Operations on private blocks go through the local SQLite layer. Operations on published blocks go through tRPC to Supabase. The data service interface abstracts this so the UI layer never needs to know which layer it is talking to.
+The workspace is a single `.org` file. This is the canonical store for the private graph. SQLite is a structured index derived from the file — it exists for fast querying and is always rebuildable from the org file. It is never the write target for local data.
 
-### 3.3 Frontend Never Touches the Database Directly
+The write path: user edits in the UI → Aleph writes to the org file → file is parsed → SQLite index updated.
 
-All local data access goes through a local data service. All remote data access goes through tRPC. Business logic lives in services, not in components or routers. React components render UI and call hooks. Hooks call services. Services talk to SQLite or tRPC.
+The org file structure directly encodes the block hierarchy:
+- Org heading nesting encodes parent/child relationships
+- Org heading sequence encodes sibling order
+- Org IDs (`:PROPERTIES: :ID: <uuid> :END:`) are the stable block addresses
+- Library blocks live under the `* Library` heading; their presence elsewhere is a link/transclusion
 
-### 3.4 Shared Types First
+This means the org file is independently meaningful. A user can open it in Emacs, read it, edit it, sync it with Dropbox or git, and it remains a valid workspace file. Aleph never holds the user's knowledge hostage.
+
+### 3.3 Two Layers, Clean Interface
+
+The private graph and the published graph are separate systems that share a block model. The frontend never conflates them. Operations on private blocks go through the local data service (org file + SQLite index). Operations on published blocks go through tRPC to Supabase. The data service interface abstracts this so the UI layer never needs to know which layer it is talking to.
+
+### 3.4 Frontend Never Touches the Database Directly
+
+All local data access goes through a local data service. All remote data access goes through tRPC. Business logic lives in services, not in components or routers. React components render UI and call hooks. Hooks call services. Services talk to the org file (via Tauri IPC → Rust) or to SQLite (via Tauri IPC → Rust) or to tRPC.
+
+### 3.5 Shared Types First
 
 When implementing any feature touching multiple packages, define shared TypeScript types in `packages/shared/` first. Types are the contract between layers — they come before implementation.
 
-### 3.5 Environment Variables — No Hardcoding
+### 3.6 Environment Variables — No Hardcoding
 
 All environment-specific values live in environment variables, validated at startup. An `.env.example` documents every required variable. This applies to the published graph layer — the local layer has no environment-specific configuration by design.
 
-### 3.6 Rendering Decoupled from Querying
+### 3.7 Rendering Decoupled from Querying
 
 Search node results are fetched by a query layer independent of how they are displayed. New view types are new renderers, not changes to the query system.
 
-### 3.7 AI Provider Abstraction
+### 3.8 AI Provider Abstraction
 
 All AI calls go through a provider-agnostic interface. Swapping providers is a configuration change, not a code change.
 
-### 3.8 Multi-Tenancy in the Published Graph
+### 3.9 Multi-Tenancy in the Published Graph
 
 Every table in the published graph includes `workspace_id` and Supabase RLS policies enforce isolation. This supports future multi-user hosting and optional cloud sync as a paid service.
 
-### 3.9 Scalability
+### 3.10 Scalability
 
 Avoid server-side in-memory shared state. Background jobs must be queueable and retriable.
 
@@ -304,32 +350,45 @@ Aleph has two distinct layers with different infrastructure needs:
 
 **Published graph (network)** — the subset of blocks the user has chosen to publish. Requires a server. Runs on Supabase. Users who never publish never need this layer.
 
-| Layer | Technology | Required for |
-|---|---|---|
-| Desktop shell | Tauri | Both |
-| Frontend | React (TypeScript) | Both |
-| Editor framework | TipTap | Both |
-| Local DB | SQLite (via Tauri/rusqlite) | Private graph |
-| Backend | Node.js (TypeScript) | Published graph |
-| API | tRPC | Published graph |
-| Remote DB | PostgreSQL via Supabase | Published graph |
-| Auth | Supabase Auth | Published graph |
-| File Storage | Supabase Storage (S3-backed) | Published graph |
-| Containerization | Docker Compose | Published graph (self-hosted) |
+| Layer            | Technology                        | Required for                  |
+|------------------|-----------------------------------|-------------------------------|
+| Desktop shell    | Tauri                             | Both                          |
+| Frontend         | React (TypeScript)                | Both                          |
+| Block editor     | Plain `contenteditable` per block | Both                          |
+| Canonical store  | Single `.org` file (on disk)      | Private graph                 |
+| Local index      | SQLite (via Tauri/rusqlite)       | Private graph (derived)       |
+| Org parser       | uniorg (JS/TS)                    | Private graph                 |
+| Backend          | Node.js (TypeScript)              | Published graph               |
+| API              | tRPC                              | Published graph               |
+| Remote DB        | PostgreSQL via Supabase           | Published graph               |
+| Auth             | Supabase Auth                     | Published graph               |
+| File Storage     | Supabase Storage (S3-backed)      | Published graph               |
+| Containerization | Docker Compose                    | Published graph (self-hosted) |
 
 ### 4.1 Why Tauri
-Tauri uses the system's native WebView and a Rust backend, making it significantly lighter and faster than Electron. The frontend remains React — nothing changes in the UI layer. The Rust required for Aleph is minimal: SQLite access via rusqlite, file system operations, and IPC commands between the frontend and backend. These patterns are well-documented and within the range of what Claude Code can handle reliably. For a tool where feel and performance are part of the product, Tauri is the right choice.
 
-### 4.2 Local Database
-The private graph is stored in SQLite via rusqlite, accessed from Tauri's Rust backend. SQLite is the right choice for a local-first desktop app: fast, zero-config, single-file, and trivially portable. The database file lives in the user's app data directory and can be backed up, synced, or moved by the user freely.
+Tauri uses the system's native WebView and a Rust backend, making it significantly lighter and faster than Electron. The frontend remains React — nothing changes in the UI layer. The Rust required for Aleph is minimal: file system operations (reading and writing the org file), SQLite access via rusqlite, and IPC commands between the frontend and backend. These patterns are well-documented and within the range of what Claude Code can handle reliably. For a tool where feel and performance are part of the product, Tauri is the right choice.
+
+### 4.2 Local Storage: Org File + SQLite Index
+
+The private graph is stored in a single `.org` file. This is the canonical, human-readable source of truth. The file lives wherever the user puts it — the default is the user's documents directory, but it can be placed anywhere, including a folder synced by iCloud, Dropbox, or Syncthing.
+
+SQLite (via rusqlite, accessed from Tauri's Rust backend) is maintained as a structured index derived from the org file. It is used for fast querying — searching blocks, resolving backlinks, powering Search nodes — but it is never written to independently of the org file. If the SQLite index is deleted or becomes inconsistent, it is rebuilt by re-parsing the org file.
+
+The org file structure is the block hierarchy. Heading nesting is parent/child. Heading sequence is sibling order. Every block has an org ID property (`:ID:`) that is its stable UUID address. The three special blocks (Root, Library, Days) are top-level headings with hardcoded IDs, seeded on first run.
+
+**Org parser:** uniorg is the JS/TS org parser used in the frontend for rendering and editing. Rust-side parsing (for index maintenance) uses a Rust org parser; the specific library is TBD but org-rs is the leading candidate.
 
 ### 4.3 Cross-Device Sync (Private Graph)
-Bring your own sync for the MVP. The SQLite database file can be placed in any folder synced by iCloud, Dropbox, Syncthing, or similar. Aleph does not manage this sync — it just reads and writes to wherever the file lives. Aleph-managed optional cloud sync is a post-MVP consideration and a potential revenue source.
+
+Bring your own sync for the MVP. The org file can be placed in any folder synced by iCloud, Dropbox, Syncthing, or similar. Aleph does not manage this sync — it reads and writes to wherever the file lives. The SQLite index is local to each device and is rebuilt from the file as needed. Aleph-managed optional cloud sync is a post-MVP consideration and a potential revenue source.
 
 ### 4.4 Publishing Flow
-Publishing a block pushes it (and its relevant context) to the Supabase-backed published graph, where it receives a public address (`@handle/block-identifier`) and becomes part of the network. Updates to published blocks are manual — the user explicitly pushes changes when ready. Unpublishing removes the block from the public graph; the local copy is unaffected.
+
+Publishing a block pushes it (and its relevant context) to the Supabase-backed published graph, where it receives a public address (`@handle/block-identifier`) and becomes part of the network. Updates to published blocks are manual — the user explicitly pushes changes when ready. Unpublishing removes the block from the public graph; the local org file is unaffected.
 
 ### 4.5 Multi-Tenancy
+
 Every table in the published graph includes `workspace_id` and Supabase RLS policies enforce tenant isolation. This supports a future where Aleph hosts multiple users on shared infrastructure, or where users pay for managed cloud sync.
 
 ---
@@ -340,15 +399,21 @@ Every table in the published graph includes `workspace_id` and Supabase RLS poli
 
 The entire workspace is a tree (and graph) of blocks. Blocks have:
 
-- A unique, stable ID (their address)
-- A parent, siblings, and optionally children
+- A unique, stable ID (their address) — stored as the org `:ID:` property
+- A parent, siblings, and optionally children — encoded by org heading nesting and sequence
 - A primitive type (optional, auto-detected)
 - Zero or more supertags
-- Zero or more properties (schema-level or ad hoc)
-- Content (plain text for MVP; rich text post-MVP)
+- Zero or more properties (schema-level or ad hoc) — stored in the org `:PROPERTIES:` drawer
+- Content in org syntax (plain text for MVP; rich org markup post-MVP)
 - Author ID and timestamp on every create/edit operation
 
-### 5.2 Primitive Types
+### 5.2 Org Syntax as the Block Format
+
+Block content is stored and rendered as org syntax. For MVP (plain text), this is effectively unformatted text inside a heading. Post-MVP rich text uses org's native inline markup: `*bold*`, `/italic/`, `=code=`, `[[links]]`, and so on.
+
+The org ID system (`org-id`) is used for block addressing. Every block has a `:ID:` property in its drawer. Links between blocks use the `[[id:uuid][label]]` format. This is compatible with the existing Emacs org-id ecosystem — a user's Aleph workspace is navigable in Emacs out of the box.
+
+### 5.3 Primitive Types
 
 Primitive types are assigned automatically based on block content. System-level, cannot be user-defined. The user can override the inferred primitive. Plain text blocks have no primitive type — text is the baseline typeless state.
 
@@ -356,39 +421,47 @@ Primitive types are assigned automatically based on block content. System-level,
 
 Image and File content is stored in Supabase Storage; the block stores a reference URL and metadata.
 
-### 5.3 Supertags
+### 5.4 Supertags
 
 User-defined or system-defined typed schemas applied to blocks. They define schema-level properties. Applying a user supertag promotes the block to Library. System supertags (e.g. `#day`, `#tag`) do not trigger promotion.
 
-### 5.4 Properties
+In the org file, supertags are stored as org tags on the heading: `* Block title   :supertag:`.
+
+### 5.5 Properties
 
 - **Schema-level**: defined on a supertag, inherited by all blocks of that type.
 - **Ad hoc**: assigned freely to any individual block regardless of type.
 
-Both kinds are queryable by Search nodes.
+Both kinds are stored in the block's `:PROPERTIES:` drawer in the org file. Both are queryable by Search nodes via the SQLite index.
 
 ---
 
 ## 6. Special Block Types
 
 ### 6.1 Root
-One per workspace. The single top-level entry point of the workspace hierarchy.
+
+One per workspace. The single top-level entry point of the workspace hierarchy. Represented as the first top-level heading in the org file.
 
 ### 6.2 Library
-The canonical layer of the workspace. Universal registry of all promoted blocks — not a per-type collection. In the Markdown export, represented as an index file with wiki links to every block it contains.
+
+The canonical layer of the workspace. Universal registry of all promoted blocks. In the org file, Library is a top-level heading (`* Library`). Promoted blocks live as subheadings under it. Their presence in other locations in the file is represented as org ID links (`[[id:uuid][label]]`).
 
 ### 6.3 Days
-Built-in daily note nodes. Today's Day node is auto-created on app open; others on demand. Default home on launch (user-configurable post-MVP). Roles: capture/inbox, journal, task list, daily anchor. Tagged with system tag `#day` — not promoted to Library.
+
+Built-in daily note nodes. Today's Day node is auto-created on app open; others on demand. Default home on launch (user-configurable post-MVP). Roles: capture/inbox, journal, task list, daily anchor. Tagged with system tag `#day` — not promoted to Library. In the org file, Days is a top-level heading (`* Days`) with each day as a dated subheading.
 
 ### 6.4 Properties
-Schema-level field definitions. Defined on supertags or assigned ad hoc. Queryable by Search nodes.
+
+Schema-level field definitions. Defined on supertags or assigned ad hoc. Stored in `:PROPERTIES:` drawers. Queryable by Search nodes.
 
 ### 6.5 Search Nodes
+
 Live, reactive filtered views. Query by type, property values, full text, date ranges, relative queries, schema or ad hoc properties. List view only for MVP. Rendering layer decoupled from query layer. Post-MVP: semantic vector matching mode.
 
-**Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own. Factory defaults are the primary discoverability mechanism for the Library.
+**Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own.
 
 ### 6.6 Functions *(post-MVP)*
+
 Read property values as inputs; output results as children. System-protected and user-created variants. Includes agentic functions (schedule/event triggered, sandbox output). Fully deferred.
 
 ---
@@ -396,51 +469,61 @@ Read property values as inputs; output results as children. System-protected and
 ## 7. The Embedding & Promotion Model
 
 ### 7.1 No "Original vs. Reference"
+
 All instances of a block are identical clones. Edits propagate to all instances by default.
 
 ### 7.2 Promotion Triggers
+
 A block is automatically promoted to Library when any of the following occur:
 
-1. **Tagged with a user supertag** — promoted to Library, original location becomes an embed reference.
-2. **Embedded in a second location** — promoted to Library, both locations become embed references.
+1. **Tagged with a user supertag** — promoted to Library, original location becomes an ID link.
+2. **Embedded in a second location** — promoted to Library, both locations become ID links.
 3. **@mention as sole block content** — becomes a live embed of the referenced block, which is promoted to Library.
 
-The Library is the canonical home for any block with identity beyond its immediate context. It provides a stable address for Search node navigation, @mention autocomplete resolution, and Search result linking. When a Search node returns a promoted block, it navigates to its Library entry, with backlinks showing all locations where it appears.
+In the org file, promotion means the block's subtree moves under `* Library` and all previous inline locations become `[[id:uuid][label]]` links.
 
 ### 7.3 Demotion
+
 A block is demoted back to inline when all of the following are true:
 
 - It has no user supertag.
 - It exists in only one location.
 
-Demotion is automatic when conditions no longer apply — e.g. a tag is removed and the block has only one location remaining, or all but one embed is detached.
+Demotion moves the block's subtree back to its single remaining inline location and removes the Library entry.
 
 ### 7.4 Edit Propagation
+
 All edits (content and children) propagate to all instances by default. Post-MVP: contextual per-instance children.
 
 ### 7.5 Backlinks
+
 Every block displays its backlinks as a first-class element of the UI — all blocks that reference or embed it, visible when the block is open or hoisted. Backlinks are not a separate panel or mode; they are always present as part of the block's context.
 
-For clones and promoted blocks in particular, backlinks serve as the primary way to understand where a block is used and navigate between its locations. This complements the Library as a canonical home — the Library tells you what the block is, backlinks tell you where it lives.
+For clones and promoted blocks in particular, backlinks serve as the primary way to understand where a block is used and navigate between its locations.
 
 ---
 
 ## 8. Deletion & Link Integrity
 
 ### 8.1 MVP Deletion Model
-Deletion in the MVP is simple. Deleted blocks go to a trash can and are recoverable. Permanently deleting (emptying trash) removes the block. Embeds of deleted blocks show a tombstone — a visual indicator that the source block no longer exists, with no content preserved. No orphan flow, no version freezing, no author identity stripping. Simple and shippable.
+
+Deletion in the MVP is simple. Deleted blocks go to a trash can and are recoverable. Permanently deleting (emptying trash) removes the block from the org file. Embeds of deleted blocks show a tombstone. No orphan flow, no version freezing, no author identity stripping.
 
 ### 8.2 Emptied Blocks = Deleted Blocks
+
 A block emptied of all content and then blurred is automatically moved to trash. Empty blocks are never persisted as live.
 
 ### 8.3 Deleting a Block With Multiple Locations
+
 Deleting from one location detaches it from that location only. When deleting the last remaining location, the system warns the user before proceeding.
 
 ### 8.4 Circular Embed Prevention
+
 The system detects and prevents circular embed chains. When an @mention would create a cycle, the system rejects it and notifies the user.
 
 ### 8.5 Versioning & Orphan Flow *(post-MVP)*
-The full versioning, version history, orphan detachment, and restoration model described below is designed and deferred. It will be implemented once the core block model is stable and in use.
+
+The full versioning, version history, orphan detachment, and restoration model is designed and deferred. It will be implemented once the core block model is stable and in use.
 
 **Versioning (post-MVP):** New version saved on blur. Version cap per block (~50–100). Oldest versions silently pruned. History scoped to public lifetime — pre-public history private to author.
 
@@ -453,174 +536,245 @@ The full versioning, version history, orphan detachment, and restoration model d
 ## 9. Network & User Model
 
 ### 9.1 Private Graph (Default)
-The private graph is fully local. No account, no server, no internet connection required. This is the default and primary experience. Everything in the outliner, Library, versioning, and deletion model operates entirely locally.
+
+The private graph is fully local. No account, no server, no internet connection required. This is the default and primary experience.
 
 ### 9.2 Publishing — The Gateway to the Network *(MVP: thin)*
-Publishing is a deliberate, meaningful act — the transition from private thought to public knowledge. The MVP publishing flow is intentionally thin:
+
+Publishing is a deliberate, meaningful act — the transition from private thought to public knowledge. The MVP publishing flow:
 
 1. User creates an account and chooses a handle (required only for publishing)
 2. User right-clicks a block and selects "Publish"
 3. Block is pushed to Supabase and becomes accessible at `aleph.so/@handle/block-title`
 4. That URL returns a readable page; other Aleph users can embed it via @mention
 
-That's it for MVP. No version history on published blocks. No orphan flow. No cross-workspace search. Just: this block is on the web, it has an address, someone else can reference it.
-
-Updates to published blocks are manual — the user explicitly pushes changes. Unpublishing removes the block from the public graph; the local copy is unaffected.
+Updates to published blocks are manual — the user explicitly pushes changes. Unpublishing removes the block from the public graph; the local org file is unaffected.
 
 ### 9.3 User Identity
+
 Users who publish have a unique chosen **@handle**. Globally unique across the network. Full block address: `@handle/block-identifier`. No account is required for private-only use.
 
 ### 9.4 Public Blocks
+
 - Read-only for anyone with the link.
 - Visitors can copy the block to their own workspace (deep detached clone).
 - Visitors can embed it as a live read-only mirror.
 - Edit sharing and per-user permission grants are post-MVP.
 
 ### 9.5 Cross-Workspace Addressing *(post-MVP)*
-`@handle/search-term` syntax for addressing public blocks across the network. Users can browse another user's public workspace as a profile. User links stored as regular blocks — no follower mechanics.
+
+`@handle/search-term` syntax for addressing public blocks across the network. Users can browse another user's public workspace as a profile.
 
 ### 9.6 Multiplayer *(post-MVP)*
-Real-time collaborative editing is deferred. When implemented: CRDT-based (Yjs or Automerge, TBD). The local data service write path is designed to accommodate this.
+
+Real-time collaborative editing is deferred. When implemented: CRDT-based (Yjs or Automerge, TBD).
 
 ### 9.7 Cross-Device Sync (Private Graph)
-Bring your own sync for the MVP — place the SQLite database file in any synced folder (iCloud, Dropbox, Syncthing). Aleph-managed optional cloud sync is a post-MVP consideration and a potential revenue source.
+
+Bring your own sync for the MVP — place the org file in any synced folder (iCloud, Dropbox, Syncthing). The SQLite index is rebuilt from the file on each device as needed.
 
 ---
 
 ## 10. Editor & Interaction Model
 
-### 10.1 Text Editing
-Plain text (MVP). Rich text post-MVP. Always-editable.
+### 10.1 Editor Approach: Plain Contenteditable Per Block
+
+Each block's content area is a plain `<div contenteditable>`. There is no rich text editor framework (no TipTap, no Lexical, no ProseMirror). This is a deliberate decision based on prior implementation failures.
+
+TipTap and Lexical both produced intractable regressions in previous attempts: database sync timing overwrote in-progress edits, cursor positions were inconsistent on block navigation, node merge and split corrupted state, and Enter/Backspace produced unpredictable results. The root cause was a conflict between the editor framework owning its internal document model and the data layer also trying to own it — a conflict that cannot be resolved cleanly when the editor is a framework with its own normalisation passes.
+
+A plain contenteditable eliminates the framework entirely. All tree operations (split, merge, indent, outdent, cursor transfer) are implemented as explicit string and DOM operations in a `useBlockEditor` hook. The editor surface is intentionally thin: for MVP it handles plain text only. Rich org markup is post-MVP and will be added once the tree model is stable.
+
+**The write path is synchronous and editor-owned during a keystroke sequence.** No database write occurs mid-sequence. The org file is written on block blur or on an explicit commit operation (e.g. after Enter, after Tab). React state is updated first; the file write follows. No re-render triggered by a file write can interrupt an active edit.
 
 ### 10.2 Block @ Mentions
-`@` → fuzzy search across all blocks, extra weight to tagged blocks. `@handle/` → fuzzy search across another user's public blocks. Sole @mention content → automatic embed.
 
-### 10.3 Keyboard Shortcuts
+`@` triggers an autocomplete overlay. Fuzzy searches across all blocks in the SQLite index, with extra weight given to tagged and promoted blocks. `@handle/` switches to searching another user's public blocks. Selecting a result inserts an `[[id:uuid][label]]` org link inline. If the @mention is the sole content of the block when it loses focus, it is automatically converted to a live embed.
 
-| Key | Action |
-|---|---|
-| `Tab` | Indent |
-| `Shift+Tab` | Outdent |
-| `Enter` | New sibling block |
-| `Shift+Enter` | New child block |
-| `Backspace` on empty block | Delete block |
-| `Arrow keys` | Navigate between blocks |
-| `Consecutive Enters` | Progressively outdent |
-| `Modifier + Arrow Up/Down` | Move block (children travel with it) |
+### 10.3 Collapsing & Hoisting
 
-### 10.4 Drag and Drop *(MVP)*
-Reorder siblings or reparent via drag. Children always travel with parent.
-
-### 10.5 Collapsing & Hoisting
-- Childless: simple bullet.
-- Parent: chevron + double/concentric bullet.
-- Click chevron: expand/collapse.
-- Click bullet: hoist (focus block as root).
-- Hoisted navigation: breadcrumb trail + back button.
+- **Childless block**: simple bullet, no chevron.
+- **Parent block (expanded)**: chevron ▼ + concentric circle bullet.
+- **Parent block (collapsed)**: chevron ▶ + concentric circle bullet.
+- Clicking the chevron toggles expand/collapse.
+- Clicking the bullet hoists the block (focuses it as the root of the current view).
+- Hoisted view: breadcrumb trail above content, back button to previous view.
+- Moving a collapsed block moves all hidden children with it.
+- Deleting a collapsed block that has children prompts the user before proceeding.
 
 ---
 
 ## 11. Outliner UI
 
-### 11.1 Editor Framework: TipTap
-
-The block editor is built on TipTap (which sits on ProseMirror). TipTap handles the hard editor primitives — cursor management, selection, keyboard events, clipboard — so the Aleph-specific logic can focus on block hierarchy, promotion, and embed rendering.
-
-Each block's content area is a TipTap editor instance. The outliner itself (hierarchy, nesting, ordering) is managed by React, not by TipTap — TipTap is responsible for the content within a block, not the relationships between blocks.
-
-### 11.2 Block Anatomy
+### 11.1 Block Anatomy
 
 Each block in the UI is composed of:
 
-- **Gutter**: contains the bullet/chevron and is the drag handle
-- **Indent line**: a vertical line showing nesting depth, visible on hover
-- **Content area**: the TipTap editor instance for this block's text content
-- **Type indicator**: subtle visual indicator of primitive type or supertag, if present
+- **Gutter**: bullet or chevron, serves as drag handle
+- **Indent line**: vertical line showing nesting depth, visible on hover
+- **Content area**: `<div contenteditable>` for this block's text
+- **Type indicator**: subtle visual cue for primitive type or supertag, if present
 - **Children**: recursively rendered blocks, indented beneath the parent
 
-### 11.3 Block States
+### 11.2 Block States
 
-Each block can be in one of the following visual states:
+| State | Description |
+|-------|-------------|
+| Default | Rendered content, no cursor |
+| Focused | Cursor active in contenteditable, block highlighted |
+| Selected | Block marked as selected in multi-block selection mode |
+| Collapsed | Children hidden, chevron pointing right |
+| Expanded | Children visible, chevron pointing down |
+| Hoisted | This block is the current view root |
+| Orphaned | Source block deleted, content frozen, visual indicator shown |
+| Embed | Live clone of a Library block, visually distinct |
 
-- **Default**: rendered content, cursor not present
-- **Focused**: cursor active in the TipTap instance, block visually highlighted
-- **Selected**: block selected (e.g. via keyboard block-selection mode), distinct from focused
-- **Collapsed**: children hidden, chevron pointing right
-- **Expanded**: children visible, chevron pointing down
-- **Hoisted**: this block is the current root of the view
-- **Orphaned**: source block was deleted, content frozen, visual flag shown
-- **Embed**: block is a live clone of a block in Library, visually distinct from regular blocks
+### 11.3 Focus and Cursor Management
 
-### 11.4 Bullet & Chevron System
+Focus management is explicit and synchronous throughout. After any tree operation, the correct block is focused and the cursor is placed at the correct position directly via DOM API — never relying on browser default focus behaviour.
 
-- **Childless block**: simple filled circle bullet
-- **Parent block (expanded)**: chevron ▼ + double/concentric circle bullet
-- **Parent block (collapsed)**: chevron ▶ + double/concentric circle bullet
-- Clicking the chevron toggles expand/collapse
-- Clicking the bullet hoists the block (focuses it as the root of the current view)
-- Both are in the gutter to the left of the content area
+Rules:
+- **After Enter (split)**: new block is focused, cursor at start of new block.
+- **After Backspace merge**: surviving block is focused, cursor at the exact join point (length of original first block's content).
+- **After Tab (indent)**: same block remains focused, cursor position preserved.
+- **After Shift+Tab (outdent)**: same block remains focused, cursor position preserved.
+- **After block deletion (empty block)**: focus moves to the block above, cursor at its end.
+- **After Modifier+Arrow move**: same block remains focused, cursor position preserved.
+- **On arrow navigation Up/Down**: cursor column is preserved — navigating up from column 5 lands at column 5 of the block above (or end of line if shorter).
 
-### 11.5 Keyboard Model
+The virtualiser must keep the focused block rendered in the DOM at all times, even if it scrolls off screen. Focus must never be lost because a block was unmounted by the virtualiser.
 
-TipTap handles standard text editing keys within a block. The following keys are intercepted at the outliner level (above TipTap):
+### 11.4 Keyboard Model
+
+All keys listed below are intercepted at the outliner level via `keydown` on the container, before the contenteditable processes them. The contenteditable only receives character insertion, inline navigation within a block, and standard selection shortcuts.
+
+#### Structural operations
+
+| Key | Condition | Action |
+|-----|-----------|--------|
+| `Enter` | Cursor mid-line | Split block at cursor. Tail becomes new sibling. Focus new block, cursor at start. |
+| `Enter` | Cursor at end | Create new empty sibling below. Focus it. |
+| `Enter` | Cursor at start | Create new empty sibling above. Cursor stays in original block. |
+| `Enter` | Block is empty, depth > 0 | Outdent block (Workflowy behaviour). Each subsequent Enter on empty block outdents one further level. |
+| `Enter` | Block is empty, depth = 0 | No-op (already at root level). |
+| `Shift+Enter` | Any | Create new child block (first child). Focus it. |
+| `Backspace` | Cursor at start, block has content | Merge with block above: append this block's content to end of block above, delete this block, focus block above at join point. |
+| `Backspace` | Block is empty, no children | Delete block, focus block above at its end. |
+| `Backspace` | Block is empty, has children | No-op. Cannot delete a non-empty parent silently. |
+| `Delete` | Cursor at end of block | Merge next sibling's content into this block (inverse of Backspace merge). |
+| `Tab` | Single block focused | Indent: make child of block immediately above. If no block above, no-op. |
+| `Tab` | Multi-block selected | Indent all selected blocks. |
+| `Shift+Tab` | Single block focused | Outdent: make sibling of parent, placed after parent. |
+| `Shift+Tab` | Multi-block selected | Outdent all selected blocks. |
+| `Modifier+↑` | Single block | Move block up among siblings. Children travel with it. |
+| `Modifier+↓` | Single block | Move block down among siblings. Children travel with it. |
+| `Modifier+↑` | Multi-block selected | Move selection up. |
+| `Modifier+↓` | Multi-block selected | Move selection down. |
+
+#### Navigation
 
 | Key | Action |
-|---|---|
-| `Tab` | Indent block (make child of block above) |
-| `Shift+Tab` | Outdent block |
-| `Enter` | Create new sibling block below |
-| `Shift+Enter` | Create new child block |
-| `Backspace` on empty block | Delete block, move cursor to end of block above |
-| `Arrow Up / Down` | Move cursor between blocks |
-| `Modifier + Arrow Up` | Move block up among siblings (children travel with it) |
-| `Modifier + Arrow Down` | Move block down among siblings (children travel with it) |
-| `Consecutive Enters` | Progressively outdent — each Enter on an empty block outdents one level |
+|-----|--------|
+| `↑` | Move cursor to block above. Preserve column position. If at first block, no-op. |
+| `↓` | Move cursor to block below. Preserve column position. If at last block, no-op. |
+| `↑` at start of block | Move cursor to end of block above. |
+| `↓` at end of block | Move cursor to start of block below. |
+| `Home` | Move cursor to start of line. |
+| `End` | Move cursor to end of line. |
+| `Cmd/Ctrl+Home` | Move cursor to very first block in view. |
+| `Cmd/Ctrl+End` | Move cursor to very last block in view. |
 
-### 11.6 Drag and Drop
+#### Selection
 
-Blocks are draggable via the gutter (the bullet/chevron area serves as the drag handle). Dragging supports:
+| Key | Action |
+|-----|--------|
+| `Cmd/Ctrl+A` (first press) | Select all text in current block. |
+| `Cmd/Ctrl+A` (second press) | Switch to block-selection mode; select all blocks in current view. |
+| `Shift+↑` / `Shift+↓` | Extend block selection up/down. |
+| `Shift+Click` | Select range of blocks from current to clicked. |
+| `Escape` | Clear block selection, return to normal cursor mode. |
 
-- **Reordering**: moving a block up or down among its siblings
-- **Reparenting**: dropping a block onto another block to make it a child
+#### Block operations
 
-Children always travel with their parent when dragged. A visual drop indicator (line or highlight) shows the target position during drag. Drag and drop is MVP.
+| Key | Action |
+|-----|--------|
+| `Cmd/Ctrl+D` | Duplicate block (and all children) as next sibling. |
+| `Cmd/Ctrl+Z` | Undo last operation. |
+| `Cmd/Ctrl+Shift+Z` / `Cmd/Ctrl+Y` | Redo. |
+| `Backspace` / `Delete` | On multi-block selection: delete all selected blocks (with confirmation if any have children). |
 
-### 11.7 @ Mention Autocomplete
+### 11.5 Split and Merge Semantics
 
-Triggered by typing `@` in any block's content area. Renders a floating autocomplete dropdown:
+Split and merge are pure string operations on the block's text content. They do not involve editor transactions, normalisation passes, or framework state.
 
-- Fuzzy searches across all blocks in the workspace, with extra weight given to tagged/promoted blocks
-- Typing `@handle/` switches to searching another user's public blocks
-- Selecting a result inserts the block reference inline
-- If the @mention is the sole content of the block when the block loses focus, it is automatically converted to a live embed
+**Split** (Enter mid-line):
+1. Read cursor offset from the contenteditable.
+2. Compute `head = content.slice(0, offset)` and `tail = content.slice(offset)`.
+3. Update current block's content to `head`.
+4. Create new block with content `tail`, inserted as next sibling.
+5. Write both to org file.
+6. Focus new block's contenteditable, set cursor to position 0.
 
-### 11.8 Embed Rendering
+**Merge** (Backspace at start):
+1. Find the block immediately above in the flattened visible order.
+2. Compute `joinPoint = blockAbove.content.length`.
+3. Set `blockAbove.content = blockAbove.content + currentBlock.content`.
+4. Transfer current block's children to block above (appended after block above's existing children).
+5. Delete current block.
+6. Write to org file.
+7. Focus block above's contenteditable, set cursor to `joinPoint`.
 
-Embedded blocks (live clones) are rendered identically to regular blocks, with a subtle visual distinction (e.g. a left border accent or background tint) to indicate they are embeds. Hovering an embed shows a tooltip indicating the source location. Editing an embed propagates to all other instances.
+### 11.6 Undo / Redo
 
-Orphaned embeds use a distinct visual treatment (e.g. muted colour, dashed border) with a small indicator explaining the source block was deleted.
+Undo and redo are implemented with an explicit history stack managed in the `useBlockEditor` hook. The stack records the full state delta for each committing operation (Enter, Backspace merge, Tab, Shift+Tab, block move, block delete, paste). Character-level typing is not individually recorded — the stack captures the block's content on focus and compares on blur, recording a single content-change entry per editing session on each block.
 
-### 11.9 Hoisting & Breadcrumbs
+The browser's native `execCommand` undo is disabled. All undo/redo goes through the explicit stack.
 
-When a block is hoisted (focused as the root of the view), the view re-renders with that block as the top-level node. A breadcrumb bar appears above the content showing the full path from the workspace root to the hoisted block. Each breadcrumb is clickable to navigate up. A back button allows returning to the previous view.
+### 11.7 Paste Handling
 
-### 11.10 Virtual Rendering
+**Paste plain text:**
+- Single line: insert at cursor position as normal text insertion.
+- Multiple lines: each line becomes a sibling block. Lines are inserted after the current block. The current block retains content up to the cursor; the first pasted line is appended to it.
 
-For workspaces with large numbers of blocks, the outliner must virtualise rendering — only blocks visible in the viewport (plus a buffer above and below) are rendered in the DOM. This is critical for performance and must be designed in from the start, not added later.
+**Paste org content (from another Aleph block or org file):**
+- Hierarchy is preserved. Indented content becomes children.
+- Block IDs are stripped and regenerated — pasted blocks are always new independent copies.
 
-### 11.11 Version History UI *(post-MVP)*
+**Paste into a collapsed block:**
+- Block is expanded first, then paste proceeds normally.
 
-Accessible from a block's context menu. Opens a panel showing the block's version history (scoped to its public lifetime for non-authors). Each version shows a timestamp and a diff or snapshot of the content. The author can view all versions; others see only post-public history.
+### 11.8 Multi-Block Selection Model
 
-### 11.12 Backlinks UI
+The outliner maintains two distinct selection concepts:
 
-Backlinks are displayed at the bottom of every block when it is open or hoisted, as a collapsible section labelled "Referenced by" or similar. Each backlink shows:
+- **Cursor focus**: which block has the active text cursor. Always exactly one block (or none).
+- **Block selection**: a set of blocks marked as selected. Used for bulk operations.
 
-- The referencing block's content (truncated if long)
-- Its location context (parent block or Day node it lives in)
-- A click target to navigate directly to that location
+These are independent. A block can be selected without having the cursor. Entering block-selection mode (via Cmd+A second press, or Shift+Arrow) does not move the cursor.
 
-For Library blocks (tagged or multi-location), backlinks are the primary way to see all locations where the block is embedded or referenced. The backlinks section is always rendered — it is not hidden behind a toggle or separate mode. On blocks with no backlinks, the section is either hidden or shows an empty state.
+Operations that apply to a multi-block selection: delete, Tab indent, Shift+Tab outdent, Modifier+Arrow move, copy, cut.
+
+### 11.9 Drag and Drop
+
+Blocks are draggable via the gutter (the bullet/chevron area). Supports reordering among siblings and reparenting to a new parent. Children always travel with their dragged parent. A visual drop indicator (line or highlight) shows the target position during drag. Drag and drop is MVP.
+
+### 11.10 @ Mention Autocomplete
+
+Triggered by typing `@` in any block's contenteditable. Renders a floating autocomplete dropdown above or below the cursor. Fuzzy searches the SQLite index across all blocks, with extra weight to tagged/promoted blocks. Typing `@handle/` switches to searching another user's public blocks. Selecting a result inserts an org ID link inline. If the @mention is the sole content of the block on blur, it becomes a live embed.
+
+### 11.11 Embed Rendering
+
+Embedded blocks are rendered identically to regular blocks with a subtle visual distinction (e.g. left border accent or background tint). Hovering shows a tooltip indicating the source location. Editing an embed propagates to all instances.
+
+Orphaned embeds (source block deleted) show a distinct visual treatment (muted colour, dashed border) and a small explanatory indicator.
+
+### 11.12 Hoisting & Breadcrumbs
+
+When a block is hoisted, the view re-renders with that block as the top-level node. A breadcrumb bar appears above the content area showing the full path from the workspace root to the hoisted block. Each breadcrumb is clickable to navigate up. A back button returns to the previous view.
+
+### 11.14 Backlinks UI
+
+Backlinks are displayed at the bottom of every block when it is open or hoisted, as a collapsible section labelled "Referenced by." Each backlink shows the referencing block's content (truncated), its location context, and a click target to navigate to that location. Always rendered — not hidden behind a toggle. On blocks with no backlinks, the section is hidden.
 
 ---
 
@@ -628,77 +782,76 @@ For Library blocks (tagged or multi-location), backlinks are the primary way to 
 
 ### 12.1 Overview
 
-The visual graph is a dedicated full-screen view, openable as a tab. It renders blocks as nodes and relationships as edges, providing a spatial map of the workspace that complements the linear outliner view.
+A dedicated full-screen view rendering blocks as nodes and relationships as edges.
 
 ### 12.2 Graph Modes
 
-**Global mode**: shows all tagged blocks (Library members) and any block that has at least one link or backlink. Pure isolated untagged blocks are hidden by default. This keeps the graph meaningful rather than noisy.
+**Global mode**: shows all tagged blocks (Library members) and any block with at least one link or backlink.
 
-**Local mode**: centers on the currently viewed or hoisted block and shows its connections to a user-adjustable depth. Switches automatically based on context — centering on the active block when browsing, or on the hoisted block when hoisted.
+**Local mode**: centers on the currently viewed or hoisted block and shows its connections to a user-adjustable depth.
 
 ### 12.3 Edges
 
-The graph visualises the following relationships as edges:
-
 - Block links and backlinks
 - Supertag relationships (block → its supertag type)
-- Cross-workspace and public block connections *(TBD — deferred)*
+- Cross-workspace and public block connections *(deferred)*
 
 ### 12.4 Node Visual Differentiation
 
-- **Node size**: reflects number of connections — more connected blocks appear larger
-- **Node colour**: reflects supertag type — each supertag gets a consistent colour, untagged blocks use a neutral colour
-- **Tagged vs untagged**: visually distinct at a glance
+- **Node size**: reflects number of connections
+- **Node colour**: reflects supertag type
 
 ### 12.5 Layout
 
-The graph uses a **hybrid force-directed layout**:
+Hybrid force-directed layout. First render: deterministic force-directed with fixed seed. Subsequent renders: positions loaded from SQLite index. New nodes placed by algorithm; existing nodes stay in place. Manual arrangement saved immediately.
 
-- **First render**: force-directed algorithm with a fixed seed per workspace — deterministic, organic clustering by connection density, consistent across sessions
-- **Subsequent renders**: node positions loaded from the database — the graph looks exactly as the user last saw it
-- **New nodes**: placed by the algorithm relative to their connections; existing nodes remain in place
-- **Manual arrangement**: users can drag nodes to reposition them; positions are saved immediately to the database
-
-This gives the graph a self-organising quality on first encounter and becomes a stable, learnable spatial map over time.
-
-**Library candidates**: D3-force, Cola.js. Performance target: smooth and responsive up to thousands of nodes (comparable to Obsidian's graph view).
+**Library candidates:** D3-force, Cola.js.
 
 ### 12.6 Interaction
 
-- **Click a node**: navigate to that block in the outliner (opens in current tab or new tab)
-- **Hover a node**: shows a preview tooltip with block content and metadata
-- **Scroll/pinch**: zoom in and out
-- **Drag canvas**: pan the graph
-- **Drag node**: reposition and save
+- Click a node: navigate to that block
+- Hover a node: preview tooltip
+- Scroll/pinch: zoom
+- Drag canvas: pan
+- Drag node: reposition and save
 
 ### 12.7 Filtering
 
-Users can filter the graph by supertag type, connection depth, or date range. Filters are applied non-destructively — hidden nodes can be restored by clearing filters.
+Filter by supertag type, connection depth, or date range. Non-destructive.
 
 ---
 
 ## 13. UI & Layout
 
-### 11.1 Tabs
+### 13.1 Tabs
+
 Any block openable in a separate tab. Browser-style tab bar at top. Tabs persist across sessions. Split view: post-MVP.
 
-### 11.2 Default Home
+### 13.2 Default Home
+
 Opens to today's Day node. User-configurable post-MVP.
 
 ---
 
 ## 14. Auth
-Magic link (passwordless email) via Supabase Auth. Additional auth methods (OAuth providers, SSO) can be added post-MVP as user demand warrants.
+
+Magic link (passwordless email) via Supabase Auth. Additional auth methods post-MVP as demand warrants.
 
 ---
 
 ## 15. Export
 
-### 13.1 Manual Sharing Export *(MVP)*
-On-demand, any block or subtree. Formats: Markdown (Obsidian-flavored), OPML, HTML.
+### 15.1 Native Export *(MVP)*
 
-### 13.2 Archival Export *(post-MVP)*
-Hourly, silent, background. Produces a fully usable Obsidian vault on disk. Structure: day files, tagged block files in `Library/`, index file, untagged blocks nested in parent files. Markup: `[[links]]` and `![[embeds]]` per Obsidian spec. Access: File System Access API initially, companion app later.
+The org file is the primary export. A user can copy or move their `.org` file at any time — it is a complete, self-contained representation of their workspace, readable by Emacs and any org-compatible tool.
+
+### 15.2 Manual Sharing Export *(MVP)*
+
+On-demand, any block or subtree. Formats: org (native), Markdown (Obsidian-flavored), OPML, HTML.
+
+### 15.3 Archival Export *(post-MVP)*
+
+Hourly, silent, background. Produces a structured Obsidian vault on disk derived from the org file. Structure: day files, tagged block files in `Library/`, index file, untagged blocks nested in parent files. Markup: `[[links]]` and `![[embeds]]` per Obsidian spec.
 
 ---
 
@@ -706,7 +859,7 @@ Hourly, silent, background. Produces a fully usable Obsidian vault on disk. Stru
 
 Provider-agnostic abstraction layer with pluggable default (Anthropic Claude or OpenAI, TBD). User-supplied API keys supported.
 
-- **Tier 1 — Inline Block AI**: writing assistance, auto-fill, auto-tagging, generate structure. Block-level trigger, @mention context injection.
+- **Tier 1 — Inline Block AI**: writing assistance, auto-fill, auto-tagging, generate structure.
 - **Tier 2 — Graph-aware Chat**: block-level chat, read-only graph access, all writes via sandbox.
 - **Tier 3 — Semantic Search**: pgvector embeddings per block, semantic mode in Search nodes.
 - **Tier 4 — Agentic Functions**: schedule/event triggered, monitor network, sandbox output for user approval.
@@ -716,48 +869,95 @@ Provider-agnostic abstraction layer with pluggable default (Anthropic Claude or 
 ## 17. Deployment & Openness
 
 ### 17.1 Hosting Model
-Aleph is hosted by its author and open to any user. Self-hosting by individuals or organisations is explicitly supported and documented — it is a philosophical commitment to user autonomy, not an enterprise feature.
+
+Aleph is hosted by its author and open to any user. Self-hosting is explicitly supported and documented.
 
 Self-hosted deployment is packaged as Docker Compose. The localhost MVP uses the same configuration — the transition to a hosted or self-hosted instance is a configuration change, not a code change.
 
 ### 17.2 Open Block Format
-Aleph's block format is documented as an open spec. The Obsidian-compatible Markdown export is one expression of this. The goal is that any developer could read the spec and build a compatible client, importer, or exporter. This is aspirational for the MVP but shapes every data model decision.
+
+Aleph's block format is org syntax — an established, documented open standard. The org file is the export. Any developer can read an Aleph workspace file without Aleph.
 
 ### 17.3 Public Block Addressability
-Public blocks are accessible via a standard HTTPS URL that returns both a rendered page and structured data (JSON or JSON-LD). This makes public blocks consumable by search engines, scrapers, and other tools — a small but meaningful step toward a web of thought.
+
+Public blocks are accessible via a standard HTTPS URL that returns both a rendered page and structured data (JSON or JSON-LD).
 
 ### 17.4 Federation Readiness
-The `@handle/block-identifier` address syntax is structurally compatible with federated identity models like ActivityPub. The architecture does not implement federation in the MVP, but no decision should foreclose it. In particular: user handles are globally unique, block addresses are namespaced by handle, and the API is designed to be open and documented.
+
+The `@handle/block-identifier` address syntax is structurally compatible with federated identity models like ActivityPub. User handles are globally unique. Block addresses are namespaced by handle. The API is designed to be open and documented.
 
 ---
 
-## 18. Data Schema (Local — SQLite)
+## 18. Data Model
 
-The local graph is stored in SQLite via rusqlite, accessed from Tauri's Rust backend. All data access from the React frontend goes through Tauri's IPC command layer — the frontend never touches SQLite directly.
+### 18.1 The Org File
 
-### 18.1 Core Tables
+The canonical data store is a single `.org` file per workspace. Its structure:
+
+```org
+* Root
+  :PROPERTIES:
+  :ID: 00000000-0000-0000-0000-000000000001
+  :END:
+** Some block
+   :PROPERTIES:
+   :ID: <uuid>
+   :END:
+   Block content here.
+** Another block
+   :PROPERTIES:
+   :ID: <uuid>
+   :END:
+   [[id:uuid-of-library-block][A reusable block]]
+
+* Library
+  :PROPERTIES:
+  :ID: 00000000-0000-0000-0000-000000000002
+  :END:
+** A reusable block
+   :PROPERTIES:
+   :ID: <uuid>
+   :END:
+   Content here. Linked from other locations via [[id:...]] links.
+
+* Days
+  :PROPERTIES:
+  :ID: 00000000-0000-0000-0000-000000000003
+  :END:
+** 2026-03-15
+   :PROPERTIES:
+   :ID: <uuid>
+   :END:
+```
+
+Every block is an org heading. Nesting encodes parent/child. Sequence encodes sibling order. The `:ID:` property is the stable UUID address. Tags on headings encode supertags. `:PROPERTIES:` drawers encode block properties.
+
+### 18.2 SQLite Index (Derived)
+
+The SQLite database is a structured, queryable index derived from the org file. It is rebuilt by parsing the org file and is never written to independently. It exists to serve fast queries that would be expensive to run against the raw file.
+
+All data access from the React frontend goes through Tauri's IPC command layer — the frontend never touches SQLite or the org file directly.
 
 ```sql
--- Block identity and content. No position, no parent — location is in placements.
+-- Block identity and content. Derived from org file.
 CREATE TABLE blocks (
-  id          TEXT PRIMARY KEY,  -- UUID v4
-  content     TEXT NOT NULL DEFAULT '',
-  type        TEXT,              -- primitive type or null (text, url, date, etc.)
+  id          TEXT PRIMARY KEY,  -- UUID v4, matches org :ID:
+  content     TEXT NOT NULL DEFAULT '',  -- org syntax
+  type        TEXT,              -- primitive type or null
   created_at  INTEGER NOT NULL,  -- Unix ms
   updated_at  INTEGER NOT NULL
 );
 
--- Every instance of a block appearing somewhere in the tree.
--- One block can have many placements. One placement per location.
+-- Structural positions. Derived from org file heading nesting and sequence.
 CREATE TABLE placements (
   id          TEXT PRIMARY KEY,  -- UUID v4
   block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
   parent_id   TEXT REFERENCES placements(id) ON DELETE CASCADE,  -- null = root
-  position    REAL NOT NULL,     -- fractional indexing for sibling ordering
+  position    REAL NOT NULL,     -- fractional index derived from heading sequence
   created_at  INTEGER NOT NULL
 );
 
--- Tags (supertags). Each block can have many tags.
+-- Tags (supertags). Derived from org heading tags.
 CREATE TABLE block_tags (
   block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
   tag         TEXT NOT NULL,
@@ -765,7 +965,7 @@ CREATE TABLE block_tags (
   PRIMARY KEY (block_id, tag)
 );
 
--- Properties. Schema-level (from a tag) or ad hoc (per block).
+-- Properties. Derived from org :PROPERTIES: drawers.
 CREATE TABLE block_properties (
   id          TEXT PRIMARY KEY,
   block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
@@ -776,16 +976,16 @@ CREATE TABLE block_properties (
   updated_at  INTEGER NOT NULL
 );
 
--- Soft delete. Trashed blocks are invisible to everyone but the author.
+-- Soft delete. Trashed blocks are excluded from the index until restored or purged.
 CREATE TABLE trash (
   block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
   trashed_at  INTEGER NOT NULL
 );
 ```
 
-### 18.2 Special Block IDs
+### 18.3 Special Block IDs
 
-Certain well-known blocks have stable, hardcoded IDs so they can always be found without a lookup:
+The three special blocks have stable, hardcoded IDs seeded on first run:
 
 ```
 ROOT_BLOCK_ID    = "00000000-0000-0000-0000-000000000001"
@@ -793,22 +993,23 @@ LIBRARY_BLOCK_ID = "00000000-0000-0000-0000-000000000002"
 DAYS_BLOCK_ID    = "00000000-0000-0000-0000-000000000003"
 ```
 
-These are seeded on first run and never deleted.
+### 18.4 Fractional Indexing
 
-### 18.3 Fractional Indexing
-Sibling order is stored as a `REAL` position value. New blocks are inserted at the midpoint between their neighbours (`(prev + next) / 2`). This avoids rewriting all sibling positions on every reorder. When precision runs out (positions become too close to differentiate), positions are rebalanced across the affected siblings.
+Sibling order in the SQLite index uses a `REAL` position value derived from heading sequence in the org file. When writing back to the org file, heading sequence is the canonical order — fractional positions are the index's representation of that order, not the other way around.
 
-### 18.4 Published Graph Schema (Stub)
-The published graph lives in Supabase (PostgreSQL). The MVP stub is minimal — just enough to not block publishing later. Full schema is designed when publishing is built.
+### 18.5 Published Graph Schema (Stub)
+
+The published graph lives in Supabase (PostgreSQL). The MVP stub is minimal.
 
 ```sql
 -- Supabase: stub only, not built for MVP
--- published_blocks: mirrors blocks that have been pushed to the network
+-- published_blocks: mirrors blocks pushed to the network
 -- users: @handle, auth linkage
 -- Full schema TBD when publishing is implemented
 ```
 
-### 18.5 Indexes (Initial)
+### 18.6 Indexes (Initial)
+
 ```sql
 CREATE INDEX idx_placements_parent  ON placements(parent_id);
 CREATE INDEX idx_placements_block   ON placements(block_id);
@@ -820,34 +1021,41 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 
 ## 19. Open Questions & Deferred Decisions
 
-| Topic | Status |
-|---|---|
-| Desktop framework | Tauri ✓ |
-| Block ID format | UUID v4 ✓ |
-| Location model | Blocks + placements table ✓ |
-| SQLite library | rusqlite (Tauri/Rust backend) ✓ |
-| CRDT library (Yjs vs Automerge) | Post-MVP |
-| Virtual rendering library for outliner | Not yet chosen |
-| Graph library (D3-force vs Cola.js) | Post-MVP |
-| AI provider (Claude vs OpenAI) | Post-MVP |
-| Rich text editor library | Not yet chosen |
-| Version cap (exact number) | Post-MVP (~50–100) |
-| Contextual per-instance children | Post-MVP |
-| Command palette & slash commands | Post-MVP |
-| Split view | Post-MVP |
-| Additional Search node views | Post-MVP |
-| Multi-workspace support | Post-MVP |
-| Mobile apps | Post-MVP |
-| Aleph-managed cloud sync (revenue model) | Post-MVP |
-| Federation / ActivityPub compatibility | Long-term ambition |
-| Public block structured data format (JSON-LD) | Post-MVP |
-| Open block format spec | Post-MVP |
-| Published graph full schema | When publishing is built |
-| Sync conflict model (published graph) | When publishing is built |
-| Archival export | Post-MVP |
-| Functions | Post-MVP |
-| Notification system | Post-MVP |
+| Topic                                         | Status                           |
+|-----------------------------------------------|----------------------------------|
+| Desktop framework                             | Tauri ✓                          |
+| Block ID format                               | UUID v4 ✓                        |
+| Canonical local store                         | Single org file ✓                |
+| Local index                                   | SQLite (derived from org file) ✓ |
+| Org syntax for block content                  | org-mode ✓                       |
+| Block editor                                  | Plain contenteditable per block ✓ |
+| JS org parser                                 | uniorg (candidate) ✓             |
+| Rust org parser                               | org-rs (candidate, TBD)          |
+| SQLite library                                | rusqlite (Tauri/Rust backend) ✓  |
+| Location model                                | Blocks + placements (index) ✓    |
+| Undo/redo history stack implementation        | Explicit stack in useBlockEditor hook ✓ |
+| Virtual rendering library for outliner        | Not yet chosen                   |
+| CRDT library (Yjs vs Automerge)               | Post-MVP                         |
+| Graph library (D3-force vs Cola.js)           | Post-MVP                         |
+| AI provider (Claude vs OpenAI)                | Post-MVP                         |
+| Version cap (exact number)                    | Post-MVP (~50–100)               |
+| Contextual per-instance children              | Post-MVP                         |
+| Command palette & slash commands              | Post-MVP                         |
+| Split view                                    | Post-MVP                         |
+| Additional Search node views                  | Post-MVP                         |
+| Multi-workspace support                       | Post-MVP                         |
+| Mobile apps                                   | Post-MVP                         |
+| Aleph-managed cloud sync (revenue model)      | Post-MVP                         |
+| aleph-mode (headless Emacs client)            | Post-MVP community target        |
+| Federation / ActivityPub compatibility        | Long-term ambition               |
+| Public block structured data format (JSON-LD) | Post-MVP                         |
+| Open block format spec                        | Post-MVP                         |
+| Published graph full schema                   | When publishing is built         |
+| Sync conflict model (published graph)         | When publishing is built         |
+| Archival export                               | Post-MVP                         |
+| Functions                                     | Post-MVP                         |
+| Notification system                           | Post-MVP                         |
 
 ---
 
-*Last updated: February 2026. Draft 14 — Tauri reinstated over Electron (performance, weight, and product feel outweigh marginal development complexity for a solo Rust-light project).
+*Last updated: March 2026. Draft 16 — TipTap removed; plain contenteditable per block adopted; full outliner interaction model specified including split/merge semantics, cursor management, multi-block selection, paste handling, and undo/redo.*

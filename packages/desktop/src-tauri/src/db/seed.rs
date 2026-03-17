@@ -57,7 +57,7 @@ fn ensure_seed_placements(conn: &Connection) -> Result<()> {
         .unwrap()
         .as_millis() as i64;
 
-    for (block_id, position) in [(LIBRARY_BLOCK_ID, 1.0_f64), (DAYS_BLOCK_ID, 2.0_f64)] {
+    for (block_id, position) in [(LIBRARY_BLOCK_ID, "a0"), (DAYS_BLOCK_ID, "a1")] {
         let exists: i64 = conn.query_row(
             "SELECT COUNT(*) FROM placements WHERE block_id = ?1 AND parent_id = ?2",
             [block_id, ROOT_BLOCK_ID],

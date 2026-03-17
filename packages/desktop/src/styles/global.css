@@ -12,21 +12,3 @@ body {
   background: #fff;
 }
 
-/* TipTap resets */
-.ProseMirror {
-  outline: none;
-}
-
-.ProseMirror p {
-  margin: 0;
-  line-height: 1.5;
-}
-
-/* Placeholder */
-.ProseMirror p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  color: #ccc;
-  pointer-events: none;
-  float: left;
-  height: 0;
-}

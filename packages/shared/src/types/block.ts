@@ -20,7 +20,7 @@ export interface Placement {
   id: string
   blockId: string
   parentId: string | null
-  position: number     // fractional index (REAL)
+  position: string     // fractional index key (lexicographic string)
   createdAt: number
 }
 

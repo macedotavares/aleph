@@ -1,0 +1,161 @@
+import { createContext, useCallback, useContext, useRef } from 'react'
+import { setCursorAt } from '../lib/cursor.js'
+
+export interface EditorInfo {
+  el: HTMLDivElement
+  blockId: string
+}
+
+interface OutlinerContextValue {
+  registerBlock: (blockId: string, focusFn: () => void) => void
+  unregisterBlock: (blockId: string) => void
+  requestFocus: (blockId: string) => void
+  // For structural moves (Tab/Shift+Tab): the block unmounts from one parent and
+  // remounts under another, so the current focusMap entry is stale. This bypasses
+  // the focusMap check and sets pendingFocus unconditionally so the newly-mounted
+  // component picks it up in registerBlock.
+  forcePendingFocus: (blockId: string) => void
+  // col: optional character offset to restore after navigating. Spec §11.3.
+  focusPrev: (col?: number) => void
+  focusNext: (col?: number) => void
+  // Look up adjacent editors by DOM order — used by merge operations.
+  getPrevEditorInfo: (blockId: string) => EditorInfo | null
+  getNextEditorInfo: (blockId: string) => EditorInfo | null
+}
+
+const OutlinerContext = createContext<OutlinerContextValue>({
+  registerBlock: () => {},
+  unregisterBlock: () => {},
+  requestFocus: () => {},
+  forcePendingFocus: () => {},
+  focusPrev: () => {},
+  focusNext: () => {},
+  getPrevEditorInfo: () => null,
+  getNextEditorInfo: () => null,
+})
+
+export function useOutlinerContext() {
+  return useContext(OutlinerContext)
+}
+
+function getEditors(container: HTMLDivElement): HTMLDivElement[] {
+  return Array.from(
+    container.querySelectorAll<HTMLDivElement>('[contenteditable="true"][data-block-id]'),
+  )
+}
+
+export function OutlinerProvider({
+  children,
+  containerRef,
+}: {
+  children: React.ReactNode
+  containerRef: React.RefObject<HTMLDivElement | null>
+}) {
+  const focusMap = useRef<Map<string, () => void>>(new Map())
+  const pendingFocus = useRef<string | null>(null)
+
+  const registerBlock = useCallback((blockId: string, focusFn: () => void) => {
+    focusMap.current.set(blockId, focusFn)
+    if (pendingFocus.current === blockId) {
+      pendingFocus.current = null
+      setTimeout(() => {
+        const fn = focusMap.current.get(blockId)
+        if (fn) fn()
+      }, 0)
+    }
+  }, [])
+
+  const unregisterBlock = useCallback((blockId: string) => {
+    focusMap.current.delete(blockId)
+  }, [])
+
+  const requestFocus = useCallback((blockId: string) => {
+    const fn = focusMap.current.get(blockId)
+    if (fn) {
+      requestAnimationFrame(() => fn())
+    } else {
+      pendingFocus.current = blockId
+    }
+  }, [])
+
+  const forcePendingFocus = useCallback((blockId: string) => {
+    pendingFocus.current = blockId
+  }, [])
+
+  const focusPrev = useCallback(
+    (col?: number) => {
+      if (!containerRef.current) return
+      const editors = getEditors(containerRef.current)
+      const current = editors.findIndex(
+        (el) => el === document.activeElement || el.contains(document.activeElement),
+      )
+      if (current > 0) {
+        const target = editors[current - 1]
+        if (!target) return
+        target.focus()
+        if (col !== undefined) requestAnimationFrame(() => setCursorAt(target, col))
+      }
+    },
+    [containerRef],
+  )
+
+  const focusNext = useCallback(
+    (col?: number) => {
+      if (!containerRef.current) return
+      const editors = getEditors(containerRef.current)
+      const current = editors.findIndex(
+        (el) => el === document.activeElement || el.contains(document.activeElement),
+      )
+      if (current >= 0 && current < editors.length - 1) {
+        const target = editors[current + 1]
+        if (!target) return
+        target.focus()
+        if (col !== undefined) requestAnimationFrame(() => setCursorAt(target, col))
+      }
+    },
+    [containerRef],
+  )
+
+  const getPrevEditorInfo = useCallback(
+    (blockId: string): EditorInfo | null => {
+      if (!containerRef.current) return null
+      const editors = getEditors(containerRef.current)
+      const idx = editors.findIndex((el) => el.dataset.blockId === blockId)
+      if (idx <= 0) return null
+      const el = editors[idx - 1]
+      if (!el) return null
+      return { el, blockId: el.dataset.blockId! }
+    },
+    [containerRef],
+  )
+
+  const getNextEditorInfo = useCallback(
+    (blockId: string): EditorInfo | null => {
+      if (!containerRef.current) return null
+      const editors = getEditors(containerRef.current)
+      const idx = editors.findIndex((el) => el.dataset.blockId === blockId)
+      if (idx < 0 || idx >= editors.length - 1) return null
+      const el = editors[idx + 1]
+      if (!el) return null
+      return { el, blockId: el.dataset.blockId! }
+    },
+    [containerRef],
+  )
+
+  return (
+    <OutlinerContext.Provider
+      value={{
+        registerBlock,
+        unregisterBlock,
+        requestFocus,
+        forcePendingFocus,
+        focusPrev,
+        focusNext,
+        getPrevEditorInfo,
+        getNextEditorInfo,
+      }}
+    >
+      {children}
+    </OutlinerContext.Provider>
+  )
+}

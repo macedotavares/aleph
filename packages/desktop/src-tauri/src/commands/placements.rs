@@ -1,5 +1,6 @@
 use crate::db::DbState;
 use crate::error::AppError;
+use crate::OrgState;
 use crate::commands::blocks::{Block, BlockWithPlacement, Placement};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
@@ -10,10 +11,6 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_millis() as i64
-}
-
-pub fn midpoint(prev: f64, next: f64) -> f64 {
-    (prev + next) / 2.0
 }
 
 #[tauri::command]
@@ -63,8 +60,9 @@ pub fn get_children(
 pub fn create_placement(
     block_id: String,
     parent_id: Option<String>,
-    position: f64,
+    position: String,
     state: State<DbState>,
+    org_state: State<OrgState>,
 ) -> Result<Placement, AppError> {
     let conn = state.0.lock().unwrap();
     let now = now_ms();
@@ -75,21 +73,28 @@ pub fn create_placement(
         rusqlite::params![placement_id, block_id, parent_id, position, now],
     )?;
 
-    Ok(Placement {
+    let result = Placement {
         id: placement_id,
         block_id,
         parent_id,
         position,
         created_at: now,
-    })
+    };
+
+    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
+        eprintln!("[org] sync failed after create_placement: {e}");
+    }
+
+    Ok(result)
 }
 
 #[tauri::command]
 pub fn move_placement(
     placement_id: String,
     new_parent_id: Option<String>,
-    new_position: f64,
+    new_position: String,
     state: State<DbState>,
+    org_state: State<OrgState>,
 ) -> Result<Placement, AppError> {
     let conn = state.0.lock().unwrap();
 
@@ -116,6 +121,10 @@ pub fn move_placement(
         },
     )?;
 
+    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
+        eprintln!("[org] sync failed after move_placement: {e}");
+    }
+
     Ok(placement)
 }
 
@@ -126,8 +135,6 @@ pub fn get_backlinks(
 ) -> Result<Vec<BlockWithPlacement>, AppError> {
     let conn = state.0.lock().unwrap();
 
-    // Backlinks: blocks that contain a reference (embed) to this block_id
-    // For now, search for the block_id string in content
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at

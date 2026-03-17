@@ -8,6 +8,10 @@ import type {
 // Typed invoke wrappers matching Tauri commands.
 // Components and hooks never call invoke directly — only this module does.
 
+export async function getOrgPath(): Promise<string> {
+  return invoke<string>('get_org_path')
+}
+
 export async function getBlock(id: string): Promise<Block> {
   return invoke<Block>('get_block', { id })
 }
@@ -16,7 +20,7 @@ export async function createBlock(
   content: string,
   blockType: string | null,
   parentId: string | null,
-  position: number,
+  position: string,
 ): Promise<BlockWithPlacement> {
   return invoke<BlockWithPlacement>('create_block', {
     content,
@@ -43,7 +47,7 @@ export async function getChildren(
 export async function createPlacement(
   blockId: string,
   parentId: string | null,
-  position: number,
+  position: string,
 ): Promise<Placement> {
   return invoke<Placement>('create_placement', { blockId, parentId, position })
 }
@@ -51,7 +55,7 @@ export async function createPlacement(
 export async function movePlacement(
   placementId: string,
   newParentId: string | null,
-  newPosition: number,
+  newPosition: string,
 ): Promise<Placement> {
   return invoke<Placement>('move_placement', {
     placementId,

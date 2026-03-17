@@ -9,18 +9,38 @@ These instructions apply to every session. Follow them without exception.
 ---
 
 ## Repository Structure
+
 aleph/
-packages/
-desktop/    ← Tauri shell + React frontend (TypeScript)
-api/        ← tRPC backend for published graph (Node.js, TypeScript)
-shared/     ← Shared types, constants, utilities
-docs/
-spec.md     ← Full product specification (read this for context)
-CLAUDE.md     ← This file
-docker-compose.yml
-.env.example
+  packages/
+    desktop/    ← Tauri shell + React frontend (TypeScript)
+    api/        ← tRPC backend for published graph (Node.js, TypeScript)
+    shared/     ← Shared types, constants, utilities
+  docs/
+    spec.md     ← Full product specification (read this for context)
+  CLAUDE.md     ← This file
+  docker-compose.yml
+  .env.example
 
 New capabilities are added as new packages. Nothing is bolted onto existing ones.
+
+---
+
+## The Org File Is the Source of Truth
+
+The workspace is a single `.org` file. This is the canonical store for the private graph.
+SQLite is a derived index — it is populated by parsing the org file and is always rebuildable
+from it. Never treat SQLite as the primary write target for local data.
+
+The write path is:
+  User edits in the UI → Aleph writes to the org file → org file is parsed → SQLite index updated
+
+The org file structure encodes the block hierarchy:
+  - Org heading nesting = parent/child relationships
+  - Org heading sequence = sibling order
+  - Org IDs (`:PROPERTIES: :ID: uuid :END:`) = stable block addresses
+
+The SQLite index exists for fast querying only. If it is deleted or corrupt, it is rebuilt
+from the org file. It is never the source of truth.
 
 ---
 
@@ -28,7 +48,7 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 
 Aleph has two distinct layers that share a block model but are otherwise independent:
 
-- **Private graph**: local SQLite, no server required, no auth required.
+- **Private graph**: org file on disk + SQLite index. No server required, no auth required.
 - **Published graph**: Supabase-backed, tRPC API, requires auth.
 
 The UI never conflates these. Local operations go through the local data service.
@@ -112,6 +132,7 @@ Background jobs must be queueable and retriable.
 - Orphan detachment on trash
 - Embed edit propagation
 - Publishing and unpublishing a block
+- Org file → SQLite index sync
 - All tRPC procedures that write to the database
 
 ---

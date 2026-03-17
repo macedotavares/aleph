@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 1;
+pub const SCHEMA_VERSION: i32 = 2;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -50,4 +50,23 @@ CREATE INDEX IF NOT EXISTS idx_placements_parent_id ON placements(parent_id);
 CREATE INDEX IF NOT EXISTS idx_block_tags_block_id ON block_tags(block_id);
 CREATE INDEX IF NOT EXISTS idx_block_properties_block_id ON block_properties(block_id);
 CREATE INDEX IF NOT EXISTS idx_trash_trashed_at ON trash(trashed_at);
+";
+
+/// Convert placements.position from REAL to TEXT for fractional-indexing keys.
+/// All existing placement rows are dropped (early dev — no real user data).
+pub const V2_MIGRATION: &str = "
+ALTER TABLE placements RENAME TO _placements_old;
+
+CREATE TABLE placements (
+    id          TEXT PRIMARY KEY,
+    block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+    parent_id   TEXT REFERENCES blocks(id) ON DELETE CASCADE,
+    position    TEXT NOT NULL,
+    created_at  INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_placements_block_id ON placements(block_id);
+CREATE INDEX IF NOT EXISTS idx_placements_parent_id ON placements(parent_id);
+
+DROP TABLE _placements_old;
 ";
