@@ -43,6 +43,115 @@ fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct BlockTag {
+    #[serde(rename = "blockId")]
+    pub block_id: String,
+    pub tag: String,
+    #[serde(rename = "createdAt")]
+    pub created_at: i64,
+}
+
+#[tauri::command]
+pub fn get_block_tags(block_id: String, state: State<DbState>) -> Result<Vec<BlockTag>, AppError> {
+    let conn = state.0.lock().unwrap();
+    let mut stmt = conn.prepare(
+        "SELECT block_id, tag, created_at FROM block_tags WHERE block_id = ?1 ORDER BY tag ASC",
+    )?;
+    let results = stmt.query_map([&block_id], |row| {
+        Ok(BlockTag {
+            block_id: row.get(0)?,
+            tag: row.get(1)?,
+            created_at: row.get(2)?,
+        })
+    })?;
+    let mut items = Vec::new();
+    for r in results { items.push(r?); }
+    Ok(items)
+}
+
+#[tauri::command]
+pub fn add_tag(
+    block_id: String,
+    tag: String,
+    state: State<DbState>,
+    org_state: State<OrgState>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap();
+    let now = now_ms();
+    conn.execute(
+        "INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?1, ?2, ?3)",
+        rusqlite::params![block_id, tag, now],
+    )?;
+    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
+        eprintln!("[org] sync failed after add_tag: {e}");
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn remove_tag(
+    block_id: String,
+    tag: String,
+    state: State<DbState>,
+    org_state: State<OrgState>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap();
+    conn.execute(
+        "DELETE FROM block_tags WHERE block_id = ?1 AND tag = ?2",
+        rusqlite::params![block_id, tag],
+    )?;
+    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
+        eprintln!("[org] sync failed after remove_tag: {e}");
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn search_blocks(
+    query: String,
+    state: State<DbState>,
+) -> Result<Vec<BlockWithPlacement>, AppError> {
+    let conn = state.0.lock().unwrap();
+    let pattern = format!("%{}%", query);
+    let mut stmt = conn.prepare(
+        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE (
+             b.content LIKE ?1
+             OR EXISTS (
+                 SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag LIKE ?1
+             )
+         )
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY b.updated_at DESC
+         LIMIT 20",
+    )?;
+    let results = stmt.query_map([&pattern], |row| {
+        Ok(BlockWithPlacement {
+            block: Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            },
+            placement: Placement {
+                id: row.get(5)?,
+                block_id: row.get(6)?,
+                parent_id: row.get(7)?,
+                position: row.get(8)?,
+                created_at: row.get(9)?,
+            },
+        })
+    })?;
+    let mut items = Vec::new();
+    for r in results { items.push(r?); }
+    Ok(items)
+}
+
 #[tauri::command]
 pub fn get_block(id: String, state: State<DbState>) -> Result<Block, AppError> {
     let conn = state.0.lock().unwrap();

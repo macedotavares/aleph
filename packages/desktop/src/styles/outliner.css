@@ -9,6 +9,8 @@
 .outline-item-row {
   display: flex;
   align-items: flex-start;
+  position: relative; /* anchor for mention autocomplete */
+  flex-wrap: wrap;    /* allow tag pills and tag input to wrap below the editor */
 }
 
 /*
@@ -222,4 +224,118 @@
   font-weight: 600;
   margin: 0 0 12px 0;
   padding-left: 20px;
+}
+
+/* Context menu divider */
+.block-context-menu-divider {
+  height: 1px;
+  background: #e8e8e8;
+  margin: 4px 0;
+}
+
+.block-context-menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Tag pills */
+.block-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 0 2px 4px;
+  /* Takes up space in the flex row after the editor, wraps below on narrow widths */
+}
+
+.block-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #eef2ff;
+  color: #4f46e5;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+  user-select: none;
+}
+
+.block-tag-remove {
+  background: none;
+  border: none;
+  padding: 0 0 0 2px;
+  cursor: pointer;
+  color: #818cf8;
+  font-size: 13px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+}
+
+.block-tag-remove:hover {
+  color: #4f46e5;
+}
+
+/* Tag input — appears inline after the tag pills */
+.block-tag-input {
+  border: 1px solid #c7d2fe;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  outline: none;
+  background: #fff;
+  color: #1a1a1a;
+  width: 100px;
+  margin: 2px 0 2px 4px;
+}
+
+.block-tag-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99,102,241,0.15);
+}
+
+/* @mention autocomplete */
+.mention-autocomplete {
+  position: absolute;
+  /* Sits just below the row — left-aligned with the editor start (actions+toggle = 56px) */
+  left: 56px;
+  top: 100%;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 4px;
+  min-width: 220px;
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 200;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+}
+
+.mention-autocomplete-item {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 13px;
+  color: #333;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-autocomplete-item:hover {
+  background: #f0f0f0;
+}
+
+.mention-autocomplete-empty {
+  padding: 8px;
+  font-size: 12px;
+  color: #aaa;
+  text-align: center;
 }

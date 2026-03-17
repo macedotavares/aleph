@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
+import { setCursorAt } from '../lib/cursor.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -54,6 +55,14 @@ export function useBlockEditor({
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Snapshot of content at focus time — used to build the content history entry on blur.
   const focusSnapshot = useRef('')
+
+  // Mention state: non-null while the user is typing an @mention query.
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  // Character offset of the `@` that triggered mention mode.
+  const mentionAnchorRef = useRef<number>(-1)
+  // Synchronous ref so handleKeyDown can check without depending on state.
+  const isMentionOpenRef = useRef(false)
+  useEffect(() => { isMentionOpenRef.current = mentionQuery !== null }, [mentionQuery])
 
   // Stable ref so keydown handler never needs to be recreated when callbacks change.
   const handlersRef = useRef({
@@ -114,6 +123,31 @@ export function useBlockEditor({
     }
   }, [])
 
+  const closeMention = useCallback(() => {
+    setMentionQuery(null)
+    mentionAnchorRef.current = -1
+  }, [])
+
+  const insertMention = useCallback(
+    (id: string, label: string) => {
+      const el = divRef.current
+      if (!el) return
+      const text = el.textContent ?? ''
+      const anchor = mentionAnchorRef.current
+      if (anchor === -1) return
+      const cursorOffset = getCursorOffset(el)
+      const linkText = `[[id:${id}][${label}]]`
+      const newText = text.slice(0, anchor) + linkText + text.slice(cursorOffset)
+      el.textContent = newText
+      setCursorAt(el, anchor + linkText.length)
+      closeMention()
+      // Cancel any pending debounced save and write immediately.
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      localDataService.updateBlock(blockId, newText, null)
+    },
+    [blockId, divRef, closeMention],
+  )
+
   // Snapshot content when the block gains focus, for the history entry on blur.
   const handleFocus = useCallback(() => {
     focusSnapshot.current = divRef.current?.textContent ?? ''
@@ -140,6 +174,13 @@ export function useBlockEditor({
     async (e: React.KeyboardEvent<HTMLDivElement>) => {
       const el = divRef.current
       if (!el) return
+
+      // Close mention autocomplete on Escape.
+      if (e.key === 'Escape' && isMentionOpenRef.current) {
+        e.preventDefault()
+        closeMention()
+        return
+      }
 
       // Undo / Redo — intercept before browser's native contenteditable undo.
       if (e.key === 'z' && (e.metaKey || e.ctrlKey)) {
@@ -249,18 +290,30 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, blockId, divRef, historyCtx],
+    [ctx, blockId, divRef, historyCtx, closeMention],
   )
 
   const handleInput = useCallback(() => {
     const el = divRef.current
     if (!el) return
     const text = el.textContent ?? ''
+
+    // Detect @mention: look for `@` before the cursor with no space after it.
+    const cursorOffset = getCursorOffset(el)
+    const beforeCursor = text.slice(0, cursorOffset)
+    const atIdx = beforeCursor.lastIndexOf('@')
+    if (atIdx !== -1 && !beforeCursor.slice(atIdx + 1).includes(' ')) {
+      setMentionQuery(beforeCursor.slice(atIdx + 1))
+      mentionAnchorRef.current = atIdx
+    } else {
+      if (isMentionOpenRef.current) closeMention()
+    }
+
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
       localDataService.updateBlock(blockId, text, null)
     }, 300)
-  }, [blockId, divRef])
+  }, [blockId, divRef, closeMention])
 
-  return { handleKeyDown, handleInput, handleFocus, handleEditorBlur }
+  return { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, closeMention }
 }

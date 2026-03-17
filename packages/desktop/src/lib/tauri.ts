@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import type {
   Block,
+  BlockTag,
   BlockWithPlacement,
   Placement,
 } from '@aleph/shared'
@@ -80,4 +81,20 @@ export async function restoreBlock(blockId: string): Promise<void> {
 
 export async function listTrash(): Promise<Block[]> {
   return invoke<Block[]>('list_trash')
+}
+
+export async function getBlockTags(blockId: string): Promise<BlockTag[]> {
+  return invoke<BlockTag[]>('get_block_tags', { blockId })
+}
+
+export async function addTag(blockId: string, tag: string): Promise<void> {
+  return invoke<void>('add_tag', { blockId, tag })
+}
+
+export async function removeTag(blockId: string, tag: string): Promise<void> {
+  return invoke<void>('remove_tag', { blockId, tag })
+}
+
+export async function searchBlocks(query: string): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('search_blocks', { query })
 }

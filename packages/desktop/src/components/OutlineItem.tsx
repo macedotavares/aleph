@@ -3,6 +3,8 @@ import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } fr
 import type { BlockWithPlacement } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { useTags } from '../hooks/useTags.js'
+import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
@@ -11,18 +13,13 @@ import { setCursorAt } from '../lib/cursor.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
-const MOCK_COMMANDS = [
-  { label: 'Turn into…', icon: '⇄' },
-  { label: 'Complete', shortcut: '⌘↩' },
-  { label: 'Add note', shortcut: '⇧↩' },
-  { label: 'Add date', shortcut: '!!' },
-  { label: 'Present', shortcut: '⇧⌘P' },
-  { label: 'Add comment', shortcut: '^M' },
-  { label: 'Duplicate' },
-  { label: 'Delete block', destructive: true },
-] as const
+interface BlockContextMenuProps {
+  onClose: () => void
+  onAddTag: () => void
+  onDelete: () => void
+}
 
-function BlockContextMenu({ onClose }: { onClose: () => void }) {
+function BlockContextMenu({ onClose, onAddTag, onDelete }: BlockContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -37,18 +34,61 @@ function BlockContextMenu({ onClose }: { onClose: () => void }) {
 
   return (
     <div ref={ref} className="block-context-menu">
-      {MOCK_COMMANDS.map((cmd) => (
+      <button
+        className="block-context-menu-item"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => { onAddTag(); onClose() }}
+      >
+        <span className="block-context-menu-label">Add tag</span>
+      </button>
+      <div className="block-context-menu-divider" />
+      {(['Turn into…', 'Complete', 'Duplicate'] as const).map((label) => (
         <button
-          key={cmd.label}
-          className={`block-context-menu-item${(cmd as { destructive?: boolean }).destructive ? ' destructive' : ''}`}
+          key={label}
+          className="block-context-menu-item"
+          disabled
           onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => { e.stopPropagation(); onClose() }}
         >
-          {'icon' in cmd && <span className="block-context-menu-icon">{cmd.icon}</span>}
-          <span className="block-context-menu-label">{cmd.label}</span>
-          {'shortcut' in cmd && <span className="block-context-menu-shortcut">{cmd.shortcut}</span>}
+          <span className="block-context-menu-label">{label}</span>
         </button>
       ))}
+      <div className="block-context-menu-divider" />
+      <button
+        className="block-context-menu-item destructive"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => { onDelete(); onClose() }}
+      >
+        <span className="block-context-menu-label">Delete block</span>
+      </button>
+    </div>
+  )
+}
+
+function MentionAutocomplete({
+  results,
+  onSelect,
+}: {
+  results: BlockWithPlacement[]
+  onSelect: (id: string, label: string) => void
+}) {
+  return (
+    <div className="mention-autocomplete">
+      {results.length === 0 ? (
+        <div className="mention-autocomplete-empty">No results</div>
+      ) : (
+        results.map((r) => (
+          <button
+            key={r.block.id}
+            className="mention-autocomplete-item"
+            onMouseDown={(e) => {
+              e.preventDefault()
+              onSelect(r.block.id, r.block.content || r.block.id.slice(0, 8))
+            }}
+          >
+            {r.block.content || <em>(empty)</em>}
+          </button>
+        ))
+      )}
     </div>
   )
 }
@@ -77,9 +117,18 @@ export function OutlineItem({
 }: OutlineItemProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [tagInputOpen, setTagInputOpen] = useState(false)
+  const [tagInputValue, setTagInputValue] = useState('')
+  const tagInputRef = useRef<HTMLInputElement>(null)
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
+
+  const { tags, addTag, removeTag } = useTags(item.block.id)
+
+  useEffect(() => {
+    if (tagInputOpen) tagInputRef.current?.focus()
+  }, [tagInputOpen])
   // Prevents concurrent keyboard operations on the same block (e.g. rapid Enter
   // presses that would otherwise each call createBlock with the same position).
   const isProcessing = useRef(false)
@@ -434,6 +483,21 @@ export function OutlineItem({
     }
   }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
 
+  const handleDeleteBlock = useCallback(async () => {
+    if (PROTECTED_IDS.has(item.block.id)) return
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const prevInfo = ctx.getPrevEditorInfo(item.block.id)
+      historyCtx.push([{ type: 'trash', blockId: item.block.id }])
+      await localDataService.trashBlock(item.block.id)
+      bump()
+      if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
+    } finally {
+      isProcessing.current = false
+    }
+  }, [item.block.id, ctx, historyCtx, bump])
+
   const handleBulletMouseDown = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault()
@@ -453,7 +517,7 @@ export function OutlineItem({
     [hasChildren, item.block.id, ancestorIds, onHoist],
   )
 
-  const { handleKeyDown, handleInput, handleFocus, handleEditorBlur } = useBlockEditor({
+  const { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention } = useBlockEditor({
     blockId: item.block.id,
     initialContent: item.block.content,
     divRef,
@@ -468,6 +532,8 @@ export function OutlineItem({
     onMoveUp: handleMoveUp,
     onMoveDown: handleMoveDown,
   })
+
+  const mentionResults = useSearchBlocks(mentionQuery)
 
   // Phase C: empty block auto-trash on blur.
   const handleBlur = useCallback(async () => {
@@ -498,7 +564,13 @@ export function OutlineItem({
               <circle cx="12" cy="2" r="1.5" fill="currentColor"/>
             </svg>
           </button>
-          {menuOpen && <BlockContextMenu onClose={() => setMenuOpen(false)} />}
+          {menuOpen && (
+            <BlockContextMenu
+              onClose={() => setMenuOpen(false)}
+              onAddTag={() => { setTagInputOpen(true); setTagInputValue('') }}
+              onDelete={handleDeleteBlock}
+            />
+          )}
         </div>
         <span className="outline-item-toggle">
           <span
@@ -528,6 +600,48 @@ export function OutlineItem({
           onFocus={handleFocus}
           onBlur={handleBlur}
         />
+        {tags.length > 0 && (
+          <div className="block-tags">
+            {tags.map((tag) => (
+              <span key={tag} className="block-tag">
+                {tag}
+                <button
+                  className="block-tag-remove"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
+                  aria-label={`Remove tag ${tag}`}
+                >×</button>
+              </span>
+            ))}
+          </div>
+        )}
+        {tagInputOpen && (
+          <input
+            ref={tagInputRef}
+            className="block-tag-input"
+            value={tagInputValue}
+            placeholder="tag name…"
+            onChange={(e) => setTagInputValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                addTag(tagInputValue)
+                setTagInputValue('')
+                setTagInputOpen(false)
+              }
+              if (e.key === 'Escape') {
+                setTagInputOpen(false)
+              }
+            }}
+            onBlur={() => setTagInputOpen(false)}
+          />
+        )}
+        {mentionQuery !== null && (
+          <MentionAutocomplete
+            results={mentionResults}
+            onSelect={insertMention}
+          />
+        )}
       </div>
       {!collapsed && hasChildren && (
         <div className="outline-item-children">

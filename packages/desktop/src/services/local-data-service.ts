@@ -1,4 +1,4 @@
-import type { Block, BlockWithPlacement, Placement } from '@aleph/shared'
+import type { Block, BlockTag, BlockWithPlacement, Placement } from '@aleph/shared'
 import * as tauri from '../lib/tauri.js'
 
 // Interface — hooks program against this, never against tauri.ts directly.
@@ -23,6 +23,10 @@ export interface LocalDataService {
     newPosition: string,
   ): Promise<Placement>
   getBacklinks(blockId: string): Promise<BlockWithPlacement[]>
+  getBlockTags(blockId: string): Promise<BlockTag[]>
+  addTag(blockId: string, tag: string): Promise<void>
+  removeTag(blockId: string, tag: string): Promise<void>
+  searchBlocks(query: string): Promise<BlockWithPlacement[]>
   trashBlock(blockId: string): Promise<void>
   restoreBlock(blockId: string): Promise<void>
   listTrash(): Promise<Block[]>
@@ -54,6 +58,18 @@ class TauriLocalDataService implements LocalDataService {
   }
   getBacklinks(blockId: string) {
     return tauri.getBacklinks(blockId)
+  }
+  getBlockTags(blockId: string) {
+    return tauri.getBlockTags(blockId)
+  }
+  addTag(blockId: string, tag: string) {
+    return tauri.addTag(blockId, tag)
+  }
+  removeTag(blockId: string, tag: string) {
+    return tauri.removeTag(blockId, tag)
+  }
+  searchBlocks(query: string) {
+    return tauri.searchBlocks(query)
   }
   trashBlock(blockId: string) {
     return tauri.trashBlock(blockId)

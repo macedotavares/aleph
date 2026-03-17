@@ -7,22 +7,15 @@
 ///   :PROPERTIES:
 ///   :ID: 00000000-0000-0000-0000-000000000001
 ///   :END:
-///   ** Library
+///   ** A tagged block   :mytag:anothertag:
 ///   :PROPERTIES:
-///   :ID: 00000000-0000-0000-0000-000000000002
+///   :ID: <uuid>
 ///   :END:
-///   ** Days
-///   :PROPERTIES:
-///   :ID: 00000000-0000-0000-0000-000000000003
-///   :END:
-///   ** A normal block
-///   *** A child block
 ///
 /// Rules:
 ///   - Heading nesting encodes parent/child; document order encodes siblings.
-///   - :ID: is written ONLY for the three anchor blocks (Root, Library, Days).
-///     All other blocks receive a fresh UUID on every load — IDs are assigned
-///     lazily when a block is first linked or embedded (not yet implemented).
+///   - ALL blocks have an :ID: drawer (stable across restarts).
+///   - Supertags are written as org heading tags: `  :tag1:tag2:` at line end.
 ///   - Trashed blocks are not serialized.
 
 use rusqlite::Connection;
@@ -30,12 +23,6 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const ROOT_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000001";
-const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
-const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
-
-/// Blocks whose IDs must survive across restarts because app code references
-/// them by their hardcoded UUID.
-const ANCHOR_IDS: &[&str] = &[ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID];
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -50,7 +37,8 @@ pub fn sync(conn: &Connection, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Parse `content` and rebuild the `blocks` + `placements` tables from scratch.
+/// Parse `content` and rebuild the `blocks`, `placements`, and `block_tags`
+/// tables from scratch.
 pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite::Error> {
     let blocks = parse(content);
 
@@ -60,6 +48,7 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         .as_millis() as i64;
 
     conn.execute("DELETE FROM trash", [])?;
+    conn.execute("DELETE FROM block_tags", [])?;
     conn.execute("DELETE FROM blocks", [])?;
 
     // Stack: (heading_level, block_id) for parent resolution.
@@ -73,14 +62,14 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             parent_stack.pop();
         }
 
-        // Level-1 has no placement row (Root is the implicit container).
         let parent_id: Option<&str> = if block.level == 1 {
             None
         } else {
             parent_stack.last().map(|(_, id)| id.as_str())
         };
 
-        // Use the preserved ID for anchor blocks; assign a fresh UUID otherwise.
+        // Preserve the ID from the org file; only generate a fresh UUID when
+        // a heading has no :ID: drawer (e.g. manually added by the user).
         let block_id = block
             .id
             .clone()
@@ -92,6 +81,15 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
              VALUES (?1, ?2, NULL, ?3, ?3)",
             rusqlite::params![block_id, block.content, now],
         )?;
+
+        // Rebuild tags from the heading tag syntax.
+        for tag in &block.tags {
+            conn.execute(
+                "INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) \
+                 VALUES (?1, ?2, ?3)",
+                rusqlite::params![block_id, tag, now],
+            )?;
+        }
 
         if let Some(pid) = parent_id {
             let idx = sibling_index.entry(pid.to_string()).or_insert(0);
@@ -137,15 +135,28 @@ fn write_block(
         )
         .unwrap_or_default();
 
-    let stars = "*".repeat(level);
-    out.push_str(&format!("{} {}\n", stars, content));
+    // Collect org tags for this block.
+    let mut tag_stmt = conn.prepare(
+        "SELECT tag FROM block_tags WHERE block_id = ?1 ORDER BY tag ASC",
+    )?;
+    let tags: Vec<String> = tag_stmt
+        .query_map([block_id], |r| r.get(0))?
+        .filter_map(|r| r.ok())
+        .collect();
 
-    // Only anchor blocks get an :ID: drawer — everyone else is just a heading.
-    if ANCHOR_IDS.contains(&block_id) {
-        out.push_str(":PROPERTIES:\n");
-        out.push_str(&format!(":ID: {}\n", block_id));
-        out.push_str(":END:\n");
-    }
+    let tag_suffix = if tags.is_empty() {
+        String::new()
+    } else {
+        format!("  :{}", tags.join(":") + ":")
+    };
+
+    let stars = "*".repeat(level);
+    out.push_str(&format!("{} {}{}\n", stars, content, tag_suffix));
+
+    // Every block gets an :ID: drawer — stable addresses are required for linking.
+    out.push_str(":PROPERTIES:\n");
+    out.push_str(&format!(":ID: {}\n", block_id));
+    out.push_str(":END:\n");
 
     let mut stmt = conn.prepare(
         "SELECT b.id \
@@ -178,6 +189,31 @@ fn index_to_key(n: usize) -> String {
     format!("{}{}", letter, digit)
 }
 
+/// Splits an org heading's text (stars + leading space already stripped) into
+/// (content, tags). Org tag syntax appends `  :tag1:tag2:` at line end.
+fn parse_heading_tags(text: &str) -> (String, Vec<String>) {
+    let text = text.trim_end();
+    if let Some(idx) = text.rfind("  :") {
+        let candidate = &text[idx + 2..];
+        if candidate.starts_with(':') && candidate.ends_with(':') && candidate.len() > 2 {
+            let inner = &candidate[1..candidate.len() - 1];
+            let tags: Vec<String> = inner
+                .split(':')
+                .filter(|t| {
+                    !t.is_empty()
+                        && t.chars()
+                            .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+                })
+                .map(|t| t.to_string())
+                .collect();
+            if !tags.is_empty() {
+                return (text[..idx].trim_end().to_string(), tags);
+            }
+        }
+    }
+    (text.to_string(), vec![])
+}
+
 // ---------------------------------------------------------------------------
 // Parser
 // ---------------------------------------------------------------------------
@@ -185,9 +221,8 @@ fn index_to_key(n: usize) -> String {
 struct OrgBlock {
     level: usize,
     content: String,
-    /// Present only for anchor blocks (those with an :ID: drawer).
-    /// All other blocks receive a fresh UUID at load time.
     id: Option<String>,
+    tags: Vec<String>,
 }
 
 fn parse(content: &str) -> Vec<OrgBlock> {
@@ -196,19 +231,9 @@ fn parse(content: &str) -> Vec<OrgBlock> {
     let mut cur_level: usize = 0;
     let mut cur_content = String::new();
     let mut cur_id: Option<String> = None;
+    let mut cur_tags: Vec<String> = Vec::new();
     let mut in_props = false;
     let mut has_block = false;
-
-    let flush = |blocks: &mut Vec<OrgBlock>,
-                 level: usize,
-                 content: &str,
-                 id: Option<String>| {
-        blocks.push(OrgBlock {
-            level,
-            content: content.to_string(),
-            id,
-        });
-    };
 
     for line in content.lines() {
         let t = line.trim_end();
@@ -217,10 +242,18 @@ fn parse(content: &str) -> Vec<OrgBlock> {
             let stars = t.bytes().take_while(|&b| b == b'*').count();
             if stars == t.len() || t.as_bytes().get(stars) == Some(&b' ') {
                 if has_block {
-                    flush(&mut blocks, cur_level, &cur_content, cur_id.take());
+                    blocks.push(OrgBlock {
+                        level: cur_level,
+                        content: cur_content.clone(),
+                        id: cur_id.take(),
+                        tags: std::mem::take(&mut cur_tags),
+                    });
                 }
+                let raw = t[stars..].trim_start();
+                let (content_str, tags) = parse_heading_tags(raw);
                 cur_level = stars;
-                cur_content = t[stars..].trim_start().to_string();
+                cur_content = content_str;
+                cur_tags = tags;
                 cur_id = None;
                 in_props = false;
                 has_block = true;
@@ -240,7 +273,12 @@ fn parse(content: &str) -> Vec<OrgBlock> {
     }
 
     if has_block {
-        flush(&mut blocks, cur_level, &cur_content, cur_id);
+        blocks.push(OrgBlock {
+            level: cur_level,
+            content: cur_content,
+            id: cur_id,
+            tags: cur_tags,
+        });
     }
 
     blocks
