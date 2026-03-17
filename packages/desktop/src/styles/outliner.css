@@ -1,21 +1,215 @@
-/* Reset paragraph margin inside outlineItems */
-.ProseMirror .outline-content > p {
-  margin: 0;
+.outliner {
+  cursor: text;
+}
+
+.outline-item {
+  position: relative;
+}
+
+.outline-item-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+/*
+ * ALIGNMENT CONTRACT — read before touching these two rules:
+ *
+ *   .outline-item-toggle  uses `height: 1.5em` and `margin-top: 2px`
+ *   .block-editor-input   uses `line-height: 1.5` and `padding-top: 2px`
+ *
+ * Both sides compute to the same first-line centre only when the toggle's
+ * `em` base equals the text font-size (14px).  That means:
+ *   → NEVER set font-size on .outline-item-toggle itself.
+ *   → If the icon needs a different size, put font-size on a child <span>
+ *     inside the toggle, not on the toggle element.
+ * Setting font-size on the toggle changes its em base, making 1.5em resolve
+ * to the wrong height and breaking vertical alignment.
+ */
+.outline-item-toggle {
+  width: 20px;
+  flex-shrink: 0;
+  height: 1.5em;      /* = 1.5 × 14px = 21px — must match text line-height */
+  margin-top: 2px;    /* must match .block-editor-input padding-top */
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  color: #bbb;
+  user-select: none;
+}
+
+.outline-item-bullet {
+  cursor: pointer;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.outline-item-bullet:hover {
+  color: #888;
+}
+
+/* Actions column (ellipsis button) */
+.outline-item-actions {
+  width: 24px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  position: relative;
+  padding-top: 4px;
+}
+
+.outline-item-menu-btn {
+  opacity: 0;
+  pointer-events: none;
+  background: none;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  color: #bbb;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+}
+
+.outline-item-row:hover .outline-item-menu-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.outline-item-menu-btn:hover {
+  color: #fff;
+  background: rgba(255,255,255,0.08);
+}
+
+/* Context menu */
+.block-context-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 4px;
+  min-width: 200px;
+  z-index: 100;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+
+.block-context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  cursor: pointer;
+  color: #ccc;
+  font-size: 13px;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.block-context-menu-item:hover {
+  background: rgba(255,255,255,0.08);
+  color: #fff;
+}
+
+.block-context-menu-item.destructive {
+  color: #e06c75;
+}
+
+.block-context-menu-item.destructive:hover {
+  background: rgba(224,108,117,0.12);
+}
+
+.block-context-menu-icon {
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.block-context-menu-label {
+  flex: 1;
+}
+
+.block-context-menu-shortcut {
+  color: #666;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.block-editor-input {
+  flex: 1;
+  outline: none;
   line-height: 1.5;
   padding: 2px 0;
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
-/* Collapse: hide outlineItem children (everything after the first <p>) */
-[data-collapsed="true"] .outline-content > *:not(:first-child) {
-  display: none;
+
+.outline-item-children {
+  padding-left: 20px;
 }
 
-/* Remove default focus outline */
-.ProseMirror:focus {
-  outline: none;
-}
-
-/* Ensure the editor fills its container */
-.ProseMirror {
+.outliner-empty {
+  color: #ccc;
   cursor: text;
+  padding: 2px 0 2px 24px;
+  user-select: none;
+}
+
+/* Breadcrumb bar — shown when a block is hoisted */
+.breadcrumb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 0 0 8px 0;
+  font-size: 12px;
+  color: #999;
+}
+
+.breadcrumb-segment {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.breadcrumb-crumb {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #666;
+  border-radius: 3px;
+}
+
+.breadcrumb-crumb:hover {
+  background: #f0f0f0;
+  color: #333;
+}
+
+.breadcrumb-sep {
+  color: #ccc;
+}
+
+.breadcrumb-current {
+  font-size: 12px;
+  color: #333;
+  padding: 2px 4px;
+}
+
+.hoist-title {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 12px 0;
+  padding-left: 20px;
 }

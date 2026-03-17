@@ -1,0 +1,550 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import type { BlockWithPlacement } from '@aleph/shared'
+import { useBlockEditor } from '../hooks/useBlockEditor.js'
+import { useChildren } from '../hooks/useChildren.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { useHistoryContext } from '../contexts/HistoryContext.js'
+import { localDataService } from '../services/local-data-service.js'
+import { setCursorAt } from '../lib/cursor.js'
+
+const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
+
+const MOCK_COMMANDS = [
+  { label: 'Turn into…', icon: '⇄' },
+  { label: 'Complete', shortcut: '⌘↩' },
+  { label: 'Add note', shortcut: '⇧↩' },
+  { label: 'Add date', shortcut: '!!' },
+  { label: 'Present', shortcut: '⇧⌘P' },
+  { label: 'Add comment', shortcut: '^M' },
+  { label: 'Duplicate' },
+  { label: 'Delete block', destructive: true },
+] as const
+
+function BlockContextMenu({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleMouseDown(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        onClose()
+      }
+    }
+    document.addEventListener('mousedown', handleMouseDown)
+    return () => document.removeEventListener('mousedown', handleMouseDown)
+  }, [onClose])
+
+  return (
+    <div ref={ref} className="block-context-menu">
+      {MOCK_COMMANDS.map((cmd) => (
+        <button
+          key={cmd.label}
+          className={`block-context-menu-item${(cmd as { destructive?: boolean }).destructive ? ' destructive' : ''}`}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => { e.stopPropagation(); onClose() }}
+        >
+          {'icon' in cmd && <span className="block-context-menu-icon">{cmd.icon}</span>}
+          <span className="block-context-menu-label">{cmd.label}</span>
+          {'shortcut' in cmd && <span className="block-context-menu-shortcut">{cmd.shortcut}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+interface OutlineItemProps {
+  item: BlockWithPlacement
+  parentBlockId: string
+  // Parent's parent blockId — where this block moves to on Shift+Tab.
+  grandparentBlockId: string | null
+  siblings: BlockWithPlacement[]
+  selfIndex: number
+  // ancestorIds: all block IDs from the current hoisted root down to (and including)
+  // this block's parent. Passed through the tree so hoisting captures the full path.
+  ancestorIds: string[]
+  onHoist: (blockId: string, ancestorIds: string[]) => void
+}
+
+export function OutlineItem({
+  item,
+  parentBlockId,
+  grandparentBlockId,
+  siblings,
+  selfIndex,
+  ancestorIds,
+  onHoist,
+}: OutlineItemProps) {
+  const [collapsed, setCollapsed] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // divRef is created here so merge handlers can reference it before useBlockEditor is called.
+  const divRef = useRef<HTMLDivElement>(null)
+  // Prevents concurrent keyboard operations on the same block (e.g. rapid Enter
+  // presses that would otherwise each call createBlock with the same position).
+  const isProcessing = useRef(false)
+  const ctx = useOutlinerContext()
+  const historyCtx = useHistoryContext()
+  const { bump } = useDataVersion()
+  const { items: children } = useChildren(item.block.id)
+  const hasChildren = children.length > 0
+
+  // A1 + normal Enter: create sibling above (cursor at start) or split block.
+  const handleEnter = useCallback(
+    async (head: string, tail: string) => {
+      if (isProcessing.current) return
+      isProcessing.current = true
+      try {
+        // A1: cursor was at position 0 — create empty sibling above; cursor stays here.
+        if (head === '') {
+          const prevSibling = siblings[selfIndex - 1]
+          const newItem = await localDataService.createBlock(
+            '',
+            null,
+            parentBlockId,
+            generateKeyBetween(prevSibling?.placement.position ?? null, item.placement.position),
+          )
+          historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
+          bump()
+          // Do NOT move focus — cursor stays in the original block.
+          return
+        }
+
+        // Save head to current block (DOM was already updated by useBlockEditor).
+        if (head !== item.block.content) {
+          await localDataService.updateBlock(item.block.id, head, null)
+        }
+
+        let newItem
+        if (hasChildren && !collapsed) {
+          // Block has visible children. Insert as the new first child so the
+          // cursor lands on the row immediately below the current block.
+          const firstChildPos = children[0]?.placement.position ?? null
+          newItem = await localDataService.createBlock(
+            tail,
+            null,
+            item.block.id,
+            generateKeyBetween(null, firstChildPos),
+          )
+        } else {
+          // No visible children — create as sibling after this block.
+          const nextSibling = siblings[selfIndex + 1]
+          newItem = await localDataService.createBlock(
+            tail,
+            null,
+            parentBlockId,
+            generateKeyBetween(
+              item.placement.position,
+              nextSibling?.placement.position ?? null,
+            ),
+          )
+        }
+        historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
+        ctx.requestFocus(newItem.block.id)
+        bump()
+      } finally {
+        isProcessing.current = false
+      }
+    },
+    [
+      hasChildren,
+      collapsed,
+      children,
+      item.block.id,
+      item.block.content,
+      item.placement.position,
+      parentBlockId,
+      ctx,
+      historyCtx,
+      bump,
+      siblings,
+      selfIndex,
+    ],
+  )
+
+  // Stable ref so handleEnterEmpty can call the latest handleShiftTab without
+  // a forward-reference / stale-closure problem.
+  const shiftTabRef = useRef<() => void>(() => {})
+
+  // A2: Enter on empty block → outdent (or no-op at root).
+  const handleEnterEmpty = useCallback(() => {
+    if (grandparentBlockId !== null) shiftTabRef.current()
+    // else: at root depth, no-op
+  }, [grandparentBlockId])
+
+  // A3: Shift+Enter → create first child.
+  const handleShiftEnter = useCallback(async () => {
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const firstChildPos = children[0]?.placement.position ?? null
+      const newItem = await localDataService.createBlock(
+        '',
+        null,
+        item.block.id,
+        generateKeyBetween(null, firstChildPos),
+      )
+      historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
+      ctx.requestFocus(newItem.block.id)
+      bump()
+    } finally {
+      isProcessing.current = false
+    }
+  }, [children, item.block.id, ctx, historyCtx, bump])
+
+  const handleBackspaceEmpty = useCallback(async () => {
+    if (PROTECTED_IDS.has(item.block.id)) return
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const prevInfo = ctx.getPrevEditorInfo(item.block.id)
+      historyCtx.push([{ type: 'trash', blockId: item.block.id }])
+      await localDataService.trashBlock(item.block.id)
+      bump()
+      if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
+    } finally {
+      isProcessing.current = false
+    }
+  }, [item.block.id, ctx, historyCtx, bump])
+
+  // Phase B: merge transfers children to the surviving block.
+  const handleMergeWithPrev = useCallback(
+    async (currentContent: string) => {
+      if (PROTECTED_IDS.has(item.block.id)) return
+      if (isProcessing.current) return
+      const prevInfo = ctx.getPrevEditorInfo(item.block.id)
+      if (!prevInfo) return
+      isProcessing.current = true
+      try {
+        const prevContent = prevInfo.el.textContent ?? ''
+        const mergedContent = prevContent + currentContent
+        const joinOffset = prevContent.length
+
+        // Update prev block DOM immediately for instant feedback.
+        prevInfo.el.textContent = mergedContent
+        prevInfo.el.dispatchEvent(new Event('input', { bubbles: true }))
+        prevInfo.el.focus()
+
+        // Place cursor at the join point.
+        setCursorAt(prevInfo.el, joinOffset)
+
+        // Persist: update prev block, remove current block.
+        await localDataService.updateBlock(prevInfo.blockId, mergedContent, null)
+        await localDataService.trashBlock(item.block.id)
+
+        // Transfer this block's children to the prev block (appended after existing children).
+        if (hasChildren) {
+          const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
+          let lastPos =
+            prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
+          for (const child of children) {
+            const newPos = generateKeyBetween(lastPos, null)
+            await localDataService.movePlacement(child.placement.id, prevInfo.blockId, newPos)
+            lastPos = newPos
+          }
+        }
+
+        historyCtx.push([
+          { type: 'content', blockId: prevInfo.blockId, before: prevContent, after: mergedContent },
+          { type: 'trash', blockId: item.block.id },
+        ])
+        bump()
+      } finally {
+        isProcessing.current = false
+      }
+    },
+    [item.block.id, hasChildren, children, ctx, historyCtx, bump],
+  )
+
+  const handleMergeWithNext = useCallback(async () => {
+    if (isProcessing.current) return
+    const nextInfo = ctx.getNextEditorInfo(item.block.id)
+    if (!nextInfo) return
+    if (PROTECTED_IDS.has(nextInfo.blockId)) return
+    isProcessing.current = true
+    try {
+      const nextChildren = await localDataService.getChildren(nextInfo.blockId)
+      const currentContent = divRef.current?.textContent ?? ''
+      const nextContent = nextInfo.el.textContent ?? ''
+      const mergedContent = currentContent + nextContent
+      const cursorOffset = currentContent.length
+
+      // Update this block's DOM immediately.
+      if (divRef.current) {
+        divRef.current.textContent = mergedContent
+        divRef.current.dispatchEvent(new Event('input', { bubbles: true }))
+        divRef.current.focus()
+        setCursorAt(divRef.current, cursorOffset)
+      }
+
+      // Persist: update this block, remove next block.
+      await localDataService.updateBlock(item.block.id, mergedContent, null)
+      await localDataService.trashBlock(nextInfo.blockId)
+
+      // Transfer next block's children to this block (appended after existing children).
+      if (nextChildren.length > 0) {
+        const currentExistingChildren = await localDataService.getChildren(item.block.id)
+        let lastPos =
+          currentExistingChildren[currentExistingChildren.length - 1]?.placement.position ?? null
+        for (const child of nextChildren) {
+          const newPos = generateKeyBetween(lastPos, null)
+          await localDataService.movePlacement(child.placement.id, item.block.id, newPos)
+          lastPos = newPos
+        }
+      }
+
+      historyCtx.push([
+        { type: 'content', blockId: item.block.id, before: currentContent, after: mergedContent },
+        { type: 'trash', blockId: nextInfo.blockId },
+      ])
+      bump()
+    } finally {
+      isProcessing.current = false
+    }
+  }, [item.block.id, ctx, historyCtx, bump, divRef])
+
+  const handleTab = useCallback(async () => {
+    if (selfIndex === 0) return // first sibling — nowhere to indent into
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const prevSibling = siblings[selfIndex - 1]
+      if (!prevSibling) return
+      const prevChildren = await localDataService.getChildren(prevSibling.block.id)
+      const lastPrevChild = prevChildren[prevChildren.length - 1]
+      const newPosition = generateKeyBetween(lastPrevChild?.placement.position ?? null, null)
+      historyCtx.push([
+        {
+          type: 'move',
+          placementId: item.placement.id,
+          oldParentId: parentBlockId,
+          oldPos: item.placement.position,
+          newParentId: prevSibling.block.id,
+          newPos: newPosition,
+        },
+      ])
+      await localDataService.movePlacement(item.placement.id, prevSibling.block.id, newPosition)
+      // forcePendingFocus, not requestFocus: the block unmounts from this parent and
+      // remounts under prevSibling, so the focusMap entry for this block is stale.
+      ctx.forcePendingFocus(item.block.id)
+      bump()
+    } finally {
+      // Defer reset: bump() schedules a re-render that unmounts this element and
+      // fires blur. The reset must happen AFTER blur so the isProcessing guard in
+      // handleBlur fires correctly and doesn't auto-trash the empty block.
+      requestAnimationFrame(() => { isProcessing.current = false })
+    }
+  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, historyCtx, bump])
+
+  const handleShiftTab = useCallback(async () => {
+    if (grandparentBlockId === null) return // root level — can't dedent further
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      // Find where the current parent sits in the grandparent's children list
+      // so we can insert this block immediately after it.
+      const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
+      const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
+      const parentEntry = grandparentChildren[parentIdx]
+      const nextAfterParent = grandparentChildren[parentIdx + 1]
+      const newPosition = generateKeyBetween(
+        parentEntry?.placement.position ?? null,
+        nextAfterParent?.placement.position ?? null,
+      )
+      historyCtx.push([
+        {
+          type: 'move',
+          placementId: item.placement.id,
+          oldParentId: parentBlockId,
+          oldPos: item.placement.position,
+          newParentId: grandparentBlockId,
+          newPos: newPosition,
+        },
+      ])
+      await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPosition)
+      // Same reasoning as handleTab: block remounts under new parent.
+      ctx.forcePendingFocus(item.block.id)
+      bump()
+    } finally {
+      // Same deferred reset as handleTab — see comment there.
+      requestAnimationFrame(() => { isProcessing.current = false })
+    }
+  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, ctx, historyCtx, bump])
+
+  // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
+  shiftTabRef.current = handleShiftTab
+
+  // A4: Cmd/Ctrl+↑ — move block up one sibling slot.
+  const handleMoveUp = useCallback(async () => {
+    if (selfIndex === 0) return
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const target = siblings[selfIndex - 1]
+      const before = siblings[selfIndex - 2]
+      const newPos = generateKeyBetween(
+        before?.placement.position ?? null,
+        target?.placement.position ?? null,
+      )
+      historyCtx.push([
+        {
+          type: 'move',
+          placementId: item.placement.id,
+          oldParentId: parentBlockId,
+          oldPos: item.placement.position,
+          newParentId: parentBlockId,
+          newPos,
+        },
+      ])
+      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+      ctx.forcePendingFocus(item.block.id)
+      bump()
+    } finally {
+      isProcessing.current = false
+    }
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
+
+  // A4: Cmd/Ctrl+↓ — move block down one sibling slot.
+  const handleMoveDown = useCallback(async () => {
+    if (selfIndex >= siblings.length - 1) return
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const target = siblings[selfIndex + 1]
+      const after = siblings[selfIndex + 2]
+      const newPos = generateKeyBetween(
+        target?.placement.position ?? null,
+        after?.placement.position ?? null,
+      )
+      historyCtx.push([
+        {
+          type: 'move',
+          placementId: item.placement.id,
+          oldParentId: parentBlockId,
+          oldPos: item.placement.position,
+          newParentId: parentBlockId,
+          newPos,
+        },
+      ])
+      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+      ctx.forcePendingFocus(item.block.id)
+      bump()
+    } finally {
+      isProcessing.current = false
+    }
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
+
+  const handleBulletMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (clickTimerRef.current) {
+        // Second click within 250ms → double-click → hoist
+        clearTimeout(clickTimerRef.current)
+        clickTimerRef.current = null
+        onHoist(item.block.id, ancestorIds)
+      } else {
+        clickTimerRef.current = setTimeout(() => {
+          clickTimerRef.current = null
+          if (hasChildren) setCollapsed((c) => !c)
+        }, 250)
+      }
+    },
+    [hasChildren, item.block.id, ancestorIds, onHoist],
+  )
+
+  const { handleKeyDown, handleInput, handleFocus, handleEditorBlur } = useBlockEditor({
+    blockId: item.block.id,
+    initialContent: item.block.content,
+    divRef,
+    onEnter: handleEnter,
+    onEnterEmpty: handleEnterEmpty,
+    onShiftEnter: handleShiftEnter,
+    onBackspaceEmpty: handleBackspaceEmpty,
+    onMergeWithPrev: handleMergeWithPrev,
+    onMergeWithNext: handleMergeWithNext,
+    onTab: handleTab,
+    onShiftTab: handleShiftTab,
+    onMoveUp: handleMoveUp,
+    onMoveDown: handleMoveDown,
+  })
+
+  // Phase C: empty block auto-trash on blur.
+  const handleBlur = useCallback(async () => {
+    handleEditorBlur()
+    if (isProcessing.current) return  // guard: don't auto-trash during structural ops
+    if (PROTECTED_IDS.has(item.block.id)) return
+    const content = divRef.current?.textContent ?? ''
+    if (content.length === 0) {
+      historyCtx.push([{ type: 'trash', blockId: item.block.id }])
+      await localDataService.trashBlock(item.block.id)
+      bump()
+    }
+  }, [handleEditorBlur, item.block.id, divRef, historyCtx, bump])
+
+  return (
+    <div className="outline-item">
+      <div className="outline-item-row">
+        <div className="outline-item-actions">
+          <button
+            className="outline-item-menu-btn"
+            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
+            onClick={(e) => { e.stopPropagation(); setMenuOpen((o) => !o) }}
+            aria-label="Block options"
+          >
+            <svg width="14" height="4" viewBox="0 0 14 4">
+              <circle cx="2" cy="2" r="1.5" fill="currentColor"/>
+              <circle cx="7" cy="2" r="1.5" fill="currentColor"/>
+              <circle cx="12" cy="2" r="1.5" fill="currentColor"/>
+            </svg>
+          </button>
+          {menuOpen && <BlockContextMenu onClose={() => setMenuOpen(false)} />}
+        </div>
+        <span className="outline-item-toggle">
+          <span
+            className="outline-item-bullet"
+            onMouseDown={handleBulletMouseDown}
+          >
+            {hasChildren && collapsed ? (
+              <svg width="14" height="14" viewBox="0 0 14 14">
+                <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+                <circle cx="7" cy="7" r="3" fill="currentColor"/>
+              </svg>
+            ) : (
+              <svg width="10" height="10" viewBox="0 0 10 10">
+                <circle cx="5" cy="5" r="4" fill="currentColor"/>
+              </svg>
+            )}
+          </span>
+        </span>
+        <div
+          ref={divRef}
+          data-block-id={item.block.id}
+          className="block-editor-input"
+          contentEditable
+          suppressContentEditableWarning
+          onKeyDown={handleKeyDown}
+          onInput={handleInput}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+        />
+      </div>
+      {!collapsed && hasChildren && (
+        <div className="outline-item-children">
+          {children.map((child, index) => (
+            <OutlineItem
+              key={child.block.id}
+              item={child}
+              parentBlockId={item.block.id}
+              grandparentBlockId={parentBlockId}
+              siblings={children}
+              selfIndex={index}
+              ancestorIds={[...ancestorIds, item.block.id]}
+              onHoist={onHoist}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
