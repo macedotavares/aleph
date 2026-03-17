@@ -488,7 +488,7 @@ export function OutlineItem({
         <div className="outline-item-actions">
           <button
             className="outline-item-menu-btn"
-            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
+            onMouseDown={(e) => { e.preventDefault() }}
             onClick={(e) => { e.stopPropagation(); setMenuOpen((o) => !o) }}
             aria-label="Block options"
           >
