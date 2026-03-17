@@ -55,11 +55,13 @@
 .outline-item-actions {
   width: 24px;
   flex-shrink: 0;
+  height: 1.5em;      /* mirrors toggle — keeps ellipsis vertically centred on the first line */
+  margin-top: 2px;    /* mirrors toggle */
+  align-self: flex-start;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   position: relative;
-  padding-top: 4px;
 }
 
 .outline-item-menu-btn {
@@ -67,9 +69,9 @@
   pointer-events: none;
   background: none;
   border: none;
-  padding: 2px;
+  padding: 2px 4px;
   cursor: pointer;
-  color: #bbb;
+  color: #aaa;
   border-radius: 3px;
   display: flex;
   align-items: center;
@@ -81,22 +83,22 @@
 }
 
 .outline-item-menu-btn:hover {
-  color: #fff;
-  background: rgba(255,255,255,0.08);
+  color: #333;
+  background: rgba(0,0,0,0.06);
 }
 
-/* Context menu */
+/* Context menu — light theme */
 .block-context-menu {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  background: #1e1e1e;
-  border: 1px solid #333;
+  background: #fff;
+  border: 1px solid #e0e0e0;
   border-radius: 6px;
   padding: 4px;
   min-width: 200px;
   z-index: 100;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
 }
 
 .block-context-menu-item {
@@ -108,23 +110,23 @@
   border: none;
   padding: 6px 8px;
   cursor: pointer;
-  color: #ccc;
+  color: #333;
   font-size: 13px;
   border-radius: 4px;
   text-align: left;
 }
 
 .block-context-menu-item:hover {
-  background: rgba(255,255,255,0.08);
-  color: #fff;
+  background: #f0f0f0;
+  color: #111;
 }
 
 .block-context-menu-item.destructive {
-  color: #e06c75;
+  color: #c0392b;
 }
 
 .block-context-menu-item.destructive:hover {
-  background: rgba(224,108,117,0.12);
+  background: rgba(192,57,43,0.08);
 }
 
 .block-context-menu-icon {
