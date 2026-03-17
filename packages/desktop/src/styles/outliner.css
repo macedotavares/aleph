@@ -41,10 +41,15 @@
 
 .outline-item-bullet {
   cursor: pointer;
-  line-height: 1;
+  /* 28×28 hit area — negative margins keep it centred within the 20px toggle column
+     without pushing siblings or inflating row height */
+  width: 28px;
+  height: 28px;
+  margin: -3px -4px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 4px;
 }
 
 .outline-item-bullet:hover {
@@ -53,10 +58,10 @@
 
 /* Actions column (ellipsis button) */
 .outline-item-actions {
-  width: 24px;
+  width: 28px;          /* wide enough to hold the 28px button */
   flex-shrink: 0;
-  height: 1.5em;      /* mirrors toggle — keeps ellipsis vertically centred on the first line */
-  margin-top: 2px;    /* mirrors toggle */
+  height: 1.5em;        /* mirrors toggle */
+  margin-top: 2px;      /* mirrors toggle */
   align-self: flex-start;
   display: flex;
   align-items: center;
@@ -69,12 +74,15 @@
   pointer-events: none;
   background: none;
   border: none;
-  padding: 2px 4px;
+  padding: 0;
+  width: 28px;          /* same hit area as bullet */
+  height: 28px;
   cursor: pointer;
   color: #aaa;
-  border-radius: 3px;
+  border-radius: 4px;
   display: flex;
   align-items: center;
+  justify-content: center;
 }
 
 .outline-item-row:hover .outline-item-menu-btn {
