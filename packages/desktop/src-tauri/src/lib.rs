@@ -31,15 +31,20 @@ pub fn run() {
             // org file the canonical source of truth at startup, so edits made
             // in Emacs or any external editor survive a restart.
             if org_path.exists() {
-                let content = std::fs::read_to_string(&org_path)
-                    .expect("Failed to read workspace.org");
-                org::load_into_sqlite(&conn, &content)
-                    .expect("Failed to rebuild SQLite from workspace.org");
+                match std::fs::read_to_string(&org_path) {
+                    Ok(content) => {
+                        if let Err(e) = org::load_into_sqlite(&conn, &content) {
+                            eprintln!("[org] failed to rebuild SQLite from workspace.org: {e}");
+                        }
+                    }
+                    Err(e) => eprintln!("[org] failed to read workspace.org: {e}"),
+                }
                 // Re-run seed to ensure the protected anchor blocks exist
                 // (handles the case where the org file was manually edited
                 // and a seed block was accidentally removed).
-                db::seed::seed_if_needed(&conn)
-                    .expect("Failed to re-seed after org load");
+                if let Err(e) = db::seed::seed_if_needed(&conn) {
+                    eprintln!("[seed] failed to re-seed after org load: {e}");
+                }
             }
 
             // Sync current SQLite state to org (creates the file on first launch).
