@@ -302,7 +302,7 @@ export function useBlockEditor({
     const cursorOffset = getCursorOffset(el)
     const beforeCursor = text.slice(0, cursorOffset)
     const atIdx = beforeCursor.lastIndexOf('@')
-    if (atIdx !== -1 && !beforeCursor.slice(atIdx + 1).includes(' ')) {
+    if (atIdx !== -1) {
       setMentionQuery(beforeCursor.slice(atIdx + 1))
       mentionAnchorRef.current = atIdx
     } else {

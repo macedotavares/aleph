@@ -67,29 +67,58 @@ function BlockContextMenu({ onClose, onAddTag, onDelete }: BlockContextMenuProps
 
 function MentionAutocomplete({
   results,
+  selectedIndex,
+  query,
   onSelect,
+  onCreateBlock,
 }: {
   results: BlockWithPlacement[]
+  selectedIndex: number
+  query: string
   onSelect: (id: string, label: string) => void
+  onCreateBlock: () => void
 }) {
+  const createRef = useRef<HTMLButtonElement | null>(null)
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  useEffect(() => {
+    if (selectedIndex === -1) {
+      createRef.current?.scrollIntoView({ block: 'nearest' })
+    } else {
+      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selectedIndex])
+
+  const createLabel = query ? `Create "${query}"` : 'Create new block'
+
   return (
     <div className="mention-autocomplete">
-      {results.length === 0 ? (
+      <button
+        ref={createRef}
+        className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+        onMouseDown={(e) => {
+          e.preventDefault()
+          onCreateBlock()
+        }}
+      >
+        + {createLabel}
+      </button>
+      {results.length === 0 && query !== '' && (
         <div className="mention-autocomplete-empty">No results</div>
-      ) : (
-        results.map((r) => (
-          <button
-            key={r.block.id}
-            className="mention-autocomplete-item"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              onSelect(r.block.id, r.block.content || r.block.id.slice(0, 8))
-            }}
-          >
-            {r.block.content || <em>(empty)</em>}
-          </button>
-        ))
       )}
+      {results.map((r, i) => (
+        <button
+          key={r.block.id}
+          ref={el => { itemRefs.current[i] = el }}
+          className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            onSelect(r.block.id, r.block.content || r.block.id.slice(0, 8))
+          }}
+        >
+          {r.block.content || <em>(empty)</em>}
+        </button>
+      ))}
     </div>
   )
 }
@@ -605,6 +634,56 @@ export function OutlineItem({
 
   const mentionResults = useSearchBlocks(mentionQuery)
 
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
+  useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
+
+  const createAndMentionBlock = useCallback(async () => {
+    if (mentionQuery === null) return
+    const label = mentionQuery || 'Untitled'
+    const nextSibling = siblings[selfIndex + 1]
+    const newBlock = await localDataService.createBlock(
+      label,
+      null,
+      parentBlockId,
+      generateKeyBetween(item.placement.position, nextSibling?.placement.position ?? null),
+    )
+    insertMention(newBlock.block.id, label)
+  }, [mentionQuery, parentBlockId, item.placement.position, siblings, selfIndex, insertMention])
+
+  const handleKeyDownWithMention = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (mentionQuery !== null) {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault()
+          createAndMentionBlock()
+          return
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          setSelectedMentionIndex(i => Math.min(i + 1, mentionResults.length - 1))
+          return
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          setSelectedMentionIndex(i => Math.max(i - 1, -1))
+          return
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          if (selectedMentionIndex === -1) {
+            createAndMentionBlock()
+          } else {
+            const r = mentionResults[selectedMentionIndex]
+            if (r) insertMention(r.block.id, r.block.content || r.block.id.slice(0, 8))
+          }
+          return
+        }
+      }
+      handleKeyDown(e)
+    },
+    [mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
+  )
+
   // Render inline links on mount (after useBlockEditor's textContent-setting effect).
   useEffect(() => {
     const el = divRef.current
@@ -709,7 +788,7 @@ export function OutlineItem({
           className="block-editor-input"
           contentEditable
           suppressContentEditableWarning
-          onKeyDown={handleKeyDown}
+          onKeyDown={handleKeyDownWithMention}
           onInput={handleInput}
           onFocus={handleFocusWrapped}
           onBlur={handleBlur}
@@ -754,7 +833,10 @@ export function OutlineItem({
         {mentionQuery !== null && (
           <MentionAutocomplete
             results={mentionResults}
+            selectedIndex={selectedMentionIndex}
+            query={mentionQuery}
             onSelect={insertMention}
+            onCreateBlock={createAndMentionBlock}
           />
         )}
       </div>

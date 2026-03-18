@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { generateKeyBetween } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -13,22 +13,70 @@ import '../styles/outliner.css'
 
 function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[]) => void }) {
   const { block } = useBlock(blockId)
-  const content = block?.content || '…'
-  if (!hasLinks(content)) {
-    return <h2 className="hoist-title">{content}</h2>
-  }
-  const handleMouseDown = (e: React.MouseEvent<HTMLHeadingElement>) => {
+  const divRef = useRef<HTMLDivElement>(null)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const initialized = useRef(false)
+
+  // Set initial content once block data is available.
+  useEffect(() => {
+    const el = divRef.current
+    if (!el || !block || initialized.current) return
+    initialized.current = true
+    const content = block.content || ''
+    if (hasLinks(content)) {
+      el.dataset.rawContent = content
+      el.innerHTML = renderLinksHTML(content)
+    } else {
+      el.textContent = content
+    }
+  }, [block])
+
+  // Flush pending save on unmount.
+  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
+
+  const handleInput = useCallback(() => {
+    const el = divRef.current
+    if (!el) return
+    const text = el.textContent ?? ''
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      localDataService.updateBlock(blockId, text, null)
+    }, 300)
+  }, [blockId])
+
+  const handleBlur = useCallback(() => {
+    const el = divRef.current
+    if (!el) return
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      localDataService.updateBlock(blockId, el.textContent ?? '', null)
+    }
+  }, [blockId])
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Prevent newlines — this is a title, not a multi-line block.
+    if (e.key === 'Enter') e.preventDefault()
+  }, [])
+
+  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
     if (!target) return
     const linkId = target.dataset.linkId
     if (!linkId) return
     e.preventDefault()
     onHoist(linkId, [blockId])
-  }
+  }, [blockId, onHoist])
+
   return (
-    <h2
+    <div
+      ref={divRef}
       className="hoist-title"
-      dangerouslySetInnerHTML={{ __html: renderLinksHTML(content) }}
+      contentEditable
+      suppressContentEditableWarning
+      onInput={handleInput}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
       onMouseDown={handleMouseDown}
     />
   )
