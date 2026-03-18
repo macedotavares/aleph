@@ -1,0 +1,2 @@
+- [ ] Moving blocks with Cmd+shift+arrow
+	- currently, moving a block up and down ignores its original nesting level, progressively promoting it until it’s at the root. Subsequent moving makes it jump over siblings. I want to mimic Workflowy’s behaviour: blocks can only move if they’re able to maintain their current nesting level.
