@@ -5,7 +5,7 @@ function sanitizeTag(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
+    .replace(/[^\p{L}\p{N}_-]/gu, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
 }
