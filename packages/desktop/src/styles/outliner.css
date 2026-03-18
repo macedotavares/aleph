@@ -339,3 +339,16 @@
   color: #aaa;
   text-align: center;
 }
+
+/* Inline block links — rendered when the block is unfocused */
+.inline-link {
+  color: #4f46e5;
+  border-bottom: 1px solid #c7d2fe;
+  cursor: pointer !important;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.inline-link:hover {
+  background: #eef2ff;
+}
