@@ -58,10 +58,11 @@ export function OutlinerProvider({
     focusMap.current.set(blockId, focusFn)
     if (pendingFocus.current === blockId) {
       pendingFocus.current = null
-      setTimeout(() => {
-        const fn = focusMap.current.get(blockId)
-        if (fn) fn()
-      }, 0)
+      // Use the closure directly rather than a focusMap lookup so that a
+      // subsequent unregisterBlock call (from the old instance's cleanup
+      // running after this registration) cannot delete this entry and
+      // prevent focus from being set on the newly-mounted instance.
+      setTimeout(() => focusFn(), 0)
     }
   }, [])
 
