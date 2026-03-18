@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import { generateKeyBetween } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -8,12 +8,29 @@ import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { OutlinerProvider } from '../contexts/OutlinerContext.js'
+import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
 import '../styles/outliner.css'
 
-function HoistTitle({ blockId }: { blockId: string }) {
+function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[]) => void }) {
   const { block } = useBlock(blockId)
+  const content = block?.content || '…'
+  if (!hasLinks(content)) {
+    return <h2 className="hoist-title">{content}</h2>
+  }
+  const handleMouseDown = (e: React.MouseEvent<HTMLHeadingElement>) => {
+    const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
+    if (!target) return
+    const linkId = target.dataset.linkId
+    if (!linkId) return
+    e.preventDefault()
+    onHoist(linkId, [blockId])
+  }
   return (
-    <h2 className="hoist-title">{block?.content || '…'}</h2>
+    <h2
+      className="hoist-title"
+      dangerouslySetInnerHTML={{ __html: renderLinksHTML(content) }}
+      onMouseDown={handleMouseDown}
+    />
   )
 }
 
@@ -95,8 +112,8 @@ function OutlinerWithHoisting({ rootId }: OutlinerProps) {
   return (
     <OutlinerProvider containerRef={containerRef}>
       <div ref={containerRef} className="outliner">
-        <BreadcrumbBar hoistStack={hoistStack} hoistedBlockId={hoistedBlockId} rootId={rootId} onNavigate={navigateTo} />
-        {hoistedBlockId !== rootId && <HoistTitle blockId={hoistedBlockId} />}
+        <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} onNavigate={navigateTo} />
+        {hoistedBlockId !== rootId && <HoistTitle blockId={hoistedBlockId} onHoist={hoist} />}
         <OutlinerInner
           hoistedBlockId={hoistedBlockId}
           onHoist={hoist}

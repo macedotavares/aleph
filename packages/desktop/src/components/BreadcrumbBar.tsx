@@ -1,4 +1,5 @@
 import { useBlock } from '../hooks/useBlock.js'
+import { contentToPlainText } from '../lib/render-links.js'
 
 interface CrumbProps {
   blockId: string
@@ -8,7 +9,8 @@ interface CrumbProps {
 
 function Crumb({ blockId, rootId, onClick }: CrumbProps) {
   const { block } = useBlock(blockId)
-  const label = blockId === rootId ? 'Home' : (block?.content?.trim() || '…')
+  const raw = block?.content?.trim() || '…'
+  const label = blockId === rootId ? 'Home' : contentToPlainText(raw)
   return (
     <button className="breadcrumb-crumb" onClick={onClick} title={label}>
       {label.length > 30 ? label.slice(0, 30) + '…' : label}
@@ -16,24 +18,16 @@ function Crumb({ blockId, rootId, onClick }: CrumbProps) {
   )
 }
 
-function CrumbLabel({ blockId }: { blockId: string }) {
-  const { block } = useBlock(blockId)
-  const label = block?.content?.trim() || '…'
-  return <span>{label.length > 30 ? label.slice(0, 30) + '…' : label}</span>
-}
-
 interface BreadcrumbBarProps {
   // Stack of ancestor blockIds (bottom → top of hoist history).
   hoistStack: string[]
-  // Currently hoisted block (shown as the last non-clickable crumb).
-  hoistedBlockId: string
   // Root block id — shown as "Home".
   rootId: string
   // Pops back to the ancestor at the given stack index.
   onNavigate: (index: number) => void
 }
 
-export function BreadcrumbBar({ hoistStack, hoistedBlockId, rootId, onNavigate }: BreadcrumbBarProps) {
+export function BreadcrumbBar({ hoistStack, rootId, onNavigate }: BreadcrumbBarProps) {
   if (hoistStack.length === 0) return null
 
   return (
@@ -44,9 +38,6 @@ export function BreadcrumbBar({ hoistStack, hoistedBlockId, rootId, onNavigate }
           <span className="breadcrumb-sep">›</span>
         </span>
       ))}
-      <span className="breadcrumb-current">
-        <CrumbLabel blockId={hoistedBlockId} />
-      </span>
     </nav>
   )
 }
