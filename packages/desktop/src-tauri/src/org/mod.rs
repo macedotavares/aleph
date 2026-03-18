@@ -85,11 +85,15 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             .clone()
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
 
+        let block_created_at = block.created_at.unwrap_or(now);
         conn.execute(
-            "INSERT OR REPLACE INTO blocks \
-             (id, content, type, created_at, updated_at) \
-             VALUES (?1, ?2, NULL, ?3, ?3)",
-            rusqlite::params![block_id, block.content, now],
+            "INSERT INTO blocks (id, content, type, created_at, updated_at) \
+             VALUES (?1, ?2, NULL, ?3, ?4) \
+             ON CONFLICT(id) DO UPDATE SET \
+               content    = excluded.content, \
+               type       = excluded.type, \
+               updated_at = excluded.updated_at",
+            rusqlite::params![block_id, block.content, block_created_at, now],
         )?;
 
         // Rebuild tags from the heading tag syntax.
@@ -126,12 +130,20 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
 // ---------------------------------------------------------------------------
 
 fn serialize(conn: &Connection) -> Result<String, rusqlite::Error> {
-    // Collect IDs of blocks referenced by [[id:uuid][label]] links so they
-    // get a stable :ID: drawer. All other non-anchor blocks are written
-    // without an ID and receive a fresh UUID on the next load.
-    let linked_ids = collect_linked_ids(conn)?;
+    // Collect IDs of blocks that need a stable :ID: drawer:
+    //   - blocks referenced by [[id:uuid][label]] links
+    //   - blocks that carry at least one supertag
+    // All other non-anchor blocks are written without an ID and receive a
+    // fresh UUID on the next load.
+    let mut stable_ids = collect_linked_ids(conn)?;
+    let mut tag_stmt = conn.prepare("SELECT DISTINCT block_id FROM block_tags")?;
+    let tagged: Vec<String> = tag_stmt
+        .query_map([], |r| r.get(0))?
+        .filter_map(|r| r.ok())
+        .collect();
+    stable_ids.extend(tagged);
     let mut out = String::new();
-    write_block(conn, ROOT_BLOCK_ID, 1, &mut out, &linked_ids)?;
+    write_block(conn, ROOT_BLOCK_ID, 1, &mut out, &stable_ids)?;
     Ok(out)
 }
 
@@ -168,11 +180,11 @@ fn write_block(
     out: &mut String,
     linked_ids: &HashSet<String>,
 ) -> Result<(), rusqlite::Error> {
-    let content: String = conn
+    let (content, created_at): (String, i64) = conn
         .query_row(
-            "SELECT content FROM blocks WHERE id = ?1",
+            "SELECT content, created_at FROM blocks WHERE id = ?1",
             [block_id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .unwrap_or_default();
 
@@ -196,9 +208,11 @@ fn write_block(
 
     // Write :ID: only for anchor blocks and blocks that have been linked to.
     // Plain unlinked blocks get a fresh UUID on each load — no drawer needed.
+    // Stable-ID blocks also get :CREATED: so the timestamp survives restarts.
     if ANCHOR_IDS.contains(&block_id) || linked_ids.contains(block_id) {
         out.push_str(":PROPERTIES:\n");
         out.push_str(&format!(":ID: {}\n", block_id));
+        out.push_str(&format!(":CREATED: {}\n", created_at));
         out.push_str(":END:\n");
     }
 
@@ -267,6 +281,7 @@ struct OrgBlock {
     content: String,
     id: Option<String>,
     tags: Vec<String>,
+    created_at: Option<i64>,
 }
 
 fn parse(content: &str) -> Vec<OrgBlock> {
@@ -276,6 +291,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
     let mut cur_content = String::new();
     let mut cur_id: Option<String> = None;
     let mut cur_tags: Vec<String> = Vec::new();
+    let mut cur_created_at: Option<i64> = None;
     let mut in_props = false;
     let mut has_block = false;
 
@@ -291,6 +307,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                         content: cur_content.clone(),
                         id: cur_id.take(),
                         tags: std::mem::take(&mut cur_tags),
+                        created_at: cur_created_at.take(),
                     });
                 }
                 let raw = t[stars..].trim_start();
@@ -299,6 +316,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                 cur_content = content_str;
                 cur_tags = tags;
                 cur_id = None;
+                cur_created_at = None;
                 in_props = false;
                 has_block = true;
                 continue;
@@ -312,6 +330,8 @@ fn parse(content: &str) -> Vec<OrgBlock> {
         } else if in_props {
             if let Some(v) = t.strip_prefix(":ID:") {
                 cur_id = Some(v.trim().to_string());
+            } else if let Some(v) = t.strip_prefix(":CREATED:") {
+                cur_created_at = v.trim().parse::<i64>().ok();
             }
         }
     }
@@ -322,6 +342,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
             content: cur_content,
             id: cur_id,
             tags: cur_tags,
+            created_at: cur_created_at,
         });
     }
 
