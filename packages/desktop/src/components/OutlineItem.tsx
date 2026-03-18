@@ -10,6 +10,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setCursorAt } from '../lib/cursor.js'
+import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
@@ -353,10 +354,10 @@ export function OutlineItem({
   }, [item.block.id, ctx, historyCtx, bump, divRef])
 
   const handleTab = useCallback(async () => {
-    if (selfIndex === 0) return // first sibling — nowhere to indent into
     if (isProcessing.current) return
-    isProcessing.current = true
+    isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
+      if (selfIndex === 0) return // first sibling — nowhere to indent into
       const prevSibling = siblings[selfIndex - 1]
       if (!prevSibling) return
       const prevChildren = await localDataService.getChildren(prevSibling.block.id)
@@ -386,10 +387,10 @@ export function OutlineItem({
   }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, historyCtx, bump])
 
   const handleShiftTab = useCallback(async () => {
-    if (grandparentBlockId === null) return // root level — can't dedent further
     if (isProcessing.current) return
-    isProcessing.current = true
+    isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
+      if (grandparentBlockId === null) return // root level — can't dedent further
       // Find where the current parent sits in the grandparent's children list
       // so we can insert this block immediately after it.
       const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
@@ -423,65 +424,134 @@ export function OutlineItem({
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
 
-  // A4: Cmd/Ctrl+↑ — move block up one sibling slot.
+  // A4: Cmd/Ctrl+↑ — move block up one sibling slot, or escape parent if first child.
   const handleMoveUp = useCallback(async () => {
-    if (selfIndex === 0) return
     if (isProcessing.current) return
     isProcessing.current = true
+    let crossParent = false
     try {
-      const target = siblings[selfIndex - 1]
-      const before = siblings[selfIndex - 2]
-      const newPos = generateKeyBetween(
-        before?.placement.position ?? null,
-        target?.placement.position ?? null,
-      )
-      historyCtx.push([
-        {
-          type: 'move',
-          placementId: item.placement.id,
-          oldParentId: parentBlockId,
-          oldPos: item.placement.position,
-          newParentId: parentBlockId,
-          newPos,
-        },
-      ])
-      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
-      ctx.forcePendingFocus(item.block.id)
-      bump()
+      if (selfIndex > 0) {
+        // Normal case: swap with previous sibling (same parent).
+        const target = siblings[selfIndex - 1]
+        const before = siblings[selfIndex - 2]
+        const newPos = generateKeyBetween(
+          before?.placement.position ?? null,
+          target?.placement.position ?? null,
+        )
+        historyCtx.push([
+          {
+            type: 'move',
+            placementId: item.placement.id,
+            oldParentId: parentBlockId,
+            oldPos: item.placement.position,
+            newParentId: parentBlockId,
+            newPos,
+          },
+        ])
+        await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+        ctx.forcePendingFocus(item.block.id)
+        bump()
+      } else if (grandparentBlockId !== null) {
+        // At first sibling: escape parent — become sibling just before the parent.
+        const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
+        const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
+        const parentEntry = grandparentChildren[parentIdx]
+        const beforeParent = grandparentChildren[parentIdx - 1]
+        const newPos = generateKeyBetween(
+          beforeParent?.placement.position ?? null,
+          parentEntry?.placement.position ?? null,
+        )
+        historyCtx.push([
+          {
+            type: 'move',
+            placementId: item.placement.id,
+            oldParentId: parentBlockId,
+            oldPos: item.placement.position,
+            newParentId: grandparentBlockId,
+            newPos,
+          },
+        ])
+        await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPos)
+        ctx.forcePendingFocus(item.block.id)
+        bump()
+        crossParent = true
+      }
+      // else: root-level first sibling — no-op
     } finally {
-      isProcessing.current = false
+      // Cross-parent moves unmount this element and fire blur — defer the reset
+      // so the isProcessing guard in handleBlur stays active until after blur.
+      // Same-parent swaps don't unmount, so reset synchronously to avoid a
+      // window where the stale mounted instance can re-trigger the escape branch.
+      if (crossParent) {
+        requestAnimationFrame(() => { isProcessing.current = false })
+      } else {
+        isProcessing.current = false
+      }
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, ctx, historyCtx, bump])
 
-  // A4: Cmd/Ctrl+↓ — move block down one sibling slot.
+  // A4: Cmd/Ctrl+↓ — move block down one sibling slot, or escape parent if last child.
   const handleMoveDown = useCallback(async () => {
-    if (selfIndex >= siblings.length - 1) return
     if (isProcessing.current) return
     isProcessing.current = true
+    let crossParent = false
     try {
-      const target = siblings[selfIndex + 1]
-      const after = siblings[selfIndex + 2]
-      const newPos = generateKeyBetween(
-        target?.placement.position ?? null,
-        after?.placement.position ?? null,
-      )
-      historyCtx.push([
-        {
-          type: 'move',
-          placementId: item.placement.id,
-          oldParentId: parentBlockId,
-          oldPos: item.placement.position,
-          newParentId: parentBlockId,
-          newPos,
-        },
-      ])
-      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
-      ctx.forcePendingFocus(item.block.id)
-      bump()
+      if (selfIndex < siblings.length - 1) {
+        // Normal case: swap with next sibling (same parent).
+        const target = siblings[selfIndex + 1]
+        const after = siblings[selfIndex + 2]
+        const newPos = generateKeyBetween(
+          target?.placement.position ?? null,
+          after?.placement.position ?? null,
+        )
+        historyCtx.push([
+          {
+            type: 'move',
+            placementId: item.placement.id,
+            oldParentId: parentBlockId,
+            oldPos: item.placement.position,
+            newParentId: parentBlockId,
+            newPos,
+          },
+        ])
+        await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+        ctx.forcePendingFocus(item.block.id)
+        bump()
+      } else if (grandparentBlockId !== null) {
+        // At last sibling: escape parent — become sibling just after the parent.
+        const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
+        const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
+        const parentEntry = grandparentChildren[parentIdx]
+        const afterParent = grandparentChildren[parentIdx + 1]
+        const newPos = generateKeyBetween(
+          parentEntry?.placement.position ?? null,
+          afterParent?.placement.position ?? null,
+        )
+        historyCtx.push([
+          {
+            type: 'move',
+            placementId: item.placement.id,
+            oldParentId: parentBlockId,
+            oldPos: item.placement.position,
+            newParentId: grandparentBlockId,
+            newPos,
+          },
+        ])
+        await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPos)
+        ctx.forcePendingFocus(item.block.id)
+        bump()
+        crossParent = true
+      }
+      // else: root-level last sibling — no-op
     } finally {
-      isProcessing.current = false
+      // See handleMoveUp for the reasoning behind crossParent vs sync reset.
+      if (crossParent) {
+        requestAnimationFrame(() => { isProcessing.current = false })
+      } else {
+        isProcessing.current = false
+      }
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, ctx, historyCtx, bump])
 
   const handleDeleteBlock = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
@@ -535,18 +605,62 @@ export function OutlineItem({
 
   const mentionResults = useSearchBlocks(mentionQuery)
 
-  // Phase C: empty block auto-trash on blur.
+  // Render inline links on mount (after useBlockEditor's textContent-setting effect).
+  useEffect(() => {
+    const el = divRef.current
+    if (!el || !hasLinks(item.block.content)) return
+    el.dataset.rawContent = item.block.content
+    el.innerHTML = renderLinksHTML(item.block.content)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Phase C: empty block auto-trash on blur + render inline links.
   const handleBlur = useCallback(async () => {
     handleEditorBlur()
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
     if (PROTECTED_IDS.has(item.block.id)) return
-    const content = divRef.current?.textContent ?? ''
+    const el = divRef.current
+    const content = el?.textContent ?? ''
     if (content.length === 0) {
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
       bump()
+      return
+    }
+    // Swap raw text → rendered HTML so links show as styled spans while unfocused.
+    if (el && hasLinks(content)) {
+      el.dataset.rawContent = content
+      el.innerHTML = renderLinksHTML(content)
     }
   }, [handleEditorBlur, item.block.id, divRef, historyCtx, bump])
+
+  // MouseDown on a rendered inline-link span → hoist to that block.
+  // Must be mousedown (not click) so we can preventDefault before onFocus fires
+  // and restores raw text, which would destroy the span before click fires.
+  const handleDivMouseDown = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
+      if (!target) return
+      const linkId = target.dataset.linkId
+      if (!linkId) return
+      e.preventDefault()
+      e.stopPropagation()
+      // Push just the current hoisted root (ancestorIds[0]) so the breadcrumb
+      // trail shows where we navigated from and the user can go back.
+      onHoist(linkId, [ancestorIds[0]!])
+    },
+    [onHoist, ancestorIds],
+  )
+
+  // Restore raw text before editor hook snapshots it for history / saving.
+  const handleFocusWrapped = useCallback(() => {
+    const el = divRef.current
+    if (el && el.dataset.rawContent !== undefined) {
+      el.textContent = el.dataset.rawContent
+      delete el.dataset.rawContent
+    }
+    handleFocus()
+  }, [divRef, handleFocus])
 
   return (
     <div className="outline-item">
@@ -554,7 +668,7 @@ export function OutlineItem({
         <div className="outline-item-actions">
           <button
             className="outline-item-menu-btn"
-            onMouseDown={(e) => { e.preventDefault() }}
+            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
             onClick={(e) => { e.stopPropagation(); setMenuOpen((o) => !o) }}
             aria-label="Block options"
           >
@@ -597,8 +711,9 @@ export function OutlineItem({
           suppressContentEditableWarning
           onKeyDown={handleKeyDown}
           onInput={handleInput}
-          onFocus={handleFocus}
+          onFocus={handleFocusWrapped}
           onBlur={handleBlur}
+          onMouseDown={handleDivMouseDown}
         />
         {tags.length > 0 && (
           <div className="block-tags">
