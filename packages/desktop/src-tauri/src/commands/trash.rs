@@ -8,7 +8,7 @@ use tauri::State;
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .unwrap_or_default()
         .as_millis() as i64
 }
 
@@ -18,7 +18,7 @@ pub fn trash_block(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<(), AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
 
     conn.execute(
@@ -39,7 +39,7 @@ pub fn restore_block(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<(), AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
     let rows = conn.execute(
         "DELETE FROM trash WHERE block_id = ?1",
@@ -59,7 +59,7 @@ pub fn restore_block(
 
 #[tauri::command]
 pub fn list_trash(state: State<DbState>) -> Result<Vec<Block>, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at

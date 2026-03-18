@@ -9,7 +9,7 @@ use uuid::Uuid;
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .unwrap_or_default()
         .as_millis() as i64
 }
 
@@ -18,7 +18,7 @@ pub fn get_children(
     parent_id: Option<String>,
     state: State<DbState>,
 ) -> Result<Vec<BlockWithPlacement>, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -64,7 +64,7 @@ pub fn create_placement(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<Placement, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
     let placement_id = Uuid::new_v4().to_string();
 
@@ -96,7 +96,7 @@ pub fn move_placement(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<Placement, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
     let rows = conn.execute(
         "UPDATE placements SET parent_id = ?1, position = ?2 WHERE id = ?3",
@@ -133,7 +133,7 @@ pub fn get_backlinks(
     block_id: String,
     state: State<DbState>,
 ) -> Result<Vec<BlockWithPlacement>, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,

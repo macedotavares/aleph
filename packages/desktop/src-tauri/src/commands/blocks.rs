@@ -39,7 +39,7 @@ pub struct BlockWithPlacement {
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .unwrap_or_default()
         .as_millis() as i64
 }
 
@@ -54,7 +54,7 @@ pub struct BlockTag {
 
 #[tauri::command]
 pub fn get_block_tags(block_id: String, state: State<DbState>) -> Result<Vec<BlockTag>, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn.prepare(
         "SELECT block_id, tag, created_at FROM block_tags WHERE block_id = ?1 ORDER BY tag ASC",
     )?;
@@ -77,7 +77,7 @@ pub fn add_tag(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<(), AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
     conn.execute(
         "INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?1, ?2, ?3)",
@@ -96,7 +96,7 @@ pub fn remove_tag(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<(), AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     conn.execute(
         "DELETE FROM block_tags WHERE block_id = ?1 AND tag = ?2",
         rusqlite::params![block_id, tag],
@@ -112,7 +112,7 @@ pub fn search_blocks(
     query: String,
     state: State<DbState>,
 ) -> Result<Vec<BlockWithPlacement>, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let pattern = format!("%{}%", query);
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -154,7 +154,7 @@ pub fn search_blocks(
 
 #[tauri::command]
 pub fn get_block(id: String, state: State<DbState>) -> Result<Block, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let block = conn.query_row(
         "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
         [&id],
@@ -180,7 +180,7 @@ pub fn create_block(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<BlockWithPlacement, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
     let block_id = Uuid::new_v4().to_string();
     let placement_id = Uuid::new_v4().to_string();
@@ -227,7 +227,7 @@ pub fn update_block(
     state: State<DbState>,
     org_state: State<OrgState>,
 ) -> Result<Block, AppError> {
-    let conn = state.0.lock().unwrap();
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
 
     let rows = conn.execute(
