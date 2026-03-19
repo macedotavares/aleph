@@ -1,15 +1,37 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, DAYS_BLOCK_ID } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
+import { BlockPropertiesTable } from './BlockPropertiesTable.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { HistoryProvider } from '../contexts/HistoryContext.js'
+import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
-import { OutlinerProvider } from '../contexts/OutlinerContext.js'
+import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
 import '../styles/outliner.css'
+
+// Calendar formatting utilities
+export interface CalendarMeta {
+  year?: number
+  monthName?: string
+}
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+export function formatDayLabel(dayNum: number, monthName: string, year: number): string {
+  const monthIndex = MONTH_NAMES.indexOf(monthName)
+  if (monthIndex === -1) return String(dayNum)
+  const date = new Date(year, monthIndex, dayNum)
+  const weekday = DAY_NAMES[date.getDay()]
+  return `${weekday}, ${dayNum} ${monthName}`
+}
 
 function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[]) => void }) {
   const { block } = useBlock(blockId)
@@ -17,7 +39,6 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const initialized = useRef(false)
 
-  // Set initial content once block data is available.
   useEffect(() => {
     const el = divRef.current
     if (!el || !block || initialized.current) return
@@ -31,7 +52,6 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
     }
   }, [block])
 
-  // Flush pending save on unmount.
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
 
   const handleInput = useCallback(() => {
@@ -55,7 +75,6 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
   }, [blockId])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    // Prevent newlines — this is a title, not a multi-line block.
     if (e.key === 'Enter') e.preventDefault()
   }, [])
 
@@ -82,23 +101,33 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
   )
 }
 
+// Re-export for backwards compatibility
+export { BlockPropertiesTable as HoistedBlockProperties } from './BlockPropertiesTable.js'
+export type { BlockPropertiesTableProps as HoistedBlockPropertiesProps } from './BlockPropertiesTable.js'
+
 interface OutlinerProps {
   rootId: string
+  initialHoistId?: string | undefined
+  initialHoistStack?: string[] | undefined
+  title?: string | undefined
 }
 
 interface OutlinerInnerProps {
   hoistedBlockId: string
   onHoist: (blockId: string, ancestorIds: string[]) => void
+  calendarMeta: CalendarMeta | null
 }
 
-function OutlinerInner({ hoistedBlockId, onHoist }: OutlinerInnerProps) {
+function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerProps) {
   const { items, loading } = useChildren(hoistedBlockId)
   const { bump } = useDataVersion()
+  const ctx = useOutlinerContext()
 
   const handleCreateFirst = useCallback(async () => {
-    await localDataService.createBlock('', null, hoistedBlockId, generateKeyBetween(null, null))
+    const newItem = await localDataService.createBlock('', null, hoistedBlockId, generateKeyBetween(null, null))
     bump()
-  }, [hoistedBlockId, bump])
+    ctx.requestFocus(newItem.block.id)
+  }, [hoistedBlockId, bump, ctx])
 
   if (loading && items.length === 0) return null
 
@@ -122,30 +151,108 @@ function OutlinerInner({ hoistedBlockId, onHoist }: OutlinerInnerProps) {
           selfIndex={index}
           ancestorIds={[hoistedBlockId]}
           onHoist={onHoist}
+          calendarMeta={calendarMeta}
         />
       ))}
     </>
   )
 }
 
-function OutlinerWithHoisting({ rootId }: OutlinerProps) {
-  const [hoistedBlockId, setHoistedBlockId] = useState<string>(rootId)
-  const [hoistStack, setHoistStack] = useState<string[]>([])
+/** Compute the calendarMeta for the children of the hoisted block. */
+function useCalendarContext(rootId: string, hoistStack: string[], hoistedBlockId: string): CalendarMeta | null {
+  const isCalendar = rootId === DAYS_BLOCK_ID
+
+  // Determine how deep in the calendar hierarchy we are.
+  // hoistStack contains ancestors from root to just before the hoisted block.
+  // For calendar: DAYS_BLOCK_ID > year > month > day
+  // calendarDepth: number of calendar levels consumed by the hoist.
+  //   0 = hoisted to DAYS_BLOCK_ID (children are years)
+  //   1 = hoisted to a year (children are months)
+  //   2 = hoisted to a month (children are days)
+  //   3 = hoisted to a day (children are normal blocks)
+  const calendarDepth = isCalendar
+    ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
+    : -1
+
+  // Fetch blocks needed for context (year and month content).
+  // For depth=1 (hoisted to year): need year block content
+  // For depth=2 (hoisted to month): need year and month block content
+  const yearBlockId = calendarDepth >= 1
+    ? (calendarDepth === 1 ? hoistedBlockId : hoistStack.find((_, i) => i > 0 && hoistStack[i - 1] === rootId) ?? hoistStack[1])
+    : null
+  const monthBlockId = calendarDepth >= 2
+    ? (calendarDepth === 2 ? hoistedBlockId : hoistStack[hoistStack.length - 1])
+    : null
+
+  const { block: yearBlock } = useBlock(yearBlockId ?? '')
+  const { block: monthBlock } = useBlock(monthBlockId ?? '')
+
+  if (!isCalendar) return null
+  if (calendarDepth >= 3) return null // hoisted to a day — children are normal blocks
+
+  const meta: CalendarMeta = {}
+  if (yearBlock && yearBlockId) {
+    meta.year = parseInt(yearBlock.content, 10)
+  }
+  if (monthBlock && monthBlockId) {
+    meta.monthName = monthBlock.content
+  }
+  return meta
+}
+
+/** Format the calendar title for the hoisted block. */
+function CalendarTitle({ hoistedBlockId, hoistStack, rootId }: { hoistedBlockId: string; hoistStack: string[]; rootId: string }) {
+  const { block: hoistedBlock } = useBlock(hoistedBlockId)
+  // Determine depth in calendar hierarchy
+  const calendarDepth = hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1
+
+  // Fetch year and month blocks from hoistStack for day title formatting
+  const yearBlockId = calendarDepth >= 2 ? hoistStack[1] : null
+  const monthBlockId = calendarDepth >= 3 ? hoistStack[2] : null
+  const { block: yearBlock } = useBlock(yearBlockId ?? '')
+  const { block: monthBlock } = useBlock(monthBlockId ?? '')
+
+  if (!hoistedBlock) return null
+
+  let titleText: string
+  if (calendarDepth === 1) {
+    // Hoisted to a year
+    titleText = hoistedBlock.content
+  } else if (calendarDepth === 2) {
+    // Hoisted to a month
+    const year = yearBlock?.content ?? ''
+    titleText = `${hoistedBlock.content} ${year}`
+  } else if (calendarDepth === 3) {
+    // Hoisted to a day
+    const year = yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear()
+    const monthName = monthBlock?.content ?? ''
+    const dayNum = parseInt(hoistedBlock.content, 10)
+    titleText = formatDayLabel(dayNum, monthName, year)
+  } else {
+    titleText = 'Calendar'
+  }
+
+  return <div className="section-title">{titleText}</div>
+}
+
+function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
+  const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
+  const [hoistStack, setHoistStack] = useState<string[]>(
+    initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
+  )
+
+  const isCalendar = rootId === DAYS_BLOCK_ID
+  const calendarMeta = useCalendarContext(rootId, hoistStack, hoistedBlockId)
 
   const hoist = useCallback(
     (blockId: string, ancestorIds: string[]) => {
-      // Don't hoist to the same block we're already viewing.
       if (blockId === hoistedBlockId) return
-      // ancestorIds contains the full path from the current hoisted root down to
-      // the clicked block's parent — push all of them onto the stack so breadcrumbs
-      // show every intermediate level even when jumping directly to a deep block.
       setHoistStack((s) => [...s, ...ancestorIds])
       setHoistedBlockId(blockId)
     },
     [hoistedBlockId],
   )
 
-  // Navigate back to an ancestor at a specific index in the stack.
   const navigateTo = useCallback((index: number) => {
     setHoistStack((s) => {
       const ancestor = s[index]
@@ -156,25 +263,44 @@ function OutlinerWithHoisting({ rootId }: OutlinerProps) {
   }, [])
 
   const containerRef = useRef<HTMLDivElement>(null)
+  const showCalendarTitle = isCalendar && hoistedBlockId !== rootId
 
   return (
     <OutlinerProvider containerRef={containerRef}>
       <div ref={containerRef} className="outliner">
         <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} onNavigate={navigateTo} />
-        {hoistedBlockId !== rootId && <HoistTitle blockId={hoistedBlockId} onHoist={hoist} />}
+        {title && hoistedBlockId === rootId && <div className="section-title">{title}</div>}
+        {title && hoistedBlockId !== rootId && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
+        {!title && isCalendar && !showCalendarTitle && (
+          <div className="section-title">Calendar</div>
+        )}
+        {showCalendarTitle && (
+          <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} />
+        )}
+        {!title && !isCalendar && hoistedBlockId !== rootId && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
+        {hoistedBlockId !== rootId && (
+          <BlockPropertiesTable
+            blockId={hoistedBlockId}
+            onHoist={hoist}
+            ancestorIds={[...hoistStack, hoistedBlockId]}
+          />
+        )}
         <OutlinerInner
           hoistedBlockId={hoistedBlockId}
           onHoist={hoist}
+          calendarMeta={calendarMeta}
         />
       </div>
     </OutlinerProvider>
   )
 }
 
-export function Outliner({ rootId }: OutlinerProps) {
+export function Outliner({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
   return (
-    <HistoryProvider>
-      <OutlinerWithHoisting rootId={rootId} />
-    </HistoryProvider>
+    <CollapseProvider>
+      <HistoryProvider>
+        <OutlinerWithHoisting rootId={rootId} initialHoistId={initialHoistId} initialHoistStack={initialHoistStack} title={title} />
+      </HistoryProvider>
+    </CollapseProvider>
   )
 }
