@@ -12,9 +12,14 @@ function sanitizeTag(raw: string): string {
 
 export function useTags(blockId: string) {
   const [tags, setTags] = useState<string[]>([])
+  const [tagsLoaded, setTagsLoaded] = useState(false)
 
   useEffect(() => {
-    localDataService.getBlockTags(blockId).then((ts) => setTags(ts.map((t) => t.tag)))
+    setTagsLoaded(false)
+    localDataService.getBlockTags(blockId).then((ts) => {
+      setTags(ts.map((t) => t.tag))
+      setTagsLoaded(true)
+    })
   }, [blockId])
 
   const addTag = useCallback(
@@ -35,5 +40,5 @@ export function useTags(blockId: string) {
     [blockId],
   )
 
-  return { tags, addTag, removeTag }
+  return { tags, tagsLoaded, addTag, removeTag }
 }

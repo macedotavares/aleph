@@ -3,6 +3,7 @@ import type { BlockWithPlacement } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlinerProvider } from '../contexts/OutlinerContext.js'
 import { HistoryProvider } from '../contexts/HistoryContext.js'
+import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -135,46 +136,48 @@ export function TagView({ tag }: TagViewProps) {
   }, [])
 
   return (
-    <HistoryProvider>
-      <OutlinerProvider containerRef={containerRef}>
-        <div className="outliner" ref={containerRef}>
-          {canGoBack && (
-            <nav className="breadcrumb-bar">
-              <span className="breadcrumb-segment">
-                <button className="breadcrumb-crumb" onClick={navigateBack}>
-                  Tags
-                </button>
-                <span className="breadcrumb-sep">›</span>
-              </span>
-            </nav>
-          )}
+    <CollapseProvider>
+      <HistoryProvider>
+        <OutlinerProvider containerRef={containerRef}>
+          <div className="outliner" ref={containerRef}>
+            {canGoBack && (
+              <nav className="breadcrumb-bar">
+                <span className="breadcrumb-segment">
+                  <button className="breadcrumb-crumb" onClick={navigateBack}>
+                    Tags
+                  </button>
+                  <span className="breadcrumb-sep">›</span>
+                </span>
+              </nav>
+            )}
 
-          <div className="hoist-title" style={{ cursor: 'default' }}>{tag}</div>
+            <div className="hoist-title" style={{ cursor: 'default' }}>{tag}</div>
 
-          <div style={{ marginBottom: '16px' }}>
-            <div className="tag-view-section-header">Schema</div>
-            <PropertyDefinitionsList tag={tag} onHoist={handleHoist} />
-          </div>
-
-          <div className="tag-view-section-header">
-            {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'}
-          </div>
-          {blocks.map((item, index) => (
-            <TaggedBlockWithProperties
-              key={item.block.id}
-              item={item}
-              siblings={blocks}
-              selfIndex={index}
-              onHoist={handleHoist}
-            />
-          ))}
-          {blocks.length === 0 && (
-            <div className="outliner-empty">
-              No blocks tagged {tag} yet.
+            <div style={{ marginBottom: '16px' }}>
+              <div className="tag-view-section-header">Schema</div>
+              <PropertyDefinitionsList tag={tag} onHoist={handleHoist} />
             </div>
-          )}
-        </div>
-      </OutlinerProvider>
-    </HistoryProvider>
+
+            <div className="tag-view-section-header">
+              {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'}
+            </div>
+            {blocks.map((item, index) => (
+              <TaggedBlockWithProperties
+                key={item.block.id}
+                item={item}
+                siblings={blocks}
+                selfIndex={index}
+                onHoist={handleHoist}
+              />
+            ))}
+            {blocks.length === 0 && (
+              <div className="outliner-empty">
+                No blocks tagged {tag} yet.
+              </div>
+            )}
+          </div>
+        </OutlinerProvider>
+      </HistoryProvider>
+    </CollapseProvider>
   )
 }

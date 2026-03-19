@@ -109,7 +109,7 @@ export function OutlineItem({
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
 
-  const { tags, addTag, removeTag } = useTags(item.block.id)
+  const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id)
   const { navigateToTag } = useNavigationContext()
 
   useEffect(() => {
@@ -728,7 +728,9 @@ export function OutlineItem({
   const handleBlur = useCallback(async () => {
     handleEditorBlur()
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
+    if (ctx.isBlockMoving(item.block.id)) return  // guard: block is mid-move (context-level, survives remount)
     if (PROTECTED_IDS.has(item.block.id)) return
+    if (!tagsLoaded) return  // guard: tags still loading after remount — don't auto-trash
     const el = divRef.current
     const content = el?.textContent ?? ''
     if (content.length === 0 && tags.length === 0) {
@@ -742,7 +744,7 @@ export function OutlineItem({
       el.dataset.rawContent = content
       el.innerHTML = renderLinksHTML(content)
     }
-  }, [handleEditorBlur, item.block.id, divRef, historyCtx, bump, tags])
+  }, [handleEditorBlur, item.block.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Must be mousedown (not click) so we can preventDefault before onFocus fires

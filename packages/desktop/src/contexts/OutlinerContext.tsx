@@ -15,6 +15,10 @@ interface OutlinerContextValue {
   // the focusMap check and sets pendingFocus unconditionally so the newly-mounted
   // component picks it up in registerBlock.
   forcePendingFocus: (blockId: string) => void
+  // Returns true if the given block is in the middle of a structural move
+  // (Tab/Shift+Tab). Used by handleBlur to suppress auto-trash — the per-instance
+  // isProcessing ref doesn't survive unmount/remount, but this context-level set does.
+  isBlockMoving: (blockId: string) => boolean
   // col: optional character offset to restore after navigating. Spec §11.3.
   focusPrev: (col?: number) => void
   focusNext: (col?: number) => void
@@ -28,6 +32,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   unregisterBlock: () => {},
   requestFocus: () => {},
   forcePendingFocus: () => {},
+  isBlockMoving: () => false,
   focusPrev: () => {},
   focusNext: () => {},
   getPrevEditorInfo: () => null,
@@ -53,6 +58,10 @@ export function OutlinerProvider({
 }) {
   const focusMap = useRef<Map<string, () => void>>(new Map())
   const pendingFocus = useRef<string | null>(null)
+  // Tracks blocks currently in a structural move (Tab/Shift+Tab). Persists
+  // across instance unmount/remount so handleBlur on either old or new instance
+  // can suppress auto-trash.
+  const movingBlocks = useRef<Set<string>>(new Set())
 
   const registerBlock = useCallback((blockId: string, focusFn: () => void) => {
     focusMap.current.set(blockId, focusFn)
@@ -62,7 +71,12 @@ export function OutlinerProvider({
       // subsequent unregisterBlock call (from the old instance's cleanup
       // running after this registration) cannot delete this entry and
       // prevent focus from being set on the newly-mounted instance.
-      setTimeout(() => focusFn(), 0)
+      setTimeout(() => {
+        focusFn()
+        // Clear the moving flag after focus is restored — the block has
+        // successfully remounted and received focus.
+        movingBlocks.current.delete(blockId)
+      }, 0)
     }
   }, [])
 
@@ -81,6 +95,11 @@ export function OutlinerProvider({
 
   const forcePendingFocus = useCallback((blockId: string) => {
     pendingFocus.current = blockId
+    movingBlocks.current.add(blockId)
+  }, [])
+
+  const isBlockMoving = useCallback((blockId: string) => {
+    return movingBlocks.current.has(blockId)
   }, [])
 
   const focusPrev = useCallback(
@@ -150,6 +169,7 @@ export function OutlinerProvider({
         unregisterBlock,
         requestFocus,
         forcePendingFocus,
+        isBlockMoving,
         focusPrev,
         focusNext,
         getPrevEditorInfo,
