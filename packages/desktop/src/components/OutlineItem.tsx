@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import type { CalendarMeta } from './Outliner.js'
+import { formatDayLabel } from './Outliner.js'
+import { BlockPropertiesTable } from './BlockPropertiesTable.js'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
+import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setCursorAt } from '../lib/cursor.js'
 import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
+import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
@@ -65,64 +73,6 @@ function BlockContextMenu({ onClose, onAddTag, onDelete }: BlockContextMenuProps
   )
 }
 
-function MentionAutocomplete({
-  results,
-  selectedIndex,
-  query,
-  onSelect,
-  onCreateBlock,
-}: {
-  results: BlockWithPlacement[]
-  selectedIndex: number
-  query: string
-  onSelect: (id: string, label: string) => void
-  onCreateBlock: () => void
-}) {
-  const createRef = useRef<HTMLButtonElement | null>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-
-  useEffect(() => {
-    if (selectedIndex === -1) {
-      createRef.current?.scrollIntoView({ block: 'nearest' })
-    } else {
-      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [selectedIndex])
-
-  const createLabel = query ? `Create "${query}"` : 'Create new block'
-
-  return (
-    <div className="mention-autocomplete">
-      <button
-        ref={createRef}
-        className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
-        onMouseDown={(e) => {
-          e.preventDefault()
-          onCreateBlock()
-        }}
-      >
-        + {createLabel}
-      </button>
-      {results.length === 0 && query !== '' && (
-        <div className="mention-autocomplete-empty">No results</div>
-      )}
-      {results.map((r, i) => (
-        <button
-          key={r.block.id}
-          ref={el => { itemRefs.current[i] = el }}
-          className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            onSelect(r.block.id, r.block.content || r.block.id.slice(0, 8))
-          }}
-        >
-          {r.block.content || <em>(empty)</em>}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 interface OutlineItemProps {
   item: BlockWithPlacement
   parentBlockId: string
@@ -134,6 +84,8 @@ interface OutlineItemProps {
   // this block's parent. Passed through the tree so hoisting captures the full path.
   ancestorIds: string[]
   onHoist: (blockId: string, ancestorIds: string[]) => void
+  calendarMeta: CalendarMeta | null
+  parentIsCalendarBlock?: boolean
 }
 
 export function OutlineItem({
@@ -144,8 +96,11 @@ export function OutlineItem({
   selfIndex,
   ancestorIds,
   onHoist,
+  calendarMeta,
+  parentIsCalendarBlock,
 }: OutlineItemProps) {
-  const [collapsed, setCollapsed] = useState(false)
+  const { isCollapsed, toggleCollapsed } = useCollapseContext()
+  const collapsed = isCollapsed(item.block.id)
   const [menuOpen, setMenuOpen] = useState(false)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
@@ -155,6 +110,7 @@ export function OutlineItem({
   const divRef = useRef<HTMLDivElement>(null)
 
   const { tags, addTag, removeTag } = useTags(item.block.id)
+  const { navigateToTag } = useNavigationContext()
 
   useEffect(() => {
     if (tagInputOpen) tagInputRef.current?.focus()
@@ -167,6 +123,34 @@ export function OutlineItem({
   const { bump } = useDataVersion()
   const { items: children } = useChildren(item.block.id)
   const hasChildren = children.length > 0
+  const { properties } = useBlockProperties(item.block.id)
+  const hasProperties = properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
+  const hasHiddenContent = hasChildren || hasProperties
+
+  // Calendar block detection — determine role and format label.
+  // calendarMeta has no year/month → this is a year block
+  // calendarMeta has year but no month → this is a month block
+  // calendarMeta has year and month → this is a day block
+  const isCalendarBlock = calendarMeta !== null
+  const calendarRole: 'year' | 'month' | 'day' | null = calendarMeta
+    ? (calendarMeta.year == null ? 'year'
+      : calendarMeta.monthName == null ? 'month'
+      : 'day')
+    : null
+
+  // Compute the formatted label for calendar day blocks.
+  const calendarLabel = calendarRole === 'day' && calendarMeta?.year && calendarMeta?.monthName
+    ? formatDayLabel(parseInt(item.block.content, 10), calendarMeta.monthName, calendarMeta.year)
+    : null
+
+  // Compute calendarMeta for this block's children.
+  let childCalendarMeta: CalendarMeta | null = null
+  if (calendarRole === 'year') {
+    childCalendarMeta = { year: parseInt(item.block.content, 10) }
+  } else if (calendarRole === 'month' && calendarMeta?.year != null) {
+    childCalendarMeta = { year: calendarMeta.year, monthName: item.block.content }
+  }
+  // day blocks' children are normal blocks → childCalendarMeta stays null
 
   // A1 + normal Enter: create sibling above (cursor at start) or split block.
   const handleEnter = useCallback(
@@ -420,6 +404,7 @@ export function OutlineItem({
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (grandparentBlockId === null) return // root level — can't dedent further
+      if (parentIsCalendarBlock) return // can't escape a calendar block
       // Find where the current parent sits in the grandparent's children list
       // so we can insert this block immediately after it.
       const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
@@ -448,7 +433,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, ctx, historyCtx, bump])
+  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -480,7 +465,7 @@ export function OutlineItem({
         await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
         ctx.forcePendingFocus(item.block.id)
         bump()
-      } else if (grandparentBlockId !== null) {
+      } else if (grandparentBlockId !== null && !parentIsCalendarBlock) {
         // At first sibling: escape parent — become sibling just before the parent.
         const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
         const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
@@ -517,7 +502,7 @@ export function OutlineItem({
         isProcessing.current = false
       }
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump])
 
   // A4: Cmd/Ctrl+↓ — move block down one sibling slot, or escape parent if last child.
   const handleMoveDown = useCallback(async () => {
@@ -546,7 +531,7 @@ export function OutlineItem({
         await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
         ctx.forcePendingFocus(item.block.id)
         bump()
-      } else if (grandparentBlockId !== null) {
+      } else if (grandparentBlockId !== null && !parentIsCalendarBlock) {
         // At last sibling: escape parent — become sibling just after the parent.
         const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
         const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
@@ -580,7 +565,7 @@ export function OutlineItem({
         isProcessing.current = false
       }
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump])
 
   const handleDeleteBlock = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
@@ -609,14 +594,14 @@ export function OutlineItem({
       } else {
         clickTimerRef.current = setTimeout(() => {
           clickTimerRef.current = null
-          if (hasChildren) setCollapsed((c) => !c)
+          if (hasHiddenContent) toggleCollapsed(item.block.id)
         }, 250)
       }
     },
-    [hasChildren, item.block.id, ancestorIds, onHoist],
+    [hasHiddenContent, item.block.id, ancestorIds, onHoist, toggleCollapsed],
   )
 
-  const { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention } = useBlockEditor({
+  const { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, tagQuery, applyTag } = useBlockEditor({
     blockId: item.block.id,
     initialContent: item.block.content,
     divRef,
@@ -633,9 +618,32 @@ export function OutlineItem({
   })
 
   const mentionResults = useSearchBlocks(mentionQuery)
-
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
+
+  const { tags: tagResults } = useSearchTags(tagQuery)
+  const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
+  useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
+
+  const sanitizeTagQuery = (q: string) =>
+    q.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+
+  const applyTagAndAdd = useCallback(async (tag: string) => {
+    isProcessing.current = true
+    try {
+      applyTag(tag)
+      await addTag(tag)
+    } finally {
+      requestAnimationFrame(() => { isProcessing.current = false })
+    }
+  }, [applyTag, addTag])
+
+  const createTagFromQuery = useCallback(() => {
+    if (tagQuery === null) return
+    const tag = sanitizeTagQuery(tagQuery)
+    if (!tag) return
+    void applyTagAndAdd(tag)
+  }, [tagQuery, applyTagAndAdd])
 
   const createAndMentionBlock = useCallback(async () => {
     if (mentionQuery === null) return
@@ -652,6 +660,29 @@ export function OutlineItem({
 
   const handleKeyDownWithMention = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (tagQuery !== null) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          setSelectedTagIndex(i => Math.min(i + 1, tagResults.length - 1))
+          return
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          setSelectedTagIndex(i => Math.max(i - 1, -1))
+          return
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          if (selectedTagIndex === -1 || tagResults.length === 0) {
+            createTagFromQuery()
+          } else {
+            const tag = tagResults[selectedTagIndex]
+            if (tag) void applyTagAndAdd(tag)
+          }
+          return
+        }
+        // Let Escape bubble to handleKeyDown which calls closeTag.
+      }
       if (mentionQuery !== null) {
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
           e.preventDefault()
@@ -681,7 +712,7 @@ export function OutlineItem({
       }
       handleKeyDown(e)
     },
-    [mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
+    [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
   )
 
   // Render inline links on mount (after useBlockEditor's textContent-setting effect).
@@ -700,7 +731,7 @@ export function OutlineItem({
     if (PROTECTED_IDS.has(item.block.id)) return
     const el = divRef.current
     const content = el?.textContent ?? ''
-    if (content.length === 0) {
+    if (content.length === 0 && tags.length === 0) {
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
       bump()
@@ -711,7 +742,7 @@ export function OutlineItem({
       el.dataset.rawContent = content
       el.innerHTML = renderLinksHTML(content)
     }
-  }, [handleEditorBlur, item.block.id, divRef, historyCtx, bump])
+  }, [handleEditorBlur, item.block.id, divRef, historyCtx, bump, tags])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Must be mousedown (not click) so we can preventDefault before onFocus fires
@@ -740,6 +771,55 @@ export function OutlineItem({
     }
     handleFocus()
   }, [divRef, handleFocus])
+
+  // Calendar blocks get a simplified, non-editable render.
+  if (isCalendarBlock) {
+    const displayLabel = calendarLabel ?? item.block.content
+    return (
+      <div className="outline-item">
+        <div className="outline-item-row">
+          <span className="outline-item-toggle">
+            <span
+              className="outline-item-bullet"
+              onMouseDown={handleBulletMouseDown}
+            >
+              {hasHiddenContent && collapsed ? (
+                <svg width="14" height="14" viewBox="0 0 14 14">
+                  <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+                  <circle cx="7" cy="7" r="3" fill="currentColor"/>
+                </svg>
+              ) : (
+                <svg width="10" height="10" viewBox="0 0 10 10">
+                  <circle cx="5" cy="5" r="4" fill="currentColor"/>
+                </svg>
+              )}
+            </span>
+          </span>
+          <div className="block-editor-input calendar-label">
+            {displayLabel}
+          </div>
+        </div>
+        {!collapsed && hasChildren && (
+          <div className="outline-item-children">
+            {children.map((child, index) => (
+              <OutlineItem
+                key={child.block.id}
+                item={child}
+                parentBlockId={item.block.id}
+                grandparentBlockId={parentBlockId}
+                siblings={children}
+                selfIndex={index}
+                ancestorIds={[...ancestorIds, item.block.id]}
+                onHoist={onHoist}
+                calendarMeta={childCalendarMeta}
+                parentIsCalendarBlock
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="outline-item">
@@ -770,7 +850,7 @@ export function OutlineItem({
             className="outline-item-bullet"
             onMouseDown={handleBulletMouseDown}
           >
-            {hasChildren && collapsed ? (
+            {hasHiddenContent && collapsed ? (
               <svg width="14" height="14" viewBox="0 0 14 14">
                 <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
                 <circle cx="7" cy="7" r="3" fill="currentColor"/>
@@ -798,7 +878,13 @@ export function OutlineItem({
           <div className="block-tags">
             {tags.map((tag) => (
               <span key={tag} className="block-tag">
-                {tag}
+                <button
+                  className="block-tag-name"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => navigateToTag(tag)}
+                >
+                  {tag}
+                </button>
                 <button
                   className="block-tag-remove"
                   onMouseDown={(e) => e.preventDefault()}
@@ -830,6 +916,15 @@ export function OutlineItem({
             onBlur={() => setTagInputOpen(false)}
           />
         )}
+        {tagQuery !== null && (
+          <TagAutocomplete
+            results={tagResults}
+            selectedIndex={selectedTagIndex}
+            query={tagQuery}
+            onSelect={applyTagAndAdd}
+            onCreate={createTagFromQuery}
+          />
+        )}
         {mentionQuery !== null && (
           <MentionAutocomplete
             results={mentionResults}
@@ -840,6 +935,15 @@ export function OutlineItem({
           />
         )}
       </div>
+      {!collapsed && hasProperties && (
+        <div className="outline-item-children">
+          <BlockPropertiesTable
+            blockId={item.block.id}
+            onHoist={onHoist}
+            ancestorIds={[...ancestorIds, item.block.id]}
+          />
+        </div>
+      )}
       {!collapsed && hasChildren && (
         <div className="outline-item-children">
           {children.map((child, index) => (
@@ -852,6 +956,7 @@ export function OutlineItem({
               selfIndex={index}
               ancestorIds={[...ancestorIds, item.block.id]}
               onHoist={onHoist}
+              calendarMeta={childCalendarMeta}
             />
           ))}
         </div>

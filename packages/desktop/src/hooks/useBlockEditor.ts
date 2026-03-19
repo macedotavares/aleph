@@ -64,6 +64,12 @@ export function useBlockEditor({
   const isMentionOpenRef = useRef(false)
   useEffect(() => { isMentionOpenRef.current = mentionQuery !== null }, [mentionQuery])
 
+  // Tag autocomplete state: non-null while the user is typing a #tag query.
+  const [tagQuery, setTagQuery] = useState<string | null>(null)
+  const tagAnchorRef = useRef<number>(-1)
+  const isTagOpenRef = useRef(false)
+  useEffect(() => { isTagOpenRef.current = tagQuery !== null }, [tagQuery])
+
   // Stable ref so keydown handler never needs to be recreated when callbacks change.
   const handlersRef = useRef({
     onEnter,
@@ -128,6 +134,32 @@ export function useBlockEditor({
     mentionAnchorRef.current = -1
   }, [])
 
+  const closeTag = useCallback(() => {
+    setTagQuery(null)
+    tagAnchorRef.current = -1
+  }, [])
+
+  // Strips the `#query` text from content, saves, and closes the tag popup.
+  // The caller is responsible for calling addTag with the selected tag name.
+  const applyTag = useCallback(
+    (tag: string) => {
+      void tag // tag is used by caller; we only strip the trigger text here
+      const el = divRef.current
+      if (!el) return
+      const text = el.textContent ?? ''
+      const anchor = tagAnchorRef.current
+      if (anchor === -1) return
+      const cursorOffset = getCursorOffset(el)
+      const newText = text.slice(0, anchor) + text.slice(cursorOffset)
+      el.textContent = newText
+      setCursorAt(el, anchor)
+      closeTag()
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      localDataService.updateBlock(blockId, newText, null)
+    },
+    [blockId, divRef, closeTag],
+  )
+
   const insertMention = useCallback(
     (id: string, label: string) => {
       const el = divRef.current
@@ -175,10 +207,11 @@ export function useBlockEditor({
       const el = divRef.current
       if (!el) return
 
-      // Close mention autocomplete on Escape.
-      if (e.key === 'Escape' && isMentionOpenRef.current) {
+      // Close autocomplete popups on Escape.
+      if (e.key === 'Escape' && (isMentionOpenRef.current || isTagOpenRef.current)) {
         e.preventDefault()
         closeMention()
+        closeTag()
         return
       }
 
@@ -290,7 +323,7 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, blockId, divRef, historyCtx, closeMention],
+    [ctx, blockId, divRef, historyCtx, closeMention, closeTag],
   )
 
   const handleInput = useCallback(() => {
@@ -298,22 +331,29 @@ export function useBlockEditor({
     if (!el) return
     const text = el.textContent ?? ''
 
-    // Detect @mention: look for `@` before the cursor with no space after it.
+    // Detect @mention / #tag triggers — whichever occurs later (closer to cursor) wins.
     const cursorOffset = getCursorOffset(el)
     const beforeCursor = text.slice(0, cursorOffset)
     const atIdx = beforeCursor.lastIndexOf('@')
-    if (atIdx !== -1) {
+    const hashIdx = beforeCursor.lastIndexOf('#')
+    if (hashIdx !== -1 && hashIdx > atIdx) {
+      setTagQuery(beforeCursor.slice(hashIdx + 1))
+      tagAnchorRef.current = hashIdx
+      if (isMentionOpenRef.current) closeMention()
+    } else if (atIdx !== -1) {
       setMentionQuery(beforeCursor.slice(atIdx + 1))
       mentionAnchorRef.current = atIdx
+      if (isTagOpenRef.current) closeTag()
     } else {
       if (isMentionOpenRef.current) closeMention()
+      if (isTagOpenRef.current) closeTag()
     }
 
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
       localDataService.updateBlock(blockId, text, null)
     }, 300)
-  }, [blockId, divRef, closeMention])
+  }, [blockId, divRef, closeMention, closeTag])
 
-  return { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, closeMention }
+  return { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, closeMention, tagQuery, applyTag, closeTag }
 }
