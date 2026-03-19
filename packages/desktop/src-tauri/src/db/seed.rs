@@ -4,12 +4,22 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const ROOT_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000001";
 const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
 const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
+const TAGS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000004";
+const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
+
+const ANCHOR_IDS: &[&str] = &[
+    ROOT_BLOCK_ID,
+    LIBRARY_BLOCK_ID,
+    DAYS_BLOCK_ID,
+    TAGS_BLOCK_ID,
+    PROPERTIES_BLOCK_ID,
+];
 
 pub fn seed_if_needed(conn: &Connection) -> Result<()> {
     // Always restore seed blocks from trash — they must never stay deleted.
     conn.execute(
-        "DELETE FROM trash WHERE block_id IN (?1, ?2, ?3)",
-        [ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID],
+        "DELETE FROM trash WHERE block_id IN (?1, ?2, ?3, ?4, ?5)",
+        [ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID],
     )?;
 
     // Create seed blocks if they don't exist yet.
@@ -30,29 +40,19 @@ pub fn seed_if_needed(conn: &Connection) -> Result<()> {
         .unwrap()
         .as_millis() as i64;
 
-    conn.execute(
-        "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
-        [ROOT_BLOCK_ID, "Root", &now.to_string()],
-    )?;
-
-    conn.execute(
-        "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
-        [LIBRARY_BLOCK_ID, "Library", &now.to_string()],
-    )?;
-
-    conn.execute(
-        "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
-        [DAYS_BLOCK_ID, "Days", &now.to_string()],
-    )?;
+    for (id, label) in ANCHOR_IDS.iter().zip(["Root", "Library", "Calendar", "Tags", "Properties"]) {
+        conn.execute(
+            "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
+            [*id, label, &now.to_string()],
+        )?;
+    }
 
     ensure_seed_placements(conn)?;
 
     Ok(())
 }
 
-/// Ensure Library and Days exist as blocks and have placements under Root.
-/// Uses INSERT OR IGNORE so it's safe to call even after a partial org load
-/// that may have rebuilt those blocks with wrong IDs.
+/// Ensure Library, Calendar, Tags, and Properties exist as blocks and have placements under Root.
 fn ensure_seed_placements(conn: &Connection) -> Result<()> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -68,7 +68,9 @@ fn ensure_seed_placements(conn: &Connection) -> Result<()> {
 
     for (block_id, label, position) in [
         (LIBRARY_BLOCK_ID, "Library", "a0"),
-        (DAYS_BLOCK_ID, "Days", "a1"),
+        (DAYS_BLOCK_ID, "Calendar", "a1"),
+        (TAGS_BLOCK_ID, "Tags", "a2"),
+        (PROPERTIES_BLOCK_ID, "Properties", "a3"),
     ] {
         // Guarantee the block itself exists with the canonical ID.
         conn.execute(

@@ -21,9 +21,19 @@ pub fn run() {
             let app_data_dir = app
                 .path()
                 .app_data_dir()
-                .expect("Failed to resolve app data directory");
+                .map_err(|e| format!("Failed to resolve app data directory: {e}"))?;
 
-            let conn = db::init_db(&app_data_dir).expect("Failed to initialise database");
+            // Write panic info to stderr and to crash.log in the app data dir.
+            // Installed here (not at process start) so we have the correct path.
+            let crash_log_path = app_data_dir.join("crash.log");
+            std::panic::set_hook(Box::new(move |info| {
+                let msg = format!("[PANIC] {info}\n");
+                eprintln!("{msg}");
+                let _ = std::fs::write(&crash_log_path, &msg);
+            }));
+
+            let conn = db::init_db(&app_data_dir)
+                .map_err(|e| format!("Failed to initialise database: {e}"))?;
 
             let org_path = app_data_dir.join("workspace.org");
 
@@ -65,6 +75,25 @@ pub fn run() {
             commands::blocks::add_tag,
             commands::blocks::remove_tag,
             commands::blocks::search_blocks,
+            commands::blocks::get_blocks_by_tag,
+            commands::blocks::search_tags,
+            commands::blocks::get_tag_schema,
+            commands::blocks::add_schema_property,
+            commands::blocks::remove_schema_property,
+            commands::blocks::add_tag_property,
+            commands::blocks::remove_tag_property,
+            commands::blocks::get_block_properties,
+            commands::blocks::set_block_property,
+            commands::blocks::add_property_value,
+            commands::blocks::remove_property_value,
+            commands::blocks::reorder_property_values,
+            commands::blocks::create_property_definition,
+            commands::blocks::update_property_definition,
+            commands::blocks::delete_property_definition,
+            commands::blocks::get_property_definitions,
+            commands::blocks::get_property_definition,
+            commands::blocks::get_or_create_today,
+            commands::blocks::get_calendar_tree,
             commands::placements::get_children,
             commands::placements::create_placement,
             commands::placements::move_placement,

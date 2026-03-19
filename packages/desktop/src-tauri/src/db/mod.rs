@@ -35,6 +35,167 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
     if version < 2 {
         conn.execute_batch(schema::V2_MIGRATION)?;
     }
+    if version < 3 {
+        conn.execute_batch(schema::V3_MIGRATION)?;
+    }
+    if version < 4 {
+        conn.execute_batch(schema::V4_MIGRATION)?;
+        // Migrate legacy plain-text values from block_properties.value into
+        // block_property_values, so existing data survives the upgrade.
+        let legacy: Vec<(String, String, i64)> = {
+            let mut stmt = conn.prepare(
+                "SELECT id, value, created_at FROM block_properties WHERE value != ''"
+            )?;
+            let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+                .filter_map(|r| r.ok())
+                .collect();
+            rows
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+        for (prop_id, value, created_at) in legacy {
+            let val_id = uuid::Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT OR IGNORE INTO block_property_values \
+                 (id, property_id, value, ref_block_id, position, created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, NULL, 0, ?4, ?5)",
+                rusqlite::params![val_id, prop_id, value, created_at, now],
+            )?;
+        }
+    }
+
+    if version < 5 {
+        conn.execute_batch(schema::V5_MIGRATION)?;
+
+        // Add property_id column if it doesn't exist yet (ALTER TABLE has no IF NOT EXISTS).
+        let has_property_id: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(block_properties)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"property_id".to_string())
+        };
+        if !has_property_id {
+            conn.execute_batch("ALTER TABLE block_properties ADD COLUMN property_id TEXT REFERENCES property_definitions(id);")?;
+        }
+
+        // Migrate existing tag_schemas → property_definitions + tag_properties.
+        // 1. Collect all unique keys across tag_schemas.
+        let unique_keys: Vec<String> = {
+            let mut stmt = conn.prepare("SELECT DISTINCT key FROM tag_schemas")?;
+            let keys: Vec<String> = stmt
+                .query_map([], |row| row.get(0))?
+                .filter_map(|r| r.ok())
+                .collect();
+            keys
+        };
+
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+
+        let properties_block_id = "00000000-0000-0000-0000-000000000005";
+
+        // 2. For each unique key, create a property definition block.
+        let mut key_to_def_id: std::collections::HashMap<String, String> =
+            std::collections::HashMap::new();
+        for (i, key) in unique_keys.iter().enumerate() {
+            let def_id = uuid::Uuid::new_v4().to_string();
+            // Create block under Properties
+            conn.execute(
+                "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) \
+                 VALUES (?1, ?2, NULL, ?3, ?3)",
+                rusqlite::params![def_id, key, now],
+            )?;
+            // Create placement under PROPERTIES_BLOCK_ID
+            let placement_id = uuid::Uuid::new_v4().to_string();
+            let pos = format!("a{}", i);
+            conn.execute(
+                "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![placement_id, def_id, properties_block_id, pos, now],
+            )?;
+            // Insert property_definitions row
+            conn.execute(
+                "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) \
+                 VALUES (?1, 'text', 1, ?2, ?2)",
+                rusqlite::params![def_id, now],
+            )?;
+            key_to_def_id.insert(key.clone(), def_id);
+        }
+
+        // 3. Migrate tag_schemas → tag_properties
+        {
+            let mut stmt = conn.prepare("SELECT tag, key, created_at FROM tag_schemas ORDER BY created_at ASC")?;
+            let rows: Vec<(String, String, i64)> = stmt
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+                .filter_map(|r| r.ok())
+                .collect();
+            let mut tag_position: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+            for (tag, key, created_at) in rows {
+                if let Some(def_id) = key_to_def_id.get(&key) {
+                    let pos = tag_position.entry(tag.clone()).or_insert(0);
+                    conn.execute(
+                        "INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) \
+                         VALUES (?1, ?2, ?3, ?4)",
+                        rusqlite::params![tag, def_id, *pos, created_at],
+                    )?;
+                    *pos += 1;
+                }
+            }
+        }
+
+        // 4. Update block_properties: set property_id from key
+        for (key, def_id) in &key_to_def_id {
+            conn.execute(
+                "UPDATE block_properties SET property_id = ?1 WHERE key = ?2",
+                rusqlite::params![def_id, key],
+            )?;
+        }
+    }
+
+    if version < 6 {
+        // Migrate property values without ref_block_id: create a Library block for each
+        // and set ref_block_id so the UI always renders outline items, never pills.
+        let library_block_id = "00000000-0000-0000-0000-000000000002";
+        let orphan_values: Vec<(String, String)> = {
+            let mut stmt = conn.prepare(
+                "SELECT id, value FROM block_property_values WHERE ref_block_id IS NULL"
+            )?;
+            let rows = stmt
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .filter_map(|r| r.ok())
+                .collect();
+            rows
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as i64;
+        for (val_id, value) in orphan_values {
+            let block_id = uuid::Uuid::new_v4().to_string();
+            let placement_id = uuid::Uuid::new_v4().to_string();
+            let pos = format!("z{}", &block_id[..4]);
+            conn.execute(
+                "INSERT INTO blocks (id, content, type, created_at, updated_at) \
+                 VALUES (?1, ?2, NULL, ?3, ?3)",
+                rusqlite::params![block_id, value, now],
+            )?;
+            conn.execute(
+                "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![placement_id, block_id, library_block_id, pos, now],
+            )?;
+            conn.execute(
+                "UPDATE block_property_values SET ref_block_id = ?1, updated_at = ?2 WHERE id = ?3",
+                rusqlite::params![block_id, now, val_id],
+            )?;
+        }
+    }
 
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
