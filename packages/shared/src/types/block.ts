@@ -35,14 +35,43 @@ export interface BlockTag {
   createdAt: number
 }
 
+export interface PropertyDefinition {
+  id: string           // block ID (it's a real block under * Properties)
+  name: string         // block content = human-readable name
+  type: PrimitiveType  // from :TYPE: drawer property
+  multi: boolean       // from :MULTI: drawer property (default true)
+  createdAt: number
+  updatedAt: number
+}
+
+export interface TagSchemaProperty {
+  tag: string
+  propertyId: string   // references a PropertyDefinition block ID
+  position: number     // ordering within the tag
+  createdAt: number
+}
+
 export type PropertySource = 'tag' | 'adhoc'
+
+export interface PropertyValue {
+  id: string
+  propertyId: string
+  value: string
+  refBlockId: string | null
+  position: number
+  createdAt: number
+  updatedAt: number
+}
 
 export interface BlockProperty {
   id: string
   blockId: string
-  key: string
-  value: string
+  propertyId: string   // references PropertyDefinition.id
+  key: string          // resolved from property definition's name (for display)
+  propertyType: PrimitiveType  // resolved from property definition
+  propertyMulti: boolean       // resolved from property definition
   source: PropertySource
+  values: PropertyValue[]
   createdAt: number
   updatedAt: number
 }
@@ -50,4 +79,22 @@ export interface BlockProperty {
 export interface TrashEntry {
   blockId: string
   trashedAt: number
+}
+
+export interface CalendarYear {
+  id: string
+  year: number
+  months: CalendarMonth[]
+}
+
+export interface CalendarMonth {
+  id: string
+  month: number
+  name: string
+}
+
+export interface CalendarPath {
+  dayId: string
+  monthId: string
+  yearId: string
 }
