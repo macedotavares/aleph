@@ -1,9 +1,15 @@
 import { invoke } from '@tauri-apps/api/core'
 import type {
   Block,
+  BlockProperty,
   BlockTag,
   BlockWithPlacement,
+  CalendarPath,
+  CalendarYear,
   Placement,
+  PropertyDefinition,
+  PropertyValue,
+  TagSchemaProperty,
 } from '@aleph/shared'
 
 // Typed invoke wrappers matching Tauri commands.
@@ -97,4 +103,100 @@ export async function removeTag(blockId: string, tag: string): Promise<void> {
 
 export async function searchBlocks(query: string): Promise<BlockWithPlacement[]> {
   return invoke<BlockWithPlacement[]>('search_blocks', { query })
+}
+
+export async function getBlocksByTag(tag: string): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('get_blocks_by_tag', { tag })
+}
+
+export async function searchTags(query: string): Promise<string[]> {
+  return invoke<string[]>('search_tags', { query })
+}
+
+export async function getTagSchema(tag: string): Promise<TagSchemaProperty[]> {
+  return invoke<TagSchemaProperty[]>('get_tag_schema', { tag })
+}
+
+export async function addSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]> {
+  return invoke<TagSchemaProperty[]>('add_schema_property', { tag, key })
+}
+
+export async function removeSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]> {
+  return invoke<TagSchemaProperty[]>('remove_schema_property', { tag, key })
+}
+
+export async function addTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]> {
+  return invoke<TagSchemaProperty[]>('add_tag_property', { tag, propertyId })
+}
+
+export async function removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]> {
+  return invoke<TagSchemaProperty[]>('remove_tag_property', { tag, propertyId })
+}
+
+export async function getBlockProperties(blockId: string): Promise<BlockProperty[]> {
+  return invoke<BlockProperty[]>('get_block_properties', { blockId })
+}
+
+export async function setBlockProperty(
+  blockId: string,
+  key: string,
+  value: string,
+  source: string,
+): Promise<BlockProperty> {
+  return invoke<BlockProperty>('set_block_property', { blockId, key, value, source })
+}
+
+export async function addPropertyValue(
+  propertyId: string,
+  value: string,
+  refBlockId: string | null,
+): Promise<PropertyValue> {
+  return invoke<PropertyValue>('add_property_value', { propertyId, value, refBlockId })
+}
+
+export async function removePropertyValue(valueId: string): Promise<void> {
+  return invoke<void>('remove_property_value', { valueId })
+}
+
+export async function reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void> {
+  return invoke<void>('reorder_property_values', { propertyId, valueIds })
+}
+
+// Property definition commands
+export async function createPropertyDefinition(
+  name: string,
+  propType: string,
+  multi: boolean,
+): Promise<PropertyDefinition> {
+  return invoke<PropertyDefinition>('create_property_definition', { name, propType, multi })
+}
+
+export async function updatePropertyDefinition(
+  id: string,
+  name: string,
+  propType: string,
+  multi: boolean,
+): Promise<PropertyDefinition> {
+  return invoke<PropertyDefinition>('update_property_definition', { id, name, propType, multi })
+}
+
+export async function deletePropertyDefinition(id: string): Promise<void> {
+  return invoke<void>('delete_property_definition', { id })
+}
+
+export async function getPropertyDefinitions(): Promise<PropertyDefinition[]> {
+  return invoke<PropertyDefinition[]>('get_property_definitions')
+}
+
+export async function getPropertyDefinition(id: string): Promise<PropertyDefinition> {
+  return invoke<PropertyDefinition>('get_property_definition', { id })
+}
+
+// Calendar commands
+export async function getOrCreateToday(): Promise<CalendarPath> {
+  return invoke<CalendarPath>('get_or_create_today')
+}
+
+export async function getCalendarTree(): Promise<CalendarYear[]> {
+  return invoke<CalendarYear[]>('get_calendar_tree')
 }

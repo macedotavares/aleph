@@ -1,4 +1,15 @@
-import type { Block, BlockTag, BlockWithPlacement, Placement } from '@aleph/shared'
+import type {
+  Block,
+  BlockProperty,
+  BlockTag,
+  BlockWithPlacement,
+  CalendarPath,
+  CalendarYear,
+  Placement,
+  PropertyDefinition,
+  PropertyValue,
+  TagSchemaProperty,
+} from '@aleph/shared'
 import * as tauri from '../lib/tauri.js'
 
 // Interface — hooks program against this, never against tauri.ts directly.
@@ -30,56 +41,79 @@ export interface LocalDataService {
   trashBlock(blockId: string): Promise<void>
   restoreBlock(blockId: string): Promise<void>
   listTrash(): Promise<Block[]>
+  getBlocksByTag(tag: string): Promise<BlockWithPlacement[]>
+  searchTags(query: string): Promise<string[]>
+  getTagSchema(tag: string): Promise<TagSchemaProperty[]>
+  addSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>
+  removeSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>
+  addTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
+  removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
+  getBlockProperties(blockId: string): Promise<BlockProperty[]>
+  setBlockProperty(blockId: string, key: string, value: string, source: string): Promise<BlockProperty>
+  addPropertyValue(propertyId: string, value: string, refBlockId: string | null): Promise<PropertyValue>
+  removePropertyValue(valueId: string): Promise<void>
+  reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
+  createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
+  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
+  deletePropertyDefinition(id: string): Promise<void>
+  getPropertyDefinitions(): Promise<PropertyDefinition[]>
+  getPropertyDefinition(id: string): Promise<PropertyDefinition>
+  getOrCreateToday(): Promise<CalendarPath>
+  getCalendarTree(): Promise<CalendarYear[]>
 }
 
 class TauriLocalDataService implements LocalDataService {
-  getBlock(id: string) {
-    return tauri.getBlock(id)
-  }
-  createBlock(
-    content: string,
-    blockType: string | null,
-    parentId: string | null,
-    position: string,
-  ) {
+  getBlock(id: string) { return tauri.getBlock(id) }
+  createBlock(content: string, blockType: string | null, parentId: string | null, position: string) {
     return tauri.createBlock(content, blockType, parentId, position)
   }
   updateBlock(id: string, content: string, blockType: string | null) {
     return tauri.updateBlock(id, content, blockType)
   }
-  getChildren(parentId: string | null) {
-    return tauri.getChildren(parentId)
-  }
+  getChildren(parentId: string | null) { return tauri.getChildren(parentId) }
   createPlacement(blockId: string, parentId: string | null, position: string) {
     return tauri.createPlacement(blockId, parentId, position)
   }
   movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
     return tauri.movePlacement(placementId, newParentId, newPosition)
   }
-  getBacklinks(blockId: string) {
-    return tauri.getBacklinks(blockId)
+  getBacklinks(blockId: string) { return tauri.getBacklinks(blockId) }
+  getBlockTags(blockId: string) { return tauri.getBlockTags(blockId) }
+  addTag(blockId: string, tag: string) { return tauri.addTag(blockId, tag) }
+  removeTag(blockId: string, tag: string) { return tauri.removeTag(blockId, tag) }
+  searchBlocks(query: string) { return tauri.searchBlocks(query) }
+  trashBlock(blockId: string) { return tauri.trashBlock(blockId) }
+  restoreBlock(blockId: string) { return tauri.restoreBlock(blockId) }
+  listTrash() { return tauri.listTrash() }
+  getBlocksByTag(tag: string) { return tauri.getBlocksByTag(tag) }
+  searchTags(query: string) { return tauri.searchTags(query) }
+  getTagSchema(tag: string) { return tauri.getTagSchema(tag) }
+  addSchemaProperty(tag: string, key: string) { return tauri.addSchemaProperty(tag, key) }
+  removeSchemaProperty(tag: string, key: string) { return tauri.removeSchemaProperty(tag, key) }
+  addTagProperty(tag: string, propertyId: string) { return tauri.addTagProperty(tag, propertyId) }
+  removeTagProperty(tag: string, propertyId: string) { return tauri.removeTagProperty(tag, propertyId) }
+  getBlockProperties(blockId: string) { return tauri.getBlockProperties(blockId) }
+  setBlockProperty(blockId: string, key: string, value: string, source: string) {
+    return tauri.setBlockProperty(blockId, key, value, source)
   }
-  getBlockTags(blockId: string) {
-    return tauri.getBlockTags(blockId)
+  addPropertyValue(propertyId: string, value: string, refBlockId: string | null) {
+    return tauri.addPropertyValue(propertyId, value, refBlockId)
   }
-  addTag(blockId: string, tag: string) {
-    return tauri.addTag(blockId, tag)
+  removePropertyValue(valueId: string) { return tauri.removePropertyValue(valueId) }
+  reorderPropertyValues(propertyId: string, valueIds: string[]) {
+    return tauri.reorderPropertyValues(propertyId, valueIds)
   }
-  removeTag(blockId: string, tag: string) {
-    return tauri.removeTag(blockId, tag)
+  createPropertyDefinition(name: string, propType: string, multi: boolean) {
+    return tauri.createPropertyDefinition(name, propType, multi)
   }
-  searchBlocks(query: string) {
-    return tauri.searchBlocks(query)
+  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean) {
+    return tauri.updatePropertyDefinition(id, name, propType, multi)
   }
-  trashBlock(blockId: string) {
-    return tauri.trashBlock(blockId)
-  }
-  restoreBlock(blockId: string) {
-    return tauri.restoreBlock(blockId)
-  }
-  listTrash() {
-    return tauri.listTrash()
-  }
+  deletePropertyDefinition(id: string) { return tauri.deletePropertyDefinition(id) }
+  getPropertyDefinitions() { return tauri.getPropertyDefinitions() }
+  getPropertyDefinition(id: string) { return tauri.getPropertyDefinition(id) }
+  getOrCreateToday() { return tauri.getOrCreateToday() }
+  getCalendarTree() { return tauri.getCalendarTree() }
 }
 
 export const localDataService: LocalDataService = new TauriLocalDataService()
