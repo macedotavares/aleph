@@ -1,8 +1,12 @@
-# Aleph — Product Specification (Draft 17)
+# Aleph — Product Specification (Draft 18)
 
 > A tool for thought. Everything is a block. Every block is addressable. The network is open.
 
 ---
+
+## Changelog (Draft 18)
+
+- **Programmable functions design decided.** Section 6.6 expanded with full design. Key decisions: no custom language; no embedded runtime at MVP; the block tree is the AST (nesting = composition, LISP model); built-in primitive library defined (arithmetic, logic, string, block queries, date/time); user-defined functions compose primitives using `#function`, `#call`, `#bind`, `#ref` block types; named intermediates supported (`#bind`) for readability; last sibling in `body` is the return value; computed output is a system-owned read-only annotation, never authored by the user; functions stored as ordinary org headings; JS `#native` escape hatch deferred post-MVP. See §6.6.
 
 ## Changelog (Draft 17)
 
@@ -477,7 +481,182 @@ Live, reactive filtered views. Query by type, property values, full text, date r
 
 ### 6.6 Functions *(post-MVP)*
 
-Read property values as inputs; output results as children. System-protected and user-created variants. Includes agentic functions (schedule/event triggered, sandbox output). Implementation is sequenced after the core block model is stable.
+#### Design philosophy
+
+Aleph does not define a custom programming language and does not embed a general-purpose runtime at MVP. The function system rests on two decisions:
+
+1. **The block tree is the AST.** Nesting is composition. An operator block applied to its children is a function call — the same model as LISP. `(+ 1 2)` is a `#call` block with operator `+` and children `1` and `2`.
+2. **Primitives are the language.** A well-chosen set of built-in operators covers the overwhelming majority of real use cases. User-defined functions compose primitives into reusable abstractions. No new syntax is needed.
+
+Functions are fully representable as org file structure. The evaluator reads the tree; it does not parse a separate language.
+
+---
+
+#### Built-in primitive library
+
+| Category     | Operators |
+|--------------|-----------|
+| Arithmetic   | `+`, `-`, `*`, `/`, `^`, `mod` |
+| Comparison   | `=`, `!=`, `<`, `>`, `<=`, `>=` |
+| Logic        | `if`, `and`, `or`, `not` |
+| String       | `concat`, `split`, `trim`, `length`, `uppercase`, `lowercase` |
+| Block queries | `children`, `parent`, `siblings`, `filter`, `count`, `sum`, `find`, `sort` |
+| Date/time    | `now`, `date`, `days-between`, `format-date` |
+
+Block query primitives treat the block graph as a first-class data structure. `filter(children(this), #task)` returns all task-tagged child blocks of the current block. These are what make Aleph's function system distinct from a spreadsheet formula language.
+
+---
+
+#### Block types
+
+| Tag | Role |
+|-----|------|
+| `#function` | A named, reusable function definition |
+| `#call` | An expression node; heading text is the operator or function name; children are arguments |
+| `#bind` | A named intermediate value within a function body |
+| `#ref` | A reference to a parameter, a `#bind`, or any other block in the graph by name or ID |
+
+---
+
+#### Function definition structure
+
+```
+- function-name  #function
+  - args
+    - param-1
+    - param-2
+  - body
+    - intermediate  #bind  → computed      ← named intermediate value
+      - operator  #call
+        - param-1  #ref
+        - param-1  #ref
+    - result-expr  #call  → computed       ← last sibling = return value
+      - ...
+```
+
+**Structural rules:**
+
+- `args` — parameter declarations. Names only; no types at MVP.
+- `body` — the function body. Children are `#bind` or `#call` nodes. **The last sibling in `body` is the return value.** No `return` keyword needed — position carries the meaning (Clojure `let` convention).
+- `#bind` — names an intermediate computation. Its children form a full expression tree. Used to keep deep nesting readable without abandoning the compositional model.
+- `#call` — an expression node. Its heading text is the operator (built-in primitive or user-defined function name). Its children are the arguments, evaluated left-to-right, top-to-bottom.
+- `#ref` — a reference to a named value. Can reference a parameter, a `#bind` in scope, or any block in the graph (by block ID or name).
+- `this` — a reserved `#ref` keyword meaning the block in which a function call appears.
+
+**Computed output** — each `#call` and `#bind` block displays its evaluated result as a read-only annotation (`→ value`). This annotation is system-owned and never user-authored. It is visually distinct (greyed, non-editable) to make the boundary between authored structure and computed result unambiguous. Computed results are not stored in the org file — they are re-evaluated on load.
+
+---
+
+#### Examples
+
+**Example 1 — Defining and calling a pure function**
+
+`hypotenuse(a, b) = √(a² + b²)`
+
+Definition:
+```
+- hypotenuse  #function
+  - args
+    - a
+    - b
+  - body
+    - sq-a  #bind  → 9
+      - *  #call
+        - a  #ref
+        - a  #ref
+    - sq-b  #bind  → 16
+      - *  #call
+        - b  #ref
+        - b  #ref
+    - sqrt  #call  → 5          ← return value
+      - +  #call
+        - sq-a  #ref
+        - sq-b  #ref
+```
+
+Call site (anywhere in the graph):
+```
+- hypotenuse  #call  → 5
+  - 3
+  - 4
+```
+
+---
+
+**Example 2 — Block query function**
+
+Count all task-tagged children of a given block:
+
+```
+- count-tasks  #function
+  - args
+    - target
+  - body
+    - count  #call  → 4         ← return value
+      - filter  #call
+        - children  #call
+          - target  #ref
+        - #task
+```
+
+Call site using `this`:
+```
+- count-tasks  #call  → 4
+  - this  #ref
+```
+
+---
+
+**Example 3 — Inline conditional**
+
+Using the built-in `if` primitive directly without wrapping it in a named function:
+
+```
+- if  #call  → "overdue"
+  - <  #call
+    - due-date  #ref
+    - now  #call
+  - "overdue"
+  - "on track"
+```
+
+---
+
+#### Org file representation
+
+Functions are stored as ordinary org headings. `#function`, `#call`, `#bind`, and `#ref` are org tags. The tree structure encodes the AST entirely. No special org syntax is required beyond standard headings and tags.
+
+```org
+* hypotenuse  :function:
+** args
+*** a
+*** b
+** body
+*** sq-a  :bind:
+**** *  :call:
+***** a  :ref:
+***** a  :ref:
+*** sq-b  :bind:
+**** *  :call:
+***** b  :ref:
+***** b  :ref:
+*** sqrt  :call:
+**** +  :call:
+***** sq-a  :ref:
+***** sq-b  :ref:
+```
+
+Computed annotations (`→ value`) are ephemeral UI state. They are not written to the org file.
+
+---
+
+#### Extensibility path
+
+The primitive library covers the overwhelming majority of practical use cases. User-defined functions composing primitives are the extensibility mechanism at MVP.
+
+A **`#native` escape hatch** — a block type holding a JavaScript string evaluated in a sandboxed Worker — is the planned extension point for genuinely complex cases. This is explicitly deferred post-MVP. It requires sandboxing design, security review, and a clear UX model for the boundary between authored structure and executed code.
+
+There is no plan for a custom language.
 
 ---
 
@@ -1131,9 +1310,9 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 | Published graph full schema                   | MVP stub in §18.5; extended as post-MVP features are built |
 | Sync conflict model (published graph)         | Post-MVP                         |
 | Archival export                               | Post-MVP                         |
-| Functions                                     | Post-MVP                         |
+| Functions                                     | Design decided (§6.6); implementation post-MVP |
 | Notification system                           | Post-MVP                         |
 
 ---
 
-*Last updated: March 2026. Draft 17 — Decentralized identity and publishing model adopted: ed25519 key pairs, NIP-05 style handle resolution, no centralized registry, instance-hosted published graph. Two-application architecture clarified: `packages/desktop` (client) and `packages/api` (instance server). Supabase Auth and Supabase backend removed. Four follow-on decisions recorded: three-form block addressing (display/URL/canonical), authorship is published-layer only, handle registration via instance DB with static-file override option, semantic search vector backend deferred.*
+*Last updated: March 2026. Draft 18 — Programmable functions design decided: tree-as-AST model (nesting = composition), built-in primitive library, user-defined functions via `#function`/`#call`/`#bind`/`#ref` block types, named intermediates for readability, computed output as system-owned annotation, org file representation specified, JS `#native` escape hatch deferred. Draft 17: Decentralized identity and publishing model adopted: ed25519 key pairs, NIP-05 style handle resolution, no centralized registry, instance-hosted published graph. Two-application architecture clarified: `packages/desktop` (client) and `packages/api` (instance server). Supabase Auth and Supabase backend removed. Four follow-on decisions recorded: three-form block addressing (display/URL/canonical), authorship is published-layer only, handle registration via instance DB with static-file override option, semantic search vector backend deferred.*
