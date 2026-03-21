@@ -395,6 +395,12 @@ Publishing a block signs it with the author's private key and pushes it to the i
 
 The default instance is `aleph.so`. Self-hosted deployment uses the same `packages/api` server packaged as Docker Compose. A user can publish to any compatible instance; switching instances does not change their identity (key pair) or their block addresses (canonical form `pubkey:block-uuid`). A single instance can host multiple authors, each isolated by public key.
 
+### 4.6 Handle Registration
+
+The instance serves `GET /.well-known/aleph.json` (NIP-05 style) dynamically from a `handles` table in its database. This is the default for `aleph.so` users — registering a handle writes a name→pubkey mapping to the table, and resolution works immediately with no manual file editing.
+
+Self-hosted operators who want the resolver to live independently of the instance (e.g. on a different domain, or as a static file) can serve their own `/.well-known/aleph.json`. The instance does not require its own handles table to be the resolver — it verifies inbound publish requests by pubkey only, regardless of where the well-known file is hosted.
+
 ---
 
 ## 5. Block Model
@@ -409,7 +415,9 @@ The entire workspace is a tree (and graph) of blocks. Blocks have:
 - Zero or more supertags
 - Zero or more properties (schema-level or ad hoc) — stored in the org `:PROPERTIES:` drawer
 - Content in org syntax (plain text for MVP; rich org markup post-MVP)
-- Author ID and timestamp on every create/edit operation
+- `created_at` and `updated_at` timestamps
+
+Authorship does not exist on private blocks — the workspace is single-user by definition. Published blocks additionally carry `author_pubkey` (an ed25519 public key) and `signature`. See §9.3 and §18.5.
 
 ### 5.2 Org Syntax as the Block Format
 
@@ -550,8 +558,8 @@ Publishing is a deliberate, meaningful act — the transition from private thoug
 1. On first publish, the user sets up a handle and configures their instance (defaults to `aleph.so`). No password, no account — their key pair is their identity.
 2. User right-clicks a block and selects "Publish"
 3. The block is signed with the user's private key and pushed to the instance
-4. The instance verifies the signature and stores the block, making it accessible at `@handle@instance/block-uuid`
-5. That URL returns a readable page; other Aleph users can embed it via @mention
+4. The instance verifies the signature and stores the block, making it accessible at `https://instance/@handle/block-uuid` (e.g. `https://aleph.so/@alice/block-uuid`)
+5. That URL returns a readable page; other Aleph users can embed it via @mention using the display address `@alice@aleph.so/block-uuid`
 
 Updates to published blocks are manual — the user explicitly pushes changes. Unpublishing removes the block from the instance; the local org file is unaffected.
 
@@ -564,8 +572,9 @@ Identity in Aleph is a local ed25519 key pair — not an account with a central 
 - **Resolution**: `@alice@her-aleph.com` resolves by fetching `GET https://her-aleph.com/.well-known/aleph.json`, which returns `{ "names": { "alice": "<pubkey-hex>" } }`. No registry, no central authority — anyone who controls a domain can host a resolver.
 - **Migration**: a user can move to a different instance or handle by updating their resolver and publishing a key-migration event signed by their old key.
 
-**Block addresses** have two forms:
-- **Display address**: `@alice@her-aleph.com/block-uuid` — human-readable, shareable in links and @mentions
+**Block addresses** have three forms (see §17.3 for the full table):
+- **Display address**: `@alice@her-aleph.com/block-uuid` — human-readable, used in @mentions
+- **HTTPS URL**: `https://her-aleph.com/@alice/block-uuid` — the actual on-the-wire URL
 - **Canonical internal address**: `pubkey:block-uuid` — stable even if the handle or instance changes; this is what Aleph stores internally
 
 **Content signing**: every published block is signed over `{ id, content, type, parent_id, created_at, updated_at }`. Any client can verify authorship without asking any authority. A cached block is still verifiably the author's even if their instance goes offline.
@@ -883,7 +892,7 @@ Provider-agnostic abstraction layer with pluggable default (Anthropic Claude or 
 
 - **Tier 1 — Inline Block AI**: writing assistance, auto-fill, auto-tagging, generate structure.
 - **Tier 2 — Graph-aware Chat**: block-level chat, read-only graph access, all writes via sandbox.
-- **Tier 3 — Semantic Search**: pgvector embeddings per block, semantic mode in Search nodes.
+- **Tier 3 — Semantic Search**: vector embeddings per block, semantic mode in Search nodes. *(Implementation note: pgvector is the natural choice for PostgreSQL-backed instances. Self-hosted SQLite instances may use sqlite-vec or fall back to text-only search. The concrete approach is deferred — to be resolved when this tier is built.)*
 - **Tier 4 — Agentic Functions**: schedule/event triggered, monitor network, sandbox output for user approval.
 
 ---
@@ -902,7 +911,17 @@ Aleph's block format is org syntax — an established, documented open standard.
 
 ### 17.3 Public Block Addressability
 
-Public blocks are accessible via a standard HTTPS URL (`@alice@her-aleph.com/block-uuid`) that returns both a rendered page and structured data (JSON). The wire format is plain JSON with a documented schema; JSON-LD compatibility is a post-MVP layer.
+Published blocks have three address forms:
+
+| Form | Example | Used for |
+|------|---------|----------|
+| Display address (handle notation) | `@alice@her-aleph.com/block-uuid` | @mentions, sharing as text |
+| HTTPS URL (on the wire) | `https://her-aleph.com/@alice/block-uuid` | Browser navigation, HTTP fetch |
+| Canonical internal address | `pubkey:block-uuid` | Stored inside Aleph, stable forever |
+
+**Mapping rule**: display address → HTTPS URL: strip `@domain` from the handle, prepend `https://domain/`. So `@alice@her-aleph.com/block-uuid` becomes `https://her-aleph.com/@alice/block-uuid`.
+
+The HTTPS URL returns both a rendered page and structured data (JSON). The wire format is plain JSON with a documented schema; JSON-LD compatibility is a post-MVP layer.
 
 ### 17.4 Federation Readiness
 
@@ -1039,10 +1058,13 @@ CREATE TABLE published_blocks (
   updated_at   TIMESTAMPTZ NOT NULL
 );
 
--- handles: maps short name → pubkey, per domain
--- (the well-known endpoint is served from a config file or this table)
+-- handles: maps short name → pubkey for this instance's well-known endpoint.
+-- The instance serves GET /.well-known/aleph.json dynamically from this table.
+-- Self-hosted operators can bypass this by serving a static .well-known/aleph.json
+-- from their web server; the instance verifies by pubkey only and doesn't require
+-- its own handles table to be the authoritative resolver.
 CREATE TABLE handles (
-  name         TEXT PRIMARY KEY,          -- e.g. "alice"
+  name         TEXT PRIMARY KEY,          -- e.g. "alice" (local handle on this instance)
   pubkey       TEXT NOT NULL UNIQUE,      -- ed25519 public key (hex)
   created_at   TIMESTAMPTZ NOT NULL
 );
@@ -1076,7 +1098,9 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 | Undo/redo history stack implementation        | Explicit stack in useBlockEditor hook ✓ |
 | Identity model                                | ed25519 key pair ✓               |
 | Handle resolution protocol                    | NIP-05 style well-known endpoint ✓ |
-| Block address format                          | Display: `@alice@host/uuid`; canonical: `pubkey:uuid` ✓ |
+| Block address format                          | Display: `@alice@host/uuid`; URL: `https://host/@alice/uuid`; canonical: `pubkey:uuid` ✓ |
+| Handle registration model                     | Instance DB by default; static well-known file override supported ✓ |
+| Author ID in private blocks                   | None — authorship is published-layer only (`author_pubkey`) ✓ |
 | Published graph backend                       | Instance server (`packages/api`) ✓ |
 | Default hosted instance                       | aleph.so ✓                       |
 | Auth mechanism                                | ed25519 content signing ✓        |
@@ -1088,6 +1112,7 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 | CRDT library (Yjs vs Automerge)               | Post-MVP                         |
 | Graph library (D3-force vs Cola.js)           | Post-MVP                         |
 | AI provider (Claude vs OpenAI)                | Post-MVP                         |
+| Semantic search vector store (pgvector vs sqlite-vec) | Deferred — resolve when Tier 3 is built |
 | Version cap (exact number)                    | Post-MVP (~50–100)               |
 | Contextual per-instance children              | Post-MVP                         |
 | Command palette & slash commands              | Post-MVP                         |
@@ -1108,4 +1133,4 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 
 ---
 
-*Last updated: March 2026. Draft 17 — Decentralized identity and publishing model adopted: ed25519 key pairs, NIP-05 style handle resolution, no centralized registry, instance-hosted published graph. Two-application architecture clarified: `packages/desktop` (client) and `packages/api` (instance server). Supabase Auth and Supabase backend removed.*
+*Last updated: March 2026. Draft 17 — Decentralized identity and publishing model adopted: ed25519 key pairs, NIP-05 style handle resolution, no centralized registry, instance-hosted published graph. Two-application architecture clarified: `packages/desktop` (client) and `packages/api` (instance server). Supabase Auth and Supabase backend removed. Four follow-on decisions recorded: three-form block addressing (display/URL/canonical), authorship is published-layer only, handle registration via instance DB with static-file override option, semantic search vector backend deferred.*
