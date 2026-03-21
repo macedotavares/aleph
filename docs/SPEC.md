@@ -6,7 +6,7 @@
 
 ## Changelog (Draft 18)
 
-- **Programmable functions design decided.** Section 6.6 expanded with full design. Key decisions: no custom language; no embedded runtime at MVP; the block tree is the AST (nesting = composition, LISP model); built-in primitive library defined (arithmetic, logic, string, block queries, date/time); user-defined functions compose primitives using `#function`, `#call`, `#bind`, `#ref` block types; named intermediates supported (`#bind`) for readability; last sibling in `body` is the return value; computed output is a system-owned read-only annotation, never authored by the user; functions stored as ordinary org headings; JS `#native` escape hatch deferred post-MVP. See §6.6.
+- **Programmable functions design decided.** Section 6.6 expanded with full design. Key decisions: no custom language; no embedded runtime at MVP; the block tree is the AST (nesting = composition, LISP model); built-in primitive library defined (arithmetic, logic, string, block queries, date/time); user-defined functions compose primitives using `#function`, `#call`, `#bind`, `#ref` block types; named intermediates supported (`#bind`) for readability; last sibling in `body` is the return value; computed output is a system-owned read-only annotation, never authored by the user; functions stored as ordinary org headings; JS `#native` escape hatch deferred post-MVP. Evaluation model decided: local-only at MVP (Tauri desktop app), publishable functions evaluated locally by the embedder's client post-MVP, server-side evaluation never. Block query primitives in published functions resolve against the caller's local graph. See §6.6.
 
 ## Changelog (Draft 17)
 
@@ -647,6 +647,24 @@ Functions are stored as ordinary org headings. `#function`, `#call`, `#bind`, an
 ```
 
 Computed annotations (`→ value`) are ephemeral UI state. They are not written to the org file.
+
+---
+
+#### Evaluation model
+
+Functions are evaluated **locally, by the desktop app**. The evaluator is part of `packages/desktop`. Block query primitives operate on the local SQLite index. There is no server-side evaluation of user-defined functions.
+
+| Stage | Where evaluated | Scope |
+|-------|----------------|-------|
+| MVP | Tauri desktop app | Private graph only |
+| Post-MVP | Each client locally | Published `#function` blocks are portable block-tree data; the embedder's client evaluates them |
+| Never | Instance server | Server-side evaluation of user-defined functions |
+
+**Why the instance never evaluates functions:** User-defined logic running on a shared server is a security and scaling problem. The instance stores blocks; it does not execute them. This is not a limitation — it is a property of the model.
+
+**Published functions are data, not remote procedures.** A `#function` block on the published graph is just a block tree. Any client with an evaluator can run it. Publishing a function is the same act as publishing any other block: sign it, send it to the instance, done. No special handling required.
+
+**Block query scope for published functions.** When a published function uses block query primitives (`children`, `parent`, `filter`, etc.), those queries resolve against the **caller's local graph**, not the published graph. `this` refers to the block in the caller's workspace where the call appears. Functions are therefore useful for local computation and remain publishable without any special evaluation infrastructure.
 
 ---
 
@@ -1315,4 +1333,4 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 
 ---
 
-*Last updated: March 2026. Draft 18 — Programmable functions design decided: tree-as-AST model (nesting = composition), built-in primitive library, user-defined functions via `#function`/`#call`/`#bind`/`#ref` block types, named intermediates for readability, computed output as system-owned annotation, org file representation specified, JS `#native` escape hatch deferred. Draft 17: Decentralized identity and publishing model adopted: ed25519 key pairs, NIP-05 style handle resolution, no centralized registry, instance-hosted published graph. Two-application architecture clarified: `packages/desktop` (client) and `packages/api` (instance server). Supabase Auth and Supabase backend removed. Four follow-on decisions recorded: three-form block addressing (display/URL/canonical), authorship is published-layer only, handle registration via instance DB with static-file override option, semantic search vector backend deferred.*
+*Last updated: March 2026. Draft 18 — Programmable functions design decided: tree-as-AST model (nesting = composition), built-in primitive library, user-defined functions via `#function`/`#call`/`#bind`/`#ref` block types, named intermediates for readability, computed output as system-owned annotation, org file representation specified, JS `#native` escape hatch deferred. Evaluation model: local-only at MVP, published functions evaluated locally by embedder's client post-MVP, server-side evaluation never, block query primitives resolve against caller's local graph. Draft 17: Decentralized identity and publishing model adopted: ed25519 key pairs, NIP-05 style handle resolution, no centralized registry, instance-hosted published graph. Two-application architecture clarified: `packages/desktop` (client) and `packages/api` (instance server). Supabase Auth and Supabase backend removed. Four follow-on decisions recorded: three-form block addressing (display/URL/canonical), authorship is published-layer only, handle registration via instance DB with static-file override option, semantic search vector backend deferred.*
