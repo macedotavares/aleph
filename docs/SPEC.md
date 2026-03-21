@@ -220,6 +220,8 @@ Aleph is a solo passion project built with AI assistance. It will not ship the f
 
 The MVP is a local-first desktop app built with Tauri. No server, no account, and no internet connection are required to use it. The private graph is stored in a single `.org` file. SQLite is a derived index built from that file.
 
+**A note on "post-MVP" and "deferred" throughout this spec:** these terms describe sequencing, not uncertainty. Every feature marked post-MVP is a committed part of the product. Its design decisions are already accounted for in the architecture — nothing that comes later will require undoing what was built first. "Post-MVP" means it will be implemented after the initial release ships. Nothing in this spec is "may or may not happen."
+
 **What's in the MVP:**
 
 - The outliner with keyboard navigation and drag-and-drop
@@ -228,13 +230,14 @@ The MVP is a local-first desktop app built with Tauri. No server, no account, an
 - Basic Search nodes (list view, live reactive)
 - Backlinks as first-class UI
 - Thin publishing: publish a block to a public URL (e.g. `https://aleph.so/@alice/block-uuid`), embeddable by other Aleph users via @mention
+- Cross-workspace block resolution: resolving a known `@alice@domain/block-uuid` address via the well-known endpoint, required for embedding another user's published block
 
 **What's explicitly out of the MVP:**
 
 - Versioning history and the orphan/detachment flow — ship simple deletion first
 - Visual graph
 - Rich text formatting
-- Cross-workspace @mention search
+- Cross-workspace workspace browsing and search — `@alice@` search across an unknown workspace (distinct from resolving a known address, which is in MVP)
 - AI features
 - Archival export
 - Functions
@@ -474,7 +477,7 @@ Live, reactive filtered views. Query by type, property values, full text, date r
 
 ### 6.6 Functions *(post-MVP)*
 
-Read property values as inputs; output results as children. System-protected and user-created variants. Includes agentic functions (schedule/event triggered, sandbox output). Fully deferred.
+Read property values as inputs; output results as children. System-protected and user-created variants. Includes agentic functions (schedule/event triggered, sandbox output). Implementation is sequenced after the core block model is stable.
 
 ---
 
@@ -535,13 +538,13 @@ The system detects and prevents circular embed chains. When an @mention would cr
 
 ### 8.5 Versioning & Orphan Flow *(post-MVP)*
 
-The full versioning, version history, orphan detachment, and restoration model is designed and deferred. It will be implemented once the core block model is stable and in use.
+The full versioning, version history, orphan detachment, and restoration model is fully specified. It will be implemented once the core block model is stable and in use.
 
 **Versioning (post-MVP):** New version saved on blur. Version cap per block (~50–100). Oldest versions silently pruned. History scoped to public lifetime — pre-public history private to author.
 
 **Orphaned embeds (post-MVP):** When a block is permanently deleted, content survives in embed locations, flagged visually. Author identity stripped. Each embedder prompted to choose which version to freeze. Restoration from trash notifies embedders and offers re-link.
 
-**Notification system (post-MVP):** Required for orphan prompts, restoration notices, re-link invitations. Design not yet specified.
+**Notification system (post-MVP):** Required for orphan prompts, restoration notices, re-link invitations. Design to be specified when this layer is built.
 
 ---
 
@@ -1043,8 +1046,8 @@ Sibling order in the SQLite index uses a `REAL` position value derived from head
 The published graph is stored by the instance server (`packages/api`). The MVP stub is minimal. The instance database is PostgreSQL for hosted deployments and may be SQLite for self-hosted single-user deployments.
 
 ```sql
--- Instance DB: stub only, not built for MVP
--- Full schema TBD when publishing is implemented
+-- Instance DB: MVP stub. This schema covers the publishing flow.
+-- It will be extended as post-MVP features (multiplayer, notifications, etc.) are built.
 
 -- published_blocks: blocks pushed to this instance
 CREATE TABLE published_blocks (
@@ -1125,8 +1128,8 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 | Federation / ActivityPub compatibility        | Long-term ambition               |
 | Public block structured data format (JSON-LD) | Post-MVP                         |
 | Open block format spec                        | Post-MVP                         |
-| Published graph full schema                   | When publishing is built         |
-| Sync conflict model (published graph)         | When publishing is built         |
+| Published graph full schema                   | MVP stub in §18.5; extended as post-MVP features are built |
+| Sync conflict model (published graph)         | Post-MVP                         |
 | Archival export                               | Post-MVP                         |
 | Functions                                     | Post-MVP                         |
 | Notification system                           | Post-MVP                         |
