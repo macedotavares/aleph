@@ -12,8 +12,8 @@ These instructions apply to every session. Follow them without exception.
 
 aleph/
   packages/
-    desktop/    ← Tauri shell + React frontend (TypeScript)
-    api/        ← tRPC backend for published graph (Node.js, TypeScript)
+    desktop/    ← Tauri shell + React frontend (TypeScript) — the client
+    api/        ← Instance server for the published graph (Node.js, TypeScript) — the server
     shared/     ← Shared types, constants, utilities
   docs/
     spec.md     ← Full product specification (read this for context)
@@ -49,7 +49,7 @@ from the org file. It is never the source of truth.
 Aleph has two distinct layers that share a block model but are otherwise independent:
 
 - **Private graph**: org file on disk + SQLite index. No server required, no auth required.
-- **Published graph**: Supabase-backed, tRPC API, requires auth.
+- **Published graph**: instance-hosted, tRPC API, requires a key pair.
 
 The UI never conflates these. Local operations go through the local data service.
 Remote operations go through tRPC. The data service interface abstracts the
@@ -89,12 +89,13 @@ The `.env` file is never committed.
 This applies to the published graph layer only — the local layer has no
 environment-specific configuration by design.
 
-### 5. Multi-tenancy in the published graph
-Every new table in the published graph must include:
-- `workspace_id` (tenant isolation)
+### 5. Published graph block integrity
+Every published block must include:
+- `author_pubkey` (the author's ed25519 public key)
+- `signature` (ed25519 signature over the block's canonical JSON)
 - `created_at`, `updated_at`
-- `author_id` where applicable
-Every new table must have a Supabase RLS policy in the same migration.
+The instance must verify the signature before storing any block.
+The signature is the access-control mechanism — only the key holder can publish or update their blocks.
 
 ### 6. Migrations are forward-only
 Every schema change is a new migration file. Never edit existing migrations.
@@ -132,6 +133,8 @@ Background jobs must be queueable and retriable.
 - Orphan detachment on trash
 - Embed edit propagation
 - Publishing and unpublishing a block
+- Block signing and signature verification
+- Handle resolution (well-known endpoint parsing)
 - Org file → SQLite index sync
 - All tRPC procedures that write to the database
 
