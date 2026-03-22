@@ -1,14 +1,18 @@
-# Aleph — Product Specification (Draft 16)
+# Aleph — Product Specification (Draft 18)
 
 > A tool for thought. Everything is a block. Every block is addressable. The network is open.
 
 ---
 
-## Changelog (Draft 16)
+## Changelog (Draft 18)
 
-- **TipTap removed.** Plain `contenteditable` div per block replaces TipTap as the editor primitive. See sections 10, 11. TipTap and Lexical both produced intractable regressions: DB sync timing overwrote in-progress edits, cursor position was inconsistent on block navigation, node merge and split on Backspace/Enter failed or corrupted state. The root cause was a fundamental conflict between the editor framework owning its internal state and the data layer also trying to own it. A plain contenteditable per block eliminates the framework, puts all tree operations under direct control, and keeps the editor surface appropriately thin for MVP (plain text).
-- **Full outliner interaction model specified.** Section 11 now covers the complete keyboard model, cursor and selection behaviour, split/merge semantics, multi-block selection, paste handling, undo/redo, and edge cases. These were underspecified in previous drafts and were a primary source of implementation ambiguity.
-- **Draft 15 changes carried forward:** Org file as canonical local store; SQLite as derived index; org syntax throughout; uniorg as JS org parser candidate; aleph-mode as post-MVP community target.
+- **Programmable functions design decided.** Section 6.6 expanded with full design. Key decisions: no custom language; no embedded runtime at MVP; the block tree is the AST (nesting = composition, LISP model); built-in primitive library defined (arithmetic, logic, string, block queries, date/time); user-defined functions compose primitives using `#function`, `#call`, `#bind`, `#ref` block types; named intermediates supported (`#bind`) for readability; last sibling in `body` is the return value; computed output is a system-owned read-only annotation, never authored by the user; functions stored as ordinary org headings; JS `#native` escape hatch deferred post-MVP. Evaluation model decided: local-only at MVP (Tauri desktop app), publishable functions evaluated locally by the embedder's client post-MVP, server-side evaluation never. Block query primitives in published functions resolve against the caller's local graph. See §6.6.
+
+## Changelog (Draft 17)
+
+- **Decentralized identity and publishing model adopted.** Supabase Auth and Supabase as the published graph backend are removed. Identity is an ed25519 key pair generated on first launch and stored locally (encrypted). Handles use a NIP-05 style well-known resolution endpoint (`@alice@her-aleph.com` → `GET https://her-aleph.com/.well-known/aleph.json`). No centralized registry. Block display address: `@alice@her-aleph.com/block-uuid`. Canonical internal address: `pubkey:block-uuid` (stable even if handle or instance changes). Published blocks are signed by the author's private key and verifiable by anyone. The published graph is served by a standard HTTPS instance (`packages/api`). `aleph.so` is the default hosted instance; self-hosting is first-class. See Sections 4, 9, 14, and 17.
+- **Two-application architecture clarified.** `packages/desktop` is the client (Tauri app). `packages/api` is the instance server (HTTPS block host + handle resolution endpoint). The server does not own identity — the key pair does. Switching instances does not change who you are.
+- **Draft 16 changes carried forward:** TipTap removed; plain contenteditable per block adopted; full outliner interaction model specified including split/merge semantics, cursor management, multi-block selection, paste handling, and undo/redo.
 
 ---
 
@@ -48,8 +52,8 @@ These instructions apply to every session. Follow them without exception.
 
 aleph/
   packages/
-    desktop/    ← Tauri shell + React frontend (TypeScript)
-    api/        ← tRPC backend for published graph (Node.js, TypeScript)
+    desktop/    ← Tauri shell + React frontend (TypeScript) — the client
+    api/        ← Instance server for the published graph (Node.js, TypeScript) — the server
     shared/     ← Shared types, constants, utilities
   docs/
     spec.md     ← Full product specification (read this for context)
@@ -85,7 +89,7 @@ from the org file. It is never the source of truth.
 Aleph has two distinct layers that share a block model but are otherwise independent:
 
 - **Private graph**: org file on disk + SQLite index. No server required, no auth required.
-- **Published graph**: Supabase-backed, tRPC API, requires auth.
+- **Published graph**: instance-hosted, tRPC API, requires a key pair.
 
 The UI never conflates these. Local operations go through the local data service.
 Remote operations go through tRPC. The data service interface abstracts the
@@ -125,12 +129,13 @@ The `.env` file is never committed.
 This applies to the published graph layer only — the local layer has no
 environment-specific configuration by design.
 
-### 5. Multi-tenancy in the published graph
-Every new table in the published graph must include:
-- `workspace_id` (tenant isolation)
+### 5. Published graph block integrity
+Every published block must include:
+- `author_pubkey` (the author's ed25519 public key)
+- `signature` (ed25519 signature over the block's canonical JSON)
 - `created_at`, `updated_at`
-- `author_id` where applicable
-Every new table must have a Supabase RLS policy in the same migration.
+The instance must verify the signature before storing any block.
+The signature is the access-control mechanism — only the key holder can publish or update their blocks.
 
 ### 6. Migrations are forward-only
 Every schema change is a new migration file. Never edit existing migrations.
@@ -168,6 +173,8 @@ Background jobs must be queueable and retriable.
 - Orphan detachment on trash
 - Embed edit propagation
 - Publishing and unpublishing a block
+- Block signing and signature verification
+- Handle resolution (well-known endpoint parsing)
 - Org file → SQLite index sync
 - All tRPC procedures that write to the database
 
@@ -205,7 +212,7 @@ Aleph addresses this directly: closed/proprietary data format, no offline suppor
 
 ### 1.3 The Larger Ambition
 
-Aleph is not just a personal tool. Every user's workspace is a node in a larger graph of publicly addressable knowledge. A block in Aleph has a real address — `@handle/block-identifier` — that resolves across the network. Public blocks are embeddable by anyone. The data format is open org syntax. Self-hosting is a first-class deployment model, not an afterthought.
+Aleph is not just a personal tool. Every user's workspace is a node in a larger graph of publicly addressable knowledge. A block in Aleph has a real address — `@alice@her-aleph.com/block-uuid` — that resolves across the network. Public blocks are embeddable by anyone. The data format is open org syntax. Self-hosting is a first-class deployment model, not an afterthought.
 
 The goal is to be the best personal knowledge tool someone has ever used — and to make every architectural decision as if that tool might one day become infrastructure for a more open, networked, democratic web of thought.
 
@@ -217,6 +224,8 @@ Aleph is a solo passion project built with AI assistance. It will not ship the f
 
 The MVP is a local-first desktop app built with Tauri. No server, no account, and no internet connection are required to use it. The private graph is stored in a single `.org` file. SQLite is a derived index built from that file.
 
+**A note on "post-MVP" and "deferred" throughout this spec:** these terms describe sequencing, not uncertainty. Every feature marked post-MVP is a committed part of the product. Its design decisions are already accounted for in the architecture — nothing that comes later will require undoing what was built first. "Post-MVP" means it will be implemented after the initial release ships. Nothing in this spec is "may or may not happen."
+
 **What's in the MVP:**
 
 - The outliner with keyboard navigation and drag-and-drop
@@ -224,14 +233,15 @@ The MVP is a local-first desktop app built with Tauri. No server, no account, an
 - Day nodes as the default home
 - Basic Search nodes (list view, live reactive)
 - Backlinks as first-class UI
-- Thin publishing: publish a block to a public URL (`aleph.so/@handle/block-title`), embeddable by other Aleph users via @mention
+- Thin publishing: publish a block to a public URL (e.g. `https://aleph.so/@alice/block-uuid`), embeddable by other Aleph users via @mention
+- Cross-workspace block resolution: resolving a known `@alice@domain/block-uuid` address via the well-known endpoint, required for embedding another user's published block
 
 **What's explicitly out of the MVP:**
 
 - Versioning history and the orphan/detachment flow — ship simple deletion first
 - Visual graph
 - Rich text formatting
-- Cross-workspace @mention search
+- Cross-workspace workspace browsing and search — `@alice@` search across an unknown workspace (distinct from resolving a known address, which is in MVP)
 - AI features
 - Archival export
 - Functions
@@ -282,8 +292,8 @@ These principles are reproduced in `CLAUDE.md` as development instructions. This
 ```
 aleph/
   packages/
-    desktop/    ← Tauri shell + React frontend (TypeScript)
-    api/        ← tRPC backend for published graph (Node.js, TypeScript)
+    desktop/    ← Tauri shell + React frontend (TypeScript) — the client
+    api/        ← Instance server for the published graph (Node.js, TypeScript) — the server
     shared/     ← Shared TypeScript types, constants, utilities
   docs/
     spec.md
@@ -292,7 +302,7 @@ aleph/
   .env.example
 ```
 
-The desktop package contains both the Tauri shell and the React frontend. The api package is only needed for the published graph. New capabilities are added as new packages.
+The desktop package is the client: it manages the private graph locally, holds the user's key pair, and publishes blocks by signing and pushing to an instance. The api package is the instance server: it stores and serves published blocks over HTTPS, hosts the well-known handle resolution endpoint, and verifies signatures on inbound publish requests. It does not own identity — the key pair does. New capabilities are added as new packages.
 
 ### 3.2 The Org File Is the Source of Truth
 
@@ -310,7 +320,7 @@ This means the org file is independently meaningful. A user can open it in Emacs
 
 ### 3.3 Two Layers, Clean Interface
 
-The private graph and the published graph are separate systems that share a block model. The frontend never conflates them. Operations on private blocks go through the local data service (org file + SQLite index). Operations on published blocks go through tRPC to Supabase. The data service interface abstracts this so the UI layer never needs to know which layer it is talking to.
+The private graph and the published graph are separate systems that share a block model. The frontend never conflates them. Operations on private blocks go through the local data service (org file + SQLite index). Operations on published blocks go through tRPC to the instance. The data service interface abstracts this so the UI layer never needs to know which layer it is talking to.
 
 ### 3.4 Frontend Never Touches the Database Directly
 
@@ -332,9 +342,9 @@ Search node results are fetched by a query layer independent of how they are dis
 
 All AI calls go through a provider-agnostic interface. Swapping providers is a configuration change, not a code change.
 
-### 3.9 Multi-Tenancy in the Published Graph
+### 3.9 Published Graph Block Integrity
 
-Every table in the published graph includes `workspace_id` and Supabase RLS policies enforce isolation. This supports future multi-user hosting and optional cloud sync as a paid service.
+Every published block includes `author_pubkey` and a cryptographic `signature` over its canonical content. The instance verifies the signature before storing or serving a block. Author isolation is enforced by key ownership, not by database-level policies. A single instance can host multiple authors; each author's blocks are attributable and verifiable by their public key alone.
 
 ### 3.10 Scalability
 
@@ -348,22 +358,23 @@ Aleph has two distinct layers with different infrastructure needs:
 
 **Private graph (local)** — runs entirely on the user's machine. No server, no account, no internet connection required. This is the default and primary experience.
 
-**Published graph (network)** — the subset of blocks the user has chosen to publish. Requires a server. Runs on Supabase. Users who never publish never need this layer.
+**Published graph (network)** — the subset of blocks the user has chosen to publish. Requires an instance server. Users who never publish never need this layer.
 
-| Layer            | Technology                        | Required for                  |
-|------------------|-----------------------------------|-------------------------------|
-| Desktop shell    | Tauri                             | Both                          |
-| Frontend         | React (TypeScript)                | Both                          |
-| Block editor     | Plain `contenteditable` per block | Both                          |
-| Canonical store  | Single `.org` file (on disk)      | Private graph                 |
-| Local index      | SQLite (via Tauri/rusqlite)       | Private graph (derived)       |
-| Org parser       | uniorg (JS/TS)                    | Private graph                 |
-| Backend          | Node.js (TypeScript)              | Published graph               |
-| API              | tRPC                              | Published graph               |
-| Remote DB        | PostgreSQL via Supabase           | Published graph               |
-| Auth             | Supabase Auth                     | Published graph               |
-| File Storage     | Supabase Storage (S3-backed)      | Published graph               |
-| Containerization | Docker Compose                    | Published graph (self-hosted) |
+| Layer              | Technology                        | Required for                  |
+|--------------------|-----------------------------------|-------------------------------|
+| Desktop shell      | Tauri                             | Both                          |
+| Frontend           | React (TypeScript)                | Both                          |
+| Block editor       | Plain `contenteditable` per block | Both                          |
+| Canonical store    | Single `.org` file (on disk)      | Private graph                 |
+| Local index        | SQLite (via Tauri/rusqlite)       | Private graph (derived)       |
+| Org parser         | uniorg (JS/TS)                    | Private graph                 |
+| Identity           | ed25519 key pair (local)          | Published graph               |
+| Handle resolution  | Well-known HTTPS endpoint (NIP-05 style) | Published graph        |
+| Instance server    | Node.js (TypeScript)              | Published graph               |
+| API                | tRPC                              | Published graph               |
+| Instance DB        | PostgreSQL (hosted) / SQLite (self-hosted) | Published graph      |
+| File storage       | Instance-local or S3-compatible   | Published graph               |
+| Containerization   | Docker Compose                    | Published graph (self-hosted) |
 
 ### 4.1 Why Tauri
 
@@ -385,11 +396,17 @@ Bring your own sync for the MVP. The org file can be placed in any folder synced
 
 ### 4.4 Publishing Flow
 
-Publishing a block pushes it (and its relevant context) to the Supabase-backed published graph, where it receives a public address (`@handle/block-identifier`) and becomes part of the network. Updates to published blocks are manual — the user explicitly pushes changes when ready. Unpublishing removes the block from the public graph; the local org file is unaffected.
+Publishing a block signs it with the author's private key and pushes it to the instance. The instance verifies the signature and stores the block. The block receives a public HTTPS URL (e.g. `https://aleph.so/@alice/block-uuid`) and becomes part of the network. Updates to published blocks are manual — the user explicitly pushes changes when ready. Unpublishing removes the block from the instance; the local org file is unaffected.
 
-### 4.5 Multi-Tenancy
+### 4.5 Instance Hosting
 
-Every table in the published graph includes `workspace_id` and Supabase RLS policies enforce tenant isolation. This supports a future where Aleph hosts multiple users on shared infrastructure, or where users pay for managed cloud sync.
+The default instance is `aleph.so`. Self-hosted deployment uses the same `packages/api` server packaged as Docker Compose. A user can publish to any compatible instance; switching instances does not change their identity (key pair) or their block addresses (canonical form `pubkey:block-uuid`). A single instance can host multiple authors, each isolated by public key.
+
+### 4.6 Handle Registration
+
+The instance serves `GET /.well-known/aleph.json` (NIP-05 style) dynamically from a `handles` table in its database. This is the default for `aleph.so` users — registering a handle writes a name→pubkey mapping to the table, and resolution works immediately with no manual file editing.
+
+Self-hosted operators who want the resolver to live independently of the instance (e.g. on a different domain, or as a static file) can serve their own `/.well-known/aleph.json`. The instance does not require its own handles table to be the resolver — it verifies inbound publish requests by pubkey only, regardless of where the well-known file is hosted.
 
 ---
 
@@ -405,7 +422,9 @@ The entire workspace is a tree (and graph) of blocks. Blocks have:
 - Zero or more supertags
 - Zero or more properties (schema-level or ad hoc) — stored in the org `:PROPERTIES:` drawer
 - Content in org syntax (plain text for MVP; rich org markup post-MVP)
-- Author ID and timestamp on every create/edit operation
+- `created_at` and `updated_at` timestamps
+
+Authorship does not exist on private blocks — the workspace is single-user by definition. Published blocks additionally carry `author_pubkey` (an ed25519 public key) and `signature`. See §9.3 and §18.5.
 
 ### 5.2 Org Syntax as the Block Format
 
@@ -419,7 +438,7 @@ Primitive types are assigned automatically based on block content. System-level,
 
 **MVP primitives:** Text, URL, Image, Number, Date/Time, Location, File/Attachment, Boolean.
 
-Image and File content is stored in Supabase Storage; the block stores a reference URL and metadata.
+Image and File content is stored on the instance (local filesystem or S3-compatible storage); the block stores a reference URL and metadata.
 
 ### 5.4 Supertags
 
@@ -462,7 +481,200 @@ Live, reactive filtered views. Query by type, property values, full text, date r
 
 ### 6.6 Functions *(post-MVP)*
 
-Read property values as inputs; output results as children. System-protected and user-created variants. Includes agentic functions (schedule/event triggered, sandbox output). Fully deferred.
+#### Design philosophy
+
+Aleph does not define a custom programming language and does not embed a general-purpose runtime at MVP. The function system rests on two decisions:
+
+1. **The block tree is the AST.** Nesting is composition. An operator block applied to its children is a function call — the same model as LISP. `(+ 1 2)` is a `#call` block with operator `+` and children `1` and `2`.
+2. **Primitives are the language.** A well-chosen set of built-in operators covers the overwhelming majority of real use cases. User-defined functions compose primitives into reusable abstractions. No new syntax is needed.
+
+Functions are fully representable as org file structure. The evaluator reads the tree; it does not parse a separate language.
+
+---
+
+#### Built-in primitive library
+
+| Category     | Operators |
+|--------------|-----------|
+| Arithmetic   | `+`, `-`, `*`, `/`, `^`, `mod` |
+| Comparison   | `=`, `!=`, `<`, `>`, `<=`, `>=` |
+| Logic        | `if`, `and`, `or`, `not` |
+| String       | `concat`, `split`, `trim`, `length`, `uppercase`, `lowercase` |
+| Block queries | `children`, `parent`, `siblings`, `filter`, `count`, `sum`, `find`, `sort` |
+| Date/time    | `now`, `date`, `days-between`, `format-date` |
+
+Block query primitives treat the block graph as a first-class data structure. `filter(children(this), #task)` returns all task-tagged child blocks of the current block. These are what make Aleph's function system distinct from a spreadsheet formula language.
+
+---
+
+#### Block types
+
+| Tag | Role |
+|-----|------|
+| `#function` | A named, reusable function definition |
+| `#call` | An expression node; heading text is the operator or function name; children are arguments |
+| `#bind` | A named intermediate value within a function body |
+| `#ref` | A reference to a parameter, a `#bind`, or any other block in the graph by name or ID |
+
+---
+
+#### Function definition structure
+
+```
+- function-name  #function
+  - args
+    - param-1
+    - param-2
+  - body
+    - intermediate  #bind  → computed      ← named intermediate value
+      - operator  #call
+        - param-1  #ref
+        - param-1  #ref
+    - result-expr  #call  → computed       ← last sibling = return value
+      - ...
+```
+
+**Structural rules:**
+
+- `args` — parameter declarations. Names only; no types at MVP.
+- `body` — the function body. Children are `#bind` or `#call` nodes. **The last sibling in `body` is the return value.** No `return` keyword needed — position carries the meaning (Clojure `let` convention).
+- `#bind` — names an intermediate computation. Its children form a full expression tree. Used to keep deep nesting readable without abandoning the compositional model.
+- `#call` — an expression node. Its heading text is the operator (built-in primitive or user-defined function name). Its children are the arguments, evaluated left-to-right, top-to-bottom.
+- `#ref` — a reference to a named value. Can reference a parameter, a `#bind` in scope, or any block in the graph (by block ID or name).
+- `this` — a reserved `#ref` keyword meaning the block in which a function call appears.
+
+**Computed output** — each `#call` and `#bind` block displays its evaluated result as a read-only annotation (`→ value`). This annotation is system-owned and never user-authored. It is visually distinct (greyed, non-editable) to make the boundary between authored structure and computed result unambiguous. Computed results are not stored in the org file — they are re-evaluated on load.
+
+---
+
+#### Examples
+
+**Example 1 — Defining and calling a pure function**
+
+`hypotenuse(a, b) = √(a² + b²)`
+
+Definition:
+```
+- hypotenuse  #function
+  - args
+    - a
+    - b
+  - body
+    - sq-a  #bind  → 9
+      - *  #call
+        - a  #ref
+        - a  #ref
+    - sq-b  #bind  → 16
+      - *  #call
+        - b  #ref
+        - b  #ref
+    - sqrt  #call  → 5          ← return value
+      - +  #call
+        - sq-a  #ref
+        - sq-b  #ref
+```
+
+Call site (anywhere in the graph):
+```
+- hypotenuse  #call  → 5
+  - 3
+  - 4
+```
+
+---
+
+**Example 2 — Block query function**
+
+Count all task-tagged children of a given block:
+
+```
+- count-tasks  #function
+  - args
+    - target
+  - body
+    - count  #call  → 4         ← return value
+      - filter  #call
+        - children  #call
+          - target  #ref
+        - #task
+```
+
+Call site using `this`:
+```
+- count-tasks  #call  → 4
+  - this  #ref
+```
+
+---
+
+**Example 3 — Inline conditional**
+
+Using the built-in `if` primitive directly without wrapping it in a named function:
+
+```
+- if  #call  → "overdue"
+  - <  #call
+    - due-date  #ref
+    - now  #call
+  - "overdue"
+  - "on track"
+```
+
+---
+
+#### Org file representation
+
+Functions are stored as ordinary org headings. `#function`, `#call`, `#bind`, and `#ref` are org tags. The tree structure encodes the AST entirely. No special org syntax is required beyond standard headings and tags.
+
+```org
+* hypotenuse  :function:
+** args
+*** a
+*** b
+** body
+*** sq-a  :bind:
+**** *  :call:
+***** a  :ref:
+***** a  :ref:
+*** sq-b  :bind:
+**** *  :call:
+***** b  :ref:
+***** b  :ref:
+*** sqrt  :call:
+**** +  :call:
+***** sq-a  :ref:
+***** sq-b  :ref:
+```
+
+Computed annotations (`→ value`) are ephemeral UI state. They are not written to the org file.
+
+---
+
+#### Evaluation model
+
+Functions are evaluated **locally, by the desktop app**. The evaluator is part of `packages/desktop`. Block query primitives operate on the local SQLite index. There is no server-side evaluation of user-defined functions.
+
+| Stage | Where evaluated | Scope |
+|-------|----------------|-------|
+| MVP | Tauri desktop app | Private graph only |
+| Post-MVP | Each client locally | Published `#function` blocks are portable block-tree data; the embedder's client evaluates them |
+| Never | Instance server | Server-side evaluation of user-defined functions |
+
+**Why the instance never evaluates functions:** User-defined logic running on a shared server is a security and scaling problem. The instance stores blocks; it does not execute them. This is not a limitation — it is a property of the model.
+
+**Published functions are data, not remote procedures.** A `#function` block on the published graph is just a block tree. Any client with an evaluator can run it. Publishing a function is the same act as publishing any other block: sign it, send it to the instance, done. No special handling required.
+
+**Block query scope for published functions.** When a published function uses block query primitives (`children`, `parent`, `filter`, etc.), those queries resolve against the **caller's local graph**, not the published graph. `this` refers to the block in the caller's workspace where the call appears. Functions are therefore useful for local computation and remain publishable without any special evaluation infrastructure.
+
+---
+
+#### Extensibility path
+
+The primitive library covers the overwhelming majority of practical use cases. User-defined functions composing primitives are the extensibility mechanism at MVP.
+
+A **`#native` escape hatch** — a block type holding a JavaScript string evaluated in a sandboxed Worker — is the planned extension point for genuinely complex cases. This is explicitly deferred post-MVP. It requires sandboxing design, security review, and a clear UX model for the boundary between authored structure and executed code.
+
+There is no plan for a custom language.
 
 ---
 
@@ -523,13 +735,13 @@ The system detects and prevents circular embed chains. When an @mention would cr
 
 ### 8.5 Versioning & Orphan Flow *(post-MVP)*
 
-The full versioning, version history, orphan detachment, and restoration model is designed and deferred. It will be implemented once the core block model is stable and in use.
+The full versioning, version history, orphan detachment, and restoration model is fully specified. It will be implemented once the core block model is stable and in use.
 
 **Versioning (post-MVP):** New version saved on blur. Version cap per block (~50–100). Oldest versions silently pruned. History scoped to public lifetime — pre-public history private to author.
 
 **Orphaned embeds (post-MVP):** When a block is permanently deleted, content survives in embed locations, flagged visually. Author identity stripped. Each embedder prompted to choose which version to freeze. Restoration from trash notifies embedders and offers re-link.
 
-**Notification system (post-MVP):** Required for orphan prompts, restoration notices, re-link invitations. Design not yet specified.
+**Notification system (post-MVP):** Required for orphan prompts, restoration notices, re-link invitations. Design to be specified when this layer is built.
 
 ---
 
@@ -543,16 +755,31 @@ The private graph is fully local. No account, no server, no internet connection 
 
 Publishing is a deliberate, meaningful act — the transition from private thought to public knowledge. The MVP publishing flow:
 
-1. User creates an account and chooses a handle (required only for publishing)
+1. On first publish, the user sets up a handle and configures their instance (defaults to `aleph.so`). No password, no account — their key pair is their identity.
 2. User right-clicks a block and selects "Publish"
-3. Block is pushed to Supabase and becomes accessible at `aleph.so/@handle/block-title`
-4. That URL returns a readable page; other Aleph users can embed it via @mention
+3. The block is signed with the user's private key and pushed to the instance
+4. The instance verifies the signature and stores the block, making it accessible at `https://instance/@handle/block-uuid` (e.g. `https://aleph.so/@alice/block-uuid`)
+5. That URL returns a readable page; other Aleph users can embed it via @mention using the display address `@alice@aleph.so/block-uuid`
 
-Updates to published blocks are manual — the user explicitly pushes changes. Unpublishing removes the block from the public graph; the local org file is unaffected.
+Updates to published blocks are manual — the user explicitly pushes changes. Unpublishing removes the block from the instance; the local org file is unaffected.
 
-### 9.3 User Identity
+### 9.3 Identity & Handle Resolution
 
-Users who publish have a unique chosen **@handle**. Globally unique across the network. Full block address: `@handle/block-identifier`. No account is required for private-only use.
+Identity in Aleph is a local ed25519 key pair — not an account with a central provider.
+
+- **Key pair**: generated on first launch, stored encrypted on the user's device (passphrase-protected). The public key is the user's true stable identity.
+- **Handle**: a human-readable alias in the form `@alice@her-aleph.com`. The domain half is just a resolution pointer, not an identity provider.
+- **Resolution**: `@alice@her-aleph.com` resolves by fetching `GET https://her-aleph.com/.well-known/aleph.json`, which returns `{ "names": { "alice": "<pubkey-hex>" } }`. No registry, no central authority — anyone who controls a domain can host a resolver.
+- **Migration**: a user can move to a different instance or handle by updating their resolver and publishing a key-migration event signed by their old key.
+
+**Block addresses** have three forms (see §17.3 for the full table):
+- **Display address**: `@alice@her-aleph.com/block-uuid` — human-readable, used in @mentions
+- **HTTPS URL**: `https://her-aleph.com/@alice/block-uuid` — the actual on-the-wire URL
+- **Canonical internal address**: `pubkey:block-uuid` — stable even if the handle or instance changes; this is what Aleph stores internally
+
+**Content signing**: every published block is signed over `{ id, content, type, parent_id, created_at, updated_at }`. Any client can verify authorship without asking any authority. A cached block is still verifiably the author's even if their instance goes offline.
+
+No account is required for private-only use. A key pair is only needed to publish.
 
 ### 9.4 Public Blocks
 
@@ -563,7 +790,7 @@ Users who publish have a unique chosen **@handle**. Globally unique across the n
 
 ### 9.5 Cross-Workspace Addressing *(post-MVP)*
 
-`@handle/search-term` syntax for addressing public blocks across the network. Users can browse another user's public workspace as a profile.
+`@alice@her-aleph.com/search-term` syntax for addressing public blocks across the network. Users can browse another user's public workspace as a profile. Resolution uses the well-known handle endpoint.
 
 ### 9.6 Multiplayer *(post-MVP)*
 
@@ -589,7 +816,7 @@ A plain contenteditable eliminates the framework entirely. All tree operations (
 
 ### 10.2 Block @ Mentions
 
-`@` triggers an autocomplete overlay. Fuzzy searches across all blocks in the SQLite index, with extra weight given to tagged and promoted blocks. `@handle/` switches to searching another user's public blocks. Selecting a result inserts an `[[id:uuid][label]]` org link inline. If the @mention is the sole content of the block when it loses focus, it is automatically converted to a live embed.
+`@` triggers an autocomplete overlay. Fuzzy searches across all blocks in the SQLite index, with extra weight given to tagged and promoted blocks. `@alice@` (typing the two-part handle prefix) switches to searching another user's public blocks, resolved via the well-known endpoint. Selecting a result inserts an `[[id:uuid][label]]` org link inline. If the @mention is the sole content of the block when it loses focus, it is automatically converted to a live embed.
 
 ### 10.3 Collapsing & Hoisting
 
@@ -760,7 +987,7 @@ Blocks are draggable via the gutter (the bullet/chevron area). Supports reorderi
 
 ### 11.10 @ Mention Autocomplete
 
-Triggered by typing `@` in any block's contenteditable. Renders a floating autocomplete dropdown above or below the cursor. Fuzzy searches the SQLite index across all blocks, with extra weight to tagged/promoted blocks. Typing `@handle/` switches to searching another user's public blocks. Selecting a result inserts an org ID link inline. If the @mention is the sole content of the block on blur, it becomes a live embed.
+Triggered by typing `@` in any block's contenteditable. Renders a floating autocomplete dropdown above or below the cursor. Fuzzy searches the SQLite index across all blocks, with extra weight to tagged/promoted blocks. Typing `@alice@` (the two-part handle prefix) switches to searching another user's public blocks, resolved via the well-known endpoint. Selecting a result inserts an org ID link inline. If the @mention is the sole content of the block on blur, it becomes a live embed.
 
 ### 11.11 Embed Rendering
 
@@ -835,7 +1062,11 @@ Opens to today's Day node. User-configurable post-MVP.
 
 ## 14. Auth
 
-Magic link (passwordless email) via Supabase Auth. Additional auth methods post-MVP as demand warrants.
+Authentication is cryptographic. Identity is an ed25519 key pair stored locally. When publishing, the client signs each block with the private key. The instance verifies the signature — no password, no session token, no third-party auth provider.
+
+The key pair is generated on first launch and stored encrypted (passphrase-protected) in the user's app data directory. The passphrase is set by the user and never leaves their device.
+
+Key backup and recovery are the user's responsibility. Post-MVP: optionally export an encrypted key bundle to a trusted location.
 
 ---
 
@@ -861,7 +1092,7 @@ Provider-agnostic abstraction layer with pluggable default (Anthropic Claude or 
 
 - **Tier 1 — Inline Block AI**: writing assistance, auto-fill, auto-tagging, generate structure.
 - **Tier 2 — Graph-aware Chat**: block-level chat, read-only graph access, all writes via sandbox.
-- **Tier 3 — Semantic Search**: pgvector embeddings per block, semantic mode in Search nodes.
+- **Tier 3 — Semantic Search**: vector embeddings per block, semantic mode in Search nodes. *(Implementation note: pgvector is the natural choice for PostgreSQL-backed instances. Self-hosted SQLite instances may use sqlite-vec or fall back to text-only search. The concrete approach is deferred — to be resolved when this tier is built.)*
 - **Tier 4 — Agentic Functions**: schedule/event triggered, monitor network, sandbox output for user approval.
 
 ---
@@ -880,11 +1111,21 @@ Aleph's block format is org syntax — an established, documented open standard.
 
 ### 17.3 Public Block Addressability
 
-Public blocks are accessible via a standard HTTPS URL that returns both a rendered page and structured data (JSON or JSON-LD).
+Published blocks have three address forms:
+
+| Form | Example | Used for |
+|------|---------|----------|
+| Display address (handle notation) | `@alice@her-aleph.com/block-uuid` | @mentions, sharing as text |
+| HTTPS URL (on the wire) | `https://her-aleph.com/@alice/block-uuid` | Browser navigation, HTTP fetch |
+| Canonical internal address | `pubkey:block-uuid` | Stored inside Aleph, stable forever |
+
+**Mapping rule**: display address → HTTPS URL: strip `@domain` from the handle, prepend `https://domain/`. So `@alice@her-aleph.com/block-uuid` becomes `https://her-aleph.com/@alice/block-uuid`.
+
+The HTTPS URL returns both a rendered page and structured data (JSON). The wire format is plain JSON with a documented schema; JSON-LD compatibility is a post-MVP layer.
 
 ### 17.4 Federation Readiness
 
-The `@handle/block-identifier` address syntax is structurally compatible with federated identity models like ActivityPub. User handles are globally unique. Block addresses are namespaced by handle. The API is designed to be open and documented.
+The address syntax (`@alice@her-aleph.com/block-uuid`), the well-known handle resolution endpoint, and ed25519 content signing are all structurally compatible with federated identity models. No instance is authoritative for identity — the key pair is. Any compatible server can host any user's blocks. The protocol is designed to be open, documented, and implementable by anyone with an HTTPS server and a domain.
 
 ---
 
@@ -999,13 +1240,34 @@ Sibling order in the SQLite index uses a `REAL` position value derived from head
 
 ### 18.5 Published Graph Schema (Stub)
 
-The published graph lives in Supabase (PostgreSQL). The MVP stub is minimal.
+The published graph is stored by the instance server (`packages/api`). The MVP stub is minimal. The instance database is PostgreSQL for hosted deployments and may be SQLite for self-hosted single-user deployments.
 
 ```sql
--- Supabase: stub only, not built for MVP
--- published_blocks: mirrors blocks pushed to the network
--- users: @handle, auth linkage
--- Full schema TBD when publishing is implemented
+-- Instance DB: MVP stub. This schema covers the publishing flow.
+-- It will be extended as post-MVP features (multiplayer, notifications, etc.) are built.
+
+-- published_blocks: blocks pushed to this instance
+CREATE TABLE published_blocks (
+  id           TEXT PRIMARY KEY,          -- UUID v4, matches org :ID:
+  author_pubkey TEXT NOT NULL,            -- ed25519 public key (hex)
+  content      TEXT NOT NULL,             -- org syntax block content
+  type         TEXT,                      -- primitive type or null
+  parent_id    TEXT,                      -- canonical parent (pubkey:uuid or null)
+  signature    TEXT NOT NULL,             -- ed25519 signature (hex)
+  created_at   TIMESTAMPTZ NOT NULL,
+  updated_at   TIMESTAMPTZ NOT NULL
+);
+
+-- handles: maps short name → pubkey for this instance's well-known endpoint.
+-- The instance serves GET /.well-known/aleph.json dynamically from this table.
+-- Self-hosted operators can bypass this by serving a static .well-known/aleph.json
+-- from their web server; the instance verifies by pubkey only and doesn't require
+-- its own handles table to be the authoritative resolver.
+CREATE TABLE handles (
+  name         TEXT PRIMARY KEY,          -- e.g. "alice" (local handle on this instance)
+  pubkey       TEXT NOT NULL UNIQUE,      -- ed25519 public key (hex)
+  created_at   TIMESTAMPTZ NOT NULL
+);
 ```
 
 ### 18.6 Indexes (Initial)
@@ -1034,10 +1296,23 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 | SQLite library                                | rusqlite (Tauri/Rust backend) ✓  |
 | Location model                                | Blocks + placements (index) ✓    |
 | Undo/redo history stack implementation        | Explicit stack in useBlockEditor hook ✓ |
+| Identity model                                | ed25519 key pair ✓               |
+| Handle resolution protocol                    | NIP-05 style well-known endpoint ✓ |
+| Block address format                          | Display: `@alice@host/uuid`; URL: `https://host/@alice/uuid`; canonical: `pubkey:uuid` ✓ |
+| Handle registration model                     | Instance DB by default; static well-known file override supported ✓ |
+| Author ID in private blocks                   | None — authorship is published-layer only (`author_pubkey`) ✓ |
+| Published graph backend                       | Instance server (`packages/api`) ✓ |
+| Default hosted instance                       | aleph.so ✓                       |
+| Auth mechanism                                | ed25519 content signing ✓        |
+| Instance DB (self-hosted)                     | SQLite or PostgreSQL (TBD)       |
+| Wire format for published blocks              | Plain JSON with documented schema (JSON-LD post-MVP) |
+| Key backup / recovery UX                      | Post-MVP                         |
+| Multi-device key sync                         | Post-MVP (manual export/import for MVP) |
 | Virtual rendering library for outliner        | Not yet chosen                   |
 | CRDT library (Yjs vs Automerge)               | Post-MVP                         |
 | Graph library (D3-force vs Cola.js)           | Post-MVP                         |
 | AI provider (Claude vs OpenAI)                | Post-MVP                         |
+| Semantic search vector store (pgvector vs sqlite-vec) | Deferred — resolve when Tier 3 is built |
 | Version cap (exact number)                    | Post-MVP (~50–100)               |
 | Contextual per-instance children              | Post-MVP                         |
 | Command palette & slash commands              | Post-MVP                         |
@@ -1050,12 +1325,12 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 | Federation / ActivityPub compatibility        | Long-term ambition               |
 | Public block structured data format (JSON-LD) | Post-MVP                         |
 | Open block format spec                        | Post-MVP                         |
-| Published graph full schema                   | When publishing is built         |
-| Sync conflict model (published graph)         | When publishing is built         |
+| Published graph full schema                   | MVP stub in §18.5; extended as post-MVP features are built |
+| Sync conflict model (published graph)         | Post-MVP                         |
 | Archival export                               | Post-MVP                         |
-| Functions                                     | Post-MVP                         |
+| Functions                                     | Design decided (§6.6); implementation post-MVP |
 | Notification system                           | Post-MVP                         |
 
 ---
 
-*Last updated: March 2026. Draft 16 — TipTap removed; plain contenteditable per block adopted; full outliner interaction model specified including split/merge semantics, cursor management, multi-block selection, paste handling, and undo/redo.*
+*Last updated: March 2026. Draft 18 — Programmable functions design decided: tree-as-AST model (nesting = composition), built-in primitive library, user-defined functions via `#function`/`#call`/`#bind`/`#ref` block types, named intermediates for readability, computed output as system-owned annotation, org file representation specified, JS `#native` escape hatch deferred. Evaluation model: local-only at MVP, published functions evaluated locally by embedder's client post-MVP, server-side evaluation never, block query primitives resolve against caller's local graph. Draft 17: Decentralized identity and publishing model adopted: ed25519 key pairs, NIP-05 style handle resolution, no centralized registry, instance-hosted published graph. Two-application architecture clarified: `packages/desktop` (client) and `packages/api` (instance server). Supabase Auth and Supabase backend removed. Four follow-on decisions recorded: three-form block addressing (display/URL/canonical), authorship is published-layer only, handle registration via instance DB with static-file override option, semantic search vector backend deferred.*
