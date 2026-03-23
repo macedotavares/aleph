@@ -219,28 +219,8 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   const { block: yearBlock } = useBlock(yearBlockId ?? '')
   const { block: monthBlock } = useBlock(monthBlockId ?? '')
 
-  if (!hoistedBlock) return null
-
-  let titleText: string
-  if (calendarDepth === 1) {
-    // Hoisted to a year
-    titleText = hoistedBlock.content
-  } else if (calendarDepth === 2) {
-    // Hoisted to a month
-    const year = yearBlock?.content ?? ''
-    titleText = `${hoistedBlock.content} ${year}`
-  } else if (calendarDepth === 3) {
-    // Hoisted to a day
-    const year = yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear()
-    const monthName = monthBlock?.content ?? ''
-    const dayNum = parseInt(hoistedBlock.content, 10)
-    titleText = formatDayLabel(dayNum, monthName, year)
-  } else {
-    titleText = 'Calendar'
-  }
-
   const isDay = calendarDepth === 3
-  const currentDate = isDay ? parseDateFromCalendar(
+  const currentDate = isDay && hoistedBlock ? parseDateFromCalendar(
     yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear(),
     monthBlock?.content ?? '',
     parseInt(hoistedBlock.content, 10),
@@ -263,6 +243,23 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
     const path = await localDataService.getOrCreateToday()
     onNavigateToDate(path)
   }, [onNavigateToDate])
+
+  if (!hoistedBlock) return null
+
+  let titleText: string
+  if (calendarDepth === 1) {
+    titleText = hoistedBlock.content
+  } else if (calendarDepth === 2) {
+    const year = yearBlock?.content ?? ''
+    titleText = `${hoistedBlock.content} ${year}`
+  } else if (calendarDepth === 3) {
+    const year = yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear()
+    const monthName = monthBlock?.content ?? ''
+    const dayNum = parseInt(hoistedBlock.content, 10)
+    titleText = formatDayLabel(dayNum, monthName, year)
+  } else {
+    titleText = 'Calendar'
+  }
 
   return (
     <div>
