@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { localDataService } from '../services/local-data-service.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 
 function sanitizeTag(raw: string): string {
   return raw
@@ -11,6 +12,8 @@ function sanitizeTag(raw: string): string {
 }
 
 export function useTags(blockId: string) {
+  const version = useTopicVersion(`tags:${blockId}`)
+  const { bump } = useDataVersion()
   const [tags, setTags] = useState<string[]>([])
   const [tagsLoaded, setTagsLoaded] = useState(false)
 
@@ -20,7 +23,7 @@ export function useTags(blockId: string) {
       setTags(ts.map((t) => t.tag))
       setTagsLoaded(true)
     })
-  }, [blockId])
+  }, [blockId, version])
 
   const addTag = useCallback(
     async (raw: string) => {
@@ -28,16 +31,18 @@ export function useTags(blockId: string) {
       if (!tag) return
       await localDataService.addTag(blockId, tag)
       setTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]))
+      bump([`properties:${blockId}`])
     },
-    [blockId],
+    [blockId, bump],
   )
 
   const removeTag = useCallback(
     async (tag: string) => {
       await localDataService.removeTag(blockId, tag)
       setTags((prev) => prev.filter((t) => t !== tag))
+      bump([`properties:${blockId}`])
     },
-    [blockId],
+    [blockId, bump],
   )
 
   return { tags, tagsLoaded, addTag, removeTag }

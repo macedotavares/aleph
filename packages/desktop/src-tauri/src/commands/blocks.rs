@@ -1,6 +1,6 @@
 use crate::db::DbState;
 use crate::error::AppError;
-use crate::OrgState;
+use crate::OrgSyncTx;
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
@@ -37,6 +37,8 @@ pub struct Placement {
 pub struct BlockWithPlacement {
     pub block: Block,
     pub placement: Placement,
+    #[serde(rename = "placementCount")]
+    pub placement_count: i64,
 }
 
 fn now_ms() -> i64 {
@@ -167,7 +169,7 @@ pub fn add_tag(
     block_id: String,
     tag: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<(), AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -204,9 +206,7 @@ pub fn add_tag(
             )?;
         }
     }
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after add_tag: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(())
 }
 
@@ -215,16 +215,22 @@ pub fn remove_tag(
     block_id: String,
     tag: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<(), AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     conn.execute(
         "DELETE FROM block_tags WHERE block_id = ?1 AND tag = ?2",
         rusqlite::params![block_id, tag],
     )?;
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after remove_tag: {e}");
-    }
+    // Remove tag-sourced properties that have no values
+    conn.execute(
+        "DELETE FROM block_properties
+         WHERE block_id = ?1 AND source = 'tag'
+         AND property_id IN (SELECT property_id FROM tag_properties WHERE tag = ?2)
+         AND id NOT IN (SELECT property_id FROM block_property_values)",
+        rusqlite::params![block_id, tag],
+    )?;
+    let _ = sync_tx.0.try_send(());
     Ok(())
 }
 
@@ -234,23 +240,31 @@ pub fn search_blocks(
     state: State<DbState>,
 ) -> Result<Vec<BlockWithPlacement>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
-    let pattern = format!("%{}%", query);
+
+    // Escape FTS5 special characters and add prefix matching
+    let fts_query = format!(
+        "\"{}\"*",
+        query.replace('"', "\"\"")
+    );
+    let tag_pattern = format!("%{}%", query);
+
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE (
-             b.content LIKE ?1
+             b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
              OR EXISTS (
-                 SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag LIKE ?1
+                 SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag LIKE ?2
              )
          )
          AND b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY b.updated_at DESC
          LIMIT 20",
     )?;
-    let results = stmt.query_map([&pattern], |row| {
+    let results = stmt.query_map(rusqlite::params![fts_query, tag_pattern], |row| {
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -266,6 +280,7 @@ pub fn search_blocks(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
+            placement_count: row.get(10)?,
         })
     })?;
     let mut items = Vec::new();
@@ -299,7 +314,7 @@ pub fn create_block(
     parent_id: Option<String>,
     position: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<BlockWithPlacement, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
@@ -371,11 +386,10 @@ pub fn create_block(
             position,
             created_at: now,
         },
+        placement_count: 1,
     };
 
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after create_block: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
 
     Ok(result)
 }
@@ -386,7 +400,7 @@ pub fn update_block(
     content: String,
     block_type: Option<String>,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<Block, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -427,9 +441,7 @@ pub fn update_block(
         rusqlite::params![content, now, id],
     )?;
 
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after update_block: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
 
     Ok(block)
 }
@@ -442,13 +454,15 @@ pub fn get_blocks_by_tag(
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          JOIN block_tags bt ON bt.block_id = b.id
          WHERE bt.tag = ?1
          AND b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY b.updated_at DESC",
+         ORDER BY b.updated_at DESC
+         LIMIT 200",
     )?;
     let results = stmt.query_map([&tag], |row| {
         Ok(BlockWithPlacement {
@@ -466,6 +480,7 @@ pub fn get_blocks_by_tag(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
+            placement_count: row.get(10)?,
         })
     })?;
     let mut items = Vec::new();
@@ -507,7 +522,7 @@ pub fn add_tag_property(
     tag: String,
     property_id: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<Vec<TagSchemaProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -527,7 +542,8 @@ pub fn add_tag_property(
     let key_name: String = conn
         .query_row("SELECT content FROM blocks WHERE id = ?1", [&property_id], |r| r.get(0))
         .unwrap_or_default();
-    // Seed empty property on all existing blocks with this tag
+    // Seed empty property on all existing blocks with this tag (in a single transaction)
+    conn.execute_batch("BEGIN;")?;
     let block_ids: Vec<String> = {
         let mut stmt = conn.prepare("SELECT block_id FROM block_tags WHERE tag = ?1")?;
         let ids: Result<Vec<String>, _> = stmt
@@ -552,9 +568,8 @@ pub fn add_tag_property(
             )?;
         }
     }
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after add_tag_property: {e}");
-    }
+    conn.execute_batch("COMMIT;")?;
+    let _ = sync_tx.0.try_send(());
     // Return updated schema
     get_tag_schema_inner(&conn, &tag)
 }
@@ -564,7 +579,7 @@ pub fn remove_tag_property(
     tag: String,
     property_id: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<Vec<TagSchemaProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -579,9 +594,7 @@ pub fn remove_tag_property(
          AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?3)",
         rusqlite::params![now, property_id, tag],
     )?;
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after remove_tag_property: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     get_tag_schema_inner(&conn, &tag)
 }
 
@@ -591,14 +604,14 @@ pub fn add_schema_property(
     tag: String,
     key: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<Vec<TagSchemaProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
     // Find or create property definition by name
     let def_id = find_or_create_property_definition(&conn, &key, now)?;
     drop(conn);
-    add_tag_property(tag, def_id, state, org_state)
+    add_tag_property(tag, def_id, state, sync_tx)
 }
 
 #[tauri::command]
@@ -606,7 +619,7 @@ pub fn remove_schema_property(
     tag: String,
     key: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<Vec<TagSchemaProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     // Find property definition by name
@@ -621,7 +634,7 @@ pub fn remove_schema_property(
         .ok();
     drop(conn);
     if let Some(did) = def_id {
-        remove_tag_property(tag, did, state, org_state)
+        remove_tag_property(tag, did, state, sync_tx)
     } else {
         let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
         get_tag_schema_inner(&conn, &tag)
@@ -696,39 +709,69 @@ pub fn get_block_properties(
     state: State<DbState>,
 ) -> Result<Vec<BlockProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+
+    // Single query: properties + definition type/multi via LEFT JOIN
     let mut stmt = conn.prepare(
-        "SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id, bp.created_at, bp.updated_at
-         FROM block_properties bp WHERE bp.block_id = ?1 ORDER BY bp.created_at ASC",
+        "SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
+                bp.created_at, bp.updated_at,
+                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1)
+         FROM block_properties bp
+         LEFT JOIN property_definitions pd ON pd.id = bp.property_id
+         WHERE bp.block_id = ?1
+         ORDER BY bp.created_at ASC",
     )?;
-    let rows: Vec<(String, String, String, String, Option<String>, i64, i64)> = stmt.query_map([&block_id], |row| {
-        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?))
-    })?.filter_map(|r| r.ok()).collect();
+    let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64)> =
+        stmt.query_map([&block_id], |row| {
+            Ok((
+                row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?,
+                row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?,
+            ))
+        })?.filter_map(|r| r.ok()).collect();
+
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    // Bulk-load all values for this block's properties in one query
+    let mut val_stmt = conn.prepare(
+        "SELECT bpv.property_id, bpv.id, bpv.value, bpv.ref_block_id,
+                bpv.position, bpv.created_at, bpv.updated_at
+         FROM block_property_values bpv
+         WHERE bpv.property_id IN (SELECT id FROM block_properties WHERE block_id = ?1)
+         ORDER BY bpv.property_id, bpv.position ASC",
+    )?;
+    let mut values_map: std::collections::HashMap<String, Vec<PropertyValue>> =
+        std::collections::HashMap::new();
+    for row in val_stmt.query_map([&block_id], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            PropertyValue {
+                id: row.get(1)?,
+                property_id: row.get(0)?,
+                value: row.get(2)?,
+                ref_block_id: row.get(3)?,
+                position: row.get(4)?,
+                created_at: row.get(5)?,
+                updated_at: row.get(6)?,
+            },
+        ))
+    })? {
+        if let Ok((prop_id, pv)) = row {
+            values_map.entry(prop_id).or_default().push(pv);
+        }
+    }
+
     let mut items = Vec::new();
-    for (id, bid, key, source, prop_def_id, created_at, updated_at) in rows {
-        let values = load_property_values(&conn, &id)?;
-        // Resolve property type and multi from definition
-        let (property_type, property_multi) = if let Some(ref def_id) = prop_def_id {
-            conn.query_row(
-                "SELECT type, multi FROM property_definitions WHERE id = ?1",
-                rusqlite::params![def_id],
-                |row| {
-                    let t: String = row.get(0)?;
-                    let m: i64 = row.get(1)?;
-                    Ok((t, m != 0))
-                },
-            ).unwrap_or(("text".to_string(), true))
-        } else {
-            ("text".to_string(), true)
-        };
+    for (id, bid, key, source, prop_def_id, created_at, updated_at, prop_type, multi) in rows {
         items.push(BlockProperty {
-            id,
+            id: id.clone(),
             block_id: bid,
             property_id: prop_def_id,
             key,
-            property_type,
-            property_multi,
+            property_type: prop_type,
+            property_multi: multi != 0,
             source,
-            values,
+            values: values_map.remove(&id).unwrap_or_default(),
             created_at,
             updated_at,
         });
@@ -743,7 +786,7 @@ pub fn set_block_property(
     value: String,
     source: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<BlockProperty, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -825,9 +868,7 @@ pub fn set_block_property(
         created_at: prop_created_at,
         updated_at: now,
     };
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after set_block_property: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(prop)
 }
 
@@ -837,7 +878,7 @@ pub fn add_property_value(
     value: String,
     ref_block_id: Option<String>,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<PropertyValue, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -859,9 +900,7 @@ pub fn add_property_value(
         "UPDATE block_properties SET value = ?1, updated_at = ?2 WHERE id = ?3",
         rusqlite::params![value, now, property_id],
     )?;
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after add_property_value: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(PropertyValue {
         id: val_id,
         property_id,
@@ -877,7 +916,7 @@ pub fn add_property_value(
 pub fn remove_property_value(
     value_id: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<(), AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -905,9 +944,7 @@ pub fn remove_property_value(
             rusqlite::params![first_value, now, pid],
         )?;
     }
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after remove_property_value: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(())
 }
 
@@ -916,7 +953,7 @@ pub fn reorder_property_values(
     property_id: String,
     value_ids: Vec<String>,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<(), AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -926,9 +963,7 @@ pub fn reorder_property_values(
             rusqlite::params![i as i64, now, vid, property_id],
         )?;
     }
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after reorder_property_values: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(())
 }
 
@@ -983,7 +1018,7 @@ pub fn create_property_definition(
     prop_type: String,
     multi: bool,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<PropertyDefinition, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -1009,9 +1044,7 @@ pub fn create_property_definition(
         "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
         rusqlite::params![def_id, prop_type, if multi { 1 } else { 0 }, now],
     )?;
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after create_property_definition: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(PropertyDefinition {
         id: def_id,
         name,
@@ -1029,7 +1062,7 @@ pub fn update_property_definition(
     prop_type: String,
     multi: bool,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<PropertyDefinition, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -1049,9 +1082,7 @@ pub fn update_property_definition(
     let created_at: i64 = conn
         .query_row("SELECT created_at FROM blocks WHERE id = ?1", [&id], |r| r.get(0))
         .unwrap_or(now);
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after update_property_definition: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(PropertyDefinition { id, name, prop_type, multi, created_at, updated_at: now })
 }
 
@@ -1059,7 +1090,7 @@ pub fn update_property_definition(
 pub fn delete_property_definition(
     id: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<(), AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -1068,9 +1099,7 @@ pub fn delete_property_definition(
         "INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?1, ?2)",
         rusqlite::params![id, now],
     )?;
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after delete_property_definition: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
     Ok(())
 }
 
@@ -1136,7 +1165,7 @@ pub fn get_property_definition(
 #[tauri::command]
 pub fn get_or_create_today(
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<CalendarPath, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -1154,9 +1183,7 @@ pub fn get_or_create_today(
     // Find or create day block
     let day_id = find_or_create_calendar_child(&conn, &month_id, &day_str, now)?;
 
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after get_or_create_today: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
 
     Ok(CalendarPath { day_id, month_id, year_id })
 }
