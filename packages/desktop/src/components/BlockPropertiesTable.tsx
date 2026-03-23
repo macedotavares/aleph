@@ -28,33 +28,47 @@ export function BlockPropertiesTable({ blockId, onHoist, ancestorIds }: BlockPro
   const visible = properties.filter(p => p.source === 'tag' || p.values.length > 0)
   if (visible.length === 0) return null
   return (
-    <div className="property-table-section">
-      <button
-        className="property-table-toggle"
-        onClick={() => toggleCollapsed(collapseKey)}
-      >
-        {collapsed ? '\u25B6' : '\u25BC'} Properties
-      </button>
+    <div className="outline-item">
+      <div className="outline-item-row">
+        {/* empty actions slot — keeps alignment with sibling blocks */}
+        <div className="outline-item-actions" />
+        <span className="outline-item-toggle">
+          <button
+            className="property-table-toggle"
+            onClick={() => toggleCollapsed(collapseKey)}
+          >
+            {collapsed ? '\u25B6' : '\u25BC'}
+          </button>
+        </span>
+        <button
+          className="property-table-toggle"
+          onClick={() => toggleCollapsed(collapseKey)}
+        >
+          Properties
+        </button>
+      </div>
       {!collapsed && (
-        <div className="property-table">
-          {visible.map((p) => (
-            <div key={p.id} className="property-table-row">
-              <div className="property-table-key">
-                <span className="property-type-icon">{TYPE_ICONS[p.propertyType as PrimitiveType] || TYPE_ICONS.text}</span>
-                <span className="property-table-key-name">{p.key}</span>
+        <div className="outline-item-children">
+          <div className="property-table">
+            {visible.map((p) => (
+              <div key={p.id} className="property-table-row">
+                <div className="property-table-key">
+                  <span className="property-type-icon">{TYPE_ICONS[p.propertyType as PrimitiveType] || TYPE_ICONS.text}</span>
+                  <span className="property-table-key-name">{p.key}</span>
+                </div>
+                <div className="property-table-values">
+                  <PropertyField
+                    property={p}
+                    onAddValue={addValue}
+                    onRemoveValue={removeValue}
+                    onReorderValues={reorderValues}
+                    onHoist={onHoist}
+                    ancestorIds={ancestorIds}
+                  />
+                </div>
               </div>
-              <div className="property-table-values">
-                <PropertyField
-                  property={p}
-                  onAddValue={addValue}
-                  onRemoveValue={removeValue}
-                  onReorderValues={reorderValues}
-                  onHoist={onHoist}
-                  ancestorIds={ancestorIds}
-                />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>

@@ -77,6 +77,18 @@ export async function getBacklinks(
   return invoke<BlockWithPlacement[]>('get_backlinks', { blockId })
 }
 
+export async function convertToClone(
+  containerPlacementId: string,
+  referencedBlockId: string,
+  libraryPosition: string,
+): Promise<BlockWithPlacement> {
+  return invoke<BlockWithPlacement>('convert_to_clone', {
+    containerPlacementId,
+    referencedBlockId,
+    libraryPosition,
+  })
+}
+
 export async function trashBlock(blockId: string): Promise<void> {
   return invoke<void>('trash_block', { blockId })
 }

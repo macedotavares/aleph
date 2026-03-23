@@ -27,6 +27,7 @@ export interface Placement {
 export interface BlockWithPlacement {
   block: Block
   placement: Placement
+  placementCount: number  // 1 = normal, >1 = clone
 }
 
 export interface BlockTag {

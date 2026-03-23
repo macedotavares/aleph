@@ -15,6 +15,13 @@ export function contentToPlainText(content: string): string {
   return content.replace(/\[\[id:[^\]]+\]\[([^\]]*)\]\]/g, '$1')
 }
 
+/** If content is exactly one org link and nothing else, return its id and label. */
+const SOLE_LINK_RE = /^\[\[id:([^\]]+)\]\[([^\]]*)\]\]$/
+export function parseSoleLink(content: string): { id: string; label: string } | null {
+  const m = SOLE_LINK_RE.exec(content.trim())
+  return m ? { id: m[1]!, label: m[2]! } : null
+}
+
 /** Replace [[id:uuid][label]] with styled spans. All other text is HTML-escaped. */
 export function renderLinksHTML(content: string): string {
   const re = /\[\[id:([^\]]+)\]\[([^\]]*)\]\]/g

@@ -34,6 +34,11 @@ export interface LocalDataService {
     newPosition: string,
   ): Promise<Placement>
   getBacklinks(blockId: string): Promise<BlockWithPlacement[]>
+  convertToClone(
+    containerPlacementId: string,
+    referencedBlockId: string,
+    libraryPosition: string,
+  ): Promise<BlockWithPlacement>
   getBlockTags(blockId: string): Promise<BlockTag[]>
   addTag(blockId: string, tag: string): Promise<void>
   removeTag(blockId: string, tag: string): Promise<void>
@@ -78,6 +83,9 @@ class TauriLocalDataService implements LocalDataService {
     return tauri.movePlacement(placementId, newParentId, newPosition)
   }
   getBacklinks(blockId: string) { return tauri.getBacklinks(blockId) }
+  convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
+    return tauri.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
+  }
   getBlockTags(blockId: string) { return tauri.getBlockTags(blockId) }
   addTag(blockId: string, tag: string) { return tauri.addTag(blockId, tag) }
   removeTag(blockId: string, tag: string) { return tauri.removeTag(blockId, tag) }

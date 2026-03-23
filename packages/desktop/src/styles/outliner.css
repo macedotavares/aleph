@@ -729,10 +729,7 @@
 }
 
 /* Property table — tabular layout for hoisted block properties */
-.property-table-section {
-  padding-left: 20px;
-  margin-bottom: 16px;
-}
+/* property-table-section removed — properties now reuse outline-item layout for alignment */
 
 .property-table-toggle {
   background: none;

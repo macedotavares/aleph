@@ -17,7 +17,7 @@ import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setCursorAt } from '../lib/cursor.js'
-import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
+import { hasLinks, renderLinksHTML, parseSoleLink } from '../lib/render-links.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
@@ -168,7 +168,7 @@ export function OutlineItem({
             generateKeyBetween(prevSibling?.placement.position ?? null, item.placement.position),
           )
           historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
-          bump()
+          bump([`children:${parentBlockId}`])
           // Do NOT move focus — cursor stays in the original block.
           return
         }
@@ -204,7 +204,10 @@ export function OutlineItem({
         }
         historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
         ctx.requestFocus(newItem.block.id)
-        bump()
+        bump(hasChildren && !collapsed
+          ? [`children:${item.block.id}`]
+          : [`children:${parentBlockId}`]
+        )
       } finally {
         isProcessing.current = false
       }
@@ -249,7 +252,7 @@ export function OutlineItem({
       )
       historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
       ctx.requestFocus(newItem.block.id)
-      bump()
+      bump([`children:${item.block.id}`])
     } finally {
       isProcessing.current = false
     }
@@ -263,12 +266,12 @@ export function OutlineItem({
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
-      bump()
+      bump([`children:${parentBlockId}`])
       if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, ctx, historyCtx, bump])
+  }, [item.block.id, parentBlockId, ctx, historyCtx, bump])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -390,7 +393,7 @@ export function OutlineItem({
       // forcePendingFocus, not requestFocus: the block unmounts from this parent and
       // remounts under prevSibling, so the focusMap entry for this block is stale.
       ctx.forcePendingFocus(item.block.id)
-      bump()
+      bump([`children:${parentBlockId}`, `children:${prevSibling.block.id}`])
     } finally {
       // Defer reset: bump() schedules a re-render that unmounts this element and
       // fires blur. The reset must happen AFTER blur so the isProcessing guard in
@@ -428,7 +431,7 @@ export function OutlineItem({
       await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPosition)
       // Same reasoning as handleTab: block remounts under new parent.
       ctx.forcePendingFocus(item.block.id)
-      bump()
+      bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
     } finally {
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
@@ -464,7 +467,7 @@ export function OutlineItem({
         ])
         await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
         ctx.forcePendingFocus(item.block.id)
-        bump()
+        bump([`children:${parentBlockId}`])
       } else if (grandparentBlockId !== null && !parentIsCalendarBlock) {
         // At first sibling: escape parent — become sibling just before the parent.
         const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
@@ -487,7 +490,7 @@ export function OutlineItem({
         ])
         await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPos)
         ctx.forcePendingFocus(item.block.id)
-        bump()
+        bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
         crossParent = true
       }
       // else: root-level first sibling — no-op
@@ -530,7 +533,7 @@ export function OutlineItem({
         ])
         await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
         ctx.forcePendingFocus(item.block.id)
-        bump()
+        bump([`children:${parentBlockId}`])
       } else if (grandparentBlockId !== null && !parentIsCalendarBlock) {
         // At last sibling: escape parent — become sibling just after the parent.
         const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
@@ -553,7 +556,7 @@ export function OutlineItem({
         ])
         await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPos)
         ctx.forcePendingFocus(item.block.id)
-        bump()
+        bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
         crossParent = true
       }
       // else: root-level last sibling — no-op
@@ -575,12 +578,12 @@ export function OutlineItem({
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
-      bump()
+      bump([`children:${parentBlockId}`])
       if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, ctx, historyCtx, bump])
+  }, [item.block.id, parentBlockId, ctx, historyCtx, bump])
 
   const handleBulletMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -648,15 +651,14 @@ export function OutlineItem({
   const createAndMentionBlock = useCallback(async () => {
     if (mentionQuery === null) return
     const label = mentionQuery || 'Untitled'
-    const nextSibling = siblings[selfIndex + 1]
     const newBlock = await localDataService.createBlock(
       label,
       null,
-      parentBlockId,
-      generateKeyBetween(item.placement.position, nextSibling?.placement.position ?? null),
+      LIBRARY_BLOCK_ID,
+      generateKeyBetween(null, null),
     )
     insertMention(newBlock.block.id, label)
-  }, [mentionQuery, parentBlockId, item.placement.position, siblings, selfIndex, insertMention])
+  }, [mentionQuery, insertMention])
 
   const handleKeyDownWithMention = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -736,15 +738,29 @@ export function OutlineItem({
     if (content.length === 0 && tags.length === 0) {
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
-      bump()
+      bump([`children:${parentBlockId}`])
       return
+    }
+    // Clone detection: if sole content is a block reference and no children, convert to clone.
+    if (!hasChildren) {
+      const soleLink = parseSoleLink(content)
+      if (soleLink && soleLink.id !== item.block.id) {
+        try {
+          const libPosition = generateKeyBetween(null, null)
+          await localDataService.convertToClone(item.placement.id, soleLink.id, libPosition)
+          bump([`children:${parentBlockId}`])
+          return
+        } catch {
+          // Referenced block may not exist or is trashed — skip conversion silently.
+        }
+      }
     }
     // Swap raw text → rendered HTML so links show as styled spans while unfocused.
     if (el && hasLinks(content)) {
       el.dataset.rawContent = content
       el.innerHTML = renderLinksHTML(content)
     }
-  }, [handleEditorBlur, item.block.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx])
+  }, [handleEditorBlur, item.block.id, item.placement.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Must be mousedown (not click) so we can preventDefault before onFocus fires
@@ -857,6 +873,10 @@ export function OutlineItem({
                 <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
                 <circle cx="7" cy="7" r="3" fill="currentColor"/>
               </svg>
+            ) : item.placementCount > 1 ? (
+              <svg width="10" height="10" viewBox="0 0 10 10">
+                <rect x="2" y="2" width="6" height="6" fill="currentColor" transform="rotate(45 5 5)"/>
+              </svg>
             ) : (
               <svg width="10" height="10" viewBox="0 0 10 10">
                 <circle cx="5" cy="5" r="4" fill="currentColor"/>
@@ -937,18 +957,16 @@ export function OutlineItem({
           />
         )}
       </div>
-      {!collapsed && hasProperties && (
+      {(!collapsed && (hasProperties || hasChildren)) && (
         <div className="outline-item-children">
-          <BlockPropertiesTable
-            blockId={item.block.id}
-            onHoist={onHoist}
-            ancestorIds={[...ancestorIds, item.block.id]}
-          />
-        </div>
-      )}
-      {!collapsed && hasChildren && (
-        <div className="outline-item-children">
-          {children.map((child, index) => (
+          {hasProperties && (
+            <BlockPropertiesTable
+              blockId={item.block.id}
+              onHoist={onHoist}
+              ancestorIds={[...ancestorIds, item.block.id]}
+            />
+          )}
+          {hasChildren && children.map((child, index) => (
             <OutlineItem
               key={child.block.id}
               item={child}
