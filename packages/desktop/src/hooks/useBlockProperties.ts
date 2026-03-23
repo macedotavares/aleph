@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { BlockProperty, PropertyValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { useTopicVersion } from '../contexts/DataVersion.js'
 
 export function useBlockProperties(blockId: string) {
+  const version = useTopicVersion(`properties:${blockId}`)
   const [properties, setProperties] = useState<BlockProperty[]>([])
 
   useEffect(() => {
     localDataService.getBlockProperties(blockId).then(setProperties)
-  }, [blockId])
+  }, [blockId, version])
 
   const setProperty = useCallback(async (key: string, value: string) => {
     const updated = await localDataService.setBlockProperty(blockId, key, value, 'tag')

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useTopicVersion } from '../contexts/DataVersion.js'
 
 export function useChildren(parentId: string | null) {
-  const { version } = useDataVersion()
+  const topic = `children:${parentId ?? 'null'}`
+  const version = useTopicVersion(topic)
   const [items, setItems] = useState<BlockWithPlacement[]>([])
   const [loading, setLoading] = useState(true)
 
