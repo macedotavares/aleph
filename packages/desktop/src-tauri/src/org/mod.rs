@@ -1,22 +1,38 @@
 /// Org file layer — serializes the SQLite block tree to .org format and
 /// rebuilds SQLite from a .org file.
 ///
-/// Format contract (v2 — property definitions + tag property references):
+/// Format contract (v3 — unified tree, no top-level sections):
 ///
 ///   * Root
 ///   :PROPERTIES:
 ///   :ID: 00000000-0000-0000-0000-000000000001
 ///   :END:
-///   ** A block with properties   :mytag:
+///   ** Library
+///   :PROPERTIES:
+///   :ID: 00000000-0000-0000-0000-000000000002
+///   :END:
+///   *** A block with properties   :mytag:
 ///   :PROPERTIES:
 ///   :ID: <uuid>
 ///   :CREATED: <timestamp>
 ///   :prop@<property-def-uuid>: [[id:ref-block][value-label]]
 ///   :END:
-///   ** A plain block (no ID — gets a fresh UUID on each load)
-///
-///   * Properties
-///   ** autor
+///   ** Calendar
+///   :PROPERTIES:
+///   :ID: 00000000-0000-0000-0000-000000000003
+///   :END:
+///   ** Tags
+///   :PROPERTIES:
+///   :ID: 00000000-0000-0000-0000-000000000004
+///   :END:
+///   *** livro
+///   **** [[id:<property-uuid>][autor]]
+///   **** [[id:<property-uuid>][ano]]
+///   ** Properties
+///   :PROPERTIES:
+///   :ID: 00000000-0000-0000-0000-000000000005
+///   :END:
+///   *** autor
 ///   :PROPERTIES:
 ///   :ID: <uuid>
 ///   :CREATED: <timestamp>
@@ -24,22 +40,19 @@
 ///   :MULTI: true
 ///   :END:
 ///
-///   * Tags
-///   ** livro
-///   *** [[id:<property-uuid>][autor]]
-///   *** [[id:<property-uuid>][ano]]
-///
 /// Rules:
 ///   - Heading nesting encodes parent/child; document order encodes siblings.
 ///   - :ID: is written for anchor blocks, linked blocks, tagged blocks, and
 ///     any block with at least one non-empty property value.
 ///   - Supertags are written as org heading tags: `  :tag1:tag2:` at line end.
 ///   - Block properties use `prop@uuid` format for keys.
-///   - The `* Properties` section lists property definitions with :TYPE: and :MULTI:.
-///   - The `* Tags` section links tags to property definitions via org block references.
-///   - Backward compat: old SCHEMA_KEYS format is parsed and migrated on load.
+///   - Property definitions are children of the Properties anchor with :TYPE: and :MULTI:.
+///   - Tag-property links are children of the Tags anchor via org block references.
+///   - Backward compat: old top-level `* Properties` / `* Tags` sections and
+///     old SCHEMA_KEYS format are parsed and migrated on load.
 
 use rusqlite::Connection;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -81,6 +94,7 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
     // Disable FK checks for the entire load — blocks, properties, and values
     // may reference each other in any order during the org file parse.
     conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
+    conn.execute_batch("BEGIN;")?;
 
     conn.execute("DELETE FROM trash", [])?;
     conn.execute("DELETE FROM block_tags", [])?;
@@ -120,25 +134,68 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
     // (supports both new [[id:uuid][label]] format and old SCHEMA_KEYS format)
     load_tag_properties(&blocks, conn, now)?;
 
-    // Third pass: load block tree (skipping Properties and Tags sections)
+    // Pre-load property definitions and tag_properties into memory for fast lookups
+    // (avoids N+1 queries in the block property restoration loop below).
+    let prop_def_ids: HashSet<String> = {
+        let mut stmt = conn.prepare("SELECT id FROM property_definitions")?;
+        let rows: Vec<String> = stmt.query_map([], |r| r.get::<_, String>(0))?
+            .filter_map(|r| r.ok())
+            .collect();
+        rows.into_iter().collect()
+    };
+    let prop_def_names: HashMap<String, String> = {
+        let mut stmt = conn.prepare(
+            "SELECT pd.id, b.content FROM property_definitions pd JOIN blocks b ON b.id = pd.id",
+        )?;
+        let rows: Vec<(String, String)> = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .filter_map(|r| r.ok())
+            .collect();
+        rows.into_iter().collect()
+    };
+    // name → id for old-format key resolution
+    let prop_name_to_id: HashMap<String, String> = prop_def_names
+        .iter()
+        .map(|(id, name)| (name.clone(), id.clone()))
+        .collect();
+    let tag_prop_set: HashSet<(String, String)> = {
+        let mut stmt = conn.prepare("SELECT tag, property_id FROM tag_properties")?;
+        let rows: Vec<(String, String)> = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .filter_map(|r| r.ok())
+            .collect();
+        rows.into_iter().collect()
+    };
+
+    // Third pass: load block tree (skipping children of Tags/Properties anchors
+    // and legacy top-level sections, which are handled by dedicated loaders)
     let mut parent_stack: Vec<(usize, String)> = Vec::new();
     let mut sibling_index: std::collections::HashMap<String, usize> =
         std::collections::HashMap::new();
 
-    let mut in_special_section = false;
+    let mut skip_children_level: Option<usize> = None;
 
     for block in &blocks {
-        // Detect special top-level sections
-        if block.level == 1 && (block.content == "Tags" || block.content == "Properties") {
-            in_special_section = true;
+        // If we were skipping children, stop when we reach a sibling or parent
+        if let Some(skip_level) = skip_children_level {
+            if block.level <= skip_level {
+                skip_children_level = None;
+            } else {
+                continue;
+            }
+        }
+
+        // Skip legacy top-level `* Tags` / `* Properties` sections (no anchor ID)
+        if block.level == 1
+            && (block.content == "Tags" || block.content == "Properties")
+            && block.id.is_none()
+        {
+            skip_children_level = Some(block.level);
             continue;
         }
-        if block.level == 1 {
-            in_special_section = false;
-        }
-        if in_special_section {
-            continue;
-        }
+
+        // Tags and Properties anchors are processed as blocks (they get placements
+        // under Root), but their children are handled by the dedicated loaders.
+        let is_special_anchor = block.id.as_deref() == Some(TAGS_BLOCK_ID)
+            || block.id.as_deref() == Some(PROPERTIES_BLOCK_ID);
 
         while parent_stack.last().map_or(false, |(l, _)| *l >= block.level) {
             parent_stack.pop();
@@ -149,6 +206,26 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         } else {
             parent_stack.last().map(|(_, id)| id.as_str())
         };
+
+        // Detect clone link headings: no :PROPERTIES: drawer and content is [[id:uuid][label]]
+        if block.id.is_none() {
+            if let Some((ref_block_id, _label)) = parse_org_link(&block.content) {
+                if let Some(pid) = parent_id {
+                    let idx = sibling_index.entry(pid.to_string()).or_insert(0);
+                    let position = index_to_key(*idx);
+                    *idx += 1;
+                    let placement_id = uuid::Uuid::new_v4().to_string();
+                    conn.execute(
+                        "INSERT OR REPLACE INTO placements \
+                         (id, block_id, parent_id, position, created_at) \
+                         VALUES (?1, ?2, ?3, ?4, ?5)",
+                        rusqlite::params![placement_id, ref_block_id, pid, position, now],
+                    )?;
+                }
+                // Don't push onto parent stack — clone links have no children
+                continue;
+            }
+        }
 
         let block_id = block
             .id
@@ -193,41 +270,17 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             // Check if key is in prop@uuid format (new format)
             let (property_id, source) = if key.starts_with("prop@") {
                 let def_id = &key[5..];
-                // Verify property definition exists
-                let exists: bool = conn
-                    .query_row(
-                        "SELECT COUNT(*) FROM property_definitions WHERE id = ?1",
-                        rusqlite::params![def_id],
-                        |row| row.get::<_, i64>(0),
-                    )
-                    .unwrap_or(0) > 0;
-                if exists {
+                if prop_def_ids.contains(def_id) {
                     (Some(def_id.to_string()), "tag")
                 } else {
                     (None, "adhoc")
                 }
             } else {
-                // Old format: plain key name. Try to find a property definition by name.
-                let def_id: Option<String> = conn
-                    .query_row(
-                        "SELECT id FROM property_definitions WHERE id IN \
-                         (SELECT id FROM blocks WHERE content = ?1)",
-                        rusqlite::params![key],
-                        |row| row.get(0),
-                    )
-                    .ok();
-                let source = if def_id.is_some() {
-                    // Check if any of the block's tags links this property
+                // Old format: plain key name — resolve from in-memory map
+                let def_id = prop_name_to_id.get(key.as_str()).cloned();
+                let source = if let Some(ref did) = def_id {
                     let is_tag_source = block.tags.iter().any(|tag| {
-                        if let Some(ref did) = def_id {
-                            conn.query_row(
-                                "SELECT COUNT(*) FROM tag_properties WHERE tag = ?1 AND property_id = ?2",
-                                rusqlite::params![tag, did],
-                                |row| row.get::<_, i64>(0),
-                            ).unwrap_or(0) > 0
-                        } else {
-                            false
-                        }
+                        tag_prop_set.contains(&(tag.clone(), did.clone()))
                     });
                     if is_tag_source { "tag" } else { "adhoc" }
                 } else {
@@ -239,13 +292,9 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             let prop_id = uuid::Uuid::new_v4().to_string();
             let parsed_values = parse_property_values(raw_value);
             let legacy_value = parsed_values.iter().map(|(v, _)| v.as_str()).collect::<Vec<_>>().join(", ");
-            // Use the display key for backward compat (resolved from property definition name or raw key)
+            // Use the display key from in-memory map (no SQL needed)
             let display_key = if let Some(ref pid) = property_id {
-                conn.query_row(
-                    "SELECT content FROM blocks WHERE id = ?1",
-                    rusqlite::params![pid],
-                    |row| row.get::<_, String>(0),
-                ).unwrap_or_else(|_| key.clone())
+                prop_def_names.get(pid).cloned().unwrap_or_else(|| key.clone())
             } else {
                 key.clone()
             };
@@ -293,28 +342,32 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         }
 
         parent_stack.push((block.level, block_id));
+
+        // After processing a Tags/Properties anchor, skip its children
+        if is_special_anchor {
+            skip_children_level = Some(block.level);
+        }
     }
 
-    // Seed empty property slots for all tagged blocks.
-    let mut tag_prop_stmt = conn.prepare(
-        "SELECT bt.block_id, tp.property_id, b.content FROM block_tags bt \
-         JOIN tag_properties tp ON tp.tag = bt.tag \
-         JOIN blocks b ON b.id = tp.property_id",
-    )?;
-    let tag_prop_pairs: Vec<(String, String, String)> = tag_prop_stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-        .filter_map(|r| r.ok())
-        .collect();
-    drop(tag_prop_stmt);
-    for (block_id, property_id, key_name) in &tag_prop_pairs {
-        let exists: bool = conn
-            .query_row(
-                "SELECT COUNT(*) FROM block_properties WHERE block_id = ?1 AND property_id = ?2",
-                rusqlite::params![block_id, property_id],
-                |row| row.get::<_, i64>(0),
-            )
-            .unwrap_or(0) > 0;
-        if !exists {
+    // Seed empty property slots for all tagged blocks (bulk insert, no N+1).
+    // Collect missing (block_id, property_id, key) triples in one query, then insert.
+    {
+        let mut missing_stmt = conn.prepare(
+            "SELECT bt.block_id, tp.property_id, b.content \
+             FROM block_tags bt \
+             JOIN tag_properties tp ON tp.tag = bt.tag \
+             JOIN blocks b ON b.id = tp.property_id \
+             WHERE NOT EXISTS ( \
+                 SELECT 1 FROM block_properties bp \
+                 WHERE bp.block_id = bt.block_id AND bp.property_id = tp.property_id \
+             )",
+        )?;
+        let missing: Vec<(String, String, String)> = missing_stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .filter_map(|r| r.ok())
+            .collect();
+        drop(missing_stmt);
+        for (block_id, property_id, key_name) in &missing {
             let prop_id = uuid::Uuid::new_v4().to_string();
             conn.execute(
                 "INSERT INTO block_properties \
@@ -323,6 +376,21 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
                 rusqlite::params![prop_id, block_id, key_name, property_id, now],
             )?;
         }
+    }
+
+    conn.execute_batch("COMMIT;")?;
+
+    // Rebuild FTS index after the bulk load (triggers may not fire correctly
+    // during the transactional DELETE+INSERT cycle with FK checks off).
+    let has_fts: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='blocks_fts'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0) > 0;
+    if has_fts {
+        conn.execute_batch("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")?;
     }
 
     // Re-enable FK checks now that all data is loaded.
@@ -335,189 +403,296 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
 // Serializer
 // ---------------------------------------------------------------------------
 
-fn serialize(conn: &Connection) -> Result<String, rusqlite::Error> {
-    let mut out = String::new();
-    write_block(conn, ROOT_BLOCK_ID, 1, &mut out)?;
-
-    // Serialize * Properties section
-    let properties_section = serialize_properties(conn)?;
-    if !properties_section.is_empty() {
-        out.push_str(&properties_section);
-    }
-
-    // Serialize * Tags section
-    let tags_section = serialize_tags(conn)?;
-    if !tags_section.is_empty() {
-        out.push_str(&tags_section);
-    }
-    Ok(out)
+/// Bulk-loaded data for the serializer — avoids N+1 queries.
+struct SerializeData {
+    /// block_id → (content, created_at)
+    blocks: HashMap<String, (String, i64)>,
+    /// block_id → sorted vec of tags
+    tags: HashMap<String, Vec<String>>,
+    /// parent_id → sorted vec of child block_ids (by position)
+    children: HashMap<String, Vec<String>>,
+    /// Set of block IDs referenced by [[id:...]] links or property ref_block_ids
+    linked_ids: HashSet<String>,
+    /// Set of block IDs that are cloned (multi-placement with a Library placement)
+    cloned_ids: HashSet<String>,
+    /// block_id → vec of (serialized_key, rendered_value)
+    block_props: HashMap<String, Vec<(String, String)>>,
+    /// Property definitions: vec of (id, name, type, multi, created_at)
+    prop_defs: Vec<(String, String, String, i64, i64)>,
+    /// Tag property links: tag → vec of (property_id, property_name)
+    tag_props: Vec<(String, Vec<(String, String)>)>,
 }
 
-/// Generate the `* Properties` section from property_definitions.
-fn serialize_properties(conn: &Connection) -> Result<String, rusqlite::Error> {
-    let mut stmt = conn.prepare(
+fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Error> {
+    // 1. All non-trashed blocks
+    let mut block_stmt = conn.prepare(
+        "SELECT id, content, created_at FROM blocks \
+         WHERE id NOT IN (SELECT block_id FROM trash)",
+    )?;
+    let blocks: HashMap<String, (String, i64)> = block_stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, i64>(2)?))))?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    // 2. All tags grouped by block_id
+    let mut tag_stmt = conn.prepare(
+        "SELECT block_id, tag FROM block_tags ORDER BY block_id, tag ASC",
+    )?;
+    let mut tags: HashMap<String, Vec<String>> = HashMap::new();
+    for row in tag_stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+        if let Ok((bid, tag)) = row {
+            tags.entry(bid).or_default().push(tag);
+        }
+    }
+
+    // 3. All non-trashed placements: parent_id → [child block_id] in position order
+    let mut pl_stmt = conn.prepare(
+        "SELECT p.parent_id, p.block_id FROM placements p \
+         WHERE p.block_id NOT IN (SELECT block_id FROM trash) \
+         ORDER BY p.parent_id, p.position ASC",
+    )?;
+    let mut children: HashMap<String, Vec<String>> = HashMap::new();
+    for row in pl_stmt.query_map([], |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?)))? {
+        if let Ok((pid, bid)) = row {
+            if let Some(pid) = pid {
+                children.entry(pid).or_default().push(bid);
+            }
+        }
+    }
+
+    // 4. Linked IDs — scan content in memory
+    let mut linked_ids = HashSet::new();
+    let needle = "[[id:";
+    for content in blocks.values().map(|(c, _)| c) {
+        let mut search = content.as_str();
+        while let Some(start) = search.find(needle) {
+            let rest = &search[start + needle.len()..];
+            if let Some(end) = rest.find(']') {
+                linked_ids.insert(rest[..end].to_string());
+                search = &rest[end..];
+            } else {
+                break;
+            }
+        }
+    }
+
+    // 5. All block_property_values (bulk load)
+    // prop_id → vec of (value, ref_block_id)
+    let mut val_stmt = conn.prepare(
+        "SELECT property_id, value, ref_block_id FROM block_property_values \
+         ORDER BY property_id, position ASC",
+    )?;
+    let mut prop_values: HashMap<String, Vec<(String, Option<String>)>> = HashMap::new();
+    for row in val_stmt.query_map([], |r| Ok((
+        r.get::<_, String>(0)?,
+        r.get::<_, String>(1)?,
+        r.get::<_, Option<String>>(2)?,
+    )))? {
+        if let Ok((pid, val, ref_id)) = row {
+            // Also add ref_block_ids to linked_ids
+            if let Some(ref rid) = ref_id {
+                linked_ids.insert(rid.clone());
+            }
+            prop_values.entry(pid).or_default().push((val, ref_id));
+        }
+    }
+
+    // 6. All block_properties (bulk load) → assemble into block_props map
+    let mut bp_stmt = conn.prepare(
+        "SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp \
+         ORDER BY bp.block_id, bp.created_at ASC",
+    )?;
+    let mut block_props: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for row in bp_stmt.query_map([], |r| Ok((
+        r.get::<_, String>(0)?,
+        r.get::<_, String>(1)?,
+        r.get::<_, String>(2)?,
+        r.get::<_, Option<String>>(3)?,
+    )))? {
+        if let Ok((block_id, prop_id, key, property_def_id)) = row {
+            if let Some(vals) = prop_values.get(&prop_id) {
+                if !vals.is_empty() {
+                    let parts: Vec<String> = vals
+                        .iter()
+                        .map(|(v, ref_id)| {
+                            if let Some(rid) = ref_id {
+                                format!("[[id:{}][{}]]", rid, v)
+                            } else {
+                                v.clone()
+                            }
+                        })
+                        .collect();
+                    let serialized_key = if let Some(def_id) = property_def_id {
+                        format!("prop@{}", def_id)
+                    } else {
+                        key
+                    };
+                    block_props
+                        .entry(block_id)
+                        .or_default()
+                        .push((serialized_key, parts.join(" ")));
+                }
+            }
+        }
+    }
+
+    // 7. Cloned IDs — blocks with >1 placement, at least one under Library
+    let mut clone_stmt = conn.prepare(
+        "SELECT p.block_id FROM placements p \
+         WHERE p.block_id NOT IN (SELECT block_id FROM trash) \
+         GROUP BY p.block_id \
+         HAVING COUNT(*) > 1 \
+         AND SUM(CASE WHEN p.parent_id = ?1 THEN 1 ELSE 0 END) > 0",
+    )?;
+    let cloned_ids: HashSet<String> = clone_stmt
+        .query_map([LIBRARY_BLOCK_ID], |r| r.get::<_, String>(0))?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    // 8. Property definitions
+    let mut def_stmt = conn.prepare(
         "SELECT pd.id, b.content, pd.type, pd.multi, b.created_at \
          FROM property_definitions pd \
          JOIN blocks b ON b.id = pd.id \
          ORDER BY b.created_at ASC",
     )?;
-    let defs: Vec<(String, String, String, i64, i64)> = stmt
+    let prop_defs: Vec<(String, String, String, i64, i64)> = def_stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
         .filter_map(|r| r.ok())
         .collect();
 
-    if defs.is_empty() {
-        return Ok(String::new());
-    }
-
-    let mut out = String::from("* Properties\n");
-    for (id, name, ptype, multi, created_at) in &defs {
-        out.push_str(&format!("** {}\n", name));
-        out.push_str(":PROPERTIES:\n");
-        out.push_str(&format!(":ID: {}\n", id));
-        out.push_str(&format!(":CREATED: {}\n", created_at));
-        out.push_str(&format!(":TYPE: {}\n", ptype));
-        out.push_str(&format!(":MULTI: {}\n", if *multi != 0 { "true" } else { "false" }));
-        out.push_str(":END:\n");
-    }
-    Ok(out)
-}
-
-/// Generate the `* Tags` section from tag_properties.
-fn serialize_tags(conn: &Connection) -> Result<String, rusqlite::Error> {
-    let mut tag_stmt = conn.prepare(
-        "SELECT DISTINCT tag FROM tag_properties ORDER BY tag ASC",
+    // 9. Tag property links
+    let mut tp_stmt = conn.prepare(
+        "SELECT tp.tag, tp.property_id, b.content \
+         FROM tag_properties tp \
+         JOIN blocks b ON b.id = tp.property_id \
+         ORDER BY tp.tag ASC, tp.position ASC",
     )?;
-    let tags: Vec<String> = tag_stmt
-        .query_map([], |r| r.get(0))?
-        .filter_map(|r| r.ok())
-        .collect();
-
-    if tags.is_empty() {
-        return Ok(String::new());
-    }
-
-    let mut out = String::from("* Tags\n");
-    for tag in &tags {
-        out.push_str(&format!("** {}\n", tag));
-        let mut prop_stmt = conn.prepare(
-            "SELECT tp.property_id, b.content \
-             FROM tag_properties tp \
-             JOIN blocks b ON b.id = tp.property_id \
-             WHERE tp.tag = ?1 \
-             ORDER BY tp.position ASC",
-        )?;
-        let props: Vec<(String, String)> = prop_stmt
-            .query_map([tag], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .filter_map(|r| r.ok())
-            .collect();
-        for (prop_id, prop_name) in &props {
-            out.push_str(&format!("*** [[id:{}][{}]]\n", prop_id, prop_name));
+    let mut tag_props_map: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    let mut current_tag: Option<String> = None;
+    for row in tp_stmt.query_map([], |r| Ok((
+        r.get::<_, String>(0)?,
+        r.get::<_, String>(1)?,
+        r.get::<_, String>(2)?,
+    )))? {
+        if let Ok((tag, prop_id, prop_name)) = row {
+            if current_tag.as_ref() != Some(&tag) {
+                current_tag = Some(tag.clone());
+                tag_props_map.push((tag, vec![(prop_id, prop_name)]));
+            } else {
+                tag_props_map.last_mut().unwrap().1.push((prop_id, prop_name));
+            }
         }
     }
+
+    Ok(SerializeData {
+        blocks,
+        tags,
+        children,
+        linked_ids,
+        cloned_ids,
+        block_props,
+        prop_defs,
+        tag_props: tag_props_map,
+    })
+}
+
+fn serialize(conn: &Connection) -> Result<String, rusqlite::Error> {
+    let data = load_serialize_data(conn)?;
+    let mut out = String::new();
+    write_block_mem(ROOT_BLOCK_ID, 1, &mut out, &data, "");
     Ok(out)
 }
 
-fn write_block(
-    conn: &Connection,
+fn write_block_mem(
     block_id: &str,
     level: usize,
     out: &mut String,
-) -> Result<(), rusqlite::Error> {
-    let (content, created_at): (String, i64) = conn
-        .query_row(
-            "SELECT content, created_at FROM blocks WHERE id = ?1",
-            [block_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .unwrap_or_default();
+    data: &SerializeData,
+    parent_id: &str,
+) {
+    // Cloned blocks outside Library are written as link-only headings
+    if data.cloned_ids.contains(block_id)
+        && parent_id != LIBRARY_BLOCK_ID
+        && !ANCHOR_IDS.contains(&block_id)
+    {
+        let content = data
+            .blocks
+            .get(block_id)
+            .map(|(c, _)| c.as_str())
+            .unwrap_or("");
+        let stars = "*".repeat(level);
+        out.push_str(&format!("{} [[id:{}][{}]]\n", stars, block_id, content));
+        return;
+    }
 
-    let mut tag_stmt = conn.prepare(
-        "SELECT tag FROM block_tags WHERE block_id = ?1 ORDER BY tag ASC",
-    )?;
-    let tags: Vec<String> = tag_stmt
-        .query_map([block_id], |r| r.get(0))?
-        .filter_map(|r| r.ok())
-        .collect();
+    let (content, created_at) = data
+        .blocks
+        .get(block_id)
+        .map(|(c, t)| (c.as_str(), *t))
+        .unwrap_or(("", 0));
 
-    let tag_suffix = if tags.is_empty() {
-        String::new()
-    } else {
-        format!("  :{}", tags.join(":") + ":")
+    let tags = data.tags.get(block_id);
+    let tag_suffix = match tags {
+        Some(t) if !t.is_empty() => format!("  :{}:", t.join(":")),
+        _ => String::new(),
     };
 
     let stars = "*".repeat(level);
     out.push_str(&format!("{} {}{}\n", stars, content, tag_suffix));
 
-    // Collect non-empty user-defined properties for this block.
-    // Use prop@uuid format for properties that have a property_id.
-    let mut prop_stmt = conn.prepare(
-        "SELECT bp.key, bp.id, bp.property_id FROM block_properties bp \
-         WHERE bp.block_id = ?1 ORDER BY bp.created_at ASC",
-    )?;
-    let prop_rows: Vec<(String, String, Option<String>)> = prop_stmt
-        .query_map([block_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-        .filter_map(|r| r.ok())
-        .collect();
-    let mut props: Vec<(String, String)> = Vec::new();
-    for (key, prop_id, property_def_id) in &prop_rows {
-        let mut val_stmt = conn.prepare(
-            "SELECT value, ref_block_id FROM block_property_values \
-             WHERE property_id = ?1 ORDER BY position ASC",
-        )?;
-        let parts: Vec<String> = val_stmt
-            .query_map([prop_id], |r| {
-                let v: String = r.get(0)?;
-                let ref_id: Option<String> = r.get(1)?;
-                Ok((v, ref_id))
-            })?
-            .filter_map(|r| r.ok())
-            .map(|(v, ref_id)| {
-                if let Some(rid) = ref_id {
-                    format!("[[id:{}][{}]]", rid, v)
-                } else {
-                    v
-                }
-            })
-            .collect();
-        if !parts.is_empty() {
-            // Use prop@uuid format if property_def_id exists, otherwise plain key
-            let serialized_key = if let Some(def_id) = property_def_id {
-                format!("prop@{}", def_id)
-            } else {
-                key.clone()
-            };
-            props.push((serialized_key, parts.join(" ")));
+    let props = data.block_props.get(block_id);
+
+    let is_anchor = ANCHOR_IDS.contains(&block_id);
+    let is_linked = data.linked_ids.contains(block_id);
+    let is_cloned = data.cloned_ids.contains(block_id);
+    let has_tags = tags.map_or(false, |t| !t.is_empty());
+    let has_props = props.map_or(false, |p| !p.is_empty());
+    let needs_drawer = is_anchor || is_linked || is_cloned || has_tags || has_props;
+
+    if needs_drawer {
+        out.push_str(":PROPERTIES:\n");
+        out.push_str(&format!(":ID: {}\n", block_id));
+        out.push_str(&format!(":CREATED: {}\n", created_at));
+        if let Some(props) = props {
+            for (key, value) in props {
+                out.push_str(&format!(":{}: {}\n", key, value));
+            }
+        }
+        out.push_str(":END:\n");
+    }
+
+    if block_id == PROPERTIES_BLOCK_ID {
+        let child_stars = "*".repeat(level + 1);
+        for (id, name, ptype, multi, created_at) in &data.prop_defs {
+            out.push_str(&format!("{} {}\n", child_stars, name));
+            out.push_str(":PROPERTIES:\n");
+            out.push_str(&format!(":ID: {}\n", id));
+            out.push_str(&format!(":CREATED: {}\n", created_at));
+            out.push_str(&format!(":TYPE: {}\n", ptype));
+            out.push_str(&format!(
+                ":MULTI: {}\n",
+                if *multi != 0 { "true" } else { "false" }
+            ));
+            out.push_str(":END:\n");
+        }
+    } else if block_id == TAGS_BLOCK_ID {
+        let child_stars = "*".repeat(level + 1);
+        let grandchild_stars = "*".repeat(level + 2);
+        for (tag, props) in &data.tag_props {
+            out.push_str(&format!("{} {}\n", child_stars, tag));
+            for (prop_id, prop_name) in props {
+                out.push_str(&format!(
+                    "{} [[id:{}][{}]]\n",
+                    grandchild_stars, prop_id, prop_name
+                ));
+            }
+        }
+    } else if let Some(child_ids) = data.children.get(block_id) {
+        for child_id in child_ids {
+            write_block_mem(child_id, level + 1, out, data, block_id);
         }
     }
-
-    // Always write :ID: for every block to ensure stable round-trips.
-    out.push_str(":PROPERTIES:\n");
-    out.push_str(&format!(":ID: {}\n", block_id));
-    out.push_str(&format!(":CREATED: {}\n", created_at));
-    for (key, value) in &props {
-        out.push_str(&format!(":{}: {}\n", key, value));
-    }
-    out.push_str(":END:\n");
-
-    let mut stmt = conn.prepare(
-        "SELECT b.id \
-         FROM placements p \
-         JOIN blocks b ON b.id = p.block_id \
-         WHERE p.parent_id = ?1 \
-         AND b.id NOT IN (SELECT block_id FROM trash) \
-         ORDER BY p.position ASC",
-    )?;
-    let children: Vec<String> = stmt
-        .query_map([block_id], |r| r.get(0))?
-        .filter_map(|r| r.ok())
-        .collect();
-
-    for child_id in children {
-        write_block(conn, &child_id, level + 1, out)?;
-    }
-
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -530,18 +705,27 @@ fn load_property_definitions(
     now: i64,
 ) -> Result<(), rusqlite::Error> {
     let mut in_properties_section = false;
+    let mut properties_level: usize = 0;
     let mut position_counter: usize = 0;
 
     for block in blocks {
-        if block.level == 1 && block.content == "Properties" {
+        // Find the Properties anchor by well-known ID (works at any nesting level)
+        if block.id.as_deref() == Some(PROPERTIES_BLOCK_ID) {
             in_properties_section = true;
+            properties_level = block.level;
             continue;
         }
-        if block.level == 1 {
+        // Also support legacy top-level `* Properties` section (no ID)
+        if block.level == 1 && block.content == "Properties" && block.id.is_none() {
+            in_properties_section = true;
+            properties_level = block.level;
+            continue;
+        }
+        // Exit when we reach a sibling or parent-level heading
+        if in_properties_section && block.level <= properties_level {
             in_properties_section = false;
-            continue;
         }
-        if !in_properties_section || block.level != 2 {
+        if !in_properties_section || block.level != properties_level + 1 {
             continue;
         }
 
@@ -589,25 +773,35 @@ fn load_tag_properties(
     now: i64,
 ) -> Result<(), rusqlite::Error> {
     let mut in_tags_section = false;
+    let mut tags_level: usize = 0;
     let mut current_tag: Option<String> = None;
     let mut position: i64 = 0;
 
     for block in blocks {
-        if block.level == 1 && block.content == "Tags" {
+        // Find the Tags anchor by well-known ID (works at any nesting level)
+        if block.id.as_deref() == Some(TAGS_BLOCK_ID) {
             in_tags_section = true;
+            tags_level = block.level;
             current_tag = None;
             continue;
         }
-        if block.level == 1 {
-            in_tags_section = false;
+        // Also support legacy top-level `* Tags` section (no ID)
+        if block.level == 1 && block.content == "Tags" && block.id.is_none() {
+            in_tags_section = true;
+            tags_level = block.level;
             current_tag = None;
             continue;
+        }
+        // Exit when we reach a sibling or parent-level heading
+        if in_tags_section && block.level <= tags_level {
+            in_tags_section = false;
+            current_tag = None;
         }
         if !in_tags_section {
             continue;
         }
 
-        if block.level == 2 {
+        if block.level == tags_level + 1 {
             current_tag = Some(block.content.clone());
             position = 0;
 
@@ -622,7 +816,6 @@ fn load_tag_properties(
                     .unwrap_or(0) > 0;
 
                 for key in &block.schema_keys {
-                    // For old format, find or create property definition by name
                     let def_id: String = conn
                         .query_row(
                             "SELECT pd.id FROM property_definitions pd \
@@ -632,7 +825,6 @@ fn load_tag_properties(
                             |row| row.get(0),
                         )
                         .unwrap_or_else(|_| {
-                            // Create a new property definition
                             let new_id = uuid::Uuid::new_v4().to_string();
                             let _ = conn.execute(
                                 "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) \
@@ -657,7 +849,6 @@ fn load_tag_properties(
                          VALUES (?1, ?2, ?3, ?4)",
                         rusqlite::params![block.content, def_id, position, now],
                     )?;
-                    // Also insert into old tag_schemas for backward compat during migration
                     if has_tag_schemas {
                         let _ = conn.execute(
                             "INSERT OR IGNORE INTO tag_schemas (tag, key, created_at) \
@@ -671,9 +862,8 @@ fn load_tag_properties(
             continue;
         }
 
-        if block.level == 3 {
+        if block.level == tags_level + 2 {
             if let Some(ref tag) = current_tag {
-                // New format: content is [[id:uuid][label]]
                 if let Some(ref_info) = parse_org_link(&block.content) {
                     conn.execute(
                         "INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) \
