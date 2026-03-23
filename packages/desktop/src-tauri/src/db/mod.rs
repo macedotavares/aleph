@@ -1,10 +1,10 @@
 use rusqlite::Connection;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 pub mod schema;
 pub mod seed;
 
-pub struct DbState(pub Mutex<Connection>);
+pub struct DbState(pub Arc<Mutex<Connection>>);
 
 pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::Error> {
     std::fs::create_dir_all(app_data_dir).ok();
@@ -197,6 +197,16 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         }
     }
 
+    if version < 7 {
+        conn.execute_batch(schema::V7_MIGRATION)?;
+    }
+
+    if version < 8 {
+        conn.execute_batch(schema::V8_MIGRATION)?;
+        // Populate FTS index from existing blocks
+        conn.execute_batch("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")?;
+    }
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(
@@ -208,5 +218,18 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
     // Seed initial data
     seed::seed_if_needed(&conn)?;
 
+    Ok(conn)
+}
+
+/// Open a second, read-only connection to the same database.
+/// WAL mode allows this to read concurrently while the main connection writes.
+/// Used by the background org sync thread so it never blocks UI commands.
+pub fn open_readonly_connection(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::Error> {
+    let db_path = app_data_dir.join("aleph.db");
+    let conn = Connection::open_with_flags(
+        db_path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    conn.execute_batch("PRAGMA journal_mode=WAL;")?;
     Ok(conn)
 }

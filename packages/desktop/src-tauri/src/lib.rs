@@ -4,11 +4,14 @@ mod error;
 mod org;
 
 use db::DbState;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 /// Holds the path to the workspace org file. Read-only after init — no Mutex needed.
 pub struct OrgState(pub std::path::PathBuf);
+
+/// Channel sender to signal the background org flusher that a sync is needed.
+pub struct OrgSyncTx(pub std::sync::mpsc::SyncSender<()>);
 
 #[tauri::command]
 fn get_org_path(org_state: tauri::State<OrgState>) -> String {
@@ -62,9 +65,53 @@ pub fn run() {
                 eprintln!("[org] initial sync failed: {e}");
             }
 
-            app.manage(DbState(Mutex::new(conn)));
+            let db_arc = Arc::new(Mutex::new(conn));
+
+            // Background org flusher — debounces write signals and syncs after 1s of silence.
+            // Uses a separate read-only connection so it never blocks UI commands.
+            let (sync_tx, sync_rx) = std::sync::mpsc::sync_channel::<()>(1);
+            let org_path_bg = org_path.clone();
+            let sync_conn = db::open_readonly_connection(&app_data_dir)
+                .map_err(|e| format!("Failed to open read-only connection: {e}"))?;
+            std::thread::spawn(move || {
+                loop {
+                    // Block until the first signal arrives
+                    if sync_rx.recv().is_err() {
+                        break; // Channel closed — app is shutting down
+                    }
+                    // Debounce: keep draining signals until 1s of silence
+                    loop {
+                        match sync_rx.recv_timeout(std::time::Duration::from_millis(1000)) {
+                            Ok(_) => continue,
+                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => break,
+                            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                        }
+                    }
+                    // Perform the sync using the dedicated read-only connection
+                    if let Err(e) = org::sync(&sync_conn, &org_path_bg) {
+                        eprintln!("[org] background sync failed: {e}");
+                    }
+                }
+            });
+
+            app.manage(DbState(db_arc));
             app.manage(OrgState(org_path));
+            app.manage(OrgSyncTx(sync_tx));
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                // Final synchronous flush before exit
+                let app = window.app_handle();
+                if let (Some(db), Some(org_state)) =
+                    (app.try_state::<DbState>(), app.try_state::<OrgState>())
+                {
+                    let conn = db.0.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Err(e) = org::sync(&conn, &org_state.0) {
+                        eprintln!("[org] final sync on exit failed: {e}");
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_org_path,
@@ -98,6 +145,7 @@ pub fn run() {
             commands::placements::create_placement,
             commands::placements::move_placement,
             commands::placements::get_backlinks,
+            commands::placements::convert_to_clone,
             commands::trash::trash_block,
             commands::trash::restore_block,
             commands::trash::list_trash,

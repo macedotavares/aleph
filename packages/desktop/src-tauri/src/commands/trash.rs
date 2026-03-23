@@ -1,6 +1,6 @@
 use crate::db::DbState;
 use crate::error::AppError;
-use crate::OrgState;
+use crate::OrgSyncTx;
 use crate::commands::blocks::Block;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
@@ -16,7 +16,7 @@ fn now_ms() -> i64 {
 pub fn trash_block(
     block_id: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<(), AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
@@ -26,9 +26,7 @@ pub fn trash_block(
         rusqlite::params![block_id, now],
     )?;
 
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after trash_block: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
 
     Ok(())
 }
@@ -37,7 +35,7 @@ pub fn trash_block(
 pub fn restore_block(
     block_id: String,
     state: State<DbState>,
-    org_state: State<OrgState>,
+    sync_tx: State<OrgSyncTx>,
 ) -> Result<(), AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
@@ -50,9 +48,7 @@ pub fn restore_block(
         return Err(AppError::NotFound(block_id));
     }
 
-    if let Err(e) = crate::org::sync(&conn, &org_state.0) {
-        eprintln!("[org] sync failed after restore_block: {e}");
-    }
+    let _ = sync_tx.0.try_send(());
 
     Ok(())
 }

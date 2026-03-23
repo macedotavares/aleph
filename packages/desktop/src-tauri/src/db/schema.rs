@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 6;
+pub const SCHEMA_VERSION: i32 = 8;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -113,4 +113,31 @@ CREATE INDEX IF NOT EXISTS idx_placements_block_id ON placements(block_id);
 CREATE INDEX IF NOT EXISTS idx_placements_parent_id ON placements(parent_id);
 
 DROP TABLE _placements_old;
+";
+
+pub const V7_MIGRATION: &str = "
+CREATE INDEX IF NOT EXISTS idx_block_tags_tag ON block_tags(tag);
+CREATE INDEX IF NOT EXISTS idx_blocks_updated_at ON blocks(updated_at);
+CREATE INDEX IF NOT EXISTS idx_block_properties_property_id ON block_properties(property_id);
+";
+
+pub const V8_MIGRATION: &str = "
+CREATE VIRTUAL TABLE IF NOT EXISTS blocks_fts USING fts5(
+    content,
+    content='blocks',
+    content_rowid='rowid'
+);
+
+CREATE TRIGGER IF NOT EXISTS blocks_fts_insert AFTER INSERT ON blocks BEGIN
+    INSERT INTO blocks_fts(rowid, content) VALUES (new.rowid, new.content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS blocks_fts_delete AFTER DELETE ON blocks BEGIN
+    INSERT INTO blocks_fts(blocks_fts, rowid, content) VALUES('delete', old.rowid, old.content);
+END;
+
+CREATE TRIGGER IF NOT EXISTS blocks_fts_update AFTER UPDATE ON blocks BEGIN
+    INSERT INTO blocks_fts(blocks_fts, rowid, content) VALUES('delete', old.rowid, old.content);
+    INSERT INTO blocks_fts(rowid, content) VALUES (new.rowid, new.content);
+END;
 ";
