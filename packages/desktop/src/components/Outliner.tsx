@@ -314,7 +314,12 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   }, [rootId])
 
   const containerRef = useRef<HTMLDivElement>(null)
-  const showCalendarTitle = isCalendar && hoistedBlockId !== rootId
+  // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
+  const calendarDepth = isCalendar
+    ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
+    : -1
+  const showCalendarTitle = isCalendar && calendarDepth >= 1 && calendarDepth <= 3
+  const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle
 
   return (
     <OutlinerProvider containerRef={containerRef}>
@@ -322,13 +327,13 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
         <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} onNavigate={navigateTo} />
         {title && hoistedBlockId === rootId && <div className="section-title">{title}</div>}
         {title && hoistedBlockId !== rootId && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
-        {!title && isCalendar && !showCalendarTitle && (
+        {!title && isCalendar && hoistedBlockId === rootId && (
           <div className="section-title">Calendar</div>
         )}
         {showCalendarTitle && (
           <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
         )}
-        {!title && !isCalendar && hoistedBlockId !== rootId && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
+        {!title && showHoistTitle && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
         {hoistedBlockId !== rootId && (
           <BlockPropertiesTable
             blockId={hoistedBlockId}
