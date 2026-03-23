@@ -1,17 +1,25 @@
 - [ ] Moving blocks with Cmd+shift+arrow
 	- currently, moving a block up and down ignores its original nesting level, progressively promoting it until it’s at the root. Subsequent moving makes it jump over siblings. I want to mimic Workflowy’s behaviour: blocks can only move if they’re able to maintain their current nesting level.
-- [ ] in the focused block UI, hide ids from links  and show only the `[[label]]`
+- [ ] in the focused block UI, hide ids from links  and show only `[[label]]`
 - [ ] increase font size to 16px
 	- make sure bullets still align
 	- adjust line height accordingly
 - [ ] allow tagging of hoisted blocks, either via menu or # shortcut
+	- [ ] additionally, show the tag next to the title of hoisted blocks as well
 - [x] when hoisting a block and clicking the placeholder text “click to start writing”, the focus is lost and I need to click the empty space again in order to star typing
 - [x] i am able to add children to the calendar root, years and months. i am not supposed to — only days can hold user content.
 - [x] The Tags and Properties sections are titled “Library” and show the same content. Content added there appears under the Library heading in the org file. The “Library” section  has no title, but the displays the correct content (the one that shouldn’t appear in Tags and Properties.)
-- [ ] when a block reference is the only content of a block, make that a clone of the referenced block. According to the spec, that means that a “canonical” block is created in the library, and both the referenced block and the one that only contains that reference become true clones of the one in the library. Clones have a distinct bullet icon: a diamond (a small square rotated 45 degrees.) optically the same size as the default round bullet. 
+- [x] when a block reference is the only content of a block, make that a clone of the referenced block. According to the spec, that means that a “canonical” block is created in the library, and both the referenced block and the one that only contains that reference become true clones of the one in the library. Clones have a distinct bullet icon: a diamond (a small square rotated 45 degrees.) optically the same size as the default round bullet. 
 - [x] the UI should treat the properties table as a child of the block it belongs to. So:
 	- [x] properties are only shown when the block is hoisted or expanded.
 	- [x] collapsed blocks with properties should have the differentiated bullet that’s already used to signal hidden children.
 - [x] place breadcrumbs *above* the title
 - [x] remove # from tag name. Keep it only in the tag pill as a UI marker.
-- [ ] persist expanded/collapsed state of blocks
+- [x] persist expanded/collapsed state of blocks
+- [x] don’t add org property drawers to blocks until it’s necessary, e.g. when a block is linked and needs an ID.
+- [ ] implement consistent “backlinks” blocks across all views. Make the lists of backlinks visually and functionally similar to the outliner. Show results collapsed by default.
+	- [ ] blocks show which other blocks link to them
+	- [ ] tags show which blocks are tagged with them
+	- [ ] properties show which tags use them
+
+- [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.

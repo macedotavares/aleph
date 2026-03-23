@@ -42,6 +42,29 @@ The org file structure encodes the block hierarchy:
 The SQLite index exists for fast querying only. If it is deleted or corrupt, it is rebuilt
 from the org file. It is never the source of truth.
 
+### Org File Serialization Rules
+
+These rules govern how the SQLite state is written back to the `.org` file.
+They exist to keep the org file clean and human-readable. Violating them
+causes noise and bloat. See `packages/desktop/src-tauri/src/org/mod.rs` for
+the format contract.
+
+1. **Property drawers are written only when needed.** A block gets a
+   `:PROPERTIES:` drawer (with `:ID:` and `:CREATED:`) only if at least one
+   of these conditions is true:
+   - It is an anchor block (Root, Library, Days, Tags, Properties)
+   - It is referenced by an `[[id:…]]` link in another block's content
+   - It has one or more supertags
+   - It has one or more non-empty property values
+
+   Plain blocks with no links, tags, or properties must **not** receive a
+   property drawer. They get a fresh UUID on each load — this is by design.
+
+2. **Never add `:ID:` "for safety" or "to ensure stable round-trips."**
+   Giving every block a persistent ID defeats the purpose of the lazy-ID
+   design and makes the org file unreadable. If a block needs a stable ID,
+   one of the four conditions above must be true.
+
 ---
 
 ## Two Layers — Keep Them Separate
