@@ -716,8 +716,35 @@
   font-size: 20px;
   font-weight: 600;
   color: #111;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
   padding-left: 20px;
+}
+
+.calendar-nav {
+  display: flex;
+  gap: 8px;
+  padding-left: 20px;
+  margin-bottom: 16px;
+}
+
+.calendar-nav-btn {
+  background: none;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: #666;
+  cursor: pointer;
+}
+
+.calendar-nav-btn:hover {
+  background: #f5f5f5;
+  color: #333;
+  border-color: #ccc;
+}
+
+.calendar-nav-today {
+  font-weight: 500;
 }
 
 /* Property table — tabular layout for hoisted block properties */

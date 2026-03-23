@@ -64,6 +64,7 @@ export interface LocalDataService {
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
   getPropertyDefinition(id: string): Promise<PropertyDefinition>
   getOrCreateToday(): Promise<CalendarPath>
+  getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath>
   getCalendarTree(): Promise<CalendarYear[]>
 }
 
@@ -121,6 +122,7 @@ class TauriLocalDataService implements LocalDataService {
   getPropertyDefinitions() { return tauri.getPropertyDefinitions() }
   getPropertyDefinition(id: string) { return tauri.getPropertyDefinition(id) }
   getOrCreateToday() { return tauri.getOrCreateToday() }
+  getOrCreateDate(year: number, month: number, day: number) { return tauri.getOrCreateDate(year, month, day) }
   getCalendarTree() { return tauri.getCalendarTree() }
 }
 

@@ -1188,6 +1188,30 @@ pub fn get_or_create_today(
     Ok(CalendarPath { day_id, month_id, year_id })
 }
 
+#[tauri::command]
+pub fn get_or_create_date(
+    year: i32,
+    month: u32,
+    day: u32,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<CalendarPath, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+
+    let year_str = year.to_string();
+    let month_str = MONTH_NAMES[(month - 1) as usize].to_string();
+    let day_str = day.to_string();
+
+    let year_id = find_or_create_calendar_child(&conn, DAYS_BLOCK_ID, &year_str, now)?;
+    let month_id = find_or_create_calendar_child(&conn, &year_id, &month_str, now)?;
+    let day_id = find_or_create_calendar_child(&conn, &month_id, &day_str, now)?;
+
+    let _ = sync_tx.0.try_send(());
+
+    Ok(CalendarPath { day_id, month_id, year_id })
+}
+
 fn chrono_today() -> (i32, u32, u32) {
     // Use system time to get today's date
     let now = SystemTime::now()

@@ -209,6 +209,10 @@ export async function getOrCreateToday(): Promise<CalendarPath> {
   return invoke<CalendarPath>('get_or_create_today')
 }
 
+export async function getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath> {
+  return invoke<CalendarPath>('get_or_create_date', { year, month, day })
+}
+
 export async function getCalendarTree(): Promise<CalendarYear[]> {
   return invoke<CalendarYear[]>('get_calendar_tree')
 }

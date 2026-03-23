@@ -200,8 +200,15 @@ function useCalendarContext(rootId: string, hoistStack: string[], hoistedBlockId
   return meta
 }
 
+interface CalendarTitleProps {
+  hoistedBlockId: string
+  hoistStack: string[]
+  rootId: string
+  onNavigateToDate?: (path: { dayId: string; monthId: string; yearId: string }) => void
+}
+
 /** Format the calendar title for the hoisted block. */
-function CalendarTitle({ hoistedBlockId, hoistStack, rootId }: { hoistedBlockId: string; hoistStack: string[]; rootId: string }) {
+function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }: CalendarTitleProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   // Determine depth in calendar hierarchy
   const calendarDepth = hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1
@@ -232,7 +239,49 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId }: { hoistedBlockId:
     titleText = 'Calendar'
   }
 
-  return <div className="section-title">{titleText}</div>
+  const isDay = calendarDepth === 3
+  const currentDate = isDay ? parseDateFromCalendar(
+    yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear(),
+    monthBlock?.content ?? '',
+    parseInt(hoistedBlock.content, 10),
+  ) : null
+
+  const navigateByOffset = useCallback(async (offsetDays: number) => {
+    if (!currentDate || !onNavigateToDate) return
+    const target = new Date(currentDate)
+    target.setDate(target.getDate() + offsetDays)
+    const path = await localDataService.getOrCreateDate(
+      target.getFullYear(),
+      target.getMonth() + 1,
+      target.getDate(),
+    )
+    onNavigateToDate(path)
+  }, [currentDate, onNavigateToDate])
+
+  const navigateToToday = useCallback(async () => {
+    if (!onNavigateToDate) return
+    const path = await localDataService.getOrCreateToday()
+    onNavigateToDate(path)
+  }, [onNavigateToDate])
+
+  return (
+    <div>
+      <div className="section-title">{titleText}</div>
+      {isDay && (
+        <div className="calendar-nav">
+          <button className="calendar-nav-btn" onClick={() => navigateByOffset(-1)}>Previous day</button>
+          <button className="calendar-nav-btn calendar-nav-today" onClick={navigateToToday}>Today</button>
+          <button className="calendar-nav-btn" onClick={() => navigateByOffset(1)}>Next day</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function parseDateFromCalendar(year: number, monthName: string, day: number): Date | null {
+  const monthIndex = MONTH_NAMES.indexOf(monthName)
+  if (monthIndex === -1) return null
+  return new Date(year, monthIndex, day)
 }
 
 function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
@@ -262,6 +311,11 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
     })
   }, [])
 
+  const navigateToDate = useCallback((path: { dayId: string; monthId: string; yearId: string }) => {
+    setHoistStack([rootId, path.yearId, path.monthId])
+    setHoistedBlockId(path.dayId)
+  }, [rootId])
+
   const containerRef = useRef<HTMLDivElement>(null)
   const showCalendarTitle = isCalendar && hoistedBlockId !== rootId
 
@@ -275,7 +329,7 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
           <div className="section-title">Calendar</div>
         )}
         {showCalendarTitle && (
-          <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} />
+          <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
         )}
         {!title && !isCalendar && hoistedBlockId !== rootId && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
         {hoistedBlockId !== rootId && (

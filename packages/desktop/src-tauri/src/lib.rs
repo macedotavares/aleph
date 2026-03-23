@@ -140,6 +140,7 @@ pub fn run() {
             commands::blocks::get_property_definitions,
             commands::blocks::get_property_definition,
             commands::blocks::get_or_create_today,
+            commands::blocks::get_or_create_date,
             commands::blocks::get_calendar_tree,
             commands::placements::get_children,
             commands::placements::create_placement,
