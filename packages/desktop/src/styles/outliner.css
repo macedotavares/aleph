@@ -595,27 +595,19 @@
   user-select: none;
 }
 
-.property-field-add {
-  background: none;
-  border: 1px dashed #d0d0d0;
-  border-radius: 4px;
-  padding: 0 6px;
+.property-placeholder-row {
   cursor: pointer;
-  color: #aaa;
-  font-size: 13px;
-  line-height: 1.6;
-  opacity: 0;
 }
 
-.property-field-header:hover .property-field-add,
-.property-field-values:hover .property-field-add {
-  opacity: 1;
+.property-placeholder-bullet {
+  opacity: 0.35;
 }
 
-.property-field-add:hover {
-  color: #6366f1;
-  border-color: #c7d2fe;
-  background: #f5f3ff;
+.property-placeholder-text {
+  color: #ccc;
+  font-size: 14px;
+  font-style: italic;
+  user-select: none;
 }
 
 /* Section navigation — segmented control */
