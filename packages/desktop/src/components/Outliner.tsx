@@ -9,6 +9,7 @@ import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
+import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
 import '../styles/outliner.css'
@@ -35,48 +36,8 @@ export function formatDayLabel(dayNum: number, monthName: string, year: number):
 
 function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[]) => void }) {
   const { block } = useBlock(blockId)
-  const divRef = useRef<HTMLDivElement>(null)
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const initialized = useRef(false)
-
-  useEffect(() => {
-    const el = divRef.current
-    if (!el || !block || initialized.current) return
-    initialized.current = true
-    const content = block.content || ''
-    if (hasLinks(content)) {
-      el.dataset.rawContent = content
-      el.innerHTML = renderLinksHTML(content)
-    } else {
-      el.textContent = content
-    }
-  }, [block])
-
-  useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
-
-  const handleInput = useCallback(() => {
-    const el = divRef.current
-    if (!el) return
-    const text = el.textContent ?? ''
-    if (saveTimer.current) clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => {
-      localDataService.updateBlock(blockId, text, null)
-    }, 300)
-  }, [blockId])
-
-  const handleBlur = useCallback(() => {
-    const el = divRef.current
-    if (!el) return
-    if (saveTimer.current) {
-      clearTimeout(saveTimer.current)
-      saveTimer.current = null
-      localDataService.updateBlock(blockId, el.textContent ?? '', null)
-    }
-  }, [blockId])
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter') e.preventDefault()
-  }, [])
+  const content = block?.content || ''
+  const contentHtml = hasLinks(content) ? renderLinksHTML(content) : null
 
   const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
@@ -87,18 +48,9 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
     onHoist(linkId, [blockId])
   }, [blockId, onHoist])
 
-  return (
-    <div
-      ref={divRef}
-      className="hoist-title"
-      contentEditable
-      suppressContentEditableWarning
-      onInput={handleInput}
-      onBlur={handleBlur}
-      onKeyDown={handleKeyDown}
-      onMouseDown={handleMouseDown}
-    />
-  )
+  return contentHtml
+    ? <div className="hoist-title" dangerouslySetInnerHTML={{ __html: contentHtml }} onMouseDown={handleMouseDown} />
+    : <div className="hoist-title" onMouseDown={handleMouseDown}>{content}</div>
 }
 
 // Re-export for backwards compatibility
@@ -290,28 +242,37 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   const isCalendar = rootId === DAYS_BLOCK_ID
   const calendarMeta = useCalendarContext(rootId, hoistStack, hoistedBlockId)
 
+  const hoistedRef = useRef(hoistedBlockId)
+  hoistedRef.current = hoistedBlockId
+  const hoistStackRef = useRef(hoistStack)
+  hoistStackRef.current = hoistStack
+
   const hoist = useCallback(
     (blockId: string, ancestorIds: string[]) => {
-      if (blockId === hoistedBlockId) return
+      if (blockId === hoistedRef.current) return
       setHoistStack((s) => [...s, ...ancestorIds])
       setHoistedBlockId(blockId)
     },
-    [hoistedBlockId],
+    [],
   )
 
   const navigateTo = useCallback((index: number) => {
-    setHoistStack((s) => {
-      const ancestor = s[index]
-      if (ancestor === undefined) return s
-      setHoistedBlockId(ancestor)
-      return s.slice(0, index)
-    })
+    const stack = hoistStackRef.current
+    const ancestor = stack[index]
+    if (ancestor === undefined) return
+    setHoistStack(stack.slice(0, index))
+    setHoistedBlockId(ancestor)
   }, [])
 
   const navigateToDate = useCallback((path: { dayId: string; monthId: string; yearId: string }) => {
     setHoistStack([rootId, path.yearId, path.monthId])
     setHoistedBlockId(path.dayId)
   }, [rootId])
+
+  const navigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
+    setHoistStack(fullPath)
+    setHoistedBlockId(blockId)
+  }, [])
 
   const containerRef = useRef<HTMLDivElement>(null)
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
@@ -325,15 +286,18 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
     <OutlinerProvider containerRef={containerRef}>
       <div ref={containerRef} className="outliner">
         <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} onNavigate={navigateTo} />
-        {title && hoistedBlockId === rootId && <div className="section-title">{title}</div>}
-        {title && hoistedBlockId !== rootId && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
-        {!title && isCalendar && hoistedBlockId === rootId && (
-          <div className="section-title">Calendar</div>
-        )}
-        {showCalendarTitle && (
-          <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
-        )}
-        {!title && showHoistTitle && <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />}
+        {title && hoistedBlockId === rootId
+          ? <div className="section-title">{title}</div>
+          : title && hoistedBlockId !== rootId
+          ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+          : isCalendar && hoistedBlockId === rootId
+          ? <div className="section-title">Calendar</div>
+          : showCalendarTitle
+          ? <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
+          : showHoistTitle
+          ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+          : null
+        }
         {hoistedBlockId !== rootId && (
           <BlockPropertiesTable
             blockId={hoistedBlockId}
@@ -346,6 +310,14 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
           onHoist={hoist}
           calendarMeta={calendarMeta}
         />
+        {hoistedBlockId !== rootId && (
+          <ReferencesSection
+            key={`refs-${hoistedBlockId}`}
+            blockId={hoistedBlockId}
+            onHoist={hoist}
+            onNavigateAbsolute={navigateAbsolute}
+          />
+        )}
       </div>
     </OutlinerProvider>
   )

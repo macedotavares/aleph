@@ -146,6 +146,8 @@ pub fn run() {
             commands::placements::create_placement,
             commands::placements::move_placement,
             commands::placements::get_backlinks,
+            commands::placements::get_block_references,
+            commands::placements::get_unlinked_mentions,
             commands::placements::convert_to_clone,
             commands::trash::trash_block,
             commands::trash::restore_block,

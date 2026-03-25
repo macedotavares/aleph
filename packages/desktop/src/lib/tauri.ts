@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type {
   Block,
   BlockProperty,
+  BlockReferences,
   BlockTag,
   BlockWithPlacement,
   CalendarPath,
@@ -10,6 +11,7 @@ import type {
   PropertyDefinition,
   PropertyValue,
   TagSchemaProperty,
+  UnlinkedMentions,
 } from '@aleph/shared'
 
 // Typed invoke wrappers matching Tauri commands.
@@ -75,6 +77,34 @@ export async function getBacklinks(
   blockId: string,
 ): Promise<BlockWithPlacement[]> {
   return invoke<BlockWithPlacement[]>('get_backlinks', { blockId })
+}
+
+export async function getBlockReferences(
+  blockId: string,
+  mentionsLimit: number,
+  mentionsOffset: number,
+  clonesLimit: number,
+  clonesOffset: number,
+  propertyLimit: number,
+  propertyOffset: number,
+): Promise<BlockReferences> {
+  return invoke<BlockReferences>('get_block_references', {
+    blockId,
+    mentionsLimit,
+    mentionsOffset,
+    clonesLimit,
+    clonesOffset,
+    propertyLimit,
+    propertyOffset,
+  })
+}
+
+export async function getUnlinkedMentions(
+  blockId: string,
+  limit: number,
+  offset: number,
+): Promise<UnlinkedMentions> {
+  return invoke<UnlinkedMentions>('get_unlinked_mentions', { blockId, limit, offset })
 }
 
 export async function convertToClone(

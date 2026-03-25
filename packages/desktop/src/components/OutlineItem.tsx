@@ -19,6 +19,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { setCursorAt } from '../lib/cursor.js'
 import { hasLinks, renderLinksHTML, parseSoleLink } from '../lib/render-links.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
+import { BlockBullet } from './BlockBullet.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
@@ -105,7 +106,6 @@ export function OutlineItem({
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
   const tagInputRef = useRef<HTMLInputElement>(null)
-  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
 
@@ -585,25 +585,6 @@ export function OutlineItem({
     }
   }, [item.block.id, parentBlockId, ctx, historyCtx, bump])
 
-  const handleBulletMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      if (clickTimerRef.current) {
-        // Second click within 250ms → double-click → hoist
-        clearTimeout(clickTimerRef.current)
-        clickTimerRef.current = null
-        onHoist(item.block.id, ancestorIds)
-      } else {
-        clickTimerRef.current = setTimeout(() => {
-          clickTimerRef.current = null
-          if (hasHiddenContent) toggleCollapsed(item.block.id)
-        }, 250)
-      }
-    },
-    [hasHiddenContent, item.block.id, ancestorIds, onHoist, toggleCollapsed],
-  )
-
   const { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, tagQuery, applyTag } = useBlockEditor({
     blockId: item.block.id,
     initialContent: item.block.content,
@@ -796,23 +777,13 @@ export function OutlineItem({
     return (
       <div className="outline-item">
         <div className="outline-item-row">
-          <span className="outline-item-toggle">
-            <span
-              className="outline-item-bullet"
-              onMouseDown={handleBulletMouseDown}
-            >
-              {hasHiddenContent && collapsed ? (
-                <svg width="14" height="14" viewBox="0 0 14 14">
-                  <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
-                  <circle cx="7" cy="7" r="3" fill="currentColor"/>
-                </svg>
-              ) : (
-                <svg width="10" height="10" viewBox="0 0 10 10">
-                  <circle cx="5" cy="5" r="4" fill="currentColor"/>
-                </svg>
-              )}
-            </span>
-          </span>
+          <BlockBullet
+            hasHiddenContent={hasHiddenContent}
+            collapsed={collapsed}
+            isClone={false}
+            onToggleCollapse={() => toggleCollapsed(item.block.id)}
+            onHoist={() => onHoist(item.block.id, ancestorIds)}
+          />
           <div className="block-editor-input calendar-label">
             {displayLabel}
           </div>
@@ -863,27 +834,13 @@ export function OutlineItem({
             />
           )}
         </div>
-        <span className="outline-item-toggle">
-          <span
-            className="outline-item-bullet"
-            onMouseDown={handleBulletMouseDown}
-          >
-            {hasHiddenContent && collapsed ? (
-              <svg width="14" height="14" viewBox="0 0 14 14">
-                <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
-                <circle cx="7" cy="7" r="3" fill="currentColor"/>
-              </svg>
-            ) : item.placementCount > 1 ? (
-              <svg width="10" height="10" viewBox="0 0 10 10">
-                <rect x="2" y="2" width="6" height="6" fill="currentColor" transform="rotate(45 5 5)"/>
-              </svg>
-            ) : (
-              <svg width="10" height="10" viewBox="0 0 10 10">
-                <circle cx="5" cy="5" r="4" fill="currentColor"/>
-              </svg>
-            )}
-          </span>
-        </span>
+        <BlockBullet
+          hasHiddenContent={hasHiddenContent}
+          collapsed={collapsed}
+          isClone={item.placementCount > 1}
+          onToggleCollapse={() => toggleCollapsed(item.block.id)}
+          onHoist={() => onHoist(item.block.id, ancestorIds)}
+        />
         <div
           ref={divRef}
           data-block-id={item.block.id}

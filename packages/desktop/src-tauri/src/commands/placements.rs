@@ -2,7 +2,10 @@ use crate::db::DbState;
 use crate::error::AppError;
 use crate::OrgSyncTx;
 use crate::commands::blocks::{Block, BlockWithPlacement, Placement};
+use std::collections::{HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
+use rusqlite::Connection;
+use serde::Serialize;
 use tauri::State;
 use uuid::Uuid;
 
@@ -275,4 +278,537 @@ pub fn convert_to_clone(
         },
         placement_count,
     })
+}
+
+// ---------------------------------------------------------------------------
+// References / Backlinks — structs
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AncestorEntry {
+    #[serde(rename = "blockId")]
+    pub block_id: String,
+    pub content: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ReferenceEntry {
+    pub block: Block,
+    pub placement: Placement,
+    #[serde(rename = "placementCount")]
+    pub placement_count: i64,
+    pub ancestors: Vec<AncestorEntry>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PropertyReferenceGroup {
+    #[serde(rename = "propertyName")]
+    pub property_name: String,
+    #[serde(rename = "propertyId")]
+    pub property_id: String,
+    pub entries: Vec<ReferenceEntry>,
+    pub total: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BlockReferences {
+    #[serde(rename = "mentionedIn")]
+    pub mentioned_in: Vec<ReferenceEntry>,
+    #[serde(rename = "mentionedInTotal")]
+    pub mentioned_in_total: i64,
+    #[serde(rename = "clonedIn")]
+    pub cloned_in: Vec<ReferenceEntry>,
+    #[serde(rename = "clonedInTotal")]
+    pub cloned_in_total: i64,
+    #[serde(rename = "appearsAsProperty")]
+    pub appears_as_property: Vec<PropertyReferenceGroup>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UnlinkedMentions {
+    pub entries: Vec<ReferenceEntry>,
+    pub total: i64,
+}
+
+// ---------------------------------------------------------------------------
+// References — helpers
+// ---------------------------------------------------------------------------
+
+/// Check if a block's content is exactly one `[[id:target_id][…]]` link and nothing else.
+fn is_sole_link(content: &str, target_id: &str) -> bool {
+    let s = content.trim();
+    let prefix = format!("[[id:{}][", target_id);
+    s.starts_with(&prefix) && s.ends_with("]]") && s[prefix.len()..].find("[[").is_none()
+}
+
+/// Strip org links `[[id:uuid][label]]` → `label`. Non-link text is kept as-is.
+fn strip_org_links(content: &str) -> String {
+    let mut result = String::with_capacity(content.len());
+    let mut remaining = content;
+    while !remaining.is_empty() {
+        if let Some(start) = remaining.find("[[id:") {
+            // Copy text before the link
+            result.push_str(&remaining[..start]);
+            let after_prefix = &remaining[start..];
+            // Find the ][
+            if let Some(mid) = after_prefix.find("][") {
+                let label_part = &after_prefix[mid + 2..];
+                // Find closing ]]
+                if let Some(end) = label_part.find("]]") {
+                    result.push_str(&label_part[..end]);
+                    remaining = &label_part[end + 2..];
+                    continue;
+                }
+            }
+            // Malformed link — copy the [[ and advance past it
+            result.push_str(&remaining[..start + 1]);
+            remaining = &remaining[start + 1..];
+        } else {
+            result.push_str(remaining);
+            break;
+        }
+    }
+    result
+}
+
+/// Case-insensitive whole-word match. Returns true if `needle` appears in `haystack`
+/// bounded by non-alphanumeric characters (or string edges).
+fn is_whole_word_match(haystack: &str, needle: &str) -> bool {
+    let h = haystack.to_lowercase();
+    let n = needle.to_lowercase();
+    if n.is_empty() {
+        return false;
+    }
+    let mut start = 0;
+    while let Some(pos) = h[start..].find(&n) {
+        let abs = start + pos;
+        let end = abs + n.len();
+        let before_ok = abs == 0 || !h.as_bytes()[abs - 1].is_ascii_alphanumeric();
+        let after_ok = end >= h.len() || !h.as_bytes()[end].is_ascii_alphanumeric();
+        if before_ok && after_ok {
+            return true;
+        }
+        start = abs + 1;
+    }
+    false
+}
+
+/// Build ancestor breadcrumb paths for a set of (placement_parent_id) values.
+/// Returns a map from parent_id → Vec<AncestorEntry> (root → parent order).
+fn build_ancestor_paths(
+    conn: &Connection,
+    parent_ids: &[Option<String>],
+) -> HashMap<String, Vec<AncestorEntry>> {
+    // Build block_id → parent_id map from all placements.
+    // For blocks with multiple placements, keep the first one found.
+    let mut parent_map: HashMap<String, String> = HashMap::new();
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL",
+    ) {
+        if let Ok(rows) = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        }) {
+            for row in rows.flatten() {
+                parent_map.entry(row.0).or_insert(row.1);
+            }
+        }
+    }
+
+    // Collect all unique starting parent_ids
+    let starting: HashSet<String> = parent_ids
+        .iter()
+        .filter_map(|p| p.as_ref().cloned())
+        .collect();
+
+    // Walk chains and collect all ancestor block IDs we need content for
+    let mut all_ancestors: HashSet<String> = HashSet::new();
+    let mut paths_raw: HashMap<String, Vec<String>> = HashMap::new();
+
+    for pid in &starting {
+        let mut path = Vec::new();
+        let mut current = pid.clone();
+        for _ in 0..15 {
+            path.push(current.clone());
+            all_ancestors.insert(current.clone());
+            if let Some(next) = parent_map.get(&current) {
+                current = next.clone();
+            } else {
+                break;
+            }
+        }
+        path.reverse(); // root → parent order
+        paths_raw.insert(pid.clone(), path);
+    }
+
+    // Bulk-load content for all ancestor blocks
+    let mut content_map: HashMap<String, String> = HashMap::new();
+    for id in &all_ancestors {
+        if let Ok(content) = conn.query_row(
+            "SELECT content FROM blocks WHERE id = ?1",
+            [id],
+            |row| row.get::<_, String>(0),
+        ) {
+            content_map.insert(id.clone(), content);
+        }
+    }
+
+    // Convert to AncestorEntry vecs
+    let mut result: HashMap<String, Vec<AncestorEntry>> = HashMap::new();
+    for (pid, ids) in paths_raw {
+        let entries: Vec<AncestorEntry> = ids
+            .into_iter()
+            .map(|id| {
+                let content = content_map.get(&id).cloned().unwrap_or_default();
+                AncestorEntry {
+                    block_id: id,
+                    content,
+                }
+            })
+            .collect();
+        result.insert(pid, entries);
+    }
+    result
+}
+
+// ---------------------------------------------------------------------------
+// References — commands
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn get_block_references(
+    block_id: String,
+    mentions_limit: i64,
+    mentions_offset: i64,
+    clones_limit: i64,
+    clones_offset: i64,
+    property_limit: i64,
+    property_offset: i64,
+    state: State<DbState>,
+) -> Result<BlockReferences, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+
+    // --- 1. FTS5 query: find all blocks containing this UUID ---
+    let fts_query = format!("\"{}\"", block_id.replace('"', "\"\""));
+    let mut stmt = conn.prepare(
+        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
+         AND b.id != ?2
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY b.updated_at DESC",
+    )?;
+
+    struct FtsRow {
+        block: Block,
+        placement: Placement,
+        placement_count: i64,
+    }
+
+    let rows = stmt.query_map(rusqlite::params![fts_query, block_id], |row| {
+        Ok(FtsRow {
+            block: Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            },
+            placement: Placement {
+                id: row.get(5)?,
+                block_id: row.get(6)?,
+                parent_id: row.get(7)?,
+                position: row.get(8)?,
+                created_at: row.get(9)?,
+            },
+            placement_count: row.get(10)?,
+        })
+    })?;
+
+    let all_fts: Vec<FtsRow> = rows.filter_map(|r| r.ok()).collect();
+
+    // --- 2. Classify into mentions vs clones ---
+    let mut mentions: Vec<FtsRow> = Vec::new();
+    let mut clones: Vec<FtsRow> = Vec::new();
+    for row in all_fts {
+        if is_sole_link(&row.block.content, &block_id) {
+            clones.push(row);
+        } else {
+            mentions.push(row);
+        }
+    }
+
+    let mentioned_in_total = mentions.len() as i64;
+    let cloned_in_total = clones.len() as i64;
+
+    // --- 3. Apply pagination ---
+    let mentions_page: Vec<FtsRow> = mentions
+        .into_iter()
+        .skip(mentions_offset as usize)
+        .take(mentions_limit as usize)
+        .collect();
+    let clones_page: Vec<FtsRow> = clones
+        .into_iter()
+        .skip(clones_offset as usize)
+        .take(clones_limit as usize)
+        .collect();
+
+    // --- 4. Property references ---
+    let mut prop_stmt = conn.prepare(
+        "SELECT bp.key, bp.property_id,
+                b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+         FROM block_property_values bpv
+         JOIN block_properties bp ON bp.id = bpv.property_id
+         JOIN blocks b ON b.id = bp.block_id
+         JOIN placements p ON p.block_id = b.id
+         WHERE bpv.ref_block_id = ?1
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY bp.key, b.updated_at DESC",
+    )?;
+
+    struct PropRow {
+        property_name: String,
+        property_id: String,
+        block: Block,
+        placement: Placement,
+        placement_count: i64,
+    }
+
+    let prop_rows = prop_stmt.query_map(rusqlite::params![block_id], |row| {
+        Ok(PropRow {
+            property_name: row.get(0)?,
+            property_id: row.get(1)?,
+            block: Block {
+                id: row.get(2)?,
+                content: row.get(3)?,
+                block_type: row.get(4)?,
+                created_at: row.get(5)?,
+                updated_at: row.get(6)?,
+            },
+            placement: Placement {
+                id: row.get(7)?,
+                block_id: row.get(8)?,
+                parent_id: row.get(9)?,
+                position: row.get(10)?,
+                created_at: row.get(11)?,
+            },
+            placement_count: row.get(12)?,
+        })
+    })?;
+
+    let all_props: Vec<PropRow> = prop_rows.filter_map(|r| r.ok()).collect();
+
+    // Group by property name
+    let mut prop_groups: Vec<(String, String, Vec<PropRow>)> = Vec::new();
+    for row in all_props {
+        if let Some(group) = prop_groups.iter_mut().find(|g| g.0 == row.property_name) {
+            group.2.push(row);
+        } else {
+            let name = row.property_name.clone();
+            let pid = row.property_id.clone();
+            prop_groups.push((name, pid, vec![row]));
+        }
+    }
+
+    // --- 5. Build ancestor paths for all paginated results ---
+    let all_parent_ids: Vec<Option<String>> = mentions_page
+        .iter()
+        .chain(clones_page.iter())
+        .map(|r| r.placement.parent_id.clone())
+        .chain(
+            prop_groups
+                .iter()
+                .flat_map(|(_, _, rows)| {
+                    rows.iter()
+                        .skip(property_offset as usize)
+                        .take(property_limit as usize)
+                        .map(|r| r.placement.parent_id.clone())
+                }),
+        )
+        .collect();
+
+    let ancestor_map = build_ancestor_paths(&conn, &all_parent_ids);
+
+    // --- 6. Assemble result ---
+    let to_ref_entry = |fts: FtsRow, ancestors: &HashMap<String, Vec<AncestorEntry>>| -> ReferenceEntry {
+        let anc = fts
+            .placement
+            .parent_id
+            .as_ref()
+            .and_then(|pid| ancestors.get(pid))
+            .cloned()
+            .unwrap_or_default();
+        ReferenceEntry {
+            block: fts.block,
+            placement: fts.placement,
+            placement_count: fts.placement_count,
+            ancestors: anc,
+        }
+    };
+
+    let mentioned_in: Vec<ReferenceEntry> = mentions_page
+        .into_iter()
+        .map(|r| to_ref_entry(r, &ancestor_map))
+        .collect();
+
+    let cloned_in: Vec<ReferenceEntry> = clones_page
+        .into_iter()
+        .map(|r| to_ref_entry(r, &ancestor_map))
+        .collect();
+
+    let appears_as_property: Vec<PropertyReferenceGroup> = prop_groups
+        .into_iter()
+        .map(|(name, pid, rows)| {
+            let total = rows.len() as i64;
+            let entries: Vec<ReferenceEntry> = rows
+                .into_iter()
+                .skip(property_offset as usize)
+                .take(property_limit as usize)
+                .map(|pr| {
+                    let anc = pr
+                        .placement
+                        .parent_id
+                        .as_ref()
+                        .and_then(|pid| ancestor_map.get(pid))
+                        .cloned()
+                        .unwrap_or_default();
+                    ReferenceEntry {
+                        block: pr.block,
+                        placement: pr.placement,
+                        placement_count: pr.placement_count,
+                        ancestors: anc,
+                    }
+                })
+                .collect();
+            PropertyReferenceGroup {
+                property_name: name,
+                property_id: pid,
+                entries,
+                total,
+            }
+        })
+        .collect();
+
+    Ok(BlockReferences {
+        mentioned_in,
+        mentioned_in_total,
+        cloned_in,
+        cloned_in_total,
+        appears_as_property,
+    })
+}
+
+#[tauri::command]
+pub fn get_unlinked_mentions(
+    block_id: String,
+    limit: i64,
+    offset: i64,
+    state: State<DbState>,
+) -> Result<UnlinkedMentions, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+
+    // 1. Get block content and strip org links
+    let content: String = conn.query_row(
+        "SELECT content FROM blocks WHERE id = ?1",
+        [&block_id],
+        |row| row.get(0),
+    )?;
+
+    let plain = strip_org_links(&content).trim().to_string();
+
+    // Must be >= 4 chars
+    if plain.len() < 4 {
+        return Ok(UnlinkedMentions {
+            entries: Vec::new(),
+            total: 0,
+        });
+    }
+
+    // 2. FTS5 search for the plain text
+    let fts_query = format!("\"{}\"", plain.replace('"', "\"\""));
+    let linked_marker = format!("[[id:{}]", block_id);
+
+    let mut stmt = conn.prepare(
+        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
+         AND b.id != ?2
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY b.updated_at DESC",
+    )?;
+
+    let rows = stmt.query_map(rusqlite::params![fts_query, block_id], |row| {
+        Ok((
+            Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            },
+            Placement {
+                id: row.get(5)?,
+                block_id: row.get(6)?,
+                parent_id: row.get(7)?,
+                position: row.get(8)?,
+                created_at: row.get(9)?,
+            },
+            row.get::<_, i64>(10)?,
+        ))
+    })?;
+
+    // 3. Post-filter: exclude already-linked blocks, verify whole-word match
+    let mut filtered: Vec<(Block, Placement, i64)> = Vec::new();
+    for row in rows.flatten() {
+        // Skip blocks that already have a formal link to this block
+        if row.0.content.contains(&linked_marker) {
+            continue;
+        }
+        // Verify whole-word match against the block's plain text content
+        let row_plain = strip_org_links(&row.0.content);
+        if !is_whole_word_match(&row_plain, &plain) {
+            continue;
+        }
+        filtered.push(row);
+    }
+
+    let total = filtered.len() as i64;
+
+    // 4. Paginate
+    let page: Vec<(Block, Placement, i64)> = filtered
+        .into_iter()
+        .skip(offset as usize)
+        .take(limit as usize)
+        .collect();
+
+    // 5. Build ancestor paths
+    let parent_ids: Vec<Option<String>> = page.iter().map(|r| r.1.parent_id.clone()).collect();
+    let ancestor_map = build_ancestor_paths(&conn, &parent_ids);
+
+    let entries: Vec<ReferenceEntry> = page
+        .into_iter()
+        .map(|(block, placement, placement_count)| {
+            let anc = placement
+                .parent_id
+                .as_ref()
+                .and_then(|pid| ancestor_map.get(pid))
+                .cloned()
+                .unwrap_or_default();
+            ReferenceEntry {
+                block,
+                placement,
+                placement_count,
+                ancestors: anc,
+            }
+        })
+        .collect();
+
+    Ok(UnlinkedMentions { entries, total })
 }

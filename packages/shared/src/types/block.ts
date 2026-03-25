@@ -99,3 +99,39 @@ export interface CalendarPath {
   monthId: string
   yearId: string
 }
+
+// ---------------------------------------------------------------------------
+// References / Backlinks
+// ---------------------------------------------------------------------------
+
+export interface AncestorEntry {
+  blockId: string
+  content: string
+}
+
+export interface ReferenceEntry {
+  block: Block
+  placement: Placement
+  placementCount: number
+  ancestors: AncestorEntry[]
+}
+
+export interface PropertyReferenceGroup {
+  propertyName: string
+  propertyId: string
+  entries: ReferenceEntry[]
+  total: number
+}
+
+export interface BlockReferences {
+  mentionedIn: ReferenceEntry[]
+  mentionedInTotal: number
+  clonedIn: ReferenceEntry[]
+  clonedInTotal: number
+  appearsAsProperty: PropertyReferenceGroup[]
+}
+
+export interface UnlinkedMentions {
+  entries: ReferenceEntry[]
+  total: number
+}

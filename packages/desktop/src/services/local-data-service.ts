@@ -1,6 +1,7 @@
 import type {
   Block,
   BlockProperty,
+  BlockReferences,
   BlockTag,
   BlockWithPlacement,
   CalendarPath,
@@ -9,6 +10,7 @@ import type {
   PropertyDefinition,
   PropertyValue,
   TagSchemaProperty,
+  UnlinkedMentions,
 } from '@aleph/shared'
 import * as tauri from '../lib/tauri.js'
 
@@ -34,6 +36,13 @@ export interface LocalDataService {
     newPosition: string,
   ): Promise<Placement>
   getBacklinks(blockId: string): Promise<BlockWithPlacement[]>
+  getBlockReferences(
+    blockId: string,
+    mentionsLimit: number, mentionsOffset: number,
+    clonesLimit: number, clonesOffset: number,
+    propertyLimit: number, propertyOffset: number,
+  ): Promise<BlockReferences>
+  getUnlinkedMentions(blockId: string, limit: number, offset: number): Promise<UnlinkedMentions>
   convertToClone(
     containerPlacementId: string,
     referencedBlockId: string,
@@ -84,6 +93,17 @@ class TauriLocalDataService implements LocalDataService {
     return tauri.movePlacement(placementId, newParentId, newPosition)
   }
   getBacklinks(blockId: string) { return tauri.getBacklinks(blockId) }
+  getBlockReferences(
+    blockId: string,
+    mentionsLimit: number, mentionsOffset: number,
+    clonesLimit: number, clonesOffset: number,
+    propertyLimit: number, propertyOffset: number,
+  ) {
+    return tauri.getBlockReferences(blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset)
+  }
+  getUnlinkedMentions(blockId: string, limit: number, offset: number) {
+    return tauri.getUnlinkedMentions(blockId, limit, offset)
+  }
   convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
     return tauri.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
   }
