@@ -84,7 +84,7 @@ interface OutlineItemProps {
   // ancestorIds: all block IDs from the current hoisted root down to (and including)
   // this block's parent. Passed through the tree so hoisting captures the full path.
   ancestorIds: string[]
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   calendarMeta: CalendarMeta | null
   parentIsCalendarBlock?: boolean
 }
@@ -747,18 +747,17 @@ export function OutlineItem({
   // Must be mousedown (not click) so we can preventDefault before onFocus fires
   // and restores raw text, which would destroy the span before click fires.
   const handleDivMouseDown = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
+    async (e: React.MouseEvent<HTMLDivElement>) => {
       const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
       if (!target) return
       const linkId = target.dataset.linkId
       if (!linkId) return
       e.preventDefault()
       e.stopPropagation()
-      // Push just the current hoisted root (ancestorIds[0]) so the breadcrumb
-      // trail shows where we navigated from and the user can go back.
-      onHoist(linkId, [ancestorIds[0]!])
+      const fullPath = await localDataService.getBlockAncestors(linkId)
+      onHoist(linkId, [], fullPath)
     },
-    [onHoist, ancestorIds],
+    [onHoist],
   )
 
   // Restore raw text before editor hook snapshots it for history / saving.

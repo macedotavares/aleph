@@ -34,19 +34,20 @@ export function formatDayLabel(dayNum: number, monthName: string, year: number):
   return `${weekday}, ${dayNum} ${monthName}`
 }
 
-function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[]) => void }) {
+function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[], fullPath?: string[]) => void }) {
   const { block } = useBlock(blockId)
   const content = block?.content || ''
   const contentHtml = hasLinks(content) ? renderLinksHTML(content) : null
 
-  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  const handleMouseDown = useCallback(async (e: React.MouseEvent<HTMLDivElement>) => {
     const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
     if (!target) return
     const linkId = target.dataset.linkId
     if (!linkId) return
     e.preventDefault()
-    onHoist(linkId, [blockId])
-  }, [blockId, onHoist])
+    const fullPath = await localDataService.getBlockAncestors(linkId)
+    onHoist(linkId, [], fullPath)
+  }, [onHoist])
 
   return contentHtml
     ? <div className="hoist-title" dangerouslySetInnerHTML={{ __html: contentHtml }} onMouseDown={handleMouseDown} />
@@ -66,7 +67,7 @@ interface OutlinerProps {
 
 interface OutlinerInnerProps {
   hoistedBlockId: string
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   calendarMeta: CalendarMeta | null
 }
 
@@ -248,9 +249,13 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   hoistStackRef.current = hoistStack
 
   const hoist = useCallback(
-    (blockId: string, ancestorIds: string[]) => {
+    (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
       if (blockId === hoistedRef.current) return
-      setHoistStack((s) => [...s, ...ancestorIds])
+      if (fullPath !== undefined) {
+        setHoistStack(fullPath)
+      } else {
+        setHoistStack([...hoistStackRef.current, ...ancestorIds])
+      }
       setHoistedBlockId(blockId)
     },
     [],

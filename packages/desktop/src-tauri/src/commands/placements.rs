@@ -812,3 +812,39 @@ pub fn get_unlinked_mentions(
 
     Ok(UnlinkedMentions { entries, total })
 }
+
+// ---------------------------------------------------------------------------
+// Ancestor path for a single block
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn get_block_ancestors(
+    block_id: String,
+    db: tauri::State<DbState>,
+) -> Result<Vec<String>, AppError> {
+    let conn = db.0.lock().map_err(|_| AppError::InvalidInput("lock poisoned".into()))?;
+
+    let mut path: Vec<String> = Vec::new();
+    let mut current_id: String = block_id;
+
+    for _ in 0..15 {
+        let parent_id: Option<String> = conn
+            .query_row(
+                "SELECT parent_id FROM placements WHERE block_id = ?1 AND deleted_at IS NULL LIMIT 1",
+                rusqlite::params![&current_id],
+                |row: &rusqlite::Row| row.get::<_, Option<String>>(0),
+            )
+            .unwrap_or(None);
+
+        match parent_id {
+            Some(pid) => {
+                path.push(pid.clone());
+                current_id = pid;
+            }
+            None => break,
+        }
+    }
+
+    path.reverse();
+    Ok(path)
+}

@@ -18,7 +18,7 @@ function TaggedBlockWithProperties({
   item: BlockWithPlacement
   siblings: BlockWithPlacement[]
   selfIndex: number
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
 }) {
   // Use a virtual parent context — these blocks come from different parents,
   // but in the tag view they are displayed as a flat list.
@@ -52,7 +52,7 @@ function PropertyDefinitionsList({
   onHoist,
 }: {
   tag: string
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
 }) {
   const { propertiesWithDefs, addPropertyByName, removeProperty } = useTagProperties(tag)
   const [inputOpen, setInputOpen] = useState(false)

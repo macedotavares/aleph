@@ -16,7 +16,7 @@ const TYPE_ICONS: Record<PrimitiveType, string> = {
 
 export interface BlockPropertiesTableProps {
   blockId: string
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
 }
 

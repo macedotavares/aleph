@@ -6,6 +6,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { contentToPlainText, renderLinksHTML } from '../lib/render-links.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { localDataService } from '../services/local-data-service.js'
 import { BlockBullet } from './BlockBullet.js'
 
 const ROOT_LABELS: Record<string, string> = {
@@ -20,7 +21,7 @@ const ROOT_LABELS: Record<string, string> = {
 
 interface ReferencesSectionProps {
   blockId: string
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }
 
@@ -205,6 +206,20 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
     [entry.ancestors, onNavigateAbsolute],
   )
 
+  const handleLinkMouseDown = useCallback(
+    async (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
+      if (!target) return
+      const linkId = target.dataset.linkId
+      if (!linkId) return
+      e.preventDefault()
+      e.stopPropagation()
+      const fullPath = await localDataService.getBlockAncestors(linkId)
+      onNavigateAbsolute(linkId, fullPath)
+    },
+    [onNavigateAbsolute],
+  )
+
   const contentHtml = renderLinksHTML(entry.block.content)
 
   return (
@@ -244,6 +259,7 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
           <div
             className="block-editor-input"
             dangerouslySetInnerHTML={{ __html: contentHtml }}
+            onMouseDown={handleLinkMouseDown}
           />
         </div>
 
@@ -295,6 +311,20 @@ function ReferenceChildBlock({
     onNavigateAbsolute(blockId, path)
   }, [blockId, ancestors, onNavigateAbsolute])
 
+  const handleLinkMouseDown = useCallback(
+    async (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
+      if (!target) return
+      const linkId = target.dataset.linkId
+      if (!linkId) return
+      e.preventDefault()
+      e.stopPropagation()
+      const fullPath = await localDataService.getBlockAncestors(linkId)
+      onNavigateAbsolute(linkId, fullPath)
+    },
+    [onNavigateAbsolute],
+  )
+
   const contentHtml = renderLinksHTML(content)
 
   return (
@@ -311,6 +341,7 @@ function ReferenceChildBlock({
         <div
           className="block-editor-input"
           dangerouslySetInnerHTML={{ __html: contentHtml }}
+          onMouseDown={handleLinkMouseDown}
         />
       </div>
 

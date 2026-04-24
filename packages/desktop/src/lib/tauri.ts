@@ -246,3 +246,7 @@ export async function getOrCreateDate(year: number, month: number, day: number):
 export async function getCalendarTree(): Promise<CalendarYear[]> {
   return invoke<CalendarYear[]>('get_calendar_tree')
 }
+
+export async function getBlockAncestors(blockId: string): Promise<string[]> {
+  return invoke<string[]>('get_block_ancestors', { blockId })
+}

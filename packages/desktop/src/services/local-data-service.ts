@@ -75,6 +75,7 @@ export interface LocalDataService {
   getOrCreateToday(): Promise<CalendarPath>
   getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath>
   getCalendarTree(): Promise<CalendarYear[]>
+  getBlockAncestors(blockId: string): Promise<string[]>
 }
 
 class TauriLocalDataService implements LocalDataService {
@@ -144,6 +145,7 @@ class TauriLocalDataService implements LocalDataService {
   getOrCreateToday() { return tauri.getOrCreateToday() }
   getOrCreateDate(year: number, month: number, day: number) { return tauri.getOrCreateDate(year, month, day) }
   getCalendarTree() { return tauri.getCalendarTree() }
+  getBlockAncestors(blockId: string) { return tauri.getBlockAncestors(blockId) }
 }
 
 export const localDataService: LocalDataService = new TauriLocalDataService()

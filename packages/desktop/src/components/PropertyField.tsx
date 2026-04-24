@@ -11,7 +11,7 @@ interface PropertyFieldProps {
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
   onRemoveValue: (valueId: string, propertyId: string) => void
   onReorderValues: (propertyId: string, valueIds: string[]) => void
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
 }
 

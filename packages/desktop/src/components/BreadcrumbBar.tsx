@@ -40,7 +40,7 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate }: BreadcrumbBarP
   return (
     <nav className="breadcrumb-bar">
       {hoistStack.map((blockId, index) => (
-        <span key={blockId} className="breadcrumb-segment">
+        <span key={index} className="breadcrumb-segment">
           <Crumb blockId={blockId} rootId={rootId} onClick={() => onNavigate(index)} />
           <span className="breadcrumb-sep">›</span>
         </span>

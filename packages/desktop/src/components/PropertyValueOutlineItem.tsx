@@ -25,7 +25,7 @@ interface PropertyValueOutlineItemProps {
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
   onRemoveValue: (valueId: string, propertyId: string) => void
   onReorderValues: (propertyId: string, valueIds: string[]) => void
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
 }
 
@@ -376,16 +376,17 @@ function PropertyValueOutlineItemInner({
   }, [handleEditorBlur, divRef])
 
   const handleDivMouseDown = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
+    async (e: React.MouseEvent<HTMLDivElement>) => {
       const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
       if (!target) return
       const linkId = target.dataset.linkId
       if (!linkId) return
       e.preventDefault()
       e.stopPropagation()
-      onHoist(linkId, [ancestorIds[0]!])
+      const fullPath = await localDataService.getBlockAncestors(linkId)
+      onHoist(linkId, [], fullPath)
     },
-    [onHoist, ancestorIds],
+    [onHoist],
   )
 
   const handleBulletMouseDown = useCallback(
