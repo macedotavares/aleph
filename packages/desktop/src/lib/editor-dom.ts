@@ -175,7 +175,17 @@ function locateVisibleOffset(
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode(node) {
       if (node === root) return NodeFilter.FILTER_SKIP
-      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT
+      if (node.nodeType === Node.TEXT_NODE) {
+        // Text nodes inside a pill are part of an atomic unit — the pill
+        // itself is counted once below. Descending into them would
+        // double-count characters and land the caret inside the pill,
+        // where it's invisible (contentEditable=false).
+        const parent = node.parentNode as HTMLElement | null
+        if (parent && parent !== root && parent.classList?.contains('inline-link')) {
+          return NodeFilter.FILTER_REJECT
+        }
+        return NodeFilter.FILTER_ACCEPT
+      }
       const el = node as HTMLElement
       if (el.classList.contains('inline-link')) return NodeFilter.FILTER_ACCEPT
       return NodeFilter.FILTER_SKIP

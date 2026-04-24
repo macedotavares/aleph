@@ -270,7 +270,13 @@ export function OutlineItem({
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
       bump([`children:${parentBlockId}`])
-      if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
+      if (prevInfo) {
+        requestAnimationFrame(() => {
+          prevInfo.el.focus()
+          const endOffset = contentToPlainText(serializeEditorDOM(prevInfo.el)).length
+          setCursorAt(prevInfo.el, endOffset)
+        })
+      }
     } finally {
       isProcessing.current = false
     }

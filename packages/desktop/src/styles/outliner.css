@@ -83,7 +83,7 @@
 .outline-item-menu-btn {
   opacity: 0;
   pointer-events: none;
-  background: none;
+  background: #fff;
   border: none;
   padding: 0;
   width: 28px;          /* same hit area as bullet */
@@ -103,7 +103,7 @@
 
 .outline-item-menu-btn:hover {
   color: #333;
-  background: rgba(0,0,0,0.06);
+  background: #f0f0f0;
 }
 
 /* Context menu — light theme */

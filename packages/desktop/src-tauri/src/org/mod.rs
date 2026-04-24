@@ -929,10 +929,56 @@ fn parse_property_values(raw: &str) -> Vec<(String, Option<String>)> {
     results
 }
 
+/// Emit an order-key in the same fractional-indexing format the JS side uses
+/// (see the `fractional-indexing` npm package, digits "0123456789"):
+///   - 'a' prefix, 1 digit  → a0 … a9            (indices 0..10)
+///   - 'b' prefix, 2 digits → b00 … b99          (indices 10..110)
+///   - 'c' prefix, 3 digits → c000 … c999        (indices 110..1110)
+///   - 'd' prefix, 4 digits → d0000 … d9999      (indices 1110..11110)
+///   - …
+/// The old implementation produced `b0`..`b9`, `c0`..`c9`, etc., which the
+/// JS library rejects as malformed and fails to `generateKeyBetween` over.
 fn index_to_key(n: usize) -> String {
-    let letter = (b'a' + (n / 10) as u8) as char;
-    let digit = n % 10;
-    format!("{}{}", letter, digit)
+    let mut remaining = n;
+    let mut prefix_idx: u32 = 0;
+    loop {
+        let digit_count = prefix_idx + 1;
+        let slot_count = 10_usize.pow(digit_count);
+        if remaining < slot_count {
+            let letter = (b'a' + prefix_idx as u8) as char;
+            return format!("{}{:0width$}", letter, remaining, width = digit_count as usize);
+        }
+        remaining -= slot_count;
+        prefix_idx += 1;
+        assert!(prefix_idx <= 25, "index_to_key: n={} overflows prefix range", n);
+    }
+}
+
+#[cfg(test)]
+mod index_to_key_tests {
+    use super::index_to_key;
+
+    #[test]
+    fn boundaries() {
+        assert_eq!(index_to_key(0), "a0");
+        assert_eq!(index_to_key(9), "a9");
+        assert_eq!(index_to_key(10), "b00");
+        assert_eq!(index_to_key(15), "b05");
+        assert_eq!(index_to_key(109), "b99");
+        assert_eq!(index_to_key(110), "c000");
+        assert_eq!(index_to_key(1109), "c999");
+        assert_eq!(index_to_key(1110), "d0000");
+    }
+
+    #[test]
+    fn strictly_sorted() {
+        let mut prev = index_to_key(0);
+        for n in 1..1500 {
+            let k = index_to_key(n);
+            assert!(prev < k, "expected {} < {} at n={}", prev, k, n);
+            prev = k;
+        }
+    }
 }
 
 fn parse_heading_tags(text: &str) -> (String, Vec<String>) {

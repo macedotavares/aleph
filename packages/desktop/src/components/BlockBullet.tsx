@@ -57,7 +57,7 @@ export function BlockBullet({
           </svg>
         ) : (
           <svg width="10" height="10" viewBox="0 0 10 10">
-            <circle cx="5" cy="5" r="4" fill="currentColor" />
+            <circle cx="5" cy="5" r="3" fill="currentColor" />
           </svg>
         )}
       </span>

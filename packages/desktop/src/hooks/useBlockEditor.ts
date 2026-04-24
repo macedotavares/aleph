@@ -257,6 +257,14 @@ export function useBlockEditor({
           return
         }
 
+        if (tail === '') {
+          // Cursor at end — DOM already shows `head`. Rewriting via
+          // setEditorContent would destroy the caret and the focus never
+          // makes it to the new (empty) block.
+          handlersRef.current.onEnter(head, tail)
+          return
+        }
+
         // Normal split — update DOM immediately so the current block shows `head`.
         setEditorContent(el, head)
         handlersRef.current.onEnter(head, tail)
