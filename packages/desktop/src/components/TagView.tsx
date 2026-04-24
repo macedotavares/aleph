@@ -7,9 +7,8 @@ import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
 import { OutlineItem } from './OutlineItem.js'
-import { HoistedBlockProperties } from './Outliner.js'
 
-function TaggedBlockWithProperties({
+function TaggedBlock({
   item,
   siblings,
   selfIndex,
@@ -25,25 +24,16 @@ function TaggedBlockWithProperties({
   const parentBlockId = item.placement.parentId ?? ''
 
   return (
-    <div>
-      <OutlineItem
-        item={item}
-        parentBlockId={parentBlockId}
-        grandparentBlockId={null}
-        siblings={siblings}
-        selfIndex={selfIndex}
-        ancestorIds={[parentBlockId]}
-        onHoist={onHoist}
-        calendarMeta={null}
-      />
-      <div style={{ paddingLeft: '28px' }}>
-        <HoistedBlockProperties
-          blockId={item.block.id}
-          onHoist={onHoist}
-          ancestorIds={[parentBlockId, item.block.id]}
-        />
-      </div>
-    </div>
+    <OutlineItem
+      item={item}
+      parentBlockId={parentBlockId}
+      grandparentBlockId={null}
+      siblings={siblings}
+      selfIndex={selfIndex}
+      ancestorIds={[parentBlockId]}
+      onHoist={onHoist}
+      calendarMeta={null}
+    />
   )
 }
 
@@ -162,7 +152,7 @@ export function TagView({ tag }: TagViewProps) {
               {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'}
             </div>
             {blocks.map((item, index) => (
-              <TaggedBlockWithProperties
+              <TaggedBlock
                 key={item.block.id}
                 item={item}
                 siblings={blocks}
