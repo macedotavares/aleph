@@ -9,7 +9,7 @@ import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -145,8 +145,7 @@ function PropertyValueOutlineItemInner({
   const { navigateToTag } = useNavigationContext()
   const { items: children } = useChildren(blockId)
   const hasChildren = children.length > 0
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
-  const collapsed = isCollapsed(blockId)
+  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(blockId)
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Enter: split — save head to current block, create new block under Library,
@@ -391,7 +390,7 @@ function PropertyValueOutlineItemInner({
       } else {
         clickTimerRef.current = setTimeout(() => {
           clickTimerRef.current = null
-          if (hasChildren) toggleCollapsed(blockId)
+          if (hasChildren) toggleCollapsed()
         }, 250)
       }
     },

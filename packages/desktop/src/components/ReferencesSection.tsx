@@ -5,7 +5,7 @@ import { useBlockReferences } from '../hooks/useBlockReferences.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { contentToPlainText, renderLinksHTML } from '../lib/render-links.js'
-import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { BlockBullet } from './BlockBullet.js'
 
@@ -180,9 +180,8 @@ interface ReferenceEntryItemProps {
 }
 
 function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemProps) {
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
   const blockId = entry.block.id
-  const collapsed = isCollapsed(blockId)
+  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(blockId)
   const { items: children } = useChildren(blockId)
   const { properties } = useBlockProperties(blockId)
   const hasChildren = children.length > 0
@@ -241,7 +240,7 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
             hasHiddenContent={hasHiddenContent}
             collapsed={collapsed}
             isClone={entry.placementCount > 1}
-            onToggleCollapse={() => toggleCollapsed(blockId)}
+            onToggleCollapse={toggleCollapsed}
             onHoist={handleHoist}
           />
           <div
@@ -289,8 +288,7 @@ function ReferenceChildBlock({
   onNavigateAbsolute,
   ancestors,
 }: ReferenceChildBlockProps) {
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
-  const collapsed = isCollapsed(blockId)
+  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(blockId)
   const { items: children } = useChildren(blockId)
   const hasChildren = children.length > 0
 
@@ -311,7 +309,7 @@ function ReferenceChildBlock({
           hasHiddenContent={hasChildren}
           collapsed={collapsed}
           isClone={placementCount > 1}
-          onToggleCollapse={() => toggleCollapsed(blockId)}
+          onToggleCollapse={toggleCollapsed}
           onHoist={handleHoist}
         />
         <div

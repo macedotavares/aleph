@@ -12,7 +12,7 @@ import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -101,8 +101,7 @@ export function OutlineItem({
   calendarMeta,
   parentIsCalendarBlock,
 }: OutlineItemProps) {
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
-  const collapsed = isCollapsed(item.block.id)
+  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(item.block.id)
   const [menuOpen, setMenuOpen] = useState(false)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
@@ -769,7 +768,7 @@ export function OutlineItem({
             hasHiddenContent={hasHiddenContent}
             collapsed={collapsed}
             isClone={false}
-            onToggleCollapse={() => toggleCollapsed(item.block.id)}
+            onToggleCollapse={toggleCollapsed}
             onHoist={() => onHoist(item.block.id, ancestorIds)}
           />
           <div className="block-editor-input calendar-label">
@@ -826,7 +825,7 @@ export function OutlineItem({
           hasHiddenContent={hasHiddenContent}
           collapsed={collapsed}
           isClone={item.placementCount > 1}
-          onToggleCollapse={() => toggleCollapsed(item.block.id)}
+          onToggleCollapse={toggleCollapsed}
           onHoist={() => onHoist(item.block.id, ancestorIds)}
         />
         <div

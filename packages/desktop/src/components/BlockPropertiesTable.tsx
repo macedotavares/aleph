@@ -1,6 +1,6 @@
 import type { PrimitiveType } from '@aleph/shared'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
-import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { PropertyField } from './PropertyField.js'
 
 const TYPE_ICONS: Record<PrimitiveType, string> = {
@@ -22,9 +22,7 @@ export interface BlockPropertiesTableProps {
 
 export function BlockPropertiesTable({ blockId, onHoist, ancestorIds }: BlockPropertiesTableProps) {
   const { properties, addValue, removeValue, reorderValues } = useBlockProperties(blockId)
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
-  const collapseKey = `${blockId}:props`
-  const collapsed = isCollapsed(collapseKey)
+  const { collapsed, toggle } = useBlockCollapse(`${blockId}:props`)
   const visible = properties.filter(p => p.source === 'tag' || p.values.length > 0)
   if (visible.length === 0) return null
   return (
@@ -35,14 +33,14 @@ export function BlockPropertiesTable({ blockId, onHoist, ancestorIds }: BlockPro
         <span className="outline-item-toggle">
           <button
             className="property-table-toggle"
-            onClick={() => toggleCollapsed(collapseKey)}
+            onClick={toggle}
           >
             {collapsed ? '\u25B6' : '\u25BC'}
           </button>
         </span>
         <button
           className="property-table-toggle"
-          onClick={() => toggleCollapsed(collapseKey)}
+          onClick={toggle}
         >
           Properties
         </button>
