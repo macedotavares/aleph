@@ -37,7 +37,10 @@
 - [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.
 - [ ] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
 	- [ ] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
-- [ ] allow editing a node’s text when hoisted.
+- [x] allow editing a node’s text when hoisted.
 - [ ] change the icon of the app. Use ./icon.png
 - [ ] make the default bullet smaller. From ~8px to 6px
 - [ ] make the sidebar prettier and more modern. Use macOS’ Finder as reference.
+- [ ] plan: fix Undo behaviour. It doesn’t match common practice and expectations. 
+- [ ] ellipsis button that appears on hover next to nodes is transparent and lets the line show through. give it a white opaque background
+- [ ] when backspacing on an empty node, the cursor should move to the end of the previous one. It currently moves to the start.

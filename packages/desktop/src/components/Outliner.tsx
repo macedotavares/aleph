@@ -7,14 +7,14 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { HistoryProvider } from '../contexts/HistoryContext.js'
+import { HistoryProvider, useHistoryContext } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
+import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import '../styles/outliner.css'
 
 // Calendar formatting utilities
@@ -39,19 +39,100 @@ export function formatDayLabel(dayNum: number, monthName: string, year: number):
 
 function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[], fullPath?: string[]) => void }) {
   const { block } = useBlock(blockId)
-  const content = block?.content || ''
-  const contentHtml = hasLinks(content) ? renderLinksHTML(content) : null
   const ref = useRef<HTMLDivElement>(null)
+  const historyCtx = useHistoryContext()
+  const { bump } = useDataVersion()
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const focusSnapshot = useRef('')
+  const initialized = useRef(false)
+
+  // Paint initial content exactly once, when the block first loads.
+  // After that the DOM owns the content — same pattern as useBlockEditor.
+  useEffect(() => {
+    if (initialized.current) return
+    if (!block || !ref.current) return
+    setEditorContent(ref.current, block.content)
+    initialized.current = true
+  }, [block])
+
+  useEffect(() => {
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+    }
+  }, [])
+
+  useAutoRenamePills(ref)
+
+  const saveContent = useCallback(
+    async (content: string) => {
+      await localDataService.updateBlock(blockId, content, null)
+      bump([`block:${blockId}`])
+    },
+    [blockId, bump],
+  )
+
+  const handleInput = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      saveContent(serializeEditorDOM(el))
+    }, 300)
+  }, [saveContent])
+
+  const handleFocus = useCallback(() => {
+    const el = ref.current
+    focusSnapshot.current = el ? serializeEditorDOM(el) : ''
+  }, [])
+
+  const handleBlur = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const content = serializeEditorDOM(el)
+    const before = focusSnapshot.current
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      void saveContent(content)
+    }
+    if (content !== before) {
+      historyCtx.push([{ type: 'content', blockId, before, after: content }])
+    }
+  }, [blockId, historyCtx, saveContent])
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Titles are single-line; Enter must not insert a line break.
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      return
+    }
+    // Intercept undo/redo so the browser's native contenteditable undo
+    // doesn't fight our history stack.
+    if (e.key === 'z' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      if (e.shiftKey) void historyCtx.redo()
+      else void historyCtx.undo()
+    }
+  }, [historyCtx])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
-  useAutoRenamePills(ref)
-
-  return contentHtml
-    ? <div ref={ref} className="hoist-title" dangerouslySetInnerHTML={{ __html: contentHtml }} onMouseDown={handleMouseDown} />
-    : <div ref={ref} className="hoist-title" onMouseDown={handleMouseDown}>{content}</div>
+  return (
+    <div
+      ref={ref}
+      className="hoist-title"
+      contentEditable
+      suppressContentEditableWarning
+      spellCheck={false}
+      onKeyDown={handleKeyDown}
+      onInput={handleInput}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      onMouseDown={handleMouseDown}
+    />
+  )
 }
 
 interface OutlinerProps {
