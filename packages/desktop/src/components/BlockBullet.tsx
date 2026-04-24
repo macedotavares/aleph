@@ -6,6 +6,9 @@ interface BlockBulletProps {
   isClone: boolean
   onToggleCollapse: () => void
   onHoist: () => void
+  // When true, the bullet takes on the tag accent color so tagged rows
+  // are scannable at a glance.
+  tinted?: boolean | undefined
 }
 
 export function BlockBullet({
@@ -14,6 +17,7 @@ export function BlockBullet({
   isClone,
   onToggleCollapse,
   onHoist,
+  tinted = false,
 }: BlockBulletProps) {
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -36,12 +40,16 @@ export function BlockBullet({
   )
 
   return (
-    <span className="outline-item-toggle">
+    <span className={tinted ? 'outline-item-toggle tag-tinted' : 'outline-item-toggle'}>
       <span className="outline-item-bullet" onMouseDown={handleMouseDown}>
         {hasHiddenContent && collapsed ? (
           <svg width="14" height="14" viewBox="0 0 14 14">
             <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="7" cy="7" r="3" fill="currentColor" />
+            {isClone ? (
+              <rect x="5" y="5" width="4" height="4" fill="currentColor" transform="rotate(45 7 7)" />
+            ) : (
+              <circle cx="7" cy="7" r="3" fill="currentColor" />
+            )}
           </svg>
         ) : isClone ? (
           <svg width="10" height="10" viewBox="0 0 10 10">

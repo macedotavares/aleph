@@ -7,6 +7,7 @@ interface BlockBulletSmartProps {
   hasHiddenContent: boolean
   isClone: boolean
   onHoist: (blockId: string, ancestorIds: string[]) => void
+  tinted?: boolean
 }
 
 // BlockBullet wired to the block's own collapse state and a hoist callback
@@ -18,6 +19,7 @@ export function BlockBulletSmart({
   hasHiddenContent,
   isClone,
   onHoist,
+  tinted,
 }: BlockBulletSmartProps) {
   const { collapsed, toggle } = useBlockCollapse(blockId)
   return (
@@ -27,6 +29,7 @@ export function BlockBulletSmart({
       isClone={isClone}
       onToggleCollapse={toggle}
       onHoist={() => onHoist(blockId, ancestorIds)}
+      tinted={tinted}
     />
   )
 }

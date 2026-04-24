@@ -771,6 +771,7 @@ export function OutlineItem({
             hasHiddenContent={hasHiddenContent}
             isClone={false}
             onHoist={onHoist}
+            tinted={tags.length > 0}
           />
         }
         content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
@@ -825,6 +826,7 @@ export function OutlineItem({
           hasHiddenContent={hasHiddenContent}
           isClone={item.placementCount > 1}
           onHoist={onHoist}
+          tinted={tags.length > 0}
         />
       }
       content={

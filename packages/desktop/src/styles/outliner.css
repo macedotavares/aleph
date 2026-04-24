@@ -58,6 +58,15 @@
   color: #888;
 }
 
+/* Tagged-row bullet tint — echoes the tag pill's indigo palette. */
+.outline-item-toggle.tag-tinted {
+  color: #a5b4fc; /* indigo-300, soft enough to scan without shouting */
+}
+
+.outline-item-toggle.tag-tinted .outline-item-bullet:hover {
+  color: #818cf8; /* indigo-400 on hover */
+}
+
 /* Actions column (ellipsis button) */
 .outline-item-actions {
   width: 28px;          /* wide enough to hold the 28px button */

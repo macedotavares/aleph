@@ -392,6 +392,7 @@ function PropertyValueOutlineItemInner({
           hasHiddenContent={hasChildren}
           isClone={false}
           onHoist={onHoist}
+          tinted={tags.length > 0}
         />
       }
       content={
