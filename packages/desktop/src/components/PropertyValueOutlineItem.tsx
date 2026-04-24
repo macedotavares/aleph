@@ -11,6 +11,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
+import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -146,8 +147,7 @@ function PropertyValueOutlineItemInner({
   const { navigateToTag } = useNavigationContext()
   const { items: children } = useChildren(blockId)
   const hasChildren = children.length > 0
-  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(blockId)
-  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { collapsed } = useBlockCollapse(blockId)
 
   // Enter: split — save head to current block, create new block under Library,
   // add as property value after this one, focus the new value.
@@ -380,47 +380,19 @@ function PropertyValueOutlineItemInner({
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
-  const handleBulletMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      if (clickTimerRef.current) {
-        clearTimeout(clickTimerRef.current)
-        clickTimerRef.current = null
-        onHoist(blockId, ancestorIds)
-      } else {
-        clickTimerRef.current = setTimeout(() => {
-          clickTimerRef.current = null
-          if (hasChildren) toggleCollapsed()
-        }, 250)
-      }
-    },
-    [hasChildren, blockId, ancestorIds, onHoist],
-  )
-
   const useTypedEditor =
     propertyType && propertyType !== 'text' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file'
 
   return (
     <BlockRowShell
       bullet={
-        <span className="outline-item-toggle">
-          <span
-            className="outline-item-bullet"
-            onMouseDown={handleBulletMouseDown}
-          >
-            {hasChildren && collapsed ? (
-              <svg width="14" height="14" viewBox="0 0 14 14">
-                <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5"/>
-                <circle cx="7" cy="7" r="3" fill="currentColor"/>
-              </svg>
-            ) : (
-              <svg width="10" height="10" viewBox="0 0 10 10">
-                <circle cx="5" cy="5" r="4" fill="currentColor"/>
-              </svg>
-            )}
-          </span>
-        </span>
+        <BlockBulletSmart
+          blockId={blockId}
+          ancestorIds={ancestorIds}
+          hasHiddenContent={hasChildren}
+          isClone={false}
+          onHoist={onHoist}
+        />
       }
       content={
         useTypedEditor ? (

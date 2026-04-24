@@ -20,7 +20,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { setCursorAt } from '../lib/cursor.js'
 import { hasLinks, renderLinksHTML, parseSoleLink } from '../lib/render-links.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
-import { BlockBullet } from './BlockBullet.js'
+import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
@@ -102,7 +102,7 @@ export function OutlineItem({
   calendarMeta,
   parentIsCalendarBlock,
 }: OutlineItemProps) {
-  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(item.block.id)
+  const { collapsed } = useBlockCollapse(item.block.id)
   const [menuOpen, setMenuOpen] = useState(false)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
@@ -765,12 +765,12 @@ export function OutlineItem({
     return (
       <BlockRowShell
         bullet={
-          <BlockBullet
+          <BlockBulletSmart
+            blockId={item.block.id}
+            ancestorIds={ancestorIds}
             hasHiddenContent={hasHiddenContent}
-            collapsed={collapsed}
             isClone={false}
-            onToggleCollapse={toggleCollapsed}
-            onHoist={() => onHoist(item.block.id, ancestorIds)}
+            onHoist={onHoist}
           />
         }
         content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
@@ -819,12 +819,12 @@ export function OutlineItem({
         </>
       }
       bullet={
-        <BlockBullet
+        <BlockBulletSmart
+          blockId={item.block.id}
+          ancestorIds={ancestorIds}
           hasHiddenContent={hasHiddenContent}
-          collapsed={collapsed}
           isClone={item.placementCount > 1}
-          onToggleCollapse={toggleCollapsed}
-          onHoist={() => onHoist(item.block.id, ancestorIds)}
+          onHoist={onHoist}
         />
       }
       content={

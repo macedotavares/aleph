@@ -7,7 +7,7 @@ import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { contentToPlainText, renderLinksHTML } from '../lib/render-links.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
-import { BlockBullet } from './BlockBullet.js'
+import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 
 const ROOT_LABELS: Record<string, string> = {
@@ -182,7 +182,7 @@ interface ReferenceEntryItemProps {
 
 function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemProps) {
   const blockId = entry.block.id
-  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(blockId)
+  const { collapsed } = useBlockCollapse(blockId)
   const { items: children } = useChildren(blockId)
   const { properties } = useBlockProperties(blockId)
   const hasChildren = children.length > 0
@@ -190,11 +190,7 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
     (p) => p.source === 'tag' || p.values.length > 0,
   )
   const hasHiddenContent = hasChildren || hasProperties
-
-  const handleHoist = useCallback(() => {
-    const ancestorIds = entry.ancestors.map((a) => a.blockId)
-    onNavigateAbsolute(blockId, ancestorIds)
-  }, [blockId, entry.ancestors, onNavigateAbsolute])
+  const ancestorIds = entry.ancestors.map((a) => a.blockId)
 
   const handleBreadcrumbClick = useCallback(
     (index: number) => {
@@ -237,12 +233,12 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
       <BlockRowShell
         actions={null}
         bullet={
-          <BlockBullet
+          <BlockBulletSmart
+            blockId={blockId}
+            ancestorIds={ancestorIds}
             hasHiddenContent={hasHiddenContent}
-            collapsed={collapsed}
             isClone={entry.placementCount > 1}
-            onToggleCollapse={toggleCollapsed}
-            onHoist={handleHoist}
+            onHoist={onNavigateAbsolute}
           />
         }
         content={
@@ -287,14 +283,10 @@ function ReferenceChildBlock({
   onNavigateAbsolute,
   ancestors,
 }: ReferenceChildBlockProps) {
-  const { collapsed, toggle: toggleCollapsed } = useBlockCollapse(blockId)
+  const { collapsed } = useBlockCollapse(blockId)
   const { items: children } = useChildren(blockId)
   const hasChildren = children.length > 0
-
-  const handleHoist = useCallback(() => {
-    const path = ancestors.map((a) => a.blockId)
-    onNavigateAbsolute(blockId, path)
-  }, [blockId, ancestors, onNavigateAbsolute])
+  const ancestorIds = ancestors.map((a) => a.blockId)
 
   const handleLinkMouseDown = useLinkClickHoist(onNavigateAbsolute)
 
@@ -304,12 +296,12 @@ function ReferenceChildBlock({
     <BlockRowShell
       actions={null}
       bullet={
-        <BlockBullet
+        <BlockBulletSmart
+          blockId={blockId}
+          ancestorIds={ancestorIds}
           hasHiddenContent={hasChildren}
-          collapsed={collapsed}
           isClone={placementCount > 1}
-          onToggleCollapse={toggleCollapsed}
-          onHoist={handleHoist}
+          onHoist={onNavigateAbsolute}
         />
       }
       content={
