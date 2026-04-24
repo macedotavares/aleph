@@ -49,10 +49,6 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
     : <div className="hoist-title" onMouseDown={handleMouseDown}>{content}</div>
 }
 
-// Re-export for backwards compatibility
-export { BlockPropertiesSection as HoistedBlockProperties } from './BlockPropertiesSection.js'
-export type { BlockPropertiesSectionProps as HoistedBlockPropertiesProps } from './BlockPropertiesSection.js'
-
 interface OutlinerProps {
   rootId: string
   initialHoistId?: string | undefined
