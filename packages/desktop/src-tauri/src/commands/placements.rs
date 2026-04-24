@@ -831,7 +831,7 @@ pub fn get_block_ancestors(
     for _ in 0..15 {
         let parent_id: Option<String> = conn
             .query_row(
-                "SELECT parent_id FROM placements WHERE block_id = ?1 AND deleted_at IS NULL LIMIT 1",
+                "SELECT parent_id FROM placements WHERE block_id = ?1 LIMIT 1",
                 rusqlite::params![&current_id],
                 |row: &rusqlite::Row| row.get::<_, Option<String>>(0),
             )
