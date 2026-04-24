@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import type { CalendarMeta } from './Outliner.js'
 import { formatDayLabel } from './Outliner.js'
-import { BlockPropertiesTable } from './BlockPropertiesTable.js'
+import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -909,7 +909,7 @@ export function OutlineItem({
       below={(hasProperties || hasChildren) ? (
         <>
           {hasProperties && (
-            <BlockPropertiesTable
+            <BlockPropertiesSection
               blockId={item.block.id}
               onHoist={onHoist}
               ancestorIds={[...ancestorIds, item.block.id]}

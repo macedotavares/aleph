@@ -15,13 +15,13 @@ const TYPE_ICONS: Record<PrimitiveType, string> = {
   file: '📁',      // folder
 }
 
-export interface BlockPropertiesTableProps {
+export interface BlockPropertiesSectionProps {
   blockId: string
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
 }
 
-export function BlockPropertiesTable({ blockId, onHoist, ancestorIds }: BlockPropertiesTableProps) {
+export function BlockPropertiesSection({ blockId, onHoist, ancestorIds }: BlockPropertiesSectionProps) {
   const { properties, addValue, removeValue, reorderValues } = useBlockProperties(blockId)
   const { collapsed, toggle } = useBlockCollapse(`${blockId}:props`)
   const visible = properties.filter(p => p.source === 'tag' || p.values.length > 0)

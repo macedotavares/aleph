@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { generateKeyBetween, DAYS_BLOCK_ID } from '@aleph/shared'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
-import { BlockPropertiesTable } from './BlockPropertiesTable.js'
+import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -50,8 +50,8 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
 }
 
 // Re-export for backwards compatibility
-export { BlockPropertiesTable as HoistedBlockProperties } from './BlockPropertiesTable.js'
-export type { BlockPropertiesTableProps as HoistedBlockPropertiesProps } from './BlockPropertiesTable.js'
+export { BlockPropertiesSection as HoistedBlockProperties } from './BlockPropertiesSection.js'
+export type { BlockPropertiesSectionProps as HoistedBlockPropertiesProps } from './BlockPropertiesSection.js'
 
 interface OutlinerProps {
   rootId: string
@@ -299,7 +299,7 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
           : null
         }
         {hoistedBlockId !== rootId && (
-          <BlockPropertiesTable
+          <BlockPropertiesSection
             blockId={hoistedBlockId}
             onHoist={hoist}
             ancestorIds={[...hoistStack, hoistedBlockId]}
