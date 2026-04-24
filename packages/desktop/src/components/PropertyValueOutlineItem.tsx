@@ -11,6 +11,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
+import { BlockRowShell } from './BlockRowShell.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
@@ -397,9 +398,12 @@ function PropertyValueOutlineItemInner({
     [hasChildren, blockId, ancestorIds, onHoist],
   )
 
+  const useTypedEditor =
+    propertyType && propertyType !== 'text' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file'
+
   return (
-    <div className="outline-item">
-      <div className="outline-item-row">
+    <BlockRowShell
+      bullet={
         <span className="outline-item-toggle">
           <span
             className="outline-item-bullet"
@@ -417,7 +421,9 @@ function PropertyValueOutlineItemInner({
             )}
           </span>
         </span>
-        {propertyType && propertyType !== 'text' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file' ? (
+      }
+      content={
+        useTypedEditor ? (
           <>
             <TypedValueEditor
               blockId={blockId}
@@ -440,64 +446,65 @@ function PropertyValueOutlineItemInner({
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
           />
-        )}
-        {tags.length > 0 && (
-          <div className="block-tags">
-            {tags.map((tag) => (
-              <span key={tag} className="block-tag">
-                <button
-                  className="block-tag-name"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => navigateToTag(tag)}
-                >
-                  {tag}
-                </button>
-                <button
-                  className="block-tag-remove"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
-                  aria-label={`Remove tag ${tag}`}
-                >x</button>
-              </span>
-            ))}
-          </div>
-        )}
-        {tagQuery !== null && (
-          <TagAutocomplete
-            results={tagResults}
-            selectedIndex={selectedTagIndex}
-            query={tagQuery}
-            onSelect={applyTagAndAdd}
-            onCreate={createTagFromQuery}
-          />
-        )}
-        {mentionQuery !== null && (
-          <MentionAutocomplete
-            results={mentionResults}
-            selectedIndex={selectedMentionIndex}
-            query={mentionQuery}
-            onSelect={insertMention}
-            onCreateBlock={createAndMentionBlock}
-          />
-        )}
-      </div>
-      {!collapsed && hasChildren && (
-        <div className="outline-item-children">
-          {children.map((child, index) => (
-            <OutlineItem
-              key={child.block.id}
-              item={child}
-              parentBlockId={blockId}
-              grandparentBlockId={null}
-              siblings={children}
-              selfIndex={index}
-              ancestorIds={[...ancestorIds, blockId]}
-              onHoist={onHoist}
-              calendarMeta={null}
+        )
+      }
+      rowExtras={
+        <>
+          {tags.length > 0 && (
+            <div className="block-tags">
+              {tags.map((tag) => (
+                <span key={tag} className="block-tag">
+                  <button
+                    className="block-tag-name"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => navigateToTag(tag)}
+                  >
+                    {tag}
+                  </button>
+                  <button
+                    className="block-tag-remove"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
+                    aria-label={`Remove tag ${tag}`}
+                  >x</button>
+                </span>
+              ))}
+            </div>
+          )}
+          {tagQuery !== null && (
+            <TagAutocomplete
+              results={tagResults}
+              selectedIndex={selectedTagIndex}
+              query={tagQuery}
+              onSelect={applyTagAndAdd}
+              onCreate={createTagFromQuery}
             />
-          ))}
-        </div>
-      )}
-    </div>
+          )}
+          {mentionQuery !== null && (
+            <MentionAutocomplete
+              results={mentionResults}
+              selectedIndex={selectedMentionIndex}
+              query={mentionQuery}
+              onSelect={insertMention}
+              onCreateBlock={createAndMentionBlock}
+            />
+          )}
+        </>
+      }
+      collapsed={collapsed}
+      below={hasChildren ? children.map((child, index) => (
+        <OutlineItem
+          key={child.block.id}
+          item={child}
+          parentBlockId={blockId}
+          grandparentBlockId={null}
+          siblings={children}
+          selfIndex={index}
+          ancestorIds={[...ancestorIds, blockId]}
+          onHoist={onHoist}
+          calendarMeta={null}
+        />
+      )) : null}
+    />
   )
 }

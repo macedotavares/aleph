@@ -8,6 +8,7 @@ import { contentToPlainText, renderLinksHTML } from '../lib/render-links.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { BlockBullet } from './BlockBullet.js'
+import { BlockRowShell } from './BlockRowShell.js'
 
 const ROOT_LABELS: Record<string, string> = {
   [DAYS_BLOCK_ID]: 'Calendar',
@@ -233,9 +234,9 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
         </nav>
       )}
 
-      <div className="outline-item">
-        <div className="outline-item-row">
-          <div className="outline-item-actions" />
+      <BlockRowShell
+        actions={null}
+        bullet={
           <BlockBullet
             hasHiddenContent={hasHiddenContent}
             collapsed={collapsed}
@@ -243,28 +244,26 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
             onToggleCollapse={toggleCollapsed}
             onHoist={handleHoist}
           />
+        }
+        content={
           <div
             className="block-editor-input"
             dangerouslySetInnerHTML={{ __html: contentHtml }}
             onMouseDown={handleLinkMouseDown}
           />
-        </div>
-
-        {hasChildren && !collapsed && (
-          <div className="outline-item-children">
-            {children.map((child) => (
-              <ReferenceChildBlock
-                key={child.block.id}
-                blockId={child.block.id}
-                content={child.block.content}
-                placementCount={child.placementCount}
-                onNavigateAbsolute={onNavigateAbsolute}
-                ancestors={[...entry.ancestors, { blockId, content: entry.block.content }]}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        }
+        collapsed={collapsed}
+        below={hasChildren ? children.map((child) => (
+          <ReferenceChildBlock
+            key={child.block.id}
+            blockId={child.block.id}
+            content={child.block.content}
+            placementCount={child.placementCount}
+            onNavigateAbsolute={onNavigateAbsolute}
+            ancestors={[...entry.ancestors, { blockId, content: entry.block.content }]}
+          />
+        )) : null}
+      />
     </div>
   )
 }
@@ -302,9 +301,9 @@ function ReferenceChildBlock({
   const contentHtml = renderLinksHTML(content)
 
   return (
-    <div className="outline-item">
-      <div className="outline-item-row">
-        <div className="outline-item-actions" />
+    <BlockRowShell
+      actions={null}
+      bullet={
         <BlockBullet
           hasHiddenContent={hasChildren}
           collapsed={collapsed}
@@ -312,27 +311,25 @@ function ReferenceChildBlock({
           onToggleCollapse={toggleCollapsed}
           onHoist={handleHoist}
         />
+      }
+      content={
         <div
           className="block-editor-input"
           dangerouslySetInnerHTML={{ __html: contentHtml }}
           onMouseDown={handleLinkMouseDown}
         />
-      </div>
-
-      {hasChildren && !collapsed && (
-        <div className="outline-item-children">
-          {children.map((child) => (
-            <ReferenceChildBlock
-              key={child.block.id}
-              blockId={child.block.id}
-              content={child.block.content}
-              placementCount={child.placementCount}
-              onNavigateAbsolute={onNavigateAbsolute}
-              ancestors={[...ancestors, { blockId, content }]}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+      }
+      collapsed={collapsed}
+      below={hasChildren ? children.map((child) => (
+        <ReferenceChildBlock
+          key={child.block.id}
+          blockId={child.block.id}
+          content={child.block.content}
+          placementCount={child.placementCount}
+          onNavigateAbsolute={onNavigateAbsolute}
+          ancestors={[...ancestors, { blockId, content }]}
+        />
+      )) : null}
+    />
   )
 }

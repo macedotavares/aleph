@@ -1,17 +1,18 @@
 import type { PrimitiveType } from '@aleph/shared'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
+import { BlockRowShell } from './BlockRowShell.js'
 import { PropertyField } from './PropertyField.js'
 
 const TYPE_ICONS: Record<PrimitiveType, string> = {
-  text: '\u270F\uFE0F',      // pencil
-  date: '\uD83D\uDCC5',      // calendar
+  text: '✏️',      // pencil
+  date: '📅',      // calendar
   number: '#',
-  url: '\uD83D\uDD17',       // link
-  boolean: '\u2611\uFE0F',   // checkbox
-  image: '\uD83D\uDDBC\uFE0F', // framed picture
-  location: '\uD83C\uDF0D',  // globe
-  file: '\uD83D\uDCC1',      // folder
+  url: '🔗',       // link
+  boolean: '☑️',   // checkbox
+  image: '🖼️', // framed picture
+  location: '🌍',  // globe
+  file: '📁',      // folder
 }
 
 export interface BlockPropertiesTableProps {
@@ -26,49 +27,43 @@ export function BlockPropertiesTable({ blockId, onHoist, ancestorIds }: BlockPro
   const visible = properties.filter(p => p.source === 'tag' || p.values.length > 0)
   if (visible.length === 0) return null
   return (
-    <div className="outline-item">
-      <div className="outline-item-row">
-        {/* empty actions slot — keeps alignment with sibling blocks */}
-        <div className="outline-item-actions" />
+    <BlockRowShell
+      actions={null}
+      bullet={
         <span className="outline-item-toggle">
-          <button
-            className="property-table-toggle"
-            onClick={toggle}
-          >
-            {collapsed ? '\u25B6' : '\u25BC'}
+          <button className="property-table-toggle" onClick={toggle}>
+            {collapsed ? '▶' : '▼'}
           </button>
         </span>
-        <button
-          className="property-table-toggle"
-          onClick={toggle}
-        >
+      }
+      content={
+        <button className="property-table-toggle" onClick={toggle}>
           Properties
         </button>
-      </div>
-      {!collapsed && (
-        <div className="outline-item-children">
-          <div className="property-table">
-            {visible.map((p) => (
-              <div key={p.id} className="property-table-row">
-                <div className="property-table-key">
-                  <span className="property-type-icon">{TYPE_ICONS[p.propertyType as PrimitiveType] || TYPE_ICONS.text}</span>
-                  <span className="property-table-key-name">{p.key}</span>
-                </div>
-                <div className="property-table-values">
-                  <PropertyField
-                    property={p}
-                    onAddValue={addValue}
-                    onRemoveValue={removeValue}
-                    onReorderValues={reorderValues}
-                    onHoist={onHoist}
-                    ancestorIds={ancestorIds}
-                  />
-                </div>
+      }
+      collapsed={collapsed}
+      below={
+        <div className="property-table">
+          {visible.map((p) => (
+            <div key={p.id} className="property-table-row">
+              <div className="property-table-key">
+                <span className="property-type-icon">{TYPE_ICONS[p.propertyType as PrimitiveType] || TYPE_ICONS.text}</span>
+                <span className="property-table-key-name">{p.key}</span>
               </div>
-            ))}
-          </div>
+              <div className="property-table-values">
+                <PropertyField
+                  property={p}
+                  onAddValue={addValue}
+                  onRemoveValue={removeValue}
+                  onReorderValues={reorderValues}
+                  onHoist={onHoist}
+                  ancestorIds={ancestorIds}
+                />
+              </div>
+            </div>
+          ))}
         </div>
-      )}
-    </div>
+      }
+    />
   )
 }
