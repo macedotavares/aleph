@@ -1,14 +1,9 @@
 import { useState, useCallback } from 'react'
-import type { ReferenceEntry, AncestorEntry } from '@aleph/shared'
+import type { ReferenceEntry } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
-import { useChildren } from '../hooks/useChildren.js'
-import { useBlockProperties } from '../hooks/useBlockProperties.js'
-import { contentToPlainText, renderLinksHTML } from '../lib/render-links.js'
-import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
-import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
-import { BlockBulletSmart } from './BlockBulletSmart.js'
-import { BlockRowShell } from './BlockRowShell.js'
+import { contentToPlainText } from '../lib/render-links.js'
+import { BlockRow } from './BlockRow.js'
 
 const ROOT_LABELS: Record<string, string> = {
   [DAYS_BLOCK_ID]: 'Calendar',
@@ -31,7 +26,6 @@ export function ReferencesSection({ blockId, onHoist, onNavigateAbsolute }: Refe
     references,
     unlinkedMentions,
     loading,
-    unlinkedExpanded,
     setUnlinkedExpanded,
     propertyPages,
     loadMoreMentions,
@@ -60,6 +54,7 @@ export function ReferencesSection({ blockId, onHoist, onNavigateAbsolute }: Refe
           total={references.mentionedInTotal}
           defaultExpanded
           onLoadMore={loadMoreMentions}
+          onHoist={onHoist}
           onNavigateAbsolute={onNavigateAbsolute}
         />
       )}
@@ -71,6 +66,7 @@ export function ReferencesSection({ blockId, onHoist, onNavigateAbsolute }: Refe
           total={references.clonedInTotal}
           defaultExpanded
           onLoadMore={loadMoreClones}
+          onHoist={onHoist}
           onNavigateAbsolute={onNavigateAbsolute}
         />
       )}
@@ -86,6 +82,7 @@ export function ReferencesSection({ blockId, onHoist, onNavigateAbsolute }: Refe
             total={page.total}
             defaultExpanded
             onLoadMore={() => loadMoreProperty(group.propertyId)}
+            onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
           />
         )
@@ -98,6 +95,7 @@ export function ReferencesSection({ blockId, onHoist, onNavigateAbsolute }: Refe
           total={unlinkedMentions?.total ?? -1}
           defaultExpanded={false}
           onLoadMore={loadMoreUnlinked}
+          onHoist={onHoist}
           onNavigateAbsolute={onNavigateAbsolute}
           onToggle={(expanded) => {
             if (expanded) setUnlinkedExpanded(true)
@@ -118,6 +116,7 @@ interface ReferenceSubsectionProps {
   total: number
   defaultExpanded: boolean
   onLoadMore: () => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
   onToggle?: (expanded: boolean) => void
 }
@@ -128,6 +127,7 @@ function ReferenceSubsection({
   total,
   defaultExpanded,
   onLoadMore,
+  onHoist,
   onNavigateAbsolute,
   onToggle,
 }: ReferenceSubsectionProps) {
@@ -158,6 +158,7 @@ function ReferenceSubsection({
         <ReferenceEntryItem
           key={`${entry.block.id}-${entry.placement.id}`}
           entry={entry}
+          onHoist={onHoist}
           onNavigateAbsolute={onNavigateAbsolute}
         />
       ))}
@@ -172,24 +173,16 @@ function ReferenceSubsection({
 }
 
 // ---------------------------------------------------------------------------
-// ReferenceEntryItem — breadcrumb + block with BlockBullet
+// ReferenceEntryItem — per-reference breadcrumb + BlockRow in readonly mode
 // ---------------------------------------------------------------------------
 
 interface ReferenceEntryItemProps {
   entry: ReferenceEntry
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }
 
-function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemProps) {
-  const blockId = entry.block.id
-  const { collapsed } = useBlockCollapse(blockId)
-  const { items: children } = useChildren(blockId)
-  const { properties } = useBlockProperties(blockId)
-  const hasChildren = children.length > 0
-  const hasProperties = properties.some(
-    (p) => p.source === 'tag' || p.values.length > 0,
-  )
-  const hasHiddenContent = hasChildren || hasProperties
+function ReferenceEntryItem({ entry, onHoist, onNavigateAbsolute }: ReferenceEntryItemProps) {
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
 
   const handleBreadcrumbClick = useCallback(
@@ -201,10 +194,6 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
     },
     [entry.ancestors, onNavigateAbsolute],
   )
-
-  const handleLinkMouseDown = useLinkClickHoist(onNavigateAbsolute)
-
-  const contentHtml = renderLinksHTML(entry.block.content)
 
   return (
     <div className="references-entry">
@@ -230,98 +219,18 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
         </nav>
       )}
 
-      <BlockRowShell
-        actions={null}
-        bullet={
-          <BlockBulletSmart
-            blockId={blockId}
-            ancestorIds={ancestorIds}
-            hasHiddenContent={hasHiddenContent}
-            isClone={entry.placementCount > 1}
-            onHoist={onNavigateAbsolute}
-          />
-        }
-        content={
-          <div
-            className="block-editor-input"
-            dangerouslySetInnerHTML={{ __html: contentHtml }}
-            onMouseDown={handleLinkMouseDown}
-          />
-        }
-        collapsed={collapsed}
-        below={hasChildren ? children.map((child) => (
-          <ReferenceChildBlock
-            key={child.block.id}
-            blockId={child.block.id}
-            content={child.block.content}
-            placementCount={child.placementCount}
-            onNavigateAbsolute={onNavigateAbsolute}
-            ancestors={[...entry.ancestors, { blockId, content: entry.block.content }]}
-          />
-        )) : null}
+      <BlockRow
+        blockId={entry.block.id}
+        ancestorIds={ancestorIds}
+        placementCount={entry.placementCount}
+        mode="readonly"
+        showActions
+        showTags
+        showProperties
+        showChildren
+        onHoist={onHoist}
+        onNavigateAbsolute={onNavigateAbsolute}
       />
     </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// ReferenceChildBlock — recursive child rendering with BlockBullet
-// ---------------------------------------------------------------------------
-
-interface ReferenceChildBlockProps {
-  blockId: string
-  content: string
-  placementCount: number
-  onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
-  ancestors: AncestorEntry[]
-}
-
-function ReferenceChildBlock({
-  blockId,
-  content,
-  placementCount,
-  onNavigateAbsolute,
-  ancestors,
-}: ReferenceChildBlockProps) {
-  const { collapsed } = useBlockCollapse(blockId)
-  const { items: children } = useChildren(blockId)
-  const hasChildren = children.length > 0
-  const ancestorIds = ancestors.map((a) => a.blockId)
-
-  const handleLinkMouseDown = useLinkClickHoist(onNavigateAbsolute)
-
-  const contentHtml = renderLinksHTML(content)
-
-  return (
-    <BlockRowShell
-      actions={null}
-      bullet={
-        <BlockBulletSmart
-          blockId={blockId}
-          ancestorIds={ancestorIds}
-          hasHiddenContent={hasChildren}
-          isClone={placementCount > 1}
-          onHoist={onNavigateAbsolute}
-        />
-      }
-      content={
-        <div
-          className="block-editor-input"
-          dangerouslySetInnerHTML={{ __html: contentHtml }}
-          onMouseDown={handleLinkMouseDown}
-        />
-      }
-      collapsed={collapsed}
-      below={hasChildren ? children.map((child) => (
-        <ReferenceChildBlock
-          key={child.block.id}
-          blockId={child.block.id}
-          content={child.block.content}
-          placementCount={child.placementCount}
-          onNavigateAbsolute={onNavigateAbsolute}
-          ancestors={[...ancestors, { blockId, content }]}
-        />
-      )) : null}
-    />
   )
 }
