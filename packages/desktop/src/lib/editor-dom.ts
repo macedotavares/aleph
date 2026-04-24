@@ -7,6 +7,12 @@
 // ---------------------------------------------------------------------------
 
 const LINK_RE = /\[\[id:([^\]]+)\]\[([^\]]*)\]\]/g
+// Zero-width space. Appended after a trailing pill so the browser has a
+// text node to anchor the caret against — without it, moving the cursor
+// past the last pill renders the caret at the container edge. Stripped
+// out of canonical content by serializeEditorDOM.
+const ZWSP = '​'
+const ZWSP_RE = /​/g
 
 /** Walk a Node tree and emit the canonical content string. Pills
  * (span.inline-link) round-trip to `[[id:uuid][label]]`. */
@@ -14,7 +20,7 @@ export function serializeEditorDOM(root: Node): string {
   let out = ''
   root.childNodes.forEach(node => {
     if (node.nodeType === Node.TEXT_NODE) {
-      out += node.textContent ?? ''
+      out += (node.textContent ?? '').replace(ZWSP_RE, '')
       return
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return
@@ -45,6 +51,16 @@ export function setEditorContent(el: HTMLElement, content: string): void {
   if (lastIndex < content.length) {
     el.appendChild(document.createTextNode(content.slice(lastIndex)))
   }
+  ensureTrailingTextNode(el)
+}
+
+/** If the last child is a pill (or the element is empty), append a
+ * zero-width-space text node so the caret has somewhere to land at the
+ * end. No-op if the last child is already a text node. */
+function ensureTrailingTextNode(el: HTMLElement): void {
+  const last = el.lastChild
+  if (last && last.nodeType === Node.TEXT_NODE) return
+  el.appendChild(document.createTextNode(ZWSP))
 }
 
 function buildPill(id: string, label: string): HTMLSpanElement {
@@ -115,6 +131,7 @@ export function insertPillAtCursor(
     range.deleteContents()
     range.insertNode(pill)
   }
+  ensureTrailingTextNode(el)
   const after = document.createRange()
   after.setStartAfter(pill)
   after.collapse(true)
