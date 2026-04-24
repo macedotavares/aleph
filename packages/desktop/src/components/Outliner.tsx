@@ -6,6 +6,7 @@ import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
+import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -40,14 +41,17 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
   const { block } = useBlock(blockId)
   const content = block?.content || ''
   const contentHtml = hasLinks(content) ? renderLinksHTML(content) : null
+  const ref = useRef<HTMLDivElement>(null)
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
+  useAutoRenamePills(ref)
+
   return contentHtml
-    ? <div className="hoist-title" dangerouslySetInnerHTML={{ __html: contentHtml }} onMouseDown={handleMouseDown} />
-    : <div className="hoist-title" onMouseDown={handleMouseDown}>{content}</div>
+    ? <div ref={ref} className="hoist-title" dangerouslySetInnerHTML={{ __html: contentHtml }} onMouseDown={handleMouseDown} />
+    : <div ref={ref} className="hoist-title" onMouseDown={handleMouseDown}>{content}</div>
 }
 
 interface OutlinerProps {

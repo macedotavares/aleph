@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import {
   deleteVisibleRange,
@@ -49,7 +50,18 @@ export function useBlockEditor({
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const historyCtx = useHistoryContext()
+  const { bump } = useDataVersion()
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Every save bumps the block's topic so pills pointing to this block in
+  // other editors pick up the new label (auto-rename).
+  const saveContent = useCallback(
+    async (content: string) => {
+      await localDataService.updateBlock(blockId, content, null)
+      bump([`block:${blockId}`])
+    },
+    [blockId, bump],
+  )
   // Snapshot of content at focus time — used to build the content history entry on blur.
   const focusSnapshot = useRef('')
 
@@ -151,9 +163,9 @@ export function useBlockEditor({
       setCursorAt(el, anchor)
       closeTag()
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      localDataService.updateBlock(blockId, serializeEditorDOM(el), null)
+      saveContent(serializeEditorDOM(el))
     },
-    [blockId, divRef, closeTag],
+    [divRef, closeTag, saveContent],
   )
 
   const insertMention = useCallback(
@@ -166,9 +178,9 @@ export function useBlockEditor({
       closeMention()
       // Cancel any pending debounced save and write immediately.
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      localDataService.updateBlock(blockId, serializeEditorDOM(el), null)
+      saveContent(serializeEditorDOM(el))
     },
-    [blockId, divRef, closeMention],
+    [divRef, closeMention, saveContent],
   )
 
   // Snapshot content when the block gains focus, for the history entry on blur.
@@ -186,13 +198,13 @@ export function useBlockEditor({
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
       saveTimer.current = null
-      localDataService.updateBlock(blockId, content, null)
+      saveContent(content)
     }
     // Only push a history entry for non-empty content that actually changed.
     if (content.length > 0 && content !== before) {
       historyCtx.push([{ type: 'content', blockId, before, after: content }])
     }
-  }, [blockId, divRef, historyCtx])
+  }, [blockId, divRef, historyCtx, saveContent])
 
   const handleKeyDown = useCallback(
     async (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -285,7 +297,7 @@ export function useBlockEditor({
         if (saveTimer.current) {
           clearTimeout(saveTimer.current)
           saveTimer.current = null
-          await localDataService.updateBlock(blockId, serializeEditorDOM(el), null)
+          await saveContent(serializeEditorDOM(el))
         }
         if (e.shiftKey) handlersRef.current.onShiftTab()
         else handlersRef.current.onTab()
@@ -342,10 +354,9 @@ export function useBlockEditor({
 
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
-      const canonical = serializeEditorDOM(el)
-      localDataService.updateBlock(blockId, canonical, null)
+      saveContent(serializeEditorDOM(el))
     }, 300)
-  }, [blockId, divRef, closeMention, closeTag])
+  }, [divRef, closeMention, closeTag, saveContent])
 
   return { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, closeMention, tagQuery, applyTag, closeTag }
 }

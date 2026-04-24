@@ -19,6 +19,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setCursorAt, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
+import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
@@ -177,6 +178,7 @@ export function OutlineItem({
         // Save head to current block (DOM was already updated by useBlockEditor).
         if (head !== item.block.content) {
           await localDataService.updateBlock(item.block.id, head, null)
+          bump([`block:${item.block.id}`])
         }
 
         let newItem
@@ -604,6 +606,8 @@ export function OutlineItem({
     onMoveUp: handleMoveUp,
     onMoveDown: handleMoveDown,
   })
+
+  useAutoRenamePills(divRef)
 
   const mentionResults = useSearchBlocks(mentionQuery)
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)

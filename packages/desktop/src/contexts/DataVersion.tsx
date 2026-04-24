@@ -12,7 +12,7 @@ interface DataVersionContextValue {
 
 const GLOBAL_TOPIC = '*'
 
-const DataVersionContext = createContext<DataVersionContextValue>({
+export const DataVersionContext = createContext<DataVersionContextValue>({
   subscribe: () => () => {},
   getVersion: () => 0,
   bump: () => {},

@@ -16,6 +16,7 @@ import { BlockRowShell } from './BlockRowShell.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
+import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
 
@@ -173,6 +174,7 @@ function PropertyValueOutlineItemInner({
         if (hasChildren && !collapsed) {
           if (head !== blockContent) {
             await localDataService.updateBlock(blockId, head, null)
+            bump([`block:${blockId}`])
           }
           const firstChildPos = children[0]?.placement.position ?? null
           const newItem = await localDataService.createBlock(
@@ -193,6 +195,7 @@ function PropertyValueOutlineItemInner({
         // Multi property, no visible children → new sibling value after this one.
         if (head !== blockContent) {
           await localDataService.updateBlock(blockId, head, null)
+          bump([`block:${blockId}`])
         }
         const newBlock = await localDataService.createBlock(
           tail,
@@ -308,6 +311,8 @@ function PropertyValueOutlineItemInner({
     onMoveUp: handleMoveUp,
     onMoveDown: handleMoveDown,
   })
+
+  useAutoRenamePills(divRef)
 
   const mentionResults = useSearchBlocks(mentionQuery)
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
