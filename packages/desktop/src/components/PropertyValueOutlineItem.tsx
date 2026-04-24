@@ -23,6 +23,7 @@ interface PropertyValueOutlineItemProps {
   value: PropertyValue
   propertyId: string
   propertyType?: PrimitiveType
+  propertyMulti: boolean
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
@@ -129,6 +130,7 @@ function PropertyValueOutlineItemInner({
   value,
   propertyId,
   propertyType,
+  propertyMulti,
   siblingValues,
   selfIndex,
   onAddValue,
@@ -149,40 +151,90 @@ function PropertyValueOutlineItemInner({
   const hasChildren = children.length > 0
   const { collapsed } = useBlockCollapse(blockId)
 
-  // Enter: split — save head to current block, create new block under Library,
-  // add as property value after this one, focus the new value.
+  // Enter: mirror OutlineItem.handleEnter semantics, scoped to the property.
+  //  • head === ''  → if multi, create empty sibling value above; else no-op
+  //  • hasChildren && !collapsed → save head; tail becomes first child of refBlock
+  //  • no visible children → if multi, new sibling value after (new refBlock in Library);
+  //                          else tail becomes first child of refBlock (keeps it inside the property)
   const handleEnter = useCallback(
     async (head: string, tail: string) => {
       if (isProcessing.current) return
       isProcessing.current = true
       try {
-        // Save head to current block
-        await localDataService.updateBlock(blockId, head, null)
+        // Cursor at start — create empty sibling value above (multi only).
+        if (head === '') {
+          if (!propertyMulti) return
+          const newBlock = await localDataService.createBlock(
+            '',
+            null,
+            LIBRARY_BLOCK_ID,
+            generateKeyBetween(null, null),
+          )
+          const newVal = await onAddValue(propertyId, '', newBlock.block.id)
+          const newOrder = [...siblingValues.map(v => v.id)]
+          newOrder.splice(selfIndex, 0, newVal.id)
+          onReorderValues(propertyId, newOrder)
+          bump()
+          // Cursor stays in the current value; don't refocus.
+          return
+        }
 
-        // Create new block under Library for the tail
+        // Visible children → save head; tail becomes first child of refBlock.
+        if (hasChildren && !collapsed) {
+          if (head !== blockContent) {
+            await localDataService.updateBlock(blockId, head, null)
+          }
+          const firstChildPos = children[0]?.placement.position ?? null
+          const newItem = await localDataService.createBlock(
+            tail,
+            null,
+            blockId,
+            generateKeyBetween(null, firstChildPos),
+          )
+          ctx.requestFocus(newItem.block.id)
+          bump([`children:${blockId}`])
+          return
+        }
+
+        // Non-multi, no visible children → no-op. Nowhere sensible to create
+        // either a child (would surprise) or a sibling value (not permitted).
+        if (!propertyMulti) return
+
+        // Multi property, no visible children → new sibling value after this one.
+        if (head !== blockContent) {
+          await localDataService.updateBlock(blockId, head, null)
+        }
         const newBlock = await localDataService.createBlock(
           tail,
           null,
           LIBRARY_BLOCK_ID,
           generateKeyBetween(null, null),
         )
-
-        // Add as property value
         const newVal = await onAddValue(propertyId, tail, newBlock.block.id)
-
-        // Reorder: insert the new value after this one
         const newOrder = [...siblingValues.map(v => v.id)]
-        const insertIdx = selfIndex + 1
-        newOrder.splice(insertIdx, 0, newVal.id)
+        newOrder.splice(selfIndex + 1, 0, newVal.id)
         onReorderValues(propertyId, newOrder)
-
         ctx.requestFocus(newBlock.block.id)
         bump()
       } finally {
         isProcessing.current = false
       }
     },
-    [blockId, propertyId, siblingValues, selfIndex, onAddValue, onReorderValues, ctx, bump],
+    [
+      blockId,
+      blockContent,
+      propertyId,
+      propertyMulti,
+      siblingValues,
+      selfIndex,
+      hasChildren,
+      collapsed,
+      children,
+      onAddValue,
+      onReorderValues,
+      ctx,
+      bump,
+    ],
   )
 
   // Enter on empty → remove this property value
@@ -235,6 +287,22 @@ function PropertyValueOutlineItemInner({
   // No-ops for property values
   const noop = useCallback(() => {}, [])
 
+  // Cmd/Ctrl+↑ — swap this value with the previous one (same property).
+  const handleMoveUp = useCallback(() => {
+    if (selfIndex <= 0) return
+    const ids = siblingValues.map(v => v.id)
+    ;[ids[selfIndex - 1], ids[selfIndex]] = [ids[selfIndex]!, ids[selfIndex - 1]!]
+    onReorderValues(propertyId, ids)
+  }, [selfIndex, siblingValues, propertyId, onReorderValues])
+
+  // Cmd/Ctrl+↓ — swap this value with the next one (same property).
+  const handleMoveDown = useCallback(() => {
+    if (selfIndex >= siblingValues.length - 1) return
+    const ids = siblingValues.map(v => v.id)
+    ;[ids[selfIndex], ids[selfIndex + 1]] = [ids[selfIndex + 1]!, ids[selfIndex]!]
+    onReorderValues(propertyId, ids)
+  }, [selfIndex, siblingValues, propertyId, onReorderValues])
+
   const { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, tagQuery, applyTag } = useBlockEditor({
     blockId,
     initialContent: blockContent,
@@ -247,8 +315,8 @@ function PropertyValueOutlineItemInner({
     onMergeWithNext: noop,
     onTab: noop,
     onShiftTab: noop,
-    onMoveUp: noop,
-    onMoveDown: noop,
+    onMoveUp: handleMoveUp,
+    onMoveDown: handleMoveDown,
   })
 
   const mentionResults = useSearchBlocks(mentionQuery)

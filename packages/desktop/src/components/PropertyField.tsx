@@ -55,6 +55,7 @@ export function PropertyField({
           value={v}
           propertyId={property.id}
           propertyType={property.propertyType}
+          propertyMulti={property.propertyMulti}
           siblingValues={property.values}
           selfIndex={i}
           onAddValue={onAddValue}
