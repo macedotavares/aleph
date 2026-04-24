@@ -396,7 +396,7 @@ fn is_whole_word_match(haystack: &str, needle: &str) -> bool {
 
 /// Build ancestor breadcrumb paths for a set of (placement_parent_id) values.
 /// Returns a map from parent_id → Vec<AncestorEntry> (root → parent order).
-fn build_ancestor_paths(
+pub fn build_ancestor_paths(
     conn: &Connection,
     parent_ids: &[Option<String>],
 ) -> HashMap<String, Vec<AncestorEntry>> {

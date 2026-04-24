@@ -10,6 +10,7 @@ import type {
   Placement,
   PropertyDefinition,
   PropertyValue,
+  ReferenceEntry,
   TagSchemaProperty,
   UnlinkedMentions,
 } from '@aleph/shared'
@@ -147,8 +148,8 @@ export async function searchBlocks(query: string): Promise<BlockWithPlacement[]>
   return invoke<BlockWithPlacement[]>('search_blocks', { query })
 }
 
-export async function getBlocksByTag(tag: string): Promise<BlockWithPlacement[]> {
-  return invoke<BlockWithPlacement[]>('get_blocks_by_tag', { tag })
+export async function getBlocksByTag(tag: string): Promise<ReferenceEntry[]> {
+  return invoke<ReferenceEntry[]>('get_blocks_by_tag', { tag })
 }
 
 export async function searchTags(query: string): Promise<string[]> {

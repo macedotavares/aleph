@@ -1,41 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlinerProvider } from '../contexts/OutlinerContext.js'
 import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
-import { OutlineItem } from './OutlineItem.js'
-
-function TaggedBlock({
-  item,
-  siblings,
-  selfIndex,
-  onHoist,
-}: {
-  item: BlockWithPlacement
-  siblings: BlockWithPlacement[]
-  selfIndex: number
-  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
-}) {
-  // Use a virtual parent context — these blocks come from different parents,
-  // but in the tag view they are displayed as a flat list.
-  const parentBlockId = item.placement.parentId ?? ''
-
-  return (
-    <OutlineItem
-      item={item}
-      parentBlockId={parentBlockId}
-      grandparentBlockId={null}
-      siblings={siblings}
-      selfIndex={selfIndex}
-      ancestorIds={[parentBlockId]}
-      onHoist={onHoist}
-      calendarMeta={null}
-    />
-  )
-}
+import { ListedBlockEntry } from './ListedBlockEntry.js'
 
 function PropertyDefinitionsList({
   tag,
@@ -120,13 +90,19 @@ export function TagView({ tag }: TagViewProps) {
   const { blocks } = useBlocksByTag(tag)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const handleHoist = useCallback((_blockId: string, _ancestors: string[]) => {
-    // In tag view, hoisting navigates... for now just a no-op.
+  // Hoist from a tag-view row is currently a no-op: there's no app-level
+  // "navigate to a specific block" API yet (navigation works in sections
+  // and tag pages only). The listings remain editable; breadcrumb clicks
+  // also short-circuit for the same reason.
+  const handleHoist = useCallback(() => {
+    // TODO: navigate to block in its actual parent context
+  }, [])
+  const handleNavigateAbsolute = useCallback(() => {
     // TODO: navigate to block in its actual parent context
   }, [])
 
   return (
-    <CollapseProvider>
+    <CollapseProvider storageKey="aleph:tag-view-expanded" defaultCollapsedForBlocks>
       <HistoryProvider>
         <OutlinerProvider containerRef={containerRef}>
           <div className="outliner" ref={containerRef}>
@@ -151,13 +127,14 @@ export function TagView({ tag }: TagViewProps) {
             <div className="tag-view-section-header">
               {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'}
             </div>
-            {blocks.map((item, index) => (
-              <TaggedBlock
-                key={item.block.id}
-                item={item}
+            {blocks.map((entry, index) => (
+              <ListedBlockEntry
+                key={`${entry.block.id}-${entry.placement.id}`}
+                entry={entry}
                 siblings={blocks}
                 selfIndex={index}
                 onHoist={handleHoist}
+                onNavigateAbsolute={handleNavigateAbsolute}
               />
             ))}
             {blocks.length === 0 && (

@@ -6,6 +6,8 @@
 	- adjust line height accordingly
 - [ ] allow tagging of hoisted blocks, either via menu or # shortcut
 	- [ ] additionally, show the tag next to the title of hoisted blocks as well
+- [ ] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
+- [ ] clicking a tag’s bullet in the tags screen immediately hoists it . That’s inconsistent.
 - [x] when hoisting a block and clicking the placeholder text “click to start writing”, the focus is lost and I need to click the empty space again in order to star typing
 - [x] i am able to add children to the calendar root, years and months. i am not supposed to — only days can hold user content.
 - [x] The Tags and Properties sections are titled “Library” and show the same content. Content added there appears under the Library heading in the org file. The “Library” section  has no title, but the displays the correct content (the one that shouldn’t appear in Tags and Properties.)

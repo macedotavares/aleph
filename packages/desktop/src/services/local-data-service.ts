@@ -9,6 +9,7 @@ import type {
   Placement,
   PropertyDefinition,
   PropertyValue,
+  ReferenceEntry,
   TagSchemaProperty,
   UnlinkedMentions,
 } from '@aleph/shared'
@@ -55,7 +56,7 @@ export interface LocalDataService {
   trashBlock(blockId: string): Promise<void>
   restoreBlock(blockId: string): Promise<void>
   listTrash(): Promise<Block[]>
-  getBlocksByTag(tag: string): Promise<BlockWithPlacement[]>
+  getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
   searchTags(query: string): Promise<string[]>
   getTagSchema(tag: string): Promise<TagSchemaProperty[]>
   addSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>

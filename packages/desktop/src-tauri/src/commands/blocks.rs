@@ -450,7 +450,7 @@ pub fn update_block(
 pub fn get_blocks_by_tag(
     tag: String,
     state: State<DbState>,
-) -> Result<Vec<BlockWithPlacement>, AppError> {
+) -> Result<Vec<crate::commands::placements::ReferenceEntry>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -465,27 +465,44 @@ pub fn get_blocks_by_tag(
          LIMIT 200",
     )?;
     let results = stmt.query_map([&tag], |row| {
-        Ok(BlockWithPlacement {
-            block: Block {
+        Ok((
+            Block {
                 id: row.get(0)?,
                 content: row.get(1)?,
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
             },
-            placement: Placement {
+            Placement {
                 id: row.get(5)?,
                 block_id: row.get(6)?,
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
-            placement_count: row.get(10)?,
-        })
+            row.get::<_, i64>(10)?,
+        ))
     })?;
-    let mut items = Vec::new();
-    for r in results { items.push(r?); }
-    Ok(items)
+    let mut rows: Vec<(Block, Placement, i64)> = Vec::new();
+    for r in results { rows.push(r?); }
+
+    let parent_ids: Vec<Option<String>> = rows.iter().map(|r| r.1.parent_id.clone()).collect();
+    let ancestor_map = crate::commands::placements::build_ancestor_paths(&conn, &parent_ids);
+
+    Ok(rows.into_iter().map(|(block, placement, placement_count)| {
+        let ancestors = placement
+            .parent_id
+            .as_ref()
+            .and_then(|pid| ancestor_map.get(pid))
+            .cloned()
+            .unwrap_or_default();
+        crate::commands::placements::ReferenceEntry {
+            block,
+            placement,
+            placement_count,
+            ancestors,
+        }
+    }).collect())
 }
 
 // ---------------------------------------------------------------------------

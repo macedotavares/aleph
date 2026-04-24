@@ -1,0 +1,84 @@
+import { useCallback } from 'react'
+import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { contentToPlainText } from '../lib/render-links.js'
+import { OutlineItem } from './OutlineItem.js'
+
+const ROOT_LABELS: Record<string, string> = {
+  [DAYS_BLOCK_ID]: 'Calendar',
+  [LIBRARY_BLOCK_ID]: 'Library',
+  [PROPERTIES_BLOCK_ID]: 'Properties',
+}
+
+interface ListedBlockEntryProps {
+  entry: ReferenceEntry
+  siblings: ReferenceEntry[]
+  selfIndex: number
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
+  onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
+}
+
+// Renders a block as it appears in a "listing" context (tag pages, backlinks):
+// the block's absolute path as a breadcrumb above, then a full OutlineItem
+// so the block remains editable with the same keyboard affordances as the
+// main outliner.
+export function ListedBlockEntry({
+  entry,
+  siblings,
+  selfIndex,
+  onHoist,
+  onNavigateAbsolute,
+}: ListedBlockEntryProps) {
+  const parentBlockId = entry.placement.parentId ?? ''
+  const ancestorIds = entry.ancestors.map((a) => a.blockId)
+
+  const handleBreadcrumbClick = useCallback(
+    (index: number) => {
+      const target = entry.ancestors[index]
+      if (!target) return
+      const path = entry.ancestors.slice(0, index).map((a) => a.blockId)
+      onNavigateAbsolute(target.blockId, path)
+    },
+    [entry.ancestors, onNavigateAbsolute],
+  )
+
+  // OutlineItem expects BlockWithPlacement[]; ReferenceEntry extends that
+  // shape, so we can narrow for the siblings prop without copying.
+  const siblingItems: BlockWithPlacement[] = siblings
+
+  return (
+    <div className="references-entry">
+      {entry.ancestors.length > 0 && (
+        <nav className="references-entry-breadcrumb">
+          {entry.ancestors.map((ancestor, i) => {
+            const label = ROOT_LABELS[ancestor.blockId]
+              ?? contentToPlainText(ancestor.content || '…')
+            const truncated = label.length > 30 ? label.slice(0, 30) + '…' : label
+            return (
+              <span key={ancestor.blockId} className="breadcrumb-segment">
+                <button
+                  className="references-entry-breadcrumb-crumb"
+                  onClick={() => handleBreadcrumbClick(i)}
+                  title={label}
+                >
+                  {truncated}
+                </button>
+                <span className="references-entry-breadcrumb-sep">›</span>
+              </span>
+            )
+          })}
+        </nav>
+      )}
+      <OutlineItem
+        item={entry}
+        parentBlockId={parentBlockId}
+        grandparentBlockId={null}
+        siblings={siblingItems}
+        selfIndex={selfIndex}
+        ancestorIds={ancestorIds}
+        onHoist={onHoist}
+        calendarMeta={null}
+      />
+    </div>
+  )
+}

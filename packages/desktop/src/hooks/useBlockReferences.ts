@@ -24,7 +24,9 @@ export function useBlockReferences(blockId: string) {
   // Per-property pagination: propertyId → { offset, entries, total }
   const [propertyPages, setPropertyPages] = useState<Map<string, PropertyPagination>>(new Map())
 
-  // Fetch linked references on mount
+  // Fetch linked references + unlinked count on mount. Unlinked entries
+  // themselves are loaded lazily on expand, but the count is needed up-front
+  // so we can decide whether to show the "Unlinked mentions" header at all.
   useEffect(() => {
     setLoading(true)
     setReferences(null)
@@ -35,11 +37,13 @@ export function useBlockReferences(blockId: string) {
     setUnlinkedOffset(PAGE_SIZE)
     setPropertyPages(new Map())
 
-    localDataService
-      .getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0)
-      .then((refs) => {
+    Promise.all([
+      localDataService.getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0),
+      localDataService.getUnlinkedMentions(blockId, 0, 0),
+    ])
+      .then(([refs, unlinkedCount]) => {
         setReferences(refs)
-        // Initialize per-property pagination
+        setUnlinkedMentions(unlinkedCount)
         const pages = new Map<string, PropertyPagination>()
         for (const group of refs.appearsAsProperty) {
           pages.set(group.propertyId, {
@@ -54,13 +58,15 @@ export function useBlockReferences(blockId: string) {
       .finally(() => setLoading(false))
   }, [blockId])
 
-  // Fetch unlinked mentions lazily when expanded
+  // Fetch the first page of unlinked entries on expand.
   useEffect(() => {
-    if (!unlinkedExpanded || unlinkedMentions !== null) return
+    if (!unlinkedExpanded) return
+    if (!unlinkedMentions || unlinkedMentions.total === 0) return
+    if (unlinkedMentions.entries.length > 0) return
     localDataService
       .getUnlinkedMentions(blockId, PAGE_SIZE, 0)
       .then(setUnlinkedMentions)
-      .catch(() => setUnlinkedMentions({ entries: [], total: 0 }))
+      .catch(() => { /* keep the count we already have */ })
   }, [blockId, unlinkedExpanded, unlinkedMentions])
 
   const loadMoreMentions = useCallback(async () => {

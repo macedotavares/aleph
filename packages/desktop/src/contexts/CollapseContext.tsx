@@ -1,18 +1,18 @@
 import { createContext, useCallback, useContext, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-const STORAGE_KEY = 'aleph:collapsed-blocks'
+const DEFAULT_STORAGE_KEY = 'aleph:collapsed-blocks'
 
-function loadCollapsed(): Set<string> {
+function loadCollapsed(storageKey: string): Set<string> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey)
     if (raw) return new Set(JSON.parse(raw) as string[])
   } catch { /* ignore corrupt data */ }
   return new Set()
 }
 
-function saveCollapsed(set: Set<string>) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]))
+function saveCollapsed(set: Set<string>, storageKey: string) {
+  localStorage.setItem(storageKey, JSON.stringify([...set]))
 }
 
 interface CollapseContextValue {
@@ -22,20 +22,43 @@ interface CollapseContextValue {
 
 const CollapseContext = createContext<CollapseContextValue | null>(null)
 
-export function CollapseProvider({ children }: { children: ReactNode }) {
-  // Use a ref for the Set (fast lookups) and a counter state to trigger re-renders.
-  const setRef = useRef(loadCollapsed())
+interface CollapseProviderProps {
+  children: ReactNode
+  // Where to persist state. Pass a unique key per view to keep collapse
+  // states isolated (main outliner vs tag view, etc). Omit for in-memory
+  // state that doesn't survive a refresh (useful for contextual panels
+  // like References).
+  storageKey?: string | null
+  // When true, bare block-id keys default to collapsed; the stored set
+  // tracks *expanded* blocks instead. Sub-keys (anything containing ':',
+  // e.g. `${blockId}:props`) keep the normal "default expanded" semantics
+  // regardless of this flag.
+  defaultCollapsedForBlocks?: boolean
+}
+
+export function CollapseProvider({
+  children,
+  storageKey,
+  defaultCollapsedForBlocks = false,
+}: CollapseProviderProps) {
+  const persistenceKey = storageKey === undefined ? DEFAULT_STORAGE_KEY : storageKey
+  const setRef = useRef(persistenceKey ? loadCollapsed(persistenceKey) : new Set<string>())
   const [, setTick] = useState(0)
 
-  const isCollapsed = useCallback((key: string) => setRef.current.has(key), [])
+  const isCollapsed = useCallback((key: string) => {
+    const isSubKey = key.includes(':')
+    const inSet = setRef.current.has(key)
+    if (isSubKey) return inSet
+    return defaultCollapsedForBlocks ? !inSet : inSet
+  }, [defaultCollapsedForBlocks])
 
   const toggleCollapsed = useCallback((key: string) => {
     const s = setRef.current
     if (s.has(key)) s.delete(key)
     else s.add(key)
-    saveCollapsed(s)
+    if (persistenceKey) saveCollapsed(s, persistenceKey)
     setTick(t => t + 1)
-  }, [])
+  }, [persistenceKey])
 
   return (
     <CollapseContext.Provider value={{ isCollapsed, toggleCollapsed }}>
