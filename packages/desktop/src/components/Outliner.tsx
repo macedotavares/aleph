@@ -323,7 +323,7 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
           <BlockPropertiesSection
             blockId={hoistedBlockId}
             onHoist={hoist}
-            ancestorIds={[...hoistStack, hoistedBlockId]}
+            ancestorIds={[hoistedBlockId]}
           />
         )}
         <OutlinerInner
