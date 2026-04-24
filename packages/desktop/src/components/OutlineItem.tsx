@@ -17,8 +17,8 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { setCursorAt } from '../lib/cursor.js'
-import { hasLinks, renderLinksHTML, parseSoleLink } from '../lib/render-links.js'
+import { setCursorAt, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
+import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
@@ -283,16 +283,17 @@ export function OutlineItem({
       if (!prevInfo) return
       isProcessing.current = true
       try {
-        const prevContent = prevInfo.el.textContent ?? ''
+        const prevContent = serializeEditorDOM(prevInfo.el)
         const mergedContent = prevContent + currentContent
-        const joinOffset = prevContent.length
+        // Cursor lands at the join in visible-text space, where prev's
+        // visible content ends.
+        const joinOffset = contentToPlainText(prevContent).length
 
         // Update prev block DOM immediately for instant feedback.
-        prevInfo.el.textContent = mergedContent
+        setEditorContent(prevInfo.el, mergedContent)
         prevInfo.el.dispatchEvent(new Event('input', { bubbles: true }))
         prevInfo.el.focus()
 
-        // Place cursor at the join point.
         setCursorAt(prevInfo.el, joinOffset)
 
         // Persist: update prev block, remove current block.
@@ -331,14 +332,16 @@ export function OutlineItem({
     isProcessing.current = true
     try {
       const nextChildren = await localDataService.getChildren(nextInfo.blockId)
-      const currentContent = divRef.current?.textContent ?? ''
-      const nextContent = nextInfo.el.textContent ?? ''
+      const currentContent = divRef.current ? serializeEditorDOM(divRef.current) : ''
+      const nextContent = serializeEditorDOM(nextInfo.el)
       const mergedContent = currentContent + nextContent
-      const cursorOffset = currentContent.length
+      // Cursor lands at the join in visible-text space, where the current
+      // block's visible content ends.
+      const cursorOffset = contentToPlainText(currentContent).length
 
       // Update this block's DOM immediately.
       if (divRef.current) {
-        divRef.current.textContent = mergedContent
+        setEditorContent(divRef.current, mergedContent)
         divRef.current.dispatchEvent(new Event('input', { bubbles: true }))
         divRef.current.focus()
         setCursorAt(divRef.current, cursorOffset)
@@ -699,16 +702,9 @@ export function OutlineItem({
     [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
   )
 
-  // Render inline links on mount (after useBlockEditor's textContent-setting effect).
-  useEffect(() => {
-    const el = divRef.current
-    if (!el || !hasLinks(item.block.content)) return
-    el.dataset.rawContent = item.block.content
-    el.innerHTML = renderLinksHTML(item.block.content)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Phase C: empty block auto-trash on blur + render inline links.
+  // Empty block auto-trash on blur. Inline-link pills are already in the DOM
+  // (useBlockEditor mounted them and they survive focus/blur), so there's no
+  // re-rendering to do here.
   const handleBlur = useCallback(async () => {
     handleEditorBlur()
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
@@ -716,7 +712,7 @@ export function OutlineItem({
     if (PROTECTED_IDS.has(item.block.id)) return
     if (!tagsLoaded) return  // guard: tags still loading after remount — don't auto-trash
     const el = divRef.current
-    const content = el?.textContent ?? ''
+    const content = el ? serializeEditorDOM(el) : ''
     if (content.length === 0 && tags.length === 0) {
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
@@ -737,27 +733,12 @@ export function OutlineItem({
         }
       }
     }
-    // Swap raw text → rendered HTML so links show as styled spans while unfocused.
-    if (el && hasLinks(content)) {
-      el.dataset.rawContent = content
-      el.innerHTML = renderLinksHTML(content)
-    }
-  }, [handleEditorBlur, item.block.id, item.placement.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren])
+  }, [handleEditorBlur, item.block.id, item.placement.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   const handleDivMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
-
-  // Restore raw text before editor hook snapshots it for history / saving.
-  const handleFocusWrapped = useCallback(() => {
-    const el = divRef.current
-    if (el && el.dataset.rawContent !== undefined) {
-      el.textContent = el.dataset.rawContent
-      delete el.dataset.rawContent
-    }
-    handleFocus()
-  }, [divRef, handleFocus])
 
   // Calendar blocks get a simplified, non-editable render.
   if (isCalendarBlock) {
@@ -838,7 +819,7 @@ export function OutlineItem({
           suppressContentEditableWarning
           onKeyDown={handleKeyDownWithMention}
           onInput={handleInput}
-          onFocus={handleFocusWrapped}
+          onFocus={handleFocus}
           onBlur={handleBlur}
           onMouseDown={handleDivMouseDown}
         />

@@ -1,0 +1,197 @@
+// ---------------------------------------------------------------------------
+// Editor DOM <-> canonical content round-trip.
+//
+// The block editor keeps inline links as atomic "pill" spans while the user
+// edits. The canonical on-disk representation is `[[id:uuid][label]]`. These
+// helpers serialize the DOM back to that syntax and parse it the other way.
+// ---------------------------------------------------------------------------
+
+const LINK_RE = /\[\[id:([^\]]+)\]\[([^\]]*)\]\]/g
+
+/** Walk a Node tree and emit the canonical content string. Pills
+ * (span.inline-link) round-trip to `[[id:uuid][label]]`. */
+export function serializeEditorDOM(root: Node): string {
+  let out = ''
+  root.childNodes.forEach(node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      out += node.textContent ?? ''
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    const el = node as HTMLElement
+    if (el.classList.contains('inline-link') && el.dataset.linkId) {
+      out += `[[id:${el.dataset.linkId}][${el.textContent ?? ''}]]`
+      return
+    }
+    // Unknown wrapper (e.g. <br> inserted by the browser) — recurse.
+    out += serializeEditorDOM(el)
+  })
+  return out
+}
+
+/** Replace `el`'s children with text nodes and pill spans parsed from `content`. */
+export function setEditorContent(el: HTMLElement, content: string): void {
+  while (el.firstChild) el.removeChild(el.firstChild)
+  LINK_RE.lastIndex = 0
+  let lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = LINK_RE.exec(content)) !== null) {
+    if (m.index > lastIndex) {
+      el.appendChild(document.createTextNode(content.slice(lastIndex, m.index)))
+    }
+    el.appendChild(buildPill(m[1]!, m[2]!))
+    lastIndex = m.index + m[0].length
+  }
+  if (lastIndex < content.length) {
+    el.appendChild(document.createTextNode(content.slice(lastIndex)))
+  }
+}
+
+function buildPill(id: string, label: string): HTMLSpanElement {
+  const span = document.createElement('span')
+  span.className = 'inline-link'
+  span.dataset.linkId = id
+  span.contentEditable = 'false'
+  span.textContent = label
+  return span
+}
+
+/** Character offset of the selection start within `el`'s visible text. */
+export function getCursorOffset(el: HTMLElement): number {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0) return el.textContent?.length ?? 0
+  const range = sel.getRangeAt(0)
+  const preRange = document.createRange()
+  preRange.selectNodeContents(el)
+  preRange.setEnd(range.startContainer, range.startOffset)
+  return preRange.toString().length
+}
+
+/** Place the cursor at `offset` characters into `el`'s visible text.
+ * When the offset lands inside a pill (atomic), snaps to just after it. */
+export function setCursorAt(el: HTMLElement, offset: number): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const pos = locateVisibleOffset(el, offset)
+  const range = document.createRange()
+  range.setStart(pos.node, pos.offset)
+  range.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
+/** Delete the visible-text range [from, to) from `el`, preserving pills
+ * outside that range. */
+export function deleteVisibleRange(el: HTMLElement, from: number, to: number): void {
+  if (from >= to) return
+  const start = locateVisibleOffset(el, from)
+  const end = locateVisibleOffset(el, to)
+  const range = document.createRange()
+  range.setStart(start.node, start.offset)
+  range.setEnd(end.node, end.offset)
+  range.deleteContents()
+}
+
+/** Insert a pill at the current selection. If `replaceFromOffset` is given,
+ * deletes the visible range from there to the cursor first. Cursor lands
+ * just after the pill. */
+export function insertPillAtCursor(
+  el: HTMLElement,
+  id: string,
+  label: string,
+  replaceFromOffset?: number,
+): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  if (replaceFromOffset !== undefined) {
+    deleteVisibleRange(el, replaceFromOffset, getCursorOffset(el))
+    setCursorAt(el, replaceFromOffset)
+  }
+  const pill = buildPill(id, label)
+  if (sel.rangeCount === 0) {
+    el.appendChild(pill)
+  } else {
+    const range = sel.getRangeAt(0)
+    range.deleteContents()
+    range.insertNode(pill)
+  }
+  const after = document.createRange()
+  after.setStartAfter(pill)
+  after.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(after)
+}
+
+/** Split the editor DOM at the current cursor position, returning the
+ * canonical content before and after the cursor. */
+export function splitAtCursor(el: HTMLElement): { head: string; tail: string } {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0) {
+    return { head: serializeEditorDOM(el), tail: '' }
+  }
+  const range = sel.getRangeAt(0)
+  const before = document.createRange()
+  before.selectNodeContents(el)
+  before.setEnd(range.startContainer, range.startOffset)
+  const after = document.createRange()
+  after.selectNodeContents(el)
+  after.setStart(range.startContainer, range.startOffset)
+  return {
+    head: serializeEditorDOM(before.cloneContents()),
+    tail: serializeEditorDOM(after.cloneContents()),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Internals
+// ---------------------------------------------------------------------------
+
+// Walk text nodes + pill elements in order, counting visible characters,
+// until we reach `target`. Returns a DOM position (node + offset) that
+// represents that visible offset. Pills are atomic: an offset that lands
+// strictly inside a pill snaps to the boundary after it.
+function locateVisibleOffset(
+  root: HTMLElement,
+  target: number,
+): { node: Node; offset: number } {
+  let remaining = Math.max(0, target)
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode(node) {
+      if (node === root) return NodeFilter.FILTER_SKIP
+      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT
+      const el = node as HTMLElement
+      if (el.classList.contains('inline-link')) return NodeFilter.FILTER_ACCEPT
+      return NodeFilter.FILTER_SKIP
+    },
+  })
+  let node: Node | null
+  while ((node = walker.nextNode())) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const len = (node.textContent ?? '').length
+      if (remaining <= len) return { node, offset: remaining }
+      remaining -= len
+    } else {
+      const len = (node.textContent ?? '').length
+      if (remaining === 0) {
+        return positionBefore(node)
+      }
+      if (remaining < len) {
+        return positionAfter(node)
+      }
+      remaining -= len
+    }
+  }
+  return { node: root, offset: root.childNodes.length }
+}
+
+function positionBefore(node: Node): { node: Node; offset: number } {
+  const parent = node.parentNode!
+  const idx = Array.from(parent.childNodes).indexOf(node as ChildNode)
+  return { node: parent, offset: idx }
+}
+
+function positionAfter(node: Node): { node: Node; offset: number } {
+  const parent = node.parentNode!
+  const idx = Array.from(parent.childNodes).indexOf(node as ChildNode)
+  return { node: parent, offset: idx + 1 }
+}

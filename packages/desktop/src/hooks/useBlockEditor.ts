@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { setCursorAt } from '../lib/cursor.js'
+import {
+  deleteVisibleRange,
+  getCursorOffset,
+  insertPillAtCursor,
+  serializeEditorDOM,
+  setCursorAt,
+  setEditorContent,
+  splitAtCursor,
+} from '../lib/editor-dom.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -22,17 +30,6 @@ interface UseBlockEditorProps {
   // Cmd/Ctrl+↑/↓ — move block among siblings.
   onMoveUp: () => void
   onMoveDown: () => void
-}
-
-// Measures the character offset of the selection start from the beginning of el.
-function getCursorOffset(el: HTMLDivElement): number {
-  const sel = window.getSelection()
-  if (!sel || sel.rangeCount === 0) return el.textContent?.length ?? 0
-  const range = sel.getRangeAt(0)
-  const preRange = document.createRange()
-  preRange.selectNodeContents(el)
-  preRange.setEnd(range.startContainer, range.startOffset)
-  return preRange.toString().length
 }
 
 export function useBlockEditor({
@@ -99,8 +96,10 @@ export function useBlockEditor({
   })
 
   // Set initial content on mount only — content is then owned by the DOM.
+  // Inline links are rendered as atomic pills; raw text between them is
+  // placed in text nodes so the browser can edit it.
   useEffect(() => {
-    if (divRef.current) divRef.current.textContent = initialContent
+    if (divRef.current) setEditorContent(divRef.current, initialContent)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -146,16 +145,13 @@ export function useBlockEditor({
       void tag // tag is used by caller; we only strip the trigger text here
       const el = divRef.current
       if (!el) return
-      const text = el.textContent ?? ''
       const anchor = tagAnchorRef.current
       if (anchor === -1) return
-      const cursorOffset = getCursorOffset(el)
-      const newText = text.slice(0, anchor) + text.slice(cursorOffset)
-      el.textContent = newText
+      deleteVisibleRange(el, anchor, getCursorOffset(el))
       setCursorAt(el, anchor)
       closeTag()
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      localDataService.updateBlock(blockId, newText, null)
+      localDataService.updateBlock(blockId, serializeEditorDOM(el), null)
     },
     [blockId, divRef, closeTag],
   )
@@ -164,32 +160,28 @@ export function useBlockEditor({
     (id: string, label: string) => {
       const el = divRef.current
       if (!el) return
-      const text = el.textContent ?? ''
       const anchor = mentionAnchorRef.current
       if (anchor === -1) return
-      const cursorOffset = getCursorOffset(el)
-      const linkText = `[[id:${id}][${label}]]`
-      const newText = text.slice(0, anchor) + linkText + text.slice(cursorOffset)
-      el.textContent = newText
-      setCursorAt(el, anchor + linkText.length)
+      insertPillAtCursor(el, id, label, anchor)
       closeMention()
       // Cancel any pending debounced save and write immediately.
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      localDataService.updateBlock(blockId, newText, null)
+      localDataService.updateBlock(blockId, serializeEditorDOM(el), null)
     },
     [blockId, divRef, closeMention],
   )
 
   // Snapshot content when the block gains focus, for the history entry on blur.
   const handleFocus = useCallback(() => {
-    focusSnapshot.current = divRef.current?.textContent ?? ''
+    const el = divRef.current
+    focusSnapshot.current = el ? serializeEditorDOM(el) : ''
   }, [divRef])
 
   // On blur: flush pending save and push a content history entry if content changed.
   const handleEditorBlur = useCallback(() => {
     const el = divRef.current
     if (!el) return
-    const content = el.textContent ?? ''
+    const content = serializeEditorDOM(el)
     const before = focusSnapshot.current
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
@@ -235,34 +227,33 @@ export function useBlockEditor({
           return
         }
 
-        const content = el.textContent ?? ''
+        const canonical = serializeEditorDOM(el)
 
         // Empty block + Enter → outdent (or no-op at root).
-        if (content.length === 0) {
+        if (canonical.length === 0) {
           handlersRef.current.onEnterEmpty()
           return
         }
 
         const offset = getCursorOffset(el)
-        const head = content.slice(0, offset)
-        const tail = content.slice(offset)
+        const { head, tail } = splitAtCursor(el)
 
         if (offset === 0) {
           // Enter at position 0 — create sibling above without modifying this block's DOM.
-          // OutlineItem.handleEnter detects head==='' && tail===content and handles this.
+          // OutlineItem.handleEnter detects head==='' && tail===canonical and handles this.
           handlersRef.current.onEnter(head, tail)
           return
         }
 
         // Normal split — update DOM immediately so the current block shows `head`.
-        el.textContent = head
+        setEditorContent(el, head)
         handlersRef.current.onEnter(head, tail)
         return
       }
 
       if (e.key === 'Backspace') {
-        const content = el.textContent ?? ''
-        if (content.length === 0) {
+        const canonical = serializeEditorDOM(el)
+        if (canonical.length === 0) {
           e.preventDefault()
           handlersRef.current.onBackspaceEmpty()
           return
@@ -270,16 +261,16 @@ export function useBlockEditor({
         const sel = window.getSelection()
         if (sel?.isCollapsed && getCursorOffset(el) === 0) {
           e.preventDefault()
-          handlersRef.current.onMergeWithPrev(content)
+          handlersRef.current.onMergeWithPrev(canonical)
           return
         }
         return
       }
 
       if (e.key === 'Delete') {
-        const content = el.textContent ?? ''
+        const visibleLen = el.textContent?.length ?? 0
         const sel = window.getSelection()
-        if (sel?.isCollapsed && getCursorOffset(el) === content.length) {
+        if (sel?.isCollapsed && getCursorOffset(el) === visibleLen) {
           e.preventDefault()
           handlersRef.current.onMergeWithNext()
           return
@@ -294,7 +285,7 @@ export function useBlockEditor({
         if (saveTimer.current) {
           clearTimeout(saveTimer.current)
           saveTimer.current = null
-          await localDataService.updateBlock(blockId, el.textContent ?? '', null)
+          await localDataService.updateBlock(blockId, serializeEditorDOM(el), null)
         }
         if (e.shiftKey) handlersRef.current.onShiftTab()
         else handlersRef.current.onTab()
@@ -329,11 +320,11 @@ export function useBlockEditor({
   const handleInput = useCallback(() => {
     const el = divRef.current
     if (!el) return
-    const text = el.textContent ?? ''
-
-    // Detect @mention / #tag triggers — whichever occurs later (closer to cursor) wins.
+    // Mention/tag trigger detection runs against visible text (what the user
+    // sees and typed), not the canonical form with `[[id:uuid][...]]`.
+    const visible = el.textContent ?? ''
     const cursorOffset = getCursorOffset(el)
-    const beforeCursor = text.slice(0, cursorOffset)
+    const beforeCursor = visible.slice(0, cursorOffset)
     const atIdx = beforeCursor.lastIndexOf('@')
     const hashIdx = beforeCursor.lastIndexOf('#')
     if (hashIdx !== -1 && hashIdx > atIdx) {
@@ -351,7 +342,8 @@ export function useBlockEditor({
 
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
-      localDataService.updateBlock(blockId, text, null)
+      const canonical = serializeEditorDOM(el)
+      localDataService.updateBlock(blockId, canonical, null)
     }, 300)
   }, [blockId, divRef, closeMention, closeTag])
 

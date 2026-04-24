@@ -406,17 +406,17 @@
   text-align: center;
 }
 
-/* Inline block links — rendered when the block is unfocused */
 .inline-link {
   color: #4f46e5;
-  border-bottom: 1px solid #c7d2fe;
+  background: #eef2ff;
+  border-radius: 3px;
+  padding: 0 4px;
   cursor: pointer !important;
-  border-radius: 2px;
-  padding: 0 1px;
+  user-select: none;
 }
 
 .inline-link:hover {
-  background: #eef2ff;
+  background: #e0e7ff;
 }
 
 /* Inline block properties — shown below block text, above children */

@@ -15,7 +15,7 @@ import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
+import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
 
@@ -405,34 +405,12 @@ function PropertyValueOutlineItemInner({
     [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
   )
 
-  // Render inline links on mount
-  useEffect(() => {
-    const el = divRef.current
-    if (!el || !hasLinks(blockContent)) return
-    el.dataset.rawContent = blockContent
-    el.innerHTML = renderLinksHTML(blockContent)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const handleFocusWrapped = useCallback(() => {
-    const el = divRef.current
-    if (el && el.dataset.rawContent !== undefined) {
-      el.textContent = el.dataset.rawContent
-      delete el.dataset.rawContent
-    }
-    handleFocus()
-  }, [divRef, handleFocus])
-
-  // No auto-trash on blur for property values
+  // No auto-trash on blur for property values. Pills are set up by
+  // useBlockEditor on mount and stay in place across focus/blur, so
+  // nothing needs re-rendering here.
   const handleBlur = useCallback(() => {
     handleEditorBlur()
-    const el = divRef.current
-    const content = el?.textContent ?? ''
-    if (el && hasLinks(content)) {
-      el.dataset.rawContent = content
-      el.innerHTML = renderLinksHTML(content)
-    }
-  }, [handleEditorBlur, divRef])
+  }, [handleEditorBlur])
 
   const handleDivMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
@@ -473,7 +451,7 @@ function PropertyValueOutlineItemInner({
             suppressContentEditableWarning
             onKeyDown={handleKeyDownWithMention}
             onInput={handleInput}
-            onFocus={handleFocusWrapped}
+            onFocus={handleFocus}
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
           />

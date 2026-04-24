@@ -30,7 +30,7 @@ export function renderLinksHTML(content: string): string {
   let match: RegExpExecArray | null
   while ((match = re.exec(content)) !== null) {
     if (match.index > lastIndex) parts.push(escapeHtml(content.slice(lastIndex, match.index)))
-    parts.push(`<span class="inline-link" data-link-id="${escapeHtml(match[1] ?? '')}">${escapeHtml(match[2] ?? '')}</span>`)
+    parts.push(`<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(match[1] ?? '')}">${escapeHtml(match[2] ?? '')}</span>`)
     lastIndex = match.index + match[0].length
   }
   if (lastIndex < content.length) parts.push(escapeHtml(content.slice(lastIndex)))
