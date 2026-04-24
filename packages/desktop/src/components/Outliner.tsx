@@ -8,6 +8,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
@@ -226,6 +227,7 @@ function parseDateFromCalendar(year: number, monthName: string, day: number): Da
 }
 
 function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
+  const { navigateToBlock } = useNavigationContext()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
@@ -266,9 +268,15 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   }, [rootId])
 
   const navigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
+    // Cross-section jump: leave this outliner and route through the app's
+    // navigation so the target's section outliner takes over.
+    if (fullPath.length > 0 && fullPath[0] !== rootId) {
+      navigateToBlock(blockId, fullPath)
+      return
+    }
     setHoistStack(fullPath)
     setHoistedBlockId(blockId)
-  }, [])
+  }, [rootId, navigateToBlock])
 
   const containerRef = useRef<HTMLDivElement>(null)
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block

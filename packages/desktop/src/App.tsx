@@ -101,10 +101,30 @@ function CalendarSection() {
 }
 
 function AppContent() {
-  const { view } = useNavigationContext()
+  const { view, canGoBack, navigateBack } = useNavigationContext()
 
   if (view.type === 'tag') {
     return <TagView tag={view.tag} />
+  }
+
+  if (view.type === 'block') {
+    return (
+      <>
+        {canGoBack && (
+          <nav className="breadcrumb-bar app-back-bar">
+            <button className="breadcrumb-crumb" onClick={navigateBack}>
+              ← Back
+            </button>
+          </nav>
+        )}
+        <Outliner
+          key={`block:${view.blockId}`}
+          rootId={view.rootId}
+          initialHoistId={view.blockId}
+          initialHoistStack={view.hoistStack}
+        />
+      </>
+    )
   }
 
   const section = view.section

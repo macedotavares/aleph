@@ -5,6 +5,7 @@ import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
+import { localDataService } from '../services/local-data-service.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 
 function PropertyDefinitionsList({
@@ -86,20 +87,21 @@ interface TagViewProps {
 }
 
 export function TagView({ tag }: TagViewProps) {
-  const { navigateBack, canGoBack } = useNavigationContext()
+  const { navigateBack, canGoBack, navigateToBlock } = useNavigationContext()
   const { blocks } = useBlocksByTag(tag)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  // Hoist from a tag-view row is currently a no-op: there's no app-level
-  // "navigate to a specific block" API yet (navigation works in sections
-  // and tag pages only). The listings remain editable; breadcrumb clicks
-  // also short-circuit for the same reason.
-  const handleHoist = useCallback(() => {
-    // TODO: navigate to block in its actual parent context
-  }, [])
-  const handleNavigateAbsolute = useCallback(() => {
-    // TODO: navigate to block in its actual parent context
-  }, [])
+  // Bullet-click from a tag-view row opens the block in its native section
+  // outliner. fullPath is available when useLinkClickHoist resolves it; for
+  // direct bullet clicks on top-level listing rows we fetch it on demand.
+  const handleHoist = useCallback(async (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
+    const path = fullPath ?? ancestorIds
+    const resolved = path.length > 0 ? path : await localDataService.getBlockAncestors(blockId)
+    navigateToBlock(blockId, resolved)
+  }, [navigateToBlock])
+  const handleNavigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
+    navigateToBlock(blockId, fullPath)
+  }, [navigateToBlock])
 
   return (
     <CollapseProvider storageKey="aleph:tag-view-expanded" defaultCollapsedForBlocks>
