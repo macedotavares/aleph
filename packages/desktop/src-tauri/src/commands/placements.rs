@@ -9,6 +9,7 @@ use serde::Serialize;
 use tauri::State;
 use uuid::Uuid;
 
+const ROOT_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000001";
 const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
 
 fn now_ms() -> i64 {
@@ -846,5 +847,7 @@ pub fn get_block_ancestors(
     }
 
     path.reverse();
+    // ROOT is not exposed in navigation — trim it from breadcrumb paths.
+    path.retain(|id| id != ROOT_BLOCK_ID);
     Ok(path)
 }

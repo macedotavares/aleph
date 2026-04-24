@@ -23,3 +23,5 @@
 	- [ ] properties show which tags use them
 
 - [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.
+- [ ] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
+	- [ ] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.

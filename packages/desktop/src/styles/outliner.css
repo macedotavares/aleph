@@ -173,6 +173,27 @@
 
 .outline-item-children {
   padding-left: 20px;
+  position: relative;
+}
+
+/* Vertical guide line descending from the parent bullet through its subtree.
+   Default position (9px) aligns with rows that have only a toggle column.
+   Rows with an actions/ellipsis column are shifted right below. */
+.outline-item-children::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+/* When the parent row has an actions column (28px) before the toggle,
+   the bullet center sits at ~38px — shift the guide to match. */
+.outline-item:has(> .outline-item-row > .outline-item-actions) > .outline-item-children::before {
+  left: 37px;
 }
 
 .outliner-empty {
