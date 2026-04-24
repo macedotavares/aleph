@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { TagView } from './components/TagView.js'
+import { BlockBullet } from './components/BlockBullet.js'
 import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
 import type { Section } from './contexts/NavigationContext.js'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
@@ -100,17 +101,13 @@ function TagsSection() {
       {tags.map(tag => (
         <div key={tag} className="outline-item">
           <div className="outline-item-row">
-            <span className="outline-item-toggle">
-              <span
-                className="outline-item-bullet"
-                style={{ cursor: 'pointer' }}
-                onClick={() => navigateToTag(tag)}
-              >
-                <svg width="10" height="10" viewBox="0 0 10 10">
-                  <circle cx="5" cy="5" r="4" fill="currentColor" />
-                </svg>
-              </span>
-            </span>
+            <BlockBullet
+              hasHiddenContent={false}
+              collapsed={false}
+              isClone={false}
+              onToggleCollapse={() => {}}
+              onHoist={() => navigateToTag(tag)}
+            />
             <div
               className="block-editor-input"
               style={{ cursor: 'pointer' }}
