@@ -38,3 +38,6 @@
 - [ ] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
 	- [ ] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
 - [ ] allow editing a node’s text when hoisted.
+- [ ] change the icon of the app. Use ./icon.png
+- [ ] make the default bullet smaller. From ~8px to 6px
+- [ ] make the sidebar prettier and more modern. Use macOS’ Finder as reference.
