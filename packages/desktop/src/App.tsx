@@ -8,6 +8,49 @@ import { localDataService } from './services/local-data-service.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import './styles/outliner.css'
 
+function NavControls() {
+  const { canGoBack, canGoForward, navigateBack, navigateForward } = useNavigationContext()
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      // Cmd/Ctrl + [ = back, Cmd/Ctrl + ] = forward (Finder/Safari convention)
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        if (e.key === '[') { e.preventDefault(); navigateBack() }
+        else if (e.key === ']') { e.preventDefault(); navigateForward() }
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [navigateBack, navigateForward])
+
+  return (
+    <div className="nav-controls">
+      <button
+        className="nav-controls-btn"
+        onClick={navigateBack}
+        disabled={!canGoBack}
+        aria-label="Back"
+        title="Back (⌘[)"
+      >
+        <svg width="14" height="14" viewBox="0 0 14 14">
+          <path d="M9 3L5 7l4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </button>
+      <button
+        className="nav-controls-btn"
+        onClick={navigateForward}
+        disabled={!canGoForward}
+        aria-label="Forward"
+        title="Forward (⌘])"
+      >
+        <svg width="14" height="14" viewBox="0 0 14 14">
+          <path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  )
+}
+
 const SECTION_LABELS: Record<Section, string> = {
   calendar: 'Calendar',
   library: 'Library',
@@ -101,7 +144,7 @@ function CalendarSection() {
 }
 
 function AppContent() {
-  const { view, canGoBack, navigateBack } = useNavigationContext()
+  const { view } = useNavigationContext()
 
   if (view.type === 'tag') {
     return <TagView tag={view.tag} />
@@ -109,21 +152,12 @@ function AppContent() {
 
   if (view.type === 'block') {
     return (
-      <>
-        {canGoBack && (
-          <nav className="breadcrumb-bar app-back-bar">
-            <button className="breadcrumb-crumb" onClick={navigateBack}>
-              ← Back
-            </button>
-          </nav>
-        )}
-        <Outliner
-          key={`block:${view.blockId}`}
-          rootId={view.rootId}
-          initialHoistId={view.blockId}
-          initialHoistStack={view.hoistStack}
-        />
-      </>
+      <Outliner
+        key={`block:${view.blockId}`}
+        rootId={view.rootId}
+        initialHoistId={view.blockId}
+        initialHoistStack={view.hoistStack}
+      />
     )
   }
 
@@ -160,6 +194,7 @@ export default function App() {
           </button>
         )}
         <main className="app-main">
+          <NavControls />
           <AppContent />
         </main>
       </div>

@@ -739,7 +739,37 @@
   flex: 1;
   min-width: 0;
   max-width: 720px;
-  padding: 48px 24px;
+  padding: 16px 24px 48px 24px;
+}
+
+/* Persistent back/forward controls — at the top of the main area,
+   above page content. */
+.nav-controls {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 16px;
+}
+
+.nav-controls-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  color: #999;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-controls-btn:hover:not(:disabled) {
+  background: #eee;
+  color: #555;
+}
+
+.nav-controls-btn:disabled {
+  color: #ccc;
+  cursor: default;
 }
 
 .section-title {

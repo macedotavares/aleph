@@ -15,7 +15,9 @@ interface NavigationContextValue {
   navigateToTag: (tag: string) => void
   navigateToBlock: (blockId: string, fullPath: string[]) => void
   navigateBack: () => void
+  navigateForward: () => void
   canGoBack: boolean
+  canGoForward: boolean
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
@@ -29,8 +31,17 @@ function sectionForRoot(rootId: string): Section {
   return 'library'
 }
 
+function isSameView(a: AppView, b: AppView): boolean {
+  if (a.type !== b.type) return false
+  if (a.type === 'section' && b.type === 'section') return a.section === b.section
+  if (a.type === 'tag' && b.type === 'tag') return a.tag === b.tag
+  if (a.type === 'block' && b.type === 'block') return a.blockId === b.blockId
+  return false
+}
+
 export function NavigationProvider({ children }: { children: React.ReactNode }) {
-  const [stack, setStack] = useState<AppView[]>([])
+  const [back, setBack] = useState<AppView[]>([])
+  const [forward, setForward] = useState<AppView[]>([])
   const [view, setView] = useState<AppView>({ type: 'section', section: 'calendar' })
 
   const activeSection: Section =
@@ -38,31 +49,49 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     : view.type === 'block' ? sectionForRoot(view.rootId)
     : 'tags'
 
+  // Any forward navigation pushes current onto back and clears the forward
+  // stack — matches browser/Finder semantics. No-op if the target is the
+  // same view (prevents duplicate history entries from re-clicking).
+  const pushView = useCallback((next: AppView) => {
+    if (isSameView(view, next)) return
+    setBack(b => [...b, view])
+    setForward([])
+    setView(next)
+  }, [view])
+
   const navigateToSection = useCallback((section: Section) => {
-    setStack([])
-    setView({ type: 'section', section })
-  }, [])
+    pushView({ type: 'section', section })
+  }, [pushView])
 
   const navigateToTag = useCallback((tag: string) => {
-    setStack(s => [...s, view])
-    setView({ type: 'tag', tag })
-  }, [view])
+    pushView({ type: 'tag', tag })
+  }, [pushView])
 
   const navigateToBlock = useCallback((blockId: string, fullPath: string[]) => {
     if (fullPath.length === 0) return
     const rootId = fullPath[0]!
-    setStack(s => [...s, view])
-    setView({ type: 'block', rootId, blockId, hoistStack: fullPath })
-  }, [view])
+    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath })
+  }, [pushView])
 
   const navigateBack = useCallback(() => {
-    setStack(s => {
-      const prev = s[s.length - 1]
-      if (!prev) return s
+    setBack(b => {
+      const prev = b[b.length - 1]
+      if (!prev) return b
+      setForward(f => [view, ...f])
       setView(prev)
-      return s.slice(0, -1)
+      return b.slice(0, -1)
     })
-  }, [])
+  }, [view])
+
+  const navigateForward = useCallback(() => {
+    setForward(f => {
+      const next = f[0]
+      if (!next) return f
+      setBack(b => [...b, view])
+      setView(next)
+      return f.slice(1)
+    })
+  }, [view])
 
   return (
     <NavigationContext.Provider value={{
@@ -72,7 +101,9 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       navigateToTag,
       navigateToBlock,
       navigateBack,
-      canGoBack: stack.length > 0,
+      navigateForward,
+      canGoBack: back.length > 0,
+      canGoForward: forward.length > 0,
     }}>
       {children}
     </NavigationContext.Provider>
