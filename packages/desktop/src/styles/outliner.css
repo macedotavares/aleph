@@ -867,13 +867,6 @@
   min-height: 32px;
 }
 
-.property-type-icon {
-  font-size: 12px;
-  flex-shrink: 0;
-  width: 16px;
-  text-align: center;
-}
-
 /* Type-specific editors */
 .typed-editor {
   border: 1px solid #e0e0e0;
@@ -893,10 +886,6 @@
 
 .typed-editor-date {
   width: auto;
-}
-
-.typed-editor-number {
-  width: 100px;
 }
 
 .typed-editor-url {

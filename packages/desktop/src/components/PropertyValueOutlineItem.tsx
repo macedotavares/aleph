@@ -77,16 +77,6 @@ function TypedValueEditor({
       />
     )
   }
-  if (propertyType === 'number') {
-    return (
-      <input
-        type="number"
-        className="typed-editor typed-editor-number"
-        value={value}
-        onChange={e => handleChange(e.target.value)}
-      />
-    )
-  }
   if (propertyType === 'url') {
     return (
       <div className="typed-editor-url-wrap">
@@ -122,7 +112,7 @@ function TypedValueEditor({
       </label>
     )
   }
-  // text, image, location, file — fall through to regular contentEditable
+  // text, number, image, location, file — fall through to regular contentEditable
   return null
 }
 
@@ -449,7 +439,7 @@ function PropertyValueOutlineItemInner({
   )
 
   const useTypedEditor =
-    propertyType && propertyType !== 'text' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file'
+    propertyType && propertyType !== 'text' && propertyType !== 'number' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file'
 
   return (
     <BlockRowShell

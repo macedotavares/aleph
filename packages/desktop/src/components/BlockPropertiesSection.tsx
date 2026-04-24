@@ -1,19 +1,7 @@
-import type { PrimitiveType } from '@aleph/shared'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { PropertyField } from './PropertyField.js'
-
-const TYPE_ICONS: Record<PrimitiveType, string> = {
-  text: '✏️',      // pencil
-  date: '📅',      // calendar
-  number: '#',
-  url: '🔗',       // link
-  boolean: '☑️',   // checkbox
-  image: '🖼️', // framed picture
-  location: '🌍',  // globe
-  file: '📁',      // folder
-}
 
 export interface BlockPropertiesSectionProps {
   blockId: string
@@ -47,7 +35,6 @@ export function BlockPropertiesSection({ blockId, onHoist, ancestorIds }: BlockP
           {visible.map((p) => (
             <div key={p.id} className="property-table-row">
               <div className="property-table-key">
-                <span className="property-type-icon">{TYPE_ICONS[p.propertyType as PrimitiveType] || TYPE_ICONS.text}</span>
                 <span className="property-table-key-name">{p.key}</span>
               </div>
               <div className="property-table-values">

@@ -7,7 +7,17 @@
 - [ ] allow tagging of hoisted blocks, either via menu or # shortcut
 	- [ ] additionally, show the tag next to the title of hoisted blocks as well
 - [ ] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
-- [ ] clicking a tag’s bullet in the tags screen immediately hoists it . That’s inconsistent.
+- [ ] clicking a tag’s bullet in the tags screen immediately hoists it. That’s inconsistent.
+- [ ] when a cloned node is hoisted, include other clones of the same node in the references section.
+- [x] remove emoji from property keys
+- [ ] plan: set up and expose tag and property configuration using child nodes. May later be abstracted in the interface layer, but the underlying schema is part of the node tree just like  regular content.
+- [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change.
+- [ ] plan: Add global search modal. discuss fuzziness, weighing, prioritisation, and grouping of results. Allow linking or opening from there.
+- [ ] Plan: make better use of main window’s app bar.
+	- [ ] move sidebar show/hide button there
+	- [ ] move navigation arrows there
+	- [ ] add a placeholder user profile/settings menu on the right side
+	- [ ] remove the app name
 - [x] when hoisting a block and clicking the placeholder text “click to start writing”, the focus is lost and I need to click the empty space again in order to star typing
 - [x] i am able to add children to the calendar root, years and months. i am not supposed to — only days can hold user content.
 - [x] The Tags and Properties sections are titled “Library” and show the same content. Content added there appears under the Library heading in the org file. The “Library” section  has no title, but the displays the correct content (the one that shouldn’t appear in Tags and Properties.)
