@@ -136,6 +136,7 @@ function CalendarSection() {
 
   return (
     <Outliner
+      key={`root:${DAYS_BLOCK_ID}`}
       rootId={DAYS_BLOCK_ID}
       initialHoistId={calendarPath.dayId}
       initialHoistStack={[DAYS_BLOCK_ID, calendarPath.yearId, calendarPath.monthId]}
@@ -153,7 +154,7 @@ function AppContent() {
   if (view.type === 'block') {
     return (
       <Outliner
-        key={`block:${view.blockId}`}
+        key={`root:${view.rootId}`}
         rootId={view.rootId}
         initialHoistId={view.blockId}
         initialHoistStack={view.hoistStack}
@@ -172,7 +173,7 @@ function AppContent() {
   }
 
   const blockId = section === 'library' ? LIBRARY_BLOCK_ID : PROPERTIES_BLOCK_ID
-  return <Outliner key={section} rootId={blockId} title={SECTION_LABELS[section]} />
+  return <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
 }
 
 export default function App() {

@@ -227,7 +227,7 @@ function parseDateFromCalendar(year: number, monthName: string, day: number): Da
 }
 
 function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
-  const { navigateToBlock } = useNavigationContext()
+  const { view, navigateToBlock } = useNavigationContext()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
@@ -241,42 +241,59 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   const hoistStackRef = useRef(hoistStack)
   hoistStackRef.current = hoistStack
 
+  // Sync internal hoist state from the navigation view so browser-style
+  // back/forward updates the outliner. The outliner key is stable per rootId,
+  // so it isn't remounted on in-section hoist changes.
+  useEffect(() => {
+    if (view.type === 'block' && view.rootId === rootId) {
+      if (view.blockId !== hoistedRef.current) {
+        setHoistedBlockId(view.blockId)
+        setHoistStack(view.hoistStack)
+      }
+    } else if (view.type === 'section') {
+      const resetId = initialHoistId ?? rootId
+      if (resetId !== hoistedRef.current) {
+        setHoistedBlockId(resetId)
+        setHoistStack(initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : []))
+      }
+    }
+  }, [view, rootId, initialHoistId, initialHoistStack])
+
   const hoist = useCallback(
     (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
       if (blockId === hoistedRef.current) return
-      if (fullPath !== undefined) {
-        setHoistStack(fullPath)
-      } else {
-        setHoistStack([...hoistStackRef.current, ...ancestorIds])
-      }
+      const newStack = fullPath ?? [...hoistStackRef.current, ...ancestorIds]
+      // Update internal state synchronously to avoid a one-frame flicker,
+      // then push to nav so back/forward work.
+      setHoistStack(newStack)
       setHoistedBlockId(blockId)
+      navigateToBlock(blockId, newStack)
     },
-    [],
+    [navigateToBlock],
   )
 
   const navigateTo = useCallback((index: number) => {
     const stack = hoistStackRef.current
     const ancestor = stack[index]
     if (ancestor === undefined) return
-    setHoistStack(stack.slice(0, index))
+    const newStack = stack.slice(0, index)
+    setHoistStack(newStack)
     setHoistedBlockId(ancestor)
-  }, [])
+    navigateToBlock(ancestor, newStack)
+  }, [navigateToBlock])
 
   const navigateToDate = useCallback((path: { dayId: string; monthId: string; yearId: string }) => {
-    setHoistStack([rootId, path.yearId, path.monthId])
+    const newStack = [rootId, path.yearId, path.monthId]
+    setHoistStack(newStack)
     setHoistedBlockId(path.dayId)
-  }, [rootId])
+    navigateToBlock(path.dayId, newStack)
+  }, [rootId, navigateToBlock])
 
   const navigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
-    // Cross-section jump: leave this outliner and route through the app's
-    // navigation so the target's section outliner takes over.
-    if (fullPath.length > 0 && fullPath[0] !== rootId) {
-      navigateToBlock(blockId, fullPath)
-      return
-    }
-    setHoistStack(fullPath)
-    setHoistedBlockId(blockId)
-  }, [rootId, navigateToBlock])
+    // Route everything through the app-level navigation so the stack
+    // stays consistent across in-section hoists and cross-section jumps.
+    navigateToBlock(blockId, fullPath)
+  }, [navigateToBlock])
 
   const containerRef = useRef<HTMLDivElement>(null)
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block

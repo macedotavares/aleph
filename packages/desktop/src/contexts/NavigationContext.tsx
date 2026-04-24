@@ -68,7 +68,14 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   }, [pushView])
 
   const navigateToBlock = useCallback((blockId: string, fullPath: string[]) => {
-    if (fullPath.length === 0) return
+    // Clicking a breadcrumb all the way back to the section root → treat it
+    // as a section navigation so we don't end up with an empty hoist stack.
+    if (fullPath.length === 0) {
+      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'section', section: 'calendar' })
+      else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' })
+      else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'properties' })
+      return
+    }
     const rootId = fullPath[0]!
     pushView({ type: 'block', rootId, blockId, hoistStack: fullPath })
   }, [pushView])
