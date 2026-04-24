@@ -10,6 +10,7 @@ import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { hasLinks, renderLinksHTML } from '../lib/render-links.js'
@@ -375,18 +376,8 @@ function PropertyValueOutlineItemInner({
     }
   }, [handleEditorBlur, divRef])
 
-  const handleDivMouseDown = useCallback(
-    async (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
-      if (!target) return
-      const linkId = target.dataset.linkId
-      if (!linkId) return
-      e.preventDefault()
-      e.stopPropagation()
-      const fullPath = await localDataService.getBlockAncestors(linkId)
-      onHoist(linkId, [], fullPath)
-    },
-    [onHoist],
+  const handleDivMouseDown = useLinkClickHoist(
+    useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
   const handleBulletMouseDown = useCallback(

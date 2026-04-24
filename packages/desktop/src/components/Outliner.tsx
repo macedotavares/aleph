@@ -5,6 +5,7 @@ import { useBlock } from '../hooks/useBlock.js'
 import { BlockPropertiesTable } from './BlockPropertiesTable.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -39,15 +40,9 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
   const content = block?.content || ''
   const contentHtml = hasLinks(content) ? renderLinksHTML(content) : null
 
-  const handleMouseDown = useCallback(async (e: React.MouseEvent<HTMLDivElement>) => {
-    const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
-    if (!target) return
-    const linkId = target.dataset.linkId
-    if (!linkId) return
-    e.preventDefault()
-    const fullPath = await localDataService.getBlockAncestors(linkId)
-    onHoist(linkId, [], fullPath)
-  }, [onHoist])
+  const handleMouseDown = useLinkClickHoist(
+    useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
+  )
 
   return contentHtml
     ? <div className="hoist-title" dangerouslySetInnerHTML={{ __html: contentHtml }} onMouseDown={handleMouseDown} />

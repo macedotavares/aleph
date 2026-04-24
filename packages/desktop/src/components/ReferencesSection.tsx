@@ -6,7 +6,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { contentToPlainText, renderLinksHTML } from '../lib/render-links.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
-import { localDataService } from '../services/local-data-service.js'
+import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { BlockBullet } from './BlockBullet.js'
 
 const ROOT_LABELS: Record<string, string> = {
@@ -206,19 +206,7 @@ function ReferenceEntryItem({ entry, onNavigateAbsolute }: ReferenceEntryItemPro
     [entry.ancestors, onNavigateAbsolute],
   )
 
-  const handleLinkMouseDown = useCallback(
-    async (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
-      if (!target) return
-      const linkId = target.dataset.linkId
-      if (!linkId) return
-      e.preventDefault()
-      e.stopPropagation()
-      const fullPath = await localDataService.getBlockAncestors(linkId)
-      onNavigateAbsolute(linkId, fullPath)
-    },
-    [onNavigateAbsolute],
-  )
+  const handleLinkMouseDown = useLinkClickHoist(onNavigateAbsolute)
 
   const contentHtml = renderLinksHTML(entry.block.content)
 
@@ -311,19 +299,7 @@ function ReferenceChildBlock({
     onNavigateAbsolute(blockId, path)
   }, [blockId, ancestors, onNavigateAbsolute])
 
-  const handleLinkMouseDown = useCallback(
-    async (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
-      if (!target) return
-      const linkId = target.dataset.linkId
-      if (!linkId) return
-      e.preventDefault()
-      e.stopPropagation()
-      const fullPath = await localDataService.getBlockAncestors(linkId)
-      onNavigateAbsolute(linkId, fullPath)
-    },
-    [onNavigateAbsolute],
-  )
+  const handleLinkMouseDown = useLinkClickHoist(onNavigateAbsolute)
 
   const contentHtml = renderLinksHTML(content)
 

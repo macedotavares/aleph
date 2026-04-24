@@ -13,6 +13,7 @@ import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
+import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -744,20 +745,8 @@ export function OutlineItem({
   }, [handleEditorBlur, item.block.id, item.placement.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
-  // Must be mousedown (not click) so we can preventDefault before onFocus fires
-  // and restores raw text, which would destroy the span before click fires.
-  const handleDivMouseDown = useCallback(
-    async (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
-      if (!target) return
-      const linkId = target.dataset.linkId
-      if (!linkId) return
-      e.preventDefault()
-      e.stopPropagation()
-      const fullPath = await localDataService.getBlockAncestors(linkId)
-      onHoist(linkId, [], fullPath)
-    },
-    [onHoist],
+  const handleDivMouseDown = useLinkClickHoist(
+    useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
   // Restore raw text before editor hook snapshots it for history / saving.
