@@ -420,6 +420,7 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
           <ReferencesSection
             key={`refs-${hoistedBlockId}`}
             blockId={hoistedBlockId}
+            currentParentId={hoistStack[hoistStack.length - 1] ?? null}
             onHoist={hoist}
             onNavigateAbsolute={navigateAbsolute}
           />

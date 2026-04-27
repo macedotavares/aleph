@@ -42,6 +42,7 @@ export interface LocalDataService {
     mentionsLimit: number, mentionsOffset: number,
     clonesLimit: number, clonesOffset: number,
     propertyLimit: number, propertyOffset: number,
+    currentParentId: string | null,
   ): Promise<BlockReferences>
   getUnlinkedMentions(blockId: string, limit: number, offset: number): Promise<UnlinkedMentions>
   convertToClone(
@@ -100,8 +101,9 @@ class TauriLocalDataService implements LocalDataService {
     mentionsLimit: number, mentionsOffset: number,
     clonesLimit: number, clonesOffset: number,
     propertyLimit: number, propertyOffset: number,
+    currentParentId: string | null,
   ) {
-    return tauri.getBlockReferences(blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset)
+    return tauri.getBlockReferences(blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset, currentParentId)
   }
   getUnlinkedMentions(blockId: string, limit: number, offset: number) {
     return tauri.getUnlinkedMentions(blockId, limit, offset)

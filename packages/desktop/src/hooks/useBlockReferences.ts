@@ -10,7 +10,7 @@ interface PropertyPagination {
   total: number
 }
 
-export function useBlockReferences(blockId: string) {
+export function useBlockReferences(blockId: string, currentParentId: string | null) {
   const [references, setReferences] = useState<BlockReferences | null>(null)
   const [unlinkedMentions, setUnlinkedMentions] = useState<UnlinkedMentions | null>(null)
   const [unlinkedExpanded, setUnlinkedExpanded] = useState(false)
@@ -38,7 +38,7 @@ export function useBlockReferences(blockId: string) {
     setPropertyPages(new Map())
 
     Promise.all([
-      localDataService.getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0),
+      localDataService.getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0, currentParentId),
       localDataService.getUnlinkedMentions(blockId, 0, 0),
     ])
       .then(([refs, unlinkedCount]) => {
@@ -56,7 +56,7 @@ export function useBlockReferences(blockId: string) {
       })
       .catch(() => setReferences(null))
       .finally(() => setLoading(false))
-  }, [blockId])
+  }, [blockId, currentParentId])
 
   // Fetch the first page of unlinked entries on expand.
   useEffect(() => {
@@ -72,7 +72,7 @@ export function useBlockReferences(blockId: string) {
   const loadMoreMentions = useCallback(async () => {
     if (!references) return
     const result = await localDataService.getBlockReferences(
-      blockId, PAGE_SIZE, mentionsOffset, 0, 0, 0, 0,
+      blockId, PAGE_SIZE, mentionsOffset, 0, 0, 0, 0, currentParentId,
     )
     setReferences((prev) =>
       prev
@@ -80,12 +80,12 @@ export function useBlockReferences(blockId: string) {
         : prev,
     )
     setMentionsOffset((o) => o + PAGE_SIZE)
-  }, [blockId, mentionsOffset, references])
+  }, [blockId, mentionsOffset, references, currentParentId])
 
   const loadMoreClones = useCallback(async () => {
     if (!references) return
     const result = await localDataService.getBlockReferences(
-      blockId, 0, 0, PAGE_SIZE, clonesOffset, 0, 0,
+      blockId, 0, 0, PAGE_SIZE, clonesOffset, 0, 0, currentParentId,
     )
     setReferences((prev) =>
       prev
@@ -93,13 +93,13 @@ export function useBlockReferences(blockId: string) {
         : prev,
     )
     setClonesOffset((o) => o + PAGE_SIZE)
-  }, [blockId, clonesOffset, references])
+  }, [blockId, clonesOffset, references, currentParentId])
 
   const loadMoreProperty = useCallback(async (propertyId: string) => {
     const page = propertyPages.get(propertyId)
     if (!page) return
     const result = await localDataService.getBlockReferences(
-      blockId, 0, 0, 0, 0, PAGE_SIZE, page.offset,
+      blockId, 0, 0, 0, 0, PAGE_SIZE, page.offset, currentParentId,
     )
     // Find the matching property group in the result
     const group = result.appearsAsProperty.find((g) => g.propertyId === propertyId)
@@ -114,7 +114,7 @@ export function useBlockReferences(blockId: string) {
       })
       return next
     })
-  }, [blockId, propertyPages])
+  }, [blockId, propertyPages, currentParentId])
 
   const loadMoreUnlinked = useCallback(async () => {
     if (!unlinkedMentions) return

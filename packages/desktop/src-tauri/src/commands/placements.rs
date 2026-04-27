@@ -344,13 +344,6 @@ pub struct UnlinkedMentions {
 // References — helpers
 // ---------------------------------------------------------------------------
 
-/// Check if a block's content is exactly one `[[id:target_id][…]]` link and nothing else.
-fn is_sole_link(content: &str, target_id: &str) -> bool {
-    let s = content.trim();
-    let prefix = format!("[[id:{}][", target_id);
-    s.starts_with(&prefix) && s.ends_with("]]") && s[prefix.len()..].find("[[").is_none()
-}
-
 /// Strip org links `[[id:uuid][label]]` → `label`. Non-link text is kept as-is.
 fn strip_org_links(content: &str) -> String {
     let mut result = String::with_capacity(content.len());
@@ -493,13 +486,22 @@ pub fn get_block_references(
     clones_offset: i64,
     property_limit: i64,
     property_offset: i64,
+    current_parent_id: Option<String>,
     state: State<DbState>,
 ) -> Result<BlockReferences, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
-    // --- 1. FTS5 query: find all blocks containing this UUID ---
+    struct FtsRow {
+        block: Block,
+        placement: Placement,
+        placement_count: i64,
+    }
+
+    // --- 1. Mentions: FTS5 search for any block whose content references
+    // this UUID. Different blocks only — clones (which share block_id and
+    // resolve through the placements table) are handled below. ---
     let fts_query = format!("\"{}\"", block_id.replace('"', "\"\""));
-    let mut stmt = conn.prepare(
+    let mut mentions_stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
@@ -511,13 +513,7 @@ pub fn get_block_references(
          ORDER BY b.updated_at DESC",
     )?;
 
-    struct FtsRow {
-        block: Block,
-        placement: Placement,
-        placement_count: i64,
-    }
-
-    let rows = stmt.query_map(rusqlite::params![fts_query, block_id], |row| {
+    let mentions_rows = mentions_stmt.query_map(rusqlite::params![fts_query, &block_id], |row| {
         Ok(FtsRow {
             block: Block {
                 id: row.get(0)?,
@@ -537,18 +533,50 @@ pub fn get_block_references(
         })
     })?;
 
-    let all_fts: Vec<FtsRow> = rows.filter_map(|r| r.ok()).collect();
+    let mentions: Vec<FtsRow> = mentions_rows.filter_map(|r| r.ok()).collect();
 
-    // --- 2. Classify into mentions vs clones ---
-    let mut mentions: Vec<FtsRow> = Vec::new();
-    let mut clones: Vec<FtsRow> = Vec::new();
-    for row in all_fts {
-        if is_sole_link(&row.block.content, &block_id) {
-            clones.push(row);
-        } else {
-            mentions.push(row);
-        }
-    }
+    // --- 2. Clones: every other placement of this same block. The
+    // hoisted view already shows one placement; "Cloned in" surfaces the
+    // remaining locations so the user can navigate between them. ---
+    let mut clones_stmt = conn.prepare(
+        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+         FROM placements p
+         JOIN blocks b ON b.id = p.block_id
+         WHERE p.block_id = ?1
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY p.created_at ASC",
+    )?;
+
+    let clone_rows = clones_stmt.query_map(rusqlite::params![&block_id], |row| {
+        Ok(FtsRow {
+            block: Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            },
+            placement: Placement {
+                id: row.get(5)?,
+                block_id: row.get(6)?,
+                parent_id: row.get(7)?,
+                position: row.get(8)?,
+                created_at: row.get(9)?,
+            },
+            placement_count: row.get(10)?,
+        })
+    })?;
+
+    // Exclude the placement matching the parent the user is currently
+    // viewing — otherwise the hoisted location would appear in its own
+    // references list. parent_id is matched as Option so a None on either
+    // side compares correctly.
+    let clones: Vec<FtsRow> = clone_rows
+        .filter_map(|r| r.ok())
+        .filter(|c| c.placement.parent_id != current_parent_id)
+        .collect();
 
     let mentioned_in_total = mentions.len() as i64;
     let cloned_in_total = clones.len() as i64;

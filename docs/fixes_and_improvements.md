@@ -15,7 +15,7 @@
 - [x] don’t add org property drawers to blocks until it’s necessary, e.g. when a block is linked and needs an ID.
 - [ ] implement consistent “backlinks” blocks across all views. Make the lists of backlinks visually and functionally similar to the outliner. Show results collapsed by default.
 	- [ ] blocks show which other blocks link to them
-	- [ ] clones show other clone instances
+	- [x] clones show other clone instances
 	- [ ] tags show which blocks are tagged with them
 	- [ ] properties show which tags use them
 - [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.
@@ -36,7 +36,7 @@
 - [ ] allow tagging of hoisted blocks, either via menu or # shortcut
 	- [ ] additionally, show the tag next to the title of hoisted blocks as well
 - [ ] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
-- [ ] when a cloned node is hoisted, include other clones of the same node in the references section.
+- [x] when a cloned node is hoisted, include other clones of the same node in the references section.
 - [ ] plan: set up and expose tag and property configuration using child nodes. May later be abstracted in the interface layer, but the underlying schema is part of the node tree just like  regular content. Related: Currently there isn’t a way to configure property type.
 - [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change.
 - [ ] plan: Add global search modal. discuss fuzziness, weighing, prioritisation, and grouping of results. Allow linking or opening from there.

@@ -10,11 +10,15 @@ import { ListedBlockEntry } from './ListedBlockEntry.js'
 
 interface ReferencesSectionProps {
   blockId: string
+  // Parent of the current placement of `blockId` in the hoist context.
+  // Used to exclude that placement from the "Cloned in" list — the
+  // hoisted view already shows it.
+  currentParentId: string | null
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }
 
-export function ReferencesSection({ blockId, onHoist, onNavigateAbsolute }: ReferencesSectionProps) {
+export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigateAbsolute }: ReferencesSectionProps) {
   const {
     references,
     unlinkedMentions,
@@ -25,7 +29,7 @@ export function ReferencesSection({ blockId, onHoist, onNavigateAbsolute }: Refe
     loadMoreClones,
     loadMoreProperty,
     loadMoreUnlinked,
-  } = useBlockReferences(blockId)
+  } = useBlockReferences(blockId, currentParentId)
 
   if (loading || !references) return null
 

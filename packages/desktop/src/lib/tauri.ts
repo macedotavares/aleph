@@ -88,6 +88,7 @@ export async function getBlockReferences(
   clonesOffset: number,
   propertyLimit: number,
   propertyOffset: number,
+  currentParentId: string | null,
 ): Promise<BlockReferences> {
   return invoke<BlockReferences>('get_block_references', {
     blockId,
@@ -97,6 +98,7 @@ export async function getBlockReferences(
     clonesOffset,
     propertyLimit,
     propertyOffset,
+    currentParentId,
   })
 }
 
