@@ -260,12 +260,29 @@
   padding: 2px 4px;
 }
 
+.hoist-title-wrapper {
+  position: relative;
+}
+
 .hoist-title {
   font-size: 22px;
   font-weight: 600;
   margin: 0 0 12px 0;
   padding-left: 20px;
   outline: none;
+}
+
+/* Tag autocomplete inside the hoist title aligns with the title text. */
+.hoist-title-wrapper .mention-autocomplete {
+  left: 20px;
+}
+
+.hoist-title-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 20px;
+  margin: -8px 0 12px 0;
 }
 
 /* Context menu divider */

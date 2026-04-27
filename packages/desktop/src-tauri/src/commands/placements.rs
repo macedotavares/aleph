@@ -26,10 +26,9 @@ pub fn get_children(
 ) -> Result<Vec<BlockWithPlacement>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
-    // Hide blocks that exist only to back a property value from appearing as
-    // direct Library children. These refBlocks live under Library as a storage
-    // convenience but the user-facing outline should only reach them via the
-    // property drawer. Other parents are unaffected.
+    // Property-value blocks (those used as values in property pills) live
+    // under Library and are first-class browseable nodes — show them in
+    // the listing alongside everything else.
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
@@ -38,15 +37,10 @@ pub fn get_children(
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?1
          AND b.id NOT IN (SELECT block_id FROM trash)
-         AND NOT (
-           p.parent_id = ?2
-           AND b.id IN (SELECT ref_block_id FROM block_property_values
-                        WHERE ref_block_id IS NOT NULL)
-         )
          ORDER BY p.position ASC",
     )?;
 
-    let results = stmt.query_map(rusqlite::params![parent_id, LIBRARY_BLOCK_ID], |row| {
+    let results = stmt.query_map(rusqlite::params![parent_id], |row| {
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -455,11 +449,14 @@ pub fn build_ancestor_paths(
         }
     }
 
-    // Convert to AncestorEntry vecs
+    // Convert to AncestorEntry vecs. Drop ROOT — it's an internal anchor
+    // that should never be exposed in breadcrumbs (matches the behavior
+    // of get_block_ancestors).
     let mut result: HashMap<String, Vec<AncestorEntry>> = HashMap::new();
     for (pid, ids) in paths_raw {
         let entries: Vec<AncestorEntry> = ids
             .into_iter()
+            .filter(|id| id != ROOT_BLOCK_ID)
             .map(|id| {
                 let content = content_map.get(&id).cloned().unwrap_or_default();
                 AncestorEntry {

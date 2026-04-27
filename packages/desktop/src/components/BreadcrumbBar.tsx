@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { contentToPlainText } from '../lib/render-links.js'
 
@@ -35,13 +35,20 @@ interface BreadcrumbBarProps {
 }
 
 export function BreadcrumbBar({ hoistStack, rootId, onNavigate }: BreadcrumbBarProps) {
-  if (hoistStack.length === 0) return null
+  // ROOT is an internal anchor, never user-visible. Filter it out
+  // defensively in case it leaks through the navigation stack — but
+  // preserve the original index so onNavigate still pops the correct
+  // ancestor from `hoistStack`.
+  const visible = hoistStack
+    .map((blockId, index) => ({ blockId, index }))
+    .filter((c) => c.blockId !== ROOT_BLOCK_ID)
+  if (visible.length === 0) return null
 
   return (
     <nav className="breadcrumb-bar">
-      {hoistStack.map((blockId, index) => (
-        <span key={index} className="breadcrumb-segment">
-          <Crumb blockId={blockId} rootId={rootId} onClick={() => onNavigate(index)} />
+      {visible.map((c) => (
+        <span key={c.index} className="breadcrumb-segment">
+          <Crumb blockId={c.blockId} rootId={rootId} onClick={() => onNavigate(c.index)} />
           <span className="breadcrumb-sep">›</span>
         </span>
       ))}

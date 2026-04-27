@@ -20,7 +20,7 @@
 	- [ ] properties show which tags use them
 - [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.
 - [x] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
-	- [ ] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
+	- [x] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
 - [x] allow editing a node’s text when hoisted.
 - [x] change the icon of the app. Use ./icon.png
 - [x] make the default bullet smaller. From ~8px to 6px
@@ -28,13 +28,13 @@
 - [ ] plan: fix Undo behaviour. It doesn’t match common practice and expectations. 
 - [x] ellipsis button that appears on hover next to nodes is transparent and lets the line show through. give it a white opaque background
 - [x] when backspacing on an empty node, the cursor should move to the end of the previous one. It currently moves to the start.
-- [ ] Moving blocks with Cmd+shift+arrow
+- [x] Moving blocks with Cmd+shift+arrow
 	- currently, moving a block up and down ignores its original nesting level, progressively promoting it until it’s at the root. Subsequent moving makes it jump over siblings. I want to mimic Workflowy’s behaviour: blocks can only move if they’re able to maintain their current nesting level.
-	- increase font size to 16px
+- [ ] increase font size to 16px
 	- make sure bullets still align
 	- adjust line height accordingly
-- [ ] allow tagging of hoisted blocks, either via menu or # shortcut
-	- [ ] additionally, show the tag next to the title of hoisted blocks as well
+- [x] allow tagging of hoisted blocks, either via menu or # shortcut
+	- [x] additionally, show the tag next to the title of hoisted blocks as well
 - [x] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
 - [x] when a cloned node is hoisted, include other clones of the same node in the references section.
 - [ ] plan: set up and expose tag and property configuration using child nodes. May later be abstracted in the interface layer, but the underlying schema is part of the node tree just like  regular content. Related: Currently there isn’t a way to configure property type.
@@ -48,4 +48,4 @@
 - [ ] Day nodes should only be created once they’re needed, i.e. once content is added or links are made to them. 
 - [ ] handle dates. Natural language input and auto-link to day node.
 - [x] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
-- [ ] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. 
+- [x] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. Hoisting “Invisible Cities” shows “Home” as the root of the breadcrumbs. “Home” should never be exposed. Nor “Root”.

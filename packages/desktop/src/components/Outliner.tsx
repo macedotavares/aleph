@@ -14,7 +14,10 @@ import { OutlineItem } from './OutlineItem.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
+import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
+import { useTags } from '../hooks/useTags.js'
+import { useSearchTags } from '../hooks/useSearchTags.js'
+import { TagAutocomplete } from './AutocompletePopups.js'
 import '../styles/outliner.css'
 
 // Calendar formatting utilities
@@ -46,6 +49,16 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
   const focusSnapshot = useRef('')
   const initialized = useRef(false)
 
+  const { tags, addTag, removeTag } = useTags(blockId)
+  const { navigateToTag } = useNavigationContext()
+
+  // # tag autocomplete state — non-null while the user is typing a query.
+  const [tagQuery, setTagQuery] = useState<string | null>(null)
+  const tagAnchorRef = useRef<number>(-1)
+  const { tags: tagResults } = useSearchTags(tagQuery)
+  const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
+  useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
+
   // Paint initial content exactly once, when the block first loads.
   // After that the DOM owns the content — same pattern as useBlockEditor.
   useEffect(() => {
@@ -71,14 +84,31 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
     [blockId, bump],
   )
 
+  const closeTag = useCallback(() => {
+    setTagQuery(null)
+    tagAnchorRef.current = -1
+  }, [])
+
   const handleInput = useCallback(() => {
     const el = ref.current
     if (!el) return
+    // Detect # query at the caret. Visible text is what the user sees and
+    // typed (pills resolve to their labels); offsets line up with the
+    // editor-dom helpers used to strip the trigger text on apply.
+    const visible = el.textContent ?? ''
+    const cursor = getCursorOffset(el)
+    const hashIdx = visible.slice(0, cursor).lastIndexOf('#')
+    if (hashIdx !== -1) {
+      setTagQuery(visible.slice(hashIdx + 1, cursor))
+      tagAnchorRef.current = hashIdx
+    } else if (tagAnchorRef.current !== -1) {
+      closeTag()
+    }
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
       saveContent(serializeEditorDOM(el))
     }, 300)
-  }, [saveContent])
+  }, [saveContent, closeTag])
 
   const handleFocus = useCallback(() => {
     const el = ref.current
@@ -100,7 +130,59 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
     }
   }, [blockId, historyCtx, saveContent])
 
+  const sanitizeTag = (q: string) =>
+    q.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+
+  // Strip the `#query` text from the title and persist + apply the tag.
+  const applyTagAndAdd = useCallback(async (tag: string) => {
+    const el = ref.current
+    if (!el) return
+    const anchor = tagAnchorRef.current
+    if (anchor === -1) return
+    deleteVisibleRange(el, anchor, getCursorOffset(el))
+    setCursorAt(el, anchor)
+    closeTag()
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+    await saveContent(serializeEditorDOM(el))
+    await addTag(tag)
+  }, [closeTag, saveContent, addTag])
+
+  const createTagFromQuery = useCallback(() => {
+    if (tagQuery === null) return
+    const tag = sanitizeTag(tagQuery)
+    if (!tag) return
+    void applyTagAndAdd(tag)
+  }, [tagQuery, applyTagAndAdd])
+
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Tag autocomplete navigation takes priority over default key handling.
+    if (tagQuery !== null) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeTag()
+        return
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setSelectedTagIndex(i => Math.min(i + 1, tagResults.length - 1))
+        return
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setSelectedTagIndex(i => Math.max(i - 1, -1))
+        return
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        if (selectedTagIndex === -1 || tagResults.length === 0) {
+          createTagFromQuery()
+        } else {
+          const tag = tagResults[selectedTagIndex]
+          if (tag) void applyTagAndAdd(tag)
+        }
+        return
+      }
+    }
     // Titles are single-line; Enter must not insert a line break.
     if (e.key === 'Enter') {
       e.preventDefault()
@@ -113,25 +195,57 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
       if (e.shiftKey) void historyCtx.redo()
       else void historyCtx.undo()
     }
-  }, [historyCtx])
+  }, [historyCtx, tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
   return (
-    <div
-      ref={ref}
-      className="hoist-title"
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck={false}
-      onKeyDown={handleKeyDown}
-      onInput={handleInput}
-      onFocus={handleFocus}
-      onBlur={handleBlur}
-      onMouseDown={handleMouseDown}
-    />
+    <div className="hoist-title-wrapper">
+      <div
+        ref={ref}
+        className="hoist-title"
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={false}
+        onKeyDown={handleKeyDown}
+        onInput={handleInput}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onMouseDown={handleMouseDown}
+      />
+      {tags.length > 0 && (
+        <div className="hoist-title-tags">
+          {tags.map((tag) => (
+            <span key={tag} className="block-tag">
+              <button
+                className="block-tag-name"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => navigateToTag(tag)}
+              >
+                {tag}
+              </button>
+              <button
+                className="block-tag-remove"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
+                aria-label={`Remove tag ${tag}`}
+              >×</button>
+            </span>
+          ))}
+        </div>
+      )}
+      {tagQuery !== null && (
+        <TagAutocomplete
+          results={tagResults}
+          selectedIndex={selectedTagIndex}
+          query={tagQuery}
+          onSelect={applyTagAndAdd}
+          onCreate={createTagFromQuery}
+        />
+      )}
+    </div>
   )
 }
 

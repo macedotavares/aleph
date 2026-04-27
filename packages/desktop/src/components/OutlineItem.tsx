@@ -453,134 +453,66 @@ export function OutlineItem({
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
 
-  // A4: Cmd/Ctrl+↑ — move block up one sibling slot, or escape parent if first child.
+  // A4: Cmd/Ctrl+↑ — swap with previous sibling. No-op at first sibling
+  // — the block stays at its nesting level (Workflowy semantics).
   const handleMoveUp = useCallback(async () => {
     if (isProcessing.current) return
+    if (selfIndex === 0) return // first sibling — nowhere to move at this level
     isProcessing.current = true
-    let crossParent = false
     try {
-      if (selfIndex > 0) {
-        // Normal case: swap with previous sibling (same parent).
-        const target = siblings[selfIndex - 1]
-        const before = siblings[selfIndex - 2]
-        const newPos = generateKeyBetween(
-          before?.placement.position ?? null,
-          target?.placement.position ?? null,
-        )
-        historyCtx.push([
-          {
-            type: 'move',
-            placementId: item.placement.id,
-            oldParentId: parentBlockId,
-            oldPos: item.placement.position,
-            newParentId: parentBlockId,
-            newPos,
-          },
-        ])
-        await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
-        ctx.forcePendingFocus(item.block.id)
-        bump([`children:${parentBlockId}`])
-      } else if (grandparentBlockId !== null && !parentIsCalendarBlock) {
-        // At first sibling: escape parent — become sibling just before the parent.
-        const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
-        const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
-        const parentEntry = grandparentChildren[parentIdx]
-        const beforeParent = grandparentChildren[parentIdx - 1]
-        const newPos = generateKeyBetween(
-          beforeParent?.placement.position ?? null,
-          parentEntry?.placement.position ?? null,
-        )
-        historyCtx.push([
-          {
-            type: 'move',
-            placementId: item.placement.id,
-            oldParentId: parentBlockId,
-            oldPos: item.placement.position,
-            newParentId: grandparentBlockId,
-            newPos,
-          },
-        ])
-        await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPos)
-        ctx.forcePendingFocus(item.block.id)
-        bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
-        crossParent = true
-      }
-      // else: root-level first sibling — no-op
+      const target = siblings[selfIndex - 1]
+      const before = siblings[selfIndex - 2]
+      const newPos = generateKeyBetween(
+        before?.placement.position ?? null,
+        target?.placement.position ?? null,
+      )
+      historyCtx.push([
+        {
+          type: 'move',
+          placementId: item.placement.id,
+          oldParentId: parentBlockId,
+          oldPos: item.placement.position,
+          newParentId: parentBlockId,
+          newPos,
+        },
+      ])
+      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+      ctx.forcePendingFocus(item.block.id)
+      bump([`children:${parentBlockId}`])
     } finally {
-      // Cross-parent moves unmount this element and fire blur — defer the reset
-      // so the isProcessing guard in handleBlur stays active until after blur.
-      // Same-parent swaps don't unmount, so reset synchronously to avoid a
-      // window where the stale mounted instance can re-trigger the escape branch.
-      if (crossParent) {
-        requestAnimationFrame(() => { isProcessing.current = false })
-      } else {
-        isProcessing.current = false
-      }
+      isProcessing.current = false
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
 
-  // A4: Cmd/Ctrl+↓ — move block down one sibling slot, or escape parent if last child.
+  // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
     if (isProcessing.current) return
+    if (selfIndex >= siblings.length - 1) return // last sibling — nowhere to move at this level
     isProcessing.current = true
-    let crossParent = false
     try {
-      if (selfIndex < siblings.length - 1) {
-        // Normal case: swap with next sibling (same parent).
-        const target = siblings[selfIndex + 1]
-        const after = siblings[selfIndex + 2]
-        const newPos = generateKeyBetween(
-          target?.placement.position ?? null,
-          after?.placement.position ?? null,
-        )
-        historyCtx.push([
-          {
-            type: 'move',
-            placementId: item.placement.id,
-            oldParentId: parentBlockId,
-            oldPos: item.placement.position,
-            newParentId: parentBlockId,
-            newPos,
-          },
-        ])
-        await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
-        ctx.forcePendingFocus(item.block.id)
-        bump([`children:${parentBlockId}`])
-      } else if (grandparentBlockId !== null && !parentIsCalendarBlock) {
-        // At last sibling: escape parent — become sibling just after the parent.
-        const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
-        const parentIdx = grandparentChildren.findIndex((c) => c.block.id === parentBlockId)
-        const parentEntry = grandparentChildren[parentIdx]
-        const afterParent = grandparentChildren[parentIdx + 1]
-        const newPos = generateKeyBetween(
-          parentEntry?.placement.position ?? null,
-          afterParent?.placement.position ?? null,
-        )
-        historyCtx.push([
-          {
-            type: 'move',
-            placementId: item.placement.id,
-            oldParentId: parentBlockId,
-            oldPos: item.placement.position,
-            newParentId: grandparentBlockId,
-            newPos,
-          },
-        ])
-        await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPos)
-        ctx.forcePendingFocus(item.block.id)
-        bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
-        crossParent = true
-      }
-      // else: root-level last sibling — no-op
+      const target = siblings[selfIndex + 1]
+      const after = siblings[selfIndex + 2]
+      const newPos = generateKeyBetween(
+        target?.placement.position ?? null,
+        after?.placement.position ?? null,
+      )
+      historyCtx.push([
+        {
+          type: 'move',
+          placementId: item.placement.id,
+          oldParentId: parentBlockId,
+          oldPos: item.placement.position,
+          newParentId: parentBlockId,
+          newPos,
+        },
+      ])
+      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+      ctx.forcePendingFocus(item.block.id)
+      bump([`children:${parentBlockId}`])
     } finally {
-      // See handleMoveUp for the reasoning behind crossParent vs sync reset.
-      if (crossParent) {
-        requestAnimationFrame(() => { isProcessing.current = false })
-      } else {
-        isProcessing.current = false
-      }
+      isProcessing.current = false
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, grandparentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
 
   const handleDeleteBlock = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
