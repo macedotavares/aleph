@@ -42,6 +42,18 @@ export function ListedBlockEntry({
     [entry.ancestors, onNavigateAbsolute],
   )
 
+  // OutlineItem invokes onHoist with `ancestorIds` it expects to be
+  // relative to the current hoist (the outliner concatenates them onto
+  // hoistStack). Reference entries already carry an absolute path, so
+  // route the call through the `fullPath` channel instead — otherwise
+  // the hoist stack double-counts the shared prefix.
+  const handleHoist = useCallback(
+    (blockId: string, _relativeAncestors: string[], fullPath?: string[]) => {
+      onHoist(blockId, [], fullPath ?? _relativeAncestors)
+    },
+    [onHoist],
+  )
+
   // OutlineItem expects BlockWithPlacement[]; ReferenceEntry extends that
   // shape, so we can narrow for the siblings prop without copying.
   const siblingItems: BlockWithPlacement[] = siblings
@@ -76,7 +88,7 @@ export function ListedBlockEntry({
         siblings={siblingItems}
         selfIndex={selfIndex}
         ancestorIds={ancestorIds}
-        onHoist={onHoist}
+        onHoist={handleHoist}
         calendarMeta={null}
       />
     </div>

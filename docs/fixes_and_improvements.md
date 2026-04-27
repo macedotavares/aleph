@@ -19,7 +19,7 @@
 	- [ ] tags show which blocks are tagged with them
 	- [ ] properties show which tags use them
 - [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.
-- [ ] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
+- [x] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
 	- [ ] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
 - [x] allow editing a node’s text when hoisted.
 - [x] change the icon of the app. Use ./icon.png
@@ -35,7 +35,7 @@
 	- adjust line height accordingly
 - [ ] allow tagging of hoisted blocks, either via menu or # shortcut
 	- [ ] additionally, show the tag next to the title of hoisted blocks as well
-- [ ] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
+- [x] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
 - [x] when a cloned node is hoisted, include other clones of the same node in the references section.
 - [ ] plan: set up and expose tag and property configuration using child nodes. May later be abstracted in the interface layer, but the underlying schema is part of the node tree just like  regular content. Related: Currently there isn’t a way to configure property type.
 - [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change.
@@ -47,4 +47,5 @@
 	- [ ] remove the app name
 - [ ] Day nodes should only be created once they’re needed, i.e. once content is added or links are made to them. 
 - [ ] handle dates. Natural language input and auto-link to day node.
-- [ ] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
+- [x] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
+- [ ] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. 

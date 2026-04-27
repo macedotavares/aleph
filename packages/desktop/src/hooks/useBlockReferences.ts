@@ -13,7 +13,6 @@ interface PropertyPagination {
 export function useBlockReferences(blockId: string, currentParentId: string | null) {
   const [references, setReferences] = useState<BlockReferences | null>(null)
   const [unlinkedMentions, setUnlinkedMentions] = useState<UnlinkedMentions | null>(null)
-  const [unlinkedExpanded, setUnlinkedExpanded] = useState(false)
   const [loading, setLoading] = useState(true)
 
   // Pagination offsets for mentions and clones
@@ -31,15 +30,19 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     setLoading(true)
     setReferences(null)
     setUnlinkedMentions(null)
-    setUnlinkedExpanded(false)
     setMentionsOffset(PAGE_SIZE)
     setClonesOffset(PAGE_SIZE)
     setUnlinkedOffset(PAGE_SIZE)
     setPropertyPages(new Map())
 
+    // Load the first page of unlinked entries up front rather than just
+    // the count — the previous "count first, entries on expand" split could
+    // surface a header with stale total>0 from one query while the entries
+    // query later returned nothing, leaving an empty section that
+    // collapsed itself on expand.
     Promise.all([
       localDataService.getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0, currentParentId),
-      localDataService.getUnlinkedMentions(blockId, 0, 0),
+      localDataService.getUnlinkedMentions(blockId, PAGE_SIZE, 0),
     ])
       .then(([refs, unlinkedCount]) => {
         setReferences(refs)
@@ -58,16 +61,8 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
       .finally(() => setLoading(false))
   }, [blockId, currentParentId])
 
-  // Fetch the first page of unlinked entries on expand.
-  useEffect(() => {
-    if (!unlinkedExpanded) return
-    if (!unlinkedMentions || unlinkedMentions.total === 0) return
-    if (unlinkedMentions.entries.length > 0) return
-    localDataService
-      .getUnlinkedMentions(blockId, PAGE_SIZE, 0)
-      .then(setUnlinkedMentions)
-      .catch(() => { /* keep the count we already have */ })
-  }, [blockId, unlinkedExpanded, unlinkedMentions])
+  // First page of unlinked entries is loaded with the initial fetch above —
+  // no separate fetch on expand needed.
 
   const loadMoreMentions = useCallback(async () => {
     if (!references) return
@@ -131,8 +126,6 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     references,
     unlinkedMentions,
     loading,
-    unlinkedExpanded,
-    setUnlinkedExpanded,
     propertyPages,
     loadMoreMentions,
     loadMoreClones,

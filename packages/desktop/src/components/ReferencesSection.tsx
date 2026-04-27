@@ -23,7 +23,6 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
     references,
     unlinkedMentions,
     loading,
-    setUnlinkedExpanded,
     propertyPages,
     loadMoreMentions,
     loadMoreClones,
@@ -36,7 +35,9 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const hasMentions = references.mentionedInTotal > 0
   const hasClones = references.clonedInTotal > 0
   const hasProperties = references.appearsAsProperty.some((g) => g.total > 0)
-  const showUnlinked = (unlinkedMentions?.total ?? 0) > 0
+  // Drive visibility off the loaded entries — see useBlockReferences for
+  // why we no longer trust `total` in isolation.
+  const showUnlinked = (unlinkedMentions?.entries.length ?? 0) > 0
 
   if (!hasMentions && !hasClones && !hasProperties && !showUnlinked) return null
 
@@ -97,9 +98,6 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             onLoadMore={loadMoreUnlinked}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
-            onToggle={(expanded) => {
-              if (expanded) setUnlinkedExpanded(true)
-            }}
           />
         )}
       </div>

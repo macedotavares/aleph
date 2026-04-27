@@ -205,6 +205,12 @@
   left: 37px;
 }
 
+/* Properties block has its own visual layout (table) — the children
+   guide line would just be visual noise. */
+.block-properties-item > .outline-item-children::before {
+  display: none;
+}
+
 .outliner-empty {
   color: #ccc;
   cursor: text;

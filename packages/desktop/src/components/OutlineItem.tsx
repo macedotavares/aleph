@@ -904,6 +904,7 @@ export function OutlineItem({
           {hasProperties && (
             <BlockPropertiesSection
               blockId={item.block.id}
+              placementId={item.placement.id}
               onHoist={onHoist}
               ancestorIds={[...ancestorIds, item.block.id]}
             />
