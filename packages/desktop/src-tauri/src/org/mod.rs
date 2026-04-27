@@ -600,17 +600,54 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
 fn serialize(conn: &Connection) -> Result<String, rusqlite::Error> {
     let data = load_serialize_data(conn)?;
     let mut out = String::new();
-    write_block_mem(ROOT_BLOCK_ID, 1, &mut out, &data, "");
+    write_block_mem(ROOT_BLOCK_ID, 1, &mut out, &data, "", None);
     Ok(out)
 }
 
+/// True for a calendar node (year/month/day) whose subtree carries no
+/// user-meaningful content: nothing links to it, no tags, no
+/// properties, and no day under it has any non-calendar children.
+/// Such subtrees are dropped on serialize so empty days created merely
+/// by visiting the calendar don't persist. See backlog: "Day nodes
+/// should only be created once they're needed".
+fn is_empty_calendar_subtree(
+    block_id: &str,
+    calendar_depth: u8,
+    data: &SerializeData,
+) -> bool {
+    if data.linked_ids.contains(block_id) { return false; }
+    if data.cloned_ids.contains(block_id) { return false; }
+    if data.tags.get(block_id).map_or(false, |t| !t.is_empty()) { return false; }
+    if data.block_props.get(block_id).map_or(false, |p| !p.is_empty()) { return false; }
+    let children = match data.children.get(block_id) {
+        None => return true,
+        Some(c) => c,
+    };
+    if calendar_depth >= 3 {
+        // We're at a day. Any child here is user content — non-empty.
+        return children.is_empty();
+    }
+    children
+        .iter()
+        .all(|cid| is_empty_calendar_subtree(cid, calendar_depth + 1, data))
+}
+
+/// `calendar_depth` is `None` outside the calendar subtree, and
+/// `Some(n)` for blocks `n` levels below DAYS (1 = year, 2 = month,
+/// 3 = day). User content under a day has `None` again.
 fn write_block_mem(
     block_id: &str,
     level: usize,
     out: &mut String,
     data: &SerializeData,
     parent_id: &str,
+    calendar_depth: Option<u8>,
 ) {
+    if let Some(d) = calendar_depth {
+        if d >= 1 && d <= 3 && is_empty_calendar_subtree(block_id, d, data) {
+            return;
+        }
+    }
     // Cloned blocks outside Library are written as link-only headings
     if data.cloned_ids.contains(block_id)
         && parent_id != LIBRARY_BLOCK_ID
@@ -689,8 +726,20 @@ fn write_block_mem(
             }
         }
     } else if let Some(child_ids) = data.children.get(block_id) {
+        // Children of DAYS are years (depth 1); children of a calendar
+        // node at depth N are at depth N+1. Once we pass depth 3 (a
+        // day's children), we exit the calendar subtree — those are
+        // user content and shouldn't be eligible for the empty-skip.
+        let child_calendar_depth: Option<u8> = if block_id == DAYS_BLOCK_ID {
+            Some(1)
+        } else {
+            match calendar_depth {
+                Some(d) if d < 3 => Some(d + 1),
+                _ => None,
+            }
+        };
         for child_id in child_ids {
-            write_block_mem(child_id, level + 1, out, data, block_id);
+            write_block_mem(child_id, level + 1, out, data, block_id, child_calendar_depth);
         }
     }
 }

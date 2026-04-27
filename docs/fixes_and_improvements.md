@@ -45,7 +45,7 @@
 	- [ ] move navigation arrows there
 	- [ ] add a placeholder user profile/settings menu on the right side
 	- [ ] remove the app name
-- [ ] Day nodes should only be created once they’re needed, i.e. once content is added or links are made to them. 
+- [x] Day nodes should only be created once they’re needed, i.e. once content is added or links are made to them. 
 - [ ] handle dates. Natural language input and auto-link to day node.
 - [x] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
 - [x] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. Hoisting “Invisible Cities” shows “Home” as the root of the breadcrumbs. “Home” should never be exposed. Nor “Root”.
