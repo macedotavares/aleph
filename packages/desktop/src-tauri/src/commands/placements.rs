@@ -587,22 +587,35 @@ pub fn get_block_references(
     // as the *parent* it lives under (not the clone itself, which the
     // hoisted view already shows). Two clones sharing a parent collapse
     // to one entry; the breadcrumb stops at the grandparent so the parent
-    // can render as an OutlineItem. ---
+    // can render as an OutlineItem. Skip when the cloned block itself is
+    // trashed — its placements are orphan rows the org file no longer
+    // carries, and surfacing them produces phantom "Cloned in" entries.
+    let block_trashed: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM trash WHERE block_id = ?1",
+            [&block_id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
     let mut clones_stmt = conn.prepare(
         "SELECT parent_id FROM placements
          WHERE block_id = ?1
          ORDER BY created_at ASC",
     )?;
 
-    let clone_parent_ids: Vec<Option<String>> = clones_stmt
-        .query_map(rusqlite::params![&block_id], |row| {
-            row.get::<_, Option<String>>(0)
-        })?
-        .filter_map(|r| r.ok())
-        // Exclude the placement the user is currently viewing through —
-        // otherwise the hoisted location would appear in its own list.
-        .filter(|pid| pid != &current_parent_id)
-        .collect();
+    let clone_parent_ids: Vec<Option<String>> = if block_trashed > 0 {
+        Vec::new()
+    } else {
+        clones_stmt
+            .query_map(rusqlite::params![&block_id], |row| {
+                row.get::<_, Option<String>>(0)
+            })?
+            .filter_map(|r| r.ok())
+            // Exclude the placement the user is currently viewing through —
+            // otherwise the hoisted location would appear in its own list.
+            .filter(|pid| pid != &current_parent_id)
+            .collect()
+    };
 
     // Dedup parent ids while preserving order.
     let mut seen_parents: HashSet<String> = HashSet::new();

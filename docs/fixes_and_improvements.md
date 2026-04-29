@@ -61,4 +61,13 @@
 - [ ] Undo is broken in multiple ways. Enter plan mode, write debugging code and ask me for assistance if needed.
 - [x] increase spacing between nodes, so that we have at least 2px between their bounding boxes.
 - [ ] swap sidebar left-chevron for a proper sidebar icon. If available, use different versions of the icon according to sidebar state.
-- [ ] Marcus rivera appears as “cloned in” “Recipe sharing feature” but it isn’t
+- [x] Marcus rivera appears as “cloned in” “Recipe sharing feature” but it isn’t
+- [ ] make properties more human-readable
+	- [ ] :PROPERTIES:
+	:ID: b1000000-0000-4000-a000-000000000004
+	:CREATED: 1772928000000
+	:prop@a1000000-0000-4000-a000-000000000009: [[id:71000000-0000-4000-a000-000000000013][Software Engineer]]
+	:prop@a1000000-0000-4000-a000-00000000000a: [[id:71000000-0000-4000-a000-000000000016][Acme Corp]]
+	
+- [ ] fix: nodes in Value fields have clone bullet icons. I understand that this is because everything we enter in there is going to be automatically cloned in the Library. I don’t want that anymore. Nodes in value fields are to be treated like in a regular outline. This is yet another instance of bringing the outliner UI components closer in their behaviour. Push back or ask for clarification if needed.
+- [ ] Selection doesn’t work inside value fields.

@@ -349,6 +349,62 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         }
     }
 
+    // Resurrect referenced-but-unheaded blocks. Inline link pills
+    // `[[id:uuid][label]]` and property-value ref_block_ids may refer to a
+    // UUID that has no corresponding heading in the org file (e.g. the user
+    // trashed the heading but left mentions behind). Without a backing block,
+    // pills click through to a blank page and "Cloned in" rows can list
+    // phantom parents. Create a stub block under Library for each missing
+    // UUID so references always resolve.
+    {
+        let mut linked: HashMap<String, String> = HashMap::new();
+        let mut content_stmt = conn.prepare(
+            "SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash)",
+        )?;
+        for row in content_stmt.query_map([], |r| r.get::<_, String>(0))? {
+            if let Ok(content) = row {
+                for (uuid, label) in extract_inline_links(&content) {
+                    linked.entry(uuid).or_insert(label);
+                }
+            }
+        }
+        drop(content_stmt);
+        let mut prop_stmt = conn.prepare(
+            "SELECT ref_block_id, value FROM block_property_values \
+             WHERE ref_block_id IS NOT NULL",
+        )?;
+        for row in prop_stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+            if let Ok((uuid, value)) = row {
+                linked.entry(uuid).or_insert(value);
+            }
+        }
+        drop(prop_stmt);
+        for (uuid, label) in linked {
+            let exists: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM blocks WHERE id = ?1",
+                    [&uuid],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            if exists > 0 {
+                continue;
+            }
+            conn.execute(
+                "INSERT INTO blocks (id, content, type, created_at, updated_at) \
+                 VALUES (?1, ?2, NULL, ?3, ?3)",
+                rusqlite::params![uuid, label, now],
+            )?;
+            let placement_id = uuid::Uuid::new_v4().to_string();
+            let lib_pos = format!("z{}", &uuid[..4.min(uuid.len())]);
+            conn.execute(
+                "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![placement_id, uuid, LIBRARY_BLOCK_ID, lib_pos, now],
+            )?;
+        }
+    }
+
     // Seed empty property slots for all tagged blocks (bulk insert, no N+1).
     // Collect missing (block_id, property_id, key) triples in one query, then insert.
     {
@@ -945,6 +1001,27 @@ fn parse_org_link(s: &str) -> Option<(String, String)> {
     let end = label_part.find(']')?;
     let label = &label_part[..end];
     Some((uuid.to_string(), label.to_string()))
+}
+
+/// Extract every `[[id:uuid][label]]` link from `s` as (uuid, label) pairs.
+fn extract_inline_links(s: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut rest = s;
+    while let Some(start) = rest.find("[[id:") {
+        let after_prefix = &rest[start + 5..];
+        let Some(close_uuid) = after_prefix.find(']') else { break };
+        let uuid = &after_prefix[..close_uuid];
+        let after_uuid = &after_prefix[close_uuid + 1..];
+        let Some(label_part) = after_uuid.strip_prefix('[') else {
+            rest = after_uuid;
+            continue;
+        };
+        let Some(close_label) = label_part.find(']') else { break };
+        let label = &label_part[..close_label];
+        out.push((uuid.to_string(), label.to_string()));
+        rest = &label_part[close_label + 1..];
+    }
+    out
 }
 
 /// Parse a property value string into (display_text, ref_block_id) pairs.
