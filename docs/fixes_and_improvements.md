@@ -57,6 +57,8 @@
 - [ ] handle dates. Natural language input and auto-link to day node.
 - [x] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
 - [x] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. Hoisting “Invisible Cities” shows “Home” as the root of the breadcrumbs. “Home” should never be exposed. Nor “Root”.
-- [ ] add a “+” bullet at the end of lists as a clearer affordance, and so that the user doesn’t need to click the end of the last bullet and press enter in order to create a new node. Apply this logic everywhere (e.g. also inside value fields, replacing “empty” node)
+- [x] add a “+” bullet at the end of lists as a clearer affordance, and so that the user doesn’t need to click the end of the last bullet and press enter in order to create a new node. Apply this logic everywhere (e.g. also inside value fields, replacing “empty” node)
 - [ ] Undo is broken in multiple ways. Enter plan mode, write debugging code and ask me for assistance if needed.
 - [x] increase spacing between nodes, so that we have at least 2px between their bounding boxes.
+- [ ] swap sidebar left-chevron for a proper sidebar icon. If available, use different versions of the icon according to sidebar state.
+- [ ] Marcus rivera appears as “cloned in” “Recipe sharing feature” but it isn’t

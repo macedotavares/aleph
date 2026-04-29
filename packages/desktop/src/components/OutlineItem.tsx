@@ -23,6 +23,7 @@ import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { AddBlockRow } from './AddBlockRow.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
@@ -240,6 +241,27 @@ export function OutlineItem({
     if (grandparentBlockId !== null) shiftTabRef.current()
     // else: at root depth, no-op
   }, [grandparentBlockId])
+
+  // Click on the trailing "+" affordance — append a new empty child after
+  // the last existing child.
+  const handleAppendChild = useCallback(async () => {
+    if (isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const lastPos = children[children.length - 1]?.placement.position ?? null
+      const newItem = await localDataService.createBlock(
+        '',
+        null,
+        item.block.id,
+        generateKeyBetween(lastPos, null),
+      )
+      historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
+      ctx.requestFocus(newItem.block.id)
+      bump([`children:${item.block.id}`])
+    } finally {
+      isProcessing.current = false
+    }
+  }, [children, item.block.id, ctx, historyCtx, bump])
 
   // A3: Shift+Enter → create first child.
   const handleShiftEnter = useCallback(async () => {
@@ -857,6 +879,9 @@ export function OutlineItem({
               calendarMeta={childCalendarMeta}
             />
           ))}
+          {hasChildren && (
+            <AddBlockRow onAdd={handleAppendChild} withActionsColumn />
+          )}
         </>
       ) : null}
     />

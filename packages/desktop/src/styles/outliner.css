@@ -717,19 +717,23 @@
   user-select: none;
 }
 
-.property-placeholder-row {
+/* "+" affordance row at the end of any block list. Subtle by default so it
+   doesn't compete with content; brighter on hover to confirm the click target. */
+.outline-item-add-row {
   cursor: pointer;
 }
 
-.property-placeholder-bullet {
-  opacity: 0.35;
+.outline-item-add-row .outline-item-add-toggle {
+  color: #d6d6d6;
+  transition: color 0.1s;
 }
 
-.property-placeholder-text {
-  color: #ccc;
-  font-size: 16px;
-  font-style: italic;
-  user-select: none;
+.outline-item-add-row:hover .outline-item-add-toggle {
+  color: #888;
+}
+
+.outline-item-add-row:hover {
+  background: rgba(0, 0, 0, 0.025);
 }
 
 /* App layout — Finder-style floating sidebar + main column. */

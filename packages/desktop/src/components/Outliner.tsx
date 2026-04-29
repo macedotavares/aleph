@@ -11,6 +11,7 @@ import { HistoryProvider, useHistoryContext, type HistoryEntry } from '../contex
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
+import { AddBlockRow } from './AddBlockRow.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -268,21 +269,23 @@ function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerP
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
 
-  const handleCreateFirst = useCallback(async () => {
-    const newItem = await localDataService.createBlock('', null, hoistedBlockId, generateKeyBetween(null, null))
-    bump()
+  const handleAppendChild = useCallback(async () => {
+    const lastPos = items[items.length - 1]?.placement.position ?? null
+    const newItem = await localDataService.createBlock(
+      '',
+      null,
+      hoistedBlockId,
+      generateKeyBetween(lastPos, null),
+    )
+    bump([`children:${hoistedBlockId}`])
     ctx.requestFocus(newItem.block.id)
-  }, [hoistedBlockId, bump, ctx])
+  }, [hoistedBlockId, items, bump, ctx])
 
   if (loading && items.length === 0) return null
 
-  if (items.length === 0) {
-    return (
-      <div onClick={handleCreateFirst} className="outliner-empty">
-        Click to start writing…
-      </div>
-    )
-  }
+  // Calendar children (years/months/days) are not user-creatable; suppress the
+  // affordance so the user can't manufacture stray calendar entries.
+  const showAddRow = !calendarMeta
 
   return (
     <>
@@ -299,6 +302,7 @@ function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerP
           calendarMeta={calendarMeta}
         />
       ))}
+      {showAddRow && <AddBlockRow onAdd={handleAppendChild} withActionsColumn />}
     </>
   )
 }

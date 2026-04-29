@@ -5,6 +5,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { PropertyValueOutlineItem } from './PropertyValueOutlineItem.js'
+import { AddBlockRow } from './AddBlockRow.js'
 
 interface PropertyFieldProps {
   property: BlockProperty
@@ -29,7 +30,7 @@ export function PropertyField({
 
   const canAddMore = property.propertyMulti || property.values.length === 0
 
-  const handlePlaceholderClick = useCallback(async () => {
+  const handleAddValue = useCallback(async () => {
     if (isCreating.current) return
     isCreating.current = true
     try {
@@ -65,20 +66,7 @@ export function PropertyField({
           ancestorIds={ancestorIds}
         />
       ))}
-      {canAddMore && (
-        <div className="outline-item">
-          <div className="outline-item-row property-placeholder-row" onClick={handlePlaceholderClick}>
-            <span className="outline-item-toggle">
-              <span className="outline-item-bullet property-placeholder-bullet">
-                <svg width="10" height="10" viewBox="0 0 10 10">
-                  <circle cx="5" cy="5" r="3" fill="currentColor"/>
-                </svg>
-              </span>
-            </span>
-            <span className="property-placeholder-text">empty</span>
-          </div>
-        </div>
-      )}
+      {canAddMore && <AddBlockRow onAdd={handleAddValue} />}
     </div>
   )
 }
