@@ -1,5 +1,8 @@
 .outliner {
-  cursor: text;
+  /* Default cursor — text on the editable rows comes from .block-editor-input,
+     and bullets/buttons override to pointer. Keeping this neutral makes
+     marquee-eligible whitespace feel grabbable. */
+  cursor: default;
 }
 
 /* Material Symbols Rounded (outline) — used for all UI icons.
@@ -34,6 +37,48 @@
   align-items: flex-start;
   position: relative; /* anchor for mention autocomplete */
   flex-wrap: wrap;    /* allow tag pills and tag input to wrap below the editor */
+  border-radius: 4px;
+  transition: background 0.1s;
+  margin-bottom: 2px; /* breathing room between bounding boxes of adjacent nodes */
+}
+
+/* Subtle hover surface spanning the bullet, content (even when wrapped),
+   and any inline row extras (tags, tag input). The row is a wrapping flex
+   container, so the colored area grows naturally with the node. */
+.outline-item-row:hover {
+  background: rgba(0, 0, 0, 0.025);
+}
+
+/* Marquee selection — covers the same bounding box as the hover surface so
+   the selected state reads as "a stronger version of hover". Tinted with
+   the indigo accent already used elsewhere (tag pills, focus rings). */
+.outline-item-row.is-selected,
+.outline-item-row.is-selected:hover {
+  background: rgba(99, 102, 241, 0.12);
+}
+
+/* Translucent rectangle drawn while the user is dragging. Position-fixed in
+   viewport coordinates so it stays under the cursor regardless of scroll. */
+.outliner-marquee {
+  position: fixed;
+  pointer-events: none;
+  background: rgba(99, 102, 241, 0.10);
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  border-radius: 2px;
+  z-index: 50;
+}
+
+/* Transparent shield mounted while a marquee gesture is active. Sits above
+   every content element so mousemove never reaches contentEditable rows —
+   that's what stops the OS text-selection algorithm from running in
+   parallel with the marquee. Stays below `.outliner-marquee` (z-index 50)
+   so the indicator rectangle paints on top. */
+.outliner-marquee-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  background: transparent;
+  cursor: default;
 }
 
 /*

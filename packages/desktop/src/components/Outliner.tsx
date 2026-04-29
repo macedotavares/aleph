@@ -7,13 +7,14 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { HistoryProvider, useHistoryContext } from '../contexts/HistoryContext.js'
+import { HistoryProvider, useHistoryContext, type HistoryEntry } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { SelectionProvider, useSelectionContext } from '../contexts/SelectionContext.js'
 import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
@@ -425,6 +426,342 @@ function parseDateFromCalendar(year: number, monthName: string, day: number): Da
   return new Date(year, monthIndex, day)
 }
 
+// Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
+// drag; rows whose bounding box intersects the rectangle become selected.
+// Mousedown on a contentEditable / button / link / pill is left alone so
+// native text-selection and clicks still work — and clears any prior marquee
+// selection so the visual state matches the user's intent.
+interface MarqueeRect { x: number; y: number; w: number; h: number }
+
+interface MarqueeState {
+  rect: MarqueeRect | null
+  active: boolean
+}
+
+function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): MarqueeState {
+  const [rect, setRect] = useState<MarqueeRect | null>(null)
+  const [active, setActive] = useState(false)
+  const { setSelectedIds, clear } = useSelectionContext()
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    let dragStart: { x: number; y: number } | null = null
+    let dragging = false
+    // When mousedown lands inside a contenteditable, we let native text
+    // selection run as long as the cursor stays within that editor — this
+    // preserves "drag to select text within a block". The moment the cursor
+    // leaves that editor, we promote the gesture to a marquee so the user
+    // can extend selection across multiple blocks.
+    let originEditor: HTMLElement | null = null
+    let inMarqueeMode = false
+    const THRESHOLD = 4
+
+    function isClickableTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false
+      return !!target.closest(
+        'button, a, input, textarea, select, label, [role="button"], .inline-link, .block-tag, .outline-item-bullet'
+      )
+    }
+
+    function promoteToMarquee() {
+      inMarqueeMode = true
+      setActive(true)
+      // Wipe whatever text the native selection grabbed before we took over.
+      document.getSelection()?.removeAllRanges()
+    }
+
+    function handleMouseDown(e: MouseEvent) {
+      if (e.button !== 0) return
+      if (!(e.target instanceof HTMLElement)) return
+      // Sidebar clicks are owned by sidebar handlers — never start a marquee
+      // from there.
+      if (e.target.closest('.sidebar')) return
+      if (isClickableTarget(e.target)) {
+        // Buttons / links / pills handle themselves. Drop any prior marquee
+        // selection so the click feels clean.
+        clear()
+        return
+      }
+      dragStart = { x: e.clientX, y: e.clientY }
+      dragging = false
+      inMarqueeMode = false
+      originEditor = e.target.closest('[contenteditable="true"]') as HTMLElement | null
+
+      if (originEditor) {
+        // Started on text. Let the browser run text selection inside this
+        // editor. We'll promote to marquee in handleMouseMove if the cursor
+        // exits the editor.
+        clear()
+      } else {
+        // Started on whitespace. Start the marquee right away.
+        promoteToMarquee()
+        e.preventDefault()
+      }
+      window.addEventListener('mousemove', handleMouseMove)
+      window.addEventListener('mouseup', handleMouseUp)
+    }
+
+    function handleMouseMove(e: MouseEvent) {
+      if (!dragStart) return
+
+      // If we started inside a text editor, decide whether the gesture has
+      // become a multi-block drag yet. Once the cursor leaves the origin
+      // editor, switch to marquee — the shield mounts on the next render
+      // and everything from here on out is the same as a whitespace drag.
+      if (!inMarqueeMode) {
+        if (originEditor) {
+          const under = document.elementFromPoint(e.clientX, e.clientY)
+          if (under && originEditor.contains(under)) {
+            // Still inside the origin editor — native text selection owns
+            // this gesture.
+            return
+          }
+          promoteToMarquee()
+        } else {
+          // Whitespace gesture — already in marquee mode (set on mousedown).
+        }
+      }
+
+      const dx = e.clientX - dragStart.x
+      const dy = e.clientY - dragStart.y
+
+      if (!dragging) {
+        if (Math.hypot(dx, dy) < THRESHOLD) return
+        dragging = true
+        document.getSelection()?.removeAllRanges()
+      }
+      e.preventDefault()
+
+      const x = Math.min(e.clientX, dragStart.x)
+      const y = Math.min(e.clientY, dragStart.y)
+      const w = Math.abs(dx)
+      const h = Math.abs(dy)
+      setRect({ x, y, w, h })
+
+      const rows = container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]')
+      const right = x + w
+      const bottom = y + h
+      const hits = new Set<string>()
+      rows.forEach((row) => {
+        const r = row.getBoundingClientRect()
+        if (r.right >= x && r.left <= right && r.bottom >= y && r.top <= bottom) {
+          const id = row.dataset.rowBlockId
+          if (id) hits.add(id)
+        }
+      })
+      setSelectedIds(hits)
+    }
+
+    function handleMouseUp() {
+      const wasDragging = dragging
+      const wasMarquee = inMarqueeMode
+      dragStart = null
+      dragging = false
+      inMarqueeMode = false
+      originEditor = null
+      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('mouseup', handleMouseUp)
+      if (!wasMarquee) {
+        // Gesture stayed inside an editor (or was a plain click on text).
+        // Native text selection / focus already happened — leave it alone.
+        return
+      }
+      setRect(null)
+      setActive(false)
+      if (!wasDragging) {
+        // Marquee was armed but the user never crossed the threshold — treat
+        // as a plain click on whitespace and clear any prior selection.
+        clear()
+      }
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') clear()
+    }
+
+    // Listen at the document level — drags often start in the empty area to
+    // the right of the .outliner column (inside .app-main), and a listener
+    // scoped to .outliner would never see those mousedowns.
+    document.addEventListener('mousedown', handleMouseDown)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      window.removeEventListener('mousemove', handleMouseMove)
+      window.removeEventListener('mouseup', handleMouseUp)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [containerRef, setSelectedIds, clear])
+
+  return { rect, active }
+}
+
+// Keyboard actions on the active marquee selection. Backspace/Delete trash
+// every selected block; Cmd/Ctrl+ArrowUp/Down shift the selected placements
+// up/down within their parent (each one gets the existing single-block move
+// applied, processed in DOM order so a contiguous group migrates as a unit).
+function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
+  const { selectedIds, clear } = useSelectionContext()
+  const { bump } = useDataVersion()
+  const historyCtx = useHistoryContext()
+  const outlinerCtx = useOutlinerContext()
+  // Avoid reattaching the keydown listener on every selection change.
+  const selectedIdsRef = useRef(selectedIds)
+  selectedIdsRef.current = selectedIds
+  const outlinerCtxRef = useRef(outlinerCtx)
+  outlinerCtxRef.current = outlinerCtx
+
+  useEffect(() => {
+    async function deleteSelected() {
+      const ids = [...selectedIdsRef.current]
+      if (ids.length === 0) return
+      // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
+      // doesn't auto-trash empty blocks or convert sole-link blocks to clones
+      // (which would multiply placements per action).
+      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
+        historyCtx.push(ids.map((id) => ({ type: 'trash' as const, blockId: id })))
+        for (const id of ids) {
+          await localDataService.trashBlock(id)
+        }
+        bump()
+        clear()
+      })
+    }
+
+    async function moveSelected(direction: 'up' | 'down') {
+      const container = containerRef.current
+      if (!container) return
+      const ids = selectedIdsRef.current
+      if (ids.size === 0) return
+
+      // DOM order matches visual order; for "up" we process top-to-bottom so
+      // a group of contiguous selected siblings migrates upward as a unit.
+      // For "down" we reverse so the group migrates downward as a unit.
+      const rows = Array.from(
+        container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]'),
+      )
+      let selectedRows = rows.filter((r) => {
+        const id = r.dataset.rowBlockId
+        return !!id && ids.has(id)
+      })
+      if (direction === 'down') selectedRows = selectedRows.reverse()
+
+      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
+        const moves: HistoryEntry[] = []
+        for (const row of selectedRows) {
+          const placementId = row.dataset.placementId
+          const parentBlockId = row.dataset.parentBlockId
+          if (!placementId || !parentBlockId) continue
+
+          const siblings = await localDataService.getChildren(parentBlockId)
+          const idx = siblings.findIndex((s) => s.placement.id === placementId)
+          if (idx === -1) continue
+
+          let newPos: string
+          const oldPos = siblings[idx]!.placement.position
+          if (direction === 'up') {
+            if (idx === 0) continue
+            const prev = siblings[idx - 1]!
+            const beforePrev = siblings[idx - 2]
+            newPos = generateKeyBetween(beforePrev?.placement.position ?? null, prev.placement.position)
+          } else {
+            if (idx === siblings.length - 1) continue
+            const next = siblings[idx + 1]!
+            const afterNext = siblings[idx + 2]
+            newPos = generateKeyBetween(next.placement.position, afterNext?.placement.position ?? null)
+          }
+
+          await localDataService.movePlacement(placementId, parentBlockId, newPos)
+          moves.push({
+            type: 'move',
+            placementId,
+            oldParentId: parentBlockId,
+            oldPos,
+            newParentId: parentBlockId,
+            newPos,
+          })
+        }
+        if (moves.length > 0) {
+          historyCtx.push(moves)
+          bump()
+        }
+      })
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (selectedIdsRef.current.size === 0) return
+      // Real form fields keep their keys (tag input, property values). A
+      // contentEditable left over from the marquee origin does NOT bail —
+      // when there's an active selection the marquee owns the keyboard.
+      const active = document.activeElement as HTMLElement | null
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+        return
+      }
+
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault()
+        e.stopPropagation()
+        void deleteSelected()
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'ArrowUp') {
+        e.preventDefault()
+        e.stopPropagation()
+        void moveSelected('up')
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'ArrowDown') {
+        e.preventDefault()
+        e.stopPropagation()
+        void moveSelected('down')
+      }
+    }
+
+    // Capture phase: run before React's synthetic-event dispatch so we can
+    // stopPropagation and prevent OutlineItem's per-block onKeyDown from
+    // also moving/deleting (which is what was leaking through and only
+    // affecting the most recently focused row).
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [containerRef, clear, bump, historyCtx])
+}
+
+interface OutlinerCanvasProps {
+  containerRef: React.RefObject<HTMLDivElement>
+  hoistedBlockId: string
+  children: React.ReactNode
+}
+
+function OutlinerCanvas({ containerRef, hoistedBlockId, children }: OutlinerCanvasProps) {
+  const { clear } = useSelectionContext()
+  const { rect, active } = useMarqueeSelection(containerRef)
+  useSelectionActions(containerRef)
+
+  // A new hoist target makes the previous selection meaningless — those rows
+  // are gone from view. Clear so stale entries can't linger across navigation.
+  useEffect(() => { clear() }, [hoistedBlockId, clear])
+
+  return (
+    <div ref={containerRef} className="outliner">
+      {children}
+      {/* Transparent full-viewport shield. While active, it sits above all
+          content and catches every mousemove, so contentEditable rows never
+          see the cursor and WKWebView's selection algorithm has no anchor
+          to work with. Window-level mousemove/mouseup still fire because
+          events bubble from the shield up to window. */}
+      {active && <div className="outliner-marquee-shield" />}
+      {rect && (
+        <div
+          className="outliner-marquee"
+          style={{
+            left: rect.x,
+            top: rect.y,
+            width: rect.w,
+            height: rect.h,
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
 function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
   const { view, navigateToBlock } = useNavigationContext()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
@@ -503,44 +840,46 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle
 
   return (
-    <OutlinerProvider containerRef={containerRef}>
-      <div ref={containerRef} className="outliner">
-        <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} onNavigate={navigateTo} />
-        {title && hoistedBlockId === rootId
-          ? <div className="section-title">{title}</div>
-          : title && hoistedBlockId !== rootId
-          ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
-          : isCalendar && hoistedBlockId === rootId
-          ? <div className="section-title">Calendar</div>
-          : showCalendarTitle
-          ? <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
-          : showHoistTitle
-          ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
-          : null
-        }
-        {hoistedBlockId !== rootId && (
-          <BlockPropertiesSection
-            blockId={hoistedBlockId}
+    <SelectionProvider>
+      <OutlinerProvider containerRef={containerRef}>
+        <OutlinerCanvas containerRef={containerRef} hoistedBlockId={hoistedBlockId}>
+          <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} onNavigate={navigateTo} />
+          {title && hoistedBlockId === rootId
+            ? <div className="section-title">{title}</div>
+            : title && hoistedBlockId !== rootId
+            ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+            : isCalendar && hoistedBlockId === rootId
+            ? <div className="section-title">Calendar</div>
+            : showCalendarTitle
+            ? <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
+            : showHoistTitle
+            ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+            : null
+          }
+          {hoistedBlockId !== rootId && (
+            <BlockPropertiesSection
+              blockId={hoistedBlockId}
+              onHoist={hoist}
+              ancestorIds={[hoistedBlockId]}
+            />
+          )}
+          <OutlinerInner
+            hoistedBlockId={hoistedBlockId}
             onHoist={hoist}
-            ancestorIds={[hoistedBlockId]}
+            calendarMeta={calendarMeta}
           />
-        )}
-        <OutlinerInner
-          hoistedBlockId={hoistedBlockId}
-          onHoist={hoist}
-          calendarMeta={calendarMeta}
-        />
-        {hoistedBlockId !== rootId && (
-          <ReferencesSection
-            key={`refs-${hoistedBlockId}`}
-            blockId={hoistedBlockId}
-            currentParentId={hoistStack[hoistStack.length - 1] ?? null}
-            onHoist={hoist}
-            onNavigateAbsolute={navigateAbsolute}
-          />
-        )}
-      </div>
-    </OutlinerProvider>
+          {hoistedBlockId !== rootId && (
+            <ReferencesSection
+              key={`refs-${hoistedBlockId}`}
+              blockId={hoistedBlockId}
+              currentParentId={hoistStack[hoistStack.length - 1] ?? null}
+              onHoist={hoist}
+              onNavigateAbsolute={navigateAbsolute}
+            />
+          )}
+        </OutlinerCanvas>
+      </OutlinerProvider>
+    </SelectionProvider>
   )
 }
 

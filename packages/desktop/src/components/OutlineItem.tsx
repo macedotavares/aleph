@@ -651,6 +651,7 @@ export function OutlineItem({
     handleEditorBlur()
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
     if (ctx.isBlockMoving(item.block.id)) return  // guard: block is mid-move (context-level, survives remount)
+    if (ctx.isBlurSuppressed()) return  // guard: marquee multi-action in flight
     if (PROTECTED_IDS.has(item.block.id)) return
     if (!tagsLoaded) return  // guard: tags still loading after remount — don't auto-trash
     const el = divRef.current
@@ -687,6 +688,9 @@ export function OutlineItem({
     const displayLabel = calendarLabel ?? item.block.content
     return (
       <BlockRowShell
+        blockId={item.block.id}
+        placementId={item.placement.id}
+        parentBlockId={parentBlockId}
         bullet={
           <BlockBulletSmart
             blockId={item.block.id}
@@ -719,6 +723,9 @@ export function OutlineItem({
 
   return (
     <BlockRowShell
+      blockId={item.block.id}
+      placementId={item.placement.id}
+      parentBlockId={parentBlockId}
       actions={
         <>
           <button

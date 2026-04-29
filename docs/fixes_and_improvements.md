@@ -18,14 +18,13 @@
 	- [x] clones show other clone instances
 	- [x] tags show which blocks are tagged with them
 	- [x] properties show which tags use them
-- [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.
+- [ ] Use notes as block descriptions, like Workflowy’s “Add Note” or Tana’s “Add Description”. Org file implementation is plain body text under the node heading. Especially useful to add instructions and context to configuration nodes.
 - [x] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
 	- [x] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
 - [x] allow editing a node’s text when hoisted.
 - [x] change the icon of the app. Use ./icon.png
 - [x] make the default bullet smaller. From ~8px to 6px
 - [x] make the sidebar prettier and more modern. Use macOS’ Finder as reference.
-- [ ] plan: fix Undo behaviour. It doesn’t match common practice and expectations. 
 - [x] ellipsis button that appears on hover next to nodes is transparent and lets the line show through. give it a white opaque background
 - [x] when backspacing on an empty node, the cursor should move to the end of the previous one. It currently moves to the start.
 - [x] Moving blocks with Cmd+shift+arrow
@@ -37,7 +36,16 @@
 	- [x] additionally, show the tag next to the title of hoisted blocks as well
 - [x] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
 - [x] when a cloned node is hoisted, include other clones of the same node in the references section.
-- [ ] plan: set up and expose tag and property configuration using child nodes. May later be abstracted in the interface layer, but the underlying schema is part of the node tree just like  regular content. Related: Currently there isn’t a way to configure property type.
+- [ ] refactor: set up and expose tag and property configuration using child nodes. May later be abstracted in the interface layer, but the underlying schema is part of the node tree just like  regular content. Related: Currently there isn’t a way to configure property type. E.g.:
+		- tag name
+			- properties
+				- [property clone mention]
+				- [property clone mention]
+				- [property clone mention]
+			- default content
+				- default node
+				- default node
+				- default node
 - [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change.
 - [ ] plan: Add global search modal. discuss fuzziness, weighing, prioritisation, and grouping of results. Allow linking or opening from there.
 - [ ] Plan: make better use of main window’s app bar.
@@ -49,3 +57,6 @@
 - [ ] handle dates. Natural language input and auto-link to day node.
 - [x] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
 - [x] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. Hoisting “Invisible Cities” shows “Home” as the root of the breadcrumbs. “Home” should never be exposed. Nor “Root”.
+- [ ] add a “+” bullet at the end of lists as a clearer affordance, and so that the user doesn’t need to click the end of the last bullet and press enter in order to create a new node. Apply this logic everywhere (e.g. also inside value fields, replacing “empty” node)
+- [ ] Undo is broken in multiple ways. Enter plan mode, write debugging code and ask me for assistance if needed.
+- [x] increase spacing between nodes, so that we have at least 2px between their bounding boxes.

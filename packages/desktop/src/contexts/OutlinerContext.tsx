@@ -19,6 +19,13 @@ interface OutlinerContextValue {
   // (Tab/Shift+Tab). Used by handleBlur to suppress auto-trash — the per-instance
   // isProcessing ref doesn't survive unmount/remount, but this context-level set does.
   isBlockMoving: (blockId: string) => boolean
+  // While a marquee-action (multi-move / multi-delete) is in flight, blocks may
+  // briefly blur as React reconciles the new DOM. Without this gate, handleBlur
+  // would auto-trash empty blocks or convert sole-link blocks to clones —
+  // duplicating placements on every action. Wrap the action in
+  // runWithBlurSuppressed and handleBlur returns early.
+  isBlurSuppressed: () => boolean
+  runWithBlurSuppressed: <T>(fn: () => Promise<T>) => Promise<T>
   // col: optional character offset to restore after navigating. Spec §11.3.
   focusPrev: (col?: number) => void
   focusNext: (col?: number) => void
@@ -33,6 +40,8 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   requestFocus: () => {},
   forcePendingFocus: () => {},
   isBlockMoving: () => false,
+  isBlurSuppressed: () => false,
+  runWithBlurSuppressed: async (fn) => fn(),
   focusPrev: () => {},
   focusNext: () => {},
   getPrevEditorInfo: () => null,
@@ -100,6 +109,19 @@ export function OutlinerProvider({
 
   const isBlockMoving = useCallback((blockId: string) => {
     return movingBlocks.current.has(blockId)
+  }, [])
+
+  const blurSuppressDepth = useRef(0)
+
+  const isBlurSuppressed = useCallback(() => blurSuppressDepth.current > 0, [])
+
+  const runWithBlurSuppressed = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
+    blurSuppressDepth.current += 1
+    try {
+      return await fn()
+    } finally {
+      blurSuppressDepth.current -= 1
+    }
   }, [])
 
   const focusPrev = useCallback(
@@ -170,6 +192,8 @@ export function OutlinerProvider({
         requestFocus,
         forcePendingFocus,
         isBlockMoving,
+        isBlurSuppressed,
+        runWithBlurSuppressed,
         focusPrev,
         focusNext,
         getPrevEditorInfo,

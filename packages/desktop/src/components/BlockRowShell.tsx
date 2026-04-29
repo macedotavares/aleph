@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import { useSelectionContext } from '../contexts/SelectionContext.js'
 
 interface BlockRowShellProps {
   // 28px ellipsis/actions column. Pass `null` to render an empty column for
@@ -26,6 +27,16 @@ interface BlockRowShellProps {
   // autocomplete popups positioned via the OutlinerContext.
   itemRef?: Ref<HTMLDivElement>
 
+  // When provided, the row participates in marquee selection — it is stamped
+  // with `data-row-block-id` (so the marquee hit-test can find it) and gains
+  // the `is-selected` class when this block is in the selection set.
+  blockId?: string
+
+  // Stamped on the row so multi-selection actions (move up/down) can locate
+  // the placement and its parent without a service round-trip per row.
+  placementId?: string
+  parentBlockId?: string
+
   // Escape hatches for caller-specific styling hooks.
   itemClassName?: string
   rowClassName?: string
@@ -42,18 +53,32 @@ export function BlockRowShell({
   below,
   collapsed = false,
   itemRef,
+  blockId,
+  placementId,
+  parentBlockId,
   itemClassName,
   rowClassName,
 }: BlockRowShellProps) {
   const hasActionsColumn = actions !== undefined
   const showBelow = below != null && !collapsed
+  const { isSelected } = useSelectionContext()
+  const selected = blockId !== undefined && isSelected(blockId)
+
+  const rowClasses = ['outline-item-row']
+  if (rowClassName) rowClasses.push(rowClassName)
+  if (selected) rowClasses.push('is-selected')
 
   return (
     <div
       ref={itemRef}
       className={itemClassName ? `outline-item ${itemClassName}` : 'outline-item'}
     >
-      <div className={rowClassName ? `outline-item-row ${rowClassName}` : 'outline-item-row'}>
+      <div
+        className={rowClasses.join(' ')}
+        data-row-block-id={blockId}
+        data-placement-id={placementId}
+        data-parent-block-id={parentBlockId}
+      >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>
         )}
