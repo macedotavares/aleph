@@ -727,11 +727,7 @@ export function OutlineItem({
             onClick={(e) => { e.stopPropagation(); setMenuOpen((o) => !o) }}
             aria-label="Block options"
           >
-            <svg width="14" height="4" viewBox="0 0 14 4">
-              <circle cx="2" cy="2" r="1.5" fill="currentColor"/>
-              <circle cx="7" cy="2" r="1.5" fill="currentColor"/>
-              <circle cx="12" cy="2" r="1.5" fill="currentColor"/>
-            </svg>
+            <span className="material-symbols-rounded">more_horiz</span>
           </button>
           {menuOpen && (
             <BlockContextMenu

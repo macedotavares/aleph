@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { TagView } from './components/TagView.js'
 import { BlockBullet } from './components/BlockBullet.js'
@@ -33,9 +33,7 @@ function NavControls() {
         aria-label="Back"
         title="Back (⌘[)"
       >
-        <svg width="14" height="14" viewBox="0 0 14 14">
-          <path d="M9 3L5 7l4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
+        <span className="material-symbols-rounded">chevron_left</span>
       </button>
       <button
         className="nav-controls-btn"
@@ -44,9 +42,7 @@ function NavControls() {
         aria-label="Forward"
         title="Forward (⌘])"
       >
-        <svg width="14" height="14" viewBox="0 0 14 14">
-          <path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
+        <span className="material-symbols-rounded">chevron_right</span>
       </button>
     </div>
   )
@@ -61,29 +57,56 @@ const SECTION_LABELS: Record<Section, string> = {
 
 const SECTIONS: Section[] = ['calendar', 'library', 'tags', 'properties']
 
-function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+const SECTION_ICONS: Record<Section, string> = {
+  calendar: 'calendar_today',
+  library: 'menu_book',
+  tags: 'tag',
+  properties: 'tune',
+}
+
+function SectionIcon({ section }: { section: Section }) {
+  return <span className="material-symbols-rounded">{SECTION_ICONS[section]}</span>
+}
+
+function Sidebar({
+  open,
+  onToggle,
+  onResizeStart,
+}: {
+  open: boolean
+  onToggle: () => void
+  onResizeStart: (e: React.MouseEvent) => void
+}) {
   const { activeSection, navigateToSection } = useNavigationContext()
 
   return (
     <aside className={`sidebar${open ? '' : ' sidebar--hidden'}`}>
       <div className="sidebar-header">
         <button className="sidebar-toggle" onClick={onToggle} aria-label="Hide sidebar">
-          <svg width="16" height="16" viewBox="0 0 16 16">
-            <path d="M11 3L6 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
+          <span className="material-symbols-rounded">chevron_left</span>
         </button>
       </div>
       <div className="sidebar-sections">
+        <div className="sidebar-section-label">Workspace</div>
         {SECTIONS.map(s => (
           <button
             key={s}
             className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
             onClick={() => navigateToSection(s)}
           >
-            {SECTION_LABELS[s]}
+            <span className="sidebar-item-icon"><SectionIcon section={s} /></span>
+            <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
           </button>
         ))}
       </div>
+      {open && (
+        <div
+          className="sidebar-resize-handle"
+          onMouseDown={onResizeStart}
+          aria-label="Resize sidebar"
+          title="Drag to resize"
+        />
+      )}
     </aside>
   )
 }
@@ -173,22 +196,83 @@ function AppContent() {
   return <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
 }
 
+const SIDEBAR_WIDTH_KEY = 'aleph.sidebarWidth'
+const SIDEBAR_MIN_WIDTH = 180
+const SIDEBAR_MAX_WIDTH = 420
+const SIDEBAR_DEFAULT_WIDTH = 220
+
+function readStoredWidth(): number {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_WIDTH_KEY)
+    if (!raw) return SIDEBAR_DEFAULT_WIDTH
+    const n = parseInt(raw, 10)
+    if (!Number.isFinite(n)) return SIDEBAR_DEFAULT_WIDTH
+    return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, n))
+  } catch {
+    return SIDEBAR_DEFAULT_WIDTH
+  }
+}
+
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredWidth)
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
+
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    dragRef.current = { startX: e.clientX, startWidth: sidebarWidth }
+
+    const onMove = (ev: MouseEvent) => {
+      if (!dragRef.current) return
+      const delta = ev.clientX - dragRef.current.startX
+      const next = Math.min(
+        SIDEBAR_MAX_WIDTH,
+        Math.max(SIDEBAR_MIN_WIDTH, dragRef.current.startWidth + delta),
+      )
+      setSidebarWidth(next)
+    }
+    const onUp = () => {
+      if (dragRef.current) {
+        try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(dragRef.current.startWidth)) } catch {}
+      }
+      dragRef.current = null
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('mouseup', onUp)
+      document.body.style.removeProperty('cursor')
+      document.body.style.removeProperty('user-select')
+    }
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+    // While dragging, force the resize cursor everywhere and disable
+    // text-selection so the user doesn't accidentally select content.
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+  }, [sidebarWidth])
+
+  // Persist the final width on every settled change. We capture it in
+  // the mouseup handler too, but this also covers programmatic changes.
+  useEffect(() => {
+    try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth)) } catch {}
+  }, [sidebarWidth])
 
   return (
     <NavigationProvider>
-      <div className="app-layout">
-        <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
+      <div
+        className={`app-layout${sidebarOpen ? '' : ' app-layout--sidebar-hidden'}`}
+        style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
+      >
+        <Sidebar
+          open={sidebarOpen}
+          onToggle={() => setSidebarOpen(false)}
+          onResizeStart={handleResizeStart}
+        />
         {!sidebarOpen && (
           <button
             className="sidebar-show"
             onClick={() => setSidebarOpen(true)}
             aria-label="Show sidebar"
           >
-            <svg width="16" height="16" viewBox="0 0 16 16">
-              <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
+            <span className="material-symbols-rounded">chevron_right</span>
           </button>
         )}
         <main className="app-main">

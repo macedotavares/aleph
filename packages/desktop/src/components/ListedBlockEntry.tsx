@@ -20,6 +20,9 @@ interface ListedBlockEntryProps {
   // a small "Link this" affordance that converts the text mention in the
   // entry's source block into a real org link.
   onLinkMention?: ((sourceBlockId: string) => void) | undefined
+  // Tag-view rows are pre-deduped to canonical placements, so the breadcrumb
+  // is redundant noise there. Default true preserves backlink-listing UX.
+  showBreadcrumb?: boolean
 }
 
 // Renders a block as it appears in a "listing" context (tag pages, backlinks):
@@ -33,6 +36,7 @@ export function ListedBlockEntry({
   onHoist,
   onNavigateAbsolute,
   onLinkMention,
+  showBreadcrumb = true,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
@@ -65,7 +69,7 @@ export function ListedBlockEntry({
 
   return (
     <div className="references-entry">
-      {entry.ancestors.length > 0 && (
+      {showBreadcrumb && entry.ancestors.length > 0 && (
         <nav className="references-entry-breadcrumb">
           {entry.ancestors.map((ancestor, i) => {
             const label = ROOT_LABELS[ancestor.blockId]

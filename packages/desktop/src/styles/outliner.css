@@ -2,6 +2,29 @@
   cursor: text;
 }
 
+/* Material Symbols Rounded (outline) — used for all UI icons.
+   FILL=0 keeps the rounded variant outlined; size is set by font-size. */
+.material-symbols-rounded {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+  user-select: none;
+  flex-shrink: 0;
+}
+
 .outline-item {
   position: relative;
 }
@@ -94,6 +117,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 18px;
 }
 
 .outline-item-row:hover .outline-item-menu-btn {
@@ -663,39 +687,44 @@
   user-select: none;
 }
 
-/* Section navigation — segmented control */
-/* App layout — sidebar + main */
+/* App layout — Finder-style floating sidebar + main column. */
 .app-layout {
-  display: flex;
   min-height: 100vh;
   font-family: system-ui, -apple-system, sans-serif;
+  background: #ffffff;
+  /* Default; App.tsx overrides via inline style after mount + drag. */
+  --sidebar-width: 220px;
 }
 
 .sidebar {
-  width: 200px;
-  flex-shrink: 0;
-  border-right: 1px solid #e8e8e8;
-  padding: 16px 0;
-  background: #fafafa;
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  bottom: 12px;
+  width: var(--sidebar-width, 220px);
+  background: rgba(252, 252, 253, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04);
+  padding: 12px 8px 16px;
+  overflow-x: hidden;
   overflow-y: auto;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  transition: width 0.15s, padding 0.15s, opacity 0.15s;
+  z-index: 5;
+  transition: opacity 0.15s, transform 0.15s;
 }
 
 .sidebar--hidden {
-  width: 0;
-  padding: 0;
-  overflow: hidden;
   opacity: 0;
-  border-right: none;
+  pointer-events: none;
+  transform: translateX(-12px);
 }
 
 .sidebar-header {
   display: flex;
   justify-content: flex-end;
-  padding: 0 8px 8px;
+  padding: 0 4px 8px;
 }
 
 .sidebar-toggle {
@@ -703,66 +732,139 @@
   border: none;
   cursor: pointer;
   padding: 4px;
-  color: #999;
-  border-radius: 4px;
+  color: #9a9aa2;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
 }
 
 .sidebar-toggle:hover {
-  background: #e8e8e8;
-  color: #555;
+  background: rgba(0, 0, 0, 0.06);
+  color: #444;
 }
 
 .sidebar-show {
   position: fixed;
-  top: 12px;
-  left: 8px;
+  top: 18px;
+  left: 14px;
   z-index: 10;
-  background: #fafafa;
-  border: 1px solid #e0e0e0;
-  border-radius: 4px;
+  background: rgba(252, 252, 253, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
   cursor: pointer;
-  padding: 4px;
-  color: #999;
+  padding: 6px;
+  color: #888;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
 }
 
 .sidebar-show:hover {
-  background: #eee;
-  color: #555;
+  background: rgba(0, 0, 0, 0.04);
+  color: #444;
 }
 
 .sidebar-sections {
-  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sidebar-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a8a93;
+  padding: 8px 10px 6px;
 }
 
 .sidebar-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  padding: 6px 16px;
+  padding: 7px 10px;
   background: none;
   border: none;
   text-align: left;
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
-  color: #555;
+  color: #2a2a30;
+  border-radius: 6px;
   transition: background 0.1s, color 0.1s;
 }
 
-.sidebar-item:hover {
-  background: #efefef;
-  color: #222;
+.sidebar-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #6a6a73;
+  flex-shrink: 0;
+  font-size: 18px;
 }
 
-.sidebar-item--active {
-  color: #111;
-  background: #e8e8e8;
+.sidebar-item-label {
+  line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-item:hover {
+  background: rgba(0, 0, 0, 0.045);
+}
+
+/* Selected: neutral pill, tinted icon and label (matches Finder's
+   "selected" treatment when the window is unfocused — calmer than a
+   solid blue fill, and lets the accent color stay legible). */
+.sidebar-item--active,
+.sidebar-item--active:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #007aff;
+}
+
+.sidebar-item--active .sidebar-item-icon {
+  color: #007aff;
 }
 
 .app-main {
-  flex: 1;
-  min-width: 0;
-  max-width: 720px;
+  /* 12px sidebar inset + var(--sidebar-width) + 12px gap = full offset. */
+  margin-left: calc(var(--sidebar-width, 220px) + 24px);
   padding: 16px 24px 48px 24px;
+  max-width: 720px;
+  min-width: 0;
+  /* No transition during drag — would lag the cursor. The sidebar's
+     show/hide gets its own animation via the .sidebar opacity rule. */
+}
+
+.app-layout--sidebar-hidden .app-main {
+  margin-left: 0;
+  padding-left: 56px; /* leave room for the floating show-sidebar button */
+  transition: margin-left 0.15s, padding-left 0.15s;
+}
+
+/* Thin invisible drag strip on the right edge of the sidebar. The
+   cursor change gives users an affordance without adding visual noise. */
+.sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.sidebar-resize-handle:hover {
+  background: rgba(0, 122, 255, 0.18);
 }
 
 /* Persistent back/forward controls — at the top of the main area,
@@ -783,6 +885,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 18px;
 }
 
 .nav-controls-btn:hover:not(:disabled) {

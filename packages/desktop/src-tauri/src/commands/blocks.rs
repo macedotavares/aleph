@@ -695,19 +695,28 @@ pub fn get_blocks_by_tag(
     state: State<DbState>,
 ) -> Result<Vec<crate::commands::placements::ReferenceEntry>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    // One row per tagged block, at its canonical placement (Library wins;
+    // otherwise oldest). Same rule as `pick_canonical_placement` in
+    // commands/placements.rs — applied here in bulk so the Tagged blocks
+    // listing isn't multiplied by clones.
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
          FROM blocks b
-         JOIN placements p ON p.block_id = b.id
+         JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?2) DESC, created_at ASC
+             LIMIT 1
+         )
          JOIN block_tags bt ON bt.block_id = b.id
          WHERE bt.tag = ?1
          AND b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY b.updated_at DESC
          LIMIT 200",
     )?;
-    let results = stmt.query_map([&tag], |row| {
+    let results = stmt.query_map(rusqlite::params![&tag, LIBRARY_BLOCK_ID], |row| {
         Ok((
             Block {
                 id: row.get(0)?,

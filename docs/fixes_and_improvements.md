@@ -24,7 +24,7 @@
 - [x] allow editing a node’s text when hoisted.
 - [x] change the icon of the app. Use ./icon.png
 - [x] make the default bullet smaller. From ~8px to 6px
-- [ ] make the sidebar prettier and more modern. Use macOS’ Finder as reference.
+- [x] make the sidebar prettier and more modern. Use macOS’ Finder as reference.
 - [ ] plan: fix Undo behaviour. It doesn’t match common practice and expectations. 
 - [x] ellipsis button that appears on hover next to nodes is transparent and lets the line show through. give it a white opaque background
 - [x] when backspacing on an empty node, the cursor should move to the end of the previous one. It currently moves to the start.

@@ -141,6 +141,7 @@ export function TagView({ tag }: TagViewProps) {
                   selfIndex={index}
                   onHoist={handleHoist}
                   onNavigateAbsolute={handleNavigateAbsolute}
+                  showBreadcrumb={false}
                 />
               ))}
               {blocks.length === 0 && (
