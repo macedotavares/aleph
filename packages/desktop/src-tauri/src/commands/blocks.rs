@@ -374,6 +374,30 @@ pub fn get_placement_count(id: String, state: State<DbState>) -> Result<i64, App
     Ok(count)
 }
 
+/// For a block that has no placement (e.g. an orphan property-value block),
+/// return the id of the block that owns the property field referencing it,
+/// so the UI can navigate "to where this block is visible". Returns None if
+/// no such reference exists.
+#[tauri::command]
+pub fn find_property_owner(
+    block_id: String,
+    state: State<DbState>,
+) -> Result<Option<String>, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let owner: Option<String> = conn
+        .query_row(
+            "SELECT bp.block_id
+             FROM block_property_values bpv
+             JOIN block_properties bp ON bp.id = bpv.property_id
+             WHERE bpv.ref_block_id = ?1
+             LIMIT 1",
+            [&block_id],
+            |row| row.get::<_, String>(0),
+        )
+        .ok();
+    Ok(owner)
+}
+
 #[tauri::command]
 pub fn get_block(id: String, state: State<DbState>) -> Result<Block, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());

@@ -511,6 +511,91 @@
   background: #e0e7ff;
 }
 
+/* Global search modal — Cmd+F overlay */
+.global-search-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  z-index: 1000;
+}
+
+.global-search-modal {
+  width: 100%;
+  max-width: 560px;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.global-search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #ebebeb;
+}
+
+.global-search-icon {
+  color: #888;
+  font-size: 20px;
+}
+
+.global-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+  color: #1a1a1a;
+}
+
+.global-search-input::placeholder {
+  color: #b0b0b0;
+}
+
+.global-search-results {
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.global-search-item {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 13px;
+  color: #333;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.global-search-item--selected {
+  background: #f0f0f0;
+}
+
+.global-search-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: #aaa;
+  text-align: center;
+}
+
+.global-search-empty-content {
+  color: #aaa;
+}
+
 /* Inline block properties — shown below block text, above children */
 .outliner-block-properties {
   padding-left: 48px; /* align with block text (28px actions + 20px toggle) */

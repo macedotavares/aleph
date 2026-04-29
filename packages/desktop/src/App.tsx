@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { TagView } from './components/TagView.js'
 import { BlockBullet } from './components/BlockBullet.js'
+import { GlobalSearch } from './components/GlobalSearch.js'
 import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
 import type { Section } from './contexts/NavigationContext.js'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
@@ -166,13 +167,27 @@ function CalendarSection() {
 
 function AppContent() {
   const { view } = useNavigationContext()
+  const [searchOpen, setSearchOpen] = useState(false)
+
+  // Cmd/Ctrl+F opens global search. We intercept it before the WebView's
+  // built-in find-in-page so the modal owns the shortcut.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  let body: React.ReactNode
 
   if (view.type === 'tag') {
-    return <TagView tag={view.tag} />
-  }
-
-  if (view.type === 'block') {
-    return (
+    body = <TagView tag={view.tag} />
+  } else if (view.type === 'block') {
+    body = (
       <Outliner
         key={`root:${view.rootId}`}
         rootId={view.rootId}
@@ -180,20 +195,24 @@ function AppContent() {
         initialHoistStack={view.hoistStack}
       />
     )
+  } else {
+    const section = view.section
+    if (section === 'calendar') {
+      body = <CalendarSection />
+    } else if (section === 'tags') {
+      body = <TagsSection />
+    } else {
+      const blockId = section === 'library' ? LIBRARY_BLOCK_ID : PROPERTIES_BLOCK_ID
+      body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
+    }
   }
 
-  const section = view.section
-
-  if (section === 'calendar') {
-    return <CalendarSection />
-  }
-
-  if (section === 'tags') {
-    return <TagsSection />
-  }
-
-  const blockId = section === 'library' ? LIBRARY_BLOCK_ID : PROPERTIES_BLOCK_ID
-  return <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
+  return (
+    <>
+      {body}
+      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
+    </>
+  )
 }
 
 const SIDEBAR_WIDTH_KEY = 'aleph.sidebarWidth'
