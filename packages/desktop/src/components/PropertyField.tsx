@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react'
 import type { BlockProperty, PropertyValue } from '@aleph/shared'
-import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -34,10 +34,13 @@ export function PropertyField({
     if (isCreating.current) return
     isCreating.current = true
     try {
+      // Property-value blocks are orphan by design — no parent placement
+      // means no Library outline entry and no clone bullet. The block
+      // exists only as the prop@ reference in the holder's drawer.
       const newBlock = await localDataService.createBlock(
         '',
         null,
-        LIBRARY_BLOCK_ID,
+        null,
         generateKeyBetween(null, null),
       )
       await onAddValue(property.id, '', newBlock.block.id)

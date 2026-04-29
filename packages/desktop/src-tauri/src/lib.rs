@@ -116,6 +116,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_org_path,
             commands::blocks::get_block,
+            commands::blocks::get_placement_count,
             commands::blocks::link_unlinked_mention,
             commands::blocks::create_block,
             commands::blocks::update_block,
@@ -133,6 +134,7 @@ pub fn run() {
             commands::blocks::get_block_properties,
             commands::blocks::set_block_property,
             commands::blocks::add_property_value,
+            commands::blocks::rebind_property_value_ref,
             commands::blocks::remove_property_value,
             commands::blocks::reorder_property_values,
             commands::blocks::create_property_definition,

@@ -302,12 +302,27 @@ pub fn search_blocks(
     );
     let tag_pattern = format!("%{}%", query);
 
+    // LEFT JOIN against the canonical placement (Library wins, else
+    // oldest) so orphan blocks — most importantly property-value blocks
+    // that intentionally have no placement — still surface in mention
+    // search. NULL placement fields are coerced to safe defaults; the
+    // mention-insertion path only reads `block.id`, so synthetic
+    // placement metadata is harmless.
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                COALESCE(p.id, '') AS p_id,
+                b.id AS p_block_id,
+                p.parent_id,
+                COALESCE(p.position, '') AS p_position,
+                COALESCE(p.created_at, b.created_at) AS p_created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
          FROM blocks b
-         JOIN placements p ON p.block_id = b.id
+         LEFT JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?3) DESC, created_at ASC
+             LIMIT 1
+         )
          WHERE (
              b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
              OR EXISTS (
@@ -318,7 +333,7 @@ pub fn search_blocks(
          ORDER BY b.updated_at DESC
          LIMIT 20",
     )?;
-    let results = stmt.query_map(rusqlite::params![fts_query, tag_pattern], |row| {
+    let results = stmt.query_map(rusqlite::params![fts_query, tag_pattern, LIBRARY_BLOCK_ID], |row| {
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -340,6 +355,23 @@ pub fn search_blocks(
     let mut items = Vec::new();
     for r in results { items.push(r?); }
     Ok(items)
+}
+
+/// Count placements that anchor this block somewhere in the tree. Used to
+/// drive the property-value clone-bullet decision: a value pointing to a
+/// block with `>= 1` placement is shared with the rest of the workspace
+/// (a clone-display); orphan targets stay round.
+#[tauri::command]
+pub fn get_placement_count(id: String, state: State<DbState>) -> Result<i64, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM placements WHERE block_id = ?1",
+            [&id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    Ok(count)
 }
 
 #[tauri::command]
@@ -420,10 +452,19 @@ pub fn create_block(
         rusqlite::params![block_id, content, block_type, now],
     )?;
 
-    conn.execute(
-        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        rusqlite::params![placement_id, block_id, parent_id, position, now],
-    )?;
+    // `parent_id = None` means "orphan block, not placed in the tree" —
+    // used for property-value blocks whose only existence is the prop@
+    // reference in another block's drawer. Skip the placements insert in
+    // that case; callers that want a tree node must pass a real parent.
+    let placement_count = if parent_id.is_some() {
+        conn.execute(
+            "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![placement_id, block_id, parent_id, position, now],
+        )?;
+        1
+    } else {
+        0
+    };
 
     let result = BlockWithPlacement {
         block: Block {
@@ -440,7 +481,7 @@ pub fn create_block(
             position,
             created_at: now,
         },
-        placement_count: 1,
+        placement_count,
     };
 
     let _ = sync_tx.0.try_send(());
@@ -482,10 +523,17 @@ pub fn update_block(
         },
     )?;
 
-    // Keep block_property_values.value in sync when this block is referenced
+    // Keep block_property_values.value in sync when this block is referenced.
+    // Strip inline-link pills out of the content first: the value field is
+    // the rendered LABEL of `[[id:VALUE_BLOCK][label]]` in the holder's
+    // drawer, not a verbatim copy of the block. Storing pill source here
+    // would make the serializer wrap it again — `[[id:VALUE_BLOCK][text
+    // [[id:Y][m]]]]` — and the parser would chop at the inner `]`,
+    // splitting a single value into multiple corrupted entries.
+    let value_label = crate::commands::placements::strip_org_links(&content);
     conn.execute(
         "UPDATE block_property_values SET value = ?1, updated_at = ?2 WHERE ref_block_id = ?3",
-        rusqlite::params![content, now, id],
+        rusqlite::params![value_label, now, id],
     )?;
 
     // If this block is a property definition, update block_properties.key
@@ -1160,6 +1208,10 @@ pub fn add_property_value(
         .unwrap_or(-1);
     let position = max_pos + 1;
     let val_id = uuid::Uuid::new_v4().to_string();
+    // Defensive: callers pass plain text in `value`, but if pill source
+    // ever leaks in we'd round-trip into the same nested-link corruption
+    // that update_block guards against. Strip pills here too.
+    let value = crate::commands::placements::strip_org_links(&value);
     conn.execute(
         "INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
@@ -1169,13 +1221,12 @@ pub fn add_property_value(
         "UPDATE block_properties SET value = ?1, updated_at = ?2 WHERE id = ?3",
         rusqlite::params![value, now, property_id],
     )?;
-    // A block referenced as a property value is canonically a Library
-    // citizen — ensure it has a Library placement so the property's
-    // outline-item bullet, breadcrumbs, and "Cloned in" entries all line
-    // up against the same canonical home.
-    if let Some(ref rid) = ref_block_id {
-        ensure_library_placement(&conn, rid)?;
-    }
+    // Property-value blocks are *not* automatically promoted to Library
+    // citizens. They live only as `[[id:…][label]]` references in the
+    // holder block's drawer, so they render as regular outline rows in
+    // the field rather than clones of a Library entry. Users opt in to a
+    // Library placement (and thus clone semantics) explicitly via
+    // convert_to_clone or by mentioning an existing Library block.
     let _ = sync_tx.0.try_send(());
     Ok(PropertyValue {
         id: val_id,
@@ -1186,6 +1237,91 @@ pub fn add_property_value(
         created_at: now,
         updated_at: now,
     })
+}
+
+/// Repoint a property value to an existing block — the value-field analog of
+/// "convert to clone" for outline rows. Used when a value's content reduces
+/// to a single `[[id:UUID][label]]` link: instead of leaving the value as an
+/// orphan block whose content happens to be a pill, we swap the value's
+/// `ref_block_id` to the linked block (promoting it to a Library citizen so
+/// it has a stable home), trash the abandoned orphan, and let the row re-
+/// render against the canonical target.
+#[tauri::command]
+pub fn rebind_property_value_ref(
+    value_id: String,
+    new_ref_block_id: String,
+    label: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+
+    let old_ref: Option<String> = conn
+        .query_row(
+            "SELECT ref_block_id FROM block_property_values WHERE id = ?1",
+            [&value_id],
+            |row| row.get(0),
+        )
+        .ok()
+        .flatten();
+
+    let target_exists: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM blocks WHERE id = ?1 AND id NOT IN (SELECT block_id FROM trash)",
+            [&new_ref_block_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0)
+        > 0;
+    if !target_exists {
+        return Err(AppError::NotFound(new_ref_block_id));
+    }
+
+    ensure_library_placement(&conn, &new_ref_block_id)?;
+
+    conn.execute(
+        "UPDATE block_property_values SET ref_block_id = ?1, value = ?2, updated_at = ?3 WHERE id = ?4",
+        rusqlite::params![new_ref_block_id, label, now, value_id],
+    )?;
+
+    if let Some(old) = old_ref {
+        if old != new_ref_block_id {
+            // Trash the abandoned ref only if it was a private orphan with no
+            // placements, no children, no remaining property-value users —
+            // otherwise it's still legitimately reachable somewhere.
+            let placements: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM placements WHERE block_id = ?1",
+                    [&old],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            let children: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM placements WHERE parent_id = ?1",
+                    [&old],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            let other_refs: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?1",
+                    [&old],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            if placements == 0 && children == 0 && other_refs == 0 {
+                conn.execute(
+                    "INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?1, ?2)",
+                    rusqlite::params![old, now],
+                )?;
+            }
+        }
+    }
+
+    let _ = sync_tx.0.try_send(());
+    Ok(())
 }
 
 #[tauri::command]

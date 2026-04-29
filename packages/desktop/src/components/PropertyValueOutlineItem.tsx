@@ -16,6 +16,7 @@ import { BlockRowShell } from './BlockRowShell.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
+import { parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -155,10 +156,11 @@ function PropertyValueOutlineItemInner({
         // Cursor at start — create empty sibling value above (multi only).
         if (head === '') {
           if (!propertyMulti) return
+          // Orphan block — see PropertyField for the rationale.
           const newBlock = await localDataService.createBlock(
             '',
             null,
-            LIBRARY_BLOCK_ID,
+            null,
             generateKeyBetween(null, null),
           )
           const newVal = await onAddValue(propertyId, '', newBlock.block.id)
@@ -200,7 +202,7 @@ function PropertyValueOutlineItemInner({
         const newBlock = await localDataService.createBlock(
           tail,
           null,
-          LIBRARY_BLOCK_ID,
+          null,
           generateKeyBetween(null, null),
         )
         const newVal = await onAddValue(propertyId, tail, newBlock.block.id)
@@ -314,6 +316,21 @@ function PropertyValueOutlineItemInner({
 
   useAutoRenamePills(divRef)
 
+  // Drive the bullet from the target block's placement count: a value
+  // pointing at any placed block (Library citizen, child of something
+  // else, or both) is a clone-display; a value whose target has no
+  // placements is a private orphan and stays round.
+  const dataVersion = useDataVersion()
+  const [placementCount, setPlacementCount] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    localDataService
+      .getPlacementCount(blockId)
+      .then((c) => { if (!cancelled) setPlacementCount(c) })
+      .catch(() => { if (!cancelled) setPlacementCount(0) })
+    return () => { cancelled = true }
+  }, [blockId, dataVersion.version])
+
   const mentionResults = useSearchBlocks(mentionQuery)
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
@@ -410,12 +427,28 @@ function PropertyValueOutlineItemInner({
     [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
   )
 
-  // No auto-trash on blur for property values. Pills are set up by
-  // useBlockEditor on mount and stay in place across focus/blur, so
-  // nothing needs re-rendering here.
-  const handleBlur = useCallback(() => {
+  // Sole-link → clone conversion (the value-field analog of the same
+  // behavior in OutlineItem.handleBlur). When the user types or pastes
+  // content that reduces to a single `[[id:UUID][label]]` and the value
+  // block has no children, repoint the property value at the linked
+  // block instead of leaving an orphan whose content happens to be a
+  // pill. The orphan is trashed if nothing else references it.
+  const handleBlur = useCallback(async () => {
     handleEditorBlur()
-  }, [handleEditorBlur])
+    if (isProcessing.current) return
+    if (hasChildren) return
+    const el = divRef.current
+    const content = el ? serializeEditorDOM(el) : ''
+    const soleLink = parseSoleLink(content)
+    if (soleLink && soleLink.id !== blockId) {
+      try {
+        await localDataService.rebindPropertyValueRef(value.id, soleLink.id, soleLink.label)
+        bump()
+      } catch {
+        // Target may be missing or trashed — leave the value as-is.
+      }
+    }
+  }, [handleEditorBlur, hasChildren, blockId, value.id, bump])
 
   const handleDivMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
@@ -439,17 +472,19 @@ function PropertyValueOutlineItemInner({
 
   return (
     <BlockRowShell
+      blockId={blockId}
+      propertyValueId={value.id}
+      propertyId={propertyId}
       bullet={
         <BlockBulletSmart
           blockId={blockId}
           ancestorIds={ancestorIds}
           hasHiddenContent={hasChildren}
-          // Property-value rendering is by definition a duplicate display:
-          // the block's home is its canonical placement (typically Library)
-          // and we're showing it here via ref_block_id. Always show the
-          // clone bullet — placementCount alone misses this case because
-          // property-value references aren't separate placements.
-          isClone={true}
+          // A value whose target has any placement (Library citizen, sub-
+          // tree elsewhere, or both) is being clone-displayed in this
+          // field — show the diamond. A target with zero placements is a
+          // private orphan that lives only inside this field — round.
+          isClone={placementCount > 0}
           onHoist={handleBulletHoist}
           tinted={tags.length > 0}
         />

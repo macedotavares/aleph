@@ -22,6 +22,10 @@ export async function getOrgPath(): Promise<string> {
   return invoke<string>('get_org_path')
 }
 
+export async function getPlacementCount(id: string): Promise<number> {
+  return invoke<number>('get_placement_count', { id })
+}
+
 export async function getBlock(id: string): Promise<Block> {
   return invoke<Block>('get_block', { id })
 }
@@ -209,6 +213,14 @@ export async function addPropertyValue(
   refBlockId: string | null,
 ): Promise<PropertyValue> {
   return invoke<PropertyValue>('add_property_value', { propertyId, value, refBlockId })
+}
+
+export async function rebindPropertyValueRef(
+  valueId: string,
+  newRefBlockId: string,
+  label: string,
+): Promise<void> {
+  return invoke<void>('rebind_property_value_ref', { valueId, newRefBlockId, label })
 }
 
 export async function removePropertyValue(valueId: string): Promise<void> {

@@ -354,17 +354,20 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
     // UUID that has no corresponding heading in the org file (e.g. the user
     // trashed the heading but left mentions behind). Without a backing block,
     // pills click through to a blank page and "Cloned in" rows can list
-    // phantom parents. Create a stub block under Library for each missing
-    // UUID so references always resolve.
+    // phantom parents. Inline-link refs become Library citizens — they were
+    // first-class blocks the user mentioned. Property-value-only refs
+    // become orphan stubs (no placement) — value blocks live solely as the
+    // prop@ reference and shouldn't gain a Library home implicitly.
     {
-        let mut linked: HashMap<String, String> = HashMap::new();
+        let mut content_linked: HashMap<String, String> = HashMap::new();
+        let mut prop_linked: HashMap<String, String> = HashMap::new();
         let mut content_stmt = conn.prepare(
             "SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash)",
         )?;
         for row in content_stmt.query_map([], |r| r.get::<_, String>(0))? {
             if let Ok(content) = row {
                 for (uuid, label) in extract_inline_links(&content) {
-                    linked.entry(uuid).or_insert(label);
+                    content_linked.entry(uuid).or_insert(label);
                 }
             }
         }
@@ -375,33 +378,45 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         )?;
         for row in prop_stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             if let Ok((uuid, value)) = row {
-                linked.entry(uuid).or_insert(value);
+                prop_linked.entry(uuid).or_insert(value);
             }
         }
         drop(prop_stmt);
-        for (uuid, label) in linked {
+        let create_stub = |uuid: &str, label: &str, with_library: bool| -> Result<(), rusqlite::Error> {
             let exists: i64 = conn
                 .query_row(
                     "SELECT COUNT(*) FROM blocks WHERE id = ?1",
-                    [&uuid],
+                    [uuid],
                     |row| row.get(0),
                 )
                 .unwrap_or(0);
             if exists > 0 {
-                continue;
+                return Ok(());
             }
             conn.execute(
                 "INSERT INTO blocks (id, content, type, created_at, updated_at) \
                  VALUES (?1, ?2, NULL, ?3, ?3)",
                 rusqlite::params![uuid, label, now],
             )?;
-            let placement_id = uuid::Uuid::new_v4().to_string();
-            let lib_pos = format!("z{}", &uuid[..4.min(uuid.len())]);
-            conn.execute(
-                "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                rusqlite::params![placement_id, uuid, LIBRARY_BLOCK_ID, lib_pos, now],
-            )?;
+            if with_library {
+                let placement_id = uuid::Uuid::new_v4().to_string();
+                let lib_pos = format!("z{}", &uuid[..4.min(uuid.len())]);
+                conn.execute(
+                    "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    rusqlite::params![placement_id, uuid, LIBRARY_BLOCK_ID, lib_pos, now],
+                )?;
+            }
+            Ok(())
+        };
+        for (uuid, label) in &content_linked {
+            create_stub(uuid, label, true)?;
+        }
+        for (uuid, label) in &prop_linked {
+            if content_linked.contains_key(uuid) {
+                continue;
+            }
+            create_stub(uuid, label, false)?;
         }
     }
 
@@ -433,6 +448,22 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             )?;
         }
     }
+
+    // Collapse any (block_id, parent_id) duplicates. They sometimes accumulate
+    // when an older session wrote two headings with the same :ID: under the
+    // same parent (e.g. a manually-edited org file). The pair is semantically
+    // unique — a block can't be a child of the same parent twice — so keep
+    // the earliest row and drop the rest. Without this, React's outline
+    // renderer warns about duplicate keys and the offending block would
+    // visually appear twice.
+    conn.execute(
+        "DELETE FROM placements WHERE id IN ( \
+            SELECT id FROM placements WHERE rowid NOT IN ( \
+                SELECT MIN(rowid) FROM placements GROUP BY block_id, parent_id \
+            ) \
+         )",
+        [],
+    )?;
 
     conn.execute_batch("COMMIT;")?;
 

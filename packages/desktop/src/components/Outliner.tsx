@@ -620,13 +620,33 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
     async function deleteSelected() {
       const ids = [...selectedIdsRef.current]
       if (ids.length === 0) return
+      const container = containerRef.current
+      // Map each selected blockId to its row's property-value metadata, if
+      // any. Value rows are orphan blocks: trashing them leaves the value
+      // visible (the org loader resurrects orphans on next reload), so we
+      // call removePropertyValue instead, which actually deletes the value.
+      const valueByBlock = new Map<string, string>()
+      if (container) {
+        const rows = container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]')
+        rows.forEach((row) => {
+          const id = row.dataset.rowBlockId
+          const valueId = row.dataset.propertyValueId
+          if (id && valueId) valueByBlock.set(id, valueId)
+        })
+      }
       // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
       // doesn't auto-trash empty blocks or convert sole-link blocks to clones
       // (which would multiply placements per action).
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        historyCtx.push(ids.map((id) => ({ type: 'trash' as const, blockId: id })))
+        const blockIdsToTrash = ids.filter((id) => !valueByBlock.has(id))
+        historyCtx.push(blockIdsToTrash.map((id) => ({ type: 'trash' as const, blockId: id })))
         for (const id of ids) {
-          await localDataService.trashBlock(id)
+          const valueId = valueByBlock.get(id)
+          if (valueId) {
+            await localDataService.removePropertyValue(valueId)
+          } else {
+            await localDataService.trashBlock(id)
+          }
         }
         bump()
         clear()
@@ -653,6 +673,53 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
 
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         const moves: HistoryEntry[] = []
+
+        // Property-value rows reorder via reorderPropertyValues, not
+        // movePlacement — they're not in the placements table. Group
+        // selected value rows by property, compute the new order in one
+        // shot per property, dispatch a single reorder call. The shift
+        // rule mirrors the placement loop: each contiguous run of
+        // selected siblings migrates by one slot in the chosen direction.
+        const valueSelectionByProperty = new Map<string, Set<string>>()
+        for (const row of selectedRows) {
+          const valueId = row.dataset.propertyValueId
+          const propertyId = row.dataset.propertyId
+          if (!valueId || !propertyId) continue
+          let set = valueSelectionByProperty.get(propertyId)
+          if (!set) {
+            set = new Set<string>()
+            valueSelectionByProperty.set(propertyId, set)
+          }
+          set.add(valueId)
+        }
+        for (const [propertyId, selectedSet] of valueSelectionByProperty) {
+          const propertyRows = Array.from(
+            container.querySelectorAll<HTMLElement>(
+              `.outline-item-row[data-property-id="${CSS.escape(propertyId)}"]`,
+            ),
+          )
+          const ordered = propertyRows
+            .map((r) => r.dataset.propertyValueId)
+            .filter((v): v is string => !!v)
+          if (ordered.length < 2) continue
+          // Single-pass swap: every selected row whose neighbor in the
+          // direction is unselected swaps with that neighbor.
+          if (direction === 'up') {
+            for (let i = 1; i < ordered.length; i++) {
+              if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i - 1]!)) {
+                ;[ordered[i - 1], ordered[i]] = [ordered[i]!, ordered[i - 1]!]
+              }
+            }
+          } else {
+            for (let i = ordered.length - 2; i >= 0; i--) {
+              if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i + 1]!)) {
+                ;[ordered[i], ordered[i + 1]] = [ordered[i + 1]!, ordered[i]!]
+              }
+            }
+          }
+          await localDataService.reorderPropertyValues(propertyId, ordered)
+        }
+
         for (const row of selectedRows) {
           const placementId = row.dataset.placementId
           const parentBlockId = row.dataset.parentBlockId
@@ -686,8 +753,8 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
             newPos,
           })
         }
-        if (moves.length > 0) {
-          historyCtx.push(moves)
+        if (moves.length > 0 || valueSelectionByProperty.size > 0) {
+          if (moves.length > 0) historyCtx.push(moves)
           bump()
         }
       })

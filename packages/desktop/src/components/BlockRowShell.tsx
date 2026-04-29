@@ -37,6 +37,12 @@ interface BlockRowShellProps {
   placementId?: string
   parentBlockId?: string
 
+  // Property-value rows pass these so marquee Delete can remove the value
+  // (via removePropertyValue) instead of trashing the underlying block —
+  // value blocks are orphan and trashing them doesn't clear the field.
+  propertyValueId?: string
+  propertyId?: string
+
   // Escape hatches for caller-specific styling hooks.
   itemClassName?: string
   rowClassName?: string
@@ -56,6 +62,8 @@ export function BlockRowShell({
   blockId,
   placementId,
   parentBlockId,
+  propertyValueId,
+  propertyId,
   itemClassName,
   rowClassName,
 }: BlockRowShellProps) {
@@ -78,6 +86,8 @@ export function BlockRowShell({
         data-row-block-id={blockId}
         data-placement-id={placementId}
         data-parent-block-id={parentBlockId}
+        data-property-value-id={propertyValueId}
+        data-property-id={propertyId}
       >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>

@@ -71,7 +71,9 @@ export interface LocalDataService {
   removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
   setBlockProperty(blockId: string, key: string, value: string, source: string): Promise<BlockProperty>
+  getPlacementCount(blockId: string): Promise<number>
   addPropertyValue(propertyId: string, value: string, refBlockId: string | null): Promise<PropertyValue>
+  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
   removePropertyValue(valueId: string): Promise<void>
   reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
   createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
@@ -137,8 +139,12 @@ class TauriLocalDataService implements LocalDataService {
   setBlockProperty(blockId: string, key: string, value: string, source: string) {
     return tauri.setBlockProperty(blockId, key, value, source)
   }
+  getPlacementCount(blockId: string) { return tauri.getPlacementCount(blockId) }
   addPropertyValue(propertyId: string, value: string, refBlockId: string | null) {
     return tauri.addPropertyValue(propertyId, value, refBlockId)
+  }
+  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
+    return tauri.rebindPropertyValueRef(valueId, newRefBlockId, label)
   }
   removePropertyValue(valueId: string) { return tauri.removePropertyValue(valueId) }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
