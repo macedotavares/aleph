@@ -7,7 +7,57 @@ use tauri::State;
 use uuid::Uuid;
 
 const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
+const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
 const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
+
+/// Ensure `block_id` has a placement directly under Library. Idempotent —
+/// no-op when one already exists. The new placement is appended at the end
+/// of Library using a fractional-indexing key derived from the current
+/// child count, matching the format used elsewhere
+/// (`org::index_to_key`). Used to keep "any tagged block / any block
+/// referenced as a property value lives in the Library" as a hard
+/// invariant — see `convert_to_clone` for the same rule applied at clone
+/// time.
+fn ensure_library_placement(
+    conn: &rusqlite::Connection,
+    block_id: &str,
+) -> Result<(), AppError> {
+    let exists: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM placements WHERE block_id = ?1 AND parent_id = ?2",
+            rusqlite::params![block_id, LIBRARY_BLOCK_ID],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    if exists > 0 {
+        return Ok(());
+    }
+    // Anchor blocks (Root, Library itself, Days, Tags, Properties) must
+    // never be placed under Library — they live at the workspace root.
+    if block_id == LIBRARY_BLOCK_ID
+        || block_id == DAYS_BLOCK_ID
+        || block_id == PROPERTIES_BLOCK_ID
+        || block_id == "00000000-0000-0000-0000-000000000001"
+        || block_id == "00000000-0000-0000-0000-000000000004"
+    {
+        return Ok(());
+    }
+    let child_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM placements WHERE parent_id = ?1",
+            [LIBRARY_BLOCK_ID],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    let position = crate::org::index_to_key(child_count as usize);
+    let placement_id = Uuid::new_v4().to_string();
+    let now = now_ms();
+    conn.execute(
+        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![placement_id, block_id, LIBRARY_BLOCK_ID, position, now],
+    )?;
+    Ok(())
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Block {
@@ -206,6 +256,10 @@ pub fn add_tag(
             )?;
         }
     }
+    // Tagged blocks are canonically Library citizens — ensure a Library
+    // placement exists so breadcrumbs, references, and the bullet's
+    // clone indicator all agree on where the block lives.
+    ensure_library_placement(&conn, &block_id)?;
     let _ = sync_tx.0.try_send(());
     Ok(())
 }
@@ -444,6 +498,195 @@ pub fn update_block(
     let _ = sync_tx.0.try_send(());
 
     Ok(block)
+}
+
+/// Convert the first whole-word case-insensitive occurrence of
+/// `target_label` in `source_block_id`'s content into an org link
+/// `[[id:<target_block_id>][<matched text>]]`. Spans already inside an
+/// existing `[[id:...]]` link are skipped, so the operation is idempotent
+/// against repeat clicks. Returns the updated block.
+#[tauri::command]
+pub fn link_unlinked_mention(
+    source_block_id: String,
+    target_block_id: String,
+    target_label: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<Block, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+
+    let content: String = conn
+        .query_row(
+            "SELECT content FROM blocks WHERE id = ?1",
+            [&source_block_id],
+            |row| row.get(0),
+        )
+        .map_err(|_| AppError::NotFound(source_block_id.clone()))?;
+
+    let new_content = match splice_first_whole_word(&content, &target_label, &target_block_id) {
+        Some(s) => s,
+        None => return Err(AppError::InvalidInput(
+            "no unlinked mention found in source block".to_string(),
+        )),
+    };
+
+    conn.execute(
+        "UPDATE blocks SET content = ?1, updated_at = ?2 WHERE id = ?3",
+        rusqlite::params![new_content, now, source_block_id],
+    )?;
+
+    let block = conn.query_row(
+        "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+        [&source_block_id],
+        |row| {
+            Ok(Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            })
+        },
+    )?;
+
+    let _ = sync_tx.0.try_send(());
+    Ok(block)
+}
+
+/// Find the first whole-word, case-insensitive occurrence of `label` in
+/// `content` that is not already inside an `[[id:...]]` link, and replace
+/// it with `[[id:<target_id>][<matched>]]`. The matched casing from the
+/// source is preserved as the link label so the visible text doesn't
+/// shift. Returns None if no unlinked occurrence exists.
+///
+/// UTF-8 safe: walks character boundaries and uses `char::is_alphanumeric`
+/// for word-edge detection, so non-ASCII text (e.g. "não", "café") doesn't
+/// panic on byte slicing.
+fn splice_first_whole_word(content: &str, label: &str, target_id: &str) -> Option<String> {
+    if label.is_empty() {
+        return None;
+    }
+    let label_lower = label.to_lowercase();
+    let lower = content.to_lowercase();
+    let n = label_lower.len();
+    let total = lower.len();
+
+    // Helper: is the char at byte index `idx` (or the char before/after
+    // the slice) alphanumeric? Returns false for "outside the string"
+    // and for non-alphanumerics (which act as word edges).
+    let char_at = |s: &str, idx: usize| -> Option<char> {
+        if idx >= s.len() { return None; }
+        s[idx..].chars().next()
+    };
+    let char_before = |s: &str, idx: usize| -> Option<char> {
+        if idx == 0 { return None; }
+        s[..idx].chars().next_back()
+    };
+
+    let mut skip_until: Option<usize> = None;
+
+    // Iterate at char boundaries only.
+    for (i, _) in content.char_indices() {
+        if i + n > total {
+            break;
+        }
+        // If we're inside an existing org link span, skip past it.
+        if let Some(end) = skip_until {
+            if i < end {
+                continue;
+            }
+            skip_until = None;
+        }
+        if content[i..].starts_with("[[id:") {
+            if let Some(close) = content[i..].find("]]") {
+                skip_until = Some(i + close + 2);
+                continue;
+            }
+        }
+        // Whole-word boundary check + case-insensitive match.
+        let end = i + n;
+        // `end` must land on a char boundary in `lower` before we can
+        // slice or compare. `lower` and `content` share byte offsets only
+        // for ASCII text, so use `lower` for the slice and `content` for
+        // word-boundary char inspection (its boundaries match `i`).
+        if !lower.is_char_boundary(end) {
+            continue;
+        }
+        if &lower[i..end] != label_lower.as_str() {
+            continue;
+        }
+        let before_ok = char_before(content, i)
+            .map_or(true, |c| !c.is_alphanumeric());
+        let after_ok = char_at(content, end)
+            .map_or(true, |c| !c.is_alphanumeric());
+        if !before_ok || !after_ok {
+            continue;
+        }
+        let matched = &content[i..end];
+        let mut out = String::with_capacity(content.len() + target_id.len() + 8);
+        out.push_str(&content[..i]);
+        out.push_str("[[id:");
+        out.push_str(target_id);
+        out.push_str("][");
+        out.push_str(matched);
+        out.push_str("]]");
+        out.push_str(&content[end..]);
+        return Some(out);
+    }
+    None
+}
+
+#[cfg(test)]
+mod splice_first_whole_word_tests {
+    use super::splice_first_whole_word;
+
+    #[test]
+    fn replaces_first_whole_word_match() {
+        let out = splice_first_whole_word("I love Calvino's work", "Calvino", "abc-123").unwrap();
+        assert_eq!(out, "I love [[id:abc-123][Calvino]]'s work");
+    }
+
+    #[test]
+    fn case_insensitive_match_preserves_original_casing() {
+        let out = splice_first_whole_word("Reading CALVINO today", "calvino", "abc-123").unwrap();
+        assert_eq!(out, "Reading [[id:abc-123][CALVINO]] today");
+    }
+
+    #[test]
+    fn skips_existing_link_with_same_target() {
+        let s = "before [[id:abc-123][Calvino]] middle Calvino after";
+        let out = splice_first_whole_word(s, "Calvino", "abc-123").unwrap();
+        assert_eq!(out, "before [[id:abc-123][Calvino]] middle [[id:abc-123][Calvino]] after");
+    }
+
+    #[test]
+    fn ignores_substring_match() {
+        // "calv" appears inside "Calvino" but is not a whole word — no match.
+        let result = splice_first_whole_word("I love Calvino", "calv", "abc-123");
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn returns_none_when_no_match() {
+        assert!(splice_first_whole_word("nothing here", "Calvino", "abc-123").is_none());
+    }
+
+    #[test]
+    fn handles_multibyte_text_safely() {
+        // The Portuguese "não" contains a 2-byte char. The matcher must
+        // walk char boundaries — byte-level indexing would panic here.
+        let s = "e se eu falar sobre o marcus rivera mas não linkar?";
+        let out = splice_first_whole_word(s, "marcus rivera", "abc-123").unwrap();
+        assert!(out.contains("[[id:abc-123][marcus rivera]]"));
+        assert!(out.contains("não")); // surrounding text preserved
+    }
+
+    #[test]
+    fn matches_multi_word_label() {
+        let out = splice_first_whole_word("hello marcus rivera!", "marcus rivera", "id-1").unwrap();
+        assert_eq!(out, "hello [[id:id-1][marcus rivera]]!");
+    }
 }
 
 #[tauri::command]
@@ -917,6 +1160,13 @@ pub fn add_property_value(
         "UPDATE block_properties SET value = ?1, updated_at = ?2 WHERE id = ?3",
         rusqlite::params![value, now, property_id],
     )?;
+    // A block referenced as a property value is canonically a Library
+    // citizen — ensure it has a Library placement so the property's
+    // outline-item bullet, breadcrumbs, and "Cloned in" entries all line
+    // up against the same canonical home.
+    if let Some(ref rid) = ref_block_id {
+        ensure_library_placement(&conn, rid)?;
+    }
     let _ = sync_tx.0.try_send(());
     Ok(PropertyValue {
         id: val_id,

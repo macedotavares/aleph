@@ -18,6 +18,11 @@ import * as tauri from '../lib/tauri.js'
 // Interface — hooks program against this, never against tauri.ts directly.
 export interface LocalDataService {
   getBlock(id: string): Promise<Block>
+  linkUnlinkedMention(
+    sourceBlockId: string,
+    targetBlockId: string,
+    targetLabel: string,
+  ): Promise<Block>
   createBlock(
     content: string,
     blockType: string | null,
@@ -82,6 +87,9 @@ export interface LocalDataService {
 
 class TauriLocalDataService implements LocalDataService {
   getBlock(id: string) { return tauri.getBlock(id) }
+  linkUnlinkedMention(sourceBlockId: string, targetBlockId: string, targetLabel: string) {
+    return tauri.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
+  }
   createBlock(content: string, blockType: string | null, parentId: string | null, position: string) {
     return tauri.createBlock(content, blockType, parentId, position)
   }

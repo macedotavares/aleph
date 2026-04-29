@@ -16,6 +16,10 @@ interface ListedBlockEntryProps {
   selfIndex: number
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
+  // Only set in the "Unlinked mentions" subsection — when present, renders
+  // a small "Link this" affordance that converts the text mention in the
+  // entry's source block into a real org link.
+  onLinkMention?: ((sourceBlockId: string) => void) | undefined
 }
 
 // Renders a block as it appears in a "listing" context (tag pages, backlinks):
@@ -28,6 +32,7 @@ export function ListedBlockEntry({
   selfIndex,
   onHoist,
   onNavigateAbsolute,
+  onLinkMention,
 }: ListedBlockEntryProps) {
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
@@ -91,6 +96,18 @@ export function ListedBlockEntry({
         onHoist={handleHoist}
         calendarMeta={null}
       />
+      {onLinkMention && (
+        <div className="references-entry-actions">
+          <button
+            className="references-entry-link-button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onLinkMention(entry.block.id)}
+            title="Convert this text mention into a real link"
+          >
+            Link this
+          </button>
+        </div>
+      )}
     </div>
   )
 }

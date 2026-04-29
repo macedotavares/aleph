@@ -421,6 +421,19 @@ function PropertyValueOutlineItemInner({
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
+  // Bullet click on a property-value block must hoist via the *canonical*
+  // path (Library), not the current view's ancestorIds (which would route
+  // through the property-holding block and yield a misleading breadcrumb
+  // like "Library > Invisible Cities >" for an author's name).
+  // `onHoist` already accepts an absolute fullPath in its third arg.
+  const handleBulletHoist = useCallback(
+    async (id: string, _ancestors: string[]) => {
+      const fullPath = await localDataService.getBlockAncestors(id)
+      onHoist(id, [], fullPath)
+    },
+    [onHoist],
+  )
+
   const useTypedEditor =
     propertyType && propertyType !== 'text' && propertyType !== 'number' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file'
 
@@ -431,8 +444,13 @@ function PropertyValueOutlineItemInner({
           blockId={blockId}
           ancestorIds={ancestorIds}
           hasHiddenContent={hasChildren}
-          isClone={false}
-          onHoist={onHoist}
+          // Property-value rendering is by definition a duplicate display:
+          // the block's home is its canonical placement (typically Library)
+          // and we're showing it here via ref_block_id. Always show the
+          // clone bullet — placementCount alone misses this case because
+          // property-value references aren't separate placements.
+          isClone={true}
+          onHoist={handleBulletHoist}
           tinted={tags.length > 0}
         />
       }

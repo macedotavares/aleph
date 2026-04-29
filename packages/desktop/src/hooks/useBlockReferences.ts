@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { BlockReferences, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { useTopicVersion } from '../contexts/DataVersion.js'
 
 const PAGE_SIZE = 20
 
@@ -11,6 +12,12 @@ interface PropertyPagination {
 }
 
 export function useBlockReferences(blockId: string, currentParentId: string | null) {
+  // Subscribe to a "references:<blockId>" topic so callers (e.g. the
+  // "Link this" button on unlinked mentions) can trigger a refresh by
+  // bumping that topic. Also subscribes to the global topic via the
+  // DataVersion context so a `bump()` with no args still works.
+  const refsVersion = useTopicVersion(`references:${blockId}`)
+
   const [references, setReferences] = useState<BlockReferences | null>(null)
   const [unlinkedMentions, setUnlinkedMentions] = useState<UnlinkedMentions | null>(null)
   const [loading, setLoading] = useState(true)
@@ -59,7 +66,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
       })
       .catch(() => setReferences(null))
       .finally(() => setLoading(false))
-  }, [blockId, currentParentId])
+  }, [blockId, currentParentId, refsVersion])
 
   // First page of unlinked entries is loaded with the initial fetch above —
   // no separate fetch on expand needed.

@@ -116,6 +116,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_org_path,
             commands::blocks::get_block,
+            commands::blocks::link_unlinked_mention,
             commands::blocks::create_block,
             commands::blocks::update_block,
             commands::blocks::get_block_tags,

@@ -987,7 +987,7 @@ fn parse_property_values(raw: &str) -> Vec<(String, Option<String>)> {
 ///   - …
 /// The old implementation produced `b0`..`b9`, `c0`..`c9`, etc., which the
 /// JS library rejects as malformed and fails to `generateKeyBetween` over.
-fn index_to_key(n: usize) -> String {
+pub fn index_to_key(n: usize) -> String {
     let mut remaining = n;
     let mut prefix_idx: u32 = 0;
     loop {

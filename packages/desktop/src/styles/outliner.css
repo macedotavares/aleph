@@ -1064,3 +1064,30 @@
 .references-load-more:hover {
   background: #f5f3ff;
 }
+
+/* "Link this" affordance for unlinked mentions. Pin to the right of the
+   entry row so it lines up with the block content, not on a new line. */
+.references-entry {
+  position: relative;
+}
+
+.references-entry-actions {
+  position: absolute;
+  right: 8px;
+  top: 4px;
+}
+
+.references-entry-link-button {
+  background: none;
+  border: 1px solid #e5e7eb;
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 11px;
+  color: #6366f1;
+  border-radius: 3px;
+}
+
+.references-entry-link-button:hover {
+  background: #f5f3ff;
+  border-color: #c7d2fe;
+}

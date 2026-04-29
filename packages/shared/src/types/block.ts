@@ -116,6 +116,18 @@ export interface ReferenceEntry {
   ancestors: AncestorEntry[]
 }
 
+// One entry in the "Cloned in" section. The hoisted block has a clone under
+// `parentBlock`; the entry surfaces the parent (rendered as an OutlineItem)
+// with breadcrumbs that stop at the grandparent — the clone itself is not
+// repeated, since the hoisted view already shows it.
+export interface ClonedInEntry {
+  parentBlock: Block
+  parentPlacement: Placement
+  parentPlacementCount: number
+  clonedBlockId: string
+  ancestors: AncestorEntry[]
+}
+
 export interface PropertyReferenceGroup {
   propertyName: string
   propertyId: string
@@ -126,7 +138,7 @@ export interface PropertyReferenceGroup {
 export interface BlockReferences {
   mentionedIn: ReferenceEntry[]
   mentionedInTotal: number
-  clonedIn: ReferenceEntry[]
+  clonedIn: ClonedInEntry[]
   clonedInTotal: number
   appearsAsProperty: PropertyReferenceGroup[]
   // Tag names whose schema references this block as a property. Only

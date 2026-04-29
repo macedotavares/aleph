@@ -314,6 +314,23 @@ pub struct PropertyReferenceGroup {
     pub total: i64,
 }
 
+/// One "Cloned in" entry. We surface the *parent* block (where the clone
+/// lives) — not the clone itself — so the user sees the surrounding
+/// context. Breadcrumbs stop at the grandparent, since the parent is
+/// rendered as an OutlineItem below.
+#[derive(Debug, Serialize)]
+pub struct ClonedInEntry {
+    #[serde(rename = "parentBlock")]
+    pub parent_block: Block,
+    #[serde(rename = "parentPlacement")]
+    pub parent_placement: Placement,
+    #[serde(rename = "parentPlacementCount")]
+    pub parent_placement_count: i64,
+    #[serde(rename = "clonedBlockId")]
+    pub cloned_block_id: String,
+    pub ancestors: Vec<AncestorEntry>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct BlockReferences {
     #[serde(rename = "mentionedIn")]
@@ -321,7 +338,7 @@ pub struct BlockReferences {
     #[serde(rename = "mentionedInTotal")]
     pub mentioned_in_total: i64,
     #[serde(rename = "clonedIn")]
-    pub cloned_in: Vec<ReferenceEntry>,
+    pub cloned_in: Vec<ClonedInEntry>,
     #[serde(rename = "clonedInTotal")]
     pub cloned_in_total: i64,
     #[serde(rename = "appearsAsProperty")]
@@ -343,7 +360,7 @@ pub struct UnlinkedMentions {
 // ---------------------------------------------------------------------------
 
 /// Strip org links `[[id:uuid][label]]` → `label`. Non-link text is kept as-is.
-fn strip_org_links(content: &str) -> String {
+pub fn strip_org_links(content: &str) -> String {
     let mut result = String::with_capacity(content.len());
     let mut remaining = content;
     while !remaining.is_empty() {
@@ -372,9 +389,34 @@ fn strip_org_links(content: &str) -> String {
     result
 }
 
+/// Pick the canonical placement for a block. Library is canonical: any
+/// placement whose `parent_id == LIBRARY_BLOCK_ID` wins. Otherwise the
+/// oldest placement (`created_at ASC`) is treated as canonical so the
+/// result is deterministic. Returns None if the block has no placements.
+pub fn pick_canonical_placement(conn: &Connection, block_id: &str) -> Option<Placement> {
+    conn.query_row(
+        "SELECT id, block_id, parent_id, position, created_at
+         FROM placements
+         WHERE block_id = ?1
+         ORDER BY (parent_id = ?2) DESC, created_at ASC
+         LIMIT 1",
+        rusqlite::params![block_id, LIBRARY_BLOCK_ID],
+        |row| {
+            Ok(Placement {
+                id: row.get(0)?,
+                block_id: row.get(1)?,
+                parent_id: row.get(2)?,
+                position: row.get(3)?,
+                created_at: row.get(4)?,
+            })
+        },
+    )
+    .ok()
+}
+
 /// Case-insensitive whole-word match. Returns true if `needle` appears in `haystack`
 /// bounded by non-alphanumeric characters (or string edges).
-fn is_whole_word_match(haystack: &str, needle: &str) -> bool {
+pub fn is_whole_word_match(haystack: &str, needle: &str) -> bool {
     let h = haystack.to_lowercase();
     let n = needle.to_lowercase();
     if n.is_empty() {
@@ -400,13 +442,18 @@ pub fn build_ancestor_paths(
     conn: &Connection,
     parent_ids: &[Option<String>],
 ) -> HashMap<String, Vec<AncestorEntry>> {
-    // Build block_id → parent_id map from all placements.
-    // For blocks with multiple placements, keep the first one found.
+    // Build block_id → parent_id map from all placements. For blocks with
+    // multiple placements, prefer the Library placement (canonical) so the
+    // breadcrumb walks the same trail regardless of which clone the entry
+    // points to. This is the same rule as `pick_canonical_placement`,
+    // applied in bulk so we avoid one query per ancestor.
     let mut parent_map: HashMap<String, String> = HashMap::new();
     if let Ok(mut stmt) = conn.prepare(
-        "SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL",
+        "SELECT block_id, parent_id FROM placements
+         WHERE parent_id IS NOT NULL
+         ORDER BY (parent_id = ?1) DESC, created_at ASC",
     ) {
-        if let Ok(rows) = stmt.query_map([], |row| {
+        if let Ok(rows) = stmt.query_map(rusqlite::params![LIBRARY_BLOCK_ID], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         }) {
             for row in rows.flatten() {
@@ -536,51 +583,99 @@ pub fn get_block_references(
 
     let mentions: Vec<FtsRow> = mentions_rows.filter_map(|r| r.ok()).collect();
 
-    // --- 2. Clones: every other placement of this same block. The
-    // hoisted view already shows one placement; "Cloned in" surfaces the
-    // remaining locations so the user can navigate between them. ---
+    // --- 2. Clones: every other placement of this same block, surfaced
+    // as the *parent* it lives under (not the clone itself, which the
+    // hoisted view already shows). Two clones sharing a parent collapse
+    // to one entry; the breadcrumb stops at the grandparent so the parent
+    // can render as an OutlineItem. ---
     let mut clones_stmt = conn.prepare(
-        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
-         FROM placements p
-         JOIN blocks b ON b.id = p.block_id
-         WHERE p.block_id = ?1
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY p.created_at ASC",
+        "SELECT parent_id FROM placements
+         WHERE block_id = ?1
+         ORDER BY created_at ASC",
     )?;
 
-    let clone_rows = clones_stmt.query_map(rusqlite::params![&block_id], |row| {
-        Ok(FtsRow {
-            block: Block {
-                id: row.get(0)?,
-                content: row.get(1)?,
-                block_type: row.get(2)?,
-                created_at: row.get(3)?,
-                updated_at: row.get(4)?,
-            },
-            placement: Placement {
-                id: row.get(5)?,
-                block_id: row.get(6)?,
-                parent_id: row.get(7)?,
-                position: row.get(8)?,
-                created_at: row.get(9)?,
-            },
-            placement_count: row.get(10)?,
-        })
-    })?;
-
-    // Exclude the placement matching the parent the user is currently
-    // viewing — otherwise the hoisted location would appear in its own
-    // references list. parent_id is matched as Option so a None on either
-    // side compares correctly.
-    let clones: Vec<FtsRow> = clone_rows
+    let clone_parent_ids: Vec<Option<String>> = clones_stmt
+        .query_map(rusqlite::params![&block_id], |row| {
+            row.get::<_, Option<String>>(0)
+        })?
         .filter_map(|r| r.ok())
-        .filter(|c| c.placement.parent_id != current_parent_id)
+        // Exclude the placement the user is currently viewing through —
+        // otherwise the hoisted location would appear in its own list.
+        .filter(|pid| pid != &current_parent_id)
         .collect();
 
+    // Dedup parent ids while preserving order.
+    let mut seen_parents: HashSet<String> = HashSet::new();
+    let unique_parent_ids: Vec<String> = clone_parent_ids
+        .into_iter()
+        .flatten()
+        .filter(|pid| seen_parents.insert(pid.clone()))
+        // Skip placements directly under root — they have no parent block
+        // to render as an outline item.
+        .filter(|pid| pid != ROOT_BLOCK_ID)
+        .collect();
+
+    // For each unique parent id: load parent block, pick its canonical
+    // placement (Library if present, else oldest), and remember its
+    // grandparent id for breadcrumb computation.
+    struct ParentRow {
+        parent_block: Block,
+        parent_placement: Placement,
+        parent_placement_count: i64,
+        grandparent_id: Option<String>,
+    }
+
+    let mut parents: Vec<ParentRow> = Vec::new();
+    for pid in &unique_parent_ids {
+        // Skip if the parent block is trashed.
+        let trashed: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM trash WHERE block_id = ?1",
+                [pid],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
+        if trashed > 0 {
+            continue;
+        }
+        let parent_block = match conn.query_row(
+            "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+            [pid],
+            |row| {
+                Ok(Block {
+                    id: row.get(0)?,
+                    content: row.get(1)?,
+                    block_type: row.get(2)?,
+                    created_at: row.get(3)?,
+                    updated_at: row.get(4)?,
+                })
+            },
+        ) {
+            Ok(b) => b,
+            Err(_) => continue,
+        };
+        let canonical = match pick_canonical_placement(&conn, pid) {
+            Some(p) => p,
+            None => continue,
+        };
+        let placement_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM placements WHERE block_id = ?1",
+                [pid],
+                |row| row.get(0),
+            )
+            .unwrap_or(1);
+        let grandparent_id = canonical.parent_id.clone();
+        parents.push(ParentRow {
+            parent_block,
+            parent_placement: canonical,
+            parent_placement_count: placement_count,
+            grandparent_id,
+        });
+    }
+
     let mentioned_in_total = mentions.len() as i64;
-    let cloned_in_total = clones.len() as i64;
+    let cloned_in_total = parents.len() as i64;
 
     // --- 3. Apply pagination ---
     let mentions_page: Vec<FtsRow> = mentions
@@ -588,13 +683,15 @@ pub fn get_block_references(
         .skip(mentions_offset as usize)
         .take(mentions_limit as usize)
         .collect();
-    let clones_page: Vec<FtsRow> = clones
+    let parents_page: Vec<ParentRow> = parents
         .into_iter()
         .skip(clones_offset as usize)
         .take(clones_limit as usize)
         .collect();
 
-    // --- 4. Property references ---
+    // --- 4. Property references. Anchor each property-holding block to
+    // its canonical placement (Library if present, else oldest) so a
+    // block with multiple clones produces one entry, not one per clone.
     let mut prop_stmt = conn.prepare(
         "SELECT bp.key, bp.property_id,
                 b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -603,7 +700,12 @@ pub fn get_block_references(
          FROM block_property_values bpv
          JOIN block_properties bp ON bp.id = bpv.property_id
          JOIN blocks b ON b.id = bp.block_id
-         JOIN placements p ON p.block_id = b.id
+         JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?2) DESC, created_at ASC
+             LIMIT 1
+         )
          WHERE bpv.ref_block_id = ?1
          AND b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY bp.key, b.updated_at DESC",
@@ -617,7 +719,7 @@ pub fn get_block_references(
         placement_count: i64,
     }
 
-    let prop_rows = prop_stmt.query_map(rusqlite::params![block_id], |row| {
+    let prop_rows = prop_stmt.query_map(rusqlite::params![block_id, LIBRARY_BLOCK_ID], |row| {
         Ok(PropRow {
             property_name: row.get(0)?,
             property_id: row.get(1)?,
@@ -653,11 +755,15 @@ pub fn get_block_references(
         }
     }
 
-    // --- 5. Build ancestor paths for all paginated results ---
+    // --- 5. Build ancestor paths for all paginated results.
+    // Mentions and property entries breadcrumb to their placement.parent_id.
+    // Cloned-in entries breadcrumb to the *grandparent* — the parent's own
+    // canonical placement parent — since the parent itself is rendered as
+    // an OutlineItem below the breadcrumb.
     let all_parent_ids: Vec<Option<String>> = mentions_page
         .iter()
-        .chain(clones_page.iter())
         .map(|r| r.placement.parent_id.clone())
+        .chain(parents_page.iter().map(|p| p.grandparent_id.clone()))
         .chain(
             prop_groups
                 .iter()
@@ -694,9 +800,23 @@ pub fn get_block_references(
         .map(|r| to_ref_entry(r, &ancestor_map))
         .collect();
 
-    let cloned_in: Vec<ReferenceEntry> = clones_page
+    let cloned_in: Vec<ClonedInEntry> = parents_page
         .into_iter()
-        .map(|r| to_ref_entry(r, &ancestor_map))
+        .map(|p| {
+            let anc = p
+                .grandparent_id
+                .as_ref()
+                .and_then(|gid| ancestor_map.get(gid))
+                .cloned()
+                .unwrap_or_default();
+            ClonedInEntry {
+                parent_block: p.parent_block,
+                parent_placement: p.parent_placement,
+                parent_placement_count: p.parent_placement_count,
+                cloned_block_id: block_id.clone(),
+                ancestors: anc,
+            }
+        })
         .collect();
 
     let appears_as_property: Vec<PropertyReferenceGroup> = prop_groups
@@ -877,10 +997,16 @@ pub fn get_block_ancestors(
     let mut current_id: String = block_id;
 
     for _ in 0..15 {
+        // Prefer the Library placement when the block has more than one,
+        // so hoisting from a non-canonical context (e.g. a property field)
+        // still yields the same breadcrumb trail as hoisting from Library.
         let parent_id: Option<String> = conn
             .query_row(
-                "SELECT parent_id FROM placements WHERE block_id = ?1 LIMIT 1",
-                rusqlite::params![&current_id],
+                "SELECT parent_id FROM placements
+                 WHERE block_id = ?1
+                 ORDER BY (parent_id = ?2) DESC, created_at ASC
+                 LIMIT 1",
+                rusqlite::params![&current_id, LIBRARY_BLOCK_ID],
                 |row: &rusqlite::Row| row.get::<_, Option<String>>(0),
             )
             .unwrap_or(None);

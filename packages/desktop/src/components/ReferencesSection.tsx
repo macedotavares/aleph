@@ -1,9 +1,13 @@
 import { useState, useCallback } from 'react'
-import type { ReferenceEntry } from '@aleph/shared'
+import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
+import { ClonedBlockEntry } from './ClonedBlockEntry.js'
+import { localDataService } from '../services/local-data-service.js'
+import { contentToPlainText } from '../lib/render-links.js'
 
 // ---------------------------------------------------------------------------
 // ReferencesSection — master container
@@ -31,6 +35,29 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
     loadMoreUnlinked,
   } = useBlockReferences(blockId, currentParentId)
   const { navigateToTag } = useNavigationContext()
+  const { bump } = useDataVersion()
+
+  // Convert one unlinked text mention into a real `[[id:...]]` link in
+  // the source block. Fetch the hoisted block's content on click rather
+  // than relying on a useBlock effect — avoids a stale-empty-label race
+  // when the user clicks before the hoisted block has loaded.
+  const handleLinkMention = useCallback(
+    async (sourceBlockId: string) => {
+      try {
+        const target = await localDataService.getBlock(blockId)
+        const targetLabel = contentToPlainText(target.content || '')
+        if (!targetLabel) return
+        await localDataService.linkUnlinkedMention(sourceBlockId, blockId, targetLabel)
+        // Refresh the source block's editor (its content changed) and
+        // reload the references panel so the entry moves out of
+        // "Unlinked mentions" into "Mentioned in".
+        bump([`block:${sourceBlockId}`, `references:${blockId}`])
+      } catch (err) {
+        console.error('linkUnlinkedMention failed:', err)
+      }
+    },
+    [blockId, bump],
+  )
 
   if (loading || !references) return null
 
@@ -64,11 +91,9 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
         )}
 
         {hasClones && (
-          <ReferenceSubsection
-            title="Cloned in"
+          <ClonedInSubsection
             entries={references.clonedIn}
             total={references.clonedInTotal}
-            defaultExpanded
             onLoadMore={loadMoreClones}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
@@ -121,6 +146,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             onLoadMore={loadMoreUnlinked}
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
+            onLinkMention={handleLinkMention}
           />
         )}
       </div>
@@ -141,6 +167,10 @@ interface ReferenceSubsectionProps {
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
   onToggle?: (expanded: boolean) => void
+  // Only set for the "Unlinked mentions" subsection — when present, each
+  // entry shows a "Link this" button that converts the text mention into
+  // a real link.
+  onLinkMention?: (sourceBlockId: string) => void
 }
 
 function ReferenceSubsection({
@@ -152,6 +182,7 @@ function ReferenceSubsection({
   onHoist,
   onNavigateAbsolute,
   onToggle,
+  onLinkMention,
 }: ReferenceSubsectionProps) {
   const [expanded, setExpanded] = useState(defaultExpanded)
 
@@ -179,6 +210,65 @@ function ReferenceSubsection({
       {expanded && entries.map((entry, index) => (
         <ListedBlockEntry
           key={`${entry.block.id}-${entry.placement.id}`}
+          entry={entry}
+          siblings={entries}
+          selfIndex={index}
+          onHoist={onHoist}
+          onNavigateAbsolute={onNavigateAbsolute}
+          onLinkMention={onLinkMention}
+        />
+      ))}
+
+      {showLoadMore && (
+        <button className="references-load-more" onClick={onLoadMore}>
+          Show more…
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// ClonedInSubsection — same shape as ReferenceSubsection but renders
+// ClonedInEntry items (parent block as OutlineItem, breadcrumbs to
+// grandparent).
+// ---------------------------------------------------------------------------
+
+interface ClonedInSubsectionProps {
+  entries: ClonedInEntry[]
+  total: number
+  onLoadMore: () => void
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
+  onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
+}
+
+function ClonedInSubsection({
+  entries,
+  total,
+  onLoadMore,
+  onHoist,
+  onNavigateAbsolute,
+}: ClonedInSubsectionProps) {
+  const [expanded, setExpanded] = useState(true)
+  const handleToggle = useCallback(() => setExpanded((e) => !e), [])
+  const countLabel = total >= 0 ? total : ''
+  const showLoadMore = expanded && total > 0 && entries.length < total
+
+  return (
+    <div className="references-subsection">
+      <button className="references-subsection-header" onClick={handleToggle}>
+        <span className="references-subsection-toggle">
+          {expanded ? '▾' : '▸'}
+        </span>
+        <span className="references-subsection-title">Cloned in</span>
+        {countLabel !== '' && (
+          <span className="references-subsection-count">({countLabel})</span>
+        )}
+      </button>
+
+      {expanded && entries.map((entry, index) => (
+        <ClonedBlockEntry
+          key={`${entry.parentBlock.id}-${entry.parentPlacement.id}`}
           entry={entry}
           siblings={entries}
           selfIndex={index}

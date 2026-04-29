@@ -26,6 +26,18 @@ export async function getBlock(id: string): Promise<Block> {
   return invoke<Block>('get_block', { id })
 }
 
+export async function linkUnlinkedMention(
+  sourceBlockId: string,
+  targetBlockId: string,
+  targetLabel: string,
+): Promise<Block> {
+  return invoke<Block>('link_unlinked_mention', {
+    sourceBlockId,
+    targetBlockId,
+    targetLabel,
+  })
+}
+
 export async function createBlock(
   content: string,
   blockType: string | null,
