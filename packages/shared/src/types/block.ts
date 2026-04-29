@@ -129,6 +129,9 @@ export interface BlockReferences {
   clonedIn: ReferenceEntry[]
   clonedInTotal: number
   appearsAsProperty: PropertyReferenceGroup[]
+  // Tag names whose schema references this block as a property. Only
+  // populated when the hoisted block is a property definition.
+  usedByTags: string[]
 }
 
 export interface UnlinkedMentions {

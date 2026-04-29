@@ -121,29 +121,34 @@ export function TagView({ tag }: TagViewProps) {
 
             <div className="hoist-title" style={{ cursor: 'default' }}>{tag}</div>
 
-            <div style={{ marginBottom: '16px' }}>
-              <div className="tag-view-section-header">Schema</div>
+            <div className="references-subsection">
+              <div className="references-subsection-header references-subsection-static">
+                <span className="references-subsection-title">Schema</span>
+              </div>
               <PropertyDefinitionsList tag={tag} onHoist={handleHoist} />
             </div>
 
-            <div className="tag-view-section-header">
-              {blocks.length} {blocks.length === 1 ? 'block' : 'blocks'}
-            </div>
-            {blocks.map((entry, index) => (
-              <ListedBlockEntry
-                key={`${entry.block.id}-${entry.placement.id}`}
-                entry={entry}
-                siblings={blocks}
-                selfIndex={index}
-                onHoist={handleHoist}
-                onNavigateAbsolute={handleNavigateAbsolute}
-              />
-            ))}
-            {blocks.length === 0 && (
-              <div className="outliner-empty">
-                No blocks tagged {tag} yet.
+            <div className="references-subsection">
+              <div className="references-subsection-header references-subsection-static">
+                <span className="references-subsection-title">Tagged blocks</span>
+                <span className="references-subsection-count">({blocks.length})</span>
               </div>
-            )}
+              {blocks.map((entry, index) => (
+                <ListedBlockEntry
+                  key={`${entry.block.id}-${entry.placement.id}`}
+                  entry={entry}
+                  siblings={blocks}
+                  selfIndex={index}
+                  onHoist={handleHoist}
+                  onNavigateAbsolute={handleNavigateAbsolute}
+                />
+              ))}
+              {blocks.length === 0 && (
+                <div className="outliner-empty">
+                  No blocks tagged {tag} yet.
+                </div>
+              )}
+            </div>
           </div>
         </OutlinerProvider>
       </HistoryProvider>

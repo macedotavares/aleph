@@ -326,6 +326,10 @@ pub struct BlockReferences {
     pub cloned_in_total: i64,
     #[serde(rename = "appearsAsProperty")]
     pub appears_as_property: Vec<PropertyReferenceGroup>,
+    /// When the hoisted block is a property definition, the names of
+    /// the tags whose schema includes it. Empty otherwise.
+    #[serde(rename = "usedByTags")]
+    pub used_by_tags: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -728,12 +732,22 @@ pub fn get_block_references(
         })
         .collect();
 
+    // --- 7. Tags whose schema includes this block as a property ---
+    let mut used_by_tags_stmt = conn.prepare(
+        "SELECT DISTINCT tag FROM tag_properties WHERE property_id = ?1 ORDER BY tag",
+    )?;
+    let used_by_tags: Vec<String> = used_by_tags_stmt
+        .query_map([&block_id], |row| row.get::<_, String>(0))?
+        .filter_map(|r| r.ok())
+        .collect();
+
     Ok(BlockReferences {
         mentioned_in,
         mentioned_in_total,
         cloned_in,
         cloned_in_total,
         appears_as_property,
+        used_by_tags,
     })
 }
 

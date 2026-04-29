@@ -13,11 +13,11 @@
 - [x] remove # from tag name. Keep it only in the tag pill as a UI marker.
 - [x] persist expanded/collapsed state of blocks
 - [x] don’t add org property drawers to blocks until it’s necessary, e.g. when a block is linked and needs an ID.
-- [ ] implement consistent “backlinks” blocks across all views. Make the lists of backlinks visually and functionally similar to the outliner. Show results collapsed by default.
-	- [ ] blocks show which other blocks link to them
+- [x] implement consistent “backlinks” blocks across all views. Make the lists of backlinks visually and functionally similar to the outliner. Show results collapsed by default.
+	- [x] blocks show which other blocks link to them
 	- [x] clones show other clone instances
-	- [ ] tags show which blocks are tagged with them
-	- [ ] properties show which tags use them
+	- [x] tags show which blocks are tagged with them
+	- [x] properties show which tags use them
 - [ ] Use notes as block descriptions. Especially useful to add instructions and context to configuration nodes.
 - [x] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
 	- [x] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
@@ -30,7 +30,7 @@
 - [x] when backspacing on an empty node, the cursor should move to the end of the previous one. It currently moves to the start.
 - [x] Moving blocks with Cmd+shift+arrow
 	- currently, moving a block up and down ignores its original nesting level, progressively promoting it until it’s at the root. Subsequent moving makes it jump over siblings. I want to mimic Workflowy’s behaviour: blocks can only move if they’re able to maintain their current nesting level.
-- [ ] increase font size to 16px
+- [x] increase font size to 16px
 	- make sure bullets still align
 	- adjust line height accordingly
 - [x] allow tagging of hoisted blocks, either via menu or # shortcut

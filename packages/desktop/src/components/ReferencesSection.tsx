@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react'
 import type { ReferenceEntry } from '@aleph/shared'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 
 // ---------------------------------------------------------------------------
@@ -29,17 +30,19 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
     loadMoreProperty,
     loadMoreUnlinked,
   } = useBlockReferences(blockId, currentParentId)
+  const { navigateToTag } = useNavigationContext()
 
   if (loading || !references) return null
 
   const hasMentions = references.mentionedInTotal > 0
   const hasClones = references.clonedInTotal > 0
   const hasProperties = references.appearsAsProperty.some((g) => g.total > 0)
+  const hasUsedByTags = references.usedByTags.length > 0
   // Drive visibility off the loaded entries — see useBlockReferences for
   // why we no longer trust `total` in isolation.
   const showUnlinked = (unlinkedMentions?.entries.length ?? 0) > 0
 
-  if (!hasMentions && !hasClones && !hasProperties && !showUnlinked) return null
+  if (!hasMentions && !hasClones && !hasProperties && !hasUsedByTags && !showUnlinked) return null
 
   // Give the references panel its own collapse state — blocks listed here
   // default collapsed, user toggles don't leak into the main outliner's state.
@@ -88,6 +91,26 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             />
           )
         })}
+
+        {hasUsedByTags && (
+          <div className="references-subsection">
+            <div className="references-subsection-header references-subsection-static">
+              <span className="references-subsection-title">Used by tags</span>
+              <span className="references-subsection-count">({references.usedByTags.length})</span>
+            </div>
+            <div className="references-tag-pills">
+              {references.usedByTags.map((tag) => (
+                <button
+                  key={tag}
+                  className="block-tag-name"
+                  onClick={() => navigateToTag(tag)}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {showUnlinked && unlinkedMentions && (
           <ReferenceSubsection

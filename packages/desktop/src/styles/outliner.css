@@ -20,7 +20,7 @@
  *   .block-editor-input   uses `line-height: 1.5` and `padding-top: 2px`
  *
  * Both sides compute to the same first-line centre only when the toggle's
- * `em` base equals the text font-size (14px).  That means:
+ * `em` base equals the text font-size (16px).  That means:
  *   → NEVER set font-size on .outline-item-toggle itself.
  *   → If the icon needs a different size, put font-size on a child <span>
  *     inside the toggle, not on the toggle element.
@@ -30,7 +30,7 @@
 .outline-item-toggle {
   width: 20px;
   flex-shrink: 0;
-  height: 1.5em;      /* = 1.5 × 14px = 21px — must match text line-height */
+  height: 1.5em;      /* = 1.5 × 16px = 24px — must match text line-height */
   margin-top: 2px;    /* must match .block-editor-input padding-top */
   align-self: flex-start;
   display: flex;
@@ -511,7 +511,7 @@
 
 .tag-schema-key {
   flex: 1;
-  font-size: 14px;
+  font-size: 16px;
   color: #333;
   padding: 2px 0;
 }
@@ -658,7 +658,7 @@
 
 .property-placeholder-text {
   color: #ccc;
-  font-size: 14px;
+  font-size: 16px;
   font-style: italic;
   user-select: none;
 }
@@ -926,7 +926,7 @@
 .typed-editor-url-link {
   color: #4f46e5;
   text-decoration: none;
-  font-size: 14px;
+  font-size: 16px;
   flex-shrink: 0;
 }
 
@@ -996,6 +996,20 @@
   font-size: 11px;
   color: #ccc;
   font-weight: 400;
+}
+
+/* "Used by tags" header has no expand/collapse — drop the pointer
+   cursor and the toggle column. */
+.references-subsection-static {
+  cursor: default;
+  padding-left: 6px;
+}
+
+.references-tag-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 4px 20px;
 }
 
 .references-entry {
