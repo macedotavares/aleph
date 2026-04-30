@@ -1302,22 +1302,6 @@
 /* Property table — tabular layout for hoisted block properties */
 /* property-table-section removed — properties now reuse outline-item layout for alignment */
 
-.property-table-toggle {
-  background: none;
-  border: none;
-  padding: 4px 0;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #aaa;
-}
-
-.property-table-toggle:hover {
-  color: #666;
-}
-
 .property-table {
   border: 1px solid #f0f0f0;
   border-radius: 6px;
@@ -1435,8 +1419,10 @@
   margin-bottom: 12px;
 }
 
-.references-subsection-header {
-  display: flex;
+/* Shared disclosure toggle (▶/▼ + uppercase label + optional count) — used
+   by the Properties section header and References subsection headers. */
+.disclosure-toggle {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 0 4px 20px;
@@ -1444,15 +1430,52 @@
   user-select: none;
   background: none;
   border: none;
-  width: 100%;
   text-align: left;
+  font: inherit;
 }
 
-.references-subsection-toggle {
+.disclosure-toggle-icon {
   font-size: 11px;
   color: #aaa;
-  width: 14px;
+  width: 10px;
+  line-height: 1;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.disclosure-toggle-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #999;
+}
+
+.disclosure-toggle-count {
+  font-size: 11px;
+  color: #ccc;
+  font-weight: 400;
+}
+
+.disclosure-toggle:hover .disclosure-toggle-icon {
+  color: #666;
+}
+
+/* Static (non-collapsible) header used for "Used by tags", "Schema",
+   "Tagged blocks". Same visual rhythm as .disclosure-toggle but without the
+   triangle column. */
+.references-subsection-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 4px 20px;
+  user-select: none;
+  background: none;
+  border: none;
+  width: 100%;
+  text-align: left;
 }
 
 .references-subsection-title {

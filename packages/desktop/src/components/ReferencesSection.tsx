@@ -6,6 +6,7 @@ import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { ClonedBlockEntry } from './ClonedBlockEntry.js'
+import { DisclosureToggle } from './DisclosureToggle.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 
@@ -192,20 +193,16 @@ function ReferenceSubsection({
     onToggle?.(next)
   }, [expanded, onToggle])
 
-  const countLabel = total >= 0 ? total : ''
   const showLoadMore = expanded && total > 0 && entries.length < total
 
   return (
     <div className="references-subsection">
-      <button className="references-subsection-header" onClick={handleToggle}>
-        <span className="references-subsection-toggle">
-          {expanded ? '▾' : '▸'}
-        </span>
-        <span className="references-subsection-title">{title}</span>
-        {countLabel !== '' && (
-          <span className="references-subsection-count">({countLabel})</span>
-        )}
-      </button>
+      <DisclosureToggle
+        expanded={expanded}
+        onToggle={handleToggle}
+        label={title}
+        count={total >= 0 ? total : undefined}
+      />
 
       {expanded && entries.map((entry, index) => (
         <ListedBlockEntry
@@ -251,20 +248,16 @@ function ClonedInSubsection({
 }: ClonedInSubsectionProps) {
   const [expanded, setExpanded] = useState(true)
   const handleToggle = useCallback(() => setExpanded((e) => !e), [])
-  const countLabel = total >= 0 ? total : ''
   const showLoadMore = expanded && total > 0 && entries.length < total
 
   return (
     <div className="references-subsection">
-      <button className="references-subsection-header" onClick={handleToggle}>
-        <span className="references-subsection-toggle">
-          {expanded ? '▾' : '▸'}
-        </span>
-        <span className="references-subsection-title">Cloned in</span>
-        {countLabel !== '' && (
-          <span className="references-subsection-count">({countLabel})</span>
-        )}
-      </button>
+      <DisclosureToggle
+        expanded={expanded}
+        onToggle={handleToggle}
+        label="Cloned in"
+        count={total >= 0 ? total : undefined}
+      />
 
       {expanded && entries.map((entry, index) => (
         <ClonedBlockEntry

@@ -1,6 +1,6 @@
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
-import { BlockRowShell } from './BlockRowShell.js'
+import { DisclosureToggle } from './DisclosureToggle.js'
 import { PropertyField } from './PropertyField.js'
 
 export interface BlockPropertiesSectionProps {
@@ -22,43 +22,31 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   const visible = properties.filter(p => p.source === 'tag' || p.values.length > 0)
   if (visible.length === 0) return null
   return (
-    <BlockRowShell
-      itemClassName="block-properties-item"
-      actions={null}
-      bullet={
-        <span className="outline-item-toggle">
-          <button className="property-table-toggle" onClick={toggle}>
-            {collapsed ? '▶' : '▼'}
-          </button>
-        </span>
-      }
-      content={
-        <button className="property-table-toggle" onClick={toggle}>
-          Properties
-        </button>
-      }
-      collapsed={collapsed}
-      below={
-        <div className="property-table">
-          {visible.map((p) => (
-            <div key={p.id} className="property-table-row">
-              <div className="property-table-key">
-                <span className="property-table-key-name">{p.key}</span>
+    <div className="outline-item block-properties-item">
+      <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
+      {!collapsed && (
+        <div className="outline-item-children">
+          <div className="property-table">
+            {visible.map((p) => (
+              <div key={p.id} className="property-table-row">
+                <div className="property-table-key">
+                  <span className="property-table-key-name">{p.key}</span>
+                </div>
+                <div className="property-table-values">
+                  <PropertyField
+                    property={p}
+                    onAddValue={addValue}
+                    onRemoveValue={removeValue}
+                    onReorderValues={reorderValues}
+                    onHoist={onHoist}
+                    ancestorIds={ancestorIds}
+                  />
+                </div>
               </div>
-              <div className="property-table-values">
-                <PropertyField
-                  property={p}
-                  onAddValue={addValue}
-                  onRemoveValue={removeValue}
-                  onReorderValues={reorderValues}
-                  onHoist={onHoist}
-                  ancestorIds={ancestorIds}
-                />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      }
-    />
+      )}
+    </div>
   )
 }
