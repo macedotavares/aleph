@@ -1,25 +1,97 @@
 mod commands;
+mod config;
 mod db;
 mod error;
 mod org;
 
 use db::DbState;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 /// Holds the path to the workspace org file. Read-only after init — no Mutex needed.
-pub struct OrgState(pub std::path::PathBuf);
+pub struct OrgState(pub PathBuf);
 
 /// Channel sender to signal the background org flusher that a sync is needed.
 pub struct OrgSyncTx(pub std::sync::mpsc::SyncSender<()>);
+
+/// Workspace state — always managed, even when no workspace is configured yet,
+/// so the frontend can query status during the first-launch onboarding flow.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkspaceStatusKind {
+    Ready,
+    Missing,
+    NotConfigured,
+}
+
+#[derive(Clone, Debug)]
+pub struct WorkspaceStatus {
+    pub path: Option<PathBuf>,
+    pub status: WorkspaceStatusKind,
+}
+
+pub struct WorkspaceStatusState(pub Mutex<WorkspaceStatus>);
+
+pub struct AppDataDirState(pub PathBuf);
 
 #[tauri::command]
 fn get_org_path(org_state: tauri::State<OrgState>) -> String {
     org_state.0.to_string_lossy().into_owned()
 }
 
+/// Resolve which workspace path (if any) to load on startup.
+/// Performs a one-time migration of legacy `app_data_dir/workspace.org` into config.
+fn resolve_workspace(app_data_dir: &Path) -> WorkspaceStatus {
+    match config::load(app_data_dir) {
+        Ok(Some(cfg)) => {
+            if cfg.workspace_path.exists() {
+                WorkspaceStatus {
+                    path: Some(cfg.workspace_path),
+                    status: WorkspaceStatusKind::Ready,
+                }
+            } else {
+                WorkspaceStatus {
+                    path: Some(cfg.workspace_path),
+                    status: WorkspaceStatusKind::Missing,
+                }
+            }
+        }
+        Ok(None) => {
+            // Legacy migration: if a workspace.org exists in app_data_dir,
+            // adopt it as the configured workspace transparently.
+            let legacy = app_data_dir.join("workspace.org");
+            if legacy.exists() {
+                let cfg = config::WorkspaceConfig {
+                    workspace_path: legacy.clone(),
+                };
+                if let Err(e) = config::save(app_data_dir, &cfg) {
+                    eprintln!("[config] failed to write migrated config: {e}");
+                }
+                WorkspaceStatus {
+                    path: Some(legacy),
+                    status: WorkspaceStatusKind::Ready,
+                }
+            } else {
+                WorkspaceStatus {
+                    path: None,
+                    status: WorkspaceStatusKind::NotConfigured,
+                }
+            }
+        }
+        Err(e) => {
+            eprintln!("[config] failed to load: {e}");
+            WorkspaceStatus {
+                path: None,
+                status: WorkspaceStatusKind::NotConfigured,
+            }
+        }
+    }
+}
+
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -35,73 +107,72 @@ pub fn run() {
                 let _ = std::fs::write(&crash_log_path, &msg);
             }));
 
-            let conn = db::init_db(&app_data_dir)
-                .map_err(|e| format!("Failed to initialise database: {e}"))?;
+            let workspace = resolve_workspace(&app_data_dir);
 
-            let org_path = app_data_dir.join("workspace.org");
+            // Always managed so workspace commands work regardless of state.
+            app.manage(AppDataDirState(app_data_dir.clone()));
+            app.manage(WorkspaceStatusState(Mutex::new(workspace.clone())));
 
-            // If the org file exists, rebuild SQLite from it — this makes the
-            // org file the canonical source of truth at startup, so edits made
-            // in Emacs or any external editor survive a restart.
-            if org_path.exists() {
-                match std::fs::read_to_string(&org_path) {
+            // Only initialize DB and org pipeline when we have a usable workspace.
+            // Otherwise the frontend will render the setup screen and call
+            // workspace commands to configure one (which restarts the app).
+            if let (WorkspaceStatusKind::Ready, Some(org_path)) =
+                (&workspace.status, workspace.path.as_ref())
+            {
+                let conn = db::init_db(&app_data_dir)
+                    .map_err(|e| format!("Failed to initialise database: {e}"))?;
+
+                match std::fs::read_to_string(org_path) {
                     Ok(content) => {
                         if let Err(e) = org::load_into_sqlite(&conn, &content) {
-                            eprintln!("[org] failed to rebuild SQLite from workspace.org: {e}");
+                            eprintln!("[org] failed to rebuild SQLite from workspace: {e}");
                         }
                     }
-                    Err(e) => eprintln!("[org] failed to read workspace.org: {e}"),
+                    Err(e) => eprintln!("[org] failed to read workspace: {e}"),
                 }
-                // Re-run seed to ensure the protected anchor blocks exist
-                // (handles the case where the org file was manually edited
-                // and a seed block was accidentally removed).
                 if let Err(e) = db::seed::seed_if_needed(&conn) {
                     eprintln!("[seed] failed to re-seed after org load: {e}");
                 }
-            }
 
-            // Sync current SQLite state to org (creates the file on first launch).
-            if let Err(e) = org::sync(&conn, &org_path) {
-                eprintln!("[org] initial sync failed: {e}");
-            }
+                if let Err(e) = org::sync(&conn, org_path) {
+                    eprintln!("[org] initial sync failed: {e}");
+                }
 
-            let db_arc = Arc::new(Mutex::new(conn));
+                let db_arc = Arc::new(Mutex::new(conn));
 
-            // Background org flusher — debounces write signals and syncs after 1s of silence.
-            // Uses a separate read-only connection so it never blocks UI commands.
-            let (sync_tx, sync_rx) = std::sync::mpsc::sync_channel::<()>(1);
-            let org_path_bg = org_path.clone();
-            let sync_conn = db::open_readonly_connection(&app_data_dir)
-                .map_err(|e| format!("Failed to open read-only connection: {e}"))?;
-            std::thread::spawn(move || {
-                loop {
-                    // Block until the first signal arrives
-                    if sync_rx.recv().is_err() {
-                        break; // Channel closed — app is shutting down
-                    }
-                    // Debounce: keep draining signals until 1s of silence
+                // Background org flusher — debounces write signals and syncs after 1s of silence.
+                let (sync_tx, sync_rx) = std::sync::mpsc::sync_channel::<()>(1);
+                let org_path_bg = org_path.clone();
+                let sync_conn = db::open_readonly_connection(&app_data_dir)
+                    .map_err(|e| format!("Failed to open read-only connection: {e}"))?;
+                std::thread::spawn(move || {
                     loop {
-                        match sync_rx.recv_timeout(std::time::Duration::from_millis(1000)) {
-                            Ok(_) => continue,
-                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => break,
-                            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                        if sync_rx.recv().is_err() {
+                            break;
+                        }
+                        loop {
+                            match sync_rx.recv_timeout(std::time::Duration::from_millis(1000)) {
+                                Ok(_) => continue,
+                                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => break,
+                                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                            }
+                        }
+                        if let Err(e) = org::sync(&sync_conn, &org_path_bg) {
+                            eprintln!("[org] background sync failed: {e}");
                         }
                     }
-                    // Perform the sync using the dedicated read-only connection
-                    if let Err(e) = org::sync(&sync_conn, &org_path_bg) {
-                        eprintln!("[org] background sync failed: {e}");
-                    }
-                }
-            });
+                });
 
-            app.manage(DbState(db_arc));
-            app.manage(OrgState(org_path));
-            app.manage(OrgSyncTx(sync_tx));
+                app.manage(DbState(db_arc));
+                app.manage(OrgState(org_path.clone()));
+                app.manage(OrgSyncTx(sync_tx));
+            }
+
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
-                // Final synchronous flush before exit
+                // Final synchronous flush before exit. Only runs if a workspace is loaded.
                 let app = window.app_handle();
                 if let (Some(db), Some(org_state)) =
                     (app.try_state::<DbState>(), app.try_state::<OrgState>())
@@ -115,6 +186,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_org_path,
+            commands::workspace::get_workspace_status,
+            commands::workspace::set_workspace_path,
+            commands::workspace::create_workspace,
             commands::blocks::get_block,
             commands::blocks::get_placement_count,
             commands::blocks::link_unlinked_mention,

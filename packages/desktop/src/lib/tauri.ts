@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import type {
   Block,
   BlockProperty,
@@ -13,6 +14,7 @@ import type {
   ReferenceEntry,
   TagSchemaProperty,
   UnlinkedMentions,
+  WorkspaceStatus,
 } from '@aleph/shared'
 
 // Typed invoke wrappers matching Tauri commands.
@@ -20,6 +22,31 @@ import type {
 
 export async function getOrgPath(): Promise<string> {
   return invoke<string>('get_org_path')
+}
+
+export async function startWindowDrag(): Promise<void> {
+  await getCurrentWindow().startDragging()
+}
+
+export async function toggleWindowMaximize(): Promise<void> {
+  const w = getCurrentWindow()
+  if (await w.isMaximized()) {
+    await w.unmaximize()
+  } else {
+    await w.maximize()
+  }
+}
+
+export async function getWorkspaceStatus(): Promise<WorkspaceStatus> {
+  return invoke<WorkspaceStatus>('get_workspace_status')
+}
+
+export async function setWorkspacePath(path: string): Promise<void> {
+  await invoke<void>('set_workspace_path', { path })
+}
+
+export async function createWorkspace(dir: string, filename?: string): Promise<void> {
+  await invoke<void>('create_workspace', { dir, filename: filename ?? null })
 }
 
 export async function getPlacementCount(id: string): Promise<number> {

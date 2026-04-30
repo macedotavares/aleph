@@ -511,6 +511,178 @@
   background: #e0e7ff;
 }
 
+/* Workspace setup — first-launch + missing-workspace screen */
+.workspace-setup {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fafafa;
+  padding: 32px;
+  z-index: 2000;
+}
+
+.workspace-setup-card {
+  width: 100%;
+  max-width: 520px;
+  background: #fff;
+  border: 1px solid #e6e6e6;
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  padding: 32px;
+}
+
+.workspace-setup-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.workspace-setup-sub {
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: #555;
+  line-height: 1.5;
+}
+
+.workspace-setup-sub code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: #f3f3f3;
+  padding: 2px 5px;
+  border-radius: 3px;
+  color: #333;
+  word-break: break-all;
+}
+
+.workspace-setup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workspace-setup-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: #1a1a1a;
+  transition: background 80ms, border-color 80ms;
+}
+
+.workspace-setup-btn:hover:not(:disabled) {
+  background: #f6f6f6;
+  border-color: #d0d0d0;
+}
+
+.workspace-setup-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.workspace-setup-btn--primary {
+  background: #1a1a1a;
+  border-color: #1a1a1a;
+  color: #fff;
+}
+
+.workspace-setup-btn--primary:hover:not(:disabled) {
+  background: #333;
+  border-color: #333;
+}
+
+.workspace-setup-btn .material-symbols-rounded {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.workspace-setup-btn-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+.workspace-setup-btn-sub {
+  display: block;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.workspace-setup-error {
+  margin-top: 16px;
+  padding: 10px 12px;
+  background: #fff2f2;
+  border: 1px solid #f5c6c6;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #b02020;
+}
+
+.workspace-setup-busy {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #888;
+  text-align: center;
+}
+
+/* Sidebar workspace trigger — sits where the "WORKSPACE" section label used to */
+.sidebar-workspace-trigger {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 8px 10px 6px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: #8a8a93;
+  border-radius: 6px;
+  transition: background 0.1s, color 0.1s;
+}
+
+.sidebar-workspace-trigger:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.04);
+  color: #2a2a30;
+}
+
+.sidebar-workspace-trigger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sidebar-workspace-trigger-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #2a2a30;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-workspace-trigger-icon {
+  font-size: 16px;
+  color: #b0b0b8;
+  flex-shrink: 0;
+}
+
+.sidebar-workspace-trigger:hover:not(:disabled) .sidebar-workspace-trigger-icon {
+  color: #6a6a73;
+}
+
 /* Global search modal — Cmd+F overlay */
 .global-search-backdrop {
   position: fixed;
@@ -828,11 +1000,79 @@
   background: #ffffff;
   /* Default; App.tsx overrides via inline style after mount + drag. */
   --sidebar-width: 220px;
+  --titlebar-height: 40px;
+}
+
+/* Custom titlebar — sits above sidebar + main. macOS traffic lights overlay
+   the left side (cleared via .titlebar-traffic-gap). The middle is a drag
+   region (data-tauri-drag-region) so the user can move the window. */
+.titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--titlebar-height);
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 0;
+  z-index: 20;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.titlebar-traffic-gap {
+  /* Reserve space for macOS traffic lights. ~78px clears them comfortably.
+     On other platforms it's harmless dead space. */
+  width: 78px;
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.titlebar-left,
+.titlebar-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.titlebar-drag {
+  flex: 1;
+  height: 100%;
+}
+
+.titlebar-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  color: #6a6a73;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  transition: background 0.1s, color 0.1s;
+}
+
+.titlebar-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+  color: #2a2a30;
+}
+
+.titlebar-btn:disabled {
+  color: #c8c8cf;
+  cursor: default;
+}
+
+.titlebar-profile {
+  font-size: 22px;
+  color: #8a8a93;
 }
 
 .sidebar {
   position: fixed;
-  top: 12px;
+  top: calc(var(--titlebar-height) + 4px);
   left: 12px;
   bottom: 12px;
   width: var(--sidebar-width, 220px);
@@ -853,54 +1093,6 @@
   opacity: 0;
   pointer-events: none;
   transform: translateX(-12px);
-}
-
-.sidebar-header {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 4px 8px;
-}
-
-.sidebar-toggle {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: #9a9aa2;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-}
-
-.sidebar-toggle:hover {
-  background: rgba(0, 0, 0, 0.06);
-  color: #444;
-}
-
-.sidebar-show {
-  position: fixed;
-  top: 18px;
-  left: 14px;
-  z-index: 10;
-  background: rgba(252, 252, 253, 0.72);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 8px;
-  cursor: pointer;
-  padding: 6px;
-  color: #888;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-}
-
-.sidebar-show:hover {
-  background: rgba(0, 0, 0, 0.04);
-  color: #444;
 }
 
 .sidebar-sections {
@@ -973,6 +1165,7 @@
   /* 12px sidebar inset + var(--sidebar-width) + 12px gap = full offset. */
   margin-left: calc(var(--sidebar-width, 220px) + 24px);
   padding: 16px 24px 48px 24px;
+  padding-top: calc(var(--titlebar-height) + 8px);
   max-width: 720px;
   min-width: 0;
   /* No transition during drag — would lag the cursor. The sidebar's
@@ -981,7 +1174,7 @@
 
 .app-layout--sidebar-hidden .app-main {
   margin-left: 0;
-  padding-left: 56px; /* leave room for the floating show-sidebar button */
+  padding-left: 24px;
   transition: margin-left 0.15s, padding-left 0.15s;
 }
 
@@ -999,37 +1192,6 @@
 
 .sidebar-resize-handle:hover {
   background: rgba(0, 122, 255, 0.18);
-}
-
-/* Persistent back/forward controls — at the top of the main area,
-   above page content. */
-.nav-controls {
-  display: flex;
-  gap: 2px;
-  margin-bottom: 16px;
-}
-
-.nav-controls-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: #999;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-}
-
-.nav-controls-btn:hover:not(:disabled) {
-  background: #eee;
-  color: #555;
-}
-
-.nav-controls-btn:disabled {
-  color: #ccc;
-  cursor: default;
 }
 
 .section-title {

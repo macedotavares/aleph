@@ -50,14 +50,14 @@
 - [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change.
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [ ] later: discuss fuzziness, weighing, prioritisation, and grouping of results. Allow link insertion from there.
-- [ ] Plan: make better use of main window’s app bar.
-	- [ ] move sidebar show/hide button there
-	- [ ] move navigation arrows there
+- [x] Plan: make better use of main window’s app bar.
+	- [x] move sidebar show/hide button there
+	- [x] move navigation arrows there
 	- [x] add a placeholder user profile/settings menu on the right side
-	- [ ] remove the app name
-	- [ ] swap sidebar left-chevron for a proper sidebar icon. If available, use different versions of the icon according to sidebar state.
+	- [x] remove the app name
+	- [x] swap sidebar left-chevron for a proper sidebar icon. If available, use different versions of the icon according to sidebar state.
 - [x] Day nodes should only be created once they’re needed, i.e. once content is added or links are made to them. 
-- [ ] handle dates. Natural language input and auto-link to day node.
+- [ ] improve date handling. Natural language input and auto-link to day node. Add mentions section to day pages (same as other hoisted nodes)
 - [x] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
 - [x] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. Hoisting “Invisible Cities” shows “Home” as the root of the breadcrumbs. “Home” should never be exposed. Nor “Root”.
 - [x] add a “+” bullet at the end of lists as a clearer affordance, and so that the user doesn’t need to click the end of the last bullet and press enter in order to create a new node. Apply this logic everywhere (e.g. also inside value fields, replacing “empty” node)
@@ -72,7 +72,7 @@
 	:prop@a1000000-0000-4000-a000-000000000009: [[id:71000000-0000-4000-a000-000000000013][Software Engineer]]
 	:prop@a1000000-0000-4000-a000-00000000000a: [[id:71000000-0000-4000-a000-000000000016][Acme Corp]]
 	
-- [ ] fix: nodes in Value fields have clone bullet icons. I understand that this is because everything we enter in there is going to be automatically cloned in the Library. I don’t want that anymore. Nodes in value fields are to be treated like in a regular outline. Users can still create clones or mentions if they want to. It’s just not default. This is yet another instance of bringing the outliner UI components closer in their behaviour. Push back or ask for clarification if needed.
+- [x] fix: nodes in Value fields have clone bullet icons. I understand that this is because everything we enter in there is going to be automatically cloned in the Library. I don’t want that anymore. Nodes in value fields are to be treated like in a regular outline. Users can still create clones or mentions if they want to. It’s just not default. This is yet another instance of bringing the outliner UI components closer in their behaviour. Push back or ask for clarification if needed.
 - [x] Selection doesn’t work inside value fields.
 - [ ] orphan value blocks with pill-content (mixed text + pill) won't preserve the pill across an app restart. The org file only encodes the [[id:VALUE][label]] reference — the orphan block has no separate heading to carry the pill source — so on reload the resurrect pass rebuilds the value with content = label (plain text), and the pill is gone. Three options:
 	1. Accept it — most uses of pills in values will be sole-link, which my rebind logic already handles correctly.

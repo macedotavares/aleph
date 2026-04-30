@@ -3,14 +3,45 @@ import { Outliner } from './components/Outliner.js'
 import { TagView } from './components/TagView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
+import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
 import type { Section } from './contexts/NavigationContext.js'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
+import { workspaceService } from './services/workspace-service.js'
+import { startWindowDrag, toggleWindowMaximize } from './lib/tauri.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import './styles/outliner.css'
 
-function NavControls() {
+/**
+ * Programmatic window drag on mousedown. We use this instead of
+ * `data-tauri-drag-region` because the attribute-based detection is brittle
+ * — once a click lands on an interactive child, subsequent drags can fail
+ * intermittently on macOS. Calling startDragging() directly is reliable.
+ */
+function isInteractiveTarget(el: EventTarget | null): boolean {
+  return !!(el instanceof HTMLElement && el.closest('button, input, textarea, select, a, [role="button"]'))
+}
+
+function onTitlebarMouseDown(e: React.MouseEvent) {
+  if (e.button !== 0) return
+  if (isInteractiveTarget(e.target)) return
+  void startWindowDrag()
+}
+
+function onTitlebarDoubleClick(e: React.MouseEvent) {
+  if (isInteractiveTarget(e.target)) return
+  void toggleWindowMaximize()
+}
+
+function TitleBar({
+  sidebarOpen,
+  onToggleSidebar,
+}: {
+  sidebarOpen: boolean
+  onToggleSidebar: () => void
+}) {
   const { canGoBack, canGoForward, navigateBack, navigateForward } = useNavigationContext()
 
   useEffect(() => {
@@ -26,26 +57,53 @@ function NavControls() {
   }, [navigateBack, navigateForward])
 
   return (
-    <div className="nav-controls">
-      <button
-        className="nav-controls-btn"
-        onClick={navigateBack}
-        disabled={!canGoBack}
-        aria-label="Back"
-        title="Back (⌘[)"
-      >
-        <span className="material-symbols-rounded">chevron_left</span>
-      </button>
-      <button
-        className="nav-controls-btn"
-        onClick={navigateForward}
-        disabled={!canGoForward}
-        aria-label="Forward"
-        title="Forward (⌘])"
-      >
-        <span className="material-symbols-rounded">chevron_right</span>
-      </button>
-    </div>
+    <header
+      className="titlebar"
+      onMouseDown={onTitlebarMouseDown}
+      onDoubleClick={onTitlebarDoubleClick}
+    >
+      <div className="titlebar-traffic-gap" />
+      <div className="titlebar-left">
+        <button
+          className="titlebar-btn"
+          onClick={onToggleSidebar}
+          aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+          title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+        >
+          <span className="material-symbols-rounded">
+            {sidebarOpen ? 'left_panel_close' : 'left_panel_open'}
+          </span>
+        </button>
+        <button
+          className="titlebar-btn"
+          onClick={navigateBack}
+          disabled={!canGoBack}
+          aria-label="Back"
+          title="Back (⌘[)"
+        >
+          <span className="material-symbols-rounded">arrow_back</span>
+        </button>
+        <button
+          className="titlebar-btn"
+          onClick={navigateForward}
+          disabled={!canGoForward}
+          aria-label="Forward"
+          title="Forward (⌘])"
+        >
+          <span className="material-symbols-rounded">arrow_forward</span>
+        </button>
+      </div>
+      <div className="titlebar-drag" />
+      <div className="titlebar-right">
+        <button
+          className="titlebar-btn titlebar-profile"
+          aria-label="Profile and settings"
+          title="Profile and settings"
+        >
+          <span className="material-symbols-rounded">account_circle</span>
+        </button>
+      </div>
+    </header>
   )
 }
 
@@ -69,26 +127,63 @@ function SectionIcon({ section }: { section: Section }) {
   return <span className="material-symbols-rounded">{SECTION_ICONS[section]}</span>
 }
 
+function basename(path: string): string {
+  const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  return i >= 0 ? path.slice(i + 1) : path
+}
+
+function WorkspaceHeader({ path }: { path: string | null }) {
+  const [busy, setBusy] = useState(false)
+
+  async function onPick() {
+    if (busy) return
+    setBusy(true)
+    try {
+      const next = await workspaceService.pickExisting()
+      if (!next) {
+        setBusy(false)
+        return
+      }
+      await workspaceService.setPath(next)
+      // App restarts on success.
+    } catch (e) {
+      setBusy(false)
+      console.error('Failed to change workspace:', e)
+    }
+  }
+
+  return (
+    <button
+      className="sidebar-workspace-trigger"
+      onClick={onPick}
+      disabled={busy}
+      title={path ? `Workspace: ${path}\nClick to switch` : 'Pick a workspace'}
+    >
+      <span className="sidebar-workspace-trigger-name">
+        {busy ? 'Loading…' : path ? basename(path) : 'No workspace'}
+      </span>
+      <span className="material-symbols-rounded sidebar-workspace-trigger-icon">
+        unfold_more
+      </span>
+    </button>
+  )
+}
+
 function Sidebar({
   open,
-  onToggle,
   onResizeStart,
+  workspacePath,
 }: {
   open: boolean
-  onToggle: () => void
   onResizeStart: (e: React.MouseEvent) => void
+  workspacePath: string | null
 }) {
   const { activeSection, navigateToSection } = useNavigationContext()
 
   return (
     <aside className={`sidebar${open ? '' : ' sidebar--hidden'}`}>
-      <div className="sidebar-header">
-        <button className="sidebar-toggle" onClick={onToggle} aria-label="Hide sidebar">
-          <span className="material-symbols-rounded">chevron_left</span>
-        </button>
-      </div>
       <div className="sidebar-sections">
-        <div className="sidebar-section-label">Workspace</div>
+        <WorkspaceHeader path={workspacePath} />
         {SECTIONS.map(s => (
           <button
             key={s}
@@ -233,6 +328,34 @@ function readStoredWidth(): number {
 }
 
 export default function App() {
+  const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceStatus | null>(null)
+
+  useEffect(() => {
+    workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {
+      console.error('Failed to load workspace status:', err)
+      setWorkspaceStatus({ path: null, status: 'not_configured' })
+    })
+  }, [])
+
+  if (!workspaceStatus) {
+    return (
+      <div
+        className="workspace-setup"
+        onMouseDown={(e) => {
+          if (e.button === 0) void startWindowDrag()
+        }}
+      />
+    )
+  }
+
+  if (workspaceStatus.status !== 'ready') {
+    return <WorkspaceSetup status={workspaceStatus} />
+  }
+
+  return <AppShell workspacePath={workspaceStatus.path} />
+}
+
+function AppShell({ workspacePath }: { workspacePath: string | null }) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredWidth)
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
@@ -280,22 +403,16 @@ export default function App() {
         className={`app-layout${sidebarOpen ? '' : ' app-layout--sidebar-hidden'}`}
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
       >
+        <TitleBar
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen(o => !o)}
+        />
         <Sidebar
           open={sidebarOpen}
-          onToggle={() => setSidebarOpen(false)}
           onResizeStart={handleResizeStart}
+          workspacePath={workspacePath}
         />
-        {!sidebarOpen && (
-          <button
-            className="sidebar-show"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Show sidebar"
-          >
-            <span className="material-symbols-rounded">chevron_right</span>
-          </button>
-        )}
         <main className="app-main">
-          <NavControls />
           <AppContent />
         </main>
       </div>
