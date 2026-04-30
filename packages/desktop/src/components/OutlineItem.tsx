@@ -17,7 +17,7 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { setCursorAt, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
+import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
@@ -273,8 +273,7 @@ export function OutlineItem({
       if (prevInfo) {
         requestAnimationFrame(() => {
           prevInfo.el.focus()
-          const endOffset = contentToPlainText(serializeEditorDOM(prevInfo.el)).length
-          setCursorAt(prevInfo.el, endOffset)
+          setCursorAtEnd(prevInfo.el)
         })
       }
     } finally {

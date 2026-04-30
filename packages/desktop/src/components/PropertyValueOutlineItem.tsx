@@ -16,7 +16,7 @@ import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { serializeEditorDOM } from '../lib/editor-dom.js'
+import { serializeEditorDOM, setCursorAtEnd } from '../lib/editor-dom.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, PropertyValueSuggestAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
@@ -281,7 +281,12 @@ function PropertyValueOutlineItemInner({
       const prevInfo = ctx.getPrevEditorInfo(blockId)
       onRemoveValue(value.id, propertyId)
       bump()
-      if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
+      if (prevInfo) {
+        requestAnimationFrame(() => {
+          prevInfo.el.focus()
+          setCursorAtEnd(prevInfo.el)
+        })
+      }
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }

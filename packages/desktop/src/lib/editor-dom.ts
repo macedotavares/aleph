@@ -96,6 +96,20 @@ export function setCursorAt(el: HTMLElement, offset: number): void {
   sel.addRange(range)
 }
 
+/** Place the cursor at the very end of `el`'s contents. Robust against
+ * trailing ZWSP nodes and pill atoms — unlike `setCursorAt(el, length)`,
+ * which has to walk visible-character offsets and can land off-by-one
+ * when the offset boundary falls inside an atomic pill. */
+export function setCursorAtEnd(el: HTMLElement): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  range.collapse(false)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
 /** Delete the visible-text range [from, to) from `el`, preserving pills
  * outside that range. */
 export function deleteVisibleRange(el: HTMLElement, from: number, to: number): void {
