@@ -1,12 +1,11 @@
-# Ideas
-
-Future work captured before deleting old experimental branches. Each entry has
+## Future work captured before deleting old experimental branches.
+Each entry has
 enough context to re-implement fresh on current main without consulting the
 abandoned branch.
 
 ---
 
-## Live reload of the org file
+### Live reload of the org file
 
 **What it is.** The workspace `.org` file is currently the source of truth, but
 edits made to it outside Aleph (in Emacs, in another editor, by `git pull`,
@@ -71,7 +70,7 @@ of truth" model.
 
 ---
 
-## Performance tests for the org→SQLite pipeline
+### Performance tests for the org→SQLite pipeline
 
 **What it is.** `CLAUDE.md` lists "Org file → SQLite index sync" as a critical
 path that must have tests, but currently has none. The org parser is the

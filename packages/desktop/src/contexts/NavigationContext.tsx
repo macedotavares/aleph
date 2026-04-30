@@ -89,8 +89,11 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const navigateToBlock = useCallback((blockId: string, fullPath: string[]) => {
     // Clicking a breadcrumb all the way back to the section root → treat it
     // as a section navigation so we don't end up with an empty hoist stack.
+    // Calendar is the exception: its section view auto-jumps to today's day
+    // node, but a breadcrumb click on "Calendar" means "show me the calendar
+    // root". Push a block view at the root so the today-default is bypassed.
     if (fullPath.length === 0) {
-      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'section', section: 'calendar' })
+      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [] })
       else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' })
       else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'properties' })
       return
