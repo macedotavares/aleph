@@ -1171,6 +1171,7 @@
 .titlebar-profile {
   font-size: 22px;
   color: #8a8a93;
+  margin-right: -16px;
 }
 
 .sidebar-sections {
