@@ -231,6 +231,9 @@ pub fn run() {
             commands::trash::trash_block,
             commands::trash::restore_block,
             commands::trash::list_trash,
+            commands::graph::get_graph_data,
+            commands::graph::get_graph_positions,
+            commands::graph::save_graph_positions,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

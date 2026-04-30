@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 
-export type Section = 'calendar' | 'library' | 'tags' | 'properties'
+export type Section = 'calendar' | 'library' | 'tags' | 'properties' | 'graph'
 
 export type AppView =
   | { type: 'section'; section: Section }

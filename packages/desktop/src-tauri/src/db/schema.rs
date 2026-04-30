@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 11;
+pub const SCHEMA_VERSION: i32 = 12;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -156,4 +156,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_block_properties_block_key
   ON block_properties(block_id, key);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_block_property_values_property_position
   ON block_property_values(property_id, position);
+";
+
+/// V12: per-node positions for the Visual Graph view. node_id holds either a
+/// block UUID or the literal string `tag:<tagname>` for tag pseudo-nodes; no
+/// FK so a tag rename or block delete leaves orphans, which are trimmed lazily
+/// when the graph is loaded (we ignore positions for unknown nodes).
+pub const V12_MIGRATION: &str = "
+CREATE TABLE IF NOT EXISTS graph_node_positions (
+    node_id    TEXT PRIMARY KEY,
+    x          REAL NOT NULL,
+    y          REAL NOT NULL,
+    updated_at INTEGER NOT NULL
+);
 ";

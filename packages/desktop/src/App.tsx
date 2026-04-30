@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
 import { TagView } from './components/TagView.js'
+import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
@@ -115,15 +116,17 @@ const SECTION_LABELS: Record<Section, string> = {
   library: 'Library',
   tags: 'Tags',
   properties: 'Properties',
+  graph: 'Graph',
 }
 
-const SECTIONS: Section[] = ['calendar', 'library', 'tags', 'properties']
+const SECTIONS: Section[] = ['calendar', 'library', 'tags', 'properties', 'graph']
 
 const SECTION_ICONS: Record<Section, string> = {
   calendar: 'calendar_today',
   library: 'menu_book',
   tags: 'tag',
   properties: 'tune',
+  graph: 'hub',
 }
 
 function SectionIcon({ section }: { section: Section }) {
@@ -306,6 +309,8 @@ function AppContent() {
       body = <CalendarSection />
     } else if (section === 'tags') {
       body = <TagsSection />
+    } else if (section === 'graph') {
+      body = <GraphView />
     } else {
       const blockId = section === 'library' ? LIBRARY_BLOCK_ID : PROPERTIES_BLOCK_ID
       body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />

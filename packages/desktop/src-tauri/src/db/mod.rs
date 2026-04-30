@@ -361,6 +361,16 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         }
     }
 
+    if version < 12 {
+        conn.execute_batch(schema::V12_MIGRATION)?;
+    }
+
+    // Post-migration repair (V12): always ensure the graph_node_positions
+    // table exists. Some dev DBs had their schema_version bumped past 12
+    // before the V12 migration body landed in a built binary, leaving them
+    // at version 12 but missing the table. Idempotent — no-op once present.
+    conn.execute_batch(schema::V12_MIGRATION)?;
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(

@@ -91,4 +91,13 @@
 - [x] references section for properties is too different. Make it use the same component as everything else (outline-based instead of inline “#tagname)
 - [ ] in regular outline, pressing backspace in an empty node correctly moves the cursor to the end of the node above; in value fields, it goes to the start.
 - [ ] allow creation of node by selecting text and using the “@“ shortcut
-- [ ] visual graph. Check spec.md (## 12. Visual Graph) for details. It’s marked as post-map, but I’d really like to build that if it doesn’t take too long using claude code.
+- [x] visual graph. Check spec.md (## 12. Visual Graph) for details. It’s marked as post-map, but I’d really like to build that if it doesn’t take too long using claude code.
+- [ ] search nodes
+- [ ] pin favorites to the sidebar
+- [x] upon clicking the tags> breadcrumb, I’m taken to the properties section. Can’t reproduce predictably.
+- [ ] bug: faulty breadcrumb navigation. Steps to reproduce:
+	- hoist “Friday, 9 January”
+	- click “Calendar” in the breadcrumbs
+		- we’re taken to TOday’s node. Wrong.
+	- click “Calendar” again
+		- jumps to the calendar root as expected.

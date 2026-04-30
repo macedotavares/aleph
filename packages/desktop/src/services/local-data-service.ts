@@ -6,6 +6,8 @@ import type {
   BlockWithPlacement,
   CalendarPath,
   CalendarYear,
+  GraphData,
+  GraphPosition,
   Placement,
   PropertyDefinition,
   PropertyValue,
@@ -86,6 +88,9 @@ export interface LocalDataService {
   getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath>
   getCalendarTree(): Promise<CalendarYear[]>
   getBlockAncestors(blockId: string): Promise<string[]>
+  getGraphData(): Promise<GraphData>
+  getGraphPositions(): Promise<GraphPosition[]>
+  saveGraphPositions(positions: GraphPosition[]): Promise<void>
 }
 
 class TauriLocalDataService implements LocalDataService {
@@ -165,6 +170,9 @@ class TauriLocalDataService implements LocalDataService {
   getOrCreateDate(year: number, month: number, day: number) { return tauri.getOrCreateDate(year, month, day) }
   getCalendarTree() { return tauri.getCalendarTree() }
   getBlockAncestors(blockId: string) { return tauri.getBlockAncestors(blockId) }
+  getGraphData() { return tauri.getGraphData() }
+  getGraphPositions() { return tauri.getGraphPositions() }
+  saveGraphPositions(positions: GraphPosition[]) { return tauri.saveGraphPositions(positions) }
 }
 
 export const localDataService: LocalDataService = new TauriLocalDataService()

@@ -8,6 +8,8 @@ import type {
   BlockWithPlacement,
   CalendarPath,
   CalendarYear,
+  GraphData,
+  GraphPosition,
   Placement,
   PropertyDefinition,
   PropertyValue,
@@ -307,4 +309,17 @@ export async function getCalendarTree(): Promise<CalendarYear[]> {
 
 export async function getBlockAncestors(blockId: string): Promise<string[]> {
   return invoke<string[]>('get_block_ancestors', { blockId })
+}
+
+// Graph commands
+export async function getGraphData(): Promise<GraphData> {
+  return invoke<GraphData>('get_graph_data')
+}
+
+export async function getGraphPositions(): Promise<GraphPosition[]> {
+  return invoke<GraphPosition[]>('get_graph_positions')
+}
+
+export async function saveGraphPositions(positions: GraphPosition[]): Promise<void> {
+  return invoke<void>('save_graph_positions', { positions })
 }
