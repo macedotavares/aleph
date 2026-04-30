@@ -467,6 +467,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+
+.mention-autocomplete-item:last-child {
+  margin-bottom: 0;
 }
 
 .mention-autocomplete-item:hover {
