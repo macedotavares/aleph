@@ -1089,9 +1089,11 @@
 .property-table {
   border: 1px solid #f0f0f0;
   border-radius: 6px;
-  overflow: hidden;
   margin-top: 4px;
   margin-left: 20px;
+  /* Intentionally no `overflow: hidden` — the mention/tag autocomplete
+     is rendered inside a value cell and needs to escape the table. The
+     last row already drops its border, so corner clipping isn't needed. */
 }
 
 .property-table-row {
