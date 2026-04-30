@@ -54,8 +54,13 @@ export function PropertyField({
   return (
     <div className="property-field-values">
       {property.values.map((v, i) => (
+        // Key includes refBlockId so the row remounts when the value is
+        // retargeted (e.g. sole-link → clone conversion via
+        // rebindPropertyValueRef). useBlockEditor seeds editor content on
+        // mount only, so without the remount the editor would keep showing
+        // the old orphan's pill instead of the canonical block's content.
         <PropertyValueOutlineItem
-          key={v.id}
+          key={`${v.id}:${v.refBlockId ?? ''}`}
           value={v}
           propertyId={property.id}
           propertyType={property.propertyType}
