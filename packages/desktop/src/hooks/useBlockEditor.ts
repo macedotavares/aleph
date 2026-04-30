@@ -6,6 +6,7 @@ import { localDataService } from '../services/local-data-service.js'
 import {
   deleteVisibleRange,
   getCursorOffset,
+  getSelectionRange,
   insertPillAtCursor,
   serializeEditorDOM,
   setCursorAt,
@@ -78,6 +79,15 @@ export function useBlockEditor({
   const tagAnchorRef = useRef<number>(-1)
   const isTagOpenRef = useRef(false)
   useEffect(() => { isTagOpenRef.current = tagQuery !== null }, [tagQuery])
+
+  // Selection-mention state: non-null while the user has invoked `@` with a
+  // non-collapsed selection. The selected text becomes the pill label and the
+  // captured offsets identify which range to replace on confirm.
+  const [selectionMention, setSelectionMention] = useState<
+    { start: number; end: number; label: string } | null
+  >(null)
+  const isSelectionMentionOpenRef = useRef(false)
+  useEffect(() => { isSelectionMentionOpenRef.current = selectionMention !== null }, [selectionMention])
 
   // Stable ref so keydown handler never needs to be recreated when callbacks change.
   const handlersRef = useRef({
@@ -183,6 +193,29 @@ export function useBlockEditor({
     [divRef, closeMention, saveContent],
   )
 
+  const closeSelectionMention = useCallback(() => {
+    setSelectionMention(null)
+  }, [])
+
+  // Replace the captured selection range with a pill linking to `id`. The
+  // editor may have lost focus to the popup's search input, so we re-focus
+  // and reposition the cursor before mutating the DOM.
+  const insertSelectionMention = useCallback(
+    (id: string, label: string) => {
+      const el = divRef.current
+      if (!el) return
+      const sm = selectionMention
+      if (!sm) return
+      el.focus()
+      setCursorAt(el, sm.end)
+      insertPillAtCursor(el, id, label, sm.start)
+      closeSelectionMention()
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      saveContent(serializeEditorDOM(el))
+    },
+    [divRef, selectionMention, closeSelectionMention, saveContent],
+  )
+
   // Snapshot content when the block gains focus, for the history entry on blur.
   const handleFocus = useCallback(() => {
     const el = divRef.current
@@ -212,11 +245,27 @@ export function useBlockEditor({
       if (!el) return
 
       // Close autocomplete popups on Escape.
-      if (e.key === 'Escape' && (isMentionOpenRef.current || isTagOpenRef.current)) {
+      if (e.key === 'Escape' && (isMentionOpenRef.current || isTagOpenRef.current || isSelectionMentionOpenRef.current)) {
         e.preventDefault()
         closeMention()
         closeTag()
+        setSelectionMention(null)
         return
+      }
+
+      // `@` with a non-collapsed selection inside this editor → open the
+      // selection-mention popup. The selected text becomes the pill label
+      // (and the initial filter for matching nodes); a search box on the
+      // popup lets the user refine further. Don't gate on Alt/Option —
+      // many keyboard layouts (Portuguese, German, etc.) produce `@` via
+      // Option+2 or AltGr+Q, where `e.altKey` is true.
+      if (e.key === '@' && !e.metaKey && !e.ctrlKey) {
+        const range = getSelectionRange(el)
+        if (range && range.start !== range.end && range.label.length > 0) {
+          e.preventDefault()
+          setSelectionMention({ start: range.start, end: range.end, label: range.label })
+          return
+        }
       }
 
       // Undo / Redo — intercept before browser's native contenteditable undo.
@@ -366,5 +415,19 @@ export function useBlockEditor({
     }, 300)
   }, [divRef, closeMention, closeTag, saveContent])
 
-  return { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, closeMention, tagQuery, applyTag, closeTag }
+  return {
+    handleKeyDown,
+    handleInput,
+    handleFocus,
+    handleEditorBlur,
+    mentionQuery,
+    insertMention,
+    closeMention,
+    tagQuery,
+    applyTag,
+    closeTag,
+    selectionMention,
+    insertSelectionMention,
+    closeSelectionMention,
+  }
 }

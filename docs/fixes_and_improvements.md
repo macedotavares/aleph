@@ -1,4 +1,3 @@
-
 - [x] in the focused block UI, hide ids from links  and show only `[[label]]`
 - [x] clicking a tag’s bullet in the tags screen immediately hoists it. That’s inconsistent.
 - [x] remove emoji from property keys
@@ -79,12 +78,12 @@
 - [ ] add shortcuts for
 	- [ ] expand/collapse node
 	- [ ] expand/collapse all
-	- [ ] progressive expansion/collapse (change level)
+	- [ ] progressive expansion/collapse (change level across all nodes in view)
 - [x] make nodes in value fields appear collapsed by default
 - [x] fix/change: some value fields have a “+” empty state below the values present there; some don’t. Let’s simplify these fields and remove the button from them. Keep them in the main outline.
 - [x] references section for properties is too different. Make it use the same component as everything else (outline-based instead of inline “#tagname)
 - [x] in regular outline, pressing backspace in an empty node correctly moves the cursor to the end of the node above; in value fields, it goes to the start.
-- [ ] allow creation of node by selecting text and using the “@“ shortcut
+- [x] allow creation of node by selecting text and using the “@“ shortcut
 - [x] visual graph. Check spec.md (## 12. Visual Graph) for details. It’s marked as post-map, but I’d really like to build that if it doesn’t take too long using claude code.
 - [ ] search nodes
 - [ ] pin favorites to the sidebar
@@ -100,6 +99,9 @@
 - [ ] create right-click contextual menu component.
 	- [ ] first use: replace the “…” that appears on hover to the left of every node in normal outline.
 		- [ ] activate it for *EVERY* node *EVERYWHERE*
+- [ ] check: can’t add more than one role or company
+- [ ] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
+- [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
 
 ---
 

@@ -20,7 +20,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
+import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 
@@ -528,7 +528,19 @@ export function OutlineItem({
     }
   }, [item.block.id, parentBlockId, ctx, historyCtx, bump])
 
-  const { handleKeyDown, handleInput, handleFocus, handleEditorBlur, mentionQuery, insertMention, tagQuery, applyTag } = useBlockEditor({
+  const {
+    handleKeyDown,
+    handleInput,
+    handleFocus,
+    handleEditorBlur,
+    mentionQuery,
+    insertMention,
+    tagQuery,
+    applyTag,
+    selectionMention,
+    insertSelectionMention,
+    closeSelectionMention,
+  } = useBlockEditor({
     blockId: item.block.id,
     initialContent: item.block.content,
     divRef,
@@ -549,6 +561,45 @@ export function OutlineItem({
   const mentionResults = useSearchBlocks(mentionQuery)
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
+
+  // Selection-mention: separate search filter from the locked label so the
+  // user can refine the suggestion list without changing what the pill says.
+  const [selectionSearchQuery, setSelectionSearchQuery] = useState('')
+  const [selectedSelectionMentionIndex, setSelectedSelectionMentionIndex] = useState(0)
+  useEffect(() => {
+    if (selectionMention === null) {
+      setSelectionSearchQuery('')
+      setSelectedSelectionMentionIndex(0)
+    }
+  }, [selectionMention])
+  const selectionEffectiveQuery =
+    selectionMention === null
+      ? null
+      : (selectionSearchQuery.trim() || selectionMention.label)
+  const selectionMentionResults = useSearchBlocks(selectionEffectiveQuery)
+  useEffect(() => {
+    setSelectedSelectionMentionIndex(selectionMentionResults.length > 0 ? 0 : -1)
+  }, [selectionMentionResults])
+
+  const createAndSelectionMention = useCallback(async () => {
+    if (selectionMention === null) return
+    const label = selectionMention.label
+    const newBlock = await localDataService.createBlock(
+      label,
+      null,
+      LIBRARY_BLOCK_ID,
+      generateKeyBetween(null, null),
+    )
+    insertSelectionMention(newBlock.block.id, label)
+  }, [selectionMention, insertSelectionMention])
+
+  const onSelectSelectionMention = useCallback(
+    (id: string) => {
+      if (selectionMention === null) return
+      insertSelectionMention(id, selectionMention.label)
+    },
+    [selectionMention, insertSelectionMention],
+  )
 
   const { tags: tagResults } = useSearchTags(tagQuery)
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
@@ -828,6 +879,19 @@ export function OutlineItem({
               query={mentionQuery}
               onSelect={insertMention}
               onCreateBlock={createAndMentionBlock}
+            />
+          )}
+          {selectionMention !== null && (
+            <SelectionMentionAutocomplete
+              label={selectionMention.label}
+              searchQuery={selectionSearchQuery}
+              setSearchQuery={setSelectionSearchQuery}
+              results={selectionMentionResults}
+              selectedIndex={selectedSelectionMentionIndex}
+              setSelectedIndex={setSelectedSelectionMentionIndex}
+              onSelect={onSelectSelectionMention}
+              onCreate={createAndSelectionMention}
+              onClose={closeSelectionMention}
             />
           )}
         </>

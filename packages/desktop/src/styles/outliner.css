@@ -515,6 +515,51 @@
   text-align: center;
 }
 
+.mention-autocomplete--with-search {
+  min-width: 320px;
+  max-height: 360px;
+  /* Items scroll under the sticky header — scrollbar still on the popup itself. */
+  padding-top: 0;
+}
+
+.mention-autocomplete-header {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  padding: 4px 0 6px;
+  margin: 0 0 4px;
+  border-bottom: 1px solid #ebebeb;
+  z-index: 1;
+}
+
+.mention-autocomplete-header .mention-autocomplete-search {
+  margin-bottom: 6px;
+}
+
+.mention-autocomplete-header .mention-autocomplete-create {
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.mention-autocomplete-search {
+  display: block;
+  width: 100%;
+  background: #f5f5f7;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: #333;
+  margin-bottom: 6px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.mention-autocomplete-search:focus {
+  border-color: #c7c8d6;
+  background: #fff;
+}
+
 .inline-link {
   color: #4f46e5;
   background: #eef2ff;
