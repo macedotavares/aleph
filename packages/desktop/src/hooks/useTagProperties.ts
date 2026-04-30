@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { TagSchemaProperty, PropertyDefinition } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 
 export interface TagPropertyWithDef {
   tagProperty: TagSchemaProperty
@@ -10,6 +11,7 @@ export interface TagPropertyWithDef {
 export function useTagProperties(tag: string) {
   const [properties, setProperties] = useState<TagSchemaProperty[]>([])
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
+  const { bump } = useDataVersion()
 
   const fetch = useCallback(() => {
     localDataService.getTagSchema(tag).then(setProperties)
@@ -21,12 +23,16 @@ export function useTagProperties(tag: string) {
   const addProperty = useCallback(async (propertyId: string) => {
     const updated = await localDataService.addTagProperty(tag, propertyId)
     setProperties(updated)
-  }, [tag])
+    // Schema changed: every block with this tag has a new/revived property
+    // row, so refresh all property-table consumers.
+    bump()
+  }, [tag, bump])
 
   const removeProperty = useCallback(async (propertyId: string) => {
     const updated = await localDataService.removeTagProperty(tag, propertyId)
     setProperties(updated)
-  }, [tag])
+    bump()
+  }, [tag, bump])
 
   // Legacy: add by name (creates property definition if needed)
   const addPropertyByName = useCallback(async (key: string) => {
@@ -34,7 +40,8 @@ export function useTagProperties(tag: string) {
     setProperties(updated)
     // Refresh definitions since a new one may have been created
     localDataService.getPropertyDefinitions().then(setDefinitions)
-  }, [tag])
+    bump()
+  }, [tag, bump])
 
   // Combine properties with their definitions
   const propertiesWithDefs: TagPropertyWithDef[] = properties.map(tp => ({

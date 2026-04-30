@@ -30,6 +30,15 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
             {visible.map((p) => (
               <div key={p.id} className="property-table-row">
                 <div className="property-table-key">
+                  {p.source === 'trashed' && (
+                    <span
+                      className="material-symbols-rounded property-table-key-trashed"
+                      aria-label="No longer in tag schema"
+                      title="No longer in tag schema"
+                    >
+                      delete
+                    </span>
+                  )}
                   <span className="property-table-key-name">{p.key}</span>
                 </div>
                 <div className="property-table-values">

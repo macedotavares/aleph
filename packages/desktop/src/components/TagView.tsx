@@ -31,7 +31,7 @@ function PropertyDefinitionsList({
     <div>
       {propertiesWithDefs.map(p => (
         <div key={p.tagProperty.propertyId} className="outline-item">
-          <div className="outline-item-row">
+          <div className="outline-item-row tag-schema-row">
             <span className="outline-item-toggle">
               <span
                 className="outline-item-bullet"

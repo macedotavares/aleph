@@ -287,12 +287,126 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         conn.execute_batch(schema::V9_MIGRATION_INDEXES)?;
     }
 
+    if version < 10 {
+        // V10: extend block_properties.source CHECK to allow 'trashed', a soft-
+        // deleted state for properties that were removed from a tag's schema
+        // but still hold a user-set value. SQLite can't ALTER a CHECK
+        // constraint, so we rebuild the table. FKs are toggled off to keep
+        // block_property_values from cascading when the old table is dropped.
+        conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
+        conn.execute_batch(
+            "BEGIN;
+             CREATE TABLE block_properties_new (
+                 id          TEXT PRIMARY KEY,
+                 block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+                 key         TEXT NOT NULL,
+                 value       TEXT NOT NULL DEFAULT '',
+                 source      TEXT NOT NULL CHECK(source IN ('tag', 'adhoc', 'trashed')),
+                 property_id TEXT REFERENCES property_definitions(id),
+                 created_at  INTEGER NOT NULL,
+                 updated_at  INTEGER NOT NULL
+             );
+             INSERT INTO block_properties_new (id, block_id, key, value, source, property_id, created_at, updated_at)
+                 SELECT id, block_id, key, value, source, property_id, created_at, updated_at FROM block_properties;
+             DROP TABLE block_properties;
+             ALTER TABLE block_properties_new RENAME TO block_properties;
+             CREATE INDEX IF NOT EXISTS idx_block_properties_block_id ON block_properties(block_id);
+             CREATE INDEX IF NOT EXISTS idx_block_properties_property_id ON block_properties(property_id);
+             CREATE UNIQUE INDEX IF NOT EXISTS uq_block_properties_block_key ON block_properties(block_id, key);
+             COMMIT;",
+        )?;
+        conn.execute_batch("PRAGMA foreign_keys=ON;")?;
+    }
+
+    if version < 11 {
+        // V11: same intent as V10 — extend block_properties.source CHECK to
+        // allow 'trashed'. V10 didn't actually run on some DBs that had their
+        // schema_version bumped before the V10 body landed (incremental build
+        // ordering during development). This migration is idempotent: it
+        // skips if the constraint already includes 'trashed'.
+        let needs_rebuild: bool = {
+            let sql: String = conn
+                .query_row(
+                    "SELECT sql FROM sqlite_master WHERE type='table' AND name='block_properties'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap_or_default();
+            !sql.contains("'trashed'")
+        };
+        if needs_rebuild {
+            conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE block_properties_new (
+                     id          TEXT PRIMARY KEY,
+                     block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+                     key         TEXT NOT NULL,
+                     value       TEXT NOT NULL DEFAULT '',
+                     source      TEXT NOT NULL CHECK(source IN ('tag', 'adhoc', 'trashed')),
+                     property_id TEXT REFERENCES property_definitions(id),
+                     created_at  INTEGER NOT NULL,
+                     updated_at  INTEGER NOT NULL
+                 );
+                 INSERT INTO block_properties_new (id, block_id, key, value, source, property_id, created_at, updated_at)
+                     SELECT id, block_id, key, value, source, property_id, created_at, updated_at FROM block_properties;
+                 DROP TABLE block_properties;
+                 ALTER TABLE block_properties_new RENAME TO block_properties;
+                 CREATE INDEX IF NOT EXISTS idx_block_properties_block_id ON block_properties(block_id);
+                 CREATE INDEX IF NOT EXISTS idx_block_properties_property_id ON block_properties(property_id);
+                 CREATE UNIQUE INDEX IF NOT EXISTS uq_block_properties_block_key ON block_properties(block_id, key);
+                 COMMIT;",
+            )?;
+            conn.execute_batch("PRAGMA foreign_keys=ON;")?;
+        }
+    }
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(
             "INSERT INTO schema_version (version) VALUES (?1)",
             [schema::SCHEMA_VERSION],
         )?;
+    }
+
+    // Post-migration repair: ensure block_properties.source CHECK includes
+    // 'trashed'. V10/V11 had ordering issues during development that bumped
+    // schema_version past their gates without their bodies running, leaving
+    // some DBs unrepairable through normal version-gated migrations. This
+    // pass runs every startup and is a no-op once the constraint is correct.
+    {
+        let bp_sql: String = conn
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='block_properties'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or_default();
+        if !bp_sql.is_empty() && !bp_sql.contains("'trashed'") {
+            conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE block_properties_new (
+                     id          TEXT PRIMARY KEY,
+                     block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+                     key         TEXT NOT NULL,
+                     value       TEXT NOT NULL DEFAULT '',
+                     source      TEXT NOT NULL CHECK(source IN ('tag', 'adhoc', 'trashed')),
+                     property_id TEXT REFERENCES property_definitions(id),
+                     created_at  INTEGER NOT NULL,
+                     updated_at  INTEGER NOT NULL
+                 );
+                 INSERT INTO block_properties_new (id, block_id, key, value, source, property_id, created_at, updated_at)
+                     SELECT id, block_id, key, value, source, property_id, created_at, updated_at FROM block_properties;
+                 DROP TABLE block_properties;
+                 ALTER TABLE block_properties_new RENAME TO block_properties;
+                 CREATE INDEX IF NOT EXISTS idx_block_properties_block_id ON block_properties(block_id);
+                 CREATE INDEX IF NOT EXISTS idx_block_properties_property_id ON block_properties(property_id);
+                 CREATE UNIQUE INDEX IF NOT EXISTS uq_block_properties_block_key ON block_properties(block_id, key);
+                 COMMIT;",
+            )?;
+            conn.execute_batch("PRAGMA foreign_keys=ON;")?;
+        }
     }
 
     // Seed initial data

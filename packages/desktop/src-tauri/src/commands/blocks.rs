@@ -893,20 +893,33 @@ pub fn add_tag_property(
         ids?
     };
     for block_id in &block_ids {
-        let exists: bool = conn
+        // Existing 'trashed' rows (preserved from a previous removal) get
+        // revived back to 'tag' so the user's old values reappear under the
+        // restored schema entry. Fresh blocks get a new empty 'tag' row.
+        let existing_source: Option<String> = conn
             .query_row(
-                "SELECT COUNT(*) FROM block_properties WHERE block_id = ?1 AND property_id = ?2",
+                "SELECT source FROM block_properties WHERE block_id = ?1 AND property_id = ?2",
                 rusqlite::params![block_id, property_id],
-                |row| row.get::<_, i64>(0),
+                |row| row.get(0),
             )
-            .unwrap_or(0) > 0;
-        if !exists {
-            let prop_id = uuid::Uuid::new_v4().to_string();
-            conn.execute(
-                "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, '', 'tag', ?4, ?5, ?5)",
-                rusqlite::params![prop_id, block_id, key_name, property_id, now],
-            )?;
+            .ok();
+        match existing_source.as_deref() {
+            None => {
+                let prop_id = uuid::Uuid::new_v4().to_string();
+                conn.execute(
+                    "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) \
+                     VALUES (?1, ?2, ?3, '', 'tag', ?4, ?5, ?5)",
+                    rusqlite::params![prop_id, block_id, key_name, property_id, now],
+                )?;
+            }
+            Some("trashed") => {
+                conn.execute(
+                    "UPDATE block_properties SET source = 'tag', updated_at = ?1 \
+                     WHERE block_id = ?2 AND property_id = ?3",
+                    rusqlite::params![now, block_id, property_id],
+                )?;
+            }
+            _ => {}
         }
     }
     conn.execute_batch("COMMIT;")?;
@@ -928,9 +941,18 @@ pub fn remove_tag_property(
         "DELETE FROM tag_properties WHERE tag = ?1 AND property_id = ?2",
         rusqlite::params![tag, property_id],
     )?;
-    // Disconnect existing block properties — change source from 'tag' to 'adhoc'
+    // Properties with no values are removed entirely; properties that hold a
+    // user-set value are kept but flipped to 'trashed' so the UI can flag
+    // them as orphaned-from-schema.
     conn.execute(
-        "UPDATE block_properties SET source = 'adhoc', updated_at = ?1
+        "DELETE FROM block_properties
+         WHERE property_id = ?1 AND source = 'tag'
+         AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?2)
+         AND id NOT IN (SELECT property_id FROM block_property_values)",
+        rusqlite::params![property_id, tag],
+    )?;
+    conn.execute(
+        "UPDATE block_properties SET source = 'trashed', updated_at = ?1
          WHERE property_id = ?2 AND source = 'tag'
          AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?3)",
         rusqlite::params![now, property_id, tag],

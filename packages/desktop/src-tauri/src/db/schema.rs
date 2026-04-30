@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 9;
+pub const SCHEMA_VERSION: i32 = 11;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS block_properties (
     block_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
     key         TEXT NOT NULL,
     value       TEXT NOT NULL DEFAULT '',
-    source      TEXT NOT NULL CHECK(source IN ('tag', 'adhoc')),
+    source      TEXT NOT NULL CHECK(source IN ('tag', 'adhoc', 'trashed')),
     created_at  INTEGER NOT NULL,
     updated_at  INTEGER NOT NULL
 );

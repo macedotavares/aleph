@@ -52,7 +52,7 @@ export interface TagSchemaProperty {
   createdAt: number
 }
 
-export type PropertySource = 'tag' | 'adhoc'
+export type PropertySource = 'tag' | 'adhoc' | 'trashed'
 
 export interface PropertyValue {
   id: string
