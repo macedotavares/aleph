@@ -97,6 +97,12 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
+            // Search queries are often partial words, names, or block ids
+            // — auto-correction and friends mangle them and surface the
+            // wrong results.
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
           />
         </div>
         {query.trim() !== '' && (
