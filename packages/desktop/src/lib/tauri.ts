@@ -264,6 +264,18 @@ export async function reorderPropertyValues(propertyId: string, valueIds: string
   return invoke<void>('reorder_property_values', { propertyId, valueIds })
 }
 
+export async function getPropertyValueSuggestions(
+  propertyDefId: string,
+  query: string,
+  excludeBlockId: string | null,
+): Promise<Block[]> {
+  return invoke<Block[]>('get_property_value_suggestions', {
+    propertyDefId,
+    query,
+    excludeBlockId,
+  })
+}
+
 // Property definition commands
 export async function createPropertyDefinition(
   name: string,

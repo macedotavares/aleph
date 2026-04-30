@@ -351,6 +351,13 @@
   left: 20px;
 }
 
+/* Property-value rows have no actions column, so the editor starts at the
+   bullet's right edge (28px) instead of the default 56px. Align all autocomplete
+   popups (suggestion, @mention, #tag) with the start of the value field. */
+.property-field-values .mention-autocomplete {
+  left: 20px;
+}
+
 .hoist-title-tags {
   display: flex;
   flex-wrap: wrap;

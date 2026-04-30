@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
+import type { Block, BlockWithPlacement } from '@aleph/shared'
 
 export function MentionAutocomplete({
   results,
@@ -109,6 +109,39 @@ export function TagAutocomplete({
           onMouseDown={(e) => { e.preventDefault(); onSelect(tag) }}
         >
           #{tag}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function PropertyValueSuggestAutocomplete({
+  results,
+  selectedIndex,
+  onSelect,
+}: {
+  results: Block[]
+  selectedIndex: number
+  onSelect: (block: Block) => void
+}) {
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  useEffect(() => {
+    if (selectedIndex >= 0) {
+      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selectedIndex])
+
+  return (
+    <div className="mention-autocomplete">
+      {results.map((b, i) => (
+        <button
+          key={b.id}
+          ref={el => { itemRefs.current[i] = el }}
+          className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); onSelect(b) }}
+        >
+          {b.content || <em>(empty)</em>}
         </button>
       ))}
     </div>

@@ -1425,6 +1425,60 @@ pub fn reorder_property_values(
     Ok(())
 }
 
+const PROPERTY_VALUE_SUGGESTIONS_SQL: &str =
+    "SELECT DISTINCT b.id, b.content, b.type, b.created_at, b.updated_at
+     FROM blocks b
+     JOIN block_property_values bpv ON bpv.ref_block_id = b.id
+     JOIN block_properties bp ON bp.id = bpv.property_id
+     WHERE bp.property_id = ?1
+       AND (?2 IS NULL OR b.id != ?2)
+       AND b.id NOT IN (SELECT block_id FROM trash)
+       AND TRIM(b.content) != ''
+       AND (?3 = '' OR b.content LIKE '%' || ?3 || '%' COLLATE NOCASE)
+     ORDER BY b.updated_at DESC
+     LIMIT 8";
+
+pub(crate) fn property_value_suggestions(
+    conn: &rusqlite::Connection,
+    property_def_id: &str,
+    query: &str,
+    exclude_block_id: Option<&str>,
+) -> Result<Vec<Block>, AppError> {
+    let mut stmt = conn.prepare(PROPERTY_VALUE_SUGGESTIONS_SQL)?;
+    let rows = stmt.query_map(
+        rusqlite::params![property_def_id, exclude_block_id, query],
+        |row| {
+            Ok(Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            })
+        },
+    )?;
+    let mut out = Vec::new();
+    for r in rows { out.push(r?); }
+    Ok(out)
+}
+
+/// Suggestions for a property value field — returns blocks already used as
+/// values for the same property definition anywhere in the workspace,
+/// optionally filtered by a substring of the block's content. Drives the
+/// "pick from prior values" picker; selecting a result rebinds this value's
+/// ref_block_id to the chosen block via `rebind_property_value_ref` (which
+/// promotes the chosen block to Library and trashes the abandoned orphan).
+#[tauri::command]
+pub fn get_property_value_suggestions(
+    property_def_id: String,
+    query: String,
+    exclude_block_id: Option<String>,
+    state: State<DbState>,
+) -> Result<Vec<Block>, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    property_value_suggestions(&conn, &property_def_id, &query, exclude_block_id.as_deref())
+}
+
 // ---------------------------------------------------------------------------
 // Property definitions CRUD
 // ---------------------------------------------------------------------------
@@ -1802,4 +1856,169 @@ pub fn get_calendar_tree(
         });
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod property_value_suggestions_tests {
+    use super::property_value_suggestions;
+    use rusqlite::Connection;
+
+    fn seed_db() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE blocks (
+                id TEXT PRIMARY KEY,
+                content TEXT NOT NULL DEFAULT '',
+                type TEXT,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+             );
+             CREATE TABLE block_properties (
+                id TEXT PRIMARY KEY,
+                block_id TEXT NOT NULL,
+                key TEXT NOT NULL,
+                property_id TEXT,
+                value TEXT NOT NULL DEFAULT '',
+                source TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+             );
+             CREATE TABLE block_property_values (
+                id TEXT PRIMARY KEY,
+                property_id TEXT NOT NULL,
+                value TEXT NOT NULL DEFAULT '',
+                ref_block_id TEXT,
+                position INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+             );
+             CREATE TABLE trash (
+                block_id TEXT PRIMARY KEY,
+                trashed_at INTEGER NOT NULL
+             );",
+        ).unwrap();
+        conn
+    }
+
+    fn add_block(conn: &Connection, id: &str, content: &str, updated_at: i64) {
+        conn.execute(
+            "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
+            rusqlite::params![id, content, updated_at],
+        ).unwrap();
+    }
+
+    fn add_block_property(conn: &Connection, id: &str, block_id: &str, property_def_id: &str) {
+        conn.execute(
+            "INSERT INTO block_properties (id, block_id, key, property_id, value, source, created_at, updated_at)
+             VALUES (?1, ?2, 'author', ?3, '', 'tag', 0, 0)",
+            rusqlite::params![id, block_id, property_def_id],
+        ).unwrap();
+    }
+
+    fn add_property_value(conn: &Connection, id: &str, property_id: &str, ref_block_id: &str) {
+        conn.execute(
+            "INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
+             VALUES (?1, ?2, '', ?3, 0, 0, 0)",
+            rusqlite::params![id, property_id, ref_block_id],
+        ).unwrap();
+    }
+
+    #[test]
+    fn returns_other_holders_values_for_same_property_def() {
+        let conn = seed_db();
+        // Two property holders share property def "author".
+        add_block(&conn, "holder-a", "Book A", 0);
+        add_block(&conn, "holder-b", "Book B", 0);
+        // Value blocks (refs).
+        add_block(&conn, "calvino", "Italo Calvino", 100);
+        add_block(&conn, "borges", "Jorge Luis Borges", 200);
+
+        add_block_property(&conn, "bp-a", "holder-a", "prop-author");
+        add_block_property(&conn, "bp-b", "holder-b", "prop-author");
+
+        add_property_value(&conn, "v-a", "bp-a", "calvino");
+        add_property_value(&conn, "v-b", "bp-b", "borges");
+
+        // Editing holder-a's slot (currently bound to "calvino"): suggestion
+        // should surface "borges" (used by holder-b for the same prop def).
+        let results = property_value_suggestions(&conn, "prop-author", "", Some("calvino")).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].id, "borges");
+    }
+
+    #[test]
+    fn excludes_self_via_exclude_block_id() {
+        let conn = seed_db();
+        add_block(&conn, "holder-a", "Book A", 0);
+        add_block(&conn, "calvino", "Italo Calvino", 100);
+        add_block_property(&conn, "bp-a", "holder-a", "prop-author");
+        add_property_value(&conn, "v-a", "bp-a", "calvino");
+
+        let results = property_value_suggestions(&conn, "prop-author", "", Some("calvino")).unwrap();
+        assert!(results.is_empty(), "the bound block must not appear in its own field's suggestions");
+    }
+
+    #[test]
+    fn excludes_trashed_blocks() {
+        let conn = seed_db();
+        add_block(&conn, "holder-a", "Book A", 0);
+        add_block(&conn, "calvino", "Italo Calvino", 100);
+        add_block_property(&conn, "bp-a", "holder-a", "prop-author");
+        add_property_value(&conn, "v-a", "bp-a", "calvino");
+        conn.execute(
+            "INSERT INTO trash (block_id, trashed_at) VALUES ('calvino', 0)",
+            [],
+        ).unwrap();
+
+        let results = property_value_suggestions(&conn, "prop-author", "", None).unwrap();
+        assert!(results.is_empty());
+    }
+
+    #[test]
+    fn case_insensitive_substring_filter() {
+        let conn = seed_db();
+        add_block(&conn, "holder-a", "Book A", 0);
+        add_block(&conn, "calvino", "Italo Calvino", 100);
+        add_block(&conn, "borges", "Jorge Luis Borges", 200);
+        add_block_property(&conn, "bp-a", "holder-a", "prop-author");
+        add_property_value(&conn, "v-a", "bp-a", "calvino");
+        add_property_value(&conn, "v-b", "bp-a", "borges");
+
+        let results = property_value_suggestions(&conn, "prop-author", "ITA", None).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].id, "calvino");
+    }
+
+    #[test]
+    fn excludes_empty_orphans() {
+        let conn = seed_db();
+        // Freshly-created value slot's orphan has empty content — must not be suggested.
+        add_block(&conn, "holder-a", "Book A", 0);
+        add_block(&conn, "empty", "", 100);
+        add_block(&conn, "calvino", "Italo Calvino", 200);
+        add_block_property(&conn, "bp-a", "holder-a", "prop-author");
+        add_property_value(&conn, "v-empty", "bp-a", "empty");
+        add_property_value(&conn, "v-cal", "bp-a", "calvino");
+
+        let results = property_value_suggestions(&conn, "prop-author", "", None).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].id, "calvino");
+    }
+
+    #[test]
+    fn does_not_cross_property_definitions() {
+        let conn = seed_db();
+        add_block(&conn, "holder-a", "Book A", 0);
+        add_block(&conn, "holder-b", "Person B", 0);
+        add_block(&conn, "calvino", "Italo Calvino", 100);
+        add_block(&conn, "acme", "Acme", 200);
+        add_block_property(&conn, "bp-a", "holder-a", "prop-author");
+        add_block_property(&conn, "bp-b", "holder-b", "prop-employer");
+        add_property_value(&conn, "v-a", "bp-a", "calvino");
+        add_property_value(&conn, "v-b", "bp-b", "acme");
+
+        let results = property_value_suggestions(&conn, "prop-author", "", None).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].id, "calvino");
+    }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PropertyValue, PrimitiveType } from '@aleph/shared'
+import type { Block, PropertyValue, PrimitiveType } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
@@ -7,6 +7,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
+import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -18,12 +19,13 @@ import { localDataService } from '../services/local-data-service.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { MentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
+import { MentionAutocomplete, PropertyValueSuggestAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
 
 interface PropertyValueOutlineItemProps {
   value: PropertyValue
   propertyId: string
+  propertyDefId: string
   propertyType?: PrimitiveType
   propertyMulti: boolean
   siblingValues: PropertyValue[]
@@ -121,6 +123,7 @@ function TypedValueEditor({
 function PropertyValueOutlineItemInner({
   value,
   propertyId,
+  propertyDefId,
   propertyType,
   propertyMulti,
   siblingValues,
@@ -344,6 +347,36 @@ function PropertyValueOutlineItemInner({
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
   useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
 
+  // Suggestion popup: surfaces blocks already used as values for the same
+  // property definition anywhere in the workspace. Selecting one rebinds
+  // this value's ref to the chosen block (clone semantics) — see the
+  // sole-link → clone behavior in handleBlur for the analog path.
+  const [isFocused, setIsFocused] = useState(false)
+  const [currentText, setCurrentText] = useState(blockContent)
+  const suggestActive =
+    isFocused
+    && mentionQuery === null
+    && tagQuery === null
+    && parseSoleLink(currentText) === null
+  const suggestResults = usePropertyValueSuggestions(
+    propertyDefId,
+    suggestActive ? currentText : '',
+    blockId,
+    suggestActive,
+  )
+  const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
+  useEffect(() => { setSelectedSuggestIndex(0) }, [suggestResults])
+
+  const applySuggestion = useCallback(async (block: Block) => {
+    isProcessing.current = true
+    try {
+      await localDataService.rebindPropertyValueRef(value.id, block.id, block.content)
+      bump()
+    } finally {
+      requestAnimationFrame(() => { isProcessing.current = false })
+    }
+  }, [value.id, bump])
+
   const sanitizeTagQuery = (q: string) =>
     q.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
@@ -427,9 +460,37 @@ function PropertyValueOutlineItemInner({
           return
         }
       }
+      // Suggestion popup gets keyboard focus only when there are results AND
+      // the user actually moved into the list (Enter alone falls through so
+      // an empty field with stale suggestions doesn't trap the cursor).
+      if (suggestActive && suggestResults.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          setSelectedSuggestIndex(i => Math.min(i + 1, suggestResults.length - 1))
+          return
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          setSelectedSuggestIndex(i => Math.max(i - 1, 0))
+          return
+        }
+        if (e.key === 'Enter') {
+          const block = suggestResults[selectedSuggestIndex]
+          if (block) {
+            e.preventDefault()
+            void applySuggestion(block)
+            return
+          }
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          setIsFocused(false)
+          return
+        }
+      }
       handleKeyDown(e)
     },
-    [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
+    [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock, suggestActive, suggestResults, selectedSuggestIndex, applySuggestion],
   )
 
   // Sole-link → clone conversion (the value-field analog of the same
@@ -440,6 +501,7 @@ function PropertyValueOutlineItemInner({
   // pill. The orphan is trashed if nothing else references it.
   const handleBlur = useCallback(async () => {
     handleEditorBlur()
+    setIsFocused(false)
     if (isProcessing.current) return
     if (hasChildren) return
     const el = divRef.current
@@ -454,6 +516,19 @@ function PropertyValueOutlineItemInner({
       }
     }
   }, [handleEditorBlur, hasChildren, blockId, value.id, bump])
+
+  const handleFocusWithSuggest = useCallback(() => {
+    handleFocus()
+    setIsFocused(true)
+    const el = divRef.current
+    setCurrentText(el ? serializeEditorDOM(el) : blockContent)
+  }, [handleFocus, blockContent])
+
+  const handleInputWithSuggest = useCallback(() => {
+    handleInput()
+    const el = divRef.current
+    if (el) setCurrentText(serializeEditorDOM(el))
+  }, [handleInput])
 
   const handleDivMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
@@ -514,8 +589,8 @@ function PropertyValueOutlineItemInner({
             contentEditable
             suppressContentEditableWarning
             onKeyDown={handleKeyDownWithMention}
-            onInput={handleInput}
-            onFocus={handleFocus}
+            onInput={handleInputWithSuggest}
+            onFocus={handleFocusWithSuggest}
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
           />
@@ -560,6 +635,13 @@ function PropertyValueOutlineItemInner({
               query={mentionQuery}
               onSelect={insertMention}
               onCreateBlock={createAndMentionBlock}
+            />
+          )}
+          {suggestActive && suggestResults.length > 0 && (
+            <PropertyValueSuggestAutocomplete
+              results={suggestResults}
+              selectedIndex={selectedSuggestIndex}
+              onSelect={applySuggestion}
             />
           )}
         </>

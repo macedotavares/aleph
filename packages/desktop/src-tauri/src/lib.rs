@@ -212,6 +212,7 @@ pub fn run() {
             commands::blocks::rebind_property_value_ref,
             commands::blocks::remove_property_value,
             commands::blocks::reorder_property_values,
+            commands::blocks::get_property_value_suggestions,
             commands::blocks::create_property_definition,
             commands::blocks::update_property_definition,
             commands::blocks::delete_property_definition,

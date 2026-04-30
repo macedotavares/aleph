@@ -79,6 +79,11 @@ export interface LocalDataService {
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
   removePropertyValue(valueId: string): Promise<void>
   reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
+  getPropertyValueSuggestions(
+    propertyDefId: string,
+    query: string,
+    excludeBlockId: string | null,
+  ): Promise<Block[]>
   createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
   updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
   deletePropertyDefinition(id: string): Promise<void>
@@ -156,6 +161,9 @@ class TauriLocalDataService implements LocalDataService {
   removePropertyValue(valueId: string) { return tauri.removePropertyValue(valueId) }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return tauri.reorderPropertyValues(propertyId, valueIds)
+  }
+  getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null) {
+    return tauri.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }
   createPropertyDefinition(name: string, propType: string, multi: boolean) {
     return tauri.createPropertyDefinition(name, propType, multi)
