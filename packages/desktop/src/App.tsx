@@ -35,7 +35,7 @@ function onTitlebarDoubleClick(e: React.MouseEvent) {
   void toggleWindowMaximize()
 }
 
-function TitleBar({
+function MainTitlebar({
   sidebarOpen,
   onToggleSidebar,
 }: {
@@ -57,13 +57,15 @@ function TitleBar({
   }, [navigateBack, navigateForward])
 
   return (
-    <header
-      className="titlebar"
+    <div
+      className="main-titlebar"
       onMouseDown={onTitlebarMouseDown}
       onDoubleClick={onTitlebarDoubleClick}
     >
-      <div className="titlebar-traffic-gap" />
-      <div className="titlebar-left">
+      {/* Traffic-light clearance only when the sidebar isn't covering the
+          top-left of the window. */}
+      {!sidebarOpen && <div className="main-traffic-gap" />}
+      <div className="main-titlebar-left">
         <button
           className="titlebar-btn"
           onClick={onToggleSidebar}
@@ -93,8 +95,8 @@ function TitleBar({
           <span className="material-symbols-rounded">arrow_forward</span>
         </button>
       </div>
-      <div className="titlebar-drag" />
-      <div className="titlebar-right">
+      <div className="main-titlebar-drag" />
+      <div className="main-titlebar-right">
         <button
           className="titlebar-btn titlebar-profile"
           aria-label="Profile and settings"
@@ -103,7 +105,7 @@ function TitleBar({
           <span className="material-symbols-rounded">account_circle</span>
         </button>
       </div>
-    </header>
+    </div>
   )
 }
 
@@ -182,6 +184,13 @@ function Sidebar({
 
   return (
     <aside className={`sidebar${open ? '' : ' sidebar--hidden'}`}>
+      {/* Top strip — clears the macOS traffic-lights and provides a drag
+          region. Buttons live in the main titlebar, not here. */}
+      <div
+        className="sidebar-titlebar"
+        onMouseDown={onTitlebarMouseDown}
+        onDoubleClick={onTitlebarDoubleClick}
+      />
       <div className="sidebar-sections">
         <WorkspaceHeader path={workspacePath} />
         {SECTIONS.map(s => (
@@ -403,14 +412,21 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         className={`app-layout${sidebarOpen ? '' : ' app-layout--sidebar-hidden'}`}
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
       >
-        <TitleBar
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen(o => !o)}
+        {/* Thin drag strip across the very top of the window, above the
+            12px window-edge inset where neither titlebar reaches. */}
+        <div
+          className="window-drag-strip"
+          onMouseDown={onTitlebarMouseDown}
+          onDoubleClick={onTitlebarDoubleClick}
         />
         <Sidebar
           open={sidebarOpen}
           onResizeStart={handleResizeStart}
           workspacePath={workspacePath}
+        />
+        <MainTitlebar
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen(o => !o)}
         />
         <main className="app-main">
           <AppContent />
