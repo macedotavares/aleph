@@ -62,9 +62,10 @@ function MainTitlebar({
       onMouseDown={onTitlebarMouseDown}
       onDoubleClick={onTitlebarDoubleClick}
     >
-      {/* Traffic-light clearance only when the sidebar isn't covering the
-          top-left of the window. */}
-      {!sidebarOpen && <div className="main-traffic-gap" />}
+      {/* Traffic-light clearance is always rendered, but its width
+          animates between 0 (sidebar visible) and 78px (sidebar hidden)
+          so the button row slides smoothly instead of snapping. */}
+      <div className="main-traffic-gap" />
       <div className="main-titlebar-left">
         <button
           className="titlebar-btn"
