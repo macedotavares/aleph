@@ -290,7 +290,18 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             };
 
             let prop_id = uuid::Uuid::new_v4().to_string();
-            let parsed_values = parse_property_values(raw_value);
+            // Dedup identical (label, ref_id) entries within a single property
+            // value list — defensive against corruption like
+            //   :prop@X: [[id:Y][L]] [[id:Y][L]]
+            // that older builds could write to disk. A user listing the same
+            // value twice for one property is meaningless, so collapsing is safe.
+            let parsed_values: Vec<(String, Option<String>)> = {
+                let raw = parse_property_values(raw_value);
+                let mut seen: HashSet<(String, Option<String>)> = HashSet::new();
+                raw.into_iter()
+                    .filter(|pair| seen.insert(pair.clone()))
+                    .collect()
+            };
             let legacy_value = parsed_values.iter().map(|(v, _)| v.as_str()).collect::<Vec<_>>().join(", ");
             // Use the display key from in-memory map (no SQL needed)
             let display_key = if let Some(ref pid) = property_id {
@@ -441,7 +452,7 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         for (block_id, property_id, key_name) in &missing {
             let prop_id = uuid::Uuid::new_v4().to_string();
             conn.execute(
-                "INSERT INTO block_properties \
+                "INSERT OR IGNORE INTO block_properties \
                  (id, block_id, key, value, source, property_id, created_at, updated_at) \
                  VALUES (?1, ?2, ?3, '', 'tag', ?4, ?5, ?5)",
                 rusqlite::params![prop_id, block_id, key_name, property_id, now],
@@ -500,8 +511,13 @@ struct SerializeData {
     children: HashMap<String, Vec<String>>,
     /// Set of block IDs referenced by [[id:...]] links or property ref_block_ids
     linked_ids: HashSet<String>,
-    /// Set of block IDs that are cloned (multi-placement with a Library placement)
-    cloned_ids: HashSet<String>,
+    /// For blocks with more than one placement (clones): the parent_id of the
+    /// *canonical* placement — the one that gets full content + drawer
+    /// rendered. Every other placement of the same block emits a clone link
+    /// (`*** [[id:UUID][label]]`). Canonical = earliest-inserted (lowest
+    /// rowid) placement. Anchor blocks are never treated as cloned even when
+    /// they happen to have multiple placements.
+    cloned_canonical: HashMap<String, String>,
     /// block_id → vec of (serialized_key, rendered_value)
     block_props: HashMap<String, Vec<(String, String)>>,
     /// Property definitions: vec of (id, name, type, multi, created_at)
@@ -623,18 +639,39 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
         }
     }
 
-    // 7. Cloned IDs — blocks with >1 placement, at least one under Library
-    let mut clone_stmt = conn.prepare(
-        "SELECT p.block_id FROM placements p \
-         WHERE p.block_id NOT IN (SELECT block_id FROM trash) \
-         GROUP BY p.block_id \
-         HAVING COUNT(*) > 1 \
-         AND SUM(CASE WHEN p.parent_id = ?1 THEN 1 ELSE 0 END) > 0",
-    )?;
-    let cloned_ids: HashSet<String> = clone_stmt
-        .query_map([LIBRARY_BLOCK_ID], |r| r.get::<_, String>(0))?
-        .filter_map(|r| r.ok())
-        .collect();
+    // 7. Canonical clone placement — for any block with >1 placement, the
+    // earliest-inserted placement (lowest rowid) is the canonical one. The
+    // serializer renders full content + drawer there; every other placement
+    // emits a `*** [[id:UUID][label]]` clone link. This makes round-trips
+    // stable for nested clones (e.g. a meeting under Library/Meetings that
+    // also appears under a Calendar day) — the old logic only handled
+    // blocks placed *directly* under LIBRARY_BLOCK_ID, which let nested
+    // clones serialize as full content at every placement and bloat the
+    // org file across rounds.
+    let cloned_canonical: HashMap<String, String> = {
+        let mut placements_by_block: HashMap<String, Vec<String>> = HashMap::new();
+        let mut stmt = conn.prepare(
+            "SELECT block_id, parent_id FROM placements \
+             WHERE block_id NOT IN (SELECT block_id FROM trash) \
+               AND parent_id IS NOT NULL \
+             ORDER BY rowid ASC",
+        )?;
+        let rows: Vec<(String, String)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .filter_map(|r| r.ok())
+            .collect();
+        for (bid, pid) in rows {
+            placements_by_block.entry(bid).or_default().push(pid);
+        }
+        placements_by_block
+            .into_iter()
+            .filter(|(_, parents)| parents.len() > 1)
+            .map(|(bid, parents)| {
+                let canonical = parents.into_iter().next().unwrap();
+                (bid, canonical)
+            })
+            .collect()
+    };
 
     // 8. Property definitions
     let mut def_stmt = conn.prepare(
@@ -677,7 +714,7 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
         tags,
         children,
         linked_ids,
-        cloned_ids,
+        cloned_canonical,
         block_props,
         prop_defs,
         tag_props: tag_props_map,
@@ -703,7 +740,7 @@ fn is_empty_calendar_subtree(
     data: &SerializeData,
 ) -> bool {
     if data.linked_ids.contains(block_id) { return false; }
-    if data.cloned_ids.contains(block_id) { return false; }
+    if data.cloned_canonical.contains_key(block_id) { return false; }
     if data.tags.get(block_id).map_or(false, |t| !t.is_empty()) { return false; }
     if data.block_props.get(block_id).map_or(false, |p| !p.is_empty()) { return false; }
     let children = match data.children.get(block_id) {
@@ -735,19 +772,21 @@ fn write_block_mem(
             return;
         }
     }
-    // Cloned blocks outside Library are written as link-only headings
-    if data.cloned_ids.contains(block_id)
-        && parent_id != LIBRARY_BLOCK_ID
-        && !ANCHOR_IDS.contains(&block_id)
-    {
-        let content = data
-            .blocks
-            .get(block_id)
-            .map(|(c, _)| c.as_str())
-            .unwrap_or("");
-        let stars = "*".repeat(level);
-        out.push_str(&format!("{} [[id:{}][{}]]\n", stars, block_id, content));
-        return;
+    // Cloned blocks: render full content + drawer at the canonical placement
+    // (the earliest-inserted parent, computed in load_serialize_data) and a
+    // link-only `*** [[id:UUID][label]]` heading at every other placement.
+    // Anchors are exempt — they keep their hardcoded structure.
+    if let Some(canonical_parent) = data.cloned_canonical.get(block_id) {
+        if canonical_parent != parent_id && !ANCHOR_IDS.contains(&block_id) {
+            let content = data
+                .blocks
+                .get(block_id)
+                .map(|(c, _)| c.as_str())
+                .unwrap_or("");
+            let stars = "*".repeat(level);
+            out.push_str(&format!("{} [[id:{}][{}]]\n", stars, block_id, content));
+            return;
+        }
     }
 
     let (content, created_at) = data
@@ -769,7 +808,7 @@ fn write_block_mem(
 
     let is_anchor = ANCHOR_IDS.contains(&block_id);
     let is_linked = data.linked_ids.contains(block_id);
-    let is_cloned = data.cloned_ids.contains(block_id);
+    let is_cloned = data.cloned_canonical.contains_key(block_id);
     let has_tags = tags.map_or(false, |t| !t.is_empty());
     let has_props = props.map_or(false, |p| !p.is_empty());
     let needs_drawer = is_anchor || is_linked || is_cloned || has_tags || has_props;
@@ -1019,11 +1058,13 @@ fn load_tag_properties(
 // ---------------------------------------------------------------------------
 
 /// Parse an org link [[id:uuid][label]] → (uuid, label)
+/// Parse a string that is exactly an `[[id:UUID][label]]` org link, with
+/// nothing else. Used to detect clone-link headings and tag-property links —
+/// both contexts require the line to be a *pure* link. Trailing prose means
+/// the heading is regular content that mentions a block, not a clone of it,
+/// so we return None and let the caller treat it as a normal block.
 fn parse_org_link(s: &str) -> Option<(String, String)> {
     let s = s.trim();
-    if !s.starts_with("[[id:") {
-        return None;
-    }
     let rest = s.strip_prefix("[[id:")?;
     let bracket = rest.find(']')?;
     let uuid = &rest[..bracket];
@@ -1031,7 +1072,51 @@ fn parse_org_link(s: &str) -> Option<(String, String)> {
     let label_part = after.strip_prefix('[')?;
     let end = label_part.find(']')?;
     let label = &label_part[..end];
+    let after_label = &label_part[end + 1..];
+    let tail = after_label.strip_prefix(']')?;
+    if !tail.trim().is_empty() {
+        return None;
+    }
     Some((uuid.to_string(), label.to_string()))
+}
+
+#[cfg(test)]
+mod parse_org_link_tests {
+    use super::parse_org_link;
+
+    #[test]
+    fn pure_link_is_accepted() {
+        let r = parse_org_link("[[id:abc-123][Tomás Ribeiro]]").unwrap();
+        assert_eq!(r.0, "abc-123");
+        assert_eq!(r.1, "Tomás Ribeiro");
+    }
+
+    #[test]
+    fn surrounding_whitespace_is_trimmed() {
+        let r = parse_org_link("  [[id:abc-123][L]]  ").unwrap();
+        assert_eq!(r.0, "abc-123");
+    }
+
+    #[test]
+    fn trailing_prose_is_rejected() {
+        // Regression: a heading like
+        //   ***** [[id:UUID][Name]] sent me a recording
+        // must NOT be treated as a clone-link placement of UUID. The trailing
+        // prose means it's a content block that mentions UUID inline.
+        assert!(parse_org_link("[[id:abc-123][Name]] sent me a recording").is_none());
+    }
+
+    #[test]
+    fn missing_outer_close_is_rejected() {
+        // `[[id:X][L]` (one closing bracket missing) is malformed.
+        assert!(parse_org_link("[[id:abc-123][Name]").is_none());
+    }
+
+    #[test]
+    fn non_link_returns_none() {
+        assert!(parse_org_link("plain heading").is_none());
+        assert!(parse_org_link("").is_none());
+    }
 }
 
 /// Extract every `[[id:uuid][label]]` link from `s` as (uuid, label) pairs.

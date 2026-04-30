@@ -207,6 +207,86 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         conn.execute_batch("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")?;
     }
 
+    if version < 9 {
+        // V9: dedup any existing duplicate rows that older builds may have
+        // inserted (the round-trip-duplication bug class), then add UNIQUE
+        // indexes so the same dups can't come back. Order matters: we
+        // re-point dependent rows BEFORE deleting their parents so the
+        // ON DELETE CASCADE doesn't drop legitimate data.
+        //
+        // Step 1: dedup placements on (block_id, parent_id). Nothing references
+        // placements via FK, so a straight DELETE is safe.
+        conn.execute_batch(
+            "DELETE FROM placements WHERE rowid NOT IN (
+               SELECT MIN(rowid) FROM placements GROUP BY block_id, parent_id
+             );",
+        )?;
+
+        // Step 2: drop block_properties rows whose property_id is NULL when a
+        // non-NULL counterpart exists for the same (block_id, key). These
+        // NULL rows are orphans from the old adhoc-key code path that
+        // failed to resolve a property_id.
+        conn.execute_batch(
+            "DELETE FROM block_properties WHERE id IN (
+               SELECT bp1.id FROM block_properties bp1
+               WHERE bp1.property_id IS NULL
+               AND EXISTS (
+                 SELECT 1 FROM block_properties bp2
+                 WHERE bp2.block_id = bp1.block_id
+                 AND bp2.key = bp1.key
+                 AND bp2.property_id IS NOT NULL
+               )
+             );",
+        )?;
+
+        // Step 3: for each remaining (block_id, key) group, pick a survivor
+        // (lowest rowid) and re-point any block_property_values that
+        // currently reference a non-survivor to the survivor.
+        let survivors: Vec<(String, String, String)> = {
+            let mut stmt = conn.prepare(
+                "SELECT block_id, key, id FROM block_properties WHERE rowid IN (
+                   SELECT MIN(rowid) FROM block_properties GROUP BY block_id, key
+                 )",
+            )?;
+            let rows: Vec<(String, String, String)> = stmt
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .filter_map(|r| r.ok())
+                .collect();
+            rows
+        };
+        for (block_id, key, survivor_id) in &survivors {
+            conn.execute(
+                "UPDATE block_property_values SET property_id = ?1
+                 WHERE property_id IN (
+                   SELECT id FROM block_properties
+                   WHERE block_id = ?2 AND key = ?3 AND id != ?1
+                 )",
+                rusqlite::params![survivor_id, block_id, key],
+            )?;
+        }
+
+        // Step 4: now safe to delete the non-survivor block_properties rows.
+        // FK cascade may fire for any values not re-pointed in step 3, but
+        // those would only be duplicates of values we already kept.
+        conn.execute_batch(
+            "DELETE FROM block_properties WHERE rowid NOT IN (
+               SELECT MIN(rowid) FROM block_properties GROUP BY block_id, key
+             );",
+        )?;
+
+        // Step 5: dedup block_property_values on (property_id, position).
+        conn.execute_batch(
+            "DELETE FROM block_property_values WHERE rowid NOT IN (
+               SELECT MIN(rowid) FROM block_property_values
+               GROUP BY property_id, position
+             );",
+        )?;
+
+        // Step 6: now that the data is clean, install the unique indexes
+        // that prevent the duplication classes from returning.
+        conn.execute_batch(schema::V9_MIGRATION_INDEXES)?;
+    }
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(

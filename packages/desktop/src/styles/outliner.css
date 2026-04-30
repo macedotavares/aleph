@@ -1059,15 +1059,16 @@
   z-index: 25;
 }
 
-/* Main titlebar — sits to the right of the sidebar, vertically aligned
-   with the sidebar's own titlebar strip (not flush to the window top), so
-   the button rows line up across both columns. Slides to full width when
-   the sidebar is hidden so traffic lights have room on the left. */
+/* Main titlebar — sits flush against the sidebar's right edge so the two
+   read as one continuous frosted chrome layer (Finder-style), not two
+   floating cards. The actual blur lives on the ::before pseudo so its
+   mask gradient (progressive-blur fade at the bottom) doesn't fade out
+   the button glyphs along with the backdrop. */
 .main-titlebar {
   position: fixed;
   top: 12px;
-  right: 0;
-  left: calc(var(--sidebar-width, 220px) + 24px);
+  right: 12px;
+  left: calc(var(--sidebar-width, 220px) + 12px);
   height: var(--titlebar-height);
   display: flex;
   align-items: center;
@@ -1077,10 +1078,34 @@
   user-select: none;
   -webkit-user-select: none;
   transition: left 0.15s;
+  /* New stacking context so ::before's z-index: -1 stays inside this box. */
+  isolation: isolate;
+}
+
+/* The frosted layer itself. Stretches above the bar's box (.main-titlebar
+   sits at top:12 so its buttons line up with the sidebar's button row,
+   but the frosted band needs to reach all the way to the window edge so
+   the chrome doesn't have an unstyled 12px strip above it). The mask
+   fades the bottom ~30% so the seam to the content area below isn't a
+   hard line — the underlying outline bleeds through there, the way
+   Finder's toolbar does. */
+.main-titlebar::before {
+  content: '';
+  position: absolute;
+  /* top: -12 lifts the bg into the window-drag strip; sides/bottom hug
+     the bar's box. */
+  inset: -12px 0 0 0;
+  background: rgba(252, 252, 253, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+  pointer-events: none;
+  z-index: -1;
 }
 
 .app-layout--sidebar-hidden .main-titlebar {
-  left: 0;
+  left: 12px;
   padding-left: 0;
 }
 

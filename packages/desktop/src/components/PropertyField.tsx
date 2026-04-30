@@ -28,7 +28,12 @@ export function PropertyField({
   const ctx = useOutlinerContext()
   const isCreating = useRef(false)
 
-  const canAddMore = property.propertyMulti || property.values.length === 0
+  // Show the "+" affordance only when the field is truly empty. Once a
+  // value exists, multi-value fields can grow via Enter inside an existing
+  // value (PropertyValueOutlineItem.handleEnter), and a trailing "+" under
+  // an already-filled field is visual noise that varied awkwardly between
+  // single- and multi-value props.
+  const isEmpty = property.values.length === 0
 
   const handleAddValue = useCallback(async () => {
     if (isCreating.current) return
@@ -74,7 +79,7 @@ export function PropertyField({
           ancestorIds={ancestorIds}
         />
       ))}
-      {canAddMore && <AddBlockRow onAdd={handleAddValue} />}
+      {isEmpty && <AddBlockRow onAdd={handleAddValue} />}
     </div>
   )
 }

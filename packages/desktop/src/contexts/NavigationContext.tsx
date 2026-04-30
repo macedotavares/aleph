@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 
 export type Section = 'calendar' | 'library' | 'tags' | 'properties'
@@ -49,6 +49,22 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     : view.type === 'block' ? sectionForRoot(view.rootId)
     : 'tags'
 
+  // Remember the last view per section, so clicking a sidebar item returns
+  // the user to where they were inside that section instead of dumping
+  // them at the section root. Updated as a side effect of `view` changes
+  // (so back/forward navigation also keeps it current). A ref rather than
+  // state because the only readers are the navigateTo callbacks — we don't
+  // need to re-render when this map changes.
+  const sectionViewsRef = useRef<Partial<Record<Section, AppView>>>({
+    [activeSection]: view,
+  })
+  useEffect(() => {
+    sectionViewsRef.current = {
+      ...sectionViewsRef.current,
+      [activeSection]: view,
+    }
+  }, [view, activeSection])
+
   // Any forward navigation pushes current onto back and clears the forward
   // stack — matches browser/Finder semantics. No-op if the target is the
   // same view (prevents duplicate history entries from re-clicking).
@@ -60,7 +76,10 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   }, [view])
 
   const navigateToSection = useCallback((section: Section) => {
-    pushView({ type: 'section', section })
+    // Restore the last view we had inside this section, if any. Falls back
+    // to the section root on first visit.
+    const remembered = sectionViewsRef.current[section]
+    pushView(remembered ?? { type: 'section', section })
   }, [pushView])
 
   const navigateToTag = useCallback((tag: string) => {

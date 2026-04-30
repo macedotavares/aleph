@@ -36,4 +36,4 @@ npm-debug.log*
 pnpm-debug.log*
 
 # Test workspace files at repo root
-/workspace.org
+/*.org

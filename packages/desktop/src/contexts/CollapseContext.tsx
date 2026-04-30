@@ -48,6 +48,14 @@ export function CollapseProvider({
   const isCollapsed = useCallback((key: string) => {
     const isSubKey = key.includes(':')
     const inSet = setRef.current.has(key)
+    // Property-value renderings default to collapsed: the children of the
+    // referenced block aren't expanded into the property pane unless the
+    // user explicitly opens them. This bounds rendering depth (a value
+    // block whose subtree happens to mention back into the holding block
+    // would otherwise recursively expand) and matches Tana-style UX where
+    // the value pill is the primary affordance, the inline subtree the
+    // exception. The set tracks user-opened renderings instead.
+    if (key.startsWith('propvalue:')) return !inSet
     if (isSubKey) return inSet
     return defaultCollapsedForBlocks ? !inSet : inSet
   }, [defaultCollapsedForBlocks])

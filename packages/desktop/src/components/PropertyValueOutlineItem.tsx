@@ -141,7 +141,12 @@ function PropertyValueOutlineItemInner({
   const { navigateToTag } = useNavigationContext()
   const { items: children } = useChildren(blockId)
   const hasChildren = children.length > 0
-  const { collapsed } = useBlockCollapse(blockId)
+  // Scope collapse state to *this* property-value rendering rather than
+  // the bare block id, so expanding Lardo (say) inside Rafael's `company`
+  // field doesn't also expand Lardo wherever else it appears, and so the
+  // referenced subtree starts collapsed by convention. The `propvalue:`
+  // prefix flips CollapseContext's default for this key.
+  const { collapsed } = useBlockCollapse(`propvalue:${value.id}`)
 
   // Enter: mirror OutlineItem.handleEnter semantics, scoped to the property.
   //  • head === ''  → if multi, create empty sibling value above; else no-op
@@ -487,6 +492,7 @@ function PropertyValueOutlineItemInner({
           isClone={placementCount > 0}
           onHoist={handleBulletHoist}
           tinted={tags.length > 0}
+          collapseKey={`propvalue:${value.id}`}
         />
       }
       content={

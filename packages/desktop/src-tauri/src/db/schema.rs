@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 8;
+pub const SCHEMA_VERSION: i32 = 9;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -140,4 +140,20 @@ CREATE TRIGGER IF NOT EXISTS blocks_fts_update AFTER UPDATE ON blocks BEGIN
     INSERT INTO blocks_fts(blocks_fts, rowid, content) VALUES('delete', old.rowid, old.content);
     INSERT INTO blocks_fts(rowid, content) VALUES (new.rowid, new.content);
 END;
+";
+
+/// Add UNIQUE indexes that prevent the round-trip duplication classes:
+///   - placements(block_id, parent_id) — a block can only be a child of the same parent once
+///   - block_properties(block_id, key) — one property row per (block, key)
+///   - block_property_values(property_id, position) — one value per slot per property
+///
+/// Pre-existing duplicates are deduped in db::mod.rs's V9 migration body
+/// before these indexes are created (otherwise CREATE UNIQUE INDEX would fail).
+pub const V9_MIGRATION_INDEXES: &str = "
+CREATE UNIQUE INDEX IF NOT EXISTS uq_placements_block_parent
+  ON placements(block_id, parent_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_block_properties_block_key
+  ON block_properties(block_id, key);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_block_property_values_property_position
+  ON block_property_values(property_id, position);
 ";

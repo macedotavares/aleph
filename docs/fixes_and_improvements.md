@@ -37,16 +37,19 @@
 	- [x] additionally, show the tag next to the title of hoisted blocks as well
 - [x] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
 - [x] when a cloned node is hoisted, include other clones of the same node in the references section.
-- [ ] refactor: set up and expose tag and property configuration using child nodes. May later be abstracted in the interface layer, but the underlying schema is part of the node tree just like  regular content. Related: Currently there isn’t a way to configure property type. E.g.:
+- [ ] refactor: set up and expose tag and property configuration using child nodes. May later be abstracted in the UI layer, but the underlying schema must be part of the node tree just like  regular content. E.g.:
 		- tag name
+			- extends (optional)
+				- [tag clone]
 			- properties
-				- [property clone mention]
-				- [property clone mention]
-				- [property clone mention]
-			- default content
-				- default node
-				- default node
-				- default node
+				- [property clone]
+				- [property clone]
+				- [property clone]
+			- preset content
+				- block 1
+				- block 2
+				- block 3
+	-  Related: Currently there isn’t a way to configure property type. 
 - [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change.
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [ ] disable auto-correct suggestions
@@ -83,3 +86,6 @@
 	- [ ] expand/collapse node
 	- [ ] expand/collapse all
 	- [ ] progressive expansion/collapse (change level)
+- [x] make nodes in value fields appear collapsed by default
+- [x] fix/change: some value fields have a “+” empty state below the values present there; some don’t. Let’s simplify these fields and remove the button from them. Keep them in the main outline.
+- [ ] references section in properties is too different. Make it use the same component as everything else (outline-based)
