@@ -1,7 +1,7 @@
 /// Org file layer — serializes the SQLite block tree to .org format and
 /// rebuilds SQLite from a .org file.
 ///
-/// Format contract (v3 — unified tree, no top-level sections):
+/// Format contract (v4 — named property keys + org-style timestamps):
 ///
 ///   * Root
 ///   :PROPERTIES:
@@ -11,11 +11,12 @@
 ///   :PROPERTIES:
 ///   :ID: 00000000-0000-0000-0000-000000000002
 ///   :END:
-///   *** A block with properties   :mytag:
+///   *** Marta Chen   :person:
 ///   :PROPERTIES:
 ///   :ID: <uuid>
-///   :CREATED: <timestamp>
-///   :prop@<property-def-uuid>: [[id:ref-block][value-label]]
+///   :CREATED: [2025-06-01 Sun 12:00]
+///   :role: [[id:<ref-uuid>][Software Engineer]]
+///   :org: [[id:<ref-uuid>][Acme Corp]]
 ///   :END:
 ///   ** Calendar
 ///   :PROPERTIES:
@@ -35,7 +36,7 @@
 ///   *** autor
 ///   :PROPERTIES:
 ///   :ID: <uuid>
-///   :CREATED: <timestamp>
+///   :CREATED: [2025-06-01 Sun 12:00]
 ///   :TYPE: text
 ///   :MULTI: true
 ///   :END:
@@ -45,12 +46,18 @@
 ///   - :ID: is written for anchor blocks, linked blocks, tagged blocks, and
 ///     any block with at least one non-empty property value.
 ///   - Supertags are written as org heading tags: `  :tag1:tag2:` at line end.
-///   - Block properties use `prop@uuid` format for keys.
+///   - Block-property keys are the property's *name* (slugified to
+///     `[a-z0-9_-]+`). On name collision the writer disambiguates with
+///     `name@<8-char id prefix>`. Names that don't slug cleanly fall back to
+///     the legacy `prop@<uuid>` form.
+///   - :CREATED: uses org's inactive-timestamp form `[YYYY-MM-DD Day HH:MM]`.
 ///   - Property definitions are children of the Properties anchor with :TYPE: and :MULTI:.
 ///   - Tag-property links are children of the Tags anchor via org block references.
-///   - Backward compat: old top-level `* Properties` / `* Tags` sections and
-///     old SCHEMA_KEYS format are parsed and migrated on load.
+///   - Backward compat (read only): legacy `prop@uuid` keys, ISO 8601 and
+///     epoch-ms :CREATED: values, old top-level `* Properties` / `* Tags`
+///     sections, and old SCHEMA_KEYS format are all parsed and migrated on load.
 
+use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -152,11 +159,16 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             .collect();
         rows.into_iter().collect()
     };
-    // name → id for old-format key resolution
-    let prop_name_to_id: HashMap<String, String> = prop_def_names
-        .iter()
-        .map(|(id, name)| (name.clone(), id.clone()))
-        .collect();
+    // slug → [property_def_id] for resolving named drawer keys.
+    let prop_slug_to_ids: HashMap<String, Vec<String>> = {
+        let mut idx: HashMap<String, Vec<String>> = HashMap::new();
+        for (id, name) in &prop_def_names {
+            if let Some(slug) = slugify_property_name(name) {
+                idx.entry(slug).or_default().push(id.clone());
+            }
+        }
+        idx
+    };
     let tag_prop_set: HashSet<(String, String)> = {
         let mut stmt = conn.prepare("SELECT tag, property_id FROM tag_properties")?;
         let rows: Vec<(String, String)> = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
@@ -267,26 +279,19 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
 
         // Restore block properties from the :PROPERTIES: drawer.
         for (key, raw_value) in &block.properties {
-            // Check if key is in prop@uuid format (new format)
-            let (property_id, source) = if key.starts_with("prop@") {
-                let def_id = &key[5..];
-                if prop_def_ids.contains(def_id) {
-                    (Some(def_id.to_string()), "tag")
-                } else {
-                    (None, "adhoc")
-                }
+            // Resolve the drawer key to a property_def id, accepting:
+            //   - new named form (`role`, `date_of_birth`)
+            //   - collision-disambiguated form (`role@a1b2c3d4`)
+            //   - legacy `prop@<uuid>` form
+            let property_id =
+                resolve_drawer_key(key.as_str(), &prop_def_ids, &prop_slug_to_ids);
+            let source = if let Some(ref did) = property_id {
+                let is_tag_source = block.tags.iter().any(|tag| {
+                    tag_prop_set.contains(&(tag.clone(), did.clone()))
+                });
+                if is_tag_source { "tag" } else { "adhoc" }
             } else {
-                // Old format: plain key name — resolve from in-memory map
-                let def_id = prop_name_to_id.get(key.as_str()).cloned();
-                let source = if let Some(ref did) = def_id {
-                    let is_tag_source = block.tags.iter().any(|tag| {
-                        tag_prop_set.contains(&(tag.clone(), did.clone()))
-                    });
-                    if is_tag_source { "tag" } else { "adhoc" }
-                } else {
-                    "adhoc"
-                };
-                (def_id, source)
+                "adhoc"
             };
 
             let prop_id = uuid::Uuid::new_v4().to_string();
@@ -600,7 +605,25 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
         }
     }
 
-    // 6. All block_properties (bulk load) → assemble into block_props map
+    // 6a. Property definitions (loaded early so step 6b can encode keys
+    // using property names instead of UUIDs).
+    let mut def_stmt = conn.prepare(
+        "SELECT pd.id, b.content, pd.type, pd.multi, b.created_at \
+         FROM property_definitions pd \
+         JOIN blocks b ON b.id = pd.id \
+         ORDER BY b.created_at ASC",
+    )?;
+    let prop_defs: Vec<(String, String, String, i64, i64)> = def_stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+        .filter_map(|r| r.ok())
+        .collect();
+    let prop_def_names: HashMap<String, String> = prop_defs
+        .iter()
+        .map(|(id, name, _, _, _)| (id.clone(), name.clone()))
+        .collect();
+    let slug_index = build_property_slug_index(&prop_defs);
+
+    // 6b. All block_properties (bulk load) → assemble into block_props map
     let mut bp_stmt = conn.prepare(
         "SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp \
          ORDER BY bp.block_id, bp.created_at ASC",
@@ -625,10 +648,15 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
                             }
                         })
                         .collect();
-                    let serialized_key = if let Some(def_id) = property_def_id {
-                        format!("prop@{}", def_id)
-                    } else {
-                        key
+                    let serialized_key = match property_def_id {
+                        Some(def_id) => {
+                            let name = prop_def_names
+                                .get(&def_id)
+                                .cloned()
+                                .unwrap_or_else(|| key.clone());
+                            property_drawer_key(&def_id, &name, &slug_index)
+                        }
+                        None => key,
                     };
                     block_props
                         .entry(block_id)
@@ -673,19 +701,7 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
             .collect()
     };
 
-    // 8. Property definitions
-    let mut def_stmt = conn.prepare(
-        "SELECT pd.id, b.content, pd.type, pd.multi, b.created_at \
-         FROM property_definitions pd \
-         JOIN blocks b ON b.id = pd.id \
-         ORDER BY b.created_at ASC",
-    )?;
-    let prop_defs: Vec<(String, String, String, i64, i64)> = def_stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
-        .filter_map(|r| r.ok())
-        .collect();
-
-    // 9. Tag property links
+    // 8. Tag property links
     let mut tp_stmt = conn.prepare(
         "SELECT tp.tag, tp.property_id, b.content \
          FROM tag_properties tp \
@@ -816,7 +832,7 @@ fn write_block_mem(
     if needs_drawer {
         out.push_str(":PROPERTIES:\n");
         out.push_str(&format!(":ID: {}\n", block_id));
-        out.push_str(&format!(":CREATED: {}\n", created_at));
+        out.push_str(&format!(":CREATED: {}\n", format_org_timestamp(created_at)));
         if let Some(props) = props {
             for (key, value) in props {
                 out.push_str(&format!(":{}: {}\n", key, value));
@@ -831,7 +847,7 @@ fn write_block_mem(
             out.push_str(&format!("{} {}\n", child_stars, name));
             out.push_str(":PROPERTIES:\n");
             out.push_str(&format!(":ID: {}\n", id));
-            out.push_str(&format!(":CREATED: {}\n", created_at));
+            out.push_str(&format!(":CREATED: {}\n", format_org_timestamp(*created_at)));
             out.push_str(&format!(":TYPE: {}\n", ptype));
             out.push_str(&format!(
                 ":MULTI: {}\n",
@@ -1056,6 +1072,309 @@ fn load_tag_properties(
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// Format an epoch-ms timestamp as an org inactive timestamp:
+///   `[YYYY-MM-DD Day HH:MM]`
+/// Day is the English three-letter abbreviation org-mode produces (Mon..Sun).
+fn format_org_timestamp(epoch_ms: i64) -> String {
+    let dt: DateTime<Utc> = Utc
+        .timestamp_millis_opt(epoch_ms)
+        .single()
+        .unwrap_or_else(|| Utc.timestamp_millis_opt(0).unwrap());
+    dt.format("[%Y-%m-%d %a %H:%M]").to_string()
+}
+
+/// Parse a :CREATED: value in any supported form, returning epoch ms:
+///   1. Org inactive timestamp `[YYYY-MM-DD Day HH:MM]` or `[YYYY-MM-DD Day]`
+///   2. ISO 8601 `YYYY-MM-DDTHH:MM:SSZ` (defensive)
+///   3. Bare epoch ms (legacy)
+fn parse_created_value(raw: &str) -> Option<i64> {
+    let s = raw.trim();
+    if let Some(stripped) = s.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
+        // Drop the day-of-week token (e.g. "Mon"); chrono can't parse it from
+        // the middle of the string without a custom format, but we don't need
+        // it — the date+time alone is unambiguous in UTC.
+        let parts: Vec<&str> = stripped.split_whitespace().collect();
+        match parts.as_slice() {
+            [date, _dow, time] => {
+                if let Ok(dt) = NaiveDateTime::parse_from_str(
+                    &format!("{} {}", date, time),
+                    "%Y-%m-%d %H:%M",
+                ) {
+                    return Some(dt.and_utc().timestamp_millis());
+                }
+            }
+            [date, _dow] => {
+                if let Ok(d) = NaiveDate::parse_from_str(date, "%Y-%m-%d") {
+                    if let Some(dt) = d.and_hms_opt(0, 0, 0) {
+                        return Some(dt.and_utc().timestamp_millis());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
+        return Some(dt.with_timezone(&Utc).timestamp_millis());
+    }
+    s.parse::<i64>().ok()
+}
+
+/// Slugify a property name into a valid org property-drawer key.
+/// Lowercase + collapse non-`[a-z0-9_-]` runs to `_` + trim leading/trailing `_`.
+/// Returns `None` if the result is empty (e.g. names that are purely
+/// non-ASCII symbols) — caller should fall back to `prop@<uuid>`.
+fn slugify_property_name(name: &str) -> Option<String> {
+    let mut out = String::with_capacity(name.len());
+    let mut prev_underscore = false;
+    for ch in name.trim().chars() {
+        let c = ch.to_ascii_lowercase();
+        if c.is_ascii_alphanumeric() || c == '-' {
+            out.push(c);
+            prev_underscore = false;
+        } else if c == '_' || c.is_whitespace() || c.is_ascii_punctuation() || !c.is_ascii() {
+            if !prev_underscore && !out.is_empty() {
+                out.push('_');
+                prev_underscore = true;
+            }
+        }
+    }
+    while out.ends_with('_') {
+        out.pop();
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+#[cfg(test)]
+mod timestamp_tests {
+    use super::{format_org_timestamp, parse_created_value};
+
+    #[test]
+    fn round_trip_org_timestamp() {
+        // 2025-06-01 00:00:00 UTC → 1748736000000 ms
+        let ms = 1748736000000_i64;
+        let formatted = format_org_timestamp(ms);
+        assert_eq!(formatted, "[2025-06-01 Sun 00:00]");
+        assert_eq!(parse_created_value(&formatted), Some(ms));
+    }
+
+    #[test]
+    fn parses_legacy_epoch_ms() {
+        assert_eq!(parse_created_value("1748736000000"), Some(1748736000000));
+        assert_eq!(parse_created_value("  1748736000000 "), Some(1748736000000));
+    }
+
+    #[test]
+    fn parses_iso_8601() {
+        let parsed = parse_created_value("2025-06-01T00:00:00Z");
+        assert_eq!(parsed, Some(1748736000000));
+    }
+
+    #[test]
+    fn parses_org_timestamp_without_time() {
+        // Date-only org timestamp falls to midnight UTC.
+        let parsed = parse_created_value("[2025-06-01 Sun]");
+        assert_eq!(parsed, Some(1748736000000));
+    }
+
+    #[test]
+    fn rejects_garbage() {
+        assert_eq!(parse_created_value("not a date"), None);
+        assert_eq!(parse_created_value("[]"), None);
+    }
+}
+
+#[cfg(test)]
+mod drawer_key_tests {
+    use super::{property_drawer_key, resolve_drawer_key, build_property_slug_index};
+    use std::collections::HashSet;
+
+    fn def(id: &str, name: &str) -> (String, String, String, i64, i64) {
+        (id.to_string(), name.to_string(), "text".to_string(), 1, 0)
+    }
+
+    #[test]
+    fn unique_name_writes_plain_slug() {
+        let defs = vec![def("aaaaaaaa-...", "Role")];
+        let idx = build_property_slug_index(&defs);
+        let key = property_drawer_key("aaaaaaaa-...", "Role", &idx);
+        assert_eq!(key, "role");
+    }
+
+    #[test]
+    fn colliding_names_get_shortid_suffix() {
+        let defs = vec![
+            def("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "role"),
+            def("11111111-2222-3333-4444-555555555555", "Role"),
+        ];
+        let idx = build_property_slug_index(&defs);
+        let k1 = property_drawer_key("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "role", &idx);
+        let k2 = property_drawer_key("11111111-2222-3333-4444-555555555555", "Role", &idx);
+        assert_eq!(k1, "role@aaaaaaaa");
+        assert_eq!(k2, "role@11111111");
+    }
+
+    #[test]
+    fn unmappable_name_falls_back_to_legacy_form() {
+        let defs = vec![def("aaaaaaaa-...", "日付")];
+        let idx = build_property_slug_index(&defs);
+        let key = property_drawer_key("aaaaaaaa-...", "日付", &idx);
+        assert_eq!(key, "prop@aaaaaaaa-...");
+    }
+
+    #[test]
+    fn resolve_handles_all_three_forms() {
+        let defs = vec![
+            def("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "role"),
+            def("11111111-2222-3333-4444-555555555555", "Role"),
+            def("99999999-0000-0000-0000-000000000000", "country"),
+        ];
+        let idx = build_property_slug_index(&defs);
+        let ids: HashSet<String> = defs.iter().map(|d| d.0.clone()).collect();
+
+        // Plain slug — unique → resolves
+        assert_eq!(
+            resolve_drawer_key("country", &ids, &idx).as_deref(),
+            Some("99999999-0000-0000-0000-000000000000"),
+        );
+
+        // Plain slug — ambiguous → None
+        assert_eq!(resolve_drawer_key("role", &ids, &idx), None);
+
+        // Disambiguated form → resolves to specific id
+        assert_eq!(
+            resolve_drawer_key("role@aaaaaaaa", &ids, &idx).as_deref(),
+            Some("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
+        );
+
+        // Legacy prop@uuid form
+        assert_eq!(
+            resolve_drawer_key("prop@99999999-0000-0000-0000-000000000000", &ids, &idx).as_deref(),
+            Some("99999999-0000-0000-0000-000000000000"),
+        );
+
+        // Unknown
+        assert_eq!(resolve_drawer_key("nonexistent", &ids, &idx), None);
+        assert_eq!(resolve_drawer_key("prop@deadbeef-...", &ids, &idx), None);
+    }
+}
+
+#[cfg(test)]
+mod slugify_tests {
+    use super::slugify_property_name;
+
+    #[test]
+    fn simple_lowercase_names_pass_through() {
+        assert_eq!(slugify_property_name("role").as_deref(), Some("role"));
+        assert_eq!(slugify_property_name("org").as_deref(), Some("org"));
+    }
+
+    #[test]
+    fn spaces_become_underscores() {
+        assert_eq!(
+            slugify_property_name("Date of Birth").as_deref(),
+            Some("date_of_birth")
+        );
+    }
+
+    #[test]
+    fn punctuation_collapses() {
+        assert_eq!(
+            slugify_property_name("Phone #").as_deref(),
+            Some("phone")
+        );
+        assert_eq!(
+            slugify_property_name("foo / bar").as_deref(),
+            Some("foo_bar")
+        );
+    }
+
+    #[test]
+    fn empty_or_unmappable_returns_none() {
+        assert_eq!(slugify_property_name(""), None);
+        assert_eq!(slugify_property_name("   "), None);
+        assert_eq!(slugify_property_name("日付"), None);
+    }
+
+    #[test]
+    fn hyphens_preserved() {
+        assert_eq!(
+            slugify_property_name("end-date").as_deref(),
+            Some("end-date")
+        );
+    }
+}
+
+/// Build the slug → [property_def_id] index used to detect collisions during
+/// serialization. Property defs whose name doesn't slug get no entry here —
+/// they always fall back to `prop@<uuid>` regardless of collisions.
+fn build_property_slug_index(prop_defs: &[(String, String, String, i64, i64)]) -> HashMap<String, Vec<String>> {
+    let mut idx: HashMap<String, Vec<String>> = HashMap::new();
+    for (id, name, _ptype, _multi, _created) in prop_defs {
+        if let Some(slug) = slugify_property_name(name) {
+            idx.entry(slug).or_default().push(id.clone());
+        }
+    }
+    idx
+}
+
+/// Encode a property's drawer key for serialization. Returns the slug when
+/// it's unique, `slug@<8-char id prefix>` on collision, or the legacy
+/// `prop@<uuid>` form when the name doesn't slug.
+fn property_drawer_key(
+    prop_def_id: &str,
+    prop_def_name: &str,
+    slug_index: &HashMap<String, Vec<String>>,
+) -> String {
+    match slugify_property_name(prop_def_name) {
+        None => format!("prop@{}", prop_def_id),
+        Some(slug) => {
+            let collides = slug_index.get(&slug).map_or(false, |ids| ids.len() > 1);
+            if collides {
+                let short = &prop_def_id[..8.min(prop_def_id.len())];
+                format!("{}@{}", slug, short)
+            } else {
+                slug
+            }
+        }
+    }
+}
+
+/// Resolve a drawer key from the org file to a property definition id.
+/// Tries, in order:
+///   1. Legacy `prop@<uuid>` form.
+///   2. `slug@<id-prefix>` form.
+///   3. Plain slug — must match exactly one property def to be accepted.
+/// Returns None if the key can't be resolved (caller treats it as ad-hoc /
+/// unknown and falls back to in-place name handling).
+fn resolve_drawer_key(
+    key: &str,
+    prop_def_ids: &HashSet<String>,
+    slug_to_ids: &HashMap<String, Vec<String>>,
+) -> Option<String> {
+    if let Some(rest) = key.strip_prefix("prop@") {
+        if prop_def_ids.contains(rest) {
+            return Some(rest.to_string());
+        }
+        return None;
+    }
+    if let Some((slug, id_prefix)) = key.rsplit_once('@') {
+        if let Some(ids) = slug_to_ids.get(slug) {
+            for id in ids {
+                if id.starts_with(id_prefix) {
+                    return Some(id.clone());
+                }
+            }
+        }
+        return None;
+    }
+    if let Some(ids) = slug_to_ids.get(key) {
+        if ids.len() == 1 {
+            return Some(ids[0].clone());
+        }
+    }
+    None
+}
 
 /// Parse an org link [[id:uuid][label]] → (uuid, label)
 /// Parse a string that is exactly an `[[id:UUID][label]]` org link, with
@@ -1326,7 +1645,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
             if let Some(v) = t.strip_prefix(":ID:") {
                 cur_id = Some(v.trim().to_string());
             } else if let Some(v) = t.strip_prefix(":CREATED:") {
-                cur_created_at = v.trim().parse::<i64>().ok();
+                cur_created_at = parse_created_value(v);
             } else if let Some(v) = t.strip_prefix(":SCHEMA_KEYS:") {
                 cur_schema_keys = v
                     .trim()
@@ -1367,4 +1686,75 @@ fn parse(content: &str) -> Vec<OrgBlock> {
     }
 
     blocks
+}
+
+#[cfg(test)]
+mod parser_format_tests {
+    use super::parse;
+
+    #[test]
+    fn parses_v4_named_keys_and_org_timestamp() {
+        let content = "* Root\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000001\n\
+            :CREATED: [2025-06-01 Sun 12:00]\n\
+            :END:\n\
+            ** Library\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000002\n\
+            :CREATED: [2025-06-01 Sun 12:00]\n\
+            :END:\n\
+            *** Marta Chen  :person:\n\
+            :PROPERTIES:\n\
+            :ID: b1000000-0000-4000-a000-000100000001\n\
+            :CREATED: [2025-06-01 Sun 12:00]\n\
+            :role: [[id:9a000000-0000-4000-a000-100000000101][Software Engineer]]\n\
+            :company: [[id:c2000000-0000-4000-a000-000000000001][Acme Corp]]\n\
+            :END:\n";
+        let blocks = parse(content);
+        let marta = blocks.iter().find(|b| b.content == "Marta Chen").expect("Marta parsed");
+        assert_eq!(marta.tags, vec!["person".to_string()]);
+        // Property keys parsed verbatim — resolution to property defs happens
+        // later in load_into_sqlite.
+        let keys: Vec<&str> = marta.properties.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, vec!["role", "company"]);
+        // CREATED in org-timestamp form parses to UTC midday June 1, 2025
+        // → 1748779200000 ms.
+        assert_eq!(marta.created_at, Some(1748779200000));
+    }
+
+    #[test]
+    fn parses_legacy_v3_format() {
+        let content = "* Root\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000001\n\
+            :CREATED: 1748736000000\n\
+            :END:\n\
+            *** Old block\n\
+            :PROPERTIES:\n\
+            :ID: deadbeef-dead-beef-dead-beefdeadbeef\n\
+            :CREATED: 1748736000000\n\
+            :prop@aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee: [[id:9a000000-0000-4000-a000-100000000101][Old Value]]\n\
+            :END:\n";
+        let blocks = parse(content);
+        let old = blocks.iter().find(|b| b.content == "Old block").expect("legacy block parsed");
+        assert_eq!(old.created_at, Some(1748736000000));
+        let keys: Vec<&str> = old.properties.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, vec!["prop@aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"]);
+    }
+
+    #[test]
+    fn ignores_reserved_keys_in_user_properties() {
+        let content = "* X\n\
+            :PROPERTIES:\n\
+            :ID: aaa\n\
+            :CREATED: 1\n\
+            :TYPE: text\n\
+            :MULTI: true\n\
+            :role: bar\n\
+            :END:\n";
+        let blocks = parse(content);
+        let keys: Vec<&str> = blocks[0].properties.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, vec!["role"]);
+    }
 }
