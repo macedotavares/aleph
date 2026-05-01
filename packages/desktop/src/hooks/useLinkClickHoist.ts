@@ -19,7 +19,16 @@ export function useLinkClickHoist(
       if (!linkId) return
       e.preventDefault()
       e.stopPropagation()
-      const fullPath = await localDataService.getBlockAncestors(linkId)
+      let fullPath: string[]
+      try {
+        fullPath = await localDataService.getBlockAncestors(linkId)
+      } catch {
+        // Target block was trashed (or otherwise unreachable). Mark the
+        // pill so the styling reflects its dangling state, and bail out
+        // without navigating.
+        target.dataset.trashed = 'true'
+        return
+      }
       onNavigate(linkId, fullPath)
     },
     [onNavigate],

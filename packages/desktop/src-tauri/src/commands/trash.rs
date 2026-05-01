@@ -54,6 +54,19 @@ pub fn restore_block(
 }
 
 #[tauri::command]
+pub fn is_block_trashed(block_id: String, state: State<DbState>) -> Result<bool, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let trashed: i64 = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?1)",
+            [&block_id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    Ok(trashed != 0)
+}
+
+#[tauri::command]
 pub fn list_trash(state: State<DbState>) -> Result<Vec<Block>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 

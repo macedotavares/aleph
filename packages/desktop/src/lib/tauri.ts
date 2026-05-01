@@ -179,6 +179,10 @@ export async function listTrash(): Promise<Block[]> {
   return invoke<Block[]>('list_trash')
 }
 
+export async function isBlockTrashed(blockId: string): Promise<boolean> {
+  return invoke<boolean>('is_block_trashed', { blockId })
+}
+
 export async function getBlockTags(blockId: string): Promise<BlockTag[]> {
   return invoke<BlockTag[]>('get_block_tags', { blockId })
 }

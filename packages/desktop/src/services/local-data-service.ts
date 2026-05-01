@@ -65,6 +65,7 @@ export interface LocalDataService {
   trashBlock(blockId: string): Promise<void>
   restoreBlock(blockId: string): Promise<void>
   listTrash(): Promise<Block[]>
+  isBlockTrashed(blockId: string): Promise<boolean>
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
   searchTags(query: string): Promise<string[]>
   getTagSchema(tag: string): Promise<TagSchemaProperty[]>
@@ -140,6 +141,7 @@ class TauriLocalDataService implements LocalDataService {
   trashBlock(blockId: string) { return tauri.trashBlock(blockId) }
   restoreBlock(blockId: string) { return tauri.restoreBlock(blockId) }
   listTrash() { return tauri.listTrash() }
+  isBlockTrashed(blockId: string) { return tauri.isBlockTrashed(blockId) }
   getBlocksByTag(tag: string) { return tauri.getBlocksByTag(tag) }
   searchTags(query: string) { return tauri.searchTags(query) }
   getTagSchema(tag: string) { return tauri.getTagSchema(tag) }

@@ -23,6 +23,16 @@ export function useAutoRenamePills(ref: React.RefObject<HTMLElement | null>) {
 
     const refreshPillsFor = (id: string) => {
       if (cancelled) return
+      // Trash status drives the dangling-link styling, independent of the
+      // rename tracking below.
+      localDataService.isBlockTrashed(id).then(trashed => {
+        if (cancelled) return
+        el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)
+          .forEach(pill => {
+            if (trashed) pill.dataset.trashed = 'true'
+            else delete pill.dataset.trashed
+          })
+      }).catch(() => {})
       localDataService.getBlock(id).then(block => {
         if (cancelled) return
         const newContent = block?.content ?? ''
@@ -30,16 +40,13 @@ export function useAutoRenamePills(ref: React.RefObject<HTMLElement | null>) {
         const pills = el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)
         const prev = lastSeen.get(id)
         lastSeen.set(id, newContent)
-        if (prev === undefined) {
-          // Initial sighting: tag pills as default vs custom based on
-          // whether their stored label matches the current target content.
-          pills.forEach(pill => {
-            pill.dataset.labelTracksTarget = pill.textContent === newContent ? 'true' : 'false'
-          })
-          return
-        }
-        if (prev === newContent) return
-        // Target was renamed: update pills that previously tracked it.
+        // Classify any not-yet-classified pills against the live content.
+        pills.forEach(pill => {
+          if (pill.dataset.labelTracksTarget !== undefined) return
+          pill.dataset.labelTracksTarget = pill.textContent === newContent ? 'true' : 'false'
+        })
+        if (prev === undefined || prev === newContent) return
+        // Target was renamed — propagate to pills that track its label.
         pills.forEach(pill => {
           if (pill.dataset.labelTracksTarget === 'true') pill.textContent = newContent
         })
@@ -55,20 +62,11 @@ export function useAutoRenamePills(ref: React.RefObject<HTMLElement | null>) {
         if (!currentIds.has(id)) { unsub(); unsubs.delete(id); lastSeen.delete(id) }
       }
       for (const id of currentIds) {
-        if (unsubs.has(id)) {
-          // Already subscribed; freshly-inserted pills for this id may not
-          // be classified yet — tag them based on the latest known content.
-          const known = lastSeen.get(id)
-          if (known !== undefined) {
-            el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)
-              .forEach(pill => {
-                if (pill.dataset.labelTracksTarget !== undefined) return
-                pill.dataset.labelTracksTarget = pill.textContent === known ? 'true' : 'false'
-              })
-          }
-          continue
+        if (!unsubs.has(id)) {
+          unsubs.set(id, subscribe(`block:${id}`, () => refreshPillsFor(id)))
         }
-        unsubs.set(id, subscribe(`block:${id}`, () => refreshPillsFor(id)))
+        // Always re-run for the id so freshly-added pills pick up trash
+        // status and label classification immediately.
         refreshPillsFor(id)
       }
     }

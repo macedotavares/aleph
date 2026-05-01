@@ -103,7 +103,16 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
     conn.execute_batch("PRAGMA foreign_keys=OFF;")?;
     conn.execute_batch("BEGIN;")?;
 
-    conn.execute("DELETE FROM trash", [])?;
+    // The trash table is durable across reloads — wiping it here would
+    // un-trash every soft-deleted block on parse, which is precisely how
+    // pill-resurrection used to bring deleted Library entries back to life.
+    // Snapshot the set so resurrect can skip Library placements for trashed
+    // UUIDs; orphan rows are pruned at the end of the load.
+    let trashed_set: HashSet<String> = {
+        let mut stmt = conn.prepare("SELECT block_id FROM trash")?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+        rows.filter_map(|r| r.ok()).collect()
+    };
     conn.execute("DELETE FROM block_tags", [])?;
     conn.execute("DELETE FROM block_property_values", [])?;
     conn.execute("DELETE FROM block_properties", [])?;
@@ -365,6 +374,14 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         }
     }
 
+    // Org file is the source of truth: any UUID that came back as a heading
+    // overrides the trash record (e.g. the user manually re-added the
+    // heading by editing the file).
+    conn.execute(
+        "DELETE FROM trash WHERE block_id IN (SELECT id FROM blocks)",
+        [],
+    )?;
+
     // Resurrect referenced-but-unheaded blocks. Inline link pills
     // `[[id:uuid][label]]` and property-value ref_block_ids may refer to a
     // UUID that has no corresponding heading in the org file (e.g. the user
@@ -374,6 +391,9 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
     // first-class blocks the user mentioned. Property-value-only refs
     // become orphan stubs (no placement) — value blocks live solely as the
     // prop@ reference and shouldn't gain a Library home implicitly.
+    // UUIDs in `trashed_set` are resurrected as block rows (so existing
+    // pills still render their label) but get no placement, leaving them
+    // hidden by every "NOT IN trash" filter and unreachable via navigation.
     {
         let mut content_linked: HashMap<String, String> = HashMap::new();
         let mut prop_linked: HashMap<String, String> = HashMap::new();
@@ -426,7 +446,8 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             Ok(())
         };
         for (uuid, label) in &content_linked {
-            create_stub(uuid, label, true)?;
+            // Trashed → stub only, no Library placement.
+            create_stub(uuid, label, !trashed_set.contains(uuid))?;
         }
         for (uuid, label) in &prop_linked {
             if content_linked.contains_key(uuid) {
@@ -435,6 +456,13 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             create_stub(uuid, label, false)?;
         }
     }
+
+    // Drop trash entries that no longer correspond to a known block (the
+    // pill or property reference that kept the UUID alive was removed).
+    conn.execute(
+        "DELETE FROM trash WHERE block_id NOT IN (SELECT id FROM blocks)",
+        [],
+    )?;
 
     // Seed empty property slots for all tagged blocks (bulk insert, no N+1).
     // Collect missing (block_id, property_id, key) triples in one query, then insert.

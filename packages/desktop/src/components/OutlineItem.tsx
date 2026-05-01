@@ -269,7 +269,7 @@ export function OutlineItem({
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
-      bump([`children:${parentBlockId}`])
+      bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       if (prevInfo) {
         requestAnimationFrame(() => {
           prevInfo.el.focus()
@@ -521,7 +521,7 @@ export function OutlineItem({
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
-      bump([`children:${parentBlockId}`])
+      bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
     } finally {
       isProcessing.current = false
@@ -709,7 +709,7 @@ export function OutlineItem({
     if (content.length === 0 && tags.length === 0) {
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
-      bump([`children:${parentBlockId}`])
+      bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       return
     }
     // Clone detection: if sole content is a block reference and no children, convert to clone.

@@ -1006,6 +1006,21 @@ pub fn get_block_ancestors(
 ) -> Result<Vec<String>, AppError> {
     let conn = db.0.lock().map_err(|_| AppError::InvalidInput("lock poisoned".into()))?;
 
+    // Refuse to walk into a trashed block — the block may still satisfy
+    // FK constraints in the placements table, so navigation would yield a
+    // visible page for content the user has already deleted.
+    let is_trashed: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?1)",
+            [&block_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|n| n != 0)
+        .unwrap_or(false);
+    if is_trashed {
+        return Err(AppError::NotFound(block_id));
+    }
+
     let mut path: Vec<String> = Vec::new();
     let mut current_id: String = block_id;
 

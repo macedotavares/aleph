@@ -232,6 +232,7 @@ pub fn run() {
             commands::trash::trash_block,
             commands::trash::restore_block,
             commands::trash::list_trash,
+            commands::trash::is_block_trashed,
             commands::graph::get_graph_data,
             commands::graph::get_graph_positions,
             commands::graph::save_graph_positions,

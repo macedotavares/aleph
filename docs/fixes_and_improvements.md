@@ -99,8 +99,8 @@
 - [ ] create right-click contextual menu component.
 	- [ ] first use: replace the “…” that appears on hover to the left of every node in normal outline.
 		- [ ] activate it for *EVERY* node *EVERYWHERE*
-- [ ] check: can’t add more than one role or company
-- [ ] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
+- [ ] check reason why I can’t add more than one role or company
+- [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
 
 ---

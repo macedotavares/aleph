@@ -573,6 +573,17 @@
   background: #e0e7ff;
 }
 
+.inline-link[data-trashed="true"] {
+  color: #9ca3af;
+  background: #f3f4f6;
+  text-decoration: line-through;
+  cursor: default !important;
+}
+
+.inline-link[data-trashed="true"]:hover {
+  background: #f3f4f6;
+}
+
 /* Workspace setup — first-launch + missing-workspace screen */
 .workspace-setup {
   position: fixed;
