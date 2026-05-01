@@ -72,10 +72,11 @@ function buildPill(id: string, label: string): HTMLSpanElement {
   return span
 }
 
-/** Visible-text range of the current selection, if it lives inside `el`.
- * Returns `null` when there is no selection or it is outside `el`.
- * `start` and `end` are character offsets into `el`'s visible text;
- * `label` is the visible text between them. */
+/** Range of the current selection, if it lives inside `el`. Returns `null`
+ * when there is no selection or it is outside `el`. `start` and `end` are
+ * raw text offsets compatible with `setCursorAt` / `deleteVisibleRange` /
+ * `getCursorOffset` (i.e. they include any ZWSP padding the editor
+ * inserts). `label` is the visible selected text with ZWSPs stripped. */
 export function getSelectionRange(
   el: HTMLElement,
 ): { start: number; end: number; label: string } | null {
@@ -86,11 +87,11 @@ export function getSelectionRange(
   const startRange = document.createRange()
   startRange.selectNodeContents(el)
   startRange.setEnd(range.startContainer, range.startOffset)
-  const start = startRange.toString().replace(ZWSP_RE, '').length
+  const start = startRange.toString().length
   const endRange = document.createRange()
   endRange.selectNodeContents(el)
   endRange.setEnd(range.endContainer, range.endOffset)
-  const end = endRange.toString().replace(ZWSP_RE, '').length
+  const end = endRange.toString().length
   const label = range.toString().replace(ZWSP_RE, '')
   return { start, end, label }
 }
