@@ -194,6 +194,7 @@ export function useBlockEditor({
   )
 
   const closeSelectionMention = useCallback(() => {
+    isSelectionMentionOpenRef.current = false
     setSelectionMention(null)
   }, [])
 
@@ -250,6 +251,16 @@ export function useBlockEditor({
         closeMention()
         closeTag()
         setSelectionMention(null)
+        isSelectionMentionOpenRef.current = false
+        return
+      }
+
+      // While the selection-mention popup is open, the editor still has focus
+      // until the popup's input takes over via autoFocus. Any keystroke that
+      // races into that gap mutates the captured range and leaves stray
+      // characters behind, so swallow them all here.
+      if (isSelectionMentionOpenRef.current) {
+        e.preventDefault()
         return
       }
 
@@ -263,6 +274,10 @@ export function useBlockEditor({
         const range = getSelectionRange(el)
         if (range && range.start !== range.end && range.label.length > 0) {
           e.preventDefault()
+          // Flip the ref synchronously so the *next* keystroke (the user's
+          // potential follow-up "g" or whatever) hits the guard above
+          // instead of the contenteditable's native handling.
+          isSelectionMentionOpenRef.current = true
           setSelectionMention({ start: range.start, end: range.end, label: range.label })
           return
         }
