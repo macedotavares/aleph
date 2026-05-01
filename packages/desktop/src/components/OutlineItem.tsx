@@ -229,8 +229,14 @@ export function OutlineItem({
     isProcessing.current = true
     try {
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
-      historyCtx.push([{ type: 'trash', blockId: item.block.id }])
-      await localDataService.trashBlock(item.block.id)
+      // Clones: detach just this placement so siblings of the same block
+      // elsewhere survive. Non-clones go through the trash flow as before.
+      if (item.placementCount > 1) {
+        await localDataService.removePlacement(item.placement.id)
+      } else {
+        historyCtx.push([{ type: 'trash', blockId: item.block.id }])
+        await localDataService.trashBlock(item.block.id)
+      }
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       if (prevInfo) {
         requestAnimationFrame(() => {
@@ -241,7 +247,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, parentBlockId, ctx, historyCtx, bump])
+  }, [item.block.id, item.placement.id, item.placementCount, parentBlockId, ctx, historyCtx, bump])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
