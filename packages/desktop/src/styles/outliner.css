@@ -110,7 +110,10 @@
 }
 
 .outline-item-bullet {
-  cursor: grab;
+  /* Click is the primary intent (toggle / double-click hoist); DnD takes
+     over only after the press displaces past its threshold and switches
+     the cursor to grabbing via body.outliner-dnd-active. */
+  cursor: pointer;
   /* 28×28 hit area — negative margins keep it centred within the 20px toggle column
      without pushing siblings or inflating row height */
   width: 28px;
@@ -124,7 +127,6 @@
 
 .outline-item-bullet:hover {
   color: #888;
-  background: rgba(0, 0, 0, 0.04);
 }
 
 body.outliner-dnd-active .outline-item-bullet {

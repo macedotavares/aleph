@@ -23,35 +23,47 @@ export function BlockBullet({
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
+      if (e.button !== 0) return
       e.preventDefault()
       e.stopPropagation()
+
+      // Double-click → hoist. The first click set a 250ms timer; if a second
+      // mousedown lands while the timer is still pending, treat it as a hoist.
       if (clickTimerRef.current) {
         clearTimeout(clickTimerRef.current)
         clickTimerRef.current = null
         onHoist()
         return
       }
-      clickTimerRef.current = setTimeout(() => {
-        clickTimerRef.current = null
-        document.removeEventListener('mousemove', handleDragGuard, true)
-        if (hasHiddenContent) onToggleCollapse()
-      }, 250)
-      // Cancel the pending toggle if the user starts dragging the bullet.
-      // The DnD layer (useOutlinerDnD) takes over when displacement crosses
-      // its own threshold; without this the timer would fire after release
-      // and toggle the just-dropped block's children.
+
+      // Single-click resolves on mouseup, not mousedown — the DnD layer
+      // (useOutlinerDnD) owns the press and may activate a drag at >4px
+      // displacement. We only fire the toggle if the press ended without a
+      // drag. Listeners are torn down on release so they can't cancel the
+      // toggle after the click is over.
       const startX = e.clientX
       const startY = e.clientY
-      function handleDragGuard(ev: MouseEvent) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 3) {
-          if (clickTimerRef.current) {
-            clearTimeout(clickTimerRef.current)
-            clickTimerRef.current = null
-          }
-          document.removeEventListener('mousemove', handleDragGuard, true)
+      let dragged = false
+
+      function handleMove(ev: MouseEvent) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
+          dragged = true
+          window.removeEventListener('mousemove', handleMove, true)
         }
       }
-      document.addEventListener('mousemove', handleDragGuard, true)
+      function handleUp() {
+        window.removeEventListener('mousemove', handleMove, true)
+        window.removeEventListener('mouseup', handleUp, true)
+        if (dragged) return
+        // Schedule the toggle so a quick second click can preempt it as a
+        // double-click → hoist. Cleared by the double-click branch above.
+        clickTimerRef.current = setTimeout(() => {
+          clickTimerRef.current = null
+          if (hasHiddenContent) onToggleCollapse()
+        }, 250)
+      }
+      window.addEventListener('mousemove', handleMove, true)
+      window.addEventListener('mouseup', handleUp, true)
     },
     [hasHiddenContent, onHoist, onToggleCollapse],
   )
