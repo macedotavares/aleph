@@ -802,6 +802,14 @@ export function OutlineItem({
       }
       rowExtras={
         <>
+          {item.placementCount > 1 && (
+            <span
+              className="block-reference-count"
+              title={`Cloned in ${item.placementCount - 1} other ${item.placementCount === 2 ? 'place' : 'places'}`}
+            >
+              {item.placementCount - 1}
+            </span>
+          )}
           {tags.length > 0 && (
             <div className="block-tags">
               {tags.map((tag) => (

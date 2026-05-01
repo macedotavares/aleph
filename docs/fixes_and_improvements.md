@@ -103,8 +103,8 @@
 - [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
 - [ ] prepend “Today, ” to the title of today’s node
-- [ ] treat clones differently. Make it harder to edit by mistake. when blurred, they look like other nodes (except for the reference count), but once clicked, they get an outline and it doesn’t yet activate edit mode. To edit, user has to double click the content. See tana.
-- [ ] show reference count next to clones
+- [ ] treat clones differently. Make it harder to edit or clear by mistake. when blurred, they look like other nodes (except for the reference count), but once clicked, they get an outline and it doesn’t yet activate edit mode. To edit, user has to double click the content. See tana.
+- [x] show reference count next to clones
 - [ ] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name
 - [x] bug: selecting a clone selects all instances in the view.
 - [ ] 

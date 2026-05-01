@@ -666,6 +666,14 @@ function PropertyValueOutlineItemInner({
       }
       rowExtras={
         <>
+          {placementCount > 0 && (
+            <span
+              className="block-reference-count"
+              title={`Cloned in ${placementCount} other ${placementCount === 1 ? 'place' : 'places'}`}
+            >
+              {placementCount}
+            </span>
+          )}
           {tags.length > 0 && (
             <div className="block-tags">
               {tags.map((tag) => (
