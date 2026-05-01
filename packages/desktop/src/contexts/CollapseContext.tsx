@@ -56,6 +56,11 @@ export function CollapseProvider({
     // the value pill is the primary affordance, the inline subtree the
     // exception. The set tracks user-opened renderings instead.
     if (key.startsWith('propvalue:')) return !inSet
+    // Cycle occurrences (a block reachable through one of its own ancestors)
+    // also default to collapsed — same reason, plus a hard guarantee that
+    // rendering can't recurse infinitely. Each occurrence gets a distinct
+    // key so the user can drill into individual instances.
+    if (key.startsWith('cycle:')) return !inSet
     if (isSubKey) return inSet
     return defaultCollapsedForBlocks ? !inSet : inSet
   }, [defaultCollapsedForBlocks])

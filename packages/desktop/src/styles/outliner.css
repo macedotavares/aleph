@@ -110,7 +110,7 @@
 }
 
 .outline-item-bullet {
-  cursor: pointer;
+  cursor: grab;
   /* 28×28 hit area — negative margins keep it centred within the 20px toggle column
      without pushing siblings or inflating row height */
   width: 28px;
@@ -124,6 +124,106 @@
 
 .outline-item-bullet:hover {
   color: #888;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+body.outliner-dnd-active .outline-item-bullet {
+  cursor: grabbing;
+}
+
+body.outliner-dnd-active,
+body.outliner-dnd-active * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+/* Dim the source row(s) while a drag is in flight. The row stays in place
+   so other rows don't reflow; only the ghost follows the cursor. */
+.outline-item-row.is-drag-source {
+  opacity: 0.4;
+}
+
+/* Floating ghost — fixed-position clone of the dragged row that follows
+   the cursor. Portal'd to <body>. */
+.outliner-dnd-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 480px;
+  padding: 4px 12px 4px 8px;
+  background: #fff;
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  font-size: 14px;
+  color: #333;
+  white-space: nowrap;
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+.outliner-dnd-ghost-bullet {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6366f1;
+  flex-shrink: 0;
+}
+
+.outliner-dnd-ghost-label {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 360px;
+}
+
+.outliner-dnd-ghost-count {
+  background: #6366f1;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* Drop indicator — a horizontal accent line that snaps between rows and
+   indents to match the target depth. Position is set via transform so
+   updates compose into a single GPU layer. */
+.outliner-dnd-indicator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: #6366f1;
+  border-radius: 1px;
+  z-index: 999;
+  pointer-events: none;
+  transition: transform 80ms ease-out, width 80ms ease-out;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.18);
+}
+
+.outliner-dnd-indicator::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6366f1;
+}
+
+.outliner-dnd-indicator.is-invalid {
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.18);
+}
+
+.outliner-dnd-indicator.is-invalid::before {
+  background: #ef4444;
 }
 
 /* Tagged-row bullet tint — echoes the tag pill's indigo palette. */
@@ -286,6 +386,7 @@
   padding: 2px 0 2px 24px;
   user-select: none;
 }
+
 
 /* Breadcrumb bar — shown when a block is hoisted */
 .breadcrumb-bar {

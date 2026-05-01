@@ -17,7 +17,8 @@
 	- [x] clones show other clone instances
 	- [x] tags show which blocks are tagged with them
 	- [x] properties show which tags use them
-- [ ] Use notes as block descriptions, like Workflowy’s “Add Note” or Tana’s “Add Description”. Org file implementation is plain body text under the node heading. Especially useful to add instructions and context to configuration nodes.
+- [ ] Use notes as block descriptions, like Workflowy’s “Add Note” or Tana’s “Add Description”. Org file implementation is plain body text under the node heading. Especially useful to add instructions and context to configuration nodes. These notes appear under the node’s main text, in considerably smaller font-size (12px?) and subdued color; always visible, regardless of collapsed state.
+	- [ ] descriptions are added via shortcut (e.g. Shift+Enter) or contextual menu.
 - [x] bug: when collapsing a properties block under a referenced node (backlinks block), all other properties blocks collapse as well.
 	- [x] related change: make all referenced nodes in backlinks collapsed by default when displaying the list.
 - [x] allow editing a node’s text when hoisted.
@@ -25,7 +26,6 @@
 - [x] make the default bullet smaller. From ~8px to 6px
 - [x] make the sidebar prettier and more modern. Use macOS’ Finder as reference.
 - [x] ellipsis button that appears on hover next to nodes is transparent and lets the line show through. give it a white opaque background
-- [ ] bug (re-occurrence after fix): when backspacing on an empty node, the cursor should move to the end of the previous one. It currently moves to the start.
 - [ ] empty nodes inside value fields aren’t getting deleted automatically on blur.
 - [x] Moving blocks with Cmd+shift+arrow
 	- currently, moving a block up and down ignores its original nesting level, progressively promoting it until it’s at the root. Subsequent moving makes it jump over siblings. I want to mimic Workflowy’s behaviour: blocks can only move if they’re able to maintain their current nesting level.
@@ -92,8 +92,8 @@
 - [ ] Add dark mode option (under user avatar menu)
 - [x] change: in each outline view, there should be only one “+” (new node affordance button); subsequent levels shouldn’t bet have it. This will reduce clutter and save space.
 - [x] nudge the user avatar ~8px to the right
-- [ ] fix display of property names. capitalisation: either preserve user input or make all caps if that’s unfeasible; spaces: if spaces aren’t allowed in org-mode, keep the added hyphens there, but display spaces as user intended in the UI.
-- [ ] allow drag&drop in the outline. Both for moving up/down and re-nesting under a new parent. Take special care to make it good-looking, elegant and fluid. Take cues from workflowy, tana or even other unrelated apps that do it well.
+- [ ] improve display of property names. capitalisation: either preserve user input or make all caps if that’s unfeasible; spaces: if spaces aren’t allowed in org-mode, keep the added hyphens there, but display spaces as user intended in the UI.
+- [x] allow drag&drop in the outline. Both for moving up/down and re-nesting under a new parent. Take special care to make it good-looking, elegant and fluid. Take cues from workflowy, tana or even other unrelated apps that do it well.
 - [ ] allow customisation of tag tint (affecting tag itself and node bullet)
 	- [ ] RELATED: the configuration of tags and properties is half-baked, barely more than a stub.
 - [ ] create right-click contextual menu component.
@@ -102,6 +102,9 @@
 - [ ] check reason why I can’t add more than one role or company
 - [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
+- [ ] prepend “Today, ” to the title of today’s node
+- [ ] treat clones differently. Make it harder to edit by mistake. See tana.
+- [ ] show reference count
 
 ---
 

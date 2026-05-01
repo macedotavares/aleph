@@ -16,6 +16,8 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { SelectionProvider, useSelectionContext } from '../contexts/SelectionContext.js'
+import { useOutlinerDnD } from './outliner/useOutlinerDnD.js'
+import { DnDOverlay } from './outliner/DnDOverlay.js'
 import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
@@ -804,6 +806,7 @@ function OutlinerCanvas({ containerRef, hoistedBlockId, children }: OutlinerCanv
   const { clear } = useSelectionContext()
   const { rect, active } = useMarqueeSelection(containerRef)
   useSelectionActions(containerRef)
+  const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
 
   // A new hoist target makes the previous selection meaningless — those rows
   // are gone from view. Clear so stale entries can't linger across navigation.
@@ -829,6 +832,7 @@ function OutlinerCanvas({ containerRef, hoistedBlockId, children }: OutlinerCanv
           }}
         />
       )}
+      <DnDOverlay state={dndOverlay} />
     </div>
   )
 }
@@ -867,11 +871,22 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   }, [view, rootId, initialHoistId, initialHoistStack])
 
   const hoist = useCallback(
-    (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
+    async (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
       if (blockId === hoistedRef.current) return
-      const newStack = fullPath ?? [...hoistStackRef.current, ...ancestorIds]
-      // Update internal state synchronously to avoid a one-frame flicker,
-      // then push to nav so back/forward work.
+      const fallbackStack = fullPath ?? [...hoistStackRef.current, ...ancestorIds]
+      // Hoisting any clone routes to its canonical (Library) location when
+      // one exists. The Rust `get_block_ancestors` already prefers the
+      // Library placement, so the returned chain is canonical for clones
+      // and identical to the navigation context for non-clones.
+      let newStack = fallbackStack
+      try {
+        // get_block_ancestors returns the path root-first with ROOT
+        // already trimmed, so the array is ready to use as a hoist stack.
+        const canonical = await localDataService.getBlockAncestors(blockId)
+        if (canonical.length > 0) newStack = canonical
+      } catch {
+        // Trashed or unknown block — fall back to the supplied stack.
+      }
       setHoistStack(newStack)
       setHoistedBlockId(blockId)
       navigateToBlock(blockId, newStack)
@@ -896,10 +911,16 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
     navigateToBlock(path.dayId, newStack)
   }, [rootId, navigateToBlock])
 
-  const navigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
-    // Route everything through the app-level navigation so the stack
-    // stays consistent across in-section hoists and cross-section jumps.
-    navigateToBlock(blockId, fullPath)
+  const navigateAbsolute = useCallback(async (blockId: string, fullPath: string[]) => {
+    // Route everything through the app-level navigation so the stack stays
+    // consistent across in-section hoists and cross-section jumps. Same
+    // canonical-redirect rule as `hoist`: clones route to Library.
+    let stack = fullPath
+    try {
+      const canonical = await localDataService.getBlockAncestors(blockId)
+      if (canonical.length > 0) stack = canonical
+    } catch { /* fall back */ }
+    navigateToBlock(blockId, stack)
   }, [navigateToBlock])
 
   const containerRef = useRef<HTMLDivElement>(null)

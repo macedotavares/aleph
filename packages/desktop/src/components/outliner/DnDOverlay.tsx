@@ -1,0 +1,45 @@
+import { createPortal } from 'react-dom'
+import type { DnDOverlayState } from './useOutlinerDnD.js'
+
+interface DnDOverlayProps {
+  state: DnDOverlayState
+}
+
+// Renders the floating ghost (follows cursor) and the drop indicator line.
+// Both are portal'd to <body> so they sit above any local stacking context
+// and follow viewport coordinates instead of the outliner's scroll offset.
+export function DnDOverlay({ state }: DnDOverlayProps) {
+  if (!state.active) return null
+  const { pointerX, pointerY, ghostLabel, ghostCount, target } = state
+
+  const indicator = target ? (
+    <div
+      className={
+        target.invalid
+          ? 'outliner-dnd-indicator is-invalid'
+          : 'outliner-dnd-indicator'
+      }
+      style={{
+        transform: `translate(${target.indicatorLeft}px, ${target.indicatorY}px)`,
+        width: target.indicatorWidth,
+      }}
+    />
+  ) : null
+
+  return createPortal(
+    <>
+      {indicator}
+      <div
+        className="outliner-dnd-ghost"
+        style={{ transform: `translate(${pointerX + 12}px, ${pointerY + 8}px)` }}
+      >
+        <span className="outliner-dnd-ghost-bullet" />
+        <span className="outliner-dnd-ghost-label">{ghostLabel}</span>
+        {ghostCount > 1 && (
+          <span className="outliner-dnd-ghost-count">+{ghostCount - 1}</span>
+        )}
+      </div>
+    </>,
+    document.body,
+  )
+}

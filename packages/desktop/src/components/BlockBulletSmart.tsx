@@ -12,7 +12,7 @@ interface BlockBulletSmartProps {
   // bare blockId. Property-value renderings pass a `propvalue:<value-id>`
   // key so their collapse state is scoped to the value field rather than
   // shared with the same block elsewhere in the outline.
-  collapseKey?: string
+  collapseKey?: string | undefined
 }
 
 // BlockBullet wired to the block's own collapse state and a hoist callback

@@ -29,12 +29,29 @@ export function BlockBullet({
         clearTimeout(clickTimerRef.current)
         clickTimerRef.current = null
         onHoist()
-      } else {
-        clickTimerRef.current = setTimeout(() => {
-          clickTimerRef.current = null
-          if (hasHiddenContent) onToggleCollapse()
-        }, 250)
+        return
       }
+      clickTimerRef.current = setTimeout(() => {
+        clickTimerRef.current = null
+        document.removeEventListener('mousemove', handleDragGuard, true)
+        if (hasHiddenContent) onToggleCollapse()
+      }, 250)
+      // Cancel the pending toggle if the user starts dragging the bullet.
+      // The DnD layer (useOutlinerDnD) takes over when displacement crosses
+      // its own threshold; without this the timer would fire after release
+      // and toggle the just-dropped block's children.
+      const startX = e.clientX
+      const startY = e.clientY
+      function handleDragGuard(ev: MouseEvent) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 3) {
+          if (clickTimerRef.current) {
+            clearTimeout(clickTimerRef.current)
+            clickTimerRef.current = null
+          }
+          document.removeEventListener('mousemove', handleDragGuard, true)
+        }
+      }
+      document.addEventListener('mousemove', handleDragGuard, true)
     },
     [hasHiddenContent, onHoist, onToggleCollapse],
   )

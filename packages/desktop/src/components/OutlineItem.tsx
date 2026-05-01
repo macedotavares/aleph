@@ -90,6 +90,11 @@ interface OutlineItemProps {
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   calendarMeta: CalendarMeta | null
   parentIsCalendarBlock?: boolean
+  // Override the key under which collapse state is stored for this row.
+  // Used for cycle occurrences (`cycle:<path>`) so each rendering of the
+  // same block down a cyclic path keeps its own expanded/collapsed state
+  // and defaults to collapsed. Defaults to the bare blockId.
+  collapseKey?: string | undefined
 }
 
 export function OutlineItem({
@@ -102,8 +107,14 @@ export function OutlineItem({
   onHoist,
   calendarMeta,
   parentIsCalendarBlock,
+  collapseKey,
 }: OutlineItemProps) {
-  const { collapsed } = useBlockCollapse(item.block.id)
+  // Collapse state is keyed per placement, not per block — clones each keep
+  // their own expanded/collapsed state so toggling one occurrence doesn't
+  // ripple to the others. Cycle renderings override with a `cycle:…` key
+  // (defaults to collapsed) to bound recursion; explicit overrides win.
+  const effectiveCollapseKey = collapseKey ?? item.placement.id
+  const { collapsed } = useBlockCollapse(effectiveCollapseKey)
   const [menuOpen, setMenuOpen] = useState(false)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
@@ -749,6 +760,7 @@ export function OutlineItem({
             isClone={false}
             onHoist={onHoist}
             tinted={tags.length > 0}
+            collapseKey={effectiveCollapseKey}
           />
         }
         content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
@@ -803,6 +815,7 @@ export function OutlineItem({
           isClone={item.placementCount > 1}
           onHoist={onHoist}
           tinted={tags.length > 0}
+          collapseKey={effectiveCollapseKey}
         />
       }
       content={
@@ -907,19 +920,30 @@ export function OutlineItem({
               ancestorIds={[...ancestorIds, item.block.id]}
             />
           )}
-          {hasChildren && children.map((child, index) => (
-            <OutlineItem
-              key={child.block.id}
-              item={child}
-              parentBlockId={item.block.id}
-              grandparentBlockId={parentBlockId}
-              siblings={children}
-              selfIndex={index}
-              ancestorIds={[...ancestorIds, item.block.id]}
-              onHoist={onHoist}
-              calendarMeta={childCalendarMeta}
-            />
-          ))}
+          {hasChildren && children.map((child, index) => {
+            // Cycle guard: a block already up the ancestor chain would
+            // otherwise recurse forever. Render it with a per-occurrence
+            // collapse key (cycle:…) that defaults to collapsed. The user
+            // can click to drill in, one level at a time.
+            const isCycle =
+              child.block.id === item.block.id ||
+              ancestorIds.includes(child.block.id)
+            const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
+            return (
+              <OutlineItem
+                key={child.block.id}
+                item={child}
+                parentBlockId={item.block.id}
+                grandparentBlockId={parentBlockId}
+                siblings={children}
+                selfIndex={index}
+                ancestorIds={[...ancestorIds, item.block.id]}
+                onHoist={onHoist}
+                calendarMeta={childCalendarMeta}
+                collapseKey={childCollapseKey}
+              />
+            )
+          })}
         </>
       ) : null}
     />

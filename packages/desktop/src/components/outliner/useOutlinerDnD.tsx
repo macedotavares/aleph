@@ -1,0 +1,861 @@
+import { useEffect, useRef, useState } from 'react'
+import { generateKeyBetween } from '@aleph/shared'
+import { localDataService } from '../../services/local-data-service.js'
+import { useDataVersion } from '../../contexts/DataVersion.js'
+import { useHistoryContext, type HistoryEntry } from '../../contexts/HistoryContext.js'
+import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
+import { useSelectionContext } from '../../contexts/SelectionContext.js'
+import { useCollapseContext } from '../../contexts/CollapseContext.js'
+
+const THRESHOLD = 4
+const INDENT_PX = 20
+const AUTO_EXPAND_DELAY = 500
+const AUTO_SCROLL_ZONE = 60
+const AUTO_SCROLL_MAX = 14
+
+type SourceKind = 'placement' | 'value'
+
+type DropTarget =
+  | {
+      kind: 'placement'
+      newParentId: string
+      insertBeforePlacementId: string | null
+      indicatorY: number
+      indicatorLeft: number
+      indicatorWidth: number
+      invalid: boolean
+    }
+  | {
+      kind: 'value'
+      propertyId: string
+      insertBeforeValueId: string | null
+      indicatorY: number
+      indicatorLeft: number
+      indicatorWidth: number
+      invalid: boolean
+    }
+
+interface DragState {
+  active: boolean
+  sourceKind: SourceKind
+  draggedBlockIds: string[]
+  // Placement-source fields
+  placementIds: string[]
+  startParentBlockIds: string[]
+  // Value-source fields
+  valueIds: string[]
+  valuePropertyId: string | null
+  valueRefBlockIds: string[]
+  // Common
+  startX: number
+  startY: number
+  pointerX: number
+  pointerY: number
+  ghostLabel: string
+  multi: number
+  target: DropTarget | null
+  hoverRowId: string | null
+  hoverStart: number
+  hoverExpandedFor: string | null
+  scrollRaf: number | null
+  scrollDy: number
+}
+
+export interface DnDOverlayState {
+  active: boolean
+  pointerX: number
+  pointerY: number
+  ghostLabel: string
+  ghostCount: number
+  target: DropTarget | null
+}
+
+export function useOutlinerDnD({
+  containerRef,
+  hoistedBlockId,
+}: {
+  containerRef: React.RefObject<HTMLDivElement | null>
+  hoistedBlockId: string
+}): DnDOverlayState {
+  const outlinerCtx = useOutlinerContext()
+  const historyCtx = useHistoryContext()
+  const { bump } = useDataVersion()
+  const { selectedIds, clear: clearSelection } = useSelectionContext()
+  const { isCollapsed, toggleCollapsed } = useCollapseContext()
+
+  const [overlay, setOverlay] = useState<DnDOverlayState>({
+    active: false,
+    pointerX: 0,
+    pointerY: 0,
+    ghostLabel: '',
+    ghostCount: 1,
+    target: null,
+  })
+
+  const stateRef = useRef<DragState | null>(null)
+  const selectedIdsRef = useRef(selectedIds)
+  selectedIdsRef.current = selectedIds
+  const hoistedBlockIdRef = useRef(hoistedBlockId)
+  hoistedBlockIdRef.current = hoistedBlockId
+  const collapseRef = useRef({ isCollapsed, toggleCollapsed })
+  collapseRef.current = { isCollapsed, toggleCollapsed }
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    function isInDraggedSubtree(rowEl: HTMLElement, draggedSet: Set<string>): boolean {
+      let cur: HTMLElement | null = rowEl
+      while (cur) {
+        const item = cur.closest('.outline-item') as HTMLElement | null
+        if (!item) break
+        const row = item.querySelector<HTMLElement>(':scope > .outline-item-row[data-row-block-id]')
+        if (row?.dataset.rowBlockId && draggedSet.has(row.dataset.rowBlockId)) return true
+        cur = item.parentElement
+      }
+      return false
+    }
+
+    function parentRowOf(rowEl: HTMLElement): HTMLElement | null {
+      const item = rowEl.closest('.outline-item') as HTMLElement | null
+      if (!item) return null
+      const childContainer = item.parentElement
+      if (!childContainer || !childContainer.classList.contains('outline-item-children')) return null
+      const grandItem = childContainer.parentElement?.closest('.outline-item') as HTMLElement | null
+      if (!grandItem) return null
+      return grandItem.querySelector<HTMLElement>(':scope > .outline-item-row[data-row-block-id]')
+    }
+
+    function ancestorsOf(rowEl: HTMLElement): HTMLElement[] {
+      const result: HTMLElement[] = [rowEl]
+      let cur: HTMLElement | null = rowEl
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const parent = parentRowOf(cur!)
+        if (!parent) break
+        result.push(parent)
+        cur = parent
+      }
+      return result
+    }
+
+    function bulletLeftOf(rowEl: HTMLElement): number {
+      const bullet = rowEl.querySelector<HTMLElement>('.outline-item-bullet')
+      return (bullet ?? rowEl).getBoundingClientRect().left
+    }
+
+    function rowHasHiddenChildren(rowEl: HTMLElement): boolean {
+      // The collapsed-with-hidden-content bullet is rendered as a 14×14 SVG
+      // with a circle of r=6. Cheap visual probe; avoids touching React state.
+      return !!rowEl.querySelector('.outline-item-bullet svg circle[r="6"]')
+    }
+
+    function isValueRow(row: HTMLElement): boolean {
+      return !!row.dataset.propertyValueId
+    }
+
+    function visibleRows(): HTMLElement[] {
+      return Array.from(
+        container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]'),
+      )
+    }
+
+    function valueSiblingsInOrder(propertyId: string): HTMLElement[] {
+      return Array.from(
+        container!.querySelectorAll<HTMLElement>(
+          `.outline-item-row[data-property-id="${CSS.escape(propertyId)}"]`,
+        ),
+      )
+    }
+
+    // Eligible anchor rows for the current source. Filters out the dragged
+    // subtree and (for placement sources) value rows that can't host a
+    // placement insertion.
+    function candidateRows(): HTMLElement[] {
+      const state = stateRef.current
+      if (!state) return []
+      const draggedSet = new Set(state.draggedBlockIds)
+      const draggedValueSet = new Set(state.valueIds)
+      let rows = visibleRows().filter((r) => !isInDraggedSubtree(r, draggedSet))
+      if (state.sourceKind === 'placement') {
+        // Placement payload can't be inserted into a property-value list.
+        rows = rows.filter((r) => !isValueRow(r))
+      } else {
+        // Value payload — exclude the source value rows themselves, but keep
+        // every other row (placement and other-property values are valid drops).
+        rows = rows.filter((r) => {
+          const vid = r.dataset.propertyValueId
+          if (vid && draggedValueSet.has(vid)) return false
+          return true
+        })
+      }
+      return rows
+    }
+
+    function placementTargetForAboveAll(rows: HTMLElement[]): DropTarget {
+      const first = rows.find((r) => !isValueRow(r))
+      if (!first) {
+        const cr = container!.getBoundingClientRect()
+        return {
+          kind: 'placement',
+          newParentId: hoistedBlockIdRef.current,
+          insertBeforePlacementId: null,
+          indicatorY: cr.top + 4,
+          indicatorLeft: cr.left + 24,
+          indicatorWidth: Math.max(120, cr.width - 48),
+          invalid: false,
+        }
+      }
+      const fr = first.getBoundingClientRect()
+      const fLeft = bulletLeftOf(first)
+      return {
+        kind: 'placement',
+        newParentId: first.dataset.parentBlockId ?? hoistedBlockIdRef.current,
+        insertBeforePlacementId: first.dataset.placementId ?? null,
+        indicatorY: fr.top - 1,
+        indicatorLeft: fLeft - 4,
+        indicatorWidth: Math.max(80, fr.right - fLeft + 4),
+        invalid: false,
+      }
+    }
+
+    function valueTargetFromAnchor(
+      anchor: HTMLElement,
+      sourceKind: SourceKind,
+      sourcePropertyId: string | null,
+    ): DropTarget {
+      const propertyId = anchor.dataset.propertyId!
+      const siblings = valueSiblingsInOrder(propertyId)
+      const idx = siblings.indexOf(anchor)
+      const next = idx >= 0 ? siblings[idx + 1] : null
+      const insertBeforeValueId = next?.dataset.propertyValueId ?? null
+      const ar = anchor.getBoundingClientRect()
+      // Drop indicator hugs the field width.
+      const fieldEl = anchor.closest('.property-field-values') as HTMLElement | null
+      const fr = fieldEl?.getBoundingClientRect() ?? ar
+      // Placement → value isn't supported for v1.
+      const invalid = sourceKind === 'placement'
+      return {
+        kind: 'value',
+        propertyId,
+        insertBeforeValueId,
+        indicatorY: ar.bottom - 1,
+        indicatorLeft: fr.left,
+        indicatorWidth: Math.max(80, fr.width),
+        invalid,
+        // sourcePropertyId only matters for execution; carried via state.
+        ...(sourcePropertyId ? {} : {}),
+      }
+    }
+
+    function placementTargetFromAnchor(anchor: HTMLElement, clientX: number): DropTarget {
+      const ancestors = ancestorsOf(anchor)
+      const anchorDepth = ancestors.length - 1
+      const anchorRect = anchor.getBoundingClientRect()
+      const anchorBulletLeft = bulletLeftOf(anchor)
+      const baseLeft = anchorBulletLeft - anchorDepth * INDENT_PX
+      const maxDepth = anchorDepth + 1
+      let desiredDepth = Math.round((clientX - baseLeft) / INDENT_PX)
+      desiredDepth = Math.max(0, Math.min(maxDepth, desiredDepth))
+
+      let newParentId: string
+      let insertBeforePlacementId: string | null
+      let indicatorY: number
+      let indicatorLeft: number
+      let indicatorWidth: number
+
+      if (desiredDepth === maxDepth) {
+        newParentId = anchor.dataset.rowBlockId!
+        const anchorItem = anchor.closest('.outline-item') as HTMLElement | null
+        const childContainer = anchorItem?.querySelector<HTMLElement>(':scope > .outline-item-children')
+        const firstChildRow = childContainer?.querySelector<HTMLElement>(
+          ':scope > .outline-item > .outline-item-row[data-row-block-id]',
+        )
+        insertBeforePlacementId = firstChildRow?.dataset.placementId ?? null
+        const childBulletLeft = anchorBulletLeft + INDENT_PX
+        indicatorY = anchorRect.bottom - 1
+        indicatorLeft = childBulletLeft - 4
+        indicatorWidth = anchorRect.right - childBulletLeft + 4
+      } else {
+        const stepsUp = anchorDepth - desiredDepth
+        const parentRow = ancestors[stepsUp + 1] ?? null
+        const referenceRow = ancestors[stepsUp]!
+        newParentId = parentRow?.dataset.rowBlockId ?? hoistedBlockIdRef.current
+        const refItem = referenceRow.closest('.outline-item') as HTMLElement | null
+        const nextItem = refItem?.nextElementSibling as HTMLElement | null
+        const nextRow = nextItem?.querySelector<HTMLElement>(
+          ':scope > .outline-item-row[data-row-block-id]',
+        )
+        insertBeforePlacementId = nextRow?.dataset.placementId ?? null
+        const refBulletLeft = anchorBulletLeft - stepsUp * INDENT_PX
+        const refBottom = refItem!.getBoundingClientRect().bottom
+        indicatorY = refBottom - 1
+        indicatorLeft = refBulletLeft - 4
+        indicatorWidth = anchorRect.right - refBulletLeft + 4
+      }
+
+      const draggedSet = new Set(stateRef.current?.draggedBlockIds ?? [])
+      const invalid = draggedSet.has(newParentId)
+      return {
+        kind: 'placement',
+        newParentId,
+        insertBeforePlacementId,
+        indicatorY,
+        indicatorLeft,
+        indicatorWidth: Math.max(80, indicatorWidth),
+        invalid,
+      }
+    }
+
+    function computeDropTarget(clientX: number, clientY: number): DropTarget | null {
+      const state = stateRef.current
+      if (!state) return null
+      const rows = candidateRows()
+
+      if (rows.length === 0) {
+        const cr = container!.getBoundingClientRect()
+        return {
+          kind: 'placement',
+          newParentId: hoistedBlockIdRef.current,
+          insertBeforePlacementId: null,
+          indicatorY: cr.top + 4,
+          indicatorLeft: cr.left + 24,
+          indicatorWidth: Math.max(120, cr.width - 48),
+          invalid: state.sourceKind !== 'placement',
+        }
+      }
+
+      let anchor: HTMLElement | null = null
+      for (const row of rows) {
+        const r = row.getBoundingClientRect()
+        if (clientY >= r.top + r.height / 2) anchor = row
+        else break
+      }
+
+      if (!anchor) {
+        // Above the first eligible row.
+        if (state.sourceKind === 'placement') {
+          return placementTargetForAboveAll(rows)
+        }
+        // Value source above all rows: drop before the first value row of the
+        // first encountered property field, otherwise no-op.
+        const firstValue = rows.find((r) => isValueRow(r))
+        if (firstValue) {
+          const propertyId = firstValue.dataset.propertyId!
+          const fieldEl = firstValue.closest('.property-field-values') as HTMLElement | null
+          const fr = (fieldEl ?? firstValue).getBoundingClientRect()
+          return {
+            kind: 'value',
+            propertyId,
+            insertBeforeValueId: firstValue.dataset.propertyValueId ?? null,
+            indicatorY: firstValue.getBoundingClientRect().top - 1,
+            indicatorLeft: fr.left,
+            indicatorWidth: Math.max(80, fr.width),
+            invalid: false,
+          }
+        }
+        return placementTargetForAboveAll(rows)
+      }
+
+      if (isValueRow(anchor)) {
+        return valueTargetFromAnchor(anchor, state.sourceKind, state.valuePropertyId)
+      }
+      return placementTargetFromAnchor(anchor, clientX)
+    }
+
+    function startDrag(state: DragState) {
+      state.active = true
+      const draggedSet = new Set(state.draggedBlockIds)
+      const draggedValueSet = new Set(state.valueIds)
+      visibleRows().forEach((row) => {
+        const blockId = row.dataset.rowBlockId ?? ''
+        const valueId = row.dataset.propertyValueId ?? ''
+        if (state.sourceKind === 'value') {
+          if (draggedValueSet.has(valueId)) row.classList.add('is-drag-source')
+        } else if (draggedSet.has(blockId) && !isValueRow(row)) {
+          row.classList.add('is-drag-source')
+        }
+      })
+      document.body.classList.add('outliner-dnd-active')
+      document.getSelection()?.removeAllRanges()
+      setOverlay({
+        active: true,
+        pointerX: state.pointerX,
+        pointerY: state.pointerY,
+        ghostLabel: state.ghostLabel,
+        ghostCount: state.multi,
+        target: null,
+      })
+    }
+
+    function autoScrollTick() {
+      const state = stateRef.current
+      if (!state || state.scrollDy === 0) {
+        if (state) state.scrollRaf = null
+        return
+      }
+      const scroller = (container!.closest('.app-main') as HTMLElement | null) ?? container!
+      scroller.scrollBy(0, state.scrollDy)
+      state.scrollRaf = requestAnimationFrame(autoScrollTick)
+    }
+
+    function updateAutoScroll(clientY: number) {
+      const state = stateRef.current
+      if (!state) return
+      const scroller = (container!.closest('.app-main') as HTMLElement | null) ?? container!
+      const rect = scroller.getBoundingClientRect()
+      let dy = 0
+      if (clientY < rect.top + AUTO_SCROLL_ZONE) {
+        const t = (AUTO_SCROLL_ZONE - (clientY - rect.top)) / AUTO_SCROLL_ZONE
+        dy = -Math.min(1, Math.max(0, t)) * AUTO_SCROLL_MAX
+      } else if (clientY > rect.bottom - AUTO_SCROLL_ZONE) {
+        const t = (AUTO_SCROLL_ZONE - (rect.bottom - clientY)) / AUTO_SCROLL_ZONE
+        dy = Math.min(1, Math.max(0, t)) * AUTO_SCROLL_MAX
+      }
+      state.scrollDy = dy
+      if (dy !== 0 && state.scrollRaf === null) {
+        state.scrollRaf = requestAnimationFrame(autoScrollTick)
+      }
+      if (dy === 0 && state.scrollRaf !== null) {
+        cancelAnimationFrame(state.scrollRaf)
+        state.scrollRaf = null
+      }
+    }
+
+    function updateAutoExpand(clientX: number, clientY: number) {
+      const state = stateRef.current
+      if (!state) return
+      const el = document.elementFromPoint(clientX, clientY)
+      const row = el instanceof Element
+        ? (el.closest('.outline-item-row[data-row-block-id]') as HTMLElement | null)
+        : null
+      const id = row?.dataset.rowBlockId ?? null
+      if (state.hoverRowId !== id) {
+        state.hoverRowId = id
+        state.hoverStart = Date.now()
+        return
+      }
+      if (!id || !row) return
+      if (state.hoverExpandedFor === id) return
+      if (Date.now() - state.hoverStart < AUTO_EXPAND_DELAY) return
+      if (!rowHasHiddenChildren(row)) return
+      if (!collapseRef.current.isCollapsed(id)) return
+      collapseRef.current.toggleCollapsed(id)
+      state.hoverExpandedFor = id
+    }
+
+    function endDrag(performMove: boolean) {
+      const state = stateRef.current
+      if (!state) return
+      if (state.scrollRaf !== null) {
+        cancelAnimationFrame(state.scrollRaf)
+        state.scrollRaf = null
+      }
+      visibleRows().forEach((row) => {
+        if (row.classList.contains('is-drag-source')) {
+          row.classList.remove('is-drag-source')
+        }
+      })
+      document.body.classList.remove('outliner-dnd-active')
+      const target = state.target
+      stateRef.current = null
+      setOverlay({
+        active: false,
+        pointerX: 0,
+        pointerY: 0,
+        ghostLabel: '',
+        ghostCount: 1,
+        target: null,
+      })
+      if (performMove && target && !target.invalid) {
+        void performDrop(state, target)
+      }
+    }
+
+    async function performPlacementToPlacement(state: DragState, target: DropTarget & { kind: 'placement' }) {
+      const moves: HistoryEntry[] = []
+      const oldByPlacement = new Map<string, { parentId: string; pos: string }>()
+      const distinctOldParents = Array.from(new Set(state.startParentBlockIds))
+      for (const pid of distinctOldParents) {
+        const sib = await localDataService.getChildren(pid)
+        for (const s of sib) {
+          if (state.placementIds.includes(s.placement.id)) {
+            oldByPlacement.set(s.placement.id, { parentId: pid, pos: s.placement.position })
+          }
+        }
+      }
+
+      let lastMovedPlacementId: string | null = null
+      for (let i = 0; i < state.placementIds.length; i++) {
+        const placementId = state.placementIds[i]!
+        const old = oldByPlacement.get(placementId)
+        const oldParentId = old?.parentId ?? state.startParentBlockIds[i] ?? null
+        const oldPos = old?.pos ?? ''
+
+        const siblings = await localDataService.getChildren(target.newParentId)
+        const otherDragged = new Set(
+          state.placementIds.filter((p, idx) => p !== placementId && idx > i),
+        )
+        const filtered = siblings.filter((s) => {
+          if (s.placement.id === placementId) return false
+          if (otherDragged.has(s.placement.id)) return false
+          return true
+        })
+        let idx: number
+        if (lastMovedPlacementId) {
+          const prev = filtered.findIndex((s) => s.placement.id === lastMovedPlacementId)
+          idx = prev >= 0 ? prev + 1 : filtered.length
+        } else if (target.insertBeforePlacementId) {
+          const found = filtered.findIndex(
+            (s) => s.placement.id === target.insertBeforePlacementId,
+          )
+          idx = found >= 0 ? found : filtered.length
+        } else {
+          idx = filtered.length
+        }
+        const before = idx > 0 ? filtered[idx - 1]!.placement.position : null
+        const after = idx < filtered.length ? filtered[idx]!.placement.position : null
+        const newPos = generateKeyBetween(before, after)
+
+        await localDataService.movePlacement(placementId, target.newParentId, newPos)
+        moves.push({
+          type: 'move',
+          placementId,
+          oldParentId,
+          oldPos,
+          newParentId: target.newParentId,
+          newPos,
+        })
+        lastMovedPlacementId = placementId
+      }
+
+      if (moves.length > 0) historyCtx.push(moves)
+      const topics = new Set<string>()
+      topics.add(`children:${target.newParentId}`)
+      for (const p of state.startParentBlockIds) topics.add(`children:${p}`)
+      bump([...topics])
+      if (state.draggedBlockIds[0]) {
+        outlinerCtx.forcePendingFocus(state.draggedBlockIds[0])
+      }
+    }
+
+    async function performValueToValue(state: DragState, target: DropTarget & { kind: 'value' }) {
+      const sourceProp = state.valuePropertyId
+      if (!sourceProp) return
+      // Within-property reorder.
+      if (sourceProp === target.propertyId) {
+        const siblings = valueSiblingsInOrder(target.propertyId)
+        const orderedIds = siblings.map((r) => r.dataset.propertyValueId).filter((v): v is string => !!v)
+        const draggedSet = new Set(state.valueIds)
+        const remaining = orderedIds.filter((id) => !draggedSet.has(id))
+        // Insertion index in `remaining`.
+        let insertAt = remaining.length
+        if (target.insertBeforeValueId) {
+          const idx = remaining.indexOf(target.insertBeforeValueId)
+          if (idx >= 0) insertAt = idx
+        }
+        const newOrder = [
+          ...remaining.slice(0, insertAt),
+          ...state.valueIds,
+          ...remaining.slice(insertAt),
+        ]
+        await localDataService.reorderPropertyValues(target.propertyId, newOrder)
+        bump()
+        return
+      }
+      // Cross-property: remove from source, add to target. Preserves the
+      // underlying refBlockId so the displayed content stays intact.
+      // We process in dragged order. Insertion order in the target field is
+      // controlled by reorderPropertyValues at the end.
+      const newValueIds: string[] = []
+      for (let i = 0; i < state.valueIds.length; i++) {
+        const oldId = state.valueIds[i]!
+        const ref = state.valueRefBlockIds[i] ?? null
+        await localDataService.removePropertyValue(oldId)
+        const created = await localDataService.addPropertyValue(target.propertyId, '', ref)
+        newValueIds.push(created.id)
+      }
+      // Re-order in target field so the moved values land where the user dropped them.
+      const targetSiblingsAfter = await refetchValueOrder(target.propertyId)
+      const without = targetSiblingsAfter.filter((id) => !newValueIds.includes(id))
+      let insertAt = without.length
+      if (target.insertBeforeValueId) {
+        const idx = without.indexOf(target.insertBeforeValueId)
+        if (idx >= 0) insertAt = idx
+      }
+      const finalOrder = [
+        ...without.slice(0, insertAt),
+        ...newValueIds,
+        ...without.slice(insertAt),
+      ]
+      await localDataService.reorderPropertyValues(target.propertyId, finalOrder)
+      bump()
+    }
+
+    async function performValueToPlacement(
+      state: DragState,
+      target: DropTarget & { kind: 'placement' },
+    ) {
+      // Drop a property value into the regular outliner: sever the
+      // property-value binding and create a placement under newParentId.
+      const siblings = await localDataService.getChildren(target.newParentId)
+      let idx: number
+      if (target.insertBeforePlacementId) {
+        const found = siblings.findIndex((s) => s.placement.id === target.insertBeforePlacementId)
+        idx = found >= 0 ? found : siblings.length
+      } else {
+        idx = siblings.length
+      }
+
+      const newPositions: string[] = []
+      let prevPos: string | null = idx > 0 ? siblings[idx - 1]!.placement.position : null
+      const afterPos: string | null = idx < siblings.length ? siblings[idx]!.placement.position : null
+      for (let i = 0; i < state.valueIds.length; i++) {
+        const newPos = generateKeyBetween(prevPos, afterPos)
+        newPositions.push(newPos)
+        prevPos = newPos
+      }
+
+      for (let i = 0; i < state.valueIds.length; i++) {
+        const valueId = state.valueIds[i]!
+        const refBlockId = state.valueRefBlockIds[i]
+        if (!refBlockId) continue
+        await localDataService.removePropertyValue(valueId)
+        await localDataService.createPlacement(refBlockId, target.newParentId, newPositions[i]!)
+      }
+      bump([`children:${target.newParentId}`])
+    }
+
+    async function refetchValueOrder(propertyId: string): Promise<string[]> {
+      // The DOM is the source of order before re-render — read it again to
+      // pick up any reorders that just happened.
+      return valueSiblingsInOrder(propertyId)
+        .map((r) => r.dataset.propertyValueId)
+        .filter((v): v is string => !!v)
+    }
+
+    // Walk the data graph (not the DOM) to verify the drop wouldn't make a
+    // dragged block its own descendant. The DOM filter in candidateRows
+    // catches the simple case where the new parent is currently rendered
+    // *inside* the dragged block, but a block can have multiple placements
+    // — clones — and a clone outside the dragged subtree still represents
+    // the same block, so dropping into one of its descendants creates a
+    // cycle in the underlying graph.
+    async function wouldCreateCycle(
+      draggedBlockIds: string[],
+      newParentId: string,
+    ): Promise<boolean> {
+      const dragged = new Set(draggedBlockIds)
+      if (dragged.has(newParentId)) return true
+      const visited = new Set<string>()
+      const queue: string[] = [...draggedBlockIds]
+      while (queue.length > 0) {
+        const id = queue.shift()!
+        if (visited.has(id)) continue
+        visited.add(id)
+        const children = await localDataService.getChildren(id)
+        for (const c of children) {
+          if (c.block.id === newParentId) return true
+          if (!visited.has(c.block.id)) queue.push(c.block.id)
+        }
+      }
+      return false
+    }
+
+    async function performDrop(state: DragState, target: DropTarget) {
+      // Cycle gate: only relevant when the target is a placement-tree drop
+      // and the source carries blocks that could become their own ancestors.
+      if (target.kind === 'placement' && state.draggedBlockIds.length > 0) {
+        const cycle = await wouldCreateCycle(state.draggedBlockIds, target.newParentId)
+        if (cycle) return
+      }
+      await outlinerCtx.runWithBlurSuppressed(async () => {
+        if (state.sourceKind === 'placement' && target.kind === 'placement') {
+          await performPlacementToPlacement(state, target)
+        } else if (state.sourceKind === 'value' && target.kind === 'value') {
+          await performValueToValue(state, target)
+        } else if (state.sourceKind === 'value' && target.kind === 'placement') {
+          await performValueToPlacement(state, target)
+        }
+        // 'placement' → 'value' is gated as invalid in compute; nothing to do.
+      })
+    }
+
+    function handleMouseDown(e: MouseEvent) {
+      if (e.button !== 0) return
+      const target = e.target
+      // Could be SVGElement (the bullet's inner <svg>/<circle>), so check
+      // against the broader Element type — closest() works on both.
+      if (!(target instanceof Element)) return
+      const bullet = target.closest('.outline-item-bullet') as HTMLElement | null
+      if (!bullet) return
+      const row = bullet.closest('.outline-item-row[data-row-block-id]') as HTMLElement | null
+      if (!row) return
+      const blockId = row.dataset.rowBlockId
+      if (!blockId) return
+
+      const sel = selectedIdsRef.current
+
+      if (isValueRow(row)) {
+        // Value-source drag.
+        const propertyId = row.dataset.propertyId
+        const valueId = row.dataset.propertyValueId
+        if (!propertyId || !valueId) return
+
+        // Multi-drag: include only selected values FROM THE SAME property.
+        let valueRows: HTMLElement[]
+        if (sel.has(blockId) && sel.size > 1) {
+          valueRows = visibleRows().filter((r) => {
+            const rid = r.dataset.rowBlockId ?? ''
+            const rpid = r.dataset.propertyId
+            const rvid = r.dataset.propertyValueId
+            return !!rvid && rpid === propertyId && sel.has(rid)
+          })
+          if (!valueRows.find((r) => r.dataset.propertyValueId === valueId)) {
+            valueRows = [row]
+          }
+        } else {
+          valueRows = [row]
+          if (!sel.has(blockId)) clearSelection()
+        }
+
+        const valueIds = valueRows.map((r) => r.dataset.propertyValueId!).filter(Boolean)
+        const valueRefBlockIds = valueRows.map((r) => r.dataset.rowBlockId!).filter(Boolean)
+        const draggedBlockIds = valueRefBlockIds
+        const editor = row.querySelector<HTMLElement>('.block-editor-input')
+        const ghostLabel = (editor?.textContent ?? '').slice(0, 80) || ' '
+
+        stateRef.current = {
+          active: false,
+          sourceKind: 'value',
+          draggedBlockIds,
+          placementIds: [],
+          startParentBlockIds: [],
+          valueIds,
+          valuePropertyId: propertyId,
+          valueRefBlockIds,
+          startX: e.clientX,
+          startY: e.clientY,
+          pointerX: e.clientX,
+          pointerY: e.clientY,
+          ghostLabel,
+          multi: valueIds.length,
+          target: null,
+          hoverRowId: null,
+          hoverStart: 0,
+          hoverExpandedFor: null,
+          scrollRaf: null,
+          scrollDy: 0,
+        }
+        window.addEventListener('mousemove', handleMouseMove, true)
+        window.addEventListener('mouseup', handleMouseUp, true)
+        return
+      }
+
+      // Placement-source drag.
+      const placementId = row.dataset.placementId
+      const parentBlockId = row.dataset.parentBlockId
+      if (!placementId || !parentBlockId) return
+
+      let draggedBlockIds: string[]
+      let placementIds: string[]
+      let startParentBlockIds: string[]
+      let ghostLabel: string
+
+      if (sel.has(blockId) && sel.size > 1) {
+        const rows = visibleRows().filter((r) => sel.has(r.dataset.rowBlockId ?? ''))
+        const movableRows = rows.filter(
+          (r) => !r.dataset.propertyValueId && r.dataset.placementId && r.dataset.parentBlockId,
+        )
+        draggedBlockIds = movableRows.map((r) => r.dataset.rowBlockId!).filter(Boolean)
+        placementIds = movableRows.map((r) => r.dataset.placementId!).filter(Boolean)
+        startParentBlockIds = movableRows.map((r) => r.dataset.parentBlockId!).filter(Boolean)
+        const firstEditor = movableRows[0]?.querySelector<HTMLElement>('.block-editor-input')
+        ghostLabel = (firstEditor?.textContent ?? '').slice(0, 80) || ' '
+      } else {
+        draggedBlockIds = [blockId]
+        placementIds = [placementId]
+        startParentBlockIds = [parentBlockId]
+        const editor = row.querySelector<HTMLElement>('.block-editor-input')
+        ghostLabel = (editor?.textContent ?? '').slice(0, 80) || ' '
+        if (!sel.has(blockId)) clearSelection()
+      }
+
+      if (placementIds.length === 0) return
+
+      stateRef.current = {
+        active: false,
+        sourceKind: 'placement',
+        draggedBlockIds,
+        placementIds,
+        startParentBlockIds,
+        valueIds: [],
+        valuePropertyId: null,
+        valueRefBlockIds: [],
+        startX: e.clientX,
+        startY: e.clientY,
+        pointerX: e.clientX,
+        pointerY: e.clientY,
+        ghostLabel,
+        multi: draggedBlockIds.length,
+        target: null,
+        hoverRowId: null,
+        hoverStart: 0,
+        hoverExpandedFor: null,
+        scrollRaf: null,
+        scrollDy: 0,
+      }
+      window.addEventListener('mousemove', handleMouseMove, true)
+      window.addEventListener('mouseup', handleMouseUp, true)
+    }
+
+    function handleMouseMove(e: MouseEvent) {
+      const state = stateRef.current
+      if (!state) return
+      state.pointerX = e.clientX
+      state.pointerY = e.clientY
+      if (!state.active) {
+        if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) < THRESHOLD) return
+        startDrag(state)
+      }
+      const target = computeDropTarget(e.clientX, e.clientY)
+      state.target = target
+      updateAutoExpand(e.clientX, e.clientY)
+      updateAutoScroll(e.clientY)
+      setOverlay({
+        active: true,
+        pointerX: e.clientX,
+        pointerY: e.clientY,
+        ghostLabel: state.ghostLabel,
+        ghostCount: state.multi,
+        target,
+      })
+    }
+
+    function handleMouseUp() {
+      const state = stateRef.current
+      window.removeEventListener('mousemove', handleMouseMove, true)
+      window.removeEventListener('mouseup', handleMouseUp, true)
+      if (!state) return
+      endDrag(state.active)
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && stateRef.current?.active) {
+        e.preventDefault()
+        endDrag(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleMouseDown, true)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown, true)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('mousemove', handleMouseMove, true)
+      window.removeEventListener('mouseup', handleMouseUp, true)
+    }
+  }, [containerRef, outlinerCtx, historyCtx, bump, clearSelection])
+
+  return overlay
+}

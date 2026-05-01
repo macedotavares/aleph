@@ -715,19 +715,26 @@ function PropertyValueOutlineItemInner({
         </>
       }
       collapsed={collapsed}
-      below={hasChildren ? children.map((child, index) => (
-        <OutlineItem
-          key={child.block.id}
-          item={child}
-          parentBlockId={blockId}
-          grandparentBlockId={null}
-          siblings={children}
-          selfIndex={index}
-          ancestorIds={[...ancestorIds, blockId]}
-          onHoist={onHoist}
-          calendarMeta={null}
-        />
-      )) : null}
+      below={hasChildren ? children.map((child, index) => {
+        const isCycle =
+          child.block.id === blockId ||
+          ancestorIds.includes(child.block.id)
+        const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
+        return (
+          <OutlineItem
+            key={child.block.id}
+            item={child}
+            parentBlockId={blockId}
+            grandparentBlockId={null}
+            siblings={children}
+            selfIndex={index}
+            ancestorIds={[...ancestorIds, blockId]}
+            onHoist={onHoist}
+            calendarMeta={null}
+            collapseKey={childCollapseKey}
+          />
+        )
+      }) : null}
     />
   )
 }
