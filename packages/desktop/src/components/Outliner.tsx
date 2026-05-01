@@ -304,7 +304,7 @@ function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerP
           calendarMeta={calendarMeta}
         />
       ))}
-      {showAddRow && <AddBlockRow onAdd={handleAppendChild} withActionsColumn />}
+      {showAddRow && <AddBlockRow onAdd={handleAppendChild} />}
     </>
   )
 }
@@ -546,15 +546,15 @@ function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): Mar
       const h = Math.abs(dy)
       setRect({ x, y, w, h })
 
-      const rows = container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]')
+      const rows = container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
       const right = x + w
       const bottom = y + h
       const hits = new Set<string>()
       rows.forEach((row) => {
         const r = row.getBoundingClientRect()
         if (r.right >= x && r.left <= right && r.bottom >= y && r.top <= bottom) {
-          const id = row.dataset.rowBlockId
-          if (id) hits.add(id)
+          const key = row.dataset.rowKey
+          if (key) hits.add(key)
         }
       })
       setSelectedIds(hits)
@@ -620,35 +620,50 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
 
   useEffect(() => {
     async function deleteSelected() {
-      const ids = [...selectedIdsRef.current]
-      if (ids.length === 0) return
+      const keys = selectedIdsRef.current
+      if (keys.size === 0) return
       const container = containerRef.current
-      // Map each selected blockId to its row's property-value metadata, if
-      // any. Value rows are orphan blocks: trashing them leaves the value
-      // visible (the org loader resurrects orphans on next reload), so we
-      // call removePropertyValue instead, which actually deletes the value.
-      const valueByBlock = new Map<string, string>()
-      if (container) {
-        const rows = container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]')
-        rows.forEach((row) => {
-          const id = row.dataset.rowBlockId
-          const valueId = row.dataset.propertyValueId
-          if (id && valueId) valueByBlock.set(id, valueId)
-        })
-      }
+      if (!container) return
+      // Resolve each selected row-key to the action it implies:
+      // - value rows  → removePropertyValue (trashing the underlying orphan
+      //   leaves the value visible on next reload)
+      // - clone rows (placementCount > 1) → removePlacement (detach just
+      //   this rendering, leave the block and other placements intact)
+      // - non-clone placement rows → trashBlock
+      const valueIds: string[] = []
+      const placementIdsToDetach: string[] = []
+      const blockIdsToTrash: string[] = []
+      const rows = container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
+      rows.forEach((row) => {
+        const key = row.dataset.rowKey
+        if (!key || !keys.has(key)) return
+        const valueId = row.dataset.propertyValueId
+        if (valueId) {
+          valueIds.push(valueId)
+          return
+        }
+        const blockId = row.dataset.rowBlockId
+        const placementId = row.dataset.placementId
+        const count = Number(row.dataset.placementCount ?? '1')
+        if (count > 1 && placementId) {
+          placementIdsToDetach.push(placementId)
+        } else if (blockId) {
+          blockIdsToTrash.push(blockId)
+        }
+      })
       // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
       // doesn't auto-trash empty blocks or convert sole-link blocks to clones
       // (which would multiply placements per action).
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        const blockIdsToTrash = ids.filter((id) => !valueByBlock.has(id))
         historyCtx.push(blockIdsToTrash.map((id) => ({ type: 'trash' as const, blockId: id })))
-        for (const id of ids) {
-          const valueId = valueByBlock.get(id)
-          if (valueId) {
-            await localDataService.removePropertyValue(valueId)
-          } else {
-            await localDataService.trashBlock(id)
-          }
+        for (const valueId of valueIds) {
+          await localDataService.removePropertyValue(valueId)
+        }
+        for (const placementId of placementIdsToDetach) {
+          await localDataService.removePlacement(placementId)
+        }
+        for (const blockId of blockIdsToTrash) {
+          await localDataService.trashBlock(blockId)
         }
         bump()
         clear()
@@ -665,11 +680,11 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
       // a group of contiguous selected siblings migrates upward as a unit.
       // For "down" we reverse so the group migrates downward as a unit.
       const rows = Array.from(
-        container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-block-id]'),
+        container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]'),
       )
       let selectedRows = rows.filter((r) => {
-        const id = r.dataset.rowBlockId
-        return !!id && ids.has(id)
+        const key = r.dataset.rowKey
+        return !!key && ids.has(key)
       })
       if (direction === 'down') selectedRows = selectedRows.reverse()
 

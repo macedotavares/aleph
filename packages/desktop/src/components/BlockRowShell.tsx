@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react'
+import type { MouseEvent, ReactNode, Ref } from 'react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 
 interface BlockRowShellProps {
@@ -37,6 +37,11 @@ interface BlockRowShellProps {
   placementId?: string
   parentBlockId?: string
 
+  // Number of placements the underlying block currently has. Stamped on the
+  // row so marquee Delete can choose between detaching the placement
+  // (clones, count > 1) and trashing the block (count == 1).
+  placementCount?: number
+
   // Property-value rows pass these so marquee Delete can remove the value
   // (via removePropertyValue) instead of trashing the underlying block —
   // value blocks are orphan and trashing them doesn't clear the field.
@@ -46,6 +51,11 @@ interface BlockRowShellProps {
   // Escape hatches for caller-specific styling hooks.
   itemClassName?: string
   rowClassName?: string
+
+  // Right-click handler bound to the row element so callers can open a
+  // contextual menu from anywhere on the row (bullet, content, tags).
+  // Callers must call e.preventDefault() to suppress the system menu.
+  onRowContextMenu?: (e: MouseEvent<HTMLDivElement>) => void
 }
 
 // Canonical layout primitive for any "block row" in the UI.
@@ -62,15 +72,22 @@ export function BlockRowShell({
   blockId,
   placementId,
   parentBlockId,
+  placementCount,
   propertyValueId,
   propertyId,
   itemClassName,
   rowClassName,
+  onRowContextMenu,
 }: BlockRowShellProps) {
   const hasActionsColumn = actions !== undefined
   const showBelow = below != null && !collapsed
   const { isSelected } = useSelectionContext()
-  const selected = blockId !== undefined && isSelected(blockId)
+  // Per-row selection identity. A clone block has the same blockId at
+  // multiple visible rows; keying selection by blockId would highlight
+  // (and act on) every rendering of it. placementId / propertyValueId
+  // are unique per row, so we key on those instead.
+  const rowKey = placementId ?? (propertyValueId ? `value:${propertyValueId}` : undefined)
+  const selected = rowKey !== undefined && isSelected(rowKey)
 
   const rowClasses = ['outline-item-row']
   if (rowClassName) rowClasses.push(rowClassName)
@@ -83,11 +100,14 @@ export function BlockRowShell({
     >
       <div
         className={rowClasses.join(' ')}
+        data-row-key={rowKey}
         data-row-block-id={blockId}
         data-placement-id={placementId}
+        data-placement-count={placementCount}
         data-parent-block-id={parentBlockId}
         data-property-value-id={propertyValueId}
         data-property-id={propertyId}
+        onContextMenu={onRowContextMenu}
       >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>

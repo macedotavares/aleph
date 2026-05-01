@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import type { CalendarMeta } from './Outliner.js'
 import { formatDayLabel } from './Outliner.js'
@@ -23,59 +24,9 @@ import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { BlockContextMenu } from './BlockContextMenu.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
-
-interface BlockContextMenuProps {
-  onClose: () => void
-  onAddTag: () => void
-  onDelete: () => void
-}
-
-function BlockContextMenu({ onClose, onAddTag, onDelete }: BlockContextMenuProps) {
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    function handleMouseDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose()
-      }
-    }
-    document.addEventListener('mousedown', handleMouseDown)
-    return () => document.removeEventListener('mousedown', handleMouseDown)
-  }, [onClose])
-
-  return (
-    <div ref={ref} className="block-context-menu">
-      <button
-        className="block-context-menu-item"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => { onAddTag(); onClose() }}
-      >
-        <span className="block-context-menu-label">Add tag</span>
-      </button>
-      <div className="block-context-menu-divider" />
-      {(['Turn into…', 'Complete', 'Duplicate'] as const).map((label) => (
-        <button
-          key={label}
-          className="block-context-menu-item"
-          disabled
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          <span className="block-context-menu-label">{label}</span>
-        </button>
-      ))}
-      <div className="block-context-menu-divider" />
-      <button
-        className="block-context-menu-item destructive"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => { onDelete(); onClose() }}
-      >
-        <span className="block-context-menu-label">Delete block</span>
-      </button>
-    </div>
-  )
-}
 
 interface OutlineItemProps {
   item: BlockWithPlacement
@@ -115,7 +66,7 @@ export function OutlineItem({
   // (defaults to collapsed) to bound recursion; explicit overrides win.
   const effectiveCollapseKey = collapseKey ?? item.placement.id
   const { collapsed } = useBlockCollapse(effectiveCollapseKey)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
   const tagInputRef = useRef<HTMLInputElement>(null)
@@ -530,14 +481,21 @@ export function OutlineItem({
     isProcessing.current = true
     try {
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
-      historyCtx.push([{ type: 'trash', blockId: item.block.id }])
-      await localDataService.trashBlock(item.block.id)
+      // Clones have multiple placements — deleting *this rendering* must
+      // detach only the placement, not trash the underlying block (which
+      // would wipe every other rendering of the same block).
+      if (item.placementCount > 1) {
+        await localDataService.removePlacement(item.placement.id)
+      } else {
+        historyCtx.push([{ type: 'trash', blockId: item.block.id }])
+        await localDataService.trashBlock(item.block.id)
+      }
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, parentBlockId, ctx, historyCtx, bump])
+  }, [item.block.id, item.placement.id, item.placementCount, parentBlockId, ctx, historyCtx, bump])
 
   const {
     handleKeyDown,
@@ -744,69 +702,73 @@ export function OutlineItem({
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
+  const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setMenuPos({ x: e.clientX, y: e.clientY })
+  }, [])
+  const closeMenu = useCallback(() => setMenuPos(null), [])
+  const canDelete = !PROTECTED_IDS.has(item.block.id)
+
   // Calendar blocks get a simplified, non-editable render.
   if (isCalendarBlock) {
     const displayLabel = calendarLabel ?? item.block.content
     return (
-      <BlockRowShell
-        blockId={item.block.id}
-        placementId={item.placement.id}
-        parentBlockId={parentBlockId}
-        bullet={
-          <BlockBulletSmart
-            blockId={item.block.id}
-            ancestorIds={ancestorIds}
-            hasHiddenContent={hasHiddenContent}
-            isClone={false}
-            onHoist={onHoist}
-            tinted={tags.length > 0}
-            collapseKey={effectiveCollapseKey}
+      <>
+        <BlockRowShell
+          blockId={item.block.id}
+          placementId={item.placement.id}
+          placementCount={item.placementCount}
+          parentBlockId={parentBlockId}
+          onRowContextMenu={handleRowContextMenu}
+          bullet={
+            <BlockBulletSmart
+              blockId={item.block.id}
+              ancestorIds={ancestorIds}
+              hasHiddenContent={hasHiddenContent}
+              isClone={false}
+              onHoist={onHoist}
+              tinted={tags.length > 0}
+              collapseKey={effectiveCollapseKey}
+            />
+          }
+          content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
+          collapsed={collapsed}
+          below={hasChildren ? children.map((child, index) => (
+            <OutlineItem
+              key={child.block.id}
+              item={child}
+              parentBlockId={item.block.id}
+              grandparentBlockId={parentBlockId}
+              siblings={children}
+              selfIndex={index}
+              ancestorIds={[...ancestorIds, item.block.id]}
+              onHoist={onHoist}
+              calendarMeta={childCalendarMeta}
+              parentIsCalendarBlock
+            />
+          )) : null}
+        />
+        {menuPos && (
+          <BlockContextMenu
+            x={menuPos.x}
+            y={menuPos.y}
+            onClose={closeMenu}
+            canDelete={canDelete}
+            onDelete={handleDeleteBlock}
           />
-        }
-        content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
-        collapsed={collapsed}
-        below={hasChildren ? children.map((child, index) => (
-          <OutlineItem
-            key={child.block.id}
-            item={child}
-            parentBlockId={item.block.id}
-            grandparentBlockId={parentBlockId}
-            siblings={children}
-            selfIndex={index}
-            ancestorIds={[...ancestorIds, item.block.id]}
-            onHoist={onHoist}
-            calendarMeta={childCalendarMeta}
-            parentIsCalendarBlock
-          />
-        )) : null}
-      />
+        )}
+      </>
     )
   }
 
   return (
+    <>
     <BlockRowShell
       blockId={item.block.id}
       placementId={item.placement.id}
+      placementCount={item.placementCount}
       parentBlockId={parentBlockId}
-      actions={
-        <>
-          <button
-            className="outline-item-menu-btn"
-            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation() }}
-            onClick={(e) => { e.stopPropagation(); setMenuOpen((o) => !o) }}
-            aria-label="Block options"
-          >
-            <span className="material-symbols-rounded">more_horiz</span>
-          </button>
-          {menuOpen && (
-            <BlockContextMenu
-              onClose={() => setMenuOpen(false)}
-              onAddTag={() => { setTagInputOpen(true); setTagInputValue('') }}
-              onDelete={handleDeleteBlock}
-            />
-          )}
-        </>
-      }
+      onRowContextMenu={handleRowContextMenu}
       bullet={
         <BlockBulletSmart
           blockId={item.block.id}
@@ -947,5 +909,16 @@ export function OutlineItem({
         </>
       ) : null}
     />
+    {menuPos && (
+      <BlockContextMenu
+        x={menuPos.x}
+        y={menuPos.y}
+        onClose={closeMenu}
+        onAddTag={() => { setTagInputOpen(true); setTagInputValue('') }}
+        canDelete={canDelete}
+        onDelete={handleDeleteBlock}
+      />
+    )}
+    </>
   )
 }

@@ -693,6 +693,7 @@ export function useOutlinerDnD({
       if (!row) return
       const blockId = row.dataset.rowBlockId
       if (!blockId) return
+      const rowKey = row.dataset.rowKey ?? ''
 
       const sel = selectedIdsRef.current
 
@@ -704,19 +705,19 @@ export function useOutlinerDnD({
 
         // Multi-drag: include only selected values FROM THE SAME property.
         let valueRows: HTMLElement[]
-        if (sel.has(blockId) && sel.size > 1) {
+        if (sel.has(rowKey) && sel.size > 1) {
           valueRows = visibleRows().filter((r) => {
-            const rid = r.dataset.rowBlockId ?? ''
+            const rk = r.dataset.rowKey ?? ''
             const rpid = r.dataset.propertyId
             const rvid = r.dataset.propertyValueId
-            return !!rvid && rpid === propertyId && sel.has(rid)
+            return !!rvid && rpid === propertyId && sel.has(rk)
           })
           if (!valueRows.find((r) => r.dataset.propertyValueId === valueId)) {
             valueRows = [row]
           }
         } else {
           valueRows = [row]
-          if (!sel.has(blockId)) clearSelection()
+          if (!sel.has(rowKey)) clearSelection()
         }
 
         const valueIds = valueRows.map((r) => r.dataset.propertyValueId!).filter(Boolean)
@@ -762,8 +763,8 @@ export function useOutlinerDnD({
       let startParentBlockIds: string[]
       let ghostLabel: string
 
-      if (sel.has(blockId) && sel.size > 1) {
-        const rows = visibleRows().filter((r) => sel.has(r.dataset.rowBlockId ?? ''))
+      if (sel.has(rowKey) && sel.size > 1) {
+        const rows = visibleRows().filter((r) => sel.has(r.dataset.rowKey ?? ''))
         const movableRows = rows.filter(
           (r) => !r.dataset.propertyValueId && r.dataset.placementId && r.dataset.parentBlockId,
         )
@@ -778,7 +779,7 @@ export function useOutlinerDnD({
         startParentBlockIds = [parentBlockId]
         const editor = row.querySelector<HTMLElement>('.block-editor-input')
         ghostLabel = (editor?.textContent ?? '').slice(0, 80) || ' '
-        if (!sel.has(blockId)) clearSelection()
+        if (!sel.has(rowKey)) clearSelection()
       }
 
       if (placementIds.length === 0) return

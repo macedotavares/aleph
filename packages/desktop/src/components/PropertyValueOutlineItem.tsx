@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Block, PropertyValue, PrimitiveType } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
@@ -14,6 +15,7 @@ import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { BlockContextMenu } from './BlockContextMenu.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { serializeEditorDOM, setCursorAtEnd } from '../lib/editor-dom.js'
@@ -150,6 +152,15 @@ function PropertyValueOutlineItemInner({
   // referenced subtree starts collapsed by convention. The `propvalue:`
   // prefix flips CollapseContext's default for this key.
   const { collapsed } = useBlockCollapse(`propvalue:${value.id}`)
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+  const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setMenuPos({ x: e.clientX, y: e.clientY })
+  }, [])
+  const closeMenu = useCallback(() => setMenuPos(null), [])
+  const handleDeleteValue = useCallback(() => {
+    onRemoveValue(value.id, propertyId)
+  }, [onRemoveValue, value.id, propertyId])
 
   // Enter: mirror OutlineItem.handleEnter semantics, scoped to the property.
   //  • head === ''  → if multi, create empty sibling value above; else no-op
@@ -606,10 +617,12 @@ function PropertyValueOutlineItemInner({
     propertyType && propertyType !== 'text' && propertyType !== 'number' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file'
 
   return (
+    <>
     <BlockRowShell
       blockId={blockId}
       propertyValueId={value.id}
       propertyId={propertyId}
+      onRowContextMenu={handleRowContextMenu}
       bullet={
         <BlockBulletSmart
           blockId={blockId}
@@ -736,5 +749,15 @@ function PropertyValueOutlineItemInner({
         )
       }) : null}
     />
+    {menuPos && (
+      <BlockContextMenu
+        x={menuPos.x}
+        y={menuPos.y}
+        onClose={closeMenu}
+        canDelete
+        onDelete={handleDeleteValue}
+      />
+    )}
+    </>
   )
 }

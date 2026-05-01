@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 
+// IDs in this context are per-row keys (placementId or `value:<valueId>`),
+// not raw block IDs — a clone block has the same blockId at multiple rows
+// but each row carries a distinct row-key.
 interface SelectionContextValue {
   selectedIds: Set<string>
   setSelectedIds: (ids: Set<string>) => void
   clear: () => void
-  isSelected: (blockId: string) => boolean
+  isSelected: (rowKey: string) => boolean
 }
 
 const SelectionContext = createContext<SelectionContextValue>({
@@ -43,7 +46,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
     setSelectedIdsState((prev) => (prev.size === 0 ? prev : new Set()))
   }, [])
 
-  const isSelected = useCallback((blockId: string) => selectedIds.has(blockId), [selectedIds])
+  const isSelected = useCallback((rowKey: string) => selectedIds.has(rowKey), [selectedIds])
 
   const value = useMemo(
     () => ({ selectedIds, setSelectedIds, clear, isSelected }),

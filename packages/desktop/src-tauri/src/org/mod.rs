@@ -457,6 +457,19 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         }
     }
 
+    // Recover blocks that are still referenced by a property-value row but
+    // were trashed at some point (pre-fix bug: deleting one clone of a
+    // multi-placement block trashed the underlying block, leaving the
+    // value-row pointing at a block search/autocomplete refused to surface).
+    // A live value reference is a contradiction with "trashed", so untrash.
+    conn.execute(
+        "DELETE FROM trash WHERE block_id IN (\
+            SELECT DISTINCT ref_block_id FROM block_property_values \
+            WHERE ref_block_id IS NOT NULL\
+        )",
+        [],
+    )?;
+
     // Drop trash entries that no longer correspond to a known block (the
     // pill or property reference that kept the UUID alive was removed).
     conn.execute(

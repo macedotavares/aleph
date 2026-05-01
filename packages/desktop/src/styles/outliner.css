@@ -235,57 +235,15 @@ body.outliner-dnd-active * {
   color: #818cf8; /* indigo-400 on hover */
 }
 
-/* Actions column (ellipsis button) */
-.outline-item-actions {
-  width: 28px;          /* wide enough to hold the 28px button */
-  flex-shrink: 0;
-  height: 1.5em;        /* mirrors toggle */
-  margin-top: 2px;      /* mirrors toggle */
-  align-self: flex-start;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-.outline-item-menu-btn {
-  opacity: 0;
-  pointer-events: none;
-  background: #fff;
-  border: none;
-  padding: 0;
-  width: 28px;          /* same hit area as bullet */
-  height: 28px;
-  cursor: pointer;
-  color: #aaa;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-}
-
-.outline-item-row:hover .outline-item-menu-btn {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.outline-item-menu-btn:hover {
-  color: #333;
-  background: #f0f0f0;
-}
-
-/* Context menu — light theme */
+/* Block context menu — portalled to <body>, opened on right-click of any
+   block row. Position is set inline (top/left) by the ContextMenu primitive. */
 .block-context-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
   background: #fff;
   border: 1px solid #e0e0e0;
   border-radius: 6px;
   padding: 4px;
   min-width: 200px;
-  z-index: 100;
+  z-index: 1100;
   box-shadow: 0 4px 16px rgba(0,0,0,0.12);
 }
 
@@ -366,12 +324,6 @@ body.outliner-dnd-active * {
   width: 1px;
   background: rgba(0, 0, 0, 0.08);
   pointer-events: none;
-}
-
-/* When the parent row has an actions column (28px) before the toggle,
-   the bullet center sits at ~38px — shift the guide to match. */
-.outline-item:has(> .outline-item-row > .outline-item-actions) > .outline-item-children::before {
-  left: 37px;
 }
 
 /* Properties block has its own visual layout (table) — the children

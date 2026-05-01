@@ -97,6 +97,31 @@ pub fn create_placement(
     Ok(result)
 }
 
+// Detach a single placement of a block. Used to delete *this rendering* of
+// a clone without trashing the underlying block (which would wipe every
+// other rendering too). Frontends should call this on multi-placement
+// rows; trash_block remains the right call when only one placement exists.
+#[tauri::command]
+pub fn remove_placement(
+    placement_id: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+
+    let rows = conn.execute(
+        "DELETE FROM placements WHERE id = ?1",
+        [&placement_id],
+    )?;
+    if rows == 0 {
+        return Err(AppError::NotFound(placement_id));
+    }
+
+    let _ = sync_tx.0.try_send(());
+
+    Ok(())
+}
+
 #[tauri::command]
 pub fn move_placement(
     placement_id: String,

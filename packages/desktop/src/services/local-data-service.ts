@@ -63,6 +63,7 @@ export interface LocalDataService {
   searchBlocks(query: string): Promise<BlockWithPlacement[]>
   findPropertyOwner(blockId: string): Promise<string | null>
   trashBlock(blockId: string): Promise<void>
+  removePlacement(placementId: string): Promise<void>
   restoreBlock(blockId: string): Promise<void>
   listTrash(): Promise<Block[]>
   isBlockTrashed(blockId: string): Promise<boolean>
@@ -139,6 +140,7 @@ class TauriLocalDataService implements LocalDataService {
   searchBlocks(query: string) { return tauri.searchBlocks(query) }
   findPropertyOwner(blockId: string) { return tauri.findPropertyOwner(blockId) }
   trashBlock(blockId: string) { return tauri.trashBlock(blockId) }
+  removePlacement(placementId: string) { return tauri.removePlacement(placementId) }
   restoreBlock(blockId: string) { return tauri.restoreBlock(blockId) }
   listTrash() { return tauri.listTrash() }
   isBlockTrashed(blockId: string) { return tauri.isBlockTrashed(blockId) }

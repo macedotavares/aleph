@@ -171,6 +171,10 @@ export async function trashBlock(blockId: string): Promise<void> {
   return invoke<void>('trash_block', { blockId })
 }
 
+export async function removePlacement(placementId: string): Promise<void> {
+  return invoke<void>('remove_placement', { placementId })
+}
+
 export async function restoreBlock(blockId: string): Promise<void> {
   return invoke<void>('restore_block', { blockId })
 }
