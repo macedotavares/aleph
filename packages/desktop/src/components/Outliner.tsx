@@ -22,27 +22,11 @@ import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, s
 import { useTags } from '../hooks/useTags.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
+import { formatDayLabel, parseDateFromCalendar, type CalendarMeta } from '../lib/calendar.js'
 import '../styles/outliner.css'
 
-// Calendar formatting utilities
-export interface CalendarMeta {
-  year?: number
-  monthName?: string
-}
-
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
-
-export function formatDayLabel(dayNum: number, monthName: string, year: number): string {
-  const monthIndex = MONTH_NAMES.indexOf(monthName)
-  if (monthIndex === -1) return String(dayNum)
-  const date = new Date(year, monthIndex, dayNum)
-  const weekday = DAY_NAMES[date.getDay()]
-  return `${weekday}, ${dayNum} ${monthName}`
-}
+export type { CalendarMeta }
+export { formatDayLabel }
 
 function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[], fullPath?: string[]) => void }) {
   const { block } = useBlock(blockId)
@@ -395,41 +379,53 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
     onNavigateToDate(path)
   }, [onNavigateToDate])
 
-  if (!hoistedBlock) return null
+  // Depth 0 (calendar root) needs no hoistedBlock — title is a constant.
+  if (calendarDepth !== 0 && !hoistedBlock) return null
 
   let titleText: string
-  if (calendarDepth === 1) {
-    titleText = hoistedBlock.content
+  if (calendarDepth === 0) {
+    titleText = 'Calendar'
+  } else if (calendarDepth === 1) {
+    titleText = hoistedBlock!.content
   } else if (calendarDepth === 2) {
     const year = yearBlock?.content ?? ''
-    titleText = `${hoistedBlock.content} ${year}`
+    titleText = `${hoistedBlock!.content} ${year}`
   } else if (calendarDepth === 3) {
     const year = yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear()
     const monthName = monthBlock?.content ?? ''
-    const dayNum = parseInt(hoistedBlock.content, 10)
-    titleText = formatDayLabel(dayNum, monthName, year)
+    const dayNum = parseInt(hoistedBlock!.content, 10)
+    const formatted = formatDayLabel(dayNum, monthName, year)
+    // Prefix "Today, " when the hoisted day is the current calendar date.
+    const now = new Date()
+    const isToday = currentDate
+      && currentDate.getFullYear() === now.getFullYear()
+      && currentDate.getMonth() === now.getMonth()
+      && currentDate.getDate() === now.getDate()
+    titleText = isToday ? `Today, ${formatted}` : formatted
   } else {
     titleText = 'Calendar'
   }
 
+  // Show navigation at every calendar level. Day view gets prev/next day
+  // around the Today button; higher levels (root/year/month) just get Today.
+  const showNav = onNavigateToDate && calendarDepth >= 0 && calendarDepth <= 3
+
   return (
     <div>
       <div className="section-title">{titleText}</div>
-      {isDay && (
+      {showNav && (
         <div className="calendar-nav">
-          <button className="calendar-nav-btn" onClick={() => navigateByOffset(-1)}>Previous day</button>
+          {isDay && (
+            <button className="calendar-nav-btn" onClick={() => navigateByOffset(-1)}>Previous day</button>
+          )}
           <button className="calendar-nav-btn calendar-nav-today" onClick={navigateToToday}>Today</button>
-          <button className="calendar-nav-btn" onClick={() => navigateByOffset(1)}>Next day</button>
+          {isDay && (
+            <button className="calendar-nav-btn" onClick={() => navigateByOffset(1)}>Next day</button>
+          )}
         </div>
       )}
     </div>
   )
-}
-
-function parseDateFromCalendar(year: number, monthName: string, day: number): Date | null {
-  const monthIndex = MONTH_NAMES.indexOf(monthName)
-  if (monthIndex === -1) return null
-  return new Date(year, monthIndex, day)
 }
 
 // Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
@@ -943,7 +939,7 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   const calendarDepth = isCalendar
     ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
     : -1
-  const showCalendarTitle = isCalendar && calendarDepth >= 1 && calendarDepth <= 3
+  const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle
 
   return (
@@ -955,8 +951,6 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
             ? <div className="section-title">{title}</div>
             : title && hoistedBlockId !== rootId
             ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
-            : isCalendar && hoistedBlockId === rootId
-            ? <div className="section-title">Calendar</div>
             : showCalendarTitle
             ? <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
             : showHoistTitle

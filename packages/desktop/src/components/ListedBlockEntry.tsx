@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { dayContextFromAncestors, formatDayNodeLabel } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 
 const ROOT_LABELS: Record<string, string> = {
@@ -67,12 +68,25 @@ export function ListedBlockEntry({
   // shape, so we can narrow for the siblings prop without copying.
   const siblingItems: BlockWithPlacement[] = siblings
 
+  // If the entry block is itself a day node (parent chain is Calendar > year >
+  // month), surface the human-readable "Friday, 1 May" form by passing the
+  // calendar context — OutlineItem renders that as the display label.
+  const entryDayContext = dayContextFromAncestors(entry.ancestors)
+  const entryIsDayNode =
+    entryDayContext != null && /^\d+$/.test(entry.block.content.trim())
+  const entryCalendarMeta = entryIsDayNode ? entryDayContext : null
+
   return (
     <div className="references-entry">
       {showBreadcrumb && entry.ancestors.length > 0 && (
         <nav className="references-entry-breadcrumb">
           {entry.ancestors.map((ancestor, i) => {
+            const dayLabel = formatDayNodeLabel(
+              ancestor.content,
+              entry.ancestors.slice(0, i),
+            )
             const label = ROOT_LABELS[ancestor.blockId]
+              ?? dayLabel
               ?? contentToPlainText(ancestor.content || '…')
             const truncated = label.length > 30 ? label.slice(0, 30) + '…' : label
             return (
@@ -98,7 +112,7 @@ export function ListedBlockEntry({
         selfIndex={selfIndex}
         ancestorIds={ancestorIds}
         onHoist={handleHoist}
-        calendarMeta={null}
+        calendarMeta={entryCalendarMeta}
       />
       {onLinkMention && (
         <div className="references-entry-actions">

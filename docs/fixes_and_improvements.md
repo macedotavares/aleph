@@ -105,12 +105,13 @@
 - [ ] prepend “Today, ” to the title of today’s node
 - [ ] treat clones differently. Make it harder to edit or clear by mistake. when blurred, they look like other nodes (except for the reference count), but once clicked, they get an outline and it doesn’t yet activate edit mode. To edit, user has to double click the content. See tana.
 - [x] show reference count next to clones
-- [ ] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name
+- [ ] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name. Property name is not clickable.
 - [x] bug: selecting a clone selects all instances in the view.
 - [x] bug: Mexico shows 1 in reference count, despite its references sections showing that it’s actually cloned in Library>Countries and appearing as “country” in four different property fields. 
 - [x] reference count of “caldo verde” should be 3, but none appears. 
-- [ ] show “previous day|today|following day” at every level of the calendar (root, year, month)
-- [ ] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
+- [x] show “today” button at every level of the calendar (calendar root, year, month). Same layout as in Today node, just without the other two buttons
+- [x] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
+- [ ] Workspace picker: allow Load / Create
 
 ---
 

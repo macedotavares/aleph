@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { ClonedInEntry, BlockWithPlacement } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { dayContextFromAncestors, formatDayNodeLabel } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 
 const ROOT_LABELS: Record<string, string> = {
@@ -72,12 +73,24 @@ export function ClonedBlockEntry({
     referenceCount: s.parentReferenceCount,
   }))
 
+  // If the parent block (the row OutlineItem renders) is itself a day node,
+  // pass calendar context so it shows "Friday, 1 May" instead of just "1".
+  const parentDayContext = dayContextFromAncestors(entry.ancestors)
+  const parentIsDayNode =
+    parentDayContext != null && /^\d+$/.test(entry.parentBlock.content.trim())
+  const parentCalendarMeta = parentIsDayNode ? parentDayContext : null
+
   return (
     <div className="references-entry">
       {entry.ancestors.length > 0 && (
         <nav className="references-entry-breadcrumb">
           {entry.ancestors.map((ancestor, i) => {
+            const dayLabel = formatDayNodeLabel(
+              ancestor.content,
+              entry.ancestors.slice(0, i),
+            )
             const label = ROOT_LABELS[ancestor.blockId]
+              ?? dayLabel
               ?? contentToPlainText(ancestor.content || '…')
             const truncated = label.length > 30 ? label.slice(0, 30) + '…' : label
             return (
@@ -103,7 +116,7 @@ export function ClonedBlockEntry({
         selfIndex={selfIndex}
         ancestorIds={ancestorIds}
         onHoist={handleHoist}
-        calendarMeta={null}
+        calendarMeta={parentCalendarMeta}
       />
     </div>
   )

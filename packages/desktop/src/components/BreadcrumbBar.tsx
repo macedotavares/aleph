@@ -1,6 +1,7 @@
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
 
 const ROOT_LABELS: Record<string, string> = {
   [DAYS_BLOCK_ID]: 'Calendar',
@@ -11,13 +12,36 @@ const ROOT_LABELS: Record<string, string> = {
 interface CrumbProps {
   blockId: string
   rootId: string
+  // Calendar parents above this crumb, in order, so we can format day-node
+  // crumbs as "Friday, 1 May". Only year and month parents are needed.
+  yearLabel: string | null
+  monthLabel: string | null
   onClick: () => void
 }
 
-function Crumb({ blockId, rootId, onClick }: CrumbProps) {
+function Crumb({ blockId, rootId, yearLabel, monthLabel, onClick }: CrumbProps) {
   const { block } = useBlock(blockId)
   const raw = block?.content?.trim() || '…'
-  const label = blockId === rootId ? (ROOT_LABELS[rootId] ?? 'Home') : contentToPlainText(raw)
+
+  let label: string
+  if (blockId === rootId) {
+    label = ROOT_LABELS[rootId] ?? 'Home'
+  } else {
+    const dayNum = /^\d+$/.test(raw) ? parseInt(raw, 10) : null
+    const year = yearLabel ? parseInt(yearLabel, 10) : null
+    if (
+      dayNum != null
+      && year != null
+      && !Number.isNaN(year)
+      && monthLabel
+      && MONTH_NAMES.includes(monthLabel)
+    ) {
+      label = formatDayLabel(dayNum, monthLabel, year)
+    } else {
+      label = contentToPlainText(raw)
+    }
+  }
+
   return (
     <button className="breadcrumb-crumb" onClick={onClick} title={label}>
       {label.length > 30 ? label.slice(0, 30) + '…' : label}
@@ -42,16 +66,36 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate }: BreadcrumbBarP
   const visible = hoistStack
     .map((blockId, index) => ({ blockId, index }))
     .filter((c) => c.blockId !== ROOT_BLOCK_ID)
+
+  // When the breadcrumb walks the calendar tree, fetch the year and month
+  // blocks once here so the day-node crumb (index 3 in stack) can render as
+  // "Friday, 1 May" rather than just "1".
+  const isCalendar = rootId === DAYS_BLOCK_ID
+  const yearBlockId = isCalendar ? hoistStack[1] : null
+  const monthBlockId = isCalendar ? hoistStack[2] : null
+  const { block: yearBlock } = useBlock(yearBlockId ?? '')
+  const { block: monthBlock } = useBlock(monthBlockId ?? '')
+
   if (visible.length === 0) return null
 
   return (
     <nav className="breadcrumb-bar">
-      {visible.map((c) => (
-        <span key={c.index} className="breadcrumb-segment">
-          <Crumb blockId={c.blockId} rootId={rootId} onClick={() => onNavigate(c.index)} />
-          <span className="breadcrumb-sep">›</span>
-        </span>
-      ))}
+      {visible.map((c) => {
+        // Calendar day node lives at hoistStack[3]: Days > year > month > day.
+        const isDayCrumb = isCalendar && c.index === 3
+        return (
+          <span key={c.index} className="breadcrumb-segment">
+            <Crumb
+              blockId={c.blockId}
+              rootId={rootId}
+              yearLabel={isDayCrumb ? yearBlock?.content ?? null : null}
+              monthLabel={isDayCrumb ? monthBlock?.content ?? null : null}
+              onClick={() => onNavigate(c.index)}
+            />
+            <span className="breadcrumb-sep">›</span>
+          </span>
+        )
+      })}
     </nav>
   )
 }
