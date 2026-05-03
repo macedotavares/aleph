@@ -231,6 +231,7 @@ pub fn run() {
             commands::placements::get_unlinked_mentions,
             commands::placements::convert_to_clone,
             commands::placements::get_block_ancestors,
+            commands::placements::get_block_breadcrumbs,
             commands::trash::trash_block,
             commands::trash::restore_block,
             commands::trash::list_trash,

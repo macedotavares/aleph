@@ -1156,3 +1156,110 @@ pub fn get_block_ancestors(
     path.retain(|id| id != ROOT_BLOCK_ID);
     Ok(path)
 }
+
+// ---------------------------------------------------------------------------
+// Hoist breadcrumbs (ancestors + optional property-field suffix)
+// ---------------------------------------------------------------------------
+
+/// Path used to render the breadcrumb bar above a hoisted block.
+///
+/// `ancestors` is the same list `get_block_ancestors` returns (root → parent,
+/// ROOT trimmed). `property_context` is set when the block has no placement
+/// of its own and is reached via a property value: in that case the
+/// breadcrumbs walk to the *owner* of the property field, and the property
+/// key is shown as a non-clickable suffix so the user can see where the
+/// value lives.
+#[derive(Debug, Serialize)]
+pub struct BlockBreadcrumbs {
+    pub ancestors: Vec<String>,
+    #[serde(rename = "propertyContext")]
+    pub property_context: Option<String>,
+}
+
+#[tauri::command]
+pub fn get_block_breadcrumbs(
+    block_id: String,
+    db: tauri::State<DbState>,
+) -> Result<BlockBreadcrumbs, AppError> {
+    let conn = db.0.lock().map_err(|_| AppError::InvalidInput("lock poisoned".into()))?;
+
+    let is_trashed: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?1)",
+            [&block_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|n| n != 0)
+        .unwrap_or(false);
+    if is_trashed {
+        return Err(AppError::NotFound(block_id));
+    }
+
+    fn walk_ancestors(conn: &Connection, start_id: &str) -> Vec<String> {
+        let mut path: Vec<String> = Vec::new();
+        let mut current = start_id.to_string();
+        for _ in 0..15 {
+            let parent: Option<String> = conn
+                .query_row(
+                    "SELECT parent_id FROM placements
+                     WHERE block_id = ?1
+                     ORDER BY (parent_id = ?2) DESC, created_at ASC
+                     LIMIT 1",
+                    rusqlite::params![&current, LIBRARY_BLOCK_ID],
+                    |row| row.get::<_, Option<String>>(0),
+                )
+                .unwrap_or(None);
+            match parent {
+                Some(pid) => {
+                    path.push(pid.clone());
+                    current = pid;
+                }
+                None => break,
+            }
+        }
+        path.reverse();
+        path.retain(|id| id != ROOT_BLOCK_ID);
+        path
+    }
+
+    let ancestors = walk_ancestors(&conn, &block_id);
+    if !ancestors.is_empty() {
+        return Ok(BlockBreadcrumbs { ancestors, property_context: None });
+    }
+
+    // Orphan block — fall back to the owner of the property field
+    // referencing it. This is the case the user sees when hoisting a value
+    // that was created inline in a property field (no Library placement).
+    let owner_row: Option<(String, String)> = conn
+        .query_row(
+            "SELECT bp.block_id, bp.key
+             FROM block_property_values bpv
+             JOIN block_properties bp ON bp.id = bpv.property_id
+             WHERE bpv.ref_block_id = ?1
+             LIMIT 1",
+            [&block_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )
+        .ok();
+
+    if let Some((owner_id, property_key)) = owner_row {
+        let owner_trashed: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?1)",
+                [&owner_id],
+                |row| row.get::<_, i64>(0),
+            )
+            .map(|n| n != 0)
+            .unwrap_or(false);
+        if !owner_trashed {
+            let mut breadcrumbs = walk_ancestors(&conn, &owner_id);
+            breadcrumbs.push(owner_id);
+            return Ok(BlockBreadcrumbs {
+                ancestors: breadcrumbs,
+                property_context: Some(property_key),
+            });
+        }
+    }
+
+    Ok(BlockBreadcrumbs { ancestors: Vec::new(), property_context: None })
+}

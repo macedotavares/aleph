@@ -335,6 +335,18 @@ export async function getBlockAncestors(blockId: string): Promise<string[]> {
   return invoke<string[]>('get_block_ancestors', { blockId })
 }
 
+export interface BlockBreadcrumbs {
+  ancestors: string[]
+  // Set only when the block has no placement of its own and is reached via
+  // a property value. The property key is shown as a non-clickable suffix
+  // in the breadcrumb bar so the user can see *where* the orphan value lives.
+  propertyContext: string | null
+}
+
+export async function getBlockBreadcrumbs(blockId: string): Promise<BlockBreadcrumbs> {
+  return invoke<BlockBreadcrumbs>('get_block_breadcrumbs', { blockId })
+}
+
 // Graph commands
 export async function getGraphData(): Promise<GraphData> {
   return invoke<GraphData>('get_graph_data')

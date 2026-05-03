@@ -36,20 +36,7 @@
 	- [x] additionally, show the tag next to the title of hoisted blocks as well
 - [x] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
 - [x] when a cloned node is hoisted, include other clones of the same node i the references section.
-- [c] refactor: set up and expose tag and property configuration using child nodes. May later be abstracted in the UI layer, but the underlying schema must be part of the node tree just like  regular content. E.g.:
-		- tag name
-			- extends (optional)
-				- [tag clone]
-			- properties
-				- [property clone]
-				- [property clone]
-				- [property clone]
-			- preset content
-				- block 1
-				- block 2
-				- block 3
-	-  Related: Currently there isn’t a way to configure property type. 
-- [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change.
+- [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change. Consider using an animation library. Everything must feel fluid, polished and modern.
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [x] disable auto-correct suggestions
 	- [ ] later: discuss fuzziness, weighing, prioritisation, and grouping of results. Allow link insertion from there.
@@ -102,16 +89,17 @@
 - [ ] check reason why I can’t add more than one role or company
 - [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
-- [ ] prepend “Today, ” to the title of today’s node
-- [ ] treat clones differently. Make it harder to edit or clear by mistake. when blurred, they look like other nodes (except for the reference count), but once clicked, they get an outline and it doesn’t yet activate edit mode. To edit, user has to double click the content. See tana.
+- [x] prepend “Today, ” to the title of today’s node
+- [ ] treat clones differently. Make it harder to edit or clear by mistake. when blurred, they look like other nodes (except for the bullet and reference count), but once clicked, they get an outline in their bounding box, and don’t immediately enter edit mode. To edit, user has to double click the content. Same as tana. Ask for clarification or screenshots if needed.
 - [x] show reference count next to clones
-- [ ] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name. Property name is not clickable.
+- [x] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name. Property name is not clickable.
 - [x] bug: selecting a clone selects all instances in the view.
 - [x] bug: Mexico shows 1 in reference count, despite its references sections showing that it’s actually cloned in Library>Countries and appearing as “country” in four different property fields. 
 - [x] reference count of “caldo verde” should be 3, but none appears. 
 - [x] show “today” button at every level of the calendar (calendar root, year, month). Same layout as in Today node, just without the other two buttons
 - [x] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
 - [ ] Workspace picker: allow Load / Create
+- [ ] add calendar picker alongside “today” button on “previous day|today|next day” button group
 
 ---
 

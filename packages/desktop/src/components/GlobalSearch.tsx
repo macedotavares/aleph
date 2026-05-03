@@ -33,20 +33,13 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
   const openResult = useCallback(
     async (result: BlockWithPlacement) => {
       const id = result.block.id
-      const ancestors = await localDataService.getBlockAncestors(id)
-      if (ancestors.length > 0) {
-        navigateToBlock(id, ancestors)
-        onClose()
-        return
-      }
-      // Orphan block (typically a property-value): no placement, so we
-      // can't hoist it directly. Navigate to the block whose property
-      // field references it, which is where the value is actually visible.
-      const owner = await localDataService.findPropertyOwner(id)
-      if (!owner) return
-      const ownerAncestors = await localDataService.getBlockAncestors(owner)
-      if (ownerAncestors.length === 0) return
-      navigateToBlock(owner, ownerAncestors)
+      // Single call covers both real placements and orphan property-value
+      // blocks: the latter come back with ancestors walked through the
+      // property's owner plus a propertyContext suffix the breadcrumb bar
+      // surfaces.
+      const breadcrumbs = await localDataService.getBlockBreadcrumbs(id)
+      if (breadcrumbs.ancestors.length === 0) return
+      navigateToBlock(id, breadcrumbs.ancestors, breadcrumbs.propertyContext)
       onClose()
     },
     [navigateToBlock, onClose],

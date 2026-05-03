@@ -301,6 +301,7 @@ function AppContent() {
         rootId={view.rootId}
         initialHoistId={view.blockId}
         initialHoistStack={view.hoistStack}
+        initialPropertyContext={view.propertyContext ?? null}
       />
     )
   } else {

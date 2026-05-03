@@ -6,14 +6,24 @@ export type Section = 'calendar' | 'library' | 'tags' | 'properties' | 'graph'
 export type AppView =
   | { type: 'section'; section: Section }
   | { type: 'tag'; tag: string }
-  | { type: 'block'; rootId: string; blockId: string; hoistStack: string[] }
+  | {
+      type: 'block'
+      rootId: string
+      blockId: string
+      hoistStack: string[]
+      // Set when the hoisted block has no placement of its own and is
+      // reached via a property value. The property key is shown as a
+      // non-clickable suffix in the breadcrumb bar so the user can see
+      // *where* the orphan value lives.
+      propertyContext?: string | null
+    }
 
 interface NavigationContextValue {
   view: AppView
   activeSection: Section
   navigateToSection: (section: Section) => void
   navigateToTag: (tag: string) => void
-  navigateToBlock: (blockId: string, fullPath: string[]) => void
+  navigateToBlock: (blockId: string, fullPath: string[], propertyContext?: string | null) => void
   navigateBack: () => void
   navigateForward: () => void
   canGoBack: boolean
@@ -86,7 +96,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     pushView({ type: 'tag', tag })
   }, [pushView])
 
-  const navigateToBlock = useCallback((blockId: string, fullPath: string[]) => {
+  const navigateToBlock = useCallback((blockId: string, fullPath: string[], propertyContext?: string | null) => {
     // Clicking a breadcrumb all the way back to the section root → treat it
     // as a section navigation so we don't end up with an empty hoist stack.
     // Calendar is the exception: its section view auto-jumps to today's day
@@ -99,7 +109,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       return
     }
     const rootId = fullPath[0]!
-    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath })
+    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath, propertyContext: propertyContext ?? null })
   }, [pushView])
 
   const navigateBack = useCallback(() => {

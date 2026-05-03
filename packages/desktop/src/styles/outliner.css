@@ -374,6 +374,19 @@ body.outliner-dnd-active * {
   color: #333;
 }
 
+/* Non-clickable variant for the property-key suffix shown when an orphan
+   value block is hoisted. Matches the regular crumb's typography but is
+   muted and offers no hover affordance. */
+.breadcrumb-crumb--static {
+  cursor: default;
+  color: #999;
+}
+
+.breadcrumb-crumb--static:hover {
+  background: none;
+  color: #999;
+}
+
 .breadcrumb-sep {
   color: #ccc;
 }
@@ -1463,6 +1476,18 @@ body.outliner-dnd-active * {
   border-color: #ccc;
 }
 
+.calendar-nav-btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+  color: #999;
+}
+
+.calendar-nav-btn:disabled:hover {
+  background: none;
+  color: #999;
+  border-color: #e0e0e0;
+}
+
 .calendar-nav-today {
   font-weight: 500;
 }
@@ -1474,7 +1499,9 @@ body.outliner-dnd-active * {
   border: 1px solid #f0f0f0;
   border-radius: 6px;
   margin-top: 4px;
-  margin-left: 20px;
+  /* Matches .disclosure-toggle padding-left so the table left edge lines
+     up with the triangle / sibling row bullets. */
+  margin-left: 5px;
   /* Intentionally no `overflow: hidden` — the mention/tag autocomplete
      is rendered inside a value cell and needs to escape the table. The
      last row already drops its border, so corner clipping isn't needed. */
@@ -1600,7 +1627,9 @@ body.outliner-dnd-active * {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 0 4px 20px;
+  /* Left padding centers the 10px triangle icon at x=10px so it aligns with
+     sibling row bullets (.outline-item-toggle is 20px wide, bullet centered). */
+  padding: 4px 0 4px 5px;
   cursor: pointer;
   user-select: none;
   background: none;

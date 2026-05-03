@@ -56,9 +56,13 @@ interface BreadcrumbBarProps {
   rootId: string
   // Pops back to the ancestor at the given stack index.
   onNavigate: (index: number) => void
+  // When the hoisted block is an orphan property value, this is the
+  // property key (human-readable). Rendered as a non-clickable suffix so
+  // the user sees *where* the value lives.
+  propertyContext?: string | null
 }
 
-export function BreadcrumbBar({ hoistStack, rootId, onNavigate }: BreadcrumbBarProps) {
+export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext }: BreadcrumbBarProps) {
   // ROOT is an internal anchor, never user-visible. Filter it out
   // defensively in case it leaks through the navigation stack — but
   // preserve the original index so onNavigate still pops the correct
@@ -76,7 +80,7 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate }: BreadcrumbBarP
   const { block: yearBlock } = useBlock(yearBlockId ?? '')
   const { block: monthBlock } = useBlock(monthBlockId ?? '')
 
-  if (visible.length === 0) return null
+  if (visible.length === 0 && !propertyContext) return null
 
   return (
     <nav className="breadcrumb-bar">
@@ -96,6 +100,14 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate }: BreadcrumbBarP
           </span>
         )
       })}
+      {propertyContext && (
+        <span className="breadcrumb-segment">
+          <span className="breadcrumb-crumb breadcrumb-crumb--static" title={propertyContext}>
+            {propertyContext.length > 30 ? propertyContext.slice(0, 30) + '…' : propertyContext}
+          </span>
+          <span className="breadcrumb-sep">›</span>
+        </span>
+      )}
     </nav>
   )
 }

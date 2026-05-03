@@ -241,6 +241,7 @@ interface OutlinerProps {
   rootId: string
   initialHoistId?: string | undefined
   initialHoistStack?: string[] | undefined
+  initialPropertyContext?: string | null | undefined
   title?: string | undefined
 }
 
@@ -382,6 +383,13 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   // Depth 0 (calendar root) needs no hoistedBlock — title is a constant.
   if (calendarDepth !== 0 && !hoistedBlock) return null
 
+  const now = new Date()
+  const isViewingToday = calendarDepth === 3
+    && !!currentDate
+    && currentDate.getFullYear() === now.getFullYear()
+    && currentDate.getMonth() === now.getMonth()
+    && currentDate.getDate() === now.getDate()
+
   let titleText: string
   if (calendarDepth === 0) {
     titleText = 'Calendar'
@@ -395,13 +403,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
     const monthName = monthBlock?.content ?? ''
     const dayNum = parseInt(hoistedBlock!.content, 10)
     const formatted = formatDayLabel(dayNum, monthName, year)
-    // Prefix "Today, " when the hoisted day is the current calendar date.
-    const now = new Date()
-    const isToday = currentDate
-      && currentDate.getFullYear() === now.getFullYear()
-      && currentDate.getMonth() === now.getMonth()
-      && currentDate.getDate() === now.getDate()
-    titleText = isToday ? `Today, ${formatted}` : formatted
+    titleText = isViewingToday ? `Today, ${formatted}` : formatted
   } else {
     titleText = 'Calendar'
   }
@@ -418,7 +420,13 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           {isDay && (
             <button className="calendar-nav-btn" onClick={() => navigateByOffset(-1)}>Previous day</button>
           )}
-          <button className="calendar-nav-btn calendar-nav-today" onClick={navigateToToday}>Today</button>
+          <button
+            className="calendar-nav-btn calendar-nav-today"
+            onClick={navigateToToday}
+            disabled={isViewingToday}
+          >
+            Today
+          </button>
           {isDay && (
             <button className="calendar-nav-btn" onClick={() => navigateByOffset(1)}>Next day</button>
           )}
@@ -848,11 +856,17 @@ function OutlinerCanvas({ containerRef, hoistedBlockId, children }: OutlinerCanv
   )
 }
 
-function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
+function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
   const { view, navigateToBlock } = useNavigationContext()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
+  )
+  // Property-field suffix shown after the breadcrumbs when the hoisted
+  // block has no placement of its own. Cleared whenever a regular hoist
+  // happens or the user clicks a breadcrumb.
+  const [propertyContext, setPropertyContext] = useState<string | null>(
+    initialPropertyContext ?? null,
   )
 
   const isCalendar = rootId === DAYS_BLOCK_ID
@@ -871,36 +885,42 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
       if (view.blockId !== hoistedRef.current) {
         setHoistedBlockId(view.blockId)
         setHoistStack(view.hoistStack)
+        setPropertyContext(view.propertyContext ?? null)
       }
     } else if (view.type === 'section') {
       const resetId = initialHoistId ?? rootId
       if (resetId !== hoistedRef.current) {
         setHoistedBlockId(resetId)
         setHoistStack(initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : []))
+        setPropertyContext(initialPropertyContext ?? null)
       }
     }
-  }, [view, rootId, initialHoistId, initialHoistStack])
+  }, [view, rootId, initialHoistId, initialHoistStack, initialPropertyContext])
 
   const hoist = useCallback(
     async (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
       if (blockId === hoistedRef.current) return
       const fallbackStack = fullPath ?? [...hoistStackRef.current, ...ancestorIds]
       // Hoisting any clone routes to its canonical (Library) location when
-      // one exists. The Rust `get_block_ancestors` already prefers the
+      // one exists. The Rust `get_block_breadcrumbs` already prefers the
       // Library placement, so the returned chain is canonical for clones
-      // and identical to the navigation context for non-clones.
+      // and identical to the navigation context for non-clones. When the
+      // hoisted block is an orphan property value (no placement of its own),
+      // the breadcrumbs walk via the property's owner and we surface the
+      // property key as a non-clickable suffix.
       let newStack = fallbackStack
+      let newCtx: string | null = null
       try {
-        // get_block_ancestors returns the path root-first with ROOT
-        // already trimmed, so the array is ready to use as a hoist stack.
-        const canonical = await localDataService.getBlockAncestors(blockId)
-        if (canonical.length > 0) newStack = canonical
+        const breadcrumbs = await localDataService.getBlockBreadcrumbs(blockId)
+        if (breadcrumbs.ancestors.length > 0) newStack = breadcrumbs.ancestors
+        newCtx = breadcrumbs.propertyContext
       } catch {
         // Trashed or unknown block — fall back to the supplied stack.
       }
       setHoistStack(newStack)
       setHoistedBlockId(blockId)
-      navigateToBlock(blockId, newStack)
+      setPropertyContext(newCtx)
+      navigateToBlock(blockId, newStack, newCtx)
     },
     [navigateToBlock],
   )
@@ -912,26 +932,33 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
     const newStack = stack.slice(0, index)
     setHoistStack(newStack)
     setHoistedBlockId(ancestor)
-    navigateToBlock(ancestor, newStack)
+    // Clicking any breadcrumb returns to a real placement, so the orphan
+    // property-field suffix no longer applies.
+    setPropertyContext(null)
+    navigateToBlock(ancestor, newStack, null)
   }, [navigateToBlock])
 
   const navigateToDate = useCallback((path: { dayId: string; monthId: string; yearId: string }) => {
     const newStack = [rootId, path.yearId, path.monthId]
     setHoistStack(newStack)
     setHoistedBlockId(path.dayId)
-    navigateToBlock(path.dayId, newStack)
+    setPropertyContext(null)
+    navigateToBlock(path.dayId, newStack, null)
   }, [rootId, navigateToBlock])
 
   const navigateAbsolute = useCallback(async (blockId: string, fullPath: string[]) => {
     // Route everything through the app-level navigation so the stack stays
     // consistent across in-section hoists and cross-section jumps. Same
-    // canonical-redirect rule as `hoist`: clones route to Library.
+    // canonical-redirect rule as `hoist`: clones route to Library; orphan
+    // values are presented under their property owner's path.
     let stack = fullPath
+    let ctx: string | null = null
     try {
-      const canonical = await localDataService.getBlockAncestors(blockId)
-      if (canonical.length > 0) stack = canonical
+      const breadcrumbs = await localDataService.getBlockBreadcrumbs(blockId)
+      if (breadcrumbs.ancestors.length > 0) stack = breadcrumbs.ancestors
+      ctx = breadcrumbs.propertyContext
     } catch { /* fall back */ }
-    navigateToBlock(blockId, stack)
+    navigateToBlock(blockId, stack, ctx)
   }, [navigateToBlock])
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -946,7 +973,7 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
     <SelectionProvider>
       <OutlinerProvider containerRef={containerRef}>
         <OutlinerCanvas containerRef={containerRef} hoistedBlockId={hoistedBlockId}>
-          <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} onNavigate={navigateTo} />
+          <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} propertyContext={propertyContext} onNavigate={navigateTo} />
           {title && hoistedBlockId === rootId
             ? <div className="section-title">{title}</div>
             : title && hoistedBlockId !== rootId
@@ -984,7 +1011,7 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
   )
 }
 
-export function Outliner({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
+export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
   // Per-view collapse storage. Each section root (calendar/library/properties
   // and any standalone block view) keeps its own expansion state, so a node
   // expanded in one workspace view doesn't appear expanded everywhere.
@@ -993,7 +1020,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, title }: O
   return (
     <CollapseProvider storageKey={storageKey} defaultCollapsed>
       <HistoryProvider>
-        <OutlinerWithHoisting rootId={rootId} initialHoistId={initialHoistId} initialHoistStack={initialHoistStack} title={title} />
+        <OutlinerWithHoisting
+          rootId={rootId}
+          initialHoistId={initialHoistId}
+          initialHoistStack={initialHoistStack}
+          initialPropertyContext={initialPropertyContext}
+          title={title}
+        />
       </HistoryProvider>
     </CollapseProvider>
   )
