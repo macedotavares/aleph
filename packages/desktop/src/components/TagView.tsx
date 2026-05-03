@@ -7,6 +7,7 @@ import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
 import { localDataService } from '../services/local-data-service.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
+import { formatPropertyName } from '../lib/property-display.js'
 
 function PropertyDefinitionsList({
   tag,
@@ -44,12 +45,12 @@ function PropertyDefinitionsList({
               </span>
             </span>
             <div className="block-editor-input" style={{ cursor: 'default' }}>
-              {p.definition?.name ?? '(unknown)'}
+              {p.definition ? formatPropertyName(p.definition.name) : '(unknown)'}
             </div>
             <button
               className="tag-schema-remove"
               onClick={() => removeProperty(p.tagProperty.propertyId)}
-              aria-label={`Remove property ${p.definition?.name}`}
+              aria-label={`Remove property ${p.definition ? formatPropertyName(p.definition.name) : ''}`}
             >
               ×
             </button>

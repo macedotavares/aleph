@@ -2,6 +2,7 @@ import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } f
 import { useBlock } from '../hooks/useBlock.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
+import { formatPropertyName } from '../lib/property-display.js'
 
 const ROOT_LABELS: Record<string, string> = {
   [DAYS_BLOCK_ID]: 'Calendar',
@@ -102,9 +103,15 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext 
       })}
       {propertyContext && (
         <span className="breadcrumb-segment">
-          <span className="breadcrumb-crumb breadcrumb-crumb--static" title={propertyContext}>
-            {propertyContext.length > 30 ? propertyContext.slice(0, 30) + '…' : propertyContext}
-          </span>
+          {(() => {
+            const label = formatPropertyName(propertyContext)
+            const truncated = label.length > 30 ? label.slice(0, 30) + '…' : label
+            return (
+              <span className="breadcrumb-crumb breadcrumb-crumb--static" title={label}>
+                {truncated}
+              </span>
+            )
+          })()}
           <span className="breadcrumb-sep">›</span>
         </span>
       )}

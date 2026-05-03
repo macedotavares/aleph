@@ -36,7 +36,7 @@
 	- [x] additionally, show the tag next to the title of hoisted blocks as well
 - [x] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
 - [x] when a cloned node is hoisted, include other clones of the same node i the references section.
-- [ ] plan: introduce meaningful transition animations that make events and flows clearer to the user. For example: when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change. Consider using an animation library. Everything must feel fluid, polished and modern.
+- [ ] enter plan mode: let’s introduce meaningful transition animations that make events and flows clearer to the user. For example: 1) when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change. 2) when expanding or collapsing a node, make its contents animate in and out of the parent. Again, these are just examples. Explore all the opportunities to introduce some delight via micro-animations. Consider using an animation library. Everything must feel fluid, polished and modern.
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [x] disable auto-correct suggestions
 	- [ ] later: discuss fuzziness, weighing, prioritisation, and grouping of results. Allow link insertion from there.
@@ -79,7 +79,7 @@
 - [ ] Add dark mode option (under user avatar menu)
 - [x] change: in each outline view, there should be only one “+” (new node affordance button); subsequent levels shouldn’t bet have it. This will reduce clutter and save space.
 - [x] nudge the user avatar ~8px to the right
-- [ ] improve display of property names. capitalisation: either preserve user input or make all caps if that’s unfeasible; spaces: if spaces aren’t allowed in org-mode, keep the added hyphens there, but display spaces as user intended in the UI.
+- [x] improve display of property names. capitalisation: either preserve user input or make all caps if that’s unfeasible; spaces: if spaces aren’t allowed in org-mode, keep the added hyphens there, but display spaces as user intended in the UI.
 - [x] allow drag&drop in the outline. Both for moving up/down and re-nesting under a new parent. Take special care to make it good-looking, elegant and fluid. Take cues from workflowy, tana or even other unrelated apps that do it well.
 - [ ] allow customisation of tag tint (affecting tag itself and node bullet)
 	- [ ] RELATED: the configuration of tags and properties is half-baked, barely more than a stub.

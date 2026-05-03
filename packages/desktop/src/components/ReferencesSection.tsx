@@ -10,6 +10,7 @@ import { DisclosureToggle } from './DisclosureToggle.js'
 import { BlockBullet } from './BlockBullet.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { formatPropertyName } from '../lib/property-display.js'
 
 // ---------------------------------------------------------------------------
 // ReferencesSection — master container
@@ -108,7 +109,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
           return (
             <ReferenceSubsection
               key={group.propertyId}
-              title={`Appears as ${group.propertyName}`}
+              title={`Appears as ${formatPropertyName(group.propertyName)}`}
               entries={page.entries}
               total={page.total}
               defaultExpanded

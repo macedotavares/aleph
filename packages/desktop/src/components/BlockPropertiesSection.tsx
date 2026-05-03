@@ -2,6 +2,7 @@ import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { PropertyField } from './PropertyField.js'
+import { formatPropertyName } from '../lib/property-display.js'
 
 export interface BlockPropertiesSectionProps {
   blockId: string
@@ -39,7 +40,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       delete
                     </span>
                   )}
-                  <span className="property-table-key-name">{p.key}</span>
+                  <span className="property-table-key-name">{formatPropertyName(p.key)}</span>
                 </div>
                 <div className="property-table-values">
                   <PropertyField
