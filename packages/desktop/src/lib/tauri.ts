@@ -55,6 +55,10 @@ export async function getPlacementCount(id: string): Promise<number> {
   return invoke<number>('get_placement_count', { id })
 }
 
+export async function getReferenceCount(id: string): Promise<number> {
+  return invoke<number>('get_reference_count', { id })
+}
+
 export async function getBlock(id: string): Promise<Block> {
   return invoke<Block>('get_block', { id })
 }

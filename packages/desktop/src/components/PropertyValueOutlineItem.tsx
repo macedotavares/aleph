@@ -16,6 +16,7 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
+import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { serializeEditorDOM, setCursorAtEnd } from '../lib/editor-dom.js'
@@ -356,14 +357,27 @@ function PropertyValueOutlineItemInner({
   // pointing at any placed block (Library citizen, child of something
   // else, or both) is a clone-display; a value whose target has no
   // placements is a private orphan and stays round.
+  // referenceCount adds property-value uses so the badge matches the
+  // references section (clones + property uses).
   const dataVersion = useDataVersion()
   const [placementCount, setPlacementCount] = useState(0)
+  const [referenceCount, setReferenceCount] = useState(0)
   useEffect(() => {
     let cancelled = false
-    localDataService
-      .getPlacementCount(blockId)
-      .then((c) => { if (!cancelled) setPlacementCount(c) })
-      .catch(() => { if (!cancelled) setPlacementCount(0) })
+    Promise.all([
+      localDataService.getPlacementCount(blockId),
+      localDataService.getReferenceCount(blockId),
+    ])
+      .then(([p, r]) => {
+        if (cancelled) return
+        setPlacementCount(p)
+        setReferenceCount(r)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setPlacementCount(0)
+        setReferenceCount(0)
+      })
     return () => { cancelled = true }
   }, [blockId, dataVersion.version])
 
@@ -666,13 +680,12 @@ function PropertyValueOutlineItemInner({
       }
       rowExtras={
         <>
-          {placementCount > 0 && (
-            <span
-              className="block-reference-count"
-              title={`Cloned in ${placementCount} other ${placementCount === 1 ? 'place' : 'places'}`}
-            >
-              {placementCount}
-            </span>
+          {referenceCount > 1 && (
+            <BlockReferenceBadge
+              blockId={blockId}
+              currentParentId={null}
+              referenceCount={referenceCount}
+            />
           )}
           {tags.length > 0 && (
             <div className="block-tags">

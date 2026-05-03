@@ -3,6 +3,18 @@ import type { ReactNode } from 'react'
 
 const DEFAULT_STORAGE_KEY = 'aleph:collapsed-blocks'
 
+// One-time cleanup of pre-per-view storage keys. Older builds wrote a single
+// `aleph:collapsed-blocks` entry for the whole outliner and a single
+// `aleph:tag-view-expanded` for all tags. Both are now superseded by per-view
+// keys (`aleph:outliner-expanded:${rootId}`, `aleph:tag-view-expanded:${tag}`),
+// so the legacy entries are dead weight.
+if (typeof localStorage !== 'undefined') {
+  try {
+    localStorage.removeItem('aleph:collapsed-blocks')
+    localStorage.removeItem('aleph:tag-view-expanded')
+  } catch { /* ignore storage errors */ }
+}
+
 function loadCollapsed(storageKey: string): Set<string> {
   try {
     const raw = localStorage.getItem(storageKey)
@@ -29,24 +41,22 @@ interface CollapseProviderProps {
   // state that doesn't survive a refresh (useful for contextual panels
   // like References).
   storageKey?: string | null
-  // When true, bare block-id keys default to collapsed; the stored set
-  // tracks *expanded* blocks instead. Sub-keys (anything containing ':',
-  // e.g. `${blockId}:props`) keep the normal "default expanded" semantics
-  // regardless of this flag.
-  defaultCollapsedForBlocks?: boolean
+  // When true, blocks and their `${blockId}:props` heading default to
+  // collapsed; the stored set tracks *expanded* keys instead. Special
+  // prefixes (`propvalue:`, `cycle:`) always default collapsed regardless.
+  defaultCollapsed?: boolean
 }
 
 export function CollapseProvider({
   children,
   storageKey,
-  defaultCollapsedForBlocks = false,
+  defaultCollapsed = false,
 }: CollapseProviderProps) {
   const persistenceKey = storageKey === undefined ? DEFAULT_STORAGE_KEY : storageKey
   const setRef = useRef(persistenceKey ? loadCollapsed(persistenceKey) : new Set<string>())
   const [, setTick] = useState(0)
 
   const isCollapsed = useCallback((key: string) => {
-    const isSubKey = key.includes(':')
     const inSet = setRef.current.has(key)
     // Property-value renderings default to collapsed: the children of the
     // referenced block aren't expanded into the property pane unless the
@@ -61,9 +71,8 @@ export function CollapseProvider({
     // rendering can't recurse infinitely. Each occurrence gets a distinct
     // key so the user can drill into individual instances.
     if (key.startsWith('cycle:')) return !inSet
-    if (isSubKey) return inSet
-    return defaultCollapsedForBlocks ? !inSet : inSet
-  }, [defaultCollapsedForBlocks])
+    return defaultCollapsed ? !inSet : inSet
+  }, [defaultCollapsed])
 
   const toggleCollapsed = useCallback((key: string) => {
     const s = setRef.current

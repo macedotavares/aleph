@@ -59,6 +59,7 @@ export function ClonedBlockEntry({
     block: entry.parentBlock,
     placement: entry.parentPlacement,
     placementCount: entry.parentPlacementCount,
+    referenceCount: entry.parentReferenceCount,
   }
 
   // Pass the entire list of parent items as siblings so the OutlineItem's
@@ -68,6 +69,7 @@ export function ClonedBlockEntry({
     block: s.parentBlock,
     placement: s.parentPlacement,
     placementCount: s.parentPlacementCount,
+    referenceCount: s.parentReferenceCount,
   }))
 
   return (

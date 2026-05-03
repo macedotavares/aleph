@@ -28,6 +28,11 @@ export interface BlockWithPlacement {
   block: Block
   placement: Placement
   placementCount: number  // 1 = normal, >1 = clone
+  // Total references to this block: placements + property-value usages
+  // + inline mentions from other blocks. The reference badge in the UI
+  // shows `referenceCount - 1` (excluding the current rendering, whether
+  // it's a placement or a property value).
+  referenceCount: number
 }
 
 export interface BlockTag {
@@ -113,6 +118,7 @@ export interface ReferenceEntry {
   block: Block
   placement: Placement
   placementCount: number
+  referenceCount: number
   ancestors: AncestorEntry[]
 }
 
@@ -124,6 +130,7 @@ export interface ClonedInEntry {
   parentBlock: Block
   parentPlacement: Placement
   parentPlacementCount: number
+  parentReferenceCount: number
   clonedBlockId: string
   ancestors: AncestorEntry[]
 }

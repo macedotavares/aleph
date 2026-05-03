@@ -107,7 +107,10 @@
 - [x] show reference count next to clones
 - [ ] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name
 - [x] bug: selecting a clone selects all instances in the view.
-- [ ] 
+- [x] bug: Mexico shows 1 in reference count, despite its references sections showing that it’s actually cloned in Library>Countries and appearing as “country” in four different property fields. 
+- [x] reference count of “caldo verde” should be 3, but none appears. 
+- [ ] show “previous day|today|following day” at every level of the calendar (root, year, month)
+- [ ] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
 
 ---
 

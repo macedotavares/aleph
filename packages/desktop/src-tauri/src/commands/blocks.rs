@@ -89,6 +89,12 @@ pub struct BlockWithPlacement {
     pub placement: Placement,
     #[serde(rename = "placementCount")]
     pub placement_count: i64,
+    /// Total references to this block: outline placements + appearances
+    /// as a property value + inline mentions in other blocks. The badge
+    /// in the UI shows `reference_count - 1` (excluding the current
+    /// rendering).
+    #[serde(rename = "referenceCount")]
+    pub reference_count: i64,
 }
 
 fn now_ms() -> i64 {
@@ -315,7 +321,8 @@ pub fn search_blocks(
                 p.parent_id,
                 COALESCE(p.position, '') AS p_position,
                 COALESCE(p.created_at, b.created_at) AS p_created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
          FROM blocks b
          LEFT JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -334,6 +341,8 @@ pub fn search_blocks(
          LIMIT 20",
     )?;
     let results = stmt.query_map(rusqlite::params![fts_query, tag_pattern, LIBRARY_BLOCK_ID], |row| {
+        let placement_count: i64 = row.get(10)?;
+        let prop_value_refs: i64 = row.get(11)?;
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -349,11 +358,16 @@ pub fn search_blocks(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
-            placement_count: row.get(10)?,
+            placement_count,
+            reference_count: placement_count + prop_value_refs,
         })
     })?;
     let mut items = Vec::new();
-    for r in results { items.push(r?); }
+    for r in results {
+        let mut item = r?;
+        item.reference_count += crate::commands::placements::count_block_mentions(&conn, &item.block.id);
+        items.push(item);
+    }
     Ok(items)
 }
 
@@ -372,6 +386,31 @@ pub fn get_placement_count(id: String, state: State<DbState>) -> Result<i64, App
         )
         .unwrap_or(0);
     Ok(count)
+}
+
+/// Total references to a block: outline placements + appearances as a
+/// property value + inline mentions in other blocks. Used by
+/// property-value rows (which don't get the count from a listing query)
+/// to render the reference badge.
+#[tauri::command]
+pub fn get_reference_count(id: String, state: State<DbState>) -> Result<i64, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let placements: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM placements WHERE block_id = ?1",
+            [&id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    let prop_refs: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?1",
+            [&id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    let mentions = crate::commands::placements::count_block_mentions(&conn, &id);
+    Ok(placements + prop_refs + mentions)
 }
 
 /// For a block that has no placement (e.g. an orphan property-value block),
@@ -506,6 +545,8 @@ pub fn create_block(
             created_at: now,
         },
         placement_count,
+        // Newly-created blocks have no property-value references yet.
+        reference_count: placement_count,
     };
 
     let _ = sync_tx.0.try_send(());
@@ -774,7 +815,8 @@ pub fn get_blocks_by_tag(
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
          FROM blocks b
          JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -789,6 +831,8 @@ pub fn get_blocks_by_tag(
          LIMIT 200",
     )?;
     let results = stmt.query_map(rusqlite::params![&tag, LIBRARY_BLOCK_ID], |row| {
+        let placement_count: i64 = row.get(10)?;
+        let prop_value_refs: i64 = row.get(11)?;
         Ok((
             Block {
                 id: row.get(0)?,
@@ -804,16 +848,19 @@ pub fn get_blocks_by_tag(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
-            row.get::<_, i64>(10)?,
+            placement_count,
+            placement_count + prop_value_refs,
         ))
     })?;
-    let mut rows: Vec<(Block, Placement, i64)> = Vec::new();
+    let mut rows: Vec<(Block, Placement, i64, i64)> = Vec::new();
     for r in results { rows.push(r?); }
 
     let parent_ids: Vec<Option<String>> = rows.iter().map(|r| r.1.parent_id.clone()).collect();
     let ancestor_map = crate::commands::placements::build_ancestor_paths(&conn, &parent_ids);
 
-    Ok(rows.into_iter().map(|(block, placement, placement_count)| {
+    Ok(rows.into_iter().map(|(block, placement, placement_count, reference_count)| {
+        let reference_count = reference_count
+            + crate::commands::placements::count_block_mentions(&conn, &block.id);
         let ancestors = placement
             .parent_id
             .as_ref()
@@ -824,6 +871,7 @@ pub fn get_blocks_by_tag(
             block,
             placement,
             placement_count,
+            reference_count,
             ancestors,
         }
     }).collect())

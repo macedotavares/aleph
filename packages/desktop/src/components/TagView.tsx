@@ -104,7 +104,7 @@ export function TagView({ tag }: TagViewProps) {
   }, [navigateToBlock])
 
   return (
-    <CollapseProvider storageKey="aleph:tag-view-expanded" defaultCollapsedForBlocks>
+    <CollapseProvider storageKey={`aleph:tag-view-expanded:${tag}`} defaultCollapsed>
       <HistoryProvider>
         <OutlinerProvider containerRef={containerRef}>
           <div className="outliner" ref={containerRef}>

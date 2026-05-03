@@ -433,7 +433,8 @@ body.outliner-dnd-active * {
   cursor: default;
 }
 
-/* Reference count badge — number of other placements a clone has. */
+/* Reference count badge — number of other places a block is referenced.
+   Clicking opens the references popover. */
 .block-reference-count {
   display: inline-flex;
   align-items: center;
@@ -444,11 +445,36 @@ body.outliner-dnd-active * {
   margin: 0 0 0 6px;
   border: 1px solid #e0e0e0;
   border-radius: 4px;
+  font: inherit;
   font-size: 11px;
   font-weight: 500;
   color: #777;
   background: #fff;
   user-select: none;
+  cursor: pointer;
+}
+.block-reference-count:hover {
+  border-color: #c0c0c0;
+  color: #444;
+}
+
+/* References popover panel — floats above the row when the badge is clicked. */
+.reference-popover {
+  position: fixed;
+  z-index: 100;
+  width: min(540px, 90vw);
+  max-height: min(60vh, 520px);
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #d0d0d0;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 8px 12px;
+}
+.reference-popover .references-section {
+  margin: 0;
+  padding: 0;
+  border: none;
 }
 
 /* Tag pills */

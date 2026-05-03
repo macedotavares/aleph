@@ -991,8 +991,13 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, title
 }
 
 export function Outliner({ rootId, initialHoistId, initialHoistStack, title }: OutlinerProps) {
+  // Per-view collapse storage. Each section root (calendar/library/properties
+  // and any standalone block view) keeps its own expansion state, so a node
+  // expanded in one workspace view doesn't appear expanded everywhere.
+  // Default is collapsed; the persisted set tracks expanded keys.
+  const storageKey = `aleph:outliner-expanded:${rootId}`
   return (
-    <CollapseProvider>
+    <CollapseProvider storageKey={storageKey} defaultCollapsed>
       <HistoryProvider>
         <OutlinerWithHoisting rootId={rootId} initialHoistId={initialHoistId} initialHoistStack={initialHoistStack} title={title} />
       </HistoryProvider>

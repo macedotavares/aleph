@@ -76,7 +76,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   // Give the references panel its own collapse state — blocks listed here
   // default collapsed, user toggles don't leak into the main outliner's state.
   return (
-    <CollapseProvider storageKey={null} defaultCollapsedForBlocks>
+    <CollapseProvider storageKey={null} defaultCollapsed>
       <div className="references-section">
         <div className="references-heading">References</div>
 

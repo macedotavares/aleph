@@ -24,6 +24,7 @@ import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
@@ -802,13 +803,12 @@ export function OutlineItem({
       }
       rowExtras={
         <>
-          {item.placementCount > 1 && (
-            <span
-              className="block-reference-count"
-              title={`Cloned in ${item.placementCount - 1} other ${item.placementCount === 2 ? 'place' : 'places'}`}
-            >
-              {item.placementCount - 1}
-            </span>
+          {item.referenceCount > 1 && (
+            <BlockReferenceBadge
+              blockId={item.block.id}
+              currentParentId={parentBlockId || null}
+              referenceCount={item.referenceCount}
+            />
           )}
           {tags.length > 0 && (
             <div className="block-tags">

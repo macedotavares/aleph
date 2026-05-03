@@ -19,6 +19,24 @@ fn now_ms() -> i64 {
         .as_millis() as i64
 }
 
+// Count placements of other (non-trashed) blocks whose content links to
+// `block_id` via `[[id:…]]`. Each placement contributes one — a clone of
+// a mentioning block counts as a separate occurrence, matching what the
+// "Mentioned in" panel displays.
+pub fn count_block_mentions(conn: &Connection, block_id: &str) -> i64 {
+    let fts_query = format!("\"{}\"", block_id.replace('"', "\"\""));
+    conn.query_row(
+        "SELECT COUNT(*) FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
+         AND b.id != ?2
+         AND b.id NOT IN (SELECT block_id FROM trash)",
+        rusqlite::params![fts_query, block_id],
+        |row| row.get::<_, i64>(0),
+    )
+    .unwrap_or(0)
+}
+
 #[tauri::command]
 pub fn get_children(
     parent_id: Option<String>,
@@ -32,7 +50,8 @@ pub fn get_children(
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?1
@@ -41,6 +60,8 @@ pub fn get_children(
     )?;
 
     let results = stmt.query_map(rusqlite::params![parent_id], |row| {
+        let placement_count: i64 = row.get(10)?;
+        let prop_value_refs: i64 = row.get(11)?;
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -56,13 +77,16 @@ pub fn get_children(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
-            placement_count: row.get(10)?,
+            placement_count,
+            reference_count: placement_count + prop_value_refs,
         })
     })?;
 
     let mut items = Vec::new();
     for r in results {
-        items.push(r?);
+        let mut item = r?;
+        item.reference_count += count_block_mentions(&conn, &item.block.id);
+        items.push(item);
     }
     Ok(items)
 }
@@ -173,7 +197,8 @@ pub fn get_backlinks(
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
@@ -183,6 +208,8 @@ pub fn get_backlinks(
     )?;
 
     let results = stmt.query_map(rusqlite::params![fts_query, block_id], |row| {
+        let placement_count: i64 = row.get(10)?;
+        let prop_value_refs: i64 = row.get(11)?;
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -198,13 +225,16 @@ pub fn get_backlinks(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
-            placement_count: row.get(10)?,
+            placement_count,
+            reference_count: placement_count + prop_value_refs,
         })
     })?;
 
     let mut items = Vec::new();
     for r in results {
-        items.push(r?);
+        let mut item = r?;
+        item.reference_count += count_block_mentions(&conn, &item.block.id);
+        items.push(item);
     }
     Ok(items)
 }
@@ -281,6 +311,13 @@ pub fn convert_to_clone(
             |row| row.get(0),
         )
         .unwrap_or(1);
+    let prop_value_refs: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?1",
+            [&referenced_block_id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
 
     let block = conn.query_row(
         "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
@@ -296,6 +333,7 @@ pub fn convert_to_clone(
         },
     )?;
 
+    let mentions_count = count_block_mentions(&conn, &referenced_block_id);
     Ok(BlockWithPlacement {
         block,
         placement: Placement {
@@ -306,6 +344,7 @@ pub fn convert_to_clone(
             created_at: now,
         },
         placement_count,
+        reference_count: placement_count + prop_value_refs + mentions_count,
     })
 }
 
@@ -326,6 +365,8 @@ pub struct ReferenceEntry {
     pub placement: Placement,
     #[serde(rename = "placementCount")]
     pub placement_count: i64,
+    #[serde(rename = "referenceCount")]
+    pub reference_count: i64,
     pub ancestors: Vec<AncestorEntry>,
 }
 
@@ -351,6 +392,8 @@ pub struct ClonedInEntry {
     pub parent_placement: Placement,
     #[serde(rename = "parentPlacementCount")]
     pub parent_placement_count: i64,
+    #[serde(rename = "parentReferenceCount")]
+    pub parent_reference_count: i64,
     #[serde(rename = "clonedBlockId")]
     pub cloned_block_id: String,
     pub ancestors: Vec<AncestorEntry>,
@@ -568,6 +611,7 @@ pub fn get_block_references(
         block: Block,
         placement: Placement,
         placement_count: i64,
+        reference_count: i64,
     }
 
     // --- 1. Mentions: FTS5 search for any block whose content references
@@ -577,7 +621,8 @@ pub fn get_block_references(
     let mut mentions_stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
@@ -587,6 +632,8 @@ pub fn get_block_references(
     )?;
 
     let mentions_rows = mentions_stmt.query_map(rusqlite::params![fts_query, &block_id], |row| {
+        let placement_count: i64 = row.get(10)?;
+        let prop_value_refs: i64 = row.get(11)?;
         Ok(FtsRow {
             block: Block {
                 id: row.get(0)?,
@@ -602,11 +649,15 @@ pub fn get_block_references(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
-            placement_count: row.get(10)?,
+            placement_count,
+            reference_count: placement_count + prop_value_refs,
         })
     })?;
 
-    let mentions: Vec<FtsRow> = mentions_rows.filter_map(|r| r.ok()).collect();
+    let mut mentions: Vec<FtsRow> = mentions_rows.filter_map(|r| r.ok()).collect();
+    for row in mentions.iter_mut() {
+        row.reference_count += count_block_mentions(&conn, &row.block.id);
+    }
 
     // --- 2. Clones: every other placement of this same block, surfaced
     // as the *parent* it lives under (not the clone itself, which the
@@ -660,6 +711,7 @@ pub fn get_block_references(
         parent_block: Block,
         parent_placement: Placement,
         parent_placement_count: i64,
+        parent_reference_count: i64,
         grandparent_id: Option<String>,
     }
 
@@ -703,11 +755,20 @@ pub fn get_block_references(
                 |row| row.get(0),
             )
             .unwrap_or(1);
+        let prop_value_refs: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?1",
+                [pid],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
         let grandparent_id = canonical.parent_id.clone();
+        let mentions_count = count_block_mentions(&conn, pid);
         parents.push(ParentRow {
             parent_block,
             parent_placement: canonical,
             parent_placement_count: placement_count,
+            parent_reference_count: placement_count + prop_value_refs + mentions_count,
             grandparent_id,
         });
     }
@@ -734,7 +795,8 @@ pub fn get_block_references(
         "SELECT bp.key, bp.property_id,
                 b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
          FROM block_property_values bpv
          JOIN block_properties bp ON bp.id = bpv.property_id
          JOIN blocks b ON b.id = bp.block_id
@@ -755,9 +817,12 @@ pub fn get_block_references(
         block: Block,
         placement: Placement,
         placement_count: i64,
+        reference_count: i64,
     }
 
     let prop_rows = prop_stmt.query_map(rusqlite::params![block_id, LIBRARY_BLOCK_ID], |row| {
+        let placement_count: i64 = row.get(12)?;
+        let prop_value_refs: i64 = row.get(13)?;
         Ok(PropRow {
             property_name: row.get(0)?,
             property_id: row.get(1)?,
@@ -775,11 +840,15 @@ pub fn get_block_references(
                 position: row.get(10)?,
                 created_at: row.get(11)?,
             },
-            placement_count: row.get(12)?,
+            placement_count,
+            reference_count: placement_count + prop_value_refs,
         })
     })?;
 
-    let all_props: Vec<PropRow> = prop_rows.filter_map(|r| r.ok()).collect();
+    let mut all_props: Vec<PropRow> = prop_rows.filter_map(|r| r.ok()).collect();
+    for row in all_props.iter_mut() {
+        row.reference_count += count_block_mentions(&conn, &row.block.id);
+    }
 
     // Group by property name
     let mut prop_groups: Vec<(String, String, Vec<PropRow>)> = Vec::new();
@@ -829,6 +898,7 @@ pub fn get_block_references(
             block: fts.block,
             placement: fts.placement,
             placement_count: fts.placement_count,
+            reference_count: fts.reference_count,
             ancestors: anc,
         }
     };
@@ -851,6 +921,7 @@ pub fn get_block_references(
                 parent_block: p.parent_block,
                 parent_placement: p.parent_placement,
                 parent_placement_count: p.parent_placement_count,
+                parent_reference_count: p.parent_reference_count,
                 cloned_block_id: block_id.clone(),
                 ancestors: anc,
             }
@@ -877,6 +948,7 @@ pub fn get_block_references(
                         block: pr.block,
                         placement: pr.placement,
                         placement_count: pr.placement_count,
+                        reference_count: pr.reference_count,
                         ancestors: anc,
                     }
                 })
@@ -942,7 +1014,8 @@ pub fn get_unlinked_mentions(
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
@@ -952,6 +1025,8 @@ pub fn get_unlinked_mentions(
     )?;
 
     let rows = stmt.query_map(rusqlite::params![fts_query, block_id], |row| {
+        let placement_count: i64 = row.get(10)?;
+        let prop_value_refs: i64 = row.get(11)?;
         Ok((
             Block {
                 id: row.get(0)?,
@@ -967,12 +1042,13 @@ pub fn get_unlinked_mentions(
                 position: row.get(8)?,
                 created_at: row.get(9)?,
             },
-            row.get::<_, i64>(10)?,
+            placement_count,
+            placement_count + prop_value_refs,
         ))
     })?;
 
     // 3. Post-filter: exclude already-linked blocks, verify whole-word match
-    let mut filtered: Vec<(Block, Placement, i64)> = Vec::new();
+    let mut filtered: Vec<(Block, Placement, i64, i64)> = Vec::new();
     for row in rows.flatten() {
         // Skip blocks that already have a formal link to this block
         if row.0.content.contains(&linked_marker) {
@@ -989,7 +1065,7 @@ pub fn get_unlinked_mentions(
     let total = filtered.len() as i64;
 
     // 4. Paginate
-    let page: Vec<(Block, Placement, i64)> = filtered
+    let page: Vec<(Block, Placement, i64, i64)> = filtered
         .into_iter()
         .skip(offset as usize)
         .take(limit as usize)
@@ -1001,7 +1077,8 @@ pub fn get_unlinked_mentions(
 
     let entries: Vec<ReferenceEntry> = page
         .into_iter()
-        .map(|(block, placement, placement_count)| {
+        .map(|(block, placement, placement_count, reference_count)| {
+            let reference_count = reference_count + count_block_mentions(&conn, &block.id);
             let anc = placement
                 .parent_id
                 .as_ref()
@@ -1012,6 +1089,7 @@ pub fn get_unlinked_mentions(
                 block,
                 placement,
                 placement_count,
+                reference_count,
                 ancestors: anc,
             }
         })
