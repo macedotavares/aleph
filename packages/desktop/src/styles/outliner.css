@@ -412,6 +412,7 @@ body.outliner-dnd-active * {
 
 .hoist-title {
   margin: 0 0 12px 0;
+  line-height: 36px;
 }
 
 /* Tag autocomplete inside the hoist title aligns with the title text. */
