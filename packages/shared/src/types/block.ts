@@ -36,6 +36,12 @@ export interface BlockWithPlacement {
   // shows `referenceCount - 1` (excluding the current rendering, whether
   // it's a placement or a property value).
   referenceCount: number
+  // Tags attached to this block, prefetched alongside the placement so
+  // the row's first paint already has them. Optional so existing
+  // construction paths that don't have a tag list (ReferenceEntry-shaped
+  // shims, in-memory builds in tests) keep compiling — useTags falls
+  // back to an async fetch when this is absent.
+  tags?: string[]
 }
 
 export interface BlockTag {

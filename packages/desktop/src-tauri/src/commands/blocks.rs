@@ -96,6 +96,13 @@ pub struct BlockWithPlacement {
     /// rendering).
     #[serde(rename = "referenceCount")]
     pub reference_count: i64,
+    /// Tags attached to this block, prefetched alongside the placement so
+    /// the row's first paint already has them. Without this, useTags
+    /// resolves async after mount and the row reflows once tags arrive —
+    /// motion's layout animations would auto-animate that width change
+    /// (visible as a stretch on tagged rows during expand/hoist).
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 fn now_ms() -> i64 {
@@ -363,6 +370,7 @@ pub fn search_blocks(
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
+            tags: Vec::new(),
         })
     })?;
     let mut items = Vec::new();
@@ -552,6 +560,7 @@ pub fn create_block(
         placement_count,
         // Newly-created blocks have no property-value references yet.
         reference_count: placement_count,
+        tags: Vec::new(),
     };
 
     let _ = sync_tx.0.try_send(());

@@ -47,12 +47,18 @@ pub fn get_children(
     // Property-value blocks (those used as values in property pills) live
     // under Library and are first-class browseable nodes — show them in
     // the listing alongside everything else.
+    //
+    // Tags are pulled in via GROUP_CONCAT so the row arrives with its
+    // tags already populated. Without this, useTags fetches async after
+    // mount and the row reflows once tags arrive — motion's layout
+    // animations then visibly auto-animate the width change.
     let mut stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind
+                b.kind,
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?1
@@ -63,6 +69,10 @@ pub fn get_children(
     let results = stmt.query_map(rusqlite::params![parent_id], |row| {
         let placement_count: i64 = row.get(10)?;
         let prop_value_refs: i64 = row.get(11)?;
+        let tags_csv: Option<String> = row.get(13)?;
+        let tags = tags_csv
+            .map(|s| s.split('\u{1f}').map(|t| t.to_string()).collect::<Vec<String>>())
+            .unwrap_or_default();
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -81,6 +91,7 @@ pub fn get_children(
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
+            tags,
         })
     })?;
 
@@ -231,6 +242,7 @@ pub fn get_backlinks(
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
+            tags: Vec::new(),
         })
     })?;
 
@@ -350,6 +362,7 @@ pub fn convert_to_clone(
         },
         placement_count,
         reference_count: placement_count + prop_value_refs + mentions_count,
+        tags: Vec::new(),
     })
 }
 

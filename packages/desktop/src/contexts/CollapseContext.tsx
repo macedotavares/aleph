@@ -76,6 +76,10 @@ export function CollapseProvider({
     // rendering can't recurse infinitely. Each occurrence gets a distinct
     // key so the user can drill into individual instances.
     if (key.startsWith('cycle:')) return !inSet
+    // Search-node setup panels default to expanded so a freshly-created
+    // search node lands with its filter UI visible. The set tracks the
+    // *collapsed* keys for this prefix.
+    if (key.startsWith('searchpanel:')) return inSet
     return defaultCollapsed ? !inSet : inSet
   }, [defaultCollapsed])
 

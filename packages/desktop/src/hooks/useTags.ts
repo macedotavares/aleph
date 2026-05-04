@@ -11,18 +11,36 @@ function sanitizeTag(raw: string): string {
     .replace(/^-|-$/g, '')
 }
 
-export function useTags(blockId: string) {
+// `initialTags` lets the caller seed the tag list synchronously when it's
+// already known (e.g. from `useChildren`, which now fetches tags inline so
+// rows arrive with them at first paint). When provided, the initial fetch
+// is skipped — only refetches triggered by topic-version bumps run. This
+// kills a class of layout-animation flicker where the row reflowed once
+// useTags resolved async, and motion auto-animated the width change.
+export function useTags(blockId: string, initialTags?: string[]) {
   const version = useTopicVersion(`tags:${blockId}`)
   const { bump } = useDataVersion()
-  const [tags, setTags] = useState<string[]>([])
-  const [tagsLoaded, setTagsLoaded] = useState(false)
+  const [tags, setTags] = useState<string[]>(() => initialTags ?? [])
+  const [tagsLoaded, setTagsLoaded] = useState(initialTags !== undefined)
+  // Track the version at which we last fetched/seeded so that a subsequent
+  // bump still re-fetches — only the *initial* mount short-circuits.
+  const hydratedAtVersion = useState<number | null>(
+    initialTags !== undefined ? version : null,
+  )[0]
 
   useEffect(() => {
+    if (initialTags !== undefined && version === hydratedAtVersion) {
+      return
+    }
     setTagsLoaded(false)
     localDataService.getBlockTags(blockId).then((ts) => {
       setTags(ts.map((t) => t.tag))
       setTagsLoaded(true)
     })
+    // initialTags is only consulted on the first effect run; subsequent
+    // mounts of the same hook for a different blockId will hit the fetch
+    // path, which is correct.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blockId, version])
 
   const addTag = useCallback(

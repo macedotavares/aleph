@@ -38,7 +38,24 @@
 - [x] when a cloned node is hoisted, include other clones of the same node i the references section.
 - [ ] enter plan mode: let’s introduce meaningful transition animations that make events and flows clearer to the user. For example: 1) when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change. 2) when expanding or collapsing a node, make its contents animate in and out of the parent. Again, these are just examples. Explore all the opportunities to introduce some delight via micro-animations. Consider using an animation library. Everything must feel fluid, polished and modern.
 	- Current state: expand/collapse animates (height + opacity in `BlockRowShell`); hoist title fades in/out (`HoistTitle` wrapped in `AnimatePresence` with `popLayout`). Foundation: `motion` package installed, `MotionConfig reducedMotion="user"` in `main.tsx`, motion timing tokens in `lib/motion.ts` + CSS variables in `styles/global.css` with `prefers-reduced-motion` override.
-	- [ ] hoist FLIP (text morph from row position to title position) deferred. Two regressions blocked the `layoutId` approach: (a) un-hoist couldn’t reverse the morph because `useChildren` re-fetches async and the destination row mounts after Motion has lost the title’s snapshot; (b) putting `layoutId` on the row’s contentEditable made tagged rows visibly “stretch then compress” on expand — Motion auto-animated the width change caused by `useTags` resolving async and the `.block-tags` flex sibling appearing. Future attempts could prefetch tags in `getChildren` (so rows don’t reflow after mount), do the morph via a non-contentEditable wrapper, or use `LayoutGroup` / layout-ref to bridge the async `useChildren` gap on un-hoist.
+	- [ ] hoist FLIP (text morph from row position to title position) deferred — third attempt.
+		- What's already in place from this attempt (kept on `main`):
+			- `BlockTitleText` wrapper around the row's contentEditable AND the title's contentEditable. Tags are siblings outside it, so tag reflow can't perturb the morph.
+			- `getChildren` (and the search-results query) eagerly load tags via `GROUP_CONCAT`, so rows arrive tagged at first paint — kills the (b) "stretch then compress" regression at the source.
+			- `useTags(blockId, initialTags?)` accepts the seeded list and skips the initial fetch when provided.
+			- `useChildren` tags items by their parentId so a render where the prop just changed doesn't leak the previous parent's children for one frame (this was causing duplicate rows during the morph).
+			- Hoist + un-hoist callbacks prefetch the destination's children and stash via `setChildrenOverride` before flipping `hoistedBlockId`, so source unmount and destination mount land in the same React commit.
+			- `morphSourceId` state on `OutlinerWithHoisting` carries the hoist source's `placement.id`. Title and the source row share `layoutId={`hoist:${placement.id}`}` — keyed on placement (not blockId), so clones / cycle copies / search-result rows of the same block don't collide. `morphSourceId` clears 600ms after navigation.
+			- `BlockTitleText` uses `layout="position"`, not full `layout`, to avoid `transform: scale` stretching glyphs across the font-size boundary.
+		- What's still wrong: on hoist, the title still appears to fly in from somewhere off — user described it as "top right". Mexico-clone duplicate is fixed; the title-source-bbox issue isn't. Three diagnose-and-fix rounds in this session didn't land it.
+		- Next attempt should START by collecting data — don't guess. Specifically, on a hoist click, capture the `transform` style on the `.hoist-title-morph` div at frame 0 of the animation. The translate(x, y) value tells you exactly which bbox motion captured as the source. Working hypotheses to test against that data:
+			1. Motion is connecting to the *previous* `HoistTitle` (the one for the previously-hoisted block) instead of to the source row, despite our intent that it connect via `morphSourceId`. Check whether old and new `HoistTitle` instances share a layoutId via React reconciliation across the `key={hoistedBlockId}` change.
+			2. The DOM-query for `sourcePlacement` (`document.querySelector('[data-row-block-id=…][data-placement-id]')`) is returning a row that isn't the one the user clicked — e.g. the FIRST match in document order, which on a clone could be a different placement than the user actually saw the bullet of.
+			3. Motion's bbox capture happens before our `setChildrenOverride` lands, so by the time the source row unmounts its layoutId-tagged element has already been rendered to a stale parent.
+		- Alternative architectures to consider if the layoutId path keeps fighting back:
+			- Custom FLIP: capture the source row's `getBoundingClientRect()` at click time, store with the morph state, then in `HoistTitle` use motion's `initial={{ x, y, scaleX, scaleY }}` / `animate={{ x:0, y:0, scaleX:1, scaleY:1 }}` derived from that snapshot. No `layoutId` involved.
+			- Render the morph as an OVERLAY: a position-fixed motion element on top of the page that owns the animation; the underlying title and row both get their own opacity transitions to hide them while the overlay flies.
+			- Drop the morph entirely on hoist (just fade the title in) and only do FLIP on un-hoist where the destination is more obviously known (the row in the prefetched children list).
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [x] disable auto-correct suggestions
 	- [ ] later: discuss fuzziness, weighing, prioritisation, and grouping of results. Allow link insertion from there.
@@ -106,7 +123,8 @@
 - [ ] add calendar picker alongside “today” button on “previous day|today|next day” button group
 - [ ] tags and reference counts are misaligned
 - [ ] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
-- [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library).
+- [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library). Allow batch operation when multiple nodes are selected.
+- [ ] allow batch tagging via shortcut or context menu.
 ---
 
 ## Future work captured before deleting old experimental branches.

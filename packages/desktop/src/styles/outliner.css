@@ -303,6 +303,26 @@ body.outliner-dnd-active * {
   word-break: break-word;
 }
 
+/* Wrapper around the row's contentEditable that provides motion's shared
+   layoutId for the hoist morph. Takes the flex slot the contentEditable
+   used to occupy directly so layout in the row stays unchanged; its
+   single child (the contentEditable) fills it. */
+.block-title-cell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.block-title-cell > .block-editor-input {
+  flex: 1;
+}
+
+/* Title-side morph wrapper: sized by the title element it wraps, not by
+   any flex sibling, so the morph captures the title's intrinsic bbox. */
+.hoist-title-morph {
+  display: inline-block;
+}
+
 .block-editor-input.calendar-label {
   cursor: default;
   user-select: none;

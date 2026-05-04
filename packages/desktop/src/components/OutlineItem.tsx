@@ -28,6 +28,7 @@ import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
 
@@ -78,7 +79,7 @@ export function OutlineItem({
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
 
-  const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id)
+  const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   const { navigateToTag } = useNavigationContext()
 
   useEffect(() => {
@@ -594,9 +595,17 @@ export function OutlineItem({
       ? async () => {
           await localDataService.setBlockKind(item.block.id, 'search')
           await localDataService.setSearchQuery(item.block.id, { filter: null })
-          // Clear any stored content so the org file doesn't carry the
-          // stripped `?` after the next save.
-          await localDataService.updateBlock(item.block.id, '', null)
+          // Default placeholder title; the user can rename it later. We seed
+          // both the DB and the live editor DOM because useBlockEditor only
+          // initializes content on mount and the row is mid-edit when this
+          // fires (the `?` was just stripped from the contentEditable).
+          const defaultName = '(Untitled Search)'
+          await localDataService.updateBlock(item.block.id, defaultName, null)
+          if (divRef.current) setEditorContent(divRef.current, defaultName)
+          // Force the row open so the SearchSetupPanel below it actually
+          // renders without a click — pairs with the `searchpanel:` key
+          // prefix that opens the panel itself by default.
+          ensureExpanded(item.placement.id)
           bump([
             `block:${item.block.id}`,
             `children:${parentBlockId}`,
@@ -753,6 +762,7 @@ export function OutlineItem({
     if (ctx.isBlockMoving(item.block.id)) return  // guard: block is mid-move (context-level, survives remount)
     if (ctx.isBlurSuppressed()) return  // guard: marquee multi-action in flight
     if (PROTECTED_IDS.has(item.block.id)) return
+    if (isSearchKind) return  // search nodes don't auto-trash on empty title — backspace-empty reverts to plain instead
     if (!tagsLoaded) return  // guard: tags still loading after remount — don't auto-trash
     const el = divRef.current
     const content = el ? serializeEditorDOM(el) : ''
@@ -776,7 +786,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, item.block.id, item.placement.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId])
+  }, [handleEditorBlur, item.block.id, item.placement.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   const handleDivMouseDown = useLinkClickHoist(
@@ -865,18 +875,20 @@ export function OutlineItem({
         />
       }
       content={
-        <div
-          ref={divRef}
-          data-block-id={item.block.id}
-          className="block-editor-input"
-          contentEditable
-          suppressContentEditableWarning
-          onKeyDown={handleKeyDownWithMention}
-          onInput={handleInput}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onMouseDown={handleDivMouseDown}
-        />
+        <BlockTitleText morphId={item.placement.id} className="block-title-cell">
+          <div
+            ref={divRef}
+            data-block-id={item.block.id}
+            className="block-editor-input"
+            contentEditable
+            suppressContentEditableWarning
+            onKeyDown={handleKeyDownWithMention}
+            onInput={handleInput}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onMouseDown={handleDivMouseDown}
+          />
+        </BlockTitleText>
       }
       rowExtras={
         <>
@@ -1018,6 +1030,14 @@ export function OutlineItem({
           ? async () => {
               await localDataService.setBlockKind(item.block.id, 'search')
               await localDataService.setSearchQuery(item.block.id, { filter: null })
+              // Preserve any existing content as the title; only seed the
+              // placeholder when the row was empty.
+              if (item.block.content.length === 0) {
+                const defaultName = '(Untitled Search)'
+                await localDataService.updateBlock(item.block.id, defaultName, null)
+                if (divRef.current) setEditorContent(divRef.current, defaultName)
+              }
+              ensureExpanded(item.placement.id)
               bump([`block:${item.block.id}`, `children:${parentBlockId}`, `search:${item.block.id}`])
             }
           : undefined}

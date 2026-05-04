@@ -75,10 +75,22 @@ export function BlockBullet({
   return (
     <span className={tinted ? 'outline-item-toggle tag-tinted' : 'outline-item-toggle'}>
       <span className="outline-item-bullet" onMouseDown={handleMouseDown}>
-        {isSearch ? (
-          <svg width="12" height="12" viewBox="0 0 14 14">
-            <circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <line x1="9" y1="9" x2="12.5" y2="12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        {isSearch && hasHiddenContent && collapsed ? (
+          // Collapsed search bullet: same outer "halo" circle as the regular
+          // collapsed bullet, with a magnifying-glass glyph inside instead of
+          // the inner solid dot. The handle slightly clips the halo — fine
+          // for now per design.
+          <svg width="14" height="14" viewBox="0 0 14 14">
+            <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="6" cy="6" r="2.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="8" y1="8" x2="10" y2="10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        ) : isSearch ? (
+          // Expanded search bullet: just the magnifying glass at the same
+          // size as the regular expanded bullet (10×10).
+          <svg width="10" height="10" viewBox="0 0 10 10">
+            <circle cx="4" cy="4" r="2.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="6" y1="6" x2="9" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         ) : hasHiddenContent && collapsed ? (
           <svg width="14" height="14" viewBox="0 0 14 14">

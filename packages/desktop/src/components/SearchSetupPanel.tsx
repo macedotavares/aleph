@@ -114,9 +114,12 @@ export interface SearchSetupPanelProps {
 const SAVE_DEBOUNCE_MS = 250
 
 export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps) {
+  // `searchpanel:` prefix opts the key into the "default expanded" semantics
+  // in CollapseContext — a freshly-created search node lands with its filter
+  // UI open without requiring the user to click to reveal it.
   const collapseKey = placementId
-    ? `${blockId}:${placementId}:search`
-    : `${blockId}:search`
+    ? `searchpanel:${blockId}:${placementId}`
+    : `searchpanel:${blockId}`
   const { collapsed, toggle } = useBlockCollapse(collapseKey)
   const { definitions } = usePropertyDefinitions()
   const { bump } = useDataVersion()

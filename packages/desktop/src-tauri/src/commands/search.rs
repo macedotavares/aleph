@@ -296,9 +296,24 @@ pub fn execute_search_query(
         }
     }
 
+    // No filter or an empty filter group → no results. Without this, an
+    // empty AST translates to `1=1` and the search node would surface every
+    // block in the workspace, which made newly-created search nodes look
+    // like they were sucking in their siblings.
+    let has_clauses = match &query.filter {
+        None => false,
+        Some(FilterNode::All { children }) | Some(FilterNode::Any { children }) => {
+            !children.is_empty()
+        }
+        Some(_) => true,
+    };
+    if !has_clauses {
+        return Ok(Vec::new());
+    }
+
     let mut params: Vec<Box<dyn ToSql>> = Vec::new();
     let where_sql = match &query.filter {
-        None => "1=1".to_string(),
+        None => unreachable!("guarded by has_clauses above"),
         Some(f) => translate(f, &mut params),
     };
 
@@ -319,7 +334,8 @@ pub fn execute_search_query(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
          FROM blocks b
          JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -353,6 +369,10 @@ pub fn execute_search_query(
         .query_map(rusqlite::params_from_iter(bound.iter().map(|p| p.as_ref())), |row| {
             let placement_count: i64 = row.get(11)?;
             let prop_value_refs: i64 = row.get(12)?;
+            let tags_csv: Option<String> = row.get(13)?;
+            let tags = tags_csv
+                .map(|s| s.split('\u{1f}').map(|t| t.to_string()).collect::<Vec<String>>())
+                .unwrap_or_default();
             Ok(BlockWithPlacement {
                 block: Block {
                     id: row.get(0)?,
@@ -371,6 +391,7 @@ pub fn execute_search_query(
                 },
                 placement_count,
                 reference_count: placement_count + prop_value_refs,
+                tags,
             })
         })?
         .filter_map(|r| r.ok())

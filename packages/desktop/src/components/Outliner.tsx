@@ -14,6 +14,7 @@ import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { BlockTitleText } from './BlockTitleText.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -30,7 +31,21 @@ import '../styles/outliner.css'
 export type { CalendarMeta }
 export { formatDayLabel }
 
-function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: string, ancestors: string[], fullPath?: string[]) => void }) {
+function HoistTitle({
+  blockId,
+  morphSourceId,
+  onHoist,
+}: {
+  blockId: string
+  // Placement id (or any per-rendering id) that was the hoist source. The
+  // title uses this as its motion layoutId so the morph connects only to
+  // the specific row the user hoisted from — not to other clones / cycle
+  // renderings of the same block. `null` when no morph is in flight (e.g.
+  // initial workspace render, navigation via URL), which means no
+  // animation runs.
+  morphSourceId: string | null
+  onHoist: (id: string, ancestors: string[], fullPath?: string[]) => void
+}) {
   const { block } = useBlock(blockId)
   const ref = useRef<HTMLDivElement>(null)
   const historyCtx = useHistoryContext()
@@ -199,18 +214,23 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: MOTION.base, ease: MOTION.ease }}
     >
-      <div
-        ref={ref}
-        className="hoist-title"
-        contentEditable
-        suppressContentEditableWarning
-        spellCheck={false}
-        onKeyDown={handleKeyDown}
-        onInput={handleInput}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        onMouseDown={handleMouseDown}
-      />
+      <BlockTitleText
+        morphId={morphSourceId}
+        className="hoist-title-morph"
+      >
+        <div
+          ref={ref}
+          className="hoist-title"
+          contentEditable
+          suppressContentEditableWarning
+          spellCheck={false}
+          onKeyDown={handleKeyDown}
+          onInput={handleInput}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onMouseDown={handleMouseDown}
+        />
+      </BlockTitleText>
       {tags.length > 0 && (
         <div className="hoist-title-tags">
           {tags.map((tag) => (
@@ -866,6 +886,7 @@ function OutlinerCanvas({ containerRef, hoistedBlockId, children }: OutlinerCanv
 
 function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
   const { view, navigateToBlock } = useNavigationContext()
+  const { setChildrenOverride } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
@@ -876,6 +897,21 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
   const [propertyContext, setPropertyContext] = useState<string | null>(
     initialPropertyContext ?? null,
   )
+  // The placement.id of the row the current hoist originated from. Used
+  // as motion's layoutId on the title so the morph connects to that
+  // specific row only — not to other clones of the same block. `null`
+  // outside of an active hoist transition; the title renders without a
+  // layoutId, so no animation runs and stale captures from earlier
+  // sessions can't interfere with subsequent expand/collapse renders.
+  const [morphSourceId, setMorphSourceId] = useState<string | null>(null)
+  // Clear `morphSourceId` after the morph window so a later expand /
+  // collapse doesn't accidentally re-use a stale layoutId. Tied to
+  // `hoistedBlockId` so it resets per navigation.
+  useEffect(() => {
+    if (morphSourceId === null) return
+    const t = window.setTimeout(() => setMorphSourceId(null), 600)
+    return () => window.clearTimeout(t)
+  }, [morphSourceId, hoistedBlockId])
 
   const isCalendar = rootId === DAYS_BLOCK_ID
   const calendarMeta = useCalendarContext(rootId, hoistStack, hoistedBlockId)
@@ -909,6 +945,25 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
     async (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
       if (blockId === hoistedRef.current) return
       const fallbackStack = fullPath ?? [...hoistStackRef.current, ...ancestorIds]
+      // Find the source row's placement.id by inspecting the DOM. The
+      // bullet click handler doesn't have it directly, but the row's
+      // BlockRowShell stamps it onto its `data-placement-id` attribute,
+      // so we can recover it here. We use the placement of the FIRST row
+      // matching this blockId in the current view; with motion's
+      // shared-layout system, that's the source motion will capture from.
+      // We DO NOT call setMorphSourceId yet — applying it before the
+      // awaits below would land in its own React render, leaving the
+      // OLD title and the source row mounted with the SAME layoutId for
+      // a frame, and motion would resolve that by treating the OLD
+      // title as the morph source (so the new title appears to fly
+      // from wherever the old title sat). We hold off and apply it in
+      // the same batch as setHoistedBlockId.
+      const sourcePlacement = (() => {
+        if (typeof document === 'undefined') return null
+        const sel = `[data-row-block-id="${CSS.escape(blockId)}"][data-placement-id]`
+        const el = document.querySelector<HTMLElement>(sel)
+        return el?.dataset.placementId ?? null
+      })()
       // Hoisting any clone routes to its canonical (Library) location when
       // one exists. The Rust `get_block_breadcrumbs` already prefers the
       // Library placement, so the returned chain is canonical for clones
@@ -925,26 +980,60 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
       } catch {
         // Trashed or unknown block — fall back to the supplied stack.
       }
+      // Prefetch the new hoisted block's children so useChildren(blockId)
+      // applies its update synchronously when hoistedBlockId flips.
+      // Without this, the row that's about to morph into the title is
+      // still rendered for one frame in the OLD view's children list, and
+      // motion sees two `hoist:<id>` layout participants — which it
+      // resolves by teleporting one of them, killing the morph.
+      try {
+        const list = await localDataService.getChildren(blockId)
+        setChildrenOverride(blockId, list)
+      } catch {
+        // Best-effort; if the prefetch fails the morph just falls back
+        // to a non-animated swap.
+      }
+      // Apply morphSourceId in the same batch as setHoistedBlockId so the
+      // source row and the destination title share a layoutId for exactly
+      // one render commit — the one where the row unmounts and the new
+      // title mounts.
+      if (sourcePlacement) setMorphSourceId(sourcePlacement)
       setHoistStack(newStack)
       setHoistedBlockId(blockId)
       setPropertyContext(newCtx)
       navigateToBlock(blockId, newStack, newCtx)
     },
-    [navigateToBlock],
+    [navigateToBlock, setChildrenOverride],
   )
 
-  const navigateTo = useCallback((index: number) => {
+  const navigateTo = useCallback(async (index: number) => {
     const stack = hoistStackRef.current
     const ancestor = stack[index]
     if (ancestor === undefined) return
     const newStack = stack.slice(0, index)
+    // Prefetch the destination view's children so the previously-hoisted
+    // block (which is about to become a row inside `ancestor`) lands
+    // synchronously alongside the title's unmount. Same reasoning as
+    // `hoist`: gives motion both ends of the morph in one commit.
+    let destChildren: Awaited<ReturnType<typeof localDataService.getChildren>> | null = null
+    try {
+      destChildren = await localDataService.getChildren(ancestor)
+      setChildrenOverride(ancestor, destChildren)
+    } catch {}
+    // The morph target on un-hoist is whichever row in the destination
+    // view represents the previously-hoisted block. Find its
+    // placement.id and feed it to the title so motion's layoutId for the
+    // outgoing title matches the incoming row.
+    const previousHoistedId = hoistedRef.current
+    const destRow = destChildren?.find((c) => c.block.id === previousHoistedId)
+    if (destRow) setMorphSourceId(destRow.placement.id)
     setHoistStack(newStack)
     setHoistedBlockId(ancestor)
     // Clicking any breadcrumb returns to a real placement, so the orphan
     // property-field suffix no longer applies.
     setPropertyContext(null)
     navigateToBlock(ancestor, newStack, null)
-  }, [navigateToBlock])
+  }, [navigateToBlock, setChildrenOverride])
 
   const navigateToDate = useCallback((path: { dayId: string; monthId: string; yearId: string }) => {
     const newStack = [rootId, path.yearId, path.monthId]
@@ -986,13 +1075,13 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
             <div className="section-title">{title}</div>
           ) : title && hoistedBlockId !== rootId ? (
             <AnimatePresence mode="popLayout" initial={false}>
-              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} morphSourceId={morphSourceId} onHoist={hoist} />
             </AnimatePresence>
           ) : showCalendarTitle ? (
             <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
           ) : showHoistTitle ? (
             <AnimatePresence mode="popLayout" initial={false}>
-              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} morphSourceId={morphSourceId} onHoist={hoist} />
             </AnimatePresence>
           ) : null}
           {hoistedBlockId !== rootId && (
