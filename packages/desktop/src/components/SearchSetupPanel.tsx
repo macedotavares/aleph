@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FilterNode, PropertyDefinition, SearchQuery, TypedValue } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
+import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
@@ -126,6 +127,14 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
 
   const [draft, setDraft] = useState<PanelDraft>({ combinator: 'all', clauses: [] })
   const [hydrated, setHydrated] = useState(false)
+  const [combinatorError, setCombinatorError] = useState<string | null>(null)
+
+  // Drop the combinator error as soon as the draft changes — once the user
+  // edits anything (e.g. removes the offending property clause), the stale
+  // refusal message stops being relevant.
+  useEffect(() => {
+    setCombinatorError(null)
+  }, [draft.clauses])
 
   // Hydrate from persisted query once on mount (and refetch if blockId changes).
   useEffect(() => {
@@ -167,6 +176,136 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     return map
   }, [definitions])
 
+  // Tags from positive (non-negated, non-empty) tag clauses. These are the
+  // ones that constrain which properties can possibly co-occur on a block
+  // matching the filter (only relevant in `all` mode).
+  const positiveTags = useMemo(() => {
+    const out: string[] = []
+    for (const c of draft.clauses) {
+      if (c.kind === 'tag' && !c.not && c.tag.length > 0) out.push(c.tag)
+    }
+    return out
+  }, [draft.clauses])
+  const { schemas: tagSchemas } = useTagSchemas(positiveTags)
+
+  // Symmetric direction: positive property clauses constrain which tags are
+  // valid (a candidate tag must include every selected property in its
+  // schema). Computed via a backend query so we don't have to enumerate
+  // every tag's schema client-side.
+  const positivePropertyIds = useMemo(() => {
+    const out: string[] = []
+    for (const c of draft.clauses) {
+      if (c.kind === 'property' && !c.not && c.propertyId) out.push(c.propertyId)
+    }
+    return Array.from(new Set(out)).sort()
+  }, [draft.clauses])
+  const propertyIdsKey = JSON.stringify(positivePropertyIds)
+  const [allowedTags, setAllowedTags] = useState<Set<string> | null>(null)
+  useEffect(() => {
+    if (draft.combinator !== 'all' || positivePropertyIds.length === 0) {
+      setAllowedTags(null)
+      return
+    }
+    let cancelled = false
+    localDataService.getTagsWithProperties(positivePropertyIds).then((tags) => {
+      if (cancelled) return
+      setAllowedTags(new Set(tags))
+    })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propertyIdsKey, draft.combinator])
+
+  // Intersection of property IDs across positive tags, or null when no
+  // constraint applies (any-mode or no positive tags).
+  const allowedPropertyIds: Set<string> | null = useMemo(() => {
+    if (draft.combinator !== 'all') return null
+    if (positiveTags.length === 0) return null
+    let out: Set<string> | null = null
+    for (const tag of positiveTags) {
+      const ids = tagSchemas.get(tag)
+      // While a tag's schema is still loading, treat it as the universe so
+      // we don't briefly empty the property dropdown on first paint.
+      if (!ids) continue
+      if (out === null) {
+        out = new Set(ids)
+      } else {
+        for (const v of out) if (!ids.has(v)) out.delete(v)
+      }
+    }
+    return out
+  }, [draft.combinator, positiveTags, tagSchemas])
+
+  // Definitions to show in the property picker. When constrained, also keep
+  // any propertyId that an existing clause currently references — so a
+  // momentary mismatch (e.g. mid-fetch schema) never strands a clause.
+  const effectiveDefinitions = useMemo(() => {
+    if (allowedPropertyIds === null) return definitions
+    const inUse = new Set<string>()
+    for (const c of draft.clauses) {
+      if (c.kind === 'property' && c.propertyId) inUse.add(c.propertyId)
+    }
+    return definitions.filter(
+      (d) => allowedPropertyIds.has(d.id) || inUse.has(d.id),
+    )
+  }, [definitions, allowedPropertyIds, draft.clauses])
+
+  // Compute prospective allowed set if `nextTag` were applied to the clause
+  // identified by `clauseId` (treating `nextTag` as a positive non-negated
+  // tag). Returns null when no constraint would apply.
+  const computeProspectiveAllowed = async (
+    clauseId: string,
+    nextTag: string,
+  ): Promise<Set<string> | null> => {
+    if (draft.combinator !== 'all') return null
+    const otherPositiveTags: string[] = []
+    for (const c of draft.clauses) {
+      if (c.id === clauseId) continue
+      if (c.kind === 'tag' && !c.not && c.tag.length > 0) {
+        otherPositiveTags.push(c.tag)
+      }
+    }
+    const newPositiveTags = nextTag ? [...otherPositiveTags, nextTag] : otherPositiveTags
+    if (newPositiveTags.length === 0) return null
+    // Reuse cached schemas, fall back to a fetch for unseen tags.
+    const idSets = await Promise.all(
+      newPositiveTags.map(async (tag) => {
+        const cached = tagSchemas.get(tag)
+        if (cached) return cached
+        const rows = await localDataService.getTagSchema(tag)
+        const ids = new Set<string>()
+        for (const r of rows) ids.add(r.propertyId)
+        return ids
+      }),
+    )
+    let out: Set<string> | null = null
+    for (const ids of idSets) {
+      if (out === null) out = new Set(ids)
+      else for (const v of out) if (!ids.has(v)) out.delete(v)
+    }
+    return out
+  }
+
+  // Returns null on success, or an error string describing why the change
+  // would be invalid (a property clause it would orphan).
+  const validateTagChange = async (
+    clauseId: string,
+    nextTag: string,
+  ): Promise<string | null> => {
+    if (!nextTag) return null
+    const allowed = await computeProspectiveAllowed(clauseId, nextTag)
+    if (allowed === null) return null
+    for (const c of draft.clauses) {
+      if (c.kind !== 'property' || !c.propertyId) continue
+      if (allowed.has(c.propertyId)) continue
+      const def = propertyById.get(c.propertyId)
+      const propName = def ? formatPropertyName(def.name) : 'property'
+      return `Adding tag "${nextTag}" would invalidate filter on "${propName}". Remove that filter first.`
+    }
+    return null
+  }
+
   const updateClause = (id: string, patch: Partial<ClauseDraft>) => {
     setDraft((prev) => ({
       ...prev,
@@ -201,7 +340,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
         {
           id: nextDraftId(),
           kind: 'property',
-          propertyId: definitions[0]?.id ?? '',
+          propertyId: effectiveDefinitions[0]?.id ?? '',
           values: [],
           not: false,
         },
@@ -209,7 +348,48 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     }))
   }
 
-  const setCombinator = (combinator: Combinator) => {
+  const setCombinator = async (combinator: Combinator) => {
+    if (combinator === draft.combinator) return
+    if (combinator === 'all') {
+      // Verify the existing draft is consistent under all-mode before
+      // switching. We compute the intersection from scratch since cached
+      // `allowedPropertyIds` was derived against the *current* combinator.
+      const positives: string[] = []
+      for (const c of draft.clauses) {
+        if (c.kind === 'tag' && !c.not && c.tag.length > 0) positives.push(c.tag)
+      }
+      if (positives.length > 0) {
+        const idSets = await Promise.all(
+          positives.map(async (tag) => {
+            const cached = tagSchemas.get(tag)
+            if (cached) return cached
+            const rows = await localDataService.getTagSchema(tag)
+            const ids = new Set<string>()
+            for (const r of rows) ids.add(r.propertyId)
+            return ids
+          }),
+        )
+        let allowed: Set<string> | null = null
+        for (const ids of idSets) {
+          if (allowed === null) allowed = new Set(ids)
+          else for (const v of allowed) if (!ids.has(v)) allowed.delete(v)
+        }
+        if (allowed !== null) {
+          for (const c of draft.clauses) {
+            if (c.kind !== 'property' || !c.propertyId) continue
+            if (!allowed.has(c.propertyId)) {
+              const def = propertyById.get(c.propertyId)
+              const propName = def ? formatPropertyName(def.name) : 'property'
+              setCombinatorError(
+                `Cannot switch to "all": filter on "${propName}" is incompatible with the selected tags. Remove that filter first.`,
+              )
+              return
+            }
+          }
+        }
+      }
+    }
+    setCombinatorError(null)
     setDraft((prev) => ({ ...prev, combinator }))
   }
 
@@ -239,6 +419,9 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
               </button>
               <span className="search-setup-label">of</span>
             </div>
+            {combinatorError && (
+              <div className="search-setup-error">{combinatorError}</div>
+            )}
             {draft.clauses.length === 0 && (
               <div className="search-setup-empty">
                 No filters yet. Add a tag or property below.
@@ -249,9 +432,11 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 key={clause.id}
                 clause={clause}
                 propertyById={propertyById}
-                definitions={definitions}
+                definitions={effectiveDefinitions}
+                allowedTags={allowedTags}
                 onChange={(patch) => updateClause(clause.id, patch)}
                 onRemove={() => removeClause(clause.id)}
+                onValidateTag={(tag) => validateTagChange(clause.id, tag)}
                 formatPropertyName={formatPropertyName}
               />
             ))}
@@ -259,7 +444,18 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
               <button className="search-setup-add-button" onClick={addTagClause}>
                 + Tag
               </button>
-              <button className="search-setup-add-button" onClick={addPropertyClause}>
+              <button
+                className="search-setup-add-button"
+                onClick={addPropertyClause}
+                disabled={
+                  allowedPropertyIds !== null && effectiveDefinitions.length === 0
+                }
+                title={
+                  allowedPropertyIds !== null && effectiveDefinitions.length === 0
+                    ? 'No properties shared by the selected tags'
+                    : undefined
+                }
+              >
                 + Property
               </button>
             </div>

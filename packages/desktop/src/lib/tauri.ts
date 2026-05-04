@@ -221,6 +221,10 @@ export async function searchTags(query: string): Promise<string[]> {
   return invoke<string[]>('search_tags', { query })
 }
 
+export async function getTagsWithProperties(propertyIds: string[]): Promise<string[]> {
+  return invoke<string[]>('get_tags_with_properties', { propertyIds })
+}
+
 export async function getTagSchema(tag: string): Promise<TagSchemaProperty[]> {
   return invoke<TagSchemaProperty[]>('get_tag_schema', { tag })
 }

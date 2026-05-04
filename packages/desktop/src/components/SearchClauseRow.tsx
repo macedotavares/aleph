@@ -7,8 +7,10 @@ interface SearchClauseRowProps {
   clause: ClauseDraft
   propertyById: Map<string, PropertyDefinition>
   definitions: PropertyDefinition[]
+  allowedTags?: Set<string> | null
   onChange: (patch: Partial<ClauseDraft>) => void
   onRemove: () => void
+  onValidateTag?: (tag: string) => Promise<string | null>
   formatPropertyName: (name: string) => string
 }
 
@@ -16,8 +18,10 @@ export function SearchClauseRow({
   clause,
   propertyById,
   definitions,
+  allowedTags,
   onChange,
   onRemove,
+  onValidateTag,
   formatPropertyName,
 }: SearchClauseRowProps) {
   return (
@@ -32,7 +36,9 @@ export function SearchClauseRow({
       {clause.kind === 'tag' ? (
         <TagClauseEditor
           tag={clause.tag}
+          allowedTags={allowedTags ?? null}
           onChange={(tag) => onChange({ tag })}
+          onValidate={onValidateTag}
         />
       ) : (
         <PropertyClauseEditor
@@ -60,14 +66,19 @@ export function SearchClauseRow({
 
 function TagClauseEditor({
   tag,
+  allowedTags,
   onChange,
+  onValidate,
 }: {
   tag: string
+  allowedTags: Set<string> | null
   onChange: (tag: string) => void
+  onValidate?: ((tag: string) => Promise<string | null>) | undefined
 }) {
   const [draft, setDraft] = useState(tag)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -78,14 +89,18 @@ function TagClauseEditor({
     let cancelled = false
     const timer = window.setTimeout(() => {
       localDataService.searchTags(draft).then((tags) => {
-        if (!cancelled) setSuggestions(tags)
+        if (cancelled) return
+        const filtered = allowedTags
+          ? tags.filter((t) => allowedTags.has(t))
+          : tags
+        setSuggestions(filtered)
       })
     }, 100)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [draft])
+  }, [draft, allowedTags])
 
   // Close on outside click.
   useEffect(() => {
@@ -99,6 +114,28 @@ function TagClauseEditor({
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
+  // Validate the proposed tag before propagating it. On rejection, surface
+  // the error and revert the local draft to the last committed tag so the
+  // user can see exactly what was rejected without the input silently
+  // swapping back.
+  const tryCommit = async (next: string) => {
+    const trimmed = next.trim()
+    if (trimmed === tag) {
+      setError(null)
+      return
+    }
+    if (onValidate) {
+      const err = await onValidate(trimmed)
+      if (err) {
+        setError(err)
+        setDraft(tag)
+        return
+      }
+    }
+    setError(null)
+    onChange(trimmed)
+  }
+
   return (
     <div className="search-clause-tag" ref={wrapRef}>
       <span className="search-clause-prefix">tag</span>
@@ -111,12 +148,15 @@ function TagClauseEditor({
         onChange={(e) => {
           setDraft(e.target.value)
           setOpen(true)
+          if (error) setError(null)
         }}
-        onBlur={() => onChange(draft.trim())}
+        onBlur={() => {
+          void tryCommit(draft)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()
-            onChange(draft.trim())
+            void tryCommit(draft)
             setOpen(false)
           }
           if (e.key === 'Escape') setOpen(false)
@@ -133,8 +173,8 @@ function TagClauseEditor({
                 // can swap a possibly empty draft back in.
                 e.preventDefault()
                 setDraft(s)
-                onChange(s)
                 setOpen(false)
+                void tryCommit(s)
               }}
             >
               {s}
@@ -142,6 +182,7 @@ function TagClauseEditor({
           ))}
         </div>
       )}
+      {error && <div className="search-clause-error">{error}</div>}
     </div>
   )
 }

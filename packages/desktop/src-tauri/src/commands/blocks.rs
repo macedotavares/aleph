@@ -1107,6 +1107,44 @@ pub fn search_tags(query: String, state: State<DbState>) -> Result<Vec<String>, 
     Ok(tags)
 }
 
+/// Tags whose schema contains *every* property in `property_ids`. Used by the
+/// search setup panel to constrain tag suggestions to those compatible with
+/// already-selected property filters under match-all mode.
+#[tauri::command]
+pub fn get_tags_with_properties(
+    property_ids: Vec<String>,
+    state: State<DbState>,
+) -> Result<Vec<String>, AppError> {
+    if property_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let placeholders = std::iter::repeat("?")
+        .take(property_ids.len())
+        .collect::<Vec<_>>()
+        .join(",");
+    let sql = format!(
+        "SELECT tag FROM tag_properties \
+         WHERE property_id IN ({}) \
+         GROUP BY tag \
+         HAVING COUNT(DISTINCT property_id) = ?{} \
+         ORDER BY tag",
+        placeholders,
+        property_ids.len() + 1,
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let mut params: Vec<Box<dyn rusqlite::ToSql>> = property_ids
+        .iter()
+        .map(|p| Box::new(p.clone()) as Box<dyn rusqlite::ToSql>)
+        .collect();
+    params.push(Box::new(property_ids.len() as i64));
+    let param_refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+    let tags = stmt
+        .query_map(param_refs.as_slice(), |row| row.get::<_, String>(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(tags)
+}
+
 // ---------------------------------------------------------------------------
 // Property values
 // ---------------------------------------------------------------------------

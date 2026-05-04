@@ -2043,3 +2043,29 @@ body.outliner-dnd-active * {
 .search-clause-remove:hover {
   color: #b91c1c;
 }
+
+.search-setup-error,
+.search-clause-error {
+  color: #b91c1c;
+  font-size: 11px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+
+.search-clause-error {
+  flex-basis: 100%;
+  margin-top: 2px;
+}
+
+.search-setup-add-button:disabled {
+  cursor: not-allowed;
+  color: #9ca3af;
+  border-color: #e5e7eb;
+}
+
+.search-setup-add-button:disabled:hover {
+  background: white;
+  border-color: #e5e7eb;
+}

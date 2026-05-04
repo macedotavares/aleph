@@ -202,6 +202,7 @@ pub fn run() {
             commands::blocks::find_property_owner,
             commands::blocks::get_blocks_by_tag,
             commands::blocks::search_tags,
+            commands::blocks::get_tags_with_properties,
             commands::blocks::get_tag_schema,
             commands::blocks::add_schema_property,
             commands::blocks::remove_schema_property,

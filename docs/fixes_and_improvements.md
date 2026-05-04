@@ -110,8 +110,8 @@
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
 - [x] prepend “Today, ” to the title of today’s node
 - [ ] treat clones differently.
-	- [ ] Blank clones should be deleted automatically, unlike regular blank nodes.
-	- [ ] show a small warning label next to the cursor and above the text being written, saying “editing in X places” for a few seconds.
+	- [ ] Blank clones should not be deleted automatically, unlike regular blank nodes. Ask for confirmation when deleting last remaining instance.
+	- [ ] show a small warning label next to the cursor and above the text being edited, saying “editing in X places” for a few seconds.
 - [x] show reference count next to clones
 - [x] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name. Property name is not clickable.
 - [x] bug: selecting a clone selects all instances in the view.
@@ -126,7 +126,9 @@
 - [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library). Allow batch operation when multiple nodes are selected.
 - [ ] allow batch tagging via shortcut or context menu.
 - [ ] must we store search queries as json? Doesn’t org-mode have its own search capabilities and syntax? What’s keeping us from leveraging that?
-- [ ] search: when match mode is “All”, available filtering criteria should always be consistent with filters already in place. For instance, if I select “IS tag album”, it doesn’t make much sense to then be able to add “IS Serves 24”.
+- [x] search: when match mode is “All”, available filtering criteria should always be consistent with filters already in place. For instance, if I select “IS tag album”, it doesn’t make much sense to then be able to add “IS Serves 24”.
+- [ ] bug: when opening the references panel for “Cinematic Portuguesa” in the library, the “bookmarks” node travels from its original place at the root of the library and into the references list (inside the panel)
+	- [ ] probably related: when expanding “All the Albuns” in the library, “In Rainbows” travels from its place in the Library and into the search results.
 ---
 
 ## Future work captured before deleting old experimental branches.
