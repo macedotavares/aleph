@@ -272,15 +272,15 @@ export function OutlineItem({
     isProcessing.current = true
     try {
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
-      // Clones: detach just this placement so siblings of the same block
-      // elsewhere survive. Non-clones go through the trash flow as before.
-      if (item.placementCount > 1) {
-        await localDataService.removePlacement(item.placement.id)
-      } else {
+      // Clones and blocks with children survive a blank backspace — the row
+      // stays put and only the cursor hops to the previous editable block.
+      // Auto-deleting these would silently destroy meaningful structure
+      // (other clone placements, descendant subtrees).
+      if (item.placementCount === 1 && !hasChildren) {
         historyCtx.push([{ type: 'trash', blockId: item.block.id }])
         await localDataService.trashBlock(item.block.id)
+        bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       }
-      bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       if (prevInfo) {
         requestAnimationFrame(() => {
           prevInfo.el.focus()
@@ -290,7 +290,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement.id, item.placementCount, parentBlockId, ctx, historyCtx, bump, isSearchKind])
+  }, [item.block.id, item.placementCount, parentBlockId, ctx, historyCtx, bump, isSearchKind, hasChildren])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -624,6 +624,38 @@ export function OutlineItem({
 
   useAutoRenamePills(divRef)
 
+  // "Editing in N places" hint shown briefly when the user starts typing in
+  // a clone. Armed on focus, fires once on the first input event of that
+  // editing session, and self-clears after a short window.
+  const [showCloneEditWarning, setShowCloneEditWarning] = useState(false)
+  const cloneWarningTimerRef = useRef<number | null>(null)
+  const cloneWarningArmedRef = useRef(false)
+  useEffect(() => () => {
+    if (cloneWarningTimerRef.current !== null) {
+      window.clearTimeout(cloneWarningTimerRef.current)
+    }
+  }, [])
+
+  const handleFocusWithCloneWarning = useCallback(() => {
+    cloneWarningArmedRef.current = item.placementCount > 1
+    handleFocus()
+  }, [handleFocus, item.placementCount])
+
+  const handleInputWithCloneWarning = useCallback(() => {
+    if (cloneWarningArmedRef.current && item.placementCount > 1) {
+      cloneWarningArmedRef.current = false
+      setShowCloneEditWarning(true)
+      if (cloneWarningTimerRef.current !== null) {
+        window.clearTimeout(cloneWarningTimerRef.current)
+      }
+      cloneWarningTimerRef.current = window.setTimeout(() => {
+        setShowCloneEditWarning(false)
+        cloneWarningTimerRef.current = null
+      }, 2500)
+    }
+    handleInput()
+  }, [handleInput, item.placementCount])
+
   const mentionResults = useSearchBlocks(mentionQuery)
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
@@ -774,6 +806,10 @@ export function OutlineItem({
     const el = divRef.current
     const content = el ? serializeEditorDOM(el) : ''
     if (content.length === 0 && tags.length === 0) {
+      // Clones and blocks with children are preserved when blank — auto-trash
+      // would silently destroy meaningful structure. The empty row stays put
+      // and the user can remove it explicitly via the contextual menu.
+      if (item.placementCount > 1 || hasChildren) return
       historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
@@ -793,7 +829,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, item.block.id, item.placement.id, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, isSearchKind])
+  }, [handleEditorBlur, item.block.id, item.placement.id, item.placementCount, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   const handleDivMouseDown = useLinkClickHoist(
@@ -891,8 +927,8 @@ export function OutlineItem({
             contentEditable
             suppressContentEditableWarning
             onKeyDown={handleKeyDownWithMention}
-            onInput={handleInput}
-            onFocus={handleFocus}
+            onInput={handleInputWithCloneWarning}
+            onFocus={handleFocusWithCloneWarning}
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
           />
@@ -900,6 +936,11 @@ export function OutlineItem({
       }
       rowExtras={
         <>
+          {showCloneEditWarning && item.placementCount > 1 && (
+            <div className="clone-edit-warning" aria-hidden>
+              editing in {item.placementCount} places
+            </div>
+          )}
           {item.referenceCount > 1 && (
             <BlockReferenceBadge
               blockId={item.block.id}

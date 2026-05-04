@@ -109,8 +109,8 @@
 - [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
 - [x] prepend “Today, ” to the title of today’s node
-- [ ] clones and nodes with children should not be deleted automatically when blank. For clones, ask for confirmation when deleting last remaining instance.
-- [ ] show a small warning label next to the cursor and above the text being edited, saying “editing in X places” for a few seconds.
+- [x] clones and nodes with children should not be deleted automatically when blank.
+- [x] when editing clones, show a small warning label along with the cursor and above the text being edited, saying “editing in X places” for a few seconds.
 - [x] show reference count next to clones
 - [x] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name. Property name is not clickable.
 - [x] bug: selecting a clone selects all instances in the view.
