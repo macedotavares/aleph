@@ -52,6 +52,12 @@ interface OutlineItemProps {
   // same block down a cyclic path keeps its own expanded/collapsed state
   // and defaults to collapsed. Defaults to the bare blockId.
   collapseKey?: string | undefined
+  // Strip the motion `layoutId`s (row + hoist title) for this rendering.
+  // Set when the same placement is rendered both in the main outliner and
+  // here — references-panel entries and search-node results — so motion
+  // doesn't see two simultaneously-mounted shared layoutIds and visually
+  // teleport the original row into the listing.
+  disableMorph?: boolean | undefined
 }
 
 export function OutlineItem({
@@ -65,6 +71,7 @@ export function OutlineItem({
   calendarMeta,
   parentIsCalendarBlock,
   collapseKey,
+  disableMorph,
 }: OutlineItemProps) {
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
@@ -811,7 +818,7 @@ export function OutlineItem({
           placementCount={item.placementCount}
           parentBlockId={parentBlockId}
           onRowContextMenu={handleRowContextMenu}
-          layoutId={`row:${item.placement.id}`}
+          layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
           bullet={
             <BlockBulletSmart
               blockId={item.block.id}
@@ -837,6 +844,7 @@ export function OutlineItem({
               onHoist={onHoist}
               calendarMeta={childCalendarMeta}
               parentIsCalendarBlock
+              disableMorph={disableMorph}
             />
           )) : null}
         />
@@ -861,7 +869,7 @@ export function OutlineItem({
       placementCount={item.placementCount}
       parentBlockId={parentBlockId}
       onRowContextMenu={handleRowContextMenu}
-      layoutId={`row:${item.placement.id}`}
+      layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
       bullet={
         <BlockBulletSmart
           blockId={item.block.id}
@@ -875,7 +883,7 @@ export function OutlineItem({
         />
       }
       content={
-        <BlockTitleText morphId={item.placement.id} className="block-title-cell">
+        <BlockTitleText morphId={disableMorph ? null : item.placement.id} className="block-title-cell">
           <div
             ref={divRef}
             data-block-id={item.block.id}
@@ -1000,6 +1008,12 @@ export function OutlineItem({
               child.block.id === item.block.id ||
               ancestorIds.includes(child.block.id)
             const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
+            // Children of a search node share placement.ids with the same
+            // blocks rendered elsewhere in the tree. Disable the morph for
+            // the result rows so motion doesn't bridge them with their
+            // canonical-position renderings (which would visually teleport
+            // those rows into the search node when it expands).
+            const childDisableMorph = disableMorph || isSearchKind
             return (
               <OutlineItem
                 key={child.block.id}
@@ -1012,6 +1026,7 @@ export function OutlineItem({
                 onHoist={onHoist}
                 calendarMeta={childCalendarMeta}
                 collapseKey={childCollapseKey}
+                disableMorph={childDisableMorph}
               />
             )
           })}

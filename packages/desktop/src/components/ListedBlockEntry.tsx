@@ -113,6 +113,7 @@ export function ListedBlockEntry({
         ancestorIds={ancestorIds}
         onHoist={handleHoist}
         calendarMeta={entryCalendarMeta}
+        disableMorph
       />
       {onLinkMention && (
         <div className="references-entry-actions">
