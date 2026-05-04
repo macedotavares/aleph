@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Block, PropertyDefinition, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
@@ -24,19 +25,27 @@ export function SearchClauseRow({
   onValidateTag,
   formatPropertyName,
 }: SearchClauseRowProps) {
+  // Verb toggle reads `is` / `is not` between subject and value, so the row
+  // scans as natural English ("Tag is album", "Rating is not 4"). It stays a
+  // visible affordance — subdued in the positive case, highlighted in the
+  // negative — so the negation is always one click away.
+  const verb = (
+    <button
+      className={`search-clause-verb${clause.not ? ' is-active' : ''}`}
+      title={clause.not ? 'Negated — click to include' : 'Click to negate'}
+      onClick={() => onChange({ not: !clause.not })}
+    >
+      {clause.not ? 'is not' : 'is'}
+    </button>
+  )
+
   return (
     <div className="search-setup-row search-clause-row">
-      <button
-        className={`search-clause-not${clause.not ? ' is-active' : ''}`}
-        title={clause.not ? 'Excluded (NOT)' : 'Included'}
-        onClick={() => onChange({ not: !clause.not })}
-      >
-        {clause.not ? 'not' : 'is'}
-      </button>
       {clause.kind === 'tag' ? (
         <TagClauseEditor
           tag={clause.tag}
           allowedTags={allowedTags ?? null}
+          verb={verb}
           onChange={(tag) => onChange({ tag })}
           onValidate={onValidateTag}
         />
@@ -45,6 +54,7 @@ export function SearchClauseRow({
           clause={clause}
           definitions={definitions}
           propertyById={propertyById}
+          verb={verb}
           onChange={onChange}
           formatPropertyName={formatPropertyName}
         />
@@ -67,11 +77,13 @@ export function SearchClauseRow({
 function TagClauseEditor({
   tag,
   allowedTags,
+  verb,
   onChange,
   onValidate,
 }: {
   tag: string
   allowedTags: Set<string> | null
+  verb: ReactNode
   onChange: (tag: string) => void
   onValidate?: ((tag: string) => Promise<string | null>) | undefined
 }) {
@@ -138,7 +150,8 @@ function TagClauseEditor({
 
   return (
     <div className="search-clause-tag" ref={wrapRef}>
-      <span className="search-clause-prefix">tag</span>
+      <span className="search-clause-subject">Tag</span>
+      {verb}
       <input
         type="text"
         className="search-clause-input"
@@ -195,12 +208,14 @@ function PropertyClauseEditor({
   clause,
   definitions,
   propertyById,
+  verb,
   onChange,
   formatPropertyName,
 }: {
   clause: Extract<ClauseDraft, { kind: 'property' }>
   definitions: PropertyDefinition[]
   propertyById: Map<string, PropertyDefinition>
+  verb: ReactNode
   onChange: (patch: Partial<ClauseDraft>) => void
   formatPropertyName: (name: string) => string
 }) {
@@ -272,7 +287,7 @@ function PropertyClauseEditor({
           </option>
         ))}
       </select>
-      <span className="search-clause-prefix">in</span>
+      {verb}
       <div className="search-clause-values">
         {clause.values.map((v) => (
           <span key={v.refBlockId ?? v.raw} className="search-clause-chip">
