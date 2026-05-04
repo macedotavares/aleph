@@ -37,6 +37,8 @@
 - [x] fix: empty unlinked mentions blocks appear by default and disappear when user tries to expand them.
 - [x] when a cloned node is hoisted, include other clones of the same node i the references section.
 - [ ] enter plan mode: let’s introduce meaningful transition animations that make events and flows clearer to the user. For example: 1) when hoisting a node, make it move from its initial position in the tree to the title position while animating size and font weight change. 2) when expanding or collapsing a node, make its contents animate in and out of the parent. Again, these are just examples. Explore all the opportunities to introduce some delight via micro-animations. Consider using an animation library. Everything must feel fluid, polished and modern.
+	- Current state: expand/collapse animates (height + opacity in `BlockRowShell`); hoist title fades in/out (`HoistTitle` wrapped in `AnimatePresence` with `popLayout`). Foundation: `motion` package installed, `MotionConfig reducedMotion="user"` in `main.tsx`, motion timing tokens in `lib/motion.ts` + CSS variables in `styles/global.css` with `prefers-reduced-motion` override.
+	- [ ] hoist FLIP (text morph from row position to title position) deferred. Two regressions blocked the `layoutId` approach: (a) un-hoist couldn’t reverse the morph because `useChildren` re-fetches async and the destination row mounts after Motion has lost the title’s snapshot; (b) putting `layoutId` on the row’s contentEditable made tagged rows visibly “stretch then compress” on expand — Motion auto-animated the width change caused by `useTags` resolving async and the `.block-tags` flex sibling appearing. Future attempts could prefetch tags in `getChildren` (so rows don’t reflow after mount), do the morph via a non-contentEditable wrapper, or use `LayoutGroup` / layout-ref to bridge the async `useChildren` gap on un-hoist.
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [x] disable auto-correct suggestions
 	- [ ] later: discuss fuzziness, weighing, prioritisation, and grouping of results. Allow link insertion from there.
@@ -72,7 +74,7 @@
 - [x] in regular outline, pressing backspace in an empty node correctly moves the cursor to the end of the node above; in value fields, it goes to the start.
 - [x] allow creation of node by selecting text and using the “@“ shortcut
 - [x] visual graph. Check spec.md (## 12. Visual Graph) for details. It’s marked as post-map, but I’d really like to build that if it doesn’t take too long using claude code.
-- [ ] search nodes
+- [x] search nodes
 - [ ] pin favorites to the sidebar
 - [x] upon clicking the tags> breadcrumb, I’m taken to the properties section. Can’t reproduce predictably.
 - [x] bug: faulty breadcrumb navigation. Steps to reproduce:hoist “Friday, 9 January”click “Calendar” in the breadcrumbs~we’re taken to TOday’s node. Wrong.~click “Calendar” again~jumps to the calendar root as expected.
@@ -90,7 +92,9 @@
 - [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
 - [x] prepend “Today, ” to the title of today’s node
-- [ ] treat clones differently. Make it harder to edit or clear by mistake. when blurred, they look like other nodes (except for the bullet and reference count), but once clicked, they get an outline in their bounding box, and don’t immediately enter edit mode. To edit, user has to double click the content. Same as tana. Ask for clarification or screenshots if needed.
+- [ ] treat clones differently.
+	- [ ] Blank clones should be deleted automatically, unlike regular blank nodes.
+	- [ ] show a small warning label next to the cursor and above the text being written, saying “editing in X places” for a few seconds.
 - [x] show reference count next to clones
 - [x] when a node only exists as a value and it’s hoisted, show breadcrumbs up to its parent node *AND* property name. Property name is not clickable.
 - [x] bug: selecting a clone selects all instances in the view.
@@ -100,7 +104,9 @@
 - [x] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
 - [ ] Workspace picker: allow Load / Create
 - [ ] add calendar picker alongside “today” button on “previous day|today|next day” button group
-
+- [ ] tags and reference counts are misaligned
+- [ ] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
+- [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library).
 ---
 
 ## Future work captured before deleting old experimental branches.

@@ -1783,3 +1783,243 @@ body.outliner-dnd-active * {
   background: #f5f3ff;
   border-color: #c7d2fe;
 }
+
+/* ---------------------------------------------------------------------------
+   Search-node setup panel — sits in OutlineItem.below for `kind === 'search'`
+   blocks, mirrors the visual rhythm of BlockPropertiesSection.
+--------------------------------------------------------------------------- */
+
+.search-setup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fafafa;
+  border-radius: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #1f2937;
+}
+
+.search-setup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search-setup-label {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.search-setup-combinator {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.search-setup-combinator.is-active {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
+  font-weight: 500;
+}
+
+.search-setup-empty {
+  color: #9ca3af;
+  font-size: 12px;
+  font-style: italic;
+}
+
+.search-setup-actions {
+  margin-top: 4px;
+}
+
+.search-setup-add-button {
+  background: white;
+  border: 1px dashed #d1d5db;
+  color: #6366f1;
+  padding: 3px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.search-setup-add-button:hover {
+  background: #f5f3ff;
+  border-color: #c7d2fe;
+}
+
+.search-clause-row {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 4px 8px;
+  position: relative;
+}
+
+.search-clause-not {
+  background: transparent;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.search-clause-not.is-active {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.search-clause-prefix {
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+.search-clause-input {
+  background: transparent;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+  outline: none;
+  min-width: 100px;
+}
+
+.search-clause-input:focus {
+  border-color: #c7d2fe;
+}
+
+.search-clause-tag,
+.search-clause-property {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  position: relative;
+}
+
+.search-clause-property-select {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.search-clause-values {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1;
+  position: relative;
+}
+
+.search-clause-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #eef2ff;
+  color: #4338ca;
+  border-radius: 12px;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.search-clause-chip-remove {
+  background: transparent;
+  border: none;
+  color: #4338ca;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+}
+
+.search-clause-add-value {
+  background: transparent;
+  border: 1px dashed #d1d5db;
+  color: #6b7280;
+  border-radius: 12px;
+  padding: 1px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.search-clause-add-value:hover {
+  border-color: #c7d2fe;
+  color: #6366f1;
+}
+
+.search-clause-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1000;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  max-height: 240px;
+  overflow-y: auto;
+  min-width: 220px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.search-clause-suggestion {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 3px;
+  color: #1f2937;
+}
+
+.search-clause-suggestion:hover,
+.search-clause-suggestion.is-selected {
+  background: #f5f3ff;
+  color: #4338ca;
+}
+
+.search-clause-suggestion-empty {
+  color: #9ca3af;
+  font-size: 12px;
+  padding: 4px 8px;
+  font-style: italic;
+}
+
+.search-clause-suggestion-search {
+  margin-bottom: 4px;
+}
+
+.search-clause-remove {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.search-clause-remove:hover {
+  color: #b91c1c;
+}

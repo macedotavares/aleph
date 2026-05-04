@@ -2,6 +2,21 @@ html {
   scrollbar-gutter: stable;
 }
 
+:root {
+  --motion-quick: 120ms;
+  --motion-base: 200ms;
+  --motion-flow: 320ms;
+  --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-quick: 0ms;
+    --motion-base: 0ms;
+    --motion-flow: 0ms;
+  }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }

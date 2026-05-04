@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { generateKeyBetween, DAYS_BLOCK_ID } from '@aleph/shared'
+import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
@@ -190,7 +192,13 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
   )
 
   return (
-    <div className="hoist-title-wrapper">
+    <motion.div
+      className="hoist-title-wrapper"
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -4 }}
+      transition={{ duration: MOTION.base, ease: MOTION.ease }}
+    >
       <div
         ref={ref}
         className="hoist-title"
@@ -233,7 +241,7 @@ function HoistTitle({ blockId, onHoist }: { blockId: string; onHoist: (id: strin
           onCreate={createTagFromQuery}
         />
       )}
-    </div>
+    </motion.div>
   )
 }
 
@@ -974,16 +982,19 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
       <OutlinerProvider containerRef={containerRef}>
         <OutlinerCanvas containerRef={containerRef} hoistedBlockId={hoistedBlockId}>
           <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} propertyContext={propertyContext} onNavigate={navigateTo} />
-          {title && hoistedBlockId === rootId
-            ? <div className="section-title">{title}</div>
-            : title && hoistedBlockId !== rootId
-            ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
-            : showCalendarTitle
-            ? <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
-            : showHoistTitle
-            ? <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
-            : null
-          }
+          {title && hoistedBlockId === rootId ? (
+            <div className="section-title">{title}</div>
+          ) : title && hoistedBlockId !== rootId ? (
+            <AnimatePresence mode="popLayout" initial={false}>
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+            </AnimatePresence>
+          ) : showCalendarTitle ? (
+            <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
+          ) : showHoistTitle ? (
+            <AnimatePresence mode="popLayout" initial={false}>
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} onHoist={hoist} />
+            </AnimatePresence>
+          ) : null}
           {hoistedBlockId !== rootId && (
             <BlockPropertiesSection
               blockId={hoistedBlockId}

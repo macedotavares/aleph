@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from 'react'
+import type { BlockWithPlacement } from '@aleph/shared'
 
 type BumpFn = (topics?: string[]) => void
 
@@ -8,6 +9,17 @@ interface DataVersionContextValue {
   getVersion: (topic: string) => number
   /** Bump one or more topics. If no topics given, bumps the global topic (all hooks refresh). */
   bump: BumpFn
+  /**
+   * Stash a children list for a given parent so that the next `useChildren`
+   * re-render for that parent uses it directly instead of awaiting a fresh
+   * SQLite fetch. Used by ops that move a block between parents (Tab indent,
+   * Shift+Tab dedent) so both useChildren hooks update in the same render
+   * — without this, each fetch resolves independently and React paints an
+   * intermediate frame with the moved block in neither (or both) lists.
+   * The override is consumed (one-shot) and discarded after read.
+   */
+  setChildrenOverride: (parentKey: string, items: BlockWithPlacement[]) => void
+  consumeChildrenOverride: (parentKey: string) => BlockWithPlacement[] | undefined
 }
 
 const GLOBAL_TOPIC = '*'
@@ -16,11 +28,14 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   subscribe: () => () => {},
   getVersion: () => 0,
   bump: () => {},
+  setChildrenOverride: () => {},
+  consumeChildrenOverride: () => undefined,
 })
 
 export function DataVersionProvider({ children }: { children: React.ReactNode }) {
   const versions = useRef(new Map<string, number>())
   const listeners = useRef(new Map<string, Set<() => void>>())
+  const childrenOverrides = useRef(new Map<string, BlockWithPlacement[]>())
 
   const getVersion = useCallback((topic: string): number => {
     return (versions.current.get(topic) ?? 0) + (versions.current.get(GLOBAL_TOPIC) ?? 0)
@@ -47,8 +62,27 @@ export function DataVersionProvider({ children }: { children: React.ReactNode })
     }
   }, [])
 
+  const setChildrenOverride = useCallback(
+    (parentKey: string, items: BlockWithPlacement[]) => {
+      childrenOverrides.current.set(parentKey, items)
+    },
+    [],
+  )
+
+  const consumeChildrenOverride = useCallback((parentKey: string) => {
+    const v = childrenOverrides.current.get(parentKey)
+    if (v !== undefined) childrenOverrides.current.delete(parentKey)
+    return v
+  }, [])
+
   return (
-    <DataVersionContext.Provider value={{ subscribe, getVersion, bump }}>
+    <DataVersionContext.Provider value={{
+      subscribe,
+      getVersion,
+      bump,
+      setChildrenOverride,
+      consumeChildrenOverride,
+    }}>
       {children}
     </DataVersionContext.Provider>
   )
@@ -67,5 +101,10 @@ export function useDataVersion() {
   const ctx = useContext(DataVersionContext)
   // For backward compat: version subscribes to global topic
   const version = useTopicVersion(GLOBAL_TOPIC)
-  return { version, bump: ctx.bump }
+  return {
+    version,
+    bump: ctx.bump,
+    setChildrenOverride: ctx.setChildrenOverride,
+    consumeChildrenOverride: ctx.consumeChildrenOverride,
+  }
 }

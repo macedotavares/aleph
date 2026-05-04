@@ -73,7 +73,7 @@ const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
 const ANCHOR_IDS: &[&str] = &[ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID];
 
 /// Property keys that are internal to Aleph and must not be treated as user properties.
-const RESERVED_KEYS: &[&str] = &["ID", "CREATED", "SCHEMA_KEYS", "TYPE", "MULTI"];
+const RESERVED_KEYS: &[&str] = &["ID", "CREATED", "SCHEMA_KEYS", "TYPE", "MULTI", "KIND", "QUERY"];
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -118,6 +118,7 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
     conn.execute("DELETE FROM block_properties", [])?;
     conn.execute("DELETE FROM tag_properties", [])?;
     conn.execute("DELETE FROM property_definitions", [])?;
+    conn.execute("DELETE FROM block_search_queries", [])?;
     conn.execute("DELETE FROM placements", [])?;
     conn.execute("DELETE FROM blocks", [])?;
 
@@ -255,14 +256,25 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
 
         let block_created_at = block.created_at.unwrap_or(now);
         conn.execute(
-            "INSERT INTO blocks (id, content, type, created_at, updated_at) \
-             VALUES (?1, ?2, NULL, ?3, ?4) \
+            "INSERT INTO blocks (id, content, type, kind, created_at, updated_at) \
+             VALUES (?1, ?2, NULL, ?3, ?4, ?5) \
              ON CONFLICT(id) DO UPDATE SET \
                content    = excluded.content, \
                type       = excluded.type, \
+               kind       = excluded.kind, \
                updated_at = excluded.updated_at",
-            rusqlite::params![block_id, block.content, block_created_at, now],
+            rusqlite::params![block_id, block.content, block.kind, block_created_at, now],
         )?;
+
+        if block.kind.as_deref() == Some("search") {
+            if let Some(ref q) = block.query_json {
+                conn.execute(
+                    "INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) \
+                     VALUES (?1, ?2, ?3)",
+                    rusqlite::params![block_id, q, now],
+                )?;
+            }
+        }
 
         for tag in &block.tags {
             conn.execute(
@@ -570,18 +582,48 @@ struct SerializeData {
     prop_defs: Vec<(String, String, String, i64, i64)>,
     /// Tag property links: tag → vec of (property_id, property_name)
     tag_props: Vec<(String, Vec<(String, String)>)>,
+    /// block_id → block kind (e.g. "search"). Only blocks with a non-null
+    /// kind appear here.
+    block_kinds: HashMap<String, String>,
+    /// block_id → search-query JSON string (only for kind = 'search').
+    block_search_queries: HashMap<String, String>,
 }
 
 fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Error> {
-    // 1. All non-trashed blocks
+    // 1. All non-trashed blocks (also load `kind` for system-level discriminators).
     let mut block_stmt = conn.prepare(
-        "SELECT id, content, created_at FROM blocks \
+        "SELECT id, content, created_at, kind FROM blocks \
          WHERE id NOT IN (SELECT block_id FROM trash)",
     )?;
-    let blocks: HashMap<String, (String, i64)> = block_stmt
-        .query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, i64>(2)?))))?
-        .filter_map(|r| r.ok())
-        .collect();
+    let mut blocks: HashMap<String, (String, i64)> = HashMap::new();
+    let mut block_kinds: HashMap<String, String> = HashMap::new();
+    for row in block_stmt.query_map([], |r| Ok((
+        r.get::<_, String>(0)?,
+        r.get::<_, String>(1)?,
+        r.get::<_, i64>(2)?,
+        r.get::<_, Option<String>>(3)?,
+    )))? {
+        if let Ok((id, content, created_at, kind)) = row {
+            if let Some(k) = kind {
+                if !k.is_empty() {
+                    block_kinds.insert(id.clone(), k);
+                }
+            }
+            blocks.insert(id, (content, created_at));
+        }
+    }
+
+    // 1b. Search-query JSON per block.
+    let block_search_queries: HashMap<String, String> = {
+        let mut stmt = conn.prepare(
+            "SELECT block_id, query_json FROM block_search_queries",
+        )?;
+        let rows: HashMap<String, String> = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .filter_map(|r| r.ok())
+            .collect();
+        rows
+    };
 
     // 2. All tags grouped by block_id
     let mut tag_stmt = conn.prepare(
@@ -775,6 +817,8 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
         block_props,
         prop_defs,
         tag_props: tag_props_map,
+        block_kinds,
+        block_search_queries,
     })
 }
 
@@ -868,12 +912,23 @@ fn write_block_mem(
     let is_cloned = data.cloned_canonical.contains_key(block_id);
     let has_tags = tags.map_or(false, |t| !t.is_empty());
     let has_props = props.map_or(false, |p| !p.is_empty());
-    let needs_drawer = is_anchor || is_linked || is_cloned || has_tags || has_props;
+    let kind = data.block_kinds.get(block_id);
+    let has_kind = kind.is_some();
+    let needs_drawer =
+        is_anchor || is_linked || is_cloned || has_tags || has_props || has_kind;
 
     if needs_drawer {
         out.push_str(":PROPERTIES:\n");
         out.push_str(&format!(":ID: {}\n", block_id));
         out.push_str(&format!(":CREATED: {}\n", format_org_timestamp(created_at)));
+        if let Some(k) = kind {
+            out.push_str(&format!(":KIND: {}\n", k));
+            if k == "search" {
+                if let Some(q) = data.block_search_queries.get(block_id) {
+                    out.push_str(&format!(":QUERY: {}\n", q));
+                }
+            }
+        }
         if let Some(props) = props {
             for (key, value) in props {
                 out.push_str(&format!(":{}: {}\n", key, value));
@@ -1617,7 +1672,7 @@ struct OrgBlock {
     tags: Vec<String>,
     created_at: Option<i64>,
     /// User-defined property key-value pairs from the :PROPERTIES: drawer,
-    /// excluding reserved keys (ID, CREATED, SCHEMA_KEYS, TYPE, MULTI).
+    /// excluding reserved keys (ID, CREATED, SCHEMA_KEYS, TYPE, MULTI, KIND, QUERY).
     properties: Vec<(String, String)>,
     /// Schema keys from :SCHEMA_KEYS: — only populated inside * Tags section.
     schema_keys: Vec<String>,
@@ -1625,6 +1680,10 @@ struct OrgBlock {
     prop_type: Option<String>,
     /// Property multi from :MULTI: — only for property definitions.
     prop_multi: Option<bool>,
+    /// Block kind from :KIND: (e.g. "search").
+    kind: Option<String>,
+    /// Search query JSON from :QUERY: (only for kind == "search").
+    query_json: Option<String>,
 }
 
 fn parse(content: &str) -> Vec<OrgBlock> {
@@ -1639,6 +1698,8 @@ fn parse(content: &str) -> Vec<OrgBlock> {
     let mut cur_schema_keys: Vec<String> = Vec::new();
     let mut cur_prop_type: Option<String> = None;
     let mut cur_prop_multi: Option<bool> = None;
+    let mut cur_kind: Option<String> = None;
+    let mut cur_query: Option<String> = None;
     let mut in_props = false;
     let mut has_block = false;
 
@@ -1659,6 +1720,8 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                         schema_keys: std::mem::take(&mut cur_schema_keys),
                         prop_type: cur_prop_type.take(),
                         prop_multi: cur_prop_multi.take(),
+                        kind: cur_kind.take(),
+                        query_json: cur_query.take(),
                     });
                 }
                 let raw = t[stars..].trim_start();
@@ -1672,6 +1735,8 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                 cur_schema_keys = Vec::new();
                 cur_prop_type = None;
                 cur_prop_multi = None;
+                cur_kind = None;
+                cur_query = None;
                 in_props = false;
                 has_block = true;
                 continue;
@@ -1698,6 +1763,12 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                 cur_prop_type = Some(v.trim().to_string());
             } else if let Some(v) = t.strip_prefix(":MULTI:") {
                 cur_prop_multi = Some(v.trim() == "true");
+            } else if let Some(v) = t.strip_prefix(":KIND:") {
+                let s = v.trim().to_string();
+                cur_kind = if s.is_empty() { None } else { Some(s) };
+            } else if let Some(v) = t.strip_prefix(":QUERY:") {
+                let s = v.trim().to_string();
+                cur_query = if s.is_empty() { None } else { Some(s) };
             } else if t.starts_with(':') {
                 if let Some(rest) = t.strip_prefix(':') {
                     if let Some(colon) = rest.find(':') {
@@ -1723,6 +1794,8 @@ fn parse(content: &str) -> Vec<OrgBlock> {
             schema_keys: cur_schema_keys,
             prop_type: cur_prop_type,
             prop_multi: cur_prop_multi,
+            kind: cur_kind,
+            query_json: cur_query,
         });
     }
 

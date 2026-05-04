@@ -71,7 +71,7 @@ pub fn list_trash(state: State<DbState>) -> Result<Vec<Block>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
     let mut stmt = conn.prepare(
-        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at
+        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind
          FROM blocks b
          JOIN trash t ON t.block_id = b.id
          ORDER BY t.trashed_at DESC",
@@ -84,6 +84,7 @@ pub fn list_trash(state: State<DbState>) -> Result<Vec<Block>, AppError> {
             block_type: row.get(2)?,
             created_at: row.get(3)?,
             updated_at: row.get(4)?,
+            kind: row.get(5)?,
         })
     })?;
 

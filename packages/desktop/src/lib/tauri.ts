@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type {
   Block,
+  BlockKind,
   BlockProperty,
   BlockReferences,
   BlockTag,
@@ -14,6 +15,7 @@ import type {
   PropertyDefinition,
   PropertyValue,
   ReferenceEntry,
+  SearchQuery,
   TagSchemaProperty,
   UnlinkedMentions,
   WorkspaceStatus,
@@ -358,4 +360,24 @@ export async function getGraphPositions(): Promise<GraphPosition[]> {
 
 export async function saveGraphPositions(positions: GraphPosition[]): Promise<void> {
   return invoke<void>('save_graph_positions', { positions })
+}
+
+// Search-node commands
+export async function setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
+  return invoke<void>('set_block_kind', { blockId, kind })
+}
+
+export async function getSearchQuery(blockId: string): Promise<SearchQuery | null> {
+  return invoke<SearchQuery | null>('get_search_query', { blockId })
+}
+
+export async function setSearchQuery(blockId: string, query: SearchQuery): Promise<void> {
+  return invoke<void>('set_search_query', { blockId, query })
+}
+
+export async function executeSearchQuery(
+  blockId: string,
+  query: SearchQuery,
+): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('execute_search_query', { blockId, query })
 }

@@ -8,6 +8,7 @@ interface BlockBulletSmartProps {
   isClone: boolean
   onHoist: (blockId: string, ancestorIds: string[]) => void
   tinted?: boolean
+  isSearch?: boolean
   // Override the key under which collapse state is stored. Defaults to the
   // bare blockId. Property-value renderings pass a `propvalue:<value-id>`
   // key so their collapse state is scoped to the value field rather than
@@ -25,6 +26,7 @@ export function BlockBulletSmart({
   isClone,
   onHoist,
   tinted,
+  isSearch,
   collapseKey,
 }: BlockBulletSmartProps) {
   const { collapsed, toggle } = useBlockCollapse(collapseKey ?? blockId)
@@ -36,6 +38,7 @@ export function BlockBulletSmart({
       onToggleCollapse={toggle}
       onHoist={() => onHoist(blockId, ancestorIds)}
       tinted={tinted}
+      isSearch={isSearch}
     />
   )
 }

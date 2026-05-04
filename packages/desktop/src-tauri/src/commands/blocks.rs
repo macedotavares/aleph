@@ -65,6 +65,7 @@ pub struct Block {
     pub content: String,
     #[serde(rename = "type")]
     pub block_type: Option<String>,
+    pub kind: Option<String>,
     #[serde(rename = "createdAt")]
     pub created_at: i64,
     #[serde(rename = "updatedAt")]
@@ -322,7 +323,8 @@ pub fn search_blocks(
                 COALESCE(p.position, '') AS p_position,
                 COALESCE(p.created_at, b.created_at) AS p_created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
          FROM blocks b
          LEFT JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -350,6 +352,7 @@ pub fn search_blocks(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(12)?,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -441,7 +444,7 @@ pub fn find_property_owner(
 pub fn get_block(id: String, state: State<DbState>) -> Result<Block, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let block = conn.query_row(
-        "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+        "SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?1",
         [&id],
         |row| {
             Ok(Block {
@@ -450,6 +453,7 @@ pub fn get_block(id: String, state: State<DbState>) -> Result<Block, AppError> {
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(5)?,
             })
         },
     ).map_err(|_| AppError::NotFound(id))?;
@@ -534,6 +538,7 @@ pub fn create_block(
             id: block_id.clone(),
             content,
             block_type,
+            kind: None,
             created_at: now,
             updated_at: now,
         },
@@ -575,7 +580,7 @@ pub fn update_block(
     }
 
     let block = conn.query_row(
-        "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+        "SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?1",
         [&id],
         |row| {
             Ok(Block {
@@ -584,6 +589,7 @@ pub fn update_block(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(5)?,
             })
         },
     )?;
@@ -650,7 +656,7 @@ pub fn link_unlinked_mention(
     )?;
 
     let block = conn.query_row(
-        "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+        "SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?1",
         [&source_block_id],
         |row| {
             Ok(Block {
@@ -659,6 +665,7 @@ pub fn link_unlinked_mention(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(5)?,
             })
         },
     )?;
@@ -816,7 +823,8 @@ pub fn get_blocks_by_tag(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
          FROM blocks b
          JOIN placements p ON p.id = (
              SELECT id FROM placements
@@ -840,6 +848,7 @@ pub fn get_blocks_by_tag(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(12)?,
             },
             Placement {
                 id: row.get(5)?,
@@ -1474,7 +1483,7 @@ pub fn reorder_property_values(
 }
 
 const PROPERTY_VALUE_SUGGESTIONS_SQL: &str =
-    "SELECT DISTINCT b.id, b.content, b.type, b.created_at, b.updated_at
+    "SELECT DISTINCT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind
      FROM blocks b
      JOIN block_property_values bpv ON bpv.ref_block_id = b.id
      JOIN block_properties bp ON bp.id = bpv.property_id
@@ -1502,6 +1511,7 @@ pub(crate) fn property_value_suggestions(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(5)?,
             })
         },
     )?;
@@ -1918,6 +1928,7 @@ mod property_value_suggestions_tests {
                 id TEXT PRIMARY KEY,
                 content TEXT NOT NULL DEFAULT '',
                 type TEXT,
+                kind TEXT,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
              );

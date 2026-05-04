@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 12;
+pub const SCHEMA_VERSION: i32 = 13;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -168,5 +168,17 @@ CREATE TABLE IF NOT EXISTS graph_node_positions (
     x          REAL NOT NULL,
     y          REAL NOT NULL,
     updated_at INTEGER NOT NULL
+);
+";
+
+/// V13: introduce the per-block `kind` column (first value: 'search') and a
+/// table holding the JSON query AST for search-kind blocks. The `kind` column
+/// on `blocks` is the system-level discriminator; `block_search_queries`
+/// holds the structured filter so we don't bloat the hot blocks table.
+pub const V13_MIGRATION: &str = "
+CREATE TABLE IF NOT EXISTS block_search_queries (
+    block_id    TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE,
+    query_json  TEXT NOT NULL,
+    updated_at  INTEGER NOT NULL
 );
 ";

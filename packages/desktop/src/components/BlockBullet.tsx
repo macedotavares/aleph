@@ -9,6 +9,9 @@ interface BlockBulletProps {
   // When true, the bullet takes on the tag accent color so tagged rows
   // are scannable at a glance.
   tinted?: boolean | undefined
+  // Search-kind blocks render a magnifying-glass glyph instead of the
+  // default dot, signalling that the row's children are computed.
+  isSearch?: boolean | undefined
 }
 
 export function BlockBullet({
@@ -18,6 +21,7 @@ export function BlockBullet({
   onToggleCollapse,
   onHoist,
   tinted = false,
+  isSearch = false,
 }: BlockBulletProps) {
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -71,7 +75,12 @@ export function BlockBullet({
   return (
     <span className={tinted ? 'outline-item-toggle tag-tinted' : 'outline-item-toggle'}>
       <span className="outline-item-bullet" onMouseDown={handleMouseDown}>
-        {hasHiddenContent && collapsed ? (
+        {isSearch ? (
+          <svg width="12" height="12" viewBox="0 0 14 14">
+            <circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="9" y1="9" x2="12.5" y2="12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        ) : hasHiddenContent && collapsed ? (
           <svg width="14" height="14" viewBox="0 0 14 14">
             <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
             {isClone ? (

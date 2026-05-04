@@ -30,6 +30,11 @@ function saveCollapsed(set: Set<string>, storageKey: string) {
 interface CollapseContextValue {
   isCollapsed: (key: string) => boolean
   toggleCollapsed: (key: string) => void
+  // Force a row into the expanded state. Idempotent. Used after operations
+  // that add a child to a parent (Tab indent, Shift+Enter create-child) so
+  // the freshly-added child is visible even when the parent was sitting at
+  // the default-collapsed initial state.
+  ensureExpanded: (key: string) => void
 }
 
 const CollapseContext = createContext<CollapseContextValue | null>(null)
@@ -82,8 +87,30 @@ export function CollapseProvider({
     setTick(t => t + 1)
   }, [persistenceKey])
 
+  const ensureExpanded = useCallback((key: string) => {
+    const s = setRef.current
+    // The set's meaning flips with defaultCollapsed:
+    //   defaultCollapsed=true  → set tracks *expanded* keys, so add.
+    //   defaultCollapsed=false → set tracks *collapsed* keys, so remove.
+    // Prefixes with hardcoded defaults (`propvalue:`, `cycle:`) follow the
+    // same set-as-expanded semantics — adding the key always means
+    // "expanded" for those.
+    const prefixed = key.startsWith('propvalue:') || key.startsWith('cycle:')
+    const wantsAdd = defaultCollapsed || prefixed
+    let changed = false
+    if (wantsAdd) {
+      if (!s.has(key)) { s.add(key); changed = true }
+    } else {
+      if (s.has(key)) { s.delete(key); changed = true }
+    }
+    if (changed) {
+      if (persistenceKey) saveCollapsed(s, persistenceKey)
+      setTick(t => t + 1)
+    }
+  }, [defaultCollapsed, persistenceKey])
+
   return (
-    <CollapseContext.Provider value={{ isCollapsed, toggleCollapsed }}>
+    <CollapseContext.Provider value={{ isCollapsed, toggleCollapsed, ensureExpanded }}>
       {children}
     </CollapseContext.Provider>
   )

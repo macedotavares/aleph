@@ -16,6 +16,11 @@ import {
 
 interface UseBlockEditorProps {
   blockId: string
+  // Parent block id, when known. Saving bumps `children:${parentBlockId}` so
+  // the parent's `useChildren` items list refreshes its content for this
+  // block. Without this, the cached items keep the content they had at fetch
+  // time and a remount (e.g. collapse + expand) repaints an outdated value.
+  parentBlockId?: string | undefined
   initialContent: string
   divRef: React.RefObject<HTMLDivElement | null>
   onEnter: (head: string, tail: string) => void
@@ -32,10 +37,16 @@ interface UseBlockEditorProps {
   // Cmd/Ctrl+↑/↓ — move block among siblings.
   onMoveUp: () => void
   onMoveDown: () => void
+  // Fired when the user types `?` as the first (and only) character of an
+  // empty plain block. The OutlineItem flips the block's kind to 'search',
+  // strips the `?`, and seeds an empty filter. Returning false skips the
+  // conversion (e.g. the block is protected) so the typed character stays.
+  onSearchPrefix?: (() => void | Promise<void>) | undefined
 }
 
 export function useBlockEditor({
   blockId,
+  parentBlockId,
   initialContent,
   divRef,
   onEnter,
@@ -48,6 +59,7 @@ export function useBlockEditor({
   onShiftTab,
   onMoveUp,
   onMoveDown,
+  onSearchPrefix,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const historyCtx = useHistoryContext()
@@ -59,9 +71,11 @@ export function useBlockEditor({
   const saveContent = useCallback(
     async (content: string) => {
       await localDataService.updateBlock(blockId, content, null)
-      bump([`block:${blockId}`])
+      const topics = [`block:${blockId}`]
+      if (parentBlockId) topics.push(`children:${parentBlockId}`)
+      bump(topics)
     },
-    [blockId, bump],
+    [blockId, parentBlockId, bump],
   )
   // Snapshot of content at focus time — used to build the content history entry on blur.
   const focusSnapshot = useRef('')
@@ -408,6 +422,21 @@ export function useBlockEditor({
     // sees and typed), not the canonical form with `[[id:uuid][...]]`.
     const visible = el.textContent ?? ''
     const cursorOffset = getCursorOffset(el)
+    // `?` as the only character of a plain block converts it to a search
+    // node. Detected before the autocomplete logic runs so we don't try to
+    // open `@`/`#` popups on a row that's about to flip kinds.
+    if (
+      onSearchPrefix &&
+      visible === '?' &&
+      cursorOffset === 1
+    ) {
+      el.textContent = ''
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      // Don't await — flipping kind is fire-and-forget; the bump in the
+      // OutlineItem callback re-renders the row with the search panel.
+      void onSearchPrefix()
+      return
+    }
     const beforeCursor = visible.slice(0, cursorOffset)
     const atIdx = beforeCursor.lastIndexOf('@')
     const hashIdx = beforeCursor.lastIndexOf('#')
@@ -428,7 +457,7 @@ export function useBlockEditor({
     saveTimer.current = setTimeout(() => {
       saveContent(serializeEditorDOM(el))
     }, 300)
-  }, [divRef, closeMention, closeTag, saveContent])
+  }, [divRef, closeMention, closeTag, saveContent, onSearchPrefix])
 
   return {
     handleKeyDown,

@@ -10,6 +10,11 @@ interface BlockContextMenuProps {
   // Disabled when the block is protected (Root, Library, Days, Properties).
   canDelete: boolean
   onDelete: () => void
+  // "Turn into" submenu entries. Currently the only entry is Search node;
+  // future block kinds can extend the array.
+  onTurnIntoSearch?: (() => void) | undefined
+  // Already a search node — toggle back to a plain block.
+  onTurnIntoPlain?: (() => void) | undefined
 }
 
 // Floating menu shown on right-click of a block row. Wraps the generic
@@ -22,6 +27,8 @@ export function BlockContextMenu({
   onAddTag,
   canDelete,
   onDelete,
+  onTurnIntoSearch,
+  onTurnIntoPlain,
 }: BlockContextMenuProps) {
   return (
     <ContextMenu x={x} y={y} onClose={onClose} className="block-context-menu">
@@ -40,7 +47,31 @@ export function BlockContextMenu({
           <div className="block-context-menu-divider" />
         </>
       )}
-      {(['Turn into…', 'Complete', 'Duplicate'] as const).map((label) => (
+      {onTurnIntoSearch && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onTurnIntoSearch()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Turn into search node</span>
+        </button>
+      )}
+      {onTurnIntoPlain && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onTurnIntoPlain()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Turn into plain block</span>
+        </button>
+      )}
+      {(['Complete', 'Duplicate'] as const).map((label) => (
         <button
           key={label}
           className="block-context-menu-item"

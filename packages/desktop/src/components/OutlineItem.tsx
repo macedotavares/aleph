@@ -4,9 +4,12 @@ import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } fr
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
-import type { BlockWithPlacement } from '@aleph/shared'
+import { SearchSetupPanel } from './SearchSetupPanel.js'
+import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { useSearchResults } from '../hooks/useSearchResults.js'
+import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
@@ -14,6 +17,7 @@ import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
+import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -85,12 +89,22 @@ export function OutlineItem({
   const isProcessing = useRef(false)
   const ctx = useOutlinerContext()
   const historyCtx = useHistoryContext()
-  const { bump } = useDataVersion()
-  const { items: children } = useChildren(item.block.id)
+  const { bump, setChildrenOverride } = useDataVersion()
+  const { ensureExpanded } = useCollapseContext()
+  const isSearchKind = item.block.kind === 'search'
+  const { items: storedChildren } = useChildren(item.block.id)
+  // Search nodes derive their visible children from the filter; we still
+  // call useChildren above so hook order stays stable across renders.
+  const { query: searchQuery } = useSearchQuery(isSearchKind ? item.block.id : '')
+  const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
+  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery)
+  const children = isSearchKind ? searchChildren : storedChildren
   const hasChildren = children.length > 0
   const { properties } = useBlockProperties(item.block.id)
-  const hasProperties = properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
-  const hasHiddenContent = hasChildren || hasProperties
+  const hasProperties = !isSearchKind && properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
+  // Search nodes always reveal a setup panel under the row, so the bullet's
+  // expand/collapse glyph should appear even when the result list is empty.
+  const hasHiddenContent = hasChildren || hasProperties || isSearchKind
 
   // Calendar block detection — determine role and format label.
   // calendarMeta has no year/month → this is a year block
@@ -216,17 +230,37 @@ export function OutlineItem({
         item.block.id,
         generateKeyBetween(null, firstChildPos),
       )
+      // Force this row open so the user actually sees the child they just
+      // created — same reasoning as the indent path.
+      ensureExpanded(item.placement.id)
       historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
       ctx.requestFocus(newItem.block.id)
       bump([`children:${item.block.id}`])
     } finally {
       isProcessing.current = false
     }
-  }, [children, item.block.id, ctx, historyCtx, bump])
+  }, [children, item.block.id, item.placement.id, ctx, historyCtx, bump, ensureExpanded])
 
   const handleBackspaceEmpty = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
     if (isProcessing.current) return
+    // Search nodes: backspace on an empty title reverts to a plain block
+    // instead of trashing the row. Reverting is reversible (the user can
+    // type `?` again) and matches the way the user got into this state.
+    if (isSearchKind) {
+      isProcessing.current = true
+      try {
+        await localDataService.setBlockKind(item.block.id, null)
+        bump([
+          `block:${item.block.id}`,
+          `children:${parentBlockId}`,
+          `search:${item.block.id}`,
+        ])
+      } finally {
+        isProcessing.current = false
+      }
+      return
+    }
     isProcessing.current = true
     try {
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
@@ -248,7 +282,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement.id, item.placementCount, parentBlockId, ctx, historyCtx, bump])
+  }, [item.block.id, item.placement.id, item.placementCount, parentBlockId, ctx, historyCtx, bump, isSearchKind])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -370,6 +404,23 @@ export function OutlineItem({
         },
       ])
       await localDataService.movePlacement(item.placement.id, prevSibling.block.id, newPosition)
+      // The new parent's row may have been sitting at the default-collapsed
+      // initial state (no manual expand toggle since creation). Without
+      // this, the freshly-indented child is hidden and the user can't
+      // continue typing into it.
+      ensureExpanded(prevSibling.placement.id)
+      // Prefetch both children lists so the next render of each useChildren
+      // applies its update synchronously from the override cache instead of
+      // awaiting independent SQLite fetches — that would otherwise paint an
+      // intermediate frame (block missing from old parent, not yet in new
+      // one, or duplicated) and the user sees the rows below "slide back
+      // and then down again".
+      const [oldList, newList] = await Promise.all([
+        localDataService.getChildren(parentBlockId),
+        localDataService.getChildren(prevSibling.block.id),
+      ])
+      setChildrenOverride(parentBlockId ?? 'null', oldList)
+      setChildrenOverride(prevSibling.block.id, newList)
       // forcePendingFocus, not requestFocus: the block unmounts from this parent and
       // remounts under prevSibling, so the focusMap entry for this block is stale.
       ctx.forcePendingFocus(item.block.id)
@@ -380,7 +431,7 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, historyCtx, bump])
+  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, historyCtx, bump, ensureExpanded, setChildrenOverride])
 
   const handleShiftTab = useCallback(async () => {
     if (isProcessing.current) return
@@ -409,6 +460,14 @@ export function OutlineItem({
         },
       ])
       await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPosition)
+      // Prefetch + override so both useChildren updates land in the same
+      // render commit — same flicker concern as handleTab.
+      const [oldList, newList] = await Promise.all([
+        localDataService.getChildren(parentBlockId),
+        localDataService.getChildren(grandparentBlockId),
+      ])
+      setChildrenOverride(parentBlockId ?? 'null', oldList)
+      setChildrenOverride(grandparentBlockId, newList)
       // Same reasoning as handleTab: block remounts under new parent.
       ctx.forcePendingFocus(item.block.id)
       bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
@@ -416,7 +475,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump])
+  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump, setChildrenOverride])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -518,6 +577,7 @@ export function OutlineItem({
     closeSelectionMention,
   } = useBlockEditor({
     blockId: item.block.id,
+    parentBlockId,
     initialContent: item.block.content,
     divRef,
     onEnter: handleEnter,
@@ -530,6 +590,20 @@ export function OutlineItem({
     onShiftTab: handleShiftTab,
     onMoveUp: handleMoveUp,
     onMoveDown: handleMoveDown,
+    onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
+      ? async () => {
+          await localDataService.setBlockKind(item.block.id, 'search')
+          await localDataService.setSearchQuery(item.block.id, { filter: null })
+          // Clear any stored content so the org file doesn't carry the
+          // stripped `?` after the next save.
+          await localDataService.updateBlock(item.block.id, '', null)
+          bump([
+            `block:${item.block.id}`,
+            `children:${parentBlockId}`,
+            `search:${item.block.id}`,
+          ])
+        }
+      : undefined,
   })
 
   useAutoRenamePills(divRef)
@@ -727,6 +801,7 @@ export function OutlineItem({
           placementCount={item.placementCount}
           parentBlockId={parentBlockId}
           onRowContextMenu={handleRowContextMenu}
+          layoutId={`row:${item.placement.id}`}
           bullet={
             <BlockBulletSmart
               blockId={item.block.id}
@@ -776,6 +851,7 @@ export function OutlineItem({
       placementCount={item.placementCount}
       parentBlockId={parentBlockId}
       onRowContextMenu={handleRowContextMenu}
+      layoutId={`row:${item.placement.id}`}
       bullet={
         <BlockBulletSmart
           blockId={item.block.id}
@@ -784,6 +860,7 @@ export function OutlineItem({
           isClone={item.placementCount > 1}
           onHoist={onHoist}
           tinted={tags.length > 0}
+          isSearch={isSearchKind}
           collapseKey={effectiveCollapseKey}
         />
       }
@@ -886,8 +963,14 @@ export function OutlineItem({
         </>
       }
       collapsed={collapsed}
-      below={(hasProperties || hasChildren) ? (
+      below={(hasProperties || hasChildren || isSearchKind) ? (
         <>
+          {isSearchKind && (
+            <SearchSetupPanel
+              blockId={item.block.id}
+              placementId={item.placement.id}
+            />
+          )}
           {hasProperties && (
             <BlockPropertiesSection
               blockId={item.block.id}
@@ -931,6 +1014,19 @@ export function OutlineItem({
         onAddTag={() => { setTagInputOpen(true); setTagInputValue('') }}
         canDelete={canDelete}
         onDelete={handleDeleteBlock}
+        onTurnIntoSearch={!isSearchKind && !PROTECTED_IDS.has(item.block.id)
+          ? async () => {
+              await localDataService.setBlockKind(item.block.id, 'search')
+              await localDataService.setSearchQuery(item.block.id, { filter: null })
+              bump([`block:${item.block.id}`, `children:${parentBlockId}`, `search:${item.block.id}`])
+            }
+          : undefined}
+        onTurnIntoPlain={isSearchKind
+          ? async () => {
+              await localDataService.setBlockKind(item.block.id, null)
+              bump([`block:${item.block.id}`, `children:${parentBlockId}`, `search:${item.block.id}`])
+            }
+          : undefined}
       />
     )}
     </>

@@ -1,5 +1,7 @@
 import type { MouseEvent, ReactNode, Ref } from 'react'
+import { motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
+import { MOTION } from '../lib/motion.js'
 
 interface BlockRowShellProps {
   // 28px ellipsis/actions column. Pass `null` to render an empty column for
@@ -56,6 +58,14 @@ interface BlockRowShellProps {
   // contextual menu from anywhere on the row (bullet, content, tags).
   // Callers must call e.preventDefault() to suppress the system menu.
   onRowContextMenu?: (e: MouseEvent<HTMLDivElement>) => void
+
+  // Stable id for motion's shared layout transitions. When the row
+  // unmounts in one place and another row with the same id mounts
+  // elsewhere (Tab indent / Shift+Tab dedent), motion captures the old
+  // bounding box and animates the new mount from there. Pass
+  // `placement.id` for outliner rows. Omit on rows that don't move and
+  // don't need same-mount layout animation.
+  layoutId?: string | undefined
 }
 
 // Canonical layout primitive for any "block row" in the UI.
@@ -78,6 +88,7 @@ export function BlockRowShell({
   itemClassName,
   rowClassName,
   onRowContextMenu,
+  layoutId,
 }: BlockRowShellProps) {
   const hasActionsColumn = actions !== undefined
   const showBelow = below != null && !collapsed
@@ -93,10 +104,28 @@ export function BlockRowShell({
   if (rowClassName) rowClasses.push(rowClassName)
   if (selected) rowClasses.push('is-selected')
 
+  // Animations live on the row wrapper, not on the children container.
+  // - `layout="position"` animates only position changes (Y/X), never size.
+  //   Size-animating a wrapper that contains text makes motion fall back
+  //   to `transform: scale()`, which visibly stretches the text glyphs
+  //   during the transition. We don't want that. The wrapper's height
+  //   changes (e.g. on collapse) snap instantly; its NEW POSITION is what
+  //   smoothly animates, which is what matters for "rows below slide up
+  //   when a parent collapses".
+  // - `layoutId` (when caller supplies it) lets motion treat an unmounted
+  //   row and a freshly-mounted row with the same id as the SAME element,
+  //   capturing the unmounted row's last bounding box and animating the
+  //   new mount from there. Tab indent / Shift+Tab dedent get a clean
+  //   "row slides to its new home" effect this way, without the
+  //   duplicate / flicker bugs that AnimatePresence on the children
+  //   container caused.
   return (
-    <div
+    <motion.div
       ref={itemRef}
       className={itemClassName ? `outline-item ${itemClassName}` : 'outline-item'}
+      {...(layoutId !== undefined ? { layoutId } : {})}
+      layout="position"
+      transition={{ duration: MOTION.base, ease: MOTION.ease }}
     >
       <div
         className={rowClasses.join(' ')}
@@ -119,6 +148,6 @@ export function BlockRowShell({
       {showBelow && (
         <div className="outline-item-children">{below}</div>
       )}
-    </div>
+    </motion.div>
   )
 }

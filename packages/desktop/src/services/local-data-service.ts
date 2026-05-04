@@ -1,5 +1,6 @@
 import type {
   Block,
+  BlockKind,
   BlockProperty,
   BlockReferences,
   BlockTag,
@@ -12,6 +13,7 @@ import type {
   PropertyDefinition,
   PropertyValue,
   ReferenceEntry,
+  SearchQuery,
   TagSchemaProperty,
   UnlinkedMentions,
 } from '@aleph/shared'
@@ -100,6 +102,10 @@ export interface LocalDataService {
   getGraphData(): Promise<GraphData>
   getGraphPositions(): Promise<GraphPosition[]>
   saveGraphPositions(positions: GraphPosition[]): Promise<void>
+  setBlockKind(blockId: string, kind: BlockKind | null): Promise<void>
+  getSearchQuery(blockId: string): Promise<SearchQuery | null>
+  setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
+  executeSearchQuery(blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]>
 }
 
 class TauriLocalDataService implements LocalDataService {
@@ -189,6 +195,12 @@ class TauriLocalDataService implements LocalDataService {
   getGraphData() { return tauri.getGraphData() }
   getGraphPositions() { return tauri.getGraphPositions() }
   saveGraphPositions(positions: GraphPosition[]) { return tauri.saveGraphPositions(positions) }
+  setBlockKind(blockId: string, kind: BlockKind | null) { return tauri.setBlockKind(blockId, kind) }
+  getSearchQuery(blockId: string) { return tauri.getSearchQuery(blockId) }
+  setSearchQuery(blockId: string, query: SearchQuery) { return tauri.setSearchQuery(blockId, query) }
+  executeSearchQuery(blockId: string, query: SearchQuery) {
+    return tauri.executeSearchQuery(blockId, query)
+  }
 }
 
 export const localDataService: LocalDataService = new TauriLocalDataService()

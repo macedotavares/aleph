@@ -8,10 +8,13 @@ export type PrimitiveType =
   | 'file'
   | 'boolean'
 
+export type BlockKind = 'search'
+
 export interface Block {
   id: string           // UUID v4
   content: string
   type: PrimitiveType | null
+  kind: BlockKind | null
   createdAt: number    // Unix ms
   updatedAt: number
 }

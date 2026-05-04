@@ -51,7 +51,8 @@ pub fn get_children(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?1
@@ -69,6 +70,7 @@ pub fn get_children(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(12)?,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -198,7 +200,8 @@ pub fn get_backlinks(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
@@ -217,6 +220,7 @@ pub fn get_backlinks(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(12)?,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -320,7 +324,7 @@ pub fn convert_to_clone(
         .unwrap_or(0);
 
     let block = conn.query_row(
-        "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+        "SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?1",
         [&referenced_block_id],
         |row| {
             Ok(Block {
@@ -329,6 +333,7 @@ pub fn convert_to_clone(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(5)?,
             })
         },
     )?;
@@ -622,7 +627,8 @@ pub fn get_block_references(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
@@ -641,6 +647,7 @@ pub fn get_block_references(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(12)?,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -729,7 +736,7 @@ pub fn get_block_references(
             continue;
         }
         let parent_block = match conn.query_row(
-            "SELECT id, content, type, created_at, updated_at FROM blocks WHERE id = ?1",
+            "SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?1",
             [pid],
             |row| {
                 Ok(Block {
@@ -738,6 +745,7 @@ pub fn get_block_references(
                     block_type: row.get(2)?,
                     created_at: row.get(3)?,
                     updated_at: row.get(4)?,
+                    kind: row.get(5)?,
                 })
             },
         ) {
@@ -796,7 +804,8 @@ pub fn get_block_references(
                 b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
          FROM block_property_values bpv
          JOIN block_properties bp ON bp.id = bpv.property_id
          JOIN blocks b ON b.id = bp.block_id
@@ -832,6 +841,7 @@ pub fn get_block_references(
                 block_type: row.get(4)?,
                 created_at: row.get(5)?,
                 updated_at: row.get(6)?,
+                kind: row.get(14)?,
             },
             placement: Placement {
                 id: row.get(7)?,
@@ -1015,7 +1025,8 @@ pub fn get_unlinked_mentions(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
@@ -1034,6 +1045,7 @@ pub fn get_unlinked_mentions(
                 block_type: row.get(2)?,
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
+                kind: row.get(12)?,
             },
             Placement {
                 id: row.get(5)?,

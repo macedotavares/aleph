@@ -54,12 +54,18 @@ export function setEditorContent(el: HTMLElement, content: string): void {
   ensureTrailingTextNode(el)
 }
 
-/** If the last child is a pill (or the element is empty), append a
- * zero-width-space text node so the caret has somewhere to land at the
- * end. No-op if the last child is already a text node. */
+/** If the last child is a pill, append a zero-width-space text node so
+ * the caret has somewhere to land past it. No-op when the last child is
+ * already a text node, AND no-op when the element is empty — letting the
+ * browser handle a truly empty contenteditable avoids a leading-ZWSP
+ * trap where the user's first typed character ends up appended to the
+ * ZWSP node ("​N"), which then mis-hit-tests so that clicking the
+ * char lands the caret at offset 1 (between ZWSP and the char) and the
+ * cursor renders visually on top of the character. */
 function ensureTrailingTextNode(el: HTMLElement): void {
   const last = el.lastChild
-  if (last && last.nodeType === Node.TEXT_NODE) return
+  if (!last) return
+  if (last.nodeType === Node.TEXT_NODE) return
   el.appendChild(document.createTextNode(ZWSP))
 }
 

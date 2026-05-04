@@ -371,6 +371,39 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
     // at version 12 but missing the table. Idempotent — no-op once present.
     conn.execute_batch(schema::V12_MIGRATION)?;
 
+    if version < 13 {
+        conn.execute_batch(schema::V13_MIGRATION)?;
+
+        let has_kind: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(blocks)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"kind".to_string())
+        };
+        if !has_kind {
+            conn.execute_batch("ALTER TABLE blocks ADD COLUMN kind TEXT;")?;
+        }
+    }
+
+    // Post-migration repair (V13): ensure the search-kind plumbing exists
+    // even on dev DBs that hopped past V13 before the body landed.
+    conn.execute_batch(schema::V13_MIGRATION)?;
+    {
+        let has_kind: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(blocks)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"kind".to_string())
+        };
+        if !has_kind {
+            conn.execute_batch("ALTER TABLE blocks ADD COLUMN kind TEXT;")?;
+        }
+    }
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(
