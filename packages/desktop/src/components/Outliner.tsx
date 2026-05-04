@@ -4,7 +4,11 @@ import { generateKeyBetween, DAYS_BLOCK_ID } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
+import { useSearchQuery } from '../hooks/useSearchQuery.js'
+import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
+import { SearchSetupPanel } from './SearchSetupPanel.js'
+import type { SearchQuery } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -280,7 +284,18 @@ interface OutlinerInnerProps {
 }
 
 function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerProps) {
-  const { items, loading } = useChildren(hoistedBlockId)
+  const { block: hoistedBlock } = useBlock(hoistedBlockId)
+  const isSearchKind = hoistedBlock?.kind === 'search'
+  const { items: storedItems, loading: storedLoading } = useChildren(hoistedBlockId)
+  // For search-kind hoisted blocks, swap stored children for the dynamic
+  // search results. The hooks always run (stable hook order); we just pick
+  // which list to render. `useSearchQuery` is fed the empty string for
+  // non-search nodes so it short-circuits.
+  const { query: searchQuery } = useSearchQuery(isSearchKind ? hoistedBlockId : '')
+  const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
+  const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery)
+  const items = isSearchKind ? searchItems : storedItems
+  const loading = isSearchKind ? false : storedLoading
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
 
@@ -298,9 +313,12 @@ function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerP
 
   if (loading && items.length === 0) return null
 
-  // Calendar children (years/months/days) are not user-creatable; suppress the
-  // affordance so the user can't manufacture stray calendar entries.
-  const showAddRow = !calendarMeta
+  // Calendar children (years/months/days) are not user-creatable; suppress
+  // the affordance so the user can't manufacture stray calendar entries.
+  // Search-kind children are computed from the filter, so the "+" doesn't
+  // belong there either — adding rows to a search view would write blocks
+  // that the next refilter wouldn't recognize.
+  const showAddRow = !calendarMeta && !isSearchKind
 
   return (
     <>
@@ -915,6 +933,12 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
 
   const isCalendar = rootId === DAYS_BLOCK_ID
   const calendarMeta = useCalendarContext(rootId, hoistStack, hoistedBlockId)
+  // Whether the hoisted block is a search node — drives the swap of the
+  // "block properties" sidebar pane for the search setup panel and the
+  // child-list source (computed results vs. stored children, handled
+  // inside OutlinerInner).
+  const { block: hoistedBlock } = useBlock(hoistedBlockId)
+  const isSearchKindHoisted = hoistedBlock?.kind === 'search'
 
   const hoistedRef = useRef(hoistedBlockId)
   hoistedRef.current = hoistedBlockId
@@ -1085,11 +1109,18 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
             </AnimatePresence>
           ) : null}
           {hoistedBlockId !== rootId && (
-            <BlockPropertiesSection
-              blockId={hoistedBlockId}
-              onHoist={hoist}
-              ancestorIds={[hoistedBlockId]}
-            />
+            isSearchKindHoisted ? (
+              // Search nodes don't carry a properties table — their config
+              // lives in the setup panel. Render it where properties would
+              // normally sit so the hoisted view exposes the filter UI.
+              <SearchSetupPanel blockId={hoistedBlockId} />
+            ) : (
+              <BlockPropertiesSection
+                blockId={hoistedBlockId}
+                onHoist={hoist}
+                ancestorIds={[hoistedBlockId]}
+              />
+            )
           )}
           <OutlinerInner
             hoistedBlockId={hoistedBlockId}

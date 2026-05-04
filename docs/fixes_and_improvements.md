@@ -125,6 +125,8 @@
 - [ ] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
 - [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library). Allow batch operation when multiple nodes are selected.
 - [ ] allow batch tagging via shortcut or context menu.
+- [ ] must we store search queries as json? Doesn’t org-mode have its own search capabilities and syntax? What’s keeping us from leveraging that?
+- [ ] search: when match mode is “All”, available filtering criteria should always be consistent with filters already in place. For instance, if I select “IS tag album”, it doesn’t make much sense to then be able to add “IS Serves 24”.
 ---
 
 ## Future work captured before deleting old experimental branches.

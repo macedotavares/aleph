@@ -4,7 +4,7 @@ use crate::OrgSyncTx;
 use crate::commands::blocks::{Block, BlockWithPlacement, Placement};
 use std::collections::{HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::State;
 use uuid::Uuid;
@@ -287,7 +287,16 @@ pub fn convert_to_clone(
         return Err(AppError::NotFound(referenced_block_id));
     }
 
-    // 3. Ensure referenced block has a placement under Library.
+    // 3. Pre-compute facts about the referenced block's existing placements
+    // so we can satisfy `UNIQUE(block_id, parent_id)` without two competing
+    // inserts. Two collisions historically caused the conversion to fail
+    // silently and leave the linking block looking like a regular link:
+    //   (a) container's parent IS Library and the ref had no Library
+    //       placement — `ensure Library` and `INSERT new placement` would
+    //       both target (ref, Library);
+    //   (b) container's parent IS the same parent that already holds an
+    //       existing placement of the ref (e.g. linking to a search node
+    //       that already lives in Today from another block in Today).
     let has_library_placement: bool = conn
         .query_row(
             "SELECT COUNT(*) FROM placements WHERE block_id = ?1 AND parent_id = ?2",
@@ -295,7 +304,23 @@ pub fn convert_to_clone(
             |row| row.get::<_, i64>(0),
         )
         .unwrap_or(0) > 0;
-    if !has_library_placement {
+
+    // SQLite's `IS` matches NULL = NULL, mirroring the unique index's
+    // semantics over a nullable parent_id. None for orphan/root parents.
+    let existing_at_parent: Option<(String, String, i64)> = conn
+        .query_row(
+            "SELECT id, position, created_at FROM placements WHERE block_id = ?1 AND parent_id IS ?2",
+            rusqlite::params![referenced_block_id, parent_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+
+    let parent_is_library = parent_id.as_deref() == Some(LIBRARY_BLOCK_ID);
+
+    // Skip the explicit Library ensure when the container itself lives in
+    // Library — the new-placement insert below covers the invariant in one
+    // step and avoids the double-insert collision.
+    if !has_library_placement && !parent_is_library {
         let lib_placement_id = Uuid::new_v4().to_string();
         conn.execute(
             "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -303,12 +328,19 @@ pub fn convert_to_clone(
         )?;
     }
 
-    // 4. Create new placement for referenced block at the container's position.
-    let new_placement_id = Uuid::new_v4().to_string();
-    conn.execute(
-        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        rusqlite::params![new_placement_id, referenced_block_id, parent_id, position, now],
-    )?;
+    // 4. Either re-use the existing placement at this parent (dedupe) or
+    // insert a new one at the container's slot.
+    let (new_placement_id, resolved_position, resolved_created_at) =
+        if let Some((id, pos, created)) = existing_at_parent {
+            (id, pos, created)
+        } else {
+            let new_id = Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![new_id, referenced_block_id, parent_id, position.clone(), now],
+            )?;
+            (new_id, position.clone(), now)
+        };
 
     // 5. Trash the container block.
     conn.execute(
@@ -357,8 +389,8 @@ pub fn convert_to_clone(
             id: new_placement_id,
             block_id: referenced_block_id,
             parent_id,
-            position,
-            created_at: now,
+            position: resolved_position,
+            created_at: resolved_created_at,
         },
         placement_count,
         reference_count: placement_count + prop_value_refs + mentions_count,
