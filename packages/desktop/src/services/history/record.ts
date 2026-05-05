@@ -1,0 +1,141 @@
+import type { LocalDataService } from '../local-data-service.js'
+import { historyStore } from './history-store.js'
+
+/**
+ * Helpers for mutations whose inverse needs pre-state that the data-service
+ * decorator can't read on its own (no get-by-id endpoint). Callers already
+ * know the pre-state, so they pass it explicitly here.
+ *
+ * All helpers operate on the raw service so the underlying call doesn't
+ * double-record. The inverse-state arguments are baked into a typed Command
+ * that the history store later replays.
+ */
+
+let raw: LocalDataService | null = null
+
+export function setRawForRecord(svc: LocalDataService) {
+  raw = svc
+}
+
+function svc(): LocalDataService {
+  if (!raw) throw new Error('record helpers used before raw service was set')
+  return raw
+}
+
+export async function recordMovePlacement(
+  placementId: string,
+  oldParentId: string | null,
+  oldPos: string,
+  newParentId: string | null,
+  newPos: string,
+): Promise<void> {
+  await svc().movePlacement(placementId, newParentId, newPos)
+  historyStore.run({
+    kind: 'movePlacement',
+    placementId,
+    oldParentId,
+    oldPos,
+    newParentId,
+    newPos,
+  })
+}
+
+export async function recordRemovePlacement(
+  placementId: string,
+  blockId: string,
+  parentId: string | null,
+  position: string,
+): Promise<void> {
+  await svc().removePlacement(placementId)
+  historyStore.run({
+    kind: 'removePlacement',
+    placementId,
+    blockId,
+    parentId,
+    position,
+  }, blockId)
+}
+
+export async function recordRemovePropertyValue(
+  valueId: string,
+  propertyId: string,
+  value: string,
+  refBlockId: string | null,
+): Promise<void> {
+  await svc().removePropertyValue(valueId)
+  historyStore.run({
+    kind: 'removePropertyValue',
+    valueId,
+    propertyId,
+    value,
+    refBlockId,
+  })
+}
+
+export async function recordReorderPropertyValues(
+  propertyId: string,
+  before: string[],
+  after: string[],
+): Promise<void> {
+  await svc().reorderPropertyValues(propertyId, after)
+  historyStore.run({
+    kind: 'reorderPropertyValues',
+    propertyId,
+    before,
+    after,
+  })
+}
+
+export async function recordRebindPropertyValueRef(
+  valueId: string,
+  oldRefBlockId: string | null,
+  oldLabel: string,
+  newRefBlockId: string,
+  newLabel: string,
+): Promise<void> {
+  await svc().rebindPropertyValueRef(valueId, newRefBlockId, newLabel)
+  historyStore.run({
+    kind: 'rebindPropertyValueRef',
+    valueId,
+    oldRefBlockId,
+    oldLabel,
+    newRefBlockId,
+    newLabel,
+  })
+}
+
+/**
+ * Convert-to-clone: trashes the container block and adds a placement of the
+ * referenced block at the container's slot. Pre-state is captured here so
+ * undo can restore the container and peel off the new placement. The Rust
+ * call returns the new placement; library placement (if newly added by Rust)
+ * persists as a clone reference — undo doesn't try to remove it.
+ */
+export async function recordConvertToClone(
+  containerPlacementId: string,
+  containerBlockId: string,
+  referencedBlockId: string,
+  libraryPosition: string,
+): Promise<void> {
+  const result = await svc().convertToClone(
+    containerPlacementId,
+    referencedBlockId,
+    libraryPosition,
+  )
+  // The result placement may be a brand-new row at the container's slot or a
+  // pre-existing placement under the same parent that the Rust side reused.
+  // We can't distinguish without an extra read; treat as created for undo and
+  // rely on stale-entry tolerance if the placement turns out to still be in
+  // active use (removePlacement will fail and replay skips it).
+  historyStore.run({
+    kind: 'convertToClone',
+    containerPlacementId,
+    containerBlockId,
+    referencedBlockId,
+    newPlacementId: result.placement.id,
+    newPlacementWasCreated: true,
+    libraryPlacementId: null,
+    libraryPlacementWasCreated: false,
+    libraryPosition,
+  }, containerBlockId)
+}

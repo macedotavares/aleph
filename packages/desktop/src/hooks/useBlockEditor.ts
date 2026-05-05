@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
-import { localDataService } from '../services/local-data-service.js'
+import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
+import { beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   deleteVisibleRange,
   getCursorOffset,
@@ -62,15 +62,17 @@ export function useBlockEditor({
   onSearchPrefix,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
-  const historyCtx = useHistoryContext()
   const { bump } = useDataVersion()
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Every save bumps the block's topic so pills pointing to this block in
-  // other editors pick up the new label (auto-rename).
+  // other editors pick up the new label (auto-rename). The autosave path
+  // uses `rawLocalDataService` so each debounced 300ms tick doesn't push a
+  // history command — typing is recorded as a single coalesced run by the
+  // text-edit coalescer (see beginTextEdit / updateTextEdit / flushTextEdit).
   const saveContent = useCallback(
     async (content: string) => {
-      await localDataService.updateBlock(blockId, content, null)
+      await rawLocalDataService.updateBlock(blockId, content, null)
       const topics = [`block:${blockId}`]
       if (parentBlockId) topics.push(`children:${parentBlockId}`)
       bump(topics)
@@ -234,25 +236,26 @@ export function useBlockEditor({
   // Snapshot content when the block gains focus, for the history entry on blur.
   const handleFocus = useCallback(() => {
     const el = divRef.current
-    focusSnapshot.current = el ? serializeEditorDOM(el) : ''
-  }, [divRef])
+    const before = el ? serializeEditorDOM(el) : ''
+    focusSnapshot.current = before
+    // Open a typing run so any subsequent input is captured against this
+    // initial snapshot. The coalescer commits a single updateBlock command
+    // on idle / blur / structural action / before any undo.
+    beginTextEdit(blockId, before, null)
+  }, [blockId, divRef])
 
-  // On blur: flush pending save and push a content history entry if content changed.
+  // On blur: flush pending save and commit the active typing run.
   const handleEditorBlur = useCallback(() => {
     const el = divRef.current
     if (!el) return
     const content = serializeEditorDOM(el)
-    const before = focusSnapshot.current
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
       saveTimer.current = null
-      saveContent(content)
+      void saveContent(content)
     }
-    // Only push a history entry for non-empty content that actually changed.
-    if (content.length > 0 && content !== before) {
-      historyCtx.push([{ type: 'content', blockId, before, after: content }])
-    }
-  }, [blockId, divRef, historyCtx, saveContent])
+    flushTextEdit()
+  }, [divRef, saveContent])
 
   const handleKeyDown = useCallback(
     async (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -295,17 +298,6 @@ export function useBlockEditor({
           setSelectionMention({ start: range.start, end: range.end, label: range.label })
           return
         }
-      }
-
-      // Undo / Redo — intercept before browser's native contenteditable undo.
-      if (e.key === 'z' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        if (e.shiftKey) {
-          await historyCtx.redo()
-        } else {
-          await historyCtx.undo()
-        }
-        return
       }
 
       if (e.key === 'Enter') {
@@ -412,7 +404,7 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, blockId, divRef, historyCtx, closeMention, closeTag],
+    [ctx, divRef, closeMention, closeTag, saveContent],
   )
 
   const handleInput = useCallback(() => {
@@ -453,11 +445,19 @@ export function useBlockEditor({
       if (isTagOpenRef.current) closeTag()
     }
 
+    // Update the active typing run with the latest serialized content. The
+    // coalescer commits a single updateBlock command at flush time (idle /
+    // blur / structural action / before any undo); we keep `after` current
+    // here so that flush always reflects what's in the DOM right now, not
+    // the last debounced save.
+    const serialized = serializeEditorDOM(el)
+    updateTextEdit(blockId, serialized, null)
+
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
-      saveContent(serializeEditorDOM(el))
+      saveContent(serialized)
     }, 300)
-  }, [divRef, closeMention, closeTag, saveContent, onSearchPrefix])
+  }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix])
 
   return {
     handleKeyDown,

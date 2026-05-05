@@ -1,0 +1,280 @@
+import type {
+  Block,
+  BlockKind,
+  BlockProperty,
+  BlockReferences,
+  BlockTag,
+  BlockWithPlacement,
+  CalendarPath,
+  CalendarYear,
+  GraphData,
+  GraphPosition,
+  Placement,
+  PropertyDefinition,
+  PropertyValue,
+  ReferenceEntry,
+  SearchQuery,
+  TagSchemaProperty,
+  UnlinkedMentions,
+} from '@aleph/shared'
+import type * as tauri from '../../lib/tauri.js'
+import type { LocalDataService } from '../local-data-service.js'
+import { historyStore } from './history-store.js'
+import type { Command } from './types.js'
+
+/**
+ * Decorates a raw LocalDataService and pushes typed history commands for each
+ * mutating call. Pre-state is captured inline via the underlying reads where
+ * possible. Methods whose pre-state can't be derived from the inputs alone
+ * (movePlacement, removePlacement, removePropertyValue, reorderPropertyValues,
+ * rebindPropertyValueRef, convertToClone, restoreBlock) bypass auto-recording.
+ * Callers use the explicit `record*` helpers in `./record.ts` for those.
+ */
+export class RecordedLocalDataService implements LocalDataService {
+  constructor(private raw: LocalDataService) {}
+
+  // ---- read-only pass-throughs ----
+  getBlock(id: string) { return this.raw.getBlock(id) }
+  getChildren(parentId: string | null) { return this.raw.getChildren(parentId) }
+  getBacklinks(blockId: string) { return this.raw.getBacklinks(blockId) }
+  getBlockReferences(
+    blockId: string,
+    mentionsLimit: number, mentionsOffset: number,
+    clonesLimit: number, clonesOffset: number,
+    propertyLimit: number, propertyOffset: number,
+    currentParentId: string | null,
+  ): Promise<BlockReferences> {
+    return this.raw.getBlockReferences(
+      blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset,
+      propertyLimit, propertyOffset, currentParentId,
+    )
+  }
+  getUnlinkedMentions(blockId: string, limit: number, offset: number): Promise<UnlinkedMentions> {
+    return this.raw.getUnlinkedMentions(blockId, limit, offset)
+  }
+  getBlockTags(blockId: string): Promise<BlockTag[]> { return this.raw.getBlockTags(blockId) }
+  searchBlocks(query: string) { return this.raw.searchBlocks(query) }
+  findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
+  listTrash(): Promise<Block[]> { return this.raw.listTrash() }
+  isBlockTrashed(blockId: string) { return this.raw.isBlockTrashed(blockId) }
+  getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
+  searchTags(query: string) { return this.raw.searchTags(query) }
+  getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }
+  getTagSchema(tag: string): Promise<TagSchemaProperty[]> { return this.raw.getTagSchema(tag) }
+  getBlockProperties(blockId: string): Promise<BlockProperty[]> {
+    return this.raw.getBlockProperties(blockId)
+  }
+  getPlacementCount(blockId: string) { return this.raw.getPlacementCount(blockId) }
+  getReferenceCount(blockId: string) { return this.raw.getReferenceCount(blockId) }
+  getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null): Promise<Block[]> {
+    return this.raw.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
+  }
+  getPropertyDefinitions(): Promise<PropertyDefinition[]> { return this.raw.getPropertyDefinitions() }
+  getPropertyDefinition(id: string): Promise<PropertyDefinition> { return this.raw.getPropertyDefinition(id) }
+  getOrCreateToday(): Promise<CalendarPath> { return this.raw.getOrCreateToday() }
+  getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath> {
+    return this.raw.getOrCreateDate(year, month, day)
+  }
+  getCalendarTree(): Promise<CalendarYear[]> { return this.raw.getCalendarTree() }
+  getBlockAncestors(blockId: string) { return this.raw.getBlockAncestors(blockId) }
+  getBlockBreadcrumbs(blockId: string): Promise<tauri.BlockBreadcrumbs> {
+    return this.raw.getBlockBreadcrumbs(blockId)
+  }
+  getGraphData(): Promise<GraphData> { return this.raw.getGraphData() }
+  getGraphPositions(): Promise<GraphPosition[]> { return this.raw.getGraphPositions() }
+  getSearchQuery(blockId: string): Promise<SearchQuery | null> { return this.raw.getSearchQuery(blockId) }
+  executeSearchQuery(blockId: string, query: SearchQuery) {
+    return this.raw.executeSearchQuery(blockId, query)
+  }
+
+  // ---- non-undoable mutations (no inverse needed) ----
+  saveGraphPositions(positions: GraphPosition[]) { return this.raw.saveGraphPositions(positions) }
+  // Schema/definition mutations: not user-recoverable today; left as raw passes.
+  addSchemaProperty(tag: string, key: string) { return this.raw.addSchemaProperty(tag, key) }
+  removeSchemaProperty(tag: string, key: string) { return this.raw.removeSchemaProperty(tag, key) }
+  addTagProperty(tag: string, propertyId: string) { return this.raw.addTagProperty(tag, propertyId) }
+  removeTagProperty(tag: string, propertyId: string) { return this.raw.removeTagProperty(tag, propertyId) }
+  createPropertyDefinition(name: string, propType: string, multi: boolean) {
+    return this.raw.createPropertyDefinition(name, propType, multi)
+  }
+  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean) {
+    return this.raw.updatePropertyDefinition(id, name, propType, multi)
+  }
+  deletePropertyDefinition(id: string) { return this.raw.deletePropertyDefinition(id) }
+
+  // ---- bypass auto-record (callers use ./record.ts helpers when they want history) ----
+  movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
+    return this.raw.movePlacement(placementId, newParentId, newPosition)
+  }
+  removePlacement(placementId: string) {
+    return this.raw.removePlacement(placementId)
+  }
+  removePropertyValue(valueId: string) {
+    return this.raw.removePropertyValue(valueId)
+  }
+  reorderPropertyValues(propertyId: string, valueIds: string[]) {
+    return this.raw.reorderPropertyValues(propertyId, valueIds)
+  }
+  rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
+    return this.raw.rebindPropertyValueRef(valueId, newRefBlockId, label)
+  }
+  // Restore is the inverse of trash; only the history replay should call it.
+  restoreBlock(blockId: string) { return this.raw.restoreBlock(blockId) }
+  // Non-trivial inverse — single callsite wraps in a manual batch + record.
+  convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
+    return this.raw.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
+  }
+
+  // ---- auto-recorded mutations ----
+
+  async createBlock(
+    content: string,
+    blockType: string | null,
+    parentId: string | null,
+    position: string,
+  ): Promise<BlockWithPlacement> {
+    const result = await this.raw.createBlock(content, blockType, parentId, position)
+    push({
+      kind: 'createBlock',
+      blockId: result.block.id,
+      placementId: result.placement.id,
+      parentId,
+      position,
+      content,
+      blockType,
+    }, result.block.id)
+    return result
+  }
+
+  async updateBlock(id: string, content: string, blockType: string | null): Promise<Block> {
+    let before = ''
+    let beforeKind: BlockKind | null = null
+    try {
+      const prev = await this.raw.getBlock(id)
+      before = prev.content
+      beforeKind = prev.kind
+    } catch {
+      // Block missing — let the raw call raise the real error.
+    }
+    const result = await this.raw.updateBlock(id, content, blockType)
+    if (before !== content || beforeKind !== (blockType as BlockKind | null)) {
+      push({
+        kind: 'updateBlock',
+        blockId: id,
+        before,
+        after: content,
+        beforeKind,
+        afterKind: (blockType as BlockKind | null) ?? beforeKind,
+      }, id)
+    }
+    return result
+  }
+
+  async trashBlock(blockId: string): Promise<void> {
+    await this.raw.trashBlock(blockId)
+    push({ kind: 'trashBlock', blockId }, blockId)
+  }
+
+  async createPlacement(
+    blockId: string,
+    parentId: string | null,
+    position: string,
+  ): Promise<Placement> {
+    const result = await this.raw.createPlacement(blockId, parentId, position)
+    push({
+      kind: 'createPlacement',
+      placementId: result.id,
+      blockId,
+      parentId,
+      position,
+    }, blockId)
+    return result
+  }
+
+  async linkUnlinkedMention(
+    sourceBlockId: string,
+    targetBlockId: string,
+    targetLabel: string,
+  ): Promise<Block> {
+    let beforeContent = ''
+    try {
+      const prev = await this.raw.getBlock(sourceBlockId)
+      beforeContent = prev.content
+    } catch {}
+    const result = await this.raw.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
+    push({
+      kind: 'linkUnlinkedMention',
+      blockId: sourceBlockId,
+      beforeContent,
+      afterContent: result.content,
+    }, sourceBlockId)
+    return result
+  }
+
+  async addTag(blockId: string, tag: string): Promise<void> {
+    await this.raw.addTag(blockId, tag)
+    push({ kind: 'addTag', blockId, tag }, blockId)
+  }
+
+  async removeTag(blockId: string, tag: string): Promise<void> {
+    await this.raw.removeTag(blockId, tag)
+    push({ kind: 'removeTag', blockId, tag }, blockId)
+  }
+
+  async setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
+    let before: BlockKind | null = null
+    try {
+      const prev = await this.raw.getBlock(blockId)
+      before = prev.kind
+    } catch {}
+    await this.raw.setBlockKind(blockId, kind)
+    push({ kind: 'setBlockKind', blockId, before, after: kind }, blockId)
+  }
+
+  async setSearchQuery(blockId: string, query: SearchQuery): Promise<void> {
+    let before: SearchQuery | null = null
+    try {
+      before = await this.raw.getSearchQuery(blockId)
+    } catch {}
+    await this.raw.setSearchQuery(blockId, query)
+    push({ kind: 'setSearchQuery', blockId, before, after: query }, blockId)
+  }
+
+  async setBlockProperty(
+    blockId: string,
+    key: string,
+    value: string,
+    source: string,
+  ): Promise<BlockProperty> {
+    let before: string | null = null
+    try {
+      const props = await this.raw.getBlockProperties(blockId)
+      const prev = props.find(p => p.key === key)
+      // Properties carry an array of values; collapse to the first for inverse.
+      before = prev?.values[0]?.value ?? null
+    } catch {}
+    const result = await this.raw.setBlockProperty(blockId, key, value, source)
+    push({ kind: 'setBlockProperty', blockId, key, before, after: value, source }, blockId)
+    return result
+  }
+
+  async addPropertyValue(
+    propertyId: string,
+    value: string,
+    refBlockId: string | null,
+  ): Promise<PropertyValue> {
+    const result = await this.raw.addPropertyValue(propertyId, value, refBlockId)
+    push({
+      kind: 'addPropertyValue',
+      valueId: result.id,
+      propertyId,
+      value,
+      refBlockId,
+    })
+    return result
+  }
+}
+
+function push(cmd: Command, primaryBlockId: string | null = null) {
+  historyStore.run(cmd, primaryBlockId)
+}

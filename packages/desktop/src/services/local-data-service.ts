@@ -205,4 +205,28 @@ class TauriLocalDataService implements LocalDataService {
   }
 }
 
-export const localDataService: LocalDataService = new TauriLocalDataService()
+// Raw service: speaks directly to the Rust backend. Used by the history
+// replay path, by the typing autosave (so each keystroke isn't recorded), and
+// by callers that need to bypass history.
+export const rawLocalDataService: LocalDataService = new TauriLocalDataService()
+
+// Recorded service: every mutating call auto-records a typed history command
+// for the methods whose inverse is derivable from input + a single read. The
+// rest (movePlacement, removePlacement, removePropertyValue,
+// reorderPropertyValues, rebindPropertyValueRef, restoreBlock,
+// convertToClone) are passthroughs here; callers use the explicit `record*`
+// helpers in `./history/record.ts` when they want history. This is the
+// default service surface for application code — components and hooks import
+// `localDataService` and get history for free.
+import { RecordedLocalDataService } from './history/recorded-data-service.js'
+import { setRawForRecord } from './history/record.js'
+import { historyStore } from './history/history-store.js'
+
+export const localDataService: LocalDataService = new RecordedLocalDataService(
+  rawLocalDataService,
+)
+
+// Wire singletons so history replay and `record*` helpers can call the raw
+// backend directly.
+historyStore.setRawService(rawLocalDataService)
+setRawForRecord(rawLocalDataService)

@@ -1,0 +1,20 @@
+export { historyStore } from './history-store.js'
+export {
+  beginTextEdit,
+  updateTextEdit,
+  flushTextEdit,
+  snapshotActiveTextEdit,
+  pushSnapshot,
+} from './text-edit-coalesce.js'
+export type { TextEditSnapshot } from './text-edit-coalesce.js'
+export {
+  setRawForRecord,
+  recordMovePlacement,
+  recordRemovePlacement,
+  recordRemovePropertyValue,
+  recordReorderPropertyValues,
+  recordRebindPropertyValueRef,
+  recordConvertToClone,
+} from './record.js'
+export type { Command, Batch } from './types.js'
+export { RecordedLocalDataService } from './recorded-data-service.js'

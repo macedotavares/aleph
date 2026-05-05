@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
+import {
+  historyStore,
+  recordMovePlacement,
+  recordRemovePropertyValue,
+  recordReorderPropertyValues,
+} from '../../services/history/index.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
-import { useHistoryContext, type HistoryEntry } from '../../contexts/HistoryContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
@@ -78,7 +83,6 @@ export function useOutlinerDnD({
   hoistedBlockId: string
 }): DnDOverlayState {
   const outlinerCtx = useOutlinerContext()
-  const historyCtx = useHistoryContext()
   const { bump } = useDataVersion()
   const { selectedIds, clear: clearSelection } = useSelectionContext()
   const { isCollapsed, toggleCollapsed } = useCollapseContext()
@@ -473,7 +477,6 @@ export function useOutlinerDnD({
     }
 
     async function performPlacementToPlacement(state: DragState, target: DropTarget & { kind: 'placement' }) {
-      const moves: HistoryEntry[] = []
       const oldByPlacement = new Map<string, { parentId: string; pos: string }>()
       const distinctOldParents = Array.from(new Set(state.startParentBlockIds))
       for (const pid of distinctOldParents) {
@@ -517,19 +520,10 @@ export function useOutlinerDnD({
         const after = idx < filtered.length ? filtered[idx]!.placement.position : null
         const newPos = generateKeyBetween(before, after)
 
-        await localDataService.movePlacement(placementId, target.newParentId, newPos)
-        moves.push({
-          type: 'move',
-          placementId,
-          oldParentId,
-          oldPos,
-          newParentId: target.newParentId,
-          newPos,
-        })
+        await recordMovePlacement(placementId, oldParentId, oldPos, target.newParentId, newPos)
         lastMovedPlacementId = placementId
       }
 
-      if (moves.length > 0) historyCtx.push(moves)
       const topics = new Set<string>()
       topics.add(`children:${target.newParentId}`)
       for (const p of state.startParentBlockIds) topics.add(`children:${p}`)
@@ -546,9 +540,9 @@ export function useOutlinerDnD({
       if (sourceProp === target.propertyId) {
         const siblings = valueSiblingsInOrder(target.propertyId)
         const orderedIds = siblings.map((r) => r.dataset.propertyValueId).filter((v): v is string => !!v)
+        const before = [...orderedIds]
         const draggedSet = new Set(state.valueIds)
         const remaining = orderedIds.filter((id) => !draggedSet.has(id))
-        // Insertion index in `remaining`.
         let insertAt = remaining.length
         if (target.insertBeforeValueId) {
           const idx = remaining.indexOf(target.insertBeforeValueId)
@@ -559,36 +553,39 @@ export function useOutlinerDnD({
           ...state.valueIds,
           ...remaining.slice(insertAt),
         ]
-        await localDataService.reorderPropertyValues(target.propertyId, newOrder)
+        await recordReorderPropertyValues(target.propertyId, before, newOrder)
         bump()
         return
       }
-      // Cross-property: remove from source, add to target. Preserves the
+      // Cross-property: remove from source, add to target. Wrap as a single
+      // batch so undo restores both halves atomically. Preserves the
       // underlying refBlockId so the displayed content stays intact.
-      // We process in dragged order. Insertion order in the target field is
-      // controlled by reorderPropertyValues at the end.
-      const newValueIds: string[] = []
-      for (let i = 0; i < state.valueIds.length; i++) {
-        const oldId = state.valueIds[i]!
-        const ref = state.valueRefBlockIds[i] ?? null
-        await localDataService.removePropertyValue(oldId)
-        const created = await localDataService.addPropertyValue(target.propertyId, '', ref)
-        newValueIds.push(created.id)
-      }
-      // Re-order in target field so the moved values land where the user dropped them.
-      const targetSiblingsAfter = await refetchValueOrder(target.propertyId)
-      const without = targetSiblingsAfter.filter((id) => !newValueIds.includes(id))
-      let insertAt = without.length
-      if (target.insertBeforeValueId) {
-        const idx = without.indexOf(target.insertBeforeValueId)
-        if (idx >= 0) insertAt = idx
-      }
-      const finalOrder = [
-        ...without.slice(0, insertAt),
-        ...newValueIds,
-        ...without.slice(insertAt),
-      ]
-      await localDataService.reorderPropertyValues(target.propertyId, finalOrder)
+      await historyStore.batch('value-to-value-cross', async () => {
+        const newValueIds: string[] = []
+        for (let i = 0; i < state.valueIds.length; i++) {
+          const oldId = state.valueIds[i]!
+          const ref = state.valueRefBlockIds[i] ?? null
+          await recordRemovePropertyValue(oldId, sourceProp, '', ref)
+          const created = await localDataService.addPropertyValue(target.propertyId, '', ref)
+          newValueIds.push(created.id)
+        }
+        // Re-order in target field so the moved values land where the user
+        // dropped them.
+        const targetSiblingsAfter = await refetchValueOrder(target.propertyId)
+        const before = [...targetSiblingsAfter]
+        const without = targetSiblingsAfter.filter((id) => !newValueIds.includes(id))
+        let insertAt = without.length
+        if (target.insertBeforeValueId) {
+          const idx = without.indexOf(target.insertBeforeValueId)
+          if (idx >= 0) insertAt = idx
+        }
+        const finalOrder = [
+          ...without.slice(0, insertAt),
+          ...newValueIds,
+          ...without.slice(insertAt),
+        ]
+        await recordReorderPropertyValues(target.propertyId, before, finalOrder)
+      })
       bump()
     }
 
@@ -616,13 +613,20 @@ export function useOutlinerDnD({
         prevPos = newPos
       }
 
-      for (let i = 0; i < state.valueIds.length; i++) {
-        const valueId = state.valueIds[i]!
-        const refBlockId = state.valueRefBlockIds[i]
-        if (!refBlockId) continue
-        await localDataService.removePropertyValue(valueId)
-        await localDataService.createPlacement(refBlockId, target.newParentId, newPositions[i]!)
-      }
+      await historyStore.batch('value-to-placement', async () => {
+        const sourceProp = state.valuePropertyId
+        for (let i = 0; i < state.valueIds.length; i++) {
+          const valueId = state.valueIds[i]!
+          const refBlockId = state.valueRefBlockIds[i]
+          if (!refBlockId) continue
+          if (sourceProp) {
+            await recordRemovePropertyValue(valueId, sourceProp, '', refBlockId)
+          } else {
+            await localDataService.removePropertyValue(valueId)
+          }
+          await localDataService.createPlacement(refBlockId, target.newParentId, newPositions[i]!)
+        }
+      })
       bump([`children:${target.newParentId}`])
     }
 
@@ -856,7 +860,7 @@ export function useOutlinerDnD({
       window.removeEventListener('mousemove', handleMouseMove, true)
       window.removeEventListener('mouseup', handleMouseUp, true)
     }
-  }, [containerRef, outlinerCtx, historyCtx, bump, clearSelection])
+  }, [containerRef, outlinerCtx, bump, clearSelection])
 
   return overlay
 }

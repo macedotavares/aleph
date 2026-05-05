@@ -1,0 +1,160 @@
+import type { BlockKind } from '@aleph/shared'
+import { historyStore } from './history-store.js'
+
+interface ActiveRun {
+  blockId: string
+  before: string
+  after: string
+  beforeKind: BlockKind | null
+  afterKind: BlockKind | null
+}
+
+let active: ActiveRun | null = null
+// The last committed `after` per block. When a fresh run opens via
+// `updateTextEdit` (no focus event yet — typing snuck in during a structural
+// async handler), this gives us a real `before` so the first keystroke isn't
+// absorbed into the new run's baseline.
+const lastCommittedAfter = new Map<string, string>()
+// True while history replay is mutating DOM. The replay dispatches a
+// synthetic `input` event to cancel each block's pending autosave timer;
+// without this guard that synthetic event would feed back into
+// `updateTextEdit` and create a phantom run that oscillates with each undo.
+let suspended = false
+
+export function suspendCoalescing(): void {
+  suspended = true
+}
+
+export function resumeCoalescing(): void {
+  suspended = false
+}
+
+function commit() {
+  if (!active) return
+  if (active.before !== active.after || active.beforeKind !== active.afterKind) {
+    historyStore.run(
+      {
+        kind: 'updateBlock',
+        blockId: active.blockId,
+        before: active.before,
+        after: active.after,
+        beforeKind: active.beforeKind,
+        afterKind: active.afterKind,
+      },
+      active.blockId,
+    )
+  }
+  lastCommittedAfter.set(active.blockId, active.after)
+  active = null
+}
+
+/**
+ * Begin a typing run. The run stays open across the entire focus session and
+ * is committed only on blur, on the next undo/redo, or when focus moves to a
+ * different block. No idle timer — pausing while typing must NOT close the
+ * run, otherwise post-pause keystrokes go unrecorded and the next Cmd+Z
+ * deletes them along with the prior committed segment.
+ */
+export function beginTextEdit(
+  blockId: string,
+  before: string,
+  beforeKind: BlockKind | null = null,
+): void {
+  if (suspended) return
+  if (active && active.blockId !== blockId) commit()
+  if (active && active.blockId === blockId) {
+    // Already tracking this block — keep `before` as the original snapshot.
+    return
+  }
+  // Fresh focus session — drop any stale "remembered" baseline.
+  lastCommittedAfter.delete(blockId)
+  active = {
+    blockId,
+    before,
+    after: before,
+    beforeKind,
+    afterKind: beforeKind,
+  }
+}
+
+/** Update the latest content for the active run. */
+export function updateTextEdit(
+  blockId: string,
+  after: string,
+  afterKind: BlockKind | null = null,
+): void {
+  if (suspended) return
+  if (!active || active.blockId !== blockId) {
+    // No active run for this block. Open a fresh one. If we recently committed
+    // a run for this block (e.g. via snapshotActiveTextEdit at the start of a
+    // structural action), use that `after` as the new run's `before` so the
+    // first keystroke after the snapshot isn't lost into the baseline.
+    const remembered = lastCommittedAfter.get(blockId)
+    active = {
+      blockId,
+      before: remembered ?? after,
+      after,
+      beforeKind: afterKind,
+      afterKind,
+    }
+    return
+  }
+  active.after = after
+  active.afterKind = afterKind
+}
+
+/** Force-commit the active run if any. */
+export function flushTextEdit(): void {
+  commit()
+}
+
+/**
+ * Capture the active run's state and clear it WITHOUT pushing yet. The caller
+ * is responsible for pushing the returned snapshot at the right moment in the
+ * history (typically AFTER recording a structural command, so Cmd+Z reverts
+ * the typing first and then the structural action). During-await typing will
+ * spawn a new run via `updateTextEdit` whose `before` is this snapshot's
+ * `after` (via the lastCommittedAfter map).
+ */
+export interface TextEditSnapshot {
+  blockId: string
+  before: string
+  after: string
+  beforeKind: BlockKind | null
+  afterKind: BlockKind | null
+}
+
+export function snapshotActiveTextEdit(): TextEditSnapshot | null {
+  if (!active) return null
+  const snap: TextEditSnapshot = {
+    blockId: active.blockId,
+    before: active.before,
+    after: active.after,
+    beforeKind: active.beforeKind,
+    afterKind: active.afterKind,
+  }
+  lastCommittedAfter.set(active.blockId, active.after)
+  active = null
+  return snap
+}
+
+/** Push a previously-snapshotted run as an updateBlock command. No-op if unchanged. */
+export function pushSnapshot(snap: TextEditSnapshot): void {
+  if (snap.before === snap.after && snap.beforeKind === snap.afterKind) return
+  historyStore.run(
+    {
+      kind: 'updateBlock',
+      blockId: snap.blockId,
+      before: snap.before,
+      after: snap.after,
+      beforeKind: snap.beforeKind,
+      afterKind: snap.afterKind,
+    },
+    snap.blockId,
+  )
+}
+
+// Wire the store so undo/redo can flush before popping the stack and so
+// replay can suspend the coalescer while it mutates the DOM.
+historyStore.setFlushTextEdit(flushTextEdit)
+historyStore.setCoalescerControls(suspendCoalescing, resumeCoalescing)

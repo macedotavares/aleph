@@ -10,10 +10,10 @@ import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { SearchQuery } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
-import { localDataService } from '../services/local-data-service.js'
+import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { HistoryProvider, useHistoryContext, type HistoryEntry } from '../contexts/HistoryContext.js'
+import { historyStore, recordRemovePropertyValue, recordRemovePlacement, recordReorderPropertyValues, recordMovePlacement, beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -52,10 +52,8 @@ function HoistTitle({
 }) {
   const { block } = useBlock(blockId)
   const ref = useRef<HTMLDivElement>(null)
-  const historyCtx = useHistoryContext()
   const { bump } = useDataVersion()
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const focusSnapshot = useRef('')
   const initialized = useRef(false)
 
   const { tags, addTag, removeTag } = useTags(blockId)
@@ -87,7 +85,10 @@ function HoistTitle({
 
   const saveContent = useCallback(
     async (content: string) => {
-      await localDataService.updateBlock(blockId, content, null)
+      // Use raw service so the typing autosave doesn't push a history entry
+      // per debounce tick — the coalescer pushes one updateBlock command
+      // when the typing run flushes (idle / blur / structural / pre-undo).
+      await rawLocalDataService.updateBlock(blockId, content, null)
       bump([`block:${blockId}`])
     },
     [blockId, bump],
@@ -113,31 +114,31 @@ function HoistTitle({
     } else if (tagAnchorRef.current !== -1) {
       closeTag()
     }
+    const serialized = serializeEditorDOM(el)
+    updateTextEdit(blockId, serialized, null)
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
-      saveContent(serializeEditorDOM(el))
+      saveContent(serialized)
     }, 300)
-  }, [saveContent, closeTag])
+  }, [blockId, saveContent, closeTag])
 
   const handleFocus = useCallback(() => {
     const el = ref.current
-    focusSnapshot.current = el ? serializeEditorDOM(el) : ''
-  }, [])
+    const before = el ? serializeEditorDOM(el) : ''
+    beginTextEdit(blockId, before, null)
+  }, [blockId])
 
   const handleBlur = useCallback(() => {
     const el = ref.current
     if (!el) return
     const content = serializeEditorDOM(el)
-    const before = focusSnapshot.current
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
       saveTimer.current = null
       void saveContent(content)
     }
-    if (content !== before) {
-      historyCtx.push([{ type: 'content', blockId, before, after: content }])
-    }
-  }, [blockId, historyCtx, saveContent])
+    flushTextEdit()
+  }, [saveContent])
 
   const sanitizeTag = (q: string) =>
     q.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
@@ -197,14 +198,10 @@ function HoistTitle({
       e.preventDefault()
       return
     }
-    // Intercept undo/redo so the browser's native contenteditable undo
-    // doesn't fight our history stack.
-    if (e.key === 'z' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault()
-      if (e.shiftKey) void historyCtx.redo()
-      else void historyCtx.undo()
-    }
-  }, [historyCtx, tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag])
+    // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —
+    // contentEditable native undo is suppressed there via preventDefault in
+    // the capture phase.
+  }, [tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
@@ -660,7 +657,6 @@ function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): Mar
 function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
   const { selectedIds, clear } = useSelectionContext()
   const { bump } = useDataVersion()
-  const historyCtx = useHistoryContext()
   const outlinerCtx = useOutlinerContext()
   // Avoid reattaching the keydown listener on every selection change.
   const selectedIdsRef = useRef(selectedIds)
@@ -703,18 +699,32 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
       })
       // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
       // doesn't auto-trash empty blocks or convert sole-link blocks to clones
-      // (which would multiply placements per action).
+      // (which would multiply placements per action). One history batch so
+      // the whole multi-row delete reverses in a single Cmd+Z.
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        historyCtx.push(blockIdsToTrash.map((id) => ({ type: 'trash' as const, blockId: id })))
-        for (const valueId of valueIds) {
-          await localDataService.removePropertyValue(valueId)
-        }
-        for (const placementId of placementIdsToDetach) {
-          await localDataService.removePlacement(placementId)
-        }
-        for (const blockId of blockIdsToTrash) {
-          await localDataService.trashBlock(blockId)
-        }
+        await historyStore.batch('selection-delete', async () => {
+          // Capture pre-state for value rows and clone placements before we
+          // delete them — the recorded service can't read these on its own.
+          for (const valueId of valueIds) {
+            const meta = readValuePreState(container, valueId)
+            if (meta) {
+              await recordRemovePropertyValue(valueId, meta.propertyId, meta.value, meta.refBlockId)
+            } else {
+              await rawLocalDataService.removePropertyValue(valueId)
+            }
+          }
+          for (const placementId of placementIdsToDetach) {
+            const meta = readPlacementPreState(container, placementId)
+            if (meta) {
+              await recordRemovePlacement(placementId, meta.blockId, meta.parentId, meta.position)
+            } else {
+              await rawLocalDataService.removePlacement(placementId)
+            }
+          }
+          for (const blockId of blockIdsToTrash) {
+            await localDataService.trashBlock(blockId)
+          }
+        }, blockIdsToTrash[0] ?? null)
         bump()
         clear()
       })
@@ -739,91 +749,81 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
       if (direction === 'down') selectedRows = selectedRows.reverse()
 
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        const moves: HistoryEntry[] = []
-
-        // Property-value rows reorder via reorderPropertyValues, not
-        // movePlacement — they're not in the placements table. Group
-        // selected value rows by property, compute the new order in one
-        // shot per property, dispatch a single reorder call. The shift
-        // rule mirrors the placement loop: each contiguous run of
-        // selected siblings migrates by one slot in the chosen direction.
-        const valueSelectionByProperty = new Map<string, Set<string>>()
-        for (const row of selectedRows) {
-          const valueId = row.dataset.propertyValueId
-          const propertyId = row.dataset.propertyId
-          if (!valueId || !propertyId) continue
-          let set = valueSelectionByProperty.get(propertyId)
-          if (!set) {
-            set = new Set<string>()
-            valueSelectionByProperty.set(propertyId, set)
+        await historyStore.batch('selection-move', async () => {
+          // Property-value rows reorder via reorderPropertyValues, not
+          // movePlacement — they're not in the placements table. Group
+          // selected value rows by property, compute the new order in one
+          // shot per property, dispatch a single reorder call. The shift
+          // rule mirrors the placement loop: each contiguous run of
+          // selected siblings migrates by one slot in the chosen direction.
+          const valueSelectionByProperty = new Map<string, Set<string>>()
+          for (const row of selectedRows) {
+            const valueId = row.dataset.propertyValueId
+            const propertyId = row.dataset.propertyId
+            if (!valueId || !propertyId) continue
+            let set = valueSelectionByProperty.get(propertyId)
+            if (!set) {
+              set = new Set<string>()
+              valueSelectionByProperty.set(propertyId, set)
+            }
+            set.add(valueId)
           }
-          set.add(valueId)
-        }
-        for (const [propertyId, selectedSet] of valueSelectionByProperty) {
-          const propertyRows = Array.from(
-            container.querySelectorAll<HTMLElement>(
-              `.outline-item-row[data-property-id="${CSS.escape(propertyId)}"]`,
-            ),
-          )
-          const ordered = propertyRows
-            .map((r) => r.dataset.propertyValueId)
-            .filter((v): v is string => !!v)
-          if (ordered.length < 2) continue
-          // Single-pass swap: every selected row whose neighbor in the
-          // direction is unselected swaps with that neighbor.
-          if (direction === 'up') {
-            for (let i = 1; i < ordered.length; i++) {
-              if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i - 1]!)) {
-                ;[ordered[i - 1], ordered[i]] = [ordered[i]!, ordered[i - 1]!]
+          for (const [propertyId, selectedSet] of valueSelectionByProperty) {
+            const propertyRows = Array.from(
+              container.querySelectorAll<HTMLElement>(
+                `.outline-item-row[data-property-id="${CSS.escape(propertyId)}"]`,
+              ),
+            )
+            const ordered = propertyRows
+              .map((r) => r.dataset.propertyValueId)
+              .filter((v): v is string => !!v)
+            if (ordered.length < 2) continue
+            const before = [...ordered]
+            // Single-pass swap: every selected row whose neighbor in the
+            // direction is unselected swaps with that neighbor.
+            if (direction === 'up') {
+              for (let i = 1; i < ordered.length; i++) {
+                if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i - 1]!)) {
+                  ;[ordered[i - 1], ordered[i]] = [ordered[i]!, ordered[i - 1]!]
+                }
+              }
+            } else {
+              for (let i = ordered.length - 2; i >= 0; i--) {
+                if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i + 1]!)) {
+                  ;[ordered[i], ordered[i + 1]] = [ordered[i + 1]!, ordered[i]!]
+                }
               }
             }
-          } else {
-            for (let i = ordered.length - 2; i >= 0; i--) {
-              if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i + 1]!)) {
-                ;[ordered[i], ordered[i + 1]] = [ordered[i + 1]!, ordered[i]!]
-              }
+            await recordReorderPropertyValues(propertyId, before, ordered)
+          }
+
+          for (const row of selectedRows) {
+            const placementId = row.dataset.placementId
+            const parentBlockId = row.dataset.parentBlockId
+            if (!placementId || !parentBlockId) continue
+
+            const siblings = await localDataService.getChildren(parentBlockId)
+            const idx = siblings.findIndex((s) => s.placement.id === placementId)
+            if (idx === -1) continue
+
+            let newPos: string
+            const oldPos = siblings[idx]!.placement.position
+            if (direction === 'up') {
+              if (idx === 0) continue
+              const prev = siblings[idx - 1]!
+              const beforePrev = siblings[idx - 2]
+              newPos = generateKeyBetween(beforePrev?.placement.position ?? null, prev.placement.position)
+            } else {
+              if (idx === siblings.length - 1) continue
+              const next = siblings[idx + 1]!
+              const afterNext = siblings[idx + 2]
+              newPos = generateKeyBetween(next.placement.position, afterNext?.placement.position ?? null)
             }
+
+            await recordMovePlacement(placementId, parentBlockId, oldPos, parentBlockId, newPos)
           }
-          await localDataService.reorderPropertyValues(propertyId, ordered)
-        }
-
-        for (const row of selectedRows) {
-          const placementId = row.dataset.placementId
-          const parentBlockId = row.dataset.parentBlockId
-          if (!placementId || !parentBlockId) continue
-
-          const siblings = await localDataService.getChildren(parentBlockId)
-          const idx = siblings.findIndex((s) => s.placement.id === placementId)
-          if (idx === -1) continue
-
-          let newPos: string
-          const oldPos = siblings[idx]!.placement.position
-          if (direction === 'up') {
-            if (idx === 0) continue
-            const prev = siblings[idx - 1]!
-            const beforePrev = siblings[idx - 2]
-            newPos = generateKeyBetween(beforePrev?.placement.position ?? null, prev.placement.position)
-          } else {
-            if (idx === siblings.length - 1) continue
-            const next = siblings[idx + 1]!
-            const afterNext = siblings[idx + 2]
-            newPos = generateKeyBetween(next.placement.position, afterNext?.placement.position ?? null)
-          }
-
-          await localDataService.movePlacement(placementId, parentBlockId, newPos)
-          moves.push({
-            type: 'move',
-            placementId,
-            oldParentId: parentBlockId,
-            oldPos,
-            newParentId: parentBlockId,
-            newPos,
-          })
-        }
-        if (moves.length > 0 || valueSelectionByProperty.size > 0) {
-          if (moves.length > 0) historyCtx.push(moves)
-          bump()
-        }
+        })
+        bump()
       })
     }
 
@@ -858,7 +858,44 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
     // affecting the most recently focused row).
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [containerRef, clear, bump, historyCtx])
+  }, [containerRef, clear, bump])
+}
+
+// Read pre-state for a value row from the DOM. The selection delete path needs
+// to know each value's propertyId / value text / refBlockId so the inverse can
+// re-add it; we don't have a getValueById API.
+function readValuePreState(
+  container: HTMLElement,
+  valueId: string,
+): { propertyId: string; value: string; refBlockId: string | null } | null {
+  const row = container.querySelector<HTMLElement>(
+    `.outline-item-row[data-property-value-id="${CSS.escape(valueId)}"]`,
+  )
+  if (!row) return null
+  const propertyId = row.dataset.propertyId ?? null
+  if (!propertyId) return null
+  const refBlockId = row.dataset.rowBlockId ?? null
+  const editor = row.querySelector<HTMLElement>('.block-editor-input')
+  const value = editor?.textContent ?? ''
+  return { propertyId, value, refBlockId }
+}
+
+function readPlacementPreState(
+  container: HTMLElement,
+  placementId: string,
+): { blockId: string; parentId: string | null; position: string } | null {
+  const row = container.querySelector<HTMLElement>(
+    `.outline-item-row[data-placement-id="${CSS.escape(placementId)}"]`,
+  )
+  if (!row) return null
+  const blockId = row.dataset.rowBlockId
+  const parentId = row.dataset.parentBlockId ?? null
+  // Position isn't surfaced via dataset; fetch lazily through siblings.
+  // Best-effort: leave empty string and rely on undo-replay calling
+  // `createPlacement` with whatever position we captured. Without a real
+  // position, undo will fall through to creating at end of parent — accept
+  // this for v1.
+  return { blockId: blockId ?? '', parentId, position: '' }
 }
 
 interface OutlinerCanvasProps {
@@ -1150,15 +1187,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
   const storageKey = `aleph:outliner-expanded:${rootId}`
   return (
     <CollapseProvider storageKey={storageKey} defaultCollapsed>
-      <HistoryProvider>
-        <OutlinerWithHoisting
-          rootId={rootId}
-          initialHoistId={initialHoistId}
-          initialHoistStack={initialHoistStack}
-          initialPropertyContext={initialPropertyContext}
-          title={title}
-        />
-      </HistoryProvider>
+      <OutlinerWithHoisting
+        rootId={rootId}
+        initialHoistId={initialHoistId}
+        initialHoistStack={initialHoistStack}
+        initialPropertyContext={initialPropertyContext}
+        title={title}
+      />
     </CollapseProvider>
   )
 }

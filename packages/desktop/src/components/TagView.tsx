@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlinerProvider } from '../contexts/OutlinerContext.js'
-import { HistoryProvider } from '../contexts/HistoryContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
@@ -106,8 +105,7 @@ export function TagView({ tag }: TagViewProps) {
 
   return (
     <CollapseProvider storageKey={`aleph:tag-view-expanded:${tag}`} defaultCollapsed>
-      <HistoryProvider>
-        <OutlinerProvider containerRef={containerRef}>
+      <OutlinerProvider containerRef={containerRef}>
           <div className="outliner" ref={containerRef}>
             {canGoBack && (
               <nav className="breadcrumb-bar">
@@ -152,8 +150,7 @@ export function TagView({ tag }: TagViewProps) {
               )}
             </div>
           </div>
-        </OutlinerProvider>
-      </HistoryProvider>
+      </OutlinerProvider>
     </CollapseProvider>
   )
 }

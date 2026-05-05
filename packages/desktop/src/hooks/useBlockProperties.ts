@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { BlockProperty, PropertyValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import {
+  recordRemovePropertyValue,
+  recordReorderPropertyValues,
+} from '../services/history/index.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 
 export function useBlockProperties(blockId: string) {
@@ -37,16 +41,26 @@ export function useBlockProperties(blockId: string) {
   }, [])
 
   const removeValue = useCallback(async (valueId: string, propertyId: string) => {
-    await localDataService.removePropertyValue(valueId)
+    // Capture pre-state so undo can restore the value with its original
+    // text and ref. We have it in the hook's `properties` snapshot.
+    const prop = properties.find(p => p.id === propertyId)
+    const v = prop?.values.find(val => val.id === valueId)
+    if (v) {
+      await recordRemovePropertyValue(valueId, propertyId, v.value, v.refBlockId ?? null)
+    } else {
+      await localDataService.removePropertyValue(valueId)
+    }
     setProperties(prev => prev.map(p =>
       p.id === propertyId
         ? { ...p, values: p.values.filter(v => v.id !== valueId) }
         : p
     ))
-  }, [])
+  }, [properties])
 
   const reorderValues = useCallback(async (propertyId: string, valueIds: string[]) => {
-    await localDataService.reorderPropertyValues(propertyId, valueIds)
+    const prop = properties.find(p => p.id === propertyId)
+    const before = prop ? prop.values.map(v => v.id) : valueIds
+    await recordReorderPropertyValues(propertyId, before, valueIds)
     setProperties(prev => prev.map(p => {
       if (p.id !== propertyId) return p
       const ordered = valueIds
@@ -57,7 +71,7 @@ export function useBlockProperties(blockId: string) {
         .filter((v): v is PropertyValue => v !== null)
       return { ...p, values: ordered }
     }))
-  }, [])
+  }, [properties])
 
   return { properties, setProperty, addValue, removeValue, reorderValues }
 }

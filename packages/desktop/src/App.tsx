@@ -10,6 +10,8 @@ import type { Section } from './contexts/NavigationContext.js'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
+import { historyStore } from './services/history/index.js'
+import { useDataVersion } from './contexts/DataVersion.js'
 import { workspaceService } from './services/workspace-service.js'
 import { startWindowDrag, toggleWindowMaximize } from './lib/tauri.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
@@ -275,6 +277,7 @@ function CalendarSection() {
 
 function AppContent() {
   const { view } = useNavigationContext()
+  const { bump } = useDataVersion()
   const [searchOpen, setSearchOpen] = useState(false)
 
   // Cmd/Ctrl+F opens global search. We intercept it before the WebView's
@@ -288,6 +291,38 @@ function AppContent() {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Wire the history store and install the single global Cmd+Z / Cmd+Shift+Z
+  // handler. Capture phase so we run before contentEditable's native undo —
+  // the only place undo is interpreted in the app.
+  useEffect(() => {
+    historyStore.setBump(bump)
+  }, [bump])
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey)) return
+      const key = e.key.toLowerCase()
+      if (key === 'z') {
+        // Don't fight inputs/textareas (e.g. tag-name field) — they get their
+        // own native undo. The contentEditable rows are not <input>/<textarea>.
+        const active = document.activeElement
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return
+        e.preventDefault()
+        if (e.shiftKey) void historyStore.redo()
+        else void historyStore.undo()
+        return
+      }
+      if (key === 'y' && !e.shiftKey) {
+        // Windows-style redo.
+        const active = document.activeElement
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return
+        e.preventDefault()
+        void historyStore.redo()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
   let body: React.ReactNode

@@ -19,9 +19,9 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
-import { useHistoryContext } from '../contexts/HistoryContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
+import { historyStore, recordMovePlacement, recordRemovePlacement, recordConvertToClone, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -96,7 +96,6 @@ export function OutlineItem({
   // presses that would otherwise each call createBlock with the same position).
   const isProcessing = useRef(false)
   const ctx = useOutlinerContext()
-  const historyCtx = useHistoryContext()
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
   const isSearchKind = item.block.kind === 'search'
@@ -145,57 +144,56 @@ export function OutlineItem({
       if (isProcessing.current) return
       isProcessing.current = true
       try {
-        // A1: cursor was at position 0 — create empty sibling above; cursor stays here.
-        if (head === '') {
-          const prevSibling = siblings[selfIndex - 1]
-          const newItem = await localDataService.createBlock(
-            '',
-            null,
-            parentBlockId,
-            generateKeyBetween(prevSibling?.placement.position ?? null, item.placement.position),
-          )
-          historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
-          bump([`children:${parentBlockId}`])
-          // Do NOT move focus — cursor stays in the original block.
-          return
-        }
+        await historyStore.batch('enter-split', async () => {
+          // A1: cursor was at position 0 — create empty sibling above; cursor stays here.
+          if (head === '') {
+            const prevSibling = siblings[selfIndex - 1]
+            await localDataService.createBlock(
+              '',
+              null,
+              parentBlockId,
+              generateKeyBetween(prevSibling?.placement.position ?? null, item.placement.position),
+            )
+            bump([`children:${parentBlockId}`])
+            return
+          }
 
-        // Save head to current block (DOM was already updated by useBlockEditor).
-        if (head !== item.block.content) {
-          await localDataService.updateBlock(item.block.id, head, null)
-          bump([`block:${item.block.id}`])
-        }
+          // Save head to current block (DOM was already updated by useBlockEditor).
+          if (head !== item.block.content) {
+            await localDataService.updateBlock(item.block.id, head, null)
+            bump([`block:${item.block.id}`])
+          }
 
-        let newItem
-        if (hasChildren && !collapsed) {
-          // Block has visible children. Insert as the new first child so the
-          // cursor lands on the row immediately below the current block.
-          const firstChildPos = children[0]?.placement.position ?? null
-          newItem = await localDataService.createBlock(
-            tail,
-            null,
-            item.block.id,
-            generateKeyBetween(null, firstChildPos),
+          let newItem
+          if (hasChildren && !collapsed) {
+            // Block has visible children. Insert as the new first child so the
+            // cursor lands on the row immediately below the current block.
+            const firstChildPos = children[0]?.placement.position ?? null
+            newItem = await localDataService.createBlock(
+              tail,
+              null,
+              item.block.id,
+              generateKeyBetween(null, firstChildPos),
+            )
+          } else {
+            // No visible children — create as sibling after this block.
+            const nextSibling = siblings[selfIndex + 1]
+            newItem = await localDataService.createBlock(
+              tail,
+              null,
+              parentBlockId,
+              generateKeyBetween(
+                item.placement.position,
+                nextSibling?.placement.position ?? null,
+              ),
+            )
+          }
+          ctx.requestFocus(newItem.block.id)
+          bump(hasChildren && !collapsed
+            ? [`children:${item.block.id}`]
+            : [`children:${parentBlockId}`]
           )
-        } else {
-          // No visible children — create as sibling after this block.
-          const nextSibling = siblings[selfIndex + 1]
-          newItem = await localDataService.createBlock(
-            tail,
-            null,
-            parentBlockId,
-            generateKeyBetween(
-              item.placement.position,
-              nextSibling?.placement.position ?? null,
-            ),
-          )
-        }
-        historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
-        ctx.requestFocus(newItem.block.id)
-        bump(hasChildren && !collapsed
-          ? [`children:${item.block.id}`]
-          : [`children:${parentBlockId}`]
-        )
+        }, item.block.id)
       } finally {
         isProcessing.current = false
       }
@@ -209,7 +207,6 @@ export function OutlineItem({
       item.placement.position,
       parentBlockId,
       ctx,
-      historyCtx,
       bump,
       siblings,
       selfIndex,
@@ -241,13 +238,12 @@ export function OutlineItem({
       // Force this row open so the user actually sees the child they just
       // created — same reasoning as the indent path.
       ensureExpanded(item.placement.id)
-      historyCtx.push([{ type: 'create', blockId: newItem.block.id }])
       ctx.requestFocus(newItem.block.id)
       bump([`children:${item.block.id}`])
     } finally {
       isProcessing.current = false
     }
-  }, [children, item.block.id, item.placement.id, ctx, historyCtx, bump, ensureExpanded])
+  }, [children, item.block.id, item.placement.id, ctx, bump, ensureExpanded])
 
   const handleBackspaceEmpty = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
@@ -277,7 +273,6 @@ export function OutlineItem({
       // Auto-deleting these would silently destroy meaningful structure
       // (other clone placements, descendant subtrees).
       if (item.placementCount === 1 && !hasChildren) {
-        historyCtx.push([{ type: 'trash', blockId: item.block.id }])
         await localDataService.trashBlock(item.block.id)
         bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       }
@@ -290,7 +285,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placementCount, parentBlockId, ctx, historyCtx, bump, isSearchKind, hasChildren])
+  }, [item.block.id, item.placementCount, parentBlockId, ctx, bump, isSearchKind, hasChildren])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -314,32 +309,36 @@ export function OutlineItem({
 
         setCursorAt(prevInfo.el, joinOffset)
 
-        // Persist: update prev block, remove current block.
-        await localDataService.updateBlock(prevInfo.blockId, mergedContent, null)
-        await localDataService.trashBlock(item.block.id)
-
-        // Transfer this block's children to the prev block (appended after existing children).
-        if (hasChildren) {
-          const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
-          let lastPos =
-            prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
-          for (const child of children) {
-            const newPos = generateKeyBetween(lastPos, null)
-            await localDataService.movePlacement(child.placement.id, prevInfo.blockId, newPos)
-            lastPos = newPos
+        // One history batch wraps content edit + trash + child re-parents so
+        // a single Cmd+Z restores all three. The recorded data service
+        // auto-records updateBlock and trashBlock; recordMovePlacement
+        // records the placement moves with their old parent / position.
+        await historyStore.batch('merge-prev', async () => {
+          await localDataService.updateBlock(prevInfo.blockId, mergedContent, null)
+          await localDataService.trashBlock(item.block.id)
+          if (hasChildren) {
+            const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
+            let lastPos =
+              prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
+            for (const child of children) {
+              const newPos = generateKeyBetween(lastPos, null)
+              await recordMovePlacement(
+                child.placement.id,
+                item.block.id,
+                child.placement.position,
+                prevInfo.blockId,
+                newPos,
+              )
+              lastPos = newPos
+            }
           }
-        }
-
-        historyCtx.push([
-          { type: 'content', blockId: prevInfo.blockId, before: prevContent, after: mergedContent },
-          { type: 'trash', blockId: item.block.id },
-        ])
+        }, prevInfo.blockId)
         bump()
       } finally {
         isProcessing.current = false
       }
     },
-    [item.block.id, hasChildren, children, ctx, historyCtx, bump],
+    [item.block.id, hasChildren, children, ctx, bump],
   )
 
   const handleMergeWithNext = useCallback(async () => {
@@ -353,11 +352,8 @@ export function OutlineItem({
       const currentContent = divRef.current ? serializeEditorDOM(divRef.current) : ''
       const nextContent = serializeEditorDOM(nextInfo.el)
       const mergedContent = currentContent + nextContent
-      // Cursor lands at the join in visible-text space, where the current
-      // block's visible content ends.
       const cursorOffset = contentToPlainText(currentContent).length
 
-      // Update this block's DOM immediately.
       if (divRef.current) {
         setEditorContent(divRef.current, mergedContent)
         divRef.current.dispatchEvent(new Event('input', { bubbles: true }))
@@ -365,31 +361,31 @@ export function OutlineItem({
         setCursorAt(divRef.current, cursorOffset)
       }
 
-      // Persist: update this block, remove next block.
-      await localDataService.updateBlock(item.block.id, mergedContent, null)
-      await localDataService.trashBlock(nextInfo.blockId)
-
-      // Transfer next block's children to this block (appended after existing children).
-      if (nextChildren.length > 0) {
-        const currentExistingChildren = await localDataService.getChildren(item.block.id)
-        let lastPos =
-          currentExistingChildren[currentExistingChildren.length - 1]?.placement.position ?? null
-        for (const child of nextChildren) {
-          const newPos = generateKeyBetween(lastPos, null)
-          await localDataService.movePlacement(child.placement.id, item.block.id, newPos)
-          lastPos = newPos
+      await historyStore.batch('merge-next', async () => {
+        await localDataService.updateBlock(item.block.id, mergedContent, null)
+        await localDataService.trashBlock(nextInfo.blockId)
+        if (nextChildren.length > 0) {
+          const currentExistingChildren = await localDataService.getChildren(item.block.id)
+          let lastPos =
+            currentExistingChildren[currentExistingChildren.length - 1]?.placement.position ?? null
+          for (const child of nextChildren) {
+            const newPos = generateKeyBetween(lastPos, null)
+            await recordMovePlacement(
+              child.placement.id,
+              nextInfo.blockId,
+              child.placement.position,
+              item.block.id,
+              newPos,
+            )
+            lastPos = newPos
+          }
         }
-      }
-
-      historyCtx.push([
-        { type: 'content', blockId: item.block.id, before: currentContent, after: mergedContent },
-        { type: 'trash', blockId: nextInfo.blockId },
-      ])
+      }, item.block.id)
       bump()
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, ctx, historyCtx, bump, divRef])
+  }, [item.block.id, ctx, bump, divRef])
 
   const handleTab = useCallback(async () => {
     if (isProcessing.current) return
@@ -398,20 +394,26 @@ export function OutlineItem({
       if (selfIndex === 0) return // first sibling — nowhere to indent into
       const prevSibling = siblings[selfIndex - 1]
       if (!prevSibling) return
+      // Snapshot the active typing run BEFORE awaiting any data calls.
+      // Without this, keystrokes that race in during the awaits keep
+      // extending the same run and Cmd+Z would later revert the entire
+      // pre+post-Tab text in one shot instead of just the post-Tab part.
+      // The snapshot is pushed AFTER the move command so Cmd+Z still
+      // reverts the typing first.
+      const preTabTypingSnapshot = snapshotActiveTextEdit()
       const prevChildren = await localDataService.getChildren(prevSibling.block.id)
       const lastPrevChild = prevChildren[prevChildren.length - 1]
       const newPosition = generateKeyBetween(lastPrevChild?.placement.position ?? null, null)
-      historyCtx.push([
-        {
-          type: 'move',
-          placementId: item.placement.id,
-          oldParentId: parentBlockId,
-          oldPos: item.placement.position,
-          newParentId: prevSibling.block.id,
-          newPos: newPosition,
-        },
-      ])
-      await localDataService.movePlacement(item.placement.id, prevSibling.block.id, newPosition)
+      await recordMovePlacement(
+        item.placement.id,
+        parentBlockId,
+        item.placement.position,
+        prevSibling.block.id,
+        newPosition,
+      )
+      if (preTabTypingSnapshot) pushSnapshot(preTabTypingSnapshot)
+      // Capture any during-await typing as its own run, also AFTER the move.
+      flushTextEdit()
       // The new parent's row may have been sitting at the default-collapsed
       // initial state (no manual expand toggle since creation). Without
       // this, the freshly-indented child is hidden and the user can't
@@ -439,7 +441,7 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, historyCtx, bump, ensureExpanded, setChildrenOverride])
+  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride])
 
   const handleShiftTab = useCallback(async () => {
     if (isProcessing.current) return
@@ -447,6 +449,8 @@ export function OutlineItem({
     try {
       if (grandparentBlockId === null) return // root level — can't dedent further
       if (parentIsCalendarBlock) return // can't escape a calendar block
+      // See handleTab for why we snapshot pre-await; same race applies.
+      const preTabTypingSnapshot = snapshotActiveTextEdit()
       // Find where the current parent sits in the grandparent's children list
       // so we can insert this block immediately after it.
       const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
@@ -457,17 +461,15 @@ export function OutlineItem({
         parentEntry?.placement.position ?? null,
         nextAfterParent?.placement.position ?? null,
       )
-      historyCtx.push([
-        {
-          type: 'move',
-          placementId: item.placement.id,
-          oldParentId: parentBlockId,
-          oldPos: item.placement.position,
-          newParentId: grandparentBlockId,
-          newPos: newPosition,
-        },
-      ])
-      await localDataService.movePlacement(item.placement.id, grandparentBlockId, newPosition)
+      await recordMovePlacement(
+        item.placement.id,
+        parentBlockId,
+        item.placement.position,
+        grandparentBlockId,
+        newPosition,
+      )
+      if (preTabTypingSnapshot) pushSnapshot(preTabTypingSnapshot)
+      flushTextEdit()
       // Prefetch + override so both useChildren updates land in the same
       // render commit — same flicker concern as handleTab.
       const [oldList, newList] = await Promise.all([
@@ -483,7 +485,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentIsCalendarBlock, ctx, historyCtx, bump, setChildrenOverride])
+  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentIsCalendarBlock, ctx, bump, setChildrenOverride])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -501,23 +503,22 @@ export function OutlineItem({
         before?.placement.position ?? null,
         target?.placement.position ?? null,
       )
-      historyCtx.push([
-        {
-          type: 'move',
-          placementId: item.placement.id,
-          oldParentId: parentBlockId,
-          oldPos: item.placement.position,
-          newParentId: parentBlockId,
-          newPos,
-        },
-      ])
-      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+      const preTypingSnapshot = snapshotActiveTextEdit()
+      await recordMovePlacement(
+        item.placement.id,
+        parentBlockId,
+        item.placement.position,
+        parentBlockId,
+        newPos,
+      )
+      if (preTypingSnapshot) pushSnapshot(preTypingSnapshot)
+      flushTextEdit()
       ctx.forcePendingFocus(item.block.id)
       bump([`children:${parentBlockId}`])
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, bump])
 
   // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
@@ -531,23 +532,22 @@ export function OutlineItem({
         target?.placement.position ?? null,
         after?.placement.position ?? null,
       )
-      historyCtx.push([
-        {
-          type: 'move',
-          placementId: item.placement.id,
-          oldParentId: parentBlockId,
-          oldPos: item.placement.position,
-          newParentId: parentBlockId,
-          newPos,
-        },
-      ])
-      await localDataService.movePlacement(item.placement.id, parentBlockId, newPos)
+      const preTypingSnapshot = snapshotActiveTextEdit()
+      await recordMovePlacement(
+        item.placement.id,
+        parentBlockId,
+        item.placement.position,
+        parentBlockId,
+        newPos,
+      )
+      if (preTypingSnapshot) pushSnapshot(preTypingSnapshot)
+      flushTextEdit()
       ctx.forcePendingFocus(item.block.id)
       bump([`children:${parentBlockId}`])
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, historyCtx, bump])
+  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, bump])
 
   const handleDeleteBlock = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
@@ -559,9 +559,15 @@ export function OutlineItem({
       // detach only the placement, not trash the underlying block (which
       // would wipe every other rendering of the same block).
       if (item.placementCount > 1) {
-        await localDataService.removePlacement(item.placement.id)
+        // Multi-placement: detach this rendering. recordRemovePlacement
+        // captures the parent + position so undo can restore.
+        await recordRemovePlacement(
+          item.placement.id,
+          item.block.id,
+          parentBlockId,
+          item.placement.position,
+        )
       } else {
-        historyCtx.push([{ type: 'trash', blockId: item.block.id }])
         await localDataService.trashBlock(item.block.id)
       }
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
@@ -569,7 +575,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement.id, item.placementCount, parentBlockId, ctx, historyCtx, bump])
+  }, [item.block.id, item.placement.id, item.placement.position, item.placementCount, parentBlockId, ctx, bump])
 
   const {
     handleKeyDown,
@@ -600,15 +606,17 @@ export function OutlineItem({
     onMoveDown: handleMoveDown,
     onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
       ? async () => {
-          await localDataService.setBlockKind(item.block.id, 'search')
-          await localDataService.setSearchQuery(item.block.id, { filter: null })
-          // Default placeholder title; the user can rename it later. We seed
-          // both the DB and the live editor DOM because useBlockEditor only
-          // initializes content on mount and the row is mid-edit when this
-          // fires (the `?` was just stripped from the contentEditable).
-          const defaultName = '(Untitled Search)'
-          await localDataService.updateBlock(item.block.id, defaultName, null)
-          if (divRef.current) setEditorContent(divRef.current, defaultName)
+          await historyStore.batch('search-prefix', async () => {
+            await localDataService.setBlockKind(item.block.id, 'search')
+            await localDataService.setSearchQuery(item.block.id, { filter: null })
+            // Default placeholder title; the user can rename it later. We seed
+            // both the DB and the live editor DOM because useBlockEditor only
+            // initializes content on mount and the row is mid-edit when this
+            // fires (the `?` was just stripped from the contentEditable).
+            const defaultName = '(Untitled Search)'
+            await localDataService.updateBlock(item.block.id, defaultName, null)
+            if (divRef.current) setEditorContent(divRef.current, defaultName)
+          }, item.block.id)
           // Force the row open so the SearchSetupPanel below it actually
           // renders without a click — pairs with the `searchpanel:` key
           // prefix that opens the panel itself by default.
@@ -810,7 +818,6 @@ export function OutlineItem({
       // would silently destroy meaningful structure. The empty row stays put
       // and the user can remove it explicitly via the contextual menu.
       if (item.placementCount > 1 || hasChildren) return
-      historyCtx.push([{ type: 'trash', blockId: item.block.id }])
       await localDataService.trashBlock(item.block.id)
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       return
@@ -821,7 +828,7 @@ export function OutlineItem({
       if (soleLink && soleLink.id !== item.block.id) {
         try {
           const libPosition = generateKeyBetween(null, null)
-          await localDataService.convertToClone(item.placement.id, soleLink.id, libPosition)
+          await recordConvertToClone(item.placement.id, item.block.id, soleLink.id, libPosition)
           bump([`children:${parentBlockId}`])
           return
         } catch {
@@ -829,7 +836,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, item.block.id, item.placement.id, item.placementCount, divRef, historyCtx, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, isSearchKind])
+  }, [handleEditorBlur, item.block.id, item.placement.id, item.placementCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   const handleDivMouseDown = useLinkClickHoist(
@@ -1084,15 +1091,17 @@ export function OutlineItem({
         onDelete={handleDeleteBlock}
         onTurnIntoSearch={!isSearchKind && !PROTECTED_IDS.has(item.block.id)
           ? async () => {
-              await localDataService.setBlockKind(item.block.id, 'search')
-              await localDataService.setSearchQuery(item.block.id, { filter: null })
-              // Preserve any existing content as the title; only seed the
-              // placeholder when the row was empty.
-              if (item.block.content.length === 0) {
-                const defaultName = '(Untitled Search)'
-                await localDataService.updateBlock(item.block.id, defaultName, null)
-                if (divRef.current) setEditorContent(divRef.current, defaultName)
-              }
+              await historyStore.batch('turn-into-search', async () => {
+                await localDataService.setBlockKind(item.block.id, 'search')
+                await localDataService.setSearchQuery(item.block.id, { filter: null })
+                // Preserve any existing content as the title; only seed the
+                // placeholder when the row was empty.
+                if (item.block.content.length === 0) {
+                  const defaultName = '(Untitled Search)'
+                  await localDataService.updateBlock(item.block.id, defaultName, null)
+                  if (divRef.current) setEditorContent(divRef.current, defaultName)
+                }
+              }, item.block.id)
               ensureExpanded(item.placement.id)
               bump([`block:${item.block.id}`, `children:${parentBlockId}`, `search:${item.block.id}`])
             }

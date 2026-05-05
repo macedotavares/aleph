@@ -1,0 +1,358 @@
+import type { LocalDataService } from '../local-data-service.js'
+import type { Batch, Command } from './types.js'
+
+const CAPACITY = 500
+
+type BumpFn = (topics?: string[]) => void
+
+class HistoryStore {
+  private past: Batch[] = []
+  private future: Batch[] = []
+  private active: Batch | null = null
+  private busy = false
+  private bumpFn: BumpFn = () => {}
+  private rawService: LocalDataService | null = null
+  private flushTextEditFn: () => void = () => {}
+
+  setBump(fn: BumpFn) {
+    this.bumpFn = fn
+  }
+
+  setRawService(svc: LocalDataService) {
+    this.rawService = svc
+  }
+
+  /** Coalescer registers itself so undo/redo can flush the active typing run. */
+  setFlushTextEdit(fn: () => void) {
+    this.flushTextEditFn = fn
+  }
+
+  /** Add a single command to the current batch (or start a one-shot batch). */
+  run(command: Command, primaryBlockId: string | null = null): void {
+    if (this.active) {
+      this.active.commands.push(command)
+      if (primaryBlockId && !this.active.primaryBlockId) {
+        this.active.primaryBlockId = primaryBlockId
+      }
+      return
+    }
+    this.pushBatch({
+      label: command.kind,
+      commands: [command],
+      primaryBlockId: primaryBlockId ?? primaryBlockIdForCommand(command),
+    })
+  }
+
+  /**
+   * Group commands into one batch. Nested batches join the outer batch.
+   * `primaryBlockId` is the block that should receive focus after a future
+   * undo/redo replay (typically the active editor at the time of the action).
+   */
+  async batch<T>(
+    label: string,
+    fn: () => T | Promise<T>,
+    primaryBlockId: string | null = null,
+  ): Promise<T> {
+    if (this.active) {
+      // Nested — join outer batch.
+      return await fn()
+    }
+    this.active = { label, commands: [], primaryBlockId }
+    try {
+      const result = await fn()
+      const batch = this.active
+      this.active = null
+      if (batch.commands.length > 0) this.pushBatch(batch)
+      return result
+    } catch (err) {
+      // On error, drop the partial batch (the forward ops that did run will
+      // not be undoable from here). The user would have seen the error.
+      this.active = null
+      throw err
+    }
+  }
+
+  private pushBatch(batch: Batch) {
+    this.past.push(batch)
+    if (this.past.length > CAPACITY) this.past.shift()
+    this.future = []
+  }
+
+  async undo(): Promise<void> {
+    if (this.busy) return
+    // Flush any in-progress typing run so the latest characters are on the stack.
+    this.flushTextEditFn()
+    const batch = this.past.pop()
+    if (!batch) return
+    this.busy = true
+    try {
+      await this.replay(batch.commands, 'undo')
+      this.future.push(batch)
+      this.bumpFn()
+      this.focusBatch(batch)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  async redo(): Promise<void> {
+    if (this.busy) return
+    this.flushTextEditFn()
+    const batch = this.future.pop()
+    if (!batch) return
+    this.busy = true
+    try {
+      await this.replay(batch.commands, 'redo')
+      this.past.push(batch)
+      this.bumpFn()
+      this.focusBatch(batch)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  /** Drop all history. Caller-controlled; not invoked automatically today. */
+  clear(): void {
+    this.past = []
+    this.future = []
+    this.active = null
+  }
+
+  private async replay(commands: Command[], dir: 'undo' | 'redo'): Promise<void> {
+    const svc = this.rawService
+    if (!svc) return
+    const ordered = dir === 'undo' ? [...commands].reverse() : commands
+    // Suppress the typing coalescer while we mutate the DOM. Replay dispatches
+    // a synthetic `input` event from `setBlockDomContent` to reset each
+    // block's autosave timer; that event would otherwise feed back into
+    // `updateTextEdit` and create a phantom typing run that oscillates with
+    // each subsequent undo.
+    this.coalescerSuspend?.()
+    try {
+      for (const cmd of ordered) {
+        try {
+          await applyCommand(svc, cmd, dir)
+        } catch (err) {
+          // Stale target (block trashed permanently, placement gone, etc.).
+          // Skip and continue — the batch still travels between stacks so redo
+          // remains symmetric.
+          // eslint-disable-next-line no-console
+          console.warn('[history] skipped command on replay', cmd, err)
+        }
+      }
+    } finally {
+      this.coalescerResume?.()
+    }
+  }
+
+  private coalescerSuspend: (() => void) | null = null
+  private coalescerResume: (() => void) | null = null
+
+  setCoalescerControls(suspend: () => void, resume: () => void) {
+    this.coalescerSuspend = suspend
+    this.coalescerResume = resume
+  }
+
+  private focusBatch(batch: Batch) {
+    const id = batch.primaryBlockId
+    if (!id) return
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-block-id="${cssEscape(id)}"]`)
+      if (!el) return
+      el.focus()
+      // Place caret at end without forcing a re-render.
+      const range = document.createRange()
+      const sel = window.getSelection()
+      range.selectNodeContents(el)
+      range.collapse(false)
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+    })
+  }
+}
+
+function cssEscape(s: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(s)
+  return s.replace(/"/g, '\\"')
+}
+
+function primaryBlockIdForCommand(cmd: Command): string | null {
+  switch (cmd.kind) {
+    case 'updateBlock':
+    case 'createBlock':
+    case 'trashBlock':
+    case 'addTag':
+    case 'removeTag':
+    case 'setBlockKind':
+    case 'setSearchQuery':
+    case 'setBlockProperty':
+    case 'linkUnlinkedMention':
+      return cmd.blockId
+    case 'createPlacement':
+    case 'removePlacement':
+      return cmd.blockId
+    case 'movePlacement':
+      return null
+    case 'addPropertyValue':
+    case 'removePropertyValue':
+    case 'reorderPropertyValues':
+    case 'rebindPropertyValueRef':
+      return null
+    case 'convertToClone':
+      return cmd.containerBlockId
+  }
+}
+
+async function applyCommand(
+  svc: LocalDataService,
+  cmd: Command,
+  dir: 'undo' | 'redo',
+): Promise<void> {
+  switch (cmd.kind) {
+    case 'updateBlock': {
+      const target = dir === 'undo' ? cmd.before : cmd.after
+      const targetKind = dir === 'undo' ? cmd.beforeKind : cmd.afterKind
+      await svc.updateBlock(cmd.blockId, target, targetKind)
+      // Mirror the change to any rendered editor for the same block so
+      // contenteditable doesn't repaint the stale text on the next React tick.
+      setBlockDomContent(cmd.blockId, target)
+      return
+    }
+    case 'createBlock': {
+      if (dir === 'undo') {
+        await svc.trashBlock(cmd.blockId)
+      } else {
+        await svc.restoreBlock(cmd.blockId)
+      }
+      return
+    }
+    case 'trashBlock': {
+      if (dir === 'undo') {
+        await svc.restoreBlock(cmd.blockId)
+      } else {
+        await svc.trashBlock(cmd.blockId)
+      }
+      return
+    }
+    case 'createPlacement': {
+      if (dir === 'undo') {
+        await svc.removePlacement(cmd.placementId)
+      } else {
+        // Re-create with the same placement id is not supported by the API;
+        // create a fresh placement at the same coordinates.
+        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position)
+      }
+      return
+    }
+    case 'removePlacement': {
+      if (dir === 'undo') {
+        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position)
+      } else {
+        await svc.removePlacement(cmd.placementId)
+      }
+      return
+    }
+    case 'movePlacement': {
+      const parent = dir === 'undo' ? cmd.oldParentId : cmd.newParentId
+      const pos = dir === 'undo' ? cmd.oldPos : cmd.newPos
+      await svc.movePlacement(cmd.placementId, parent, pos)
+      return
+    }
+    case 'addTag': {
+      if (dir === 'undo') await svc.removeTag(cmd.blockId, cmd.tag)
+      else await svc.addTag(cmd.blockId, cmd.tag)
+      return
+    }
+    case 'removeTag': {
+      if (dir === 'undo') await svc.addTag(cmd.blockId, cmd.tag)
+      else await svc.removeTag(cmd.blockId, cmd.tag)
+      return
+    }
+    case 'setBlockKind': {
+      const target = dir === 'undo' ? cmd.before : cmd.after
+      await svc.setBlockKind(cmd.blockId, target)
+      return
+    }
+    case 'setSearchQuery': {
+      const target = dir === 'undo' ? cmd.before : cmd.after
+      if (target) await svc.setSearchQuery(cmd.blockId, target)
+      // null target on undo means there was no prior query — leave the row
+      // alone; turning the kind back off is a separate command.
+      return
+    }
+    case 'setBlockProperty': {
+      const target = dir === 'undo' ? (cmd.before ?? '') : cmd.after
+      await svc.setBlockProperty(cmd.blockId, cmd.key, target, cmd.source)
+      return
+    }
+    case 'addPropertyValue': {
+      if (dir === 'undo') {
+        await svc.removePropertyValue(cmd.valueId)
+      } else {
+        // Fresh add — id minted server-side; we can't restore the original id.
+        // Best-effort: re-add and update the captured id so subsequent undo
+        // targets the new id.
+        const created = await svc.addPropertyValue(cmd.propertyId, cmd.value, cmd.refBlockId)
+        cmd.valueId = created.id
+      }
+      return
+    }
+    case 'removePropertyValue': {
+      if (dir === 'undo') {
+        const created = await svc.addPropertyValue(cmd.propertyId, cmd.value, cmd.refBlockId)
+        cmd.valueId = created.id
+      } else {
+        await svc.removePropertyValue(cmd.valueId)
+      }
+      return
+    }
+    case 'reorderPropertyValues': {
+      const target = dir === 'undo' ? cmd.before : cmd.after
+      await svc.reorderPropertyValues(cmd.propertyId, target)
+      return
+    }
+    case 'rebindPropertyValueRef': {
+      if (dir === 'undo') {
+        if (cmd.oldRefBlockId !== null) {
+          await svc.rebindPropertyValueRef(cmd.valueId, cmd.oldRefBlockId, cmd.oldLabel)
+        }
+      } else {
+        await svc.rebindPropertyValueRef(cmd.valueId, cmd.newRefBlockId, cmd.newLabel)
+      }
+      return
+    }
+    case 'convertToClone': {
+      if (dir === 'undo') {
+        // Restore the trashed container, then peel off the placements we created.
+        await svc.restoreBlock(cmd.containerBlockId)
+        if (cmd.newPlacementWasCreated) {
+          try { await svc.removePlacement(cmd.newPlacementId) } catch {}
+        }
+        if (cmd.libraryPlacementWasCreated && cmd.libraryPlacementId) {
+          try { await svc.removePlacement(cmd.libraryPlacementId) } catch {}
+        }
+      } else {
+        // Replay forward via the raw API.
+        await svc.convertToClone(cmd.containerPlacementId, cmd.referencedBlockId, cmd.libraryPosition)
+      }
+      return
+    }
+    case 'linkUnlinkedMention': {
+      const target = dir === 'undo' ? cmd.beforeContent : cmd.afterContent
+      await svc.updateBlock(cmd.blockId, target, null)
+      setBlockDomContent(cmd.blockId, target)
+      return
+    }
+  }
+}
+
+function setBlockDomContent(blockId: string, content: string): void {
+  const el = document.querySelector<HTMLDivElement>(`[data-block-id="${cssEscape(blockId)}"]`)
+  if (!el) return
+  el.textContent = content
+  // Reset autosave timer with the new content. Don't focus here — the store
+  // focuses the primary block once at the end of the batch.
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+export const historyStore = new HistoryStore()
