@@ -6,6 +6,7 @@ node_modules/
 dist/
 build/
 .turbo/
+*.tsbuildinfo
 
 # Rust/Tauri
 target/
@@ -29,6 +30,9 @@ Thumbs.db
 # IDE
 .vscode/settings.json
 .idea/
+
+# Local agent / tool state
+.claude/
 
 # Logs
 *.log
