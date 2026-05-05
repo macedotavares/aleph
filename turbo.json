@@ -14,7 +14,17 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "inputs": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src-tauri/src/**/*.rs",
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock",
+        "vitest.config.ts",
+        "package.json"
+      ]
     },
     "lint": {}
   }

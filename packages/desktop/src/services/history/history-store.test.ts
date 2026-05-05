@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { historyStore } from './history-store.js'
+import type { LocalDataService } from '../local-data-service.js'
+import type { Command } from './types.js'
+
+interface Recorder {
+  service: LocalDataService
+  calls: { method: string; args: unknown[] }[]
+}
+
+function recordingService(): Recorder {
+  const calls: Recorder['calls'] = []
+  const handler: ProxyHandler<LocalDataService> = {
+    get(_, prop) {
+      const method = String(prop)
+      return (...args: unknown[]) => {
+        calls.push({ method, args })
+        // Some methods need a non-undefined return shape.
+        if (method === 'addPropertyValue') return Promise.resolve({ id: 'pv-new' })
+        return Promise.resolve(undefined)
+      }
+    },
+  }
+  return { service: new Proxy({} as LocalDataService, handler), calls }
+}
+
+function updateCommand(blockId: string, before: string, after: string): Command {
+  return { kind: 'updateBlock', blockId, before, after, beforeKind: null, afterKind: null }
+}
+
+describe('historyStore', () => {
+  let recorder: Recorder
+
+  beforeEach(() => {
+    historyStore.clear()
+    recorder = recordingService()
+    historyStore.setRawService(recorder.service)
+  })
+
+  describe('run + undo + redo', () => {
+    it('round-trips a single updateBlock command', async () => {
+      historyStore.run(updateCommand('b1', 'before', 'after'))
+      await historyStore.undo()
+      expect(recorder.calls).toContainEqual({
+        method: 'updateBlock',
+        args: ['b1', 'before', null],
+      })
+      await historyStore.redo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'updateBlock',
+        args: ['b1', 'after', null],
+      })
+    })
+
+    it('clears the redo stack when a new command is run', async () => {
+      historyStore.run(updateCommand('b1', '', 'a'))
+      await historyStore.undo()
+      // After undo, future has the batch — redo would re-apply.
+      historyStore.run(updateCommand('b1', '', 'b'))
+      const before = recorder.calls.length
+      await historyStore.redo()
+      // Nothing was added because redo stack was cleared by the new run.
+      expect(recorder.calls.length).toBe(before)
+    })
+
+    it('inverts a trashBlock with restoreBlock on undo', async () => {
+      historyStore.run({ kind: 'trashBlock', blockId: 'b1' })
+      await historyStore.undo()
+      expect(recorder.calls).toContainEqual({ method: 'restoreBlock', args: ['b1'] })
+      await historyStore.redo()
+      expect(recorder.calls.at(-1)).toEqual({ method: 'trashBlock', args: ['b1'] })
+    })
+
+    it('inverts a movePlacement back to its old slot', async () => {
+      historyStore.run({
+        kind: 'movePlacement',
+        placementId: 'p1',
+        oldParentId: 'parent-a',
+        oldPos: 'a0',
+        newParentId: 'parent-b',
+        newPos: 'b0',
+      })
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'movePlacement',
+        args: ['p1', 'parent-a', 'a0'],
+      })
+    })
+  })
+
+  describe('batches', () => {
+    it('groups commands into one undo step', async () => {
+      await historyStore.batch('compound', async () => {
+        historyStore.run(updateCommand('b1', '', 'one'))
+        historyStore.run(updateCommand('b2', '', 'two'))
+      })
+
+      await historyStore.undo()
+      // Both updates are reverted in one undo, in reverse order.
+      const updateCalls = recorder.calls.filter((c) => c.method === 'updateBlock')
+      expect(updateCalls.map((c) => c.args[0])).toEqual(['b2', 'b1'])
+    })
+
+    it('drops a partial batch if the body throws', async () => {
+      await expect(
+        historyStore.batch('boom', async () => {
+          historyStore.run(updateCommand('b1', '', 'x'))
+          throw new Error('mid-batch failure')
+        }),
+      ).rejects.toThrow('mid-batch failure')
+
+      // Nothing on the past stack — Cmd+Z does nothing.
+      await historyStore.undo()
+      expect(recorder.calls).toHaveLength(0)
+    })
+  })
+
+  describe('replay resilience', () => {
+    it('continues past a stale command and still moves the batch between stacks', async () => {
+      const calls: { method: string; ok: boolean }[] = []
+      const flaky: ProxyHandler<LocalDataService> = {
+        get: (_, prop) => {
+          const method = String(prop)
+          return (..._args: unknown[]) => {
+            // Make `removePlacement` fail (e.g. the placement was already gone).
+            if (method === 'removePlacement') {
+              calls.push({ method, ok: false })
+              return Promise.reject(new Error('not found'))
+            }
+            calls.push({ method, ok: true })
+            return Promise.resolve(undefined)
+          }
+        },
+      }
+      historyStore.setRawService(new Proxy({} as LocalDataService, flaky))
+
+      await historyStore.batch('mixed', async () => {
+        historyStore.run({
+          kind: 'createPlacement',
+          placementId: 'p1',
+          blockId: 'b1',
+          parentId: null,
+          position: 'a0',
+        })
+        historyStore.run(updateCommand('b1', '', 'x'))
+      })
+
+      // Suppress the expected console.warn for the stale command so tests stay quiet.
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await historyStore.undo()
+      // Even though removePlacement (the inverse of createPlacement) failed,
+      // the updateBlock inverse still ran and the batch landed in `future`.
+      expect(calls.some((c) => c.method === 'updateBlock')).toBe(true)
+      // Redo must still find the batch on the future stack.
+      await historyStore.redo()
+      expect(calls.filter((c) => c.method === 'updateBlock')).toHaveLength(2)
+      warn.mockRestore()
+    })
+  })
+})
