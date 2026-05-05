@@ -404,6 +404,25 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         }
     }
 
+    // V14: placements.is_reference column. Added separately because SQLite
+    // ALTER TABLE has no IF NOT EXISTS; PRAGMA table_info probes idempotently
+    // so this is safe to run on every startup.
+    {
+        let has_is_reference: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(placements)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"is_reference".to_string())
+        };
+        if !has_is_reference {
+            conn.execute_batch(
+                "ALTER TABLE placements ADD COLUMN is_reference INTEGER NOT NULL DEFAULT 0;",
+            )?;
+        }
+    }
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(

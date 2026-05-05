@@ -1,3 +1,4 @@
+import type { BlockWithPlacement } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 
@@ -102,6 +103,29 @@ export async function recordRebindPropertyValueRef(
     newRefBlockId,
     newLabel,
   })
+}
+
+/**
+ * Reify-placement-to-wrapper: swap a placement that points at canonical X to
+ * point at a fresh wrapper block W with content `[[id:X][label]]`. Returns
+ * the new wrapper so callers can use its block id as the parent of the child
+ * they're about to create. Pre-state is captured so undo can collapse W back
+ * into a placement of X via the existing `convert_to_clone` path.
+ */
+export async function recordReifyPlacementToWrapper(
+  placementId: string,
+  canonicalBlockId: string,
+  libraryPosition: string,
+): Promise<BlockWithPlacement> {
+  const result = await svc().reifyPlacementToWrapper(placementId)
+  historyStore.run({
+    kind: 'reifyPlacementToWrapper',
+    placementId,
+    canonicalBlockId,
+    wrapperBlockId: result.block.id,
+    libraryPosition,
+  }, result.block.id)
+  return result
 }
 
 /**

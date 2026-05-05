@@ -22,7 +22,7 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordRemovePlacement, recordConvertToClone, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordRemovePlacement, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -36,9 +36,63 @@ import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
+// If the parent of a just-mutated row is a sole-link wrapper (own content is
+// `[[id:X][label]]`) and the mutation left it with zero children, collapse it
+// back into a placement of canonical X. This is the inverse direction of
+// `reify_placement_to_wrapper` — together they implement Tana's dynamic
+// wrapper/clone model: wrappers exist while there are local children, and
+// collapse to placements when emptied.
+//
+// The collapse uses the existing `convert_to_clone` plumbing which already
+// handles ensure-Library and dedupe at the parent. Any failure (canonical
+// trashed, etc.) is swallowed — leaving the wrapper as a regular sole-link
+// block is a benign fallback.
+//
+// `grandparentBlockId` and `bumpFn` are wired through so the caller doesn't
+// have to know whether a collapse actually fired: when it does, we bump the
+// *grandparent's* children topic, because the wrapper's row is what changed
+// in that list (W trashed, replaced by a placement of X). Bumping the
+// wrapper's own children topic is a no-op — those children are gone.
+async function maybeCollapseWrapper(
+  parentBlockId: string | null,
+  parentPlacementId: string | null,
+  grandparentBlockId: string | null,
+  bumpFn: (topics?: string[]) => void,
+): Promise<void> {
+  if (!parentBlockId || !parentPlacementId) return
+  if (PROTECTED_IDS.has(parentBlockId)) return
+  try {
+    const parentBlock = await localDataService.getBlock(parentBlockId)
+    const soleLink = parseSoleLink(parentBlock.content)
+    if (!soleLink) return
+    if (soleLink.id === parentBlockId) return // self-link — never collapse
+    const remaining = await localDataService.getChildren(parentBlockId)
+    if (remaining.length > 0) return
+    const libPosition = generateKeyBetween(null, null)
+    await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id, libPosition)
+    // Refresh the wrapper's parent so the row swaps from "wrapper W" to
+    // "placement of X" without waiting for a stray blur to retrigger
+    // bumps. `block:${parentBlockId}` invalidates anything still keyed on
+    // W (the trashed wrapper) so it can repaint as the canonical instead.
+    if (grandparentBlockId) {
+      bumpFn([`children:${grandparentBlockId}`, `block:${parentBlockId}`])
+    } else {
+      // Hoist root level — bump everything so the top-level outliner refreshes.
+      bumpFn()
+    }
+  } catch {
+    // Stale parent / canonical trashed — leave the wrapper as-is.
+  }
+}
+
 interface OutlineItemProps {
   item: BlockWithPlacement
   parentBlockId: string
+  // Parent's placement id — used to collapse a sole-link wrapper parent back
+  // into a placement of its canonical when this child's removal leaves the
+  // parent empty. Null at hoist roots and for OutlineItem renderings whose
+  // parent is a non-collapsible host (search results, references panel, etc.)
+  parentPlacementId?: string | null
   // Parent's parent blockId — where this block moves to on Shift+Tab.
   grandparentBlockId: string | null
   siblings: BlockWithPlacement[]
@@ -65,6 +119,7 @@ interface OutlineItemProps {
 export function OutlineItem({
   item,
   parentBlockId,
+  parentPlacementId = null,
   grandparentBlockId,
   siblings,
   selfIndex,
@@ -102,6 +157,11 @@ export function OutlineItem({
   const { ensureExpanded } = useCollapseContext()
   const isSearchKind = item.block.kind === 'search'
   const { items: storedChildren } = useChildren(item.block.id)
+  // Track whether this row has ever had children — gate for the reactive
+  // wrapper-collapse effect below. Without it, the effect would fire on
+  // initial mount (when children are briefly [] during the first fetch)
+  // and try to collapse rows that never had local children to begin with.
+  const hadChildrenRef = useRef(false)
   // Search nodes derive their visible children from the filter; we still
   // call useChildren above so hook order stays stable across renders.
   const { query: searchQuery } = useSearchQuery(isSearchKind ? item.block.id : '')
@@ -114,6 +174,58 @@ export function OutlineItem({
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
   const hasHiddenContent = hasChildren || hasProperties || isSearchKind
+
+  // Reactive wrapper-collapse: when this row's local children transition from
+  // some-to-zero AND its content is a sole-link to a different block (i.e.
+  // it's a wrapper), collapse it back into a placement of the canonical.
+  // This is the catch-all that doesn't require every delete path (marquee,
+  // drag-out, blur auto-trash, Backspace, context-menu Delete, etc.) to
+  // explicitly invoke `maybeCollapseWrapper` — we just react to the children
+  // list changing. The `hadChildrenRef` gate avoids firing on initial mount
+  // when `children` is briefly `[]` during the first fetch.
+  useEffect(() => {
+    if (children.length > 0) {
+      hadChildrenRef.current = true
+      return
+    }
+    if (!hadChildrenRef.current) return
+    if (isSearchKind) return // search results aren't real placements
+    if (PROTECTED_IDS.has(item.block.id)) return
+    const soleLink = parseSoleLink(item.block.content)
+    if (!soleLink) return
+    if (soleLink.id === item.block.id) return // self-link — not a wrapper
+    // Reset before firing so a future re-mount with the same blockId
+    // doesn't mis-flag the next "0 → ?" transition as collapse-eligible.
+    hadChildrenRef.current = false
+    let cancelled = false
+    void (async () => {
+      // Re-check children right before the call: a structural op (Tab indent
+      // moving a child onto this row) may have re-populated it between the
+      // render that emptied it and this microtask.
+      const remaining = await localDataService.getChildren(item.block.id)
+      if (cancelled || remaining.length > 0) return
+      try {
+        const libPosition = generateKeyBetween(null, null)
+        await recordConvertToClone(item.placement.id, item.block.id, soleLink.id, libPosition)
+        // Refresh the parent so the row swaps from "wrapper W" to "clone of X".
+        bump([`children:${parentBlockId}`, `block:${item.block.id}`])
+      } catch {
+        // Canonical missing/trashed — leave the wrapper alone rather than
+        // throwing in an effect.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [
+    children.length,
+    item.block.id,
+    item.block.content,
+    item.placement.id,
+    parentBlockId,
+    isSearchKind,
+    bump,
+  ])
 
   // Calendar block detection — determine role and format label.
   // calendarMeta has no year/month → this is a year block
@@ -230,22 +342,42 @@ export function OutlineItem({
     if (isProcessing.current) return
     isProcessing.current = true
     try {
-      const firstChildPos = children[0]?.placement.position ?? null
-      const newItem = await localDataService.createBlock(
-        '',
-        null,
-        item.block.id,
-        generateKeyBetween(null, firstChildPos),
-      )
-      // Force this row open so the user actually sees the child they just
-      // created — same reasoning as the indent path.
-      ensureExpanded(item.placement.id)
-      ctx.requestFocus(newItem.block.id)
-      bump([`children:${item.block.id}`])
+      await historyStore.batch('shift-enter-create-child', async () => {
+        // Reify only when this row is a *reference* placement (placementCount
+        // > 1 AND placement.isReference). Tag-clones / categorization
+        // placements share placementCount > 1 but their children should
+        // propagate, not become local. See `placements.is_reference` in the
+        // Rust schema.
+        let parent = item
+        if (item.placementCount > 1 && item.placement.isReference) {
+          const libPosition = generateKeyBetween(null, null)
+          parent = await recordReifyPlacementToWrapper(
+            item.placement.id,
+            item.block.id,
+            libPosition,
+          )
+        }
+        // After reify, the wrapper has no children yet; fall through with a
+        // recomputed firstChildPos against the (possibly new) parent.
+        const parentChildren = parent === item
+          ? children
+          : await localDataService.getChildren(parent.block.id)
+        const firstChildPos = parentChildren[0]?.placement.position ?? null
+        const newItem = await localDataService.createBlock(
+          '',
+          null,
+          parent.block.id,
+          generateKeyBetween(null, firstChildPos),
+        )
+        // Force the parent open so the user sees the child they just created.
+        ensureExpanded(parent.placement.id)
+        ctx.requestFocus(newItem.block.id)
+        bump([`children:${parent.block.id}`])
+      }, item.block.id)
     } finally {
       isProcessing.current = false
     }
-  }, [children, item.block.id, item.placement.id, ctx, bump, ensureExpanded])
+  }, [children, item, ctx, bump, ensureExpanded])
 
   const handleBackspaceEmpty = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
@@ -275,7 +407,10 @@ export function OutlineItem({
       // Auto-deleting these would silently destroy meaningful structure
       // (other clone placements, descendant subtrees).
       if (item.placementCount === 1 && !hasChildren) {
-        await localDataService.trashBlock(item.block.id)
+        await historyStore.batch('backspace-trash', async () => {
+          await localDataService.trashBlock(item.block.id)
+          await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
+        }, item.block.id)
         bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       }
       if (prevInfo) {
@@ -287,7 +422,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placementCount, parentBlockId, ctx, bump, isSearchKind, hasChildren])
+  }, [item.block.id, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -334,13 +469,16 @@ export function OutlineItem({
               lastPos = newPos
             }
           }
+          // Item is trashed — if its parent was a sole-link wrapper and item
+          // was the last child, collapse the wrapper back into a placement.
+          await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
         }, prevInfo.blockId)
         bump()
       } finally {
         isProcessing.current = false
       }
     },
-    [item.block.id, hasChildren, children, ctx, bump],
+    [item.block.id, hasChildren, children, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump],
   )
 
   const handleMergeWithNext = useCallback(async () => {
@@ -403,40 +541,58 @@ export function OutlineItem({
       // The snapshot is pushed AFTER the move command so Cmd+Z still
       // reverts the typing first.
       const preTabTypingSnapshot = snapshotActiveTextEdit()
-      const prevChildren = await localDataService.getChildren(prevSibling.block.id)
-      const lastPrevChild = prevChildren[prevChildren.length - 1]
-      const newPosition = generateKeyBetween(lastPrevChild?.placement.position ?? null, null)
-      await recordMovePlacement(
-        item.placement.id,
-        parentBlockId,
-        item.placement.position,
-        prevSibling.block.id,
-        newPosition,
-      )
-      if (preTabTypingSnapshot) pushSnapshot(preTabTypingSnapshot)
-      // Capture any during-await typing as its own run, also AFTER the move.
-      flushTextEdit()
-      // The new parent's row may have been sitting at the default-collapsed
-      // initial state (no manual expand toggle since creation). Without
-      // this, the freshly-indented child is hidden and the user can't
-      // continue typing into it.
-      ensureExpanded(prevSibling.placement.id)
-      // Prefetch both children lists so the next render of each useChildren
-      // applies its update synchronously from the override cache instead of
-      // awaiting independent SQLite fetches — that would otherwise paint an
-      // intermediate frame (block missing from old parent, not yet in new
-      // one, or duplicated) and the user sees the rows below "slide back
-      // and then down again".
-      const [oldList, newList] = await Promise.all([
-        localDataService.getChildren(parentBlockId),
-        localDataService.getChildren(prevSibling.block.id),
-      ])
-      setChildrenOverride(parentBlockId ?? 'null', oldList)
-      setChildrenOverride(prevSibling.block.id, newList)
-      // forcePendingFocus, not requestFocus: the block unmounts from this parent and
-      // remounts under prevSibling, so the focusMap entry for this block is stale.
-      ctx.forcePendingFocus(item.block.id)
-      bump([`children:${parentBlockId}`, `children:${prevSibling.block.id}`])
+      // If the previous sibling renders as a *reference* placement of a
+      // canonical (placementCount > 1 AND placement.isReference), reify it
+      // into a local wrapper so the indented row becomes local instead of
+      // propagating to every other placement of the canonical. Tag-clones
+      // (isReference=false) have placementCount > 1 too but represent
+      // categorization — children should propagate, so we skip reify there.
+      // See `placements.is_reference` in the Rust schema for the full model.
+      await historyStore.batch('tab-indent', async () => {
+        let target = prevSibling
+        if (prevSibling.placementCount > 1 && prevSibling.placement.isReference) {
+          const libPosition = generateKeyBetween(null, null)
+          target = await recordReifyPlacementToWrapper(
+            prevSibling.placement.id,
+            prevSibling.block.id,
+            libPosition,
+          )
+        }
+        const prevChildren = await localDataService.getChildren(target.block.id)
+        const lastPrevChild = prevChildren[prevChildren.length - 1]
+        const newPosition = generateKeyBetween(lastPrevChild?.placement.position ?? null, null)
+        await recordMovePlacement(
+          item.placement.id,
+          parentBlockId,
+          item.placement.position,
+          target.block.id,
+          newPosition,
+        )
+        if (preTabTypingSnapshot) pushSnapshot(preTabTypingSnapshot)
+        // Capture any during-await typing as its own run, also AFTER the move.
+        flushTextEdit()
+        // The new parent's row may have been sitting at the default-collapsed
+        // initial state (no manual expand toggle since creation). Without
+        // this, the freshly-indented child is hidden and the user can't
+        // continue typing into it.
+        ensureExpanded(target.placement.id)
+        // Prefetch both children lists so the next render of each useChildren
+        // applies its update synchronously from the override cache instead of
+        // awaiting independent SQLite fetches — that would otherwise paint an
+        // intermediate frame (block missing from old parent, not yet in new
+        // one, or duplicated) and the user sees the rows below "slide back
+        // and then down again".
+        const [oldList, newList] = await Promise.all([
+          localDataService.getChildren(parentBlockId),
+          localDataService.getChildren(target.block.id),
+        ])
+        setChildrenOverride(parentBlockId ?? 'null', oldList)
+        setChildrenOverride(target.block.id, newList)
+        // forcePendingFocus, not requestFocus: the block unmounts from this parent and
+        // remounts under target, so the focusMap entry for this block is stale.
+        ctx.forcePendingFocus(item.block.id)
+        bump([`children:${parentBlockId}`, `children:${target.block.id}`])
+      }, item.block.id)
     } finally {
       // Defer reset: bump() schedules a re-render that unmounts this element and
       // fires blur. The reset must happen AFTER blur so the isProcessing guard in
@@ -463,13 +619,16 @@ export function OutlineItem({
         parentEntry?.placement.position ?? null,
         nextAfterParent?.placement.position ?? null,
       )
-      await recordMovePlacement(
-        item.placement.id,
-        parentBlockId,
-        item.placement.position,
-        grandparentBlockId,
-        newPosition,
-      )
+      await historyStore.batch('shift-tab', async () => {
+        await recordMovePlacement(
+          item.placement.id,
+          parentBlockId,
+          item.placement.position,
+          grandparentBlockId,
+          newPosition,
+        )
+        await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
+      }, item.block.id)
       if (preTabTypingSnapshot) pushSnapshot(preTabTypingSnapshot)
       flushTextEdit()
       // Prefetch + override so both useChildren updates land in the same
@@ -487,7 +646,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentIsCalendarBlock, ctx, bump, setChildrenOverride])
+  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -560,24 +719,27 @@ export function OutlineItem({
       // Clones have multiple placements — deleting *this rendering* must
       // detach only the placement, not trash the underlying block (which
       // would wipe every other rendering of the same block).
-      if (item.placementCount > 1) {
-        // Multi-placement: detach this rendering. recordRemovePlacement
-        // captures the parent + position so undo can restore.
-        await recordRemovePlacement(
-          item.placement.id,
-          item.block.id,
-          parentBlockId,
-          item.placement.position,
-        )
-      } else {
-        await localDataService.trashBlock(item.block.id)
-      }
+      await historyStore.batch('delete-block', async () => {
+        if (item.placementCount > 1) {
+          // Multi-placement: detach this rendering. recordRemovePlacement
+          // captures the parent + position so undo can restore.
+          await recordRemovePlacement(
+            item.placement.id,
+            item.block.id,
+            parentBlockId,
+            item.placement.position,
+          )
+        } else {
+          await localDataService.trashBlock(item.block.id)
+        }
+        await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
+      }, item.block.id)
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement.id, item.placement.position, item.placementCount, parentBlockId, ctx, bump])
+  }, [item.block.id, item.placement.id, item.placement.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump])
 
   const {
     handleKeyDown,
@@ -820,7 +982,15 @@ export function OutlineItem({
       // would silently destroy meaningful structure. The empty row stays put
       // and the user can remove it explicitly via the contextual menu.
       if (item.placementCount > 1 || hasChildren) return
-      await localDataService.trashBlock(item.block.id)
+      // Batch the auto-trash with the wrapper-collapse check so single Cmd+Z
+      // reverses both, and so the collapse fires immediately when this child
+      // was the last one inside a sole-link wrapper. Without the collapse
+      // here, the wrapper sits as a stale wrapper-with-no-children until the
+      // next blur on the wrapper itself happens to re-fire convert_to_clone.
+      await historyStore.batch('blur-auto-trash', async () => {
+        await localDataService.trashBlock(item.block.id)
+        await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
+      }, item.block.id)
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       return
     }
@@ -838,7 +1008,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, item.block.id, item.placement.id, item.placementCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, isSearchKind])
+  }, [handleEditorBlur, item.block.id, item.placement.id, item.placementCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   const handleDivMouseDown = useLinkClickHoist(
@@ -884,6 +1054,7 @@ export function OutlineItem({
               key={child.block.id}
               item={child}
               parentBlockId={item.block.id}
+              parentPlacementId={item.placement.id}
               grandparentBlockId={parentBlockId}
               siblings={children}
               selfIndex={index}
@@ -1071,6 +1242,7 @@ export function OutlineItem({
                 key={child.block.id}
                 item={child}
                 parentBlockId={item.block.id}
+                parentPlacementId={item.placement.id}
                 grandparentBlockId={parentBlockId}
                 siblings={children}
                 selfIndex={index}

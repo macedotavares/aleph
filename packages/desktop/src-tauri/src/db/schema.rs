@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 13;
+pub const SCHEMA_VERSION: i32 = 14;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -182,3 +182,10 @@ CREATE TABLE IF NOT EXISTS block_search_queries (
     updated_at  INTEGER NOT NULL
 );
 ";
+
+// V14: per-placement `is_reference` flag. Distinguishes tag/categorization
+// clones (is_reference = 0, default — children propagate) from reference
+// clones produced by @mention auto-promote or drag-clone (is_reference = 1
+// — adding children at this placement reifies it into a local wrapper).
+// Implemented entirely via the PRAGMA table_info probe in db::init_db
+// because SQLite has no IF NOT EXISTS for ALTER TABLE; no SQL constant here.

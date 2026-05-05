@@ -200,6 +200,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return null
     case 'convertToClone':
       return cmd.containerBlockId
+    case 'reifyPlacementToWrapper':
+      return cmd.wrapperBlockId
   }
 }
 
@@ -341,6 +343,22 @@ async function applyCommand(
       const target = dir === 'undo' ? cmd.beforeContent : cmd.afterContent
       await svc.updateBlock(cmd.blockId, target, null)
       setBlockDomContent(cmd.blockId, target)
+      return
+    }
+    case 'reifyPlacementToWrapper': {
+      if (dir === 'undo') {
+        // Collapse the wrapper back into a placement of the canonical. The
+        // wrapper must be empty for this to be the right inverse — handlers
+        // that record `reifyPlacementToWrapper` always pair it with the
+        // child-creation that follows, both inside the same batch, so undo
+        // pops the child first and then runs this.
+        await svc.convertToClone(cmd.placementId, cmd.canonicalBlockId, cmd.libraryPosition)
+      } else {
+        // Redo mints a fresh wrapper id. Update the captured id so a future
+        // undo targets the right block.
+        const result = await svc.reifyPlacementToWrapper(cmd.placementId)
+        cmd.wrapperBlockId = result.block.id
+      }
       return
     }
   }

@@ -15,6 +15,7 @@ export {
   recordReorderPropertyValues,
   recordRebindPropertyValueRef,
   recordConvertToClone,
+  recordReifyPlacementToWrapper,
 } from './record.js'
 export type { Command, Batch } from './types.js'
 export { RecordedLocalDataService } from './recorded-data-service.js'

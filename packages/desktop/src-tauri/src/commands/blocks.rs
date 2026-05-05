@@ -82,6 +82,16 @@ pub struct Placement {
     pub position: String,
     #[serde(rename = "createdAt")]
     pub created_at: i64,
+    /// True for placements created by @mention auto-promote (`convert_to_clone`)
+    /// or drag-clone — i.e. this location *references* a canonical block that
+    /// lives elsewhere. False for tag-induced Library placements and
+    /// regular block creations, where the block at this location is a
+    /// first-class home, not a reference. The reify-on-child-add rule fires
+    /// only for reference placements; categorization/tag clones propagate
+    /// children normally. Defaults to false on legacy placements that
+    /// pre-date the v14 column.
+    #[serde(default, rename = "isReference")]
+    pub is_reference: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -367,6 +377,8 @@ pub fn search_blocks(
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
+                // Search results — reify rule isn't reachable here.
+                is_reference: false,
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
@@ -556,6 +568,8 @@ pub fn create_block(
             parent_id,
             position,
             created_at: now,
+            // Fresh block = its own home, not a reference to anything.
+            is_reference: false,
         },
         placement_count,
         // Newly-created blocks have no property-value references yet.
@@ -865,6 +879,8 @@ pub fn get_blocks_by_tag(
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
+                // get_blocks_by_tag listing — reify rule isn't reachable here.
+                is_reference: false,
             },
             placement_count,
             placement_count + prop_value_refs,

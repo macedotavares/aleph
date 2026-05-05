@@ -118,6 +118,21 @@ export type Command =
       beforeContent: string
       afterContent: string
     }
+  // ReifyPlacementToWrapper: a placement that was pointing at canonical X is
+  // swapped to point at a fresh wrapper block W with content `[[id:X][label]]`.
+  // Inverse:
+  //   convertToClone(placementId, wrapperBlockId, libraryPosition) — collapses
+  //   the empty wrapper back into a placement of X. Replay forward calls
+  //   reifyPlacementToWrapper directly; the wrapper id is not the same on
+  //   redo (Rust mints a fresh uuid), so we update `wrapperBlockId` after
+  //   redo so a subsequent undo targets the right block.
+  | {
+      kind: 'reifyPlacementToWrapper'
+      placementId: string
+      canonicalBlockId: string
+      wrapperBlockId: string
+      libraryPosition: string
+    }
 
 /** A grouped sequence of commands that undo/redo together. */
 export interface Batch {

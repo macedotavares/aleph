@@ -388,6 +388,9 @@ pub fn execute_search_query(
                     parent_id: row.get(8)?,
                     position: row.get(9)?,
                     created_at: row.get(10)?,
+                    // Search results — not editable in-place; reify rule
+                    // doesn't fire here.
+                    is_reference: false,
                 },
                 placement_count,
                 reference_count: placement_count + prop_value_refs,

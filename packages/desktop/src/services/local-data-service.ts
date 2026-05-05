@@ -59,6 +59,7 @@ export interface LocalDataService {
     referencedBlockId: string,
     libraryPosition: string,
   ): Promise<BlockWithPlacement>
+  reifyPlacementToWrapper(placementId: string): Promise<BlockWithPlacement>
   getBlockTags(blockId: string): Promise<BlockTag[]>
   addTag(blockId: string, tag: string): Promise<void>
   removeTag(blockId: string, tag: string): Promise<void>
@@ -145,6 +146,9 @@ class TauriLocalDataService implements LocalDataService {
   }
   convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
     return tauri.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
+  }
+  reifyPlacementToWrapper(placementId: string) {
+    return tauri.reifyPlacementToWrapper(placementId)
   }
   getBlockTags(blockId: string) { return tauri.getBlockTags(blockId) }
   addTag(blockId: string, tag: string) { return tauri.addTag(blockId, tag) }

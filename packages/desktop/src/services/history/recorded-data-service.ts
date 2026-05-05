@@ -27,7 +27,8 @@ import type { Command } from './types.js'
  * mutating call. Pre-state is captured inline via the underlying reads where
  * possible. Methods whose pre-state can't be derived from the inputs alone
  * (movePlacement, removePlacement, removePropertyValue, reorderPropertyValues,
- * rebindPropertyValueRef, convertToClone, restoreBlock) bypass auto-recording.
+ * rebindPropertyValueRef, convertToClone, reifyPlacementToWrapper, restoreBlock)
+ * bypass auto-recording.
  * Callers use the explicit `record*` helpers in `./record.ts` for those.
  */
 export class RecordedLocalDataService implements LocalDataService {
@@ -126,6 +127,10 @@ export class RecordedLocalDataService implements LocalDataService {
   // Non-trivial inverse — single callsite wraps in a manual batch + record.
   convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
     return this.raw.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
+  }
+  // Same shape as convertToClone — handlers use the explicit `record*` helper.
+  reifyPlacementToWrapper(placementId: string) {
+    return this.raw.reifyPlacementToWrapper(placementId)
   }
 
   // ---- auto-recorded mutations ----

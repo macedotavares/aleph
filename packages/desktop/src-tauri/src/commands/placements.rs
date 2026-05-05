@@ -71,7 +71,8 @@ pub fn get_children(
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 b.kind,
-                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
+                p.is_reference
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?1
@@ -83,6 +84,7 @@ pub fn get_children(
         let placement_count: i64 = row.get(10)?;
         let prop_value_refs: i64 = row.get(11)?;
         let tags_csv: Option<String> = row.get(13)?;
+        let is_reference: i64 = row.get(14)?;
         let tags = tags_csv
             .map(|s| s.split('\u{1f}').map(|t| t.to_string()).collect::<Vec<String>>())
             .unwrap_or_default();
@@ -101,6 +103,7 @@ pub fn get_children(
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
+                is_reference: is_reference != 0,
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
@@ -140,6 +143,7 @@ pub fn create_placement(
         parent_id,
         position,
         created_at: now,
+        is_reference: false,
     };
 
     let _ = sync_tx.0.try_send(());
@@ -192,15 +196,17 @@ pub fn move_placement(
     }
 
     let placement = conn.query_row(
-        "SELECT id, block_id, parent_id, position, created_at FROM placements WHERE id = ?1",
+        "SELECT id, block_id, parent_id, position, created_at, is_reference FROM placements WHERE id = ?1",
         [&placement_id],
         |row| {
+            let is_reference: i64 = row.get(5)?;
             Ok(Placement {
                 id: row.get(0)?,
                 block_id: row.get(1)?,
                 parent_id: row.get(2)?,
                 position: row.get(3)?,
                 created_at: row.get(4)?,
+                is_reference: is_reference != 0,
             })
         },
     )?;
@@ -252,6 +258,9 @@ pub fn get_backlinks(
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
+                // Backlinks listing — is_reference isn't used by the
+                // reify rule (no child-add path here); default false is safe.
+                is_reference: false,
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
@@ -332,27 +341,39 @@ pub fn convert_to_clone(
 
     // Skip the explicit Library ensure when the container itself lives in
     // Library — the new-placement insert below covers the invariant in one
-    // step and avoids the double-insert collision.
+    // step and avoids the double-insert collision. The Library placement is
+    // a "filed under" entry, not a reference — keeps is_reference=0.
     if !has_library_placement && !parent_is_library {
         let lib_placement_id = Uuid::new_v4().to_string();
         conn.execute(
-            "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?1, ?2, ?3, ?4, ?5, 0)",
             rusqlite::params![lib_placement_id, referenced_block_id, LIBRARY_BLOCK_ID, library_position, now],
         )?;
     }
 
     // 4. Either re-use the existing placement at this parent (dedupe) or
-    // insert a new one at the container's slot.
-    let (new_placement_id, resolved_position, resolved_created_at) =
+    // insert a new one at the container's slot. New placements created here
+    // are *references* (is_reference=1) — the user @-mentioned the canonical
+    // somewhere it didn't already live, and adding children at this
+    // location should reify it locally rather than propagating to the
+    // canonical's children list. Reused placements keep their existing flag.
+    let (new_placement_id, resolved_position, resolved_created_at, resolved_is_reference) =
         if let Some((id, pos, created)) = existing_at_parent {
-            (id, pos, created)
+            let is_ref: i64 = conn
+                .query_row(
+                    "SELECT is_reference FROM placements WHERE id = ?1",
+                    [&id],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            (id, pos, created, is_ref != 0)
         } else {
             let new_id = Uuid::new_v4().to_string();
             conn.execute(
-                "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?1, ?2, ?3, ?4, ?5, 1)",
                 rusqlite::params![new_id, referenced_block_id, parent_id, position.clone(), now],
             )?;
-            (new_id, position.clone(), now)
+            (new_id, position.clone(), now, true)
         };
 
     // 5. Trash the container block.
@@ -404,9 +425,117 @@ pub fn convert_to_clone(
             parent_id,
             position: resolved_position,
             created_at: resolved_created_at,
+            is_reference: resolved_is_reference,
         },
         placement_count,
         reference_count: placement_count + prop_value_refs + mentions_count,
+        tags: Vec::new(),
+    })
+}
+
+/// Reify a placement of canonical X into a local wrapper block W with content
+/// `[[id:X][label]]`. The placement row is updated in place (block_id swaps
+/// from X to W), so React `placement.id`-keyed children stay mounted and the
+/// move target for any concurrent operation remains valid.
+///
+/// Use case: the user is about to add a child under what is currently a
+/// placement of X. Without reification, the new child would attach to canonical
+/// X and propagate to every placement. With reification, the local row becomes
+/// an independent block W whose only content is a link to X; the child becomes
+/// W's local child.
+///
+/// Inverse: `convert_to_clone(W.placement, X, libPos)` — collapses the empty
+/// wrapper back into a placement of X. The history layer uses this for undo.
+#[tauri::command]
+pub fn reify_placement_to_wrapper(
+    placement_id: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<BlockWithPlacement, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+
+    // 1. Read placement coords and the canonical block it currently points at.
+    // Preserve is_reference across the swap — the row is still semantically a
+    // reference placement, just pointing at a wrapper now instead of canonical.
+    let (parent_id, position, canonical_id, is_reference): (Option<String>, String, String, bool) =
+        conn.query_row(
+            "SELECT parent_id, position, block_id, is_reference FROM placements WHERE id = ?1",
+            [&placement_id],
+            |row| {
+                let is_ref: i64 = row.get(3)?;
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, is_ref != 0))
+            },
+        )
+        .map_err(|_| AppError::NotFound(placement_id.clone()))?;
+
+    // 2. Read canonical content so we can derive the wrapper's label
+    // server-side. Deriving here (not from the client) avoids label drift
+    // when the canonical was renamed in a different render pass.
+    let canonical_content: String = conn
+        .query_row(
+            "SELECT content FROM blocks WHERE id = ?1 AND id NOT IN (SELECT block_id FROM trash)",
+            [&canonical_id],
+            |row| row.get::<_, String>(0),
+        )
+        .map_err(|_| AppError::NotFound(canonical_id.clone()))?;
+
+    let label = crate::org::flatten_org_label(&canonical_content);
+    let wrapper_content = format!("[[id:{}][{}]]", canonical_id, label);
+
+    // 3. Insert the wrapper block W.
+    let wrapper_id = Uuid::new_v4().to_string();
+    conn.execute(
+        "INSERT INTO blocks (id, content, type, kind, created_at, updated_at) \
+         VALUES (?1, ?2, NULL, NULL, ?3, ?3)",
+        rusqlite::params![wrapper_id, wrapper_content, now],
+    )?;
+
+    // 4. Swap the placement to point at W. UPDATE (not delete+insert) preserves
+    // the placement id so any in-flight UI keyed on `placement.id` is stable.
+    // No UNIQUE(block_id, parent_id) collision risk: W is brand new with no
+    // other placements.
+    conn.execute(
+        "UPDATE placements SET block_id = ?1 WHERE id = ?2",
+        rusqlite::params![wrapper_id, placement_id],
+    )?;
+
+    // 5. Org sync.
+    let _ = sync_tx.0.try_send(());
+
+    // 6. Return the wrapper as a BlockWithPlacement so the caller can drop it
+    // straight into its children-override cache without a re-query.
+    let block = conn.query_row(
+        "SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?1",
+        [&wrapper_id],
+        |row| {
+            Ok(Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+                kind: row.get(5)?,
+            })
+        },
+    )?;
+
+    Ok(BlockWithPlacement {
+        block,
+        placement: Placement {
+            id: placement_id,
+            block_id: wrapper_id,
+            parent_id,
+            position,
+            created_at: now,
+            is_reference,
+        },
+        placement_count: 1,
+        // The wrapper itself isn't referenced from anywhere yet; it just
+        // contains a link to X. Reference count therefore matches a fresh
+        // single-placement block — the link inside it does not count as a
+        // backlink to W.
+        reference_count: 1,
         tags: Vec::new(),
     })
 }
@@ -526,19 +655,21 @@ pub fn strip_org_links(content: &str) -> String {
 /// result is deterministic. Returns None if the block has no placements.
 pub fn pick_canonical_placement(conn: &Connection, block_id: &str) -> Option<Placement> {
     conn.query_row(
-        "SELECT id, block_id, parent_id, position, created_at
+        "SELECT id, block_id, parent_id, position, created_at, is_reference
          FROM placements
          WHERE block_id = ?1
          ORDER BY (parent_id = ?2) DESC, created_at ASC
          LIMIT 1",
         rusqlite::params![block_id, LIBRARY_BLOCK_ID],
         |row| {
+            let is_ref: i64 = row.get(5)?;
             Ok(Placement {
                 id: row.get(0)?,
                 block_id: row.get(1)?,
                 parent_id: row.get(2)?,
                 position: row.get(3)?,
                 created_at: row.get(4)?,
+                is_reference: is_ref != 0,
             })
         },
     )
@@ -717,6 +848,8 @@ pub fn get_block_references(
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
+                // Mentions/references panel — reify rule doesn't fire here.
+                is_reference: false,
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
@@ -914,6 +1047,8 @@ pub fn get_block_references(
                 parent_id: row.get(9)?,
                 position: row.get(10)?,
                 created_at: row.get(11)?,
+                // Property-value references panel — reify rule doesn't fire here.
+                is_reference: false,
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,
@@ -1118,6 +1253,8 @@ pub fn get_unlinked_mentions(
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
+                // Unlinked-mentions search — reify rule doesn't fire here.
+                is_reference: false,
             },
             placement_count,
             placement_count + prop_value_refs,
@@ -1372,16 +1509,20 @@ pub fn pin_block(
 
     if let Some(existing) = conn
         .query_row(
-            "SELECT id, block_id, parent_id, position, created_at \
+            "SELECT id, block_id, parent_id, position, created_at, is_reference \
              FROM placements WHERE block_id = ?1 AND parent_id = ?2",
             rusqlite::params![block_id, FAVORITES_BLOCK_ID],
-            |row| Ok(Placement {
-                id: row.get(0)?,
-                block_id: row.get(1)?,
-                parent_id: row.get(2)?,
-                position: row.get(3)?,
-                created_at: row.get(4)?,
-            }),
+            |row| {
+                let is_ref: i64 = row.get(5)?;
+                Ok(Placement {
+                    id: row.get(0)?,
+                    block_id: row.get(1)?,
+                    parent_id: row.get(2)?,
+                    position: row.get(3)?,
+                    created_at: row.get(4)?,
+                    is_reference: is_ref != 0,
+                })
+            },
         )
         .optional()?
     {
@@ -1411,6 +1552,8 @@ pub fn pin_block(
         parent_id: Some(FAVORITES_BLOCK_ID.to_string()),
         position,
         created_at: now,
+        // Pin is a categorization/sidebar entry, not a reference.
+        is_reference: false,
     })
 }
 
@@ -1458,6 +1601,8 @@ pub fn get_pinned_blocks(
         let tags = tags_csv
             .map(|s| s.split('\u{1f}').map(|t| t.to_string()).collect::<Vec<String>>())
             .unwrap_or_default();
+        // Pinned-blocks listing — reify rule isn't reachable from sidebar.
+        let _placement_is_reference = false;
         Ok(BlockWithPlacement {
             block: Block {
                 id: row.get(0)?,
@@ -1473,6 +1618,7 @@ pub fn get_pinned_blocks(
                 parent_id: row.get(7)?,
                 position: row.get(8)?,
                 created_at: row.get(9)?,
+                is_reference: _placement_is_reference,
             },
             placement_count,
             reference_count: placement_count + prop_value_refs,

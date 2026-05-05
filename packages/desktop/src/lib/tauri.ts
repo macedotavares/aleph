@@ -173,6 +173,12 @@ export async function convertToClone(
   })
 }
 
+export async function reifyPlacementToWrapper(
+  placementId: string,
+): Promise<BlockWithPlacement> {
+  return invoke<BlockWithPlacement>('reify_placement_to_wrapper', { placementId })
+}
+
 export async function trashBlock(blockId: string): Promise<void> {
   return invoke<void>('trash_block', { blockId })
 }

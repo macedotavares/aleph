@@ -25,6 +25,16 @@ export interface Placement {
   parentId: string | null
   position: string     // fractional index key (lexicographic string)
   createdAt: number
+  // True when this placement was created as a *reference* — the user
+  // @-mentioned the canonical block here, or drag-cloned it. Adding a child
+  // at a reference placement triggers reify-into-wrapper so the child
+  // doesn't propagate to the canonical's other placements. False for
+  // categorization placements (Library entries from #tag, fresh blocks at
+  // their first home, pinned/sidebar entries). Optional in the type to
+  // allow legacy code paths and tests to keep working without the field;
+  // the Rust side serializes it as `isReference` and parses missing as
+  // false (matching the column default).
+  isReference?: boolean
 }
 
 export interface BlockWithPlacement {
