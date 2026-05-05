@@ -92,7 +92,7 @@
 - [x] allow creation of node by selecting text and using the “@“ shortcut
 - [x] visual graph. Check spec.md (## 12. Visual Graph) for details. It’s marked as post-map, but I’d really like to build that if it doesn’t take too long using claude code.
 - [x] search nodes
-- [ ] pin favorites to the sidebar
+- [x] pin favorites to the sidebar
 - [x] upon clicking the tags> breadcrumb, I’m taken to the properties section. Can’t reproduce predictably.
 - [x] bug: faulty breadcrumb navigation. Steps to reproduce:hoist “Friday, 9 January”click “Calendar” in the breadcrumbs~we’re taken to TOday’s node. Wrong.~click “Calendar” again~jumps to the calendar root as expected.
 - [ ] Add dark mode option (under user avatar menu)

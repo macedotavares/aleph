@@ -11,6 +11,19 @@ use uuid::Uuid;
 
 const ROOT_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000001";
 const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
+const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
+const TAGS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000004";
+const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
+const FAVORITES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000006";
+
+fn is_anchor_id(id: &str) -> bool {
+    id == ROOT_BLOCK_ID
+        || id == LIBRARY_BLOCK_ID
+        || id == DAYS_BLOCK_ID
+        || id == TAGS_BLOCK_ID
+        || id == PROPERTIES_BLOCK_ID
+        || id == FAVORITES_BLOCK_ID
+}
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -668,6 +681,9 @@ pub fn get_block_references(
     // this UUID. Different blocks only — clones (which share block_id and
     // resolve through the placements table) are handled below. ---
     let fts_query = format!("\"{}\"", block_id.replace('"', "\"\""));
+    // Exclude placements under Favorites: pinning a block adds a clone-link
+    // placement there, but the pin is a sidebar affordance, not a semantic
+    // reference — it shouldn't pad the references panel.
     let mut mentions_stmt = conn.prepare(
         "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
@@ -679,10 +695,11 @@ pub fn get_block_references(
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
          AND b.id != ?2
          AND b.id NOT IN (SELECT block_id FROM trash)
+         AND (p.parent_id IS NULL OR p.parent_id != ?3)
          ORDER BY b.updated_at DESC",
     )?;
 
-    let mentions_rows = mentions_stmt.query_map(rusqlite::params![fts_query, &block_id], |row| {
+    let mentions_rows = mentions_stmt.query_map(rusqlite::params![fts_query, &block_id, FAVORITES_BLOCK_ID], |row| {
         let placement_count: i64 = row.get(10)?;
         let prop_value_refs: i64 = row.get(11)?;
         Ok(FtsRow {
@@ -742,6 +759,9 @@ pub fn get_block_references(
             // Exclude the placement the user is currently viewing through —
             // otherwise the hoisted location would appear in its own list.
             .filter(|pid| pid != &current_parent_id)
+            // Pinning the block adds a placement under Favorites, but pins
+            // are a sidebar affordance — never surface them as a clone.
+            .filter(|pid| pid.as_deref() != Some(FAVORITES_BLOCK_ID))
             .collect()
     };
 
@@ -1319,4 +1339,152 @@ pub fn get_block_breadcrumbs(
     }
 
     Ok(BlockBreadcrumbs { ancestors: Vec::new(), property_context: None })
+}
+
+// ---------------------------------------------------------------------------
+// Pinned (Favorites) — sidebar quick-access
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub fn pin_block(
+    block_id: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<Placement, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+
+    if is_anchor_id(&block_id) {
+        return Err(AppError::InvalidInput("anchor blocks cannot be pinned".into()));
+    }
+
+    let exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM blocks WHERE id = ?1 AND id NOT IN (SELECT block_id FROM trash))",
+            [&block_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|n| n != 0)
+        .unwrap_or(false);
+    if !exists {
+        return Err(AppError::NotFound(block_id));
+    }
+
+    if let Some(existing) = conn
+        .query_row(
+            "SELECT id, block_id, parent_id, position, created_at \
+             FROM placements WHERE block_id = ?1 AND parent_id = ?2",
+            rusqlite::params![block_id, FAVORITES_BLOCK_ID],
+            |row| Ok(Placement {
+                id: row.get(0)?,
+                block_id: row.get(1)?,
+                parent_id: row.get(2)?,
+                position: row.get(3)?,
+                created_at: row.get(4)?,
+            }),
+        )
+        .optional()?
+    {
+        return Ok(existing);
+    }
+
+    let child_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM placements WHERE parent_id = ?1",
+            [FAVORITES_BLOCK_ID],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    let position = crate::org::index_to_key(child_count as usize);
+    let placement_id = Uuid::new_v4().to_string();
+
+    conn.execute(
+        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![placement_id, block_id, FAVORITES_BLOCK_ID, position, now],
+    )?;
+
+    let _ = sync_tx.0.try_send(());
+
+    Ok(Placement {
+        id: placement_id,
+        block_id,
+        parent_id: Some(FAVORITES_BLOCK_ID.to_string()),
+        position,
+        created_at: now,
+    })
+}
+
+#[tauri::command]
+pub fn unpin_block(
+    block_id: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+
+    conn.execute(
+        "DELETE FROM placements WHERE block_id = ?1 AND parent_id = ?2",
+        rusqlite::params![block_id, FAVORITES_BLOCK_ID],
+    )?;
+
+    let _ = sync_tx.0.try_send(());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_pinned_blocks(
+    state: State<DbState>,
+) -> Result<Vec<BlockWithPlacement>, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+
+    let mut stmt = conn.prepare(
+        "SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind,
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
+         FROM placements p
+         JOIN blocks b ON b.id = p.block_id
+         WHERE p.parent_id = ?1
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY p.position ASC",
+    )?;
+
+    let results = stmt.query_map([FAVORITES_BLOCK_ID], |row| {
+        let placement_count: i64 = row.get(10)?;
+        let prop_value_refs: i64 = row.get(11)?;
+        let tags_csv: Option<String> = row.get(13)?;
+        let tags = tags_csv
+            .map(|s| s.split('\u{1f}').map(|t| t.to_string()).collect::<Vec<String>>())
+            .unwrap_or_default();
+        Ok(BlockWithPlacement {
+            block: Block {
+                id: row.get(0)?,
+                content: row.get(1)?,
+                block_type: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+                kind: row.get(12)?,
+            },
+            placement: Placement {
+                id: row.get(5)?,
+                block_id: row.get(6)?,
+                parent_id: row.get(7)?,
+                position: row.get(8)?,
+                created_at: row.get(9)?,
+            },
+            placement_count,
+            reference_count: placement_count + prop_value_refs,
+            tags,
+        })
+    })?;
+
+    let mut items = Vec::new();
+    for r in results {
+        let mut item = r?;
+        item.reference_count += count_block_mentions(&conn, &item.block.id);
+        items.push(item);
+    }
+    Ok(items)
 }

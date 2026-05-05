@@ -177,6 +177,18 @@ export async function trashBlock(blockId: string): Promise<void> {
   return invoke<void>('trash_block', { blockId })
 }
 
+export async function pinBlock(blockId: string): Promise<Placement> {
+  return invoke<Placement>('pin_block', { blockId })
+}
+
+export async function unpinBlock(blockId: string): Promise<void> {
+  await invoke<void>('unpin_block', { blockId })
+}
+
+export async function getPinnedBlocks(): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('get_pinned_blocks')
+}
+
 export async function removePlacement(placementId: string): Promise<void> {
   return invoke<void>('remove_placement', { placementId })
 }

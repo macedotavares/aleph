@@ -15,6 +15,10 @@ interface BlockContextMenuProps {
   onTurnIntoSearch?: (() => void) | undefined
   // Already a search node — toggle back to a plain block.
   onTurnIntoPlain?: (() => void) | undefined
+  // Pin or unpin to the sidebar. Mutually exclusive — caller passes
+  // whichever matches the current pin state. Hidden for anchor blocks.
+  onPin?: (() => void) | undefined
+  onUnpin?: (() => void) | undefined
 }
 
 // Floating menu shown on right-click of a block row. Wraps the generic
@@ -29,6 +33,8 @@ export function BlockContextMenu({
   onDelete,
   onTurnIntoSearch,
   onTurnIntoPlain,
+  onPin,
+  onUnpin,
 }: BlockContextMenuProps) {
   return (
     <ContextMenu x={x} y={y} onClose={onClose} className="block-context-menu">
@@ -46,6 +52,30 @@ export function BlockContextMenu({
           </button>
           <div className="block-context-menu-divider" />
         </>
+      )}
+      {onPin && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onPin()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Pin to sidebar</span>
+        </button>
+      )}
+      {onUnpin && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onUnpin()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Unpin from sidebar</span>
+        </button>
       )}
       {onTurnIntoSearch && (
         <button

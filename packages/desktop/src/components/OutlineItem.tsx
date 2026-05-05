@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
@@ -31,6 +32,7 @@ import { BlockRowShell } from './BlockRowShell.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
+import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
@@ -849,6 +851,8 @@ export function OutlineItem({
   }, [])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const canDelete = !PROTECTED_IDS.has(item.block.id)
+  const isPinned = useIsPinned(item.block.id)
+  const canPin = !ANCHOR_BLOCK_IDS.has(item.block.id)
 
   // Calendar blocks get a simplified, non-editable render.
   if (isCalendarBlock) {
@@ -1089,6 +1093,18 @@ export function OutlineItem({
         onAddTag={() => { setTagInputOpen(true); setTagInputValue('') }}
         canDelete={canDelete}
         onDelete={handleDeleteBlock}
+        onPin={canPin && !isPinned
+          ? async () => {
+              await localDataService.pinBlock(item.block.id)
+              bump([PINNED_BUMP_TOPIC])
+            }
+          : undefined}
+        onUnpin={canPin && isPinned
+          ? async () => {
+              await localDataService.unpinBlock(item.block.id)
+              bump([PINNED_BUMP_TOPIC])
+            }
+          : undefined}
         onTurnIntoSearch={!isSearchKind && !PROTECTED_IDS.has(item.block.id)
           ? async () => {
               await historyStore.batch('turn-into-search', async () => {

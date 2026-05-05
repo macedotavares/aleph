@@ -68,9 +68,10 @@ const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
 const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
 const TAGS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000004";
 const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
+const FAVORITES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000006";
 
 /// Block IDs that always get an :ID: drawer regardless of link status.
-const ANCHOR_IDS: &[&str] = &[ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID];
+const ANCHOR_IDS: &[&str] = &[ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, FAVORITES_BLOCK_ID];
 
 /// Property keys that are internal to Aleph and must not be treated as user properties.
 const RESERVED_KEYS: &[&str] = &["ID", "CREATED", "SCHEMA_KEYS", "TYPE", "MULTI", "KIND", "QUERY"];
@@ -725,7 +726,7 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
                         .iter()
                         .map(|(v, ref_id)| {
                             if let Some(rid) = ref_id {
-                                format!("[[id:{}][{}]]", rid, v)
+                                format!("[[id:{}][{}]]", rid, flatten_org_label(v))
                             } else {
                                 v.clone()
                             }
@@ -885,7 +886,8 @@ fn write_block_mem(
                 .map(|(c, _)| c.as_str())
                 .unwrap_or("");
             let stars = "*".repeat(level);
-            out.push_str(&format!("{} [[id:{}][{}]]\n", stars, block_id, content));
+            let label = flatten_org_label(content);
+            out.push_str(&format!("{} [[id:{}][{}]]\n", stars, block_id, label));
             return;
         }
     }
@@ -1472,27 +1474,95 @@ fn resolve_drawer_key(
     None
 }
 
-/// Parse an org link [[id:uuid][label]] → (uuid, label)
+/// Walk an `[[id:UUID][LABEL]]` link starting at `start`, tracking nested
+/// `[[id:...]]` so the outermost closing `]]` is matched. Returns the
+/// position immediately after the closing `]]` together with the label
+/// byte range, or None if the link is unbalanced.
+///
+/// UUIDs are ASCII so byte-indexing is safe for the sentinel chars; we
+/// only ever emit slices on `[`/`]` boundaries which never split a UTF-8
+/// scalar.
+fn walk_link(bytes: &[u8], start: usize) -> Option<(usize, usize, usize)> {
+    if !bytes[start..].starts_with(b"[[id:") {
+        return None;
+    }
+    let id_search_start = start + 5;
+    let id_end = bytes[id_search_start..].iter().position(|&b| b == b']')?;
+    let id_end_abs = id_search_start + id_end;
+    if bytes.get(id_end_abs + 1) != Some(&b'[') {
+        return None;
+    }
+    let label_start = id_end_abs + 2;
+    let mut depth: usize = 1;
+    let mut j = label_start;
+    while j < bytes.len() {
+        if bytes[j..].starts_with(b"[[id:") {
+            depth += 1;
+            j += 5;
+        } else if bytes.get(j) == Some(&b']') && bytes.get(j + 1) == Some(&b']') {
+            if depth == 1 {
+                return Some((id_search_start, label_start, j));
+            }
+            depth -= 1;
+            j += 2;
+        } else {
+            j += 1;
+        }
+    }
+    None
+}
+
+/// Collapse every `[[id:UUID][LABEL]]` (recursively) to its plain-text
+/// label. Nested links — produced when a referenced block's own content
+/// already contains a link — are flattened so the org file emits a single
+/// clean label. This mirrors the JS `contentToPlainText` so on-screen
+/// rendering and on-disk storage agree.
+fn flatten_org_label(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    fn walk(bytes: &[u8], out: &mut Vec<u8>) {
+        let mut i = 0;
+        let mut text_start = 0;
+        while i < bytes.len() {
+            if bytes[i..].starts_with(b"[[id:") {
+                if let Some((_, label_start, label_end)) = walk_link(bytes, i) {
+                    out.extend_from_slice(&bytes[text_start..i]);
+                    walk(&bytes[label_start..label_end], out);
+                    i = label_end + 2;
+                    text_start = i;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+        if text_start < bytes.len() {
+            out.extend_from_slice(&bytes[text_start..]);
+        }
+    }
+    walk(bytes, &mut out);
+    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
+}
+
 /// Parse a string that is exactly an `[[id:UUID][label]]` org link, with
 /// nothing else. Used to detect clone-link headings and tag-property links —
 /// both contexts require the line to be a *pure* link. Trailing prose means
 /// the heading is regular content that mentions a block, not a clone of it,
 /// so we return None and let the caller treat it as a normal block.
+///
+/// The label may contain nested `[[id:...][...]]` links (the case where a
+/// referenced block's own content includes a link); we accept those by
+/// matching balanced brackets and return the flattened plain-text label.
 fn parse_org_link(s: &str) -> Option<(String, String)> {
     let s = s.trim();
-    let rest = s.strip_prefix("[[id:")?;
-    let bracket = rest.find(']')?;
-    let uuid = &rest[..bracket];
-    let after = &rest[bracket + 1..];
-    let label_part = after.strip_prefix('[')?;
-    let end = label_part.find(']')?;
-    let label = &label_part[..end];
-    let after_label = &label_part[end + 1..];
-    let tail = after_label.strip_prefix(']')?;
-    if !tail.trim().is_empty() {
+    let bytes = s.as_bytes();
+    let (id_search_start, label_start, label_end) = walk_link(bytes, 0)?;
+    let trail = label_end + 2;
+    if !s[trail..].trim().is_empty() {
         return None;
     }
-    Some((uuid.to_string(), label.to_string()))
+    let uuid = std::str::from_utf8(&bytes[id_search_start..label_start - 2]).ok()?.to_string();
+    let label = std::str::from_utf8(&bytes[label_start..label_end]).ok()?.to_string();
+    Some((uuid, flatten_org_label(&label)))
 }
 
 #[cfg(test)]
@@ -1531,6 +1601,53 @@ mod parse_org_link_tests {
     fn non_link_returns_none() {
         assert!(parse_org_link("plain heading").is_none());
         assert!(parse_org_link("").is_none());
+    }
+
+    #[test]
+    fn nested_label_is_flattened() {
+        // A clone-link heading where the canonical block's content already
+        // contained a link (e.g. "1:1 with @Bruno") would otherwise produce
+        // an unparseable `[[id:OUTER][... [[id:INNER][label]] ...]]` and
+        // pollute the database with a junk block.
+        let r = parse_org_link("[[id:outer-1][1:1 with [[id:inner-2][Bruno Dutra]]]]")
+            .expect("nested label should parse as a clone-link");
+        assert_eq!(r.0, "outer-1");
+        assert_eq!(r.1, "1:1 with Bruno Dutra");
+    }
+}
+
+#[cfg(test)]
+mod flatten_org_label_tests {
+    use super::flatten_org_label;
+
+    #[test]
+    fn plain_text_is_unchanged() {
+        assert_eq!(flatten_org_label("hello world"), "hello world");
+    }
+
+    #[test]
+    fn single_link_collapses_to_label() {
+        assert_eq!(flatten_org_label("[[id:abc][Bruno]]"), "Bruno");
+    }
+
+    #[test]
+    fn nested_links_recurse() {
+        let s = "[[id:outer][1:1 with [[id:inner][Bruno]]]]";
+        assert_eq!(flatten_org_label(s), "1:1 with Bruno");
+    }
+
+    #[test]
+    fn surrounding_text_is_preserved() {
+        let s = "before [[id:abc][mid]] after";
+        assert_eq!(flatten_org_label(s), "before mid after");
+    }
+
+    #[test]
+    fn unbalanced_input_is_returned_verbatim() {
+        // We never want to silently corrupt content if the parse fails —
+        // emit the original characters so the user can spot the issue.
+        let s = "[[id:abc][unclosed";
+        assert_eq!(flatten_org_label(s), s);
     }
 }
 
@@ -1870,5 +1987,176 @@ mod parser_format_tests {
         let blocks = parse(content);
         let keys: Vec<&str> = blocks[0].properties.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(keys, vec!["role"]);
+    }
+}
+
+// Round-trip integration tests — exercise the full parse → SQLite → serialize
+// path against an on-disk SQLite created via the real `init_db` migrations
+// pipeline. These guard the org-file serialization rules in CLAUDE.md
+// (lazy IDs, drawer-only-when-needed) and the idempotence invariant that
+// keeps the .org file from drifting across saves.
+#[cfg(test)]
+mod roundtrip_tests {
+    use super::*;
+    use crate::db;
+    use rusqlite::Connection;
+    use tempfile::TempDir;
+
+    fn fresh_db() -> (Connection, TempDir) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = db::init_db(dir.path()).expect("init_db");
+        (conn, dir)
+    }
+
+    const HEADER: &str = "* Root\n\
+        :PROPERTIES:\n\
+        :ID: 00000000-0000-0000-0000-000000000001\n\
+        :END:\n\
+        ** Library\n\
+        :PROPERTIES:\n\
+        :ID: 00000000-0000-0000-0000-000000000002\n\
+        :END:\n";
+
+    fn library_section(output: &str) -> &str {
+        // Slice from the Library heading to the next top-level heading (or end).
+        let start = output.find("** Library").expect("Library heading present");
+        let after = &output[start..];
+        // Stop at the next top-level "* " (preceded by newline) or end of string.
+        match after[1..].find("\n* ") {
+            Some(rel) => &after[..rel + 1],
+            None => after,
+        }
+    }
+
+    #[test]
+    fn plain_block_gets_no_property_drawer() {
+        let (conn, _dir) = fresh_db();
+        let input = format!("{HEADER}*** A plain block\n");
+        load_into_sqlite(&conn, &input).expect("load");
+        let output = serialize(&conn).expect("serialize");
+        assert!(output.contains("*** A plain block"), "block missing:\n{output}");
+        // The line directly after the plain block heading must not be `:PROPERTIES:`.
+        let lib = library_section(&output);
+        let after = lib.split("*** A plain block\n").nth(1).expect("post-heading slice");
+        let next_line = after.lines().next().unwrap_or("");
+        assert!(
+            !next_line.contains(":PROPERTIES:"),
+            "plain block was given a drawer (next line = {next_line:?}):\n{output}"
+        );
+    }
+
+    #[test]
+    fn tagged_block_keeps_id_and_tag() {
+        let (conn, _dir) = fresh_db();
+        let id = "b1000000-0000-4000-a000-000100000001";
+        let input = format!(
+            "{HEADER}*** Marta Chen  :person:\n\
+            :PROPERTIES:\n\
+            :ID: {id}\n\
+            :CREATED: [2025-06-01 Sun 12:00]\n\
+            :END:\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+        let output = serialize(&conn).expect("serialize");
+        assert!(output.contains(&format!(":ID: {id}")), "tagged block lost ID:\n{output}");
+        assert!(output.contains(":person:"), "tag missing:\n{output}");
+    }
+
+    #[test]
+    fn linked_block_keeps_id_so_inline_link_resolves() {
+        let (conn, _dir) = fresh_db();
+        let target = "b1000000-0000-4000-a000-000100000002";
+        let input = format!(
+            "{HEADER}*** Target\n\
+            :PROPERTIES:\n\
+            :ID: {target}\n\
+            :CREATED: [2025-06-01 Sun 12:00]\n\
+            :END:\n\
+            *** See [[id:{target}][Target]] for details\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+        let output = serialize(&conn).expect("serialize");
+        // Target must keep its drawer because the second block links to it —
+        // dropping the drawer would orphan the inline reference.
+        assert!(
+            output.contains(&format!(":ID: {target}")),
+            "linked target lost ID:\n{output}"
+        );
+        // The link itself must still be present in the second block.
+        assert!(
+            output.contains(&format!("[[id:{target}][Target]]")),
+            "inline link missing:\n{output}"
+        );
+    }
+
+    #[test]
+    fn sibling_order_is_preserved() {
+        let (conn, _dir) = fresh_db();
+        let input = format!(
+            "{HEADER}*** alpha\n\
+            *** beta\n\
+            *** gamma\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+        let output = serialize(&conn).expect("serialize");
+        let alpha = output.find("*** alpha").expect("alpha");
+        let beta = output.find("*** beta").expect("beta");
+        let gamma = output.find("*** gamma").expect("gamma");
+        assert!(
+            alpha < beta && beta < gamma,
+            "sibling order broken:\n{output}"
+        );
+    }
+
+    #[test]
+    fn parent_child_nesting_is_preserved() {
+        let (conn, _dir) = fresh_db();
+        let input = format!(
+            "{HEADER}*** parent\n\
+            **** child-a\n\
+            **** child-b\n\
+            *** sibling\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+        let output = serialize(&conn).expect("serialize");
+        // Children appear at depth 4, sibling at depth 3.
+        assert!(output.contains("**** child-a"), "child-a missing depth:\n{output}");
+        assert!(output.contains("**** child-b"), "child-b missing depth:\n{output}");
+        let parent_pos = output.find("*** parent").expect("parent");
+        let child_a_pos = output.find("**** child-a").expect("child-a");
+        let sibling_pos = output.find("*** sibling").expect("sibling");
+        assert!(
+            parent_pos < child_a_pos && child_a_pos < sibling_pos,
+            "nesting order broken:\n{output}"
+        );
+    }
+
+    /// The killer test: a parsed-then-serialized file must serialize to the
+    /// same bytes when fed back through the pipeline. Without this property,
+    /// every save bloats or shifts the file. This is exactly the regression
+    /// class that motivates the harness.
+    #[test]
+    fn roundtrip_is_idempotent() {
+        let (conn, _dir) = fresh_db();
+        let id = "b1000000-0000-4000-a000-000100000001";
+        let input = format!(
+            "{HEADER}*** Marta Chen  :person:\n\
+            :PROPERTIES:\n\
+            :ID: {id}\n\
+            :CREATED: [2025-06-01 Sun 12:00]\n\
+            :END:\n\
+            *** plain note\n\
+            *** another plain note\n\
+            **** child of plain\n"
+        );
+        load_into_sqlite(&conn, &input).expect("first load");
+        let first = serialize(&conn).expect("first serialize");
+
+        // Reload from the serialized output and serialize again — the result
+        // must be byte-identical or we have non-determinism / drift.
+        load_into_sqlite(&conn, &first).expect("second load");
+        let second = serialize(&conn).expect("second serialize");
+
+        assert_eq!(first, second, "serialize is not idempotent — file would drift on save");
     }
 }

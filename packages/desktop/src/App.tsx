@@ -4,6 +4,7 @@ import { TagView } from './components/TagView.js'
 import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
+import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
 import type { Section } from './contexts/NavigationContext.js'
@@ -209,6 +210,7 @@ function Sidebar({
             <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
           </button>
         ))}
+        <SidebarPinnedSection />
       </div>
       {open && (
         <div

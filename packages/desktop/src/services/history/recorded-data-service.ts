@@ -109,6 +109,9 @@ export class RecordedLocalDataService implements LocalDataService {
   removePlacement(placementId: string) {
     return this.raw.removePlacement(placementId)
   }
+  pinBlock(blockId: string) { return this.raw.pinBlock(blockId) }
+  unpinBlock(blockId: string) { return this.raw.unpinBlock(blockId) }
+  getPinnedBlocks() { return this.raw.getPinnedBlocks() }
   removePropertyValue(valueId: string) {
     return this.raw.removePropertyValue(valueId)
   }

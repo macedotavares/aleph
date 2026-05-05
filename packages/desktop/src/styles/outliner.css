@@ -1469,6 +1469,55 @@ body.outliner-dnd-active * {
   color: #007aff;
 }
 
+/* Pinned (Favorites) section in the sidebar. Sits below the nav buttons
+   and renders user-pinned blocks as expandable mini-outlines. Bullet
+   styling reuses the main outliner's .outline-item-toggle/.outline-item-bullet
+   classes from the BlockBullet component. */
+.sidebar-pinned-section {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-pinned-section-title {
+  padding: 0 8px 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.sidebar-pinned-node {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.78);
+  padding-right: 8px;
+}
+
+.sidebar-pinned-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-pinned-title:hover {
+  color: #007aff;
+}
+
 .app-main {
   /* 12px sidebar inset + var(--sidebar-width) + 12px gap = full offset. */
   margin-left: calc(var(--sidebar-width, 220px) + 24px);

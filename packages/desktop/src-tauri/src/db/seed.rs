@@ -6,6 +6,7 @@ const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
 const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
 const TAGS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000004";
 const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
+const FAVORITES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000006";
 
 const ANCHOR_IDS: &[&str] = &[
     ROOT_BLOCK_ID,
@@ -13,13 +14,14 @@ const ANCHOR_IDS: &[&str] = &[
     DAYS_BLOCK_ID,
     TAGS_BLOCK_ID,
     PROPERTIES_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
 ];
 
 pub fn seed_if_needed(conn: &Connection) -> Result<()> {
     // Always restore seed blocks from trash — they must never stay deleted.
     conn.execute(
-        "DELETE FROM trash WHERE block_id IN (?1, ?2, ?3, ?4, ?5)",
-        [ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID],
+        "DELETE FROM trash WHERE block_id IN (?1, ?2, ?3, ?4, ?5, ?6)",
+        [ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, FAVORITES_BLOCK_ID],
     )?;
 
     // Create seed blocks if they don't exist yet.
@@ -40,7 +42,7 @@ pub fn seed_if_needed(conn: &Connection) -> Result<()> {
         .unwrap()
         .as_millis() as i64;
 
-    for (id, label) in ANCHOR_IDS.iter().zip(["Root", "Library", "Calendar", "Tags", "Properties"]) {
+    for (id, label) in ANCHOR_IDS.iter().zip(["Root", "Library", "Calendar", "Tags", "Properties", "Favorites"]) {
         conn.execute(
             "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
             [*id, label, &now.to_string()],
@@ -52,7 +54,7 @@ pub fn seed_if_needed(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Ensure Library, Calendar, Tags, and Properties exist as blocks and have placements under Root.
+/// Ensure Library, Calendar, Tags, Properties, and Favorites exist as blocks and have placements under Root.
 fn ensure_seed_placements(conn: &Connection) -> Result<()> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -71,6 +73,7 @@ fn ensure_seed_placements(conn: &Connection) -> Result<()> {
         (DAYS_BLOCK_ID, "Calendar", "a1"),
         (TAGS_BLOCK_ID, "Tags", "a2"),
         (PROPERTIES_BLOCK_ID, "Properties", "a3"),
+        (FAVORITES_BLOCK_ID, "Favorites", "a4"),
     ] {
         // Guarantee the block itself exists with the canonical ID.
         conn.execute(
