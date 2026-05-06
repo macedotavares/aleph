@@ -1314,7 +1314,7 @@ export function OutlineItem({
             </div>
           )}
           {tagInputOpen && (
-            <>
+            <span className="block-tag-input-wrapper">
               <input
                 ref={tagInputRef}
                 className="block-tag-input"
@@ -1369,7 +1369,7 @@ export function OutlineItem({
                 onSelect={applyTagInputResult}
                 onCreate={createTagFromTagInput}
               />
-            </>
+            </span>
           )}
           {tagQuery !== null && (
             <TagAutocomplete

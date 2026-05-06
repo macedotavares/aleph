@@ -590,6 +590,20 @@ body.outliner-dnd-active * {
   color: #4f46e5;
 }
 
+/* Wrapper around the input + autocomplete — gives the autocomplete a
+   positioning context so it lands directly under the input, not at the
+   default left:56px relative to the row. */
+.block-tag-input-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.block-tag-input-wrapper .mention-autocomplete {
+  left: 0;
+  top: 100%;
+}
+
 /* Tag input — appears inline after the tag pills. Lives in the .block-tags
    flex container which is align-items: center; we let centering do the
    vertical alignment work instead of nudging with asymmetric margins. */
