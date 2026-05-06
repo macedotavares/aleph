@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  forceCenter,
   forceCollide,
   forceLink,
   forceManyBody,
@@ -15,6 +14,7 @@ import { zoom as d3Zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom'
 import type { GraphData, GraphEdge, GraphNode } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import '../styles/graph.css'
 
@@ -25,11 +25,6 @@ type SimNode = SimulationNodeDatum & GraphNode & {
 
 type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
-const GRAPH_COLORS = [
-  '#ef4444', '#f97316', '#eab308', '#22c55e', '#10b981',
-  '#06b6d4', '#3b82f6', '#8b5cf6', '#a855f7', '#ec4899',
-]
-const NEUTRAL_COLOR = '#9ca3af'
 const LABEL_ZOOM_THRESHOLD = 1.2
 
 function hashString(s: string): number {
@@ -41,15 +36,10 @@ function hashString(s: string): number {
   return h >>> 0
 }
 
-function colorFor(node: GraphNode): string {
-  if (node.tag) return GRAPH_COLORS[hashString(node.tag) % GRAPH_COLORS.length]!
-  return NEUTRAL_COLOR
-}
-
 function nodeRadius(node: GraphNode): number {
-  // Untagged blocks (rendered grey) are visually subordinate — they're
-  // referenced atoms like "Berlin" rather than first-class library hubs, so
-  // we shrink them so the tagged hubs read as primary.
+  // Untagged blocks are visually subordinate — they're referenced atoms like
+  // "Berlin" rather than first-class library hubs, so we shrink them so the
+  // tagged hubs read as primary.
   const isMuted = node.kind === 'block' && !node.tag
   const base = isMuted ? 3 : 6
   const factor = isMuted ? 1.5 : 3
@@ -77,13 +67,42 @@ interface TooltipState {
 export function GraphView() {
   const { data, loading, error } = useGraphData()
   const { navigateToBlock, navigateToTag } = useNavigationContext()
+  const { bump } = useDataVersion()
   const containerRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const zoomGroupRef = useRef<SVGGElement>(null)
   const edgesGroupRef = useRef<SVGGElement>(null)
   const nodesGroupRef = useRef<SVGGElement>(null)
   const simRef = useRef<Simulation<SimNode, SimEdge> | null>(null)
+  // Imperative hook the build effect populates so the panel can call
+  // "Zoom to fit" without forcing the whole effect to re-run.
+  const fitToViewportRef = useRef<(() => void) | null>(null)
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
+  const [panelOpen, setPanelOpen] = useState(true)
+  const [showUntagged, setShowUntagged] = useState(true)
+  const [alwaysShowLabels, setAlwaysShowLabels] = useState(false)
+
+  // Toggle a container class instead of re-running the build effect — the
+  // simulation is expensive to rebuild and CSS-based hiding is instant.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    el.classList.toggle('graph-view--hide-untagged', !showUntagged)
+  }, [showUntagged])
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    el.classList.toggle('graph-view--always-labels', alwaysShowLabels)
+  }, [alwaysShowLabels])
+
+  const handleResetLayout = async () => {
+    await localDataService.clearGraphPositions()
+    bump(['graph'])
+  }
+  const handleZoomToFit = () => {
+    fitToViewportRef.current?.()
+  }
 
   const { simNodes, simEdges } = useMemo(() => {
     if (!data) return { simNodes: [] as SimNode[], simEdges: [] as SimEdge[] }
@@ -152,13 +171,38 @@ export function GraphView() {
     const h = containerRef.current?.clientHeight ?? 600
 
     // Build edge <line> nodes once. We keep a stable index → element map.
+    // We also capture each edge's endpoint IDs now, while simEdges still hold
+    // string IDs — d3-force replaces them with SimNode objects once the
+    // simulation starts, so reading IDs later requires a typecheck.
     const lineEls: SVGLineElement[] = []
+    const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
+    const adjacency = new Map<string, Set<string>>()
+    function linkAdjacency(a: string, b: string) {
+      if (!adjacency.has(a)) adjacency.set(a, new Set())
+      adjacency.get(a)!.add(b)
+    }
+    const simNodesById = new Map<string, SimNode>()
+    for (const n of simNodes) simNodesById.set(n.id, n)
+    // Edges that touch an untagged block get a marker class so the
+    // "Show untagged" toggle can hide them via CSS without re-running the sim.
+    const mutedIds = new Set<string>()
+    for (const n of simNodes) {
+      if (n.kind === 'block' && !n.tag) mutedIds.add(n.id)
+    }
+
     edgesGroup.innerHTML = ''
     for (const e of simEdges) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
-      line.setAttribute('class', `graph-edge graph-edge--${e.kind}`)
+      const sourceId = typeof e.source === 'string' ? e.source : (e.source as SimNode).id
+      const targetId = typeof e.target === 'string' ? e.target : (e.target as SimNode).id
+      const classes = ['graph-edge', `graph-edge--${e.kind}`]
+      if (mutedIds.has(sourceId) || mutedIds.has(targetId)) classes.push('graph-edge--muted')
+      line.setAttribute('class', classes.join(' '))
       edgesGroup.appendChild(line)
       lineEls.push(line)
+      edgeEndpoints.push({ sourceId, targetId })
+      linkAdjacency(sourceId, targetId)
+      linkAdjacency(targetId, sourceId)
     }
 
     // Drag wiring — declared here so the per-node creation loop below can
@@ -167,34 +211,108 @@ export function GraphView() {
     let dragStartX = 0
     let dragStartY = 0
     let didMove = false
+    // 1-hop neighbours of the dragged node — temporarily unpinned during the
+    // drag so the link force can flow them organically. Without this they'd
+    // stay frozen at their saved positions (every saved node is pinned by
+    // design, so the layout doesn't drift between sessions). Their original
+    // pin state is captured so a click that didn't move can restore it.
+    let dragNeighbors: Array<{ id: string; pinX: number | null; pinY: number | null }> = []
+    // Neighbours that finished a drag still in motion. We don't re-pin them
+    // immediately — that'd freeze the springy settling — instead we wait
+    // until the simulation cools and finalize their pins in sim.on('end').
+    const pendingNeighborPins = new Set<string>()
     const dragBehavior = d3Drag<SVGGElement, SimNode>()
       .on('start', (event, d) => {
         dragStartX = event.x
         dragStartY = event.y
         didMove = false
-        if (!event.active) simRef.current?.alphaTarget(0.15).restart()
+        // High alphaTarget keeps forces strong while dragging — at the old
+        // 0.3, the link force was too weak (forces scale with alpha) for
+        // unpinned 1-hop neighbours to overcome the pull from their still-
+        // pinned 2-hop anchors. They'd visibly stay put.
+        if (!event.active) simRef.current?.alphaTarget(0.7).restart()
         d.fx = d.x ?? event.x
         d.fy = d.y ?? event.y
+        dragNeighbors = []
+        for (const nid of adjacency.get(d.id) ?? []) {
+          const sn = simNodesById.get(nid)
+          if (!sn) continue
+          dragNeighbors.push({
+            id: nid,
+            pinX: sn.fx ?? null,
+            pinY: sn.fy ?? null,
+          })
+          sn.fx = null
+          sn.fy = null
+        }
       })
       .on('drag', (event, d) => {
-        if (Math.abs(event.x - dragStartX) > 3 || Math.abs(event.y - dragStartY) > 3) {
+        if (!didMove && (Math.abs(event.x - dragStartX) > 3 || Math.abs(event.y - dragStartY) > 3)) {
           didMove = true
         }
         d.fx = event.x
         d.fy = event.y
+        if (didMove) {
+          // Velocity impulse so each neighbour tracks the cursor regardless
+          // of how strongly its other (still-pinned) edges anchor it. Scaled
+          // by 0.6 so the sim's velocityDecay (default 0.4) damps it down
+          // close to the actual cursor speed each tick.
+          const ddx = (event.dx ?? 0) * 0.6
+          const ddy = (event.dy ?? 0) * 0.6
+          if (ddx !== 0 || ddy !== 0) {
+            for (const nb of dragNeighbors) {
+              const sn = simNodesById.get(nb.id)
+              if (!sn) continue
+              sn.vx = (sn.vx ?? 0) + ddx
+              sn.vy = (sn.vy ?? 0) + ddy
+            }
+          }
+        }
       })
       .on('end', (event, d) => {
         if (!event.active) simRef.current?.alphaTarget(0)
         if (didMove) {
           d.fx = event.x
           d.fy = event.y
+          // Save the dragged node's new position immediately. Leave neighbours
+          // unpinned so the simulation can finish settling them after release;
+          // they get re-pinned and saved in the sim 'end' handler below.
           void localDataService.saveGraphPositions([{ nodeId: d.id, x: event.x, y: event.y }])
+          for (const nb of dragNeighbors) {
+            pendingNeighborPins.add(nb.id)
+          }
+          dragNeighbors = []
         } else {
-          void handleNodeClick(d)
+          // No movement — restore each neighbour's original pin so a click
+          // doesn't accidentally float a previously-fixed node.
+          for (const nb of dragNeighbors) {
+            const sn = simNodesById.get(nb.id)
+            if (!sn) continue
+            sn.fx = nb.pinX
+            sn.fy = nb.pinY
+          }
+          dragNeighbors = []
+          handleNodeClick(d)
         }
       })
 
-    async function handleNodeClick(d: SimNode) {
+    // Click vs. double-click on a node: single click "sticks" the highlight,
+    // double click hoists into the node. d3-drag swallows the synthetic
+    // click event, so we can't rely on the browser's native dblclick — we
+    // disambiguate by deferring the single-click action ~220ms and
+    // cancelling it if a second click on the same node lands first.
+    let selectedId: string | null = null
+    let pendingClick: { id: string; timer: number } | null = null
+    const DOUBLE_CLICK_MS = 220
+
+    function clearPendingClick() {
+      if (pendingClick) {
+        clearTimeout(pendingClick.timer)
+        pendingClick = null
+      }
+    }
+
+    async function navigateNode(d: SimNode) {
       if (d.kind === 'block') {
         const ancestors = await localDataService.getBlockAncestors(d.id)
         navigateToBlock(d.id, ancestors.length > 0 ? ancestors : [d.id])
@@ -203,43 +321,81 @@ export function GraphView() {
       }
     }
 
+    function handleNodeClick(d: SimNode) {
+      if (pendingClick && pendingClick.id === d.id) {
+        clearPendingClick()
+        void navigateNode(d)
+        return
+      }
+      clearPendingClick()
+      const id = d.id
+      const timer = window.setTimeout(() => {
+        pendingClick = null
+        selectedId = id
+        applyHover(id)
+      }, DOUBLE_CLICK_MS)
+      pendingClick = { id, timer }
+    }
+
     // Build node <g> elements (circle + label). Labels start hidden — toggled
     // on by the zoom handler when zoom level passes the threshold.
     const nodeEls = new Map<string, SVGGElement>()
     const labelEls = new Map<string, SVGTextElement>()
     nodesGroup.innerHTML = ''
+
+    function applyHover(hoveredId: string | null) {
+      if (hoveredId === null) {
+        for (const g of nodeEls.values()) g.classList.remove('is-highlighted', 'is-subdued')
+        for (const line of lineEls) line.classList.remove('is-highlighted', 'is-subdued')
+        return
+      }
+      const neighbors = adjacency.get(hoveredId) ?? new Set<string>()
+      for (const [id, g] of nodeEls) {
+        const on = id === hoveredId || neighbors.has(id)
+        g.classList.toggle('is-highlighted', on)
+        g.classList.toggle('is-subdued', !on)
+      }
+      for (let i = 0; i < edgeEndpoints.length; i++) {
+        const { sourceId, targetId } = edgeEndpoints[i]!
+        const on = sourceId === hoveredId || targetId === hoveredId
+        const line = lineEls[i]!
+        line.classList.toggle('is-highlighted', on)
+        line.classList.toggle('is-subdued', !on)
+      }
+    }
     for (const n of simNodes) {
+      const isMuted = n.kind === 'block' && !n.tag
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g') as SVGGElement
-      g.setAttribute('class', `graph-node graph-node--${n.kind}`)
+      const classes = ['graph-node', `graph-node--${n.kind}`]
+      if (isMuted) classes.push('graph-node--muted')
+      g.setAttribute('class', classes.join(' '))
       g.setAttribute('data-graph-node', n.id)
 
       const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
       const r = nodeRadius(n)
-      const c = colorFor(n)
-      const isMuted = n.kind === 'block' && !n.tag
       circle.setAttribute('r', String(r))
-      circle.setAttribute('fill', n.kind === 'tag' ? 'transparent' : c)
-      circle.setAttribute('stroke', c)
       circle.setAttribute('stroke-width', n.kind === 'tag' ? '2.5' : '1')
-      if (isMuted) circle.setAttribute('opacity', '0.55')
       g.appendChild(circle)
 
       const text = document.createElementNS('http://www.w3.org/2000/svg', 'text') as SVGTextElement
       text.setAttribute('class', 'graph-node-label')
       text.setAttribute('text-anchor', 'middle')
       text.setAttribute('dy', String(r + 12))
-      text.setAttribute('display', 'none')
       text.textContent = n.label
       g.appendChild(text)
 
       g.addEventListener('pointerenter', (e) => {
         setTooltip({ node: n, pageX: (e as PointerEvent).clientX, pageY: (e as PointerEvent).clientY })
+        applyHover(n.id)
       })
       g.addEventListener('pointermove', (e) => {
         const ev = e as PointerEvent
         setTooltip(prev => prev ? { ...prev, pageX: ev.clientX, pageY: ev.clientY } : prev)
       })
-      g.addEventListener('pointerleave', () => setTooltip(null))
+      g.addEventListener('pointerleave', () => {
+        setTooltip(null)
+        applyHover(selectedId)
+      })
 
       // Bind datum + drag at creation. Doing this here avoids a separate
       // .data() join that would fail because the imperatively-created <g>
@@ -255,9 +411,10 @@ export function GraphView() {
     // paint label elements (toggled in the zoom 'zoom' handler).
     let zoomScale = 1
     function setLabelsVisibility(scale: number) {
-      const visible = scale >= LABEL_ZOOM_THRESHOLD
-      const next = visible ? '' : 'none'
-      for (const t of labelEls.values()) t.setAttribute('display', next)
+      const zoomedIn = scale >= LABEL_ZOOM_THRESHOLD
+      // Class on the zoom group composes with .graph-view--always-labels on
+      // the container — labels show when either is set.
+      zoomGroupRef.current?.classList.toggle('graph-zoom-group--show-labels', zoomedIn)
     }
 
     // Attach the zoom behavior here so we can reach into the local labelEls.
@@ -268,8 +425,13 @@ export function GraphView() {
     const zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> = d3Zoom<SVGSVGElement, unknown>()
       .scaleExtent([0.2, 4])
       .filter(event => {
-        const target = event.target as Element | null
-        if (target && target.closest('[data-graph-node]')) return false
+        // Block pan-drags that originate on a node so node-drag wins, but let
+        // wheel events through — otherwise scroll-zoom dies whenever the
+        // cursor sits over a node.
+        if (event.type !== 'wheel') {
+          const target = event.target as Element | null
+          if (target && target.closest('[data-graph-node]')) return false
+        }
         return !event.ctrlKey && !event.button
       })
       .on('zoom', event => {
@@ -280,6 +442,32 @@ export function GraphView() {
         }
       })
     svgSel.call(zoomBehavior)
+
+    // Empty-canvas click clears the sticky selection. We track pointer down/up
+    // ourselves so we don't clear after a pan-drag ends — d3-zoom doesn't emit
+    // a click for that, but the browser still does.
+    let bgPointerDown: { x: number; y: number; onNode: boolean } | null = null
+    function onBgPointerDown(e: PointerEvent) {
+      const t = e.target as Element | null
+      bgPointerDown = {
+        x: e.clientX,
+        y: e.clientY,
+        onNode: !!(t && t.closest('[data-graph-node]')),
+      }
+    }
+    function onBgPointerUp(e: PointerEvent) {
+      const start = bgPointerDown
+      bgPointerDown = null
+      if (!start || start.onNode) return
+      if (Math.abs(e.clientX - start.x) > 3 || Math.abs(e.clientY - start.y) > 3) return
+      clearPendingClick()
+      if (selectedId !== null) {
+        selectedId = null
+        applyHover(null)
+      }
+    }
+    svgEl.addEventListener('pointerdown', onBgPointerDown)
+    svgEl.addEventListener('pointerup', onBgPointerUp)
 
     // Auto-fit the existing layout to the current viewport. Saved positions
     // were captured under whatever container size the user had at save time,
@@ -314,13 +502,25 @@ export function GraphView() {
     zoomScale = fitTransform.k
     setLabelsVisibility(zoomScale)
 
+    // Expose an imperative refit so the panel's "Zoom to fit" can re-run the
+    // bbox computation against current node positions.
+    fitToViewportRef.current = () => {
+      const t = computeFitTransform()
+      svgSel.call(zoomBehavior.transform, t)
+      zoomScale = t.k
+      setLabelsVisibility(zoomScale)
+    }
+
+    // No forceCenter: it pulls every unpinned node toward the centroid
+    // each tick, which feels like an invisible spring back to the original
+    // position when you drag a hub and unpin its neighbours. Initial framing
+    // is handled by the auto-fit transform below.
     const sim = forceSimulation<SimNode, SimEdge>(simNodes)
       .force('link', forceLink<SimNode, SimEdge>(simEdges)
         .id((d: SimNode) => d.id)
         .distance(70)
         .strength(0.4))
       .force('charge', forceManyBody<SimNode>().strength(-220).distanceMax(400))
-      .force('center', forceCenter(w / 2, h / 2))
       .force('collide', forceCollide<SimNode>().radius(d => nodeRadius(d) + 4))
       .alphaDecay(0.06)
       .alphaMin(0.01)
@@ -355,11 +555,28 @@ export function GraphView() {
       data.nodes.filter(n => n.x != null && n.y != null).map(n => n.id),
     )
     sim.on('end', () => {
-      const newPositions = simNodes
-        .filter(n => !initiallySaved.has(n.id) && n.x != null && n.y != null)
-        .map(n => ({ nodeId: n.id, x: n.x!, y: n.y! }))
-      if (newPositions.length > 0) {
-        void localDataService.saveGraphPositions(newPositions)
+      // Dedup positions across two sources: nodes that didn't have saved
+      // positions on load (must be persisted now), and neighbours that were
+      // unpinned during a drag and now need to be re-pinned where they
+      // settled.
+      const positions = new Map<string, { x: number; y: number }>()
+      for (const n of simNodes) {
+        if (!initiallySaved.has(n.id) && n.x != null && n.y != null) {
+          positions.set(n.id, { x: n.x, y: n.y })
+        }
+      }
+      for (const id of pendingNeighborPins) {
+        const sn = simNodesById.get(id)
+        if (!sn || sn.x == null || sn.y == null) continue
+        sn.fx = sn.x
+        sn.fy = sn.y
+        positions.set(id, { x: sn.x, y: sn.y })
+      }
+      pendingNeighborPins.clear()
+      if (positions.size > 0) {
+        void localDataService.saveGraphPositions(
+          Array.from(positions, ([nodeId, pos]) => ({ nodeId, x: pos.x, y: pos.y })),
+        )
       }
     })
 
@@ -367,8 +584,12 @@ export function GraphView() {
     return () => {
       sim.stop()
       simRef.current = null
+      fitToViewportRef.current = null
       if (frame) cancelAnimationFrame(frame)
+      clearPendingClick()
       svgSel.on('.zoom', null)
+      svgEl.removeEventListener('pointerdown', onBgPointerDown)
+      svgEl.removeEventListener('pointerup', onBgPointerUp)
       edgesGroup.innerHTML = ''
       nodesGroup.innerHTML = ''
     }
@@ -403,6 +624,73 @@ export function GraphView() {
           {data.nodes.length} nodes · {data.edges.length} edges
         </div>
       )}
+      <div className={`graph-controls ${panelOpen ? 'graph-controls--open' : 'graph-controls--collapsed'}`}>
+        <button
+          type="button"
+          className="graph-controls-header"
+          onClick={() => setPanelOpen(o => !o)}
+          aria-expanded={panelOpen}
+        >
+          <span className="graph-controls-title">Graph</span>
+          <span className="material-symbols-rounded graph-controls-chevron">
+            {panelOpen ? 'expand_less' : 'expand_more'}
+          </span>
+        </button>
+        {panelOpen && (
+          <div className="graph-controls-body">
+            <label className="graph-control-row">
+              <span className="graph-control-label">Show untagged</span>
+              <span
+                className={`graph-toggle ${showUntagged ? 'graph-toggle--on' : ''}`}
+                role="switch"
+                aria-checked={showUntagged}
+              >
+                <input
+                  type="checkbox"
+                  className="graph-toggle-input"
+                  checked={showUntagged}
+                  onChange={(e) => setShowUntagged(e.target.checked)}
+                />
+                <span className="graph-toggle-knob" />
+              </span>
+            </label>
+            <label className="graph-control-row">
+              <span className="graph-control-label">Always show labels</span>
+              <span
+                className={`graph-toggle ${alwaysShowLabels ? 'graph-toggle--on' : ''}`}
+                role="switch"
+                aria-checked={alwaysShowLabels}
+              >
+                <input
+                  type="checkbox"
+                  className="graph-toggle-input"
+                  checked={alwaysShowLabels}
+                  onChange={(e) => setAlwaysShowLabels(e.target.checked)}
+                />
+                <span className="graph-toggle-knob" />
+              </span>
+            </label>
+            <div className="graph-controls-actions">
+              <button
+                type="button"
+                className="graph-controls-action"
+                onClick={handleZoomToFit}
+              >
+                <span className="material-symbols-rounded">center_focus_strong</span>
+                Zoom to fit
+              </button>
+              <button
+                type="button"
+                className="graph-controls-action graph-controls-action--danger"
+                onClick={handleResetLayout}
+              >
+                <span className="material-symbols-rounded">restart_alt</span>
+                Reset layout
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
       <svg ref={svgRef} className="graph-svg" width="100%" height="100%">
         <g ref={zoomGroupRef}>
           <g ref={edgesGroupRef} className="graph-edges" />

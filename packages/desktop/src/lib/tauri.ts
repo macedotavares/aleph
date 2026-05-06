@@ -384,6 +384,10 @@ export async function saveGraphPositions(positions: GraphPosition[]): Promise<vo
   return invoke<void>('save_graph_positions', { positions })
 }
 
+export async function clearGraphPositions(): Promise<void> {
+  return invoke<void>('clear_graph_positions')
+}
+
 // Search-node commands
 export async function setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
   return invoke<void>('set_block_kind', { blockId, kind })

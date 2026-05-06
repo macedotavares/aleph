@@ -244,6 +244,7 @@ pub fn run() {
             commands::graph::get_graph_data,
             commands::graph::get_graph_positions,
             commands::graph::save_graph_positions,
+            commands::graph::clear_graph_positions,
             commands::search::set_block_kind,
             commands::search::get_search_query,
             commands::search::set_search_query,

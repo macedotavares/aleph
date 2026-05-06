@@ -90,6 +90,7 @@ export class RecordedLocalDataService implements LocalDataService {
 
   // ---- non-undoable mutations (no inverse needed) ----
   saveGraphPositions(positions: GraphPosition[]) { return this.raw.saveGraphPositions(positions) }
+  clearGraphPositions() { return this.raw.clearGraphPositions() }
   // Schema/definition mutations: not user-recoverable today; left as raw passes.
   addSchemaProperty(tag: string, key: string) { return this.raw.addSchemaProperty(tag, key) }
   removeSchemaProperty(tag: string, key: string) { return this.raw.removeSchemaProperty(tag, key) }

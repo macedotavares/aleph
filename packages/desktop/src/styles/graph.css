@@ -27,6 +27,7 @@
   stroke: #d4d4d8;
   stroke-width: 1;
   opacity: 0.7;
+  transition: stroke 120ms ease, opacity 120ms ease;
 }
 
 .graph-edge--supertag {
@@ -36,10 +37,28 @@
 
 .graph-node {
   cursor: pointer;
+  transition: opacity 120ms ease;
 }
 
 .graph-node circle {
-  transition: stroke-width 120ms ease;
+  transition: stroke-width 120ms ease, fill 120ms ease, stroke 120ms ease;
+}
+
+/* Greyscale defaults — colour-coding is reserved for the hover-highlight
+   state so the graph reads as a calm topology by default. */
+.graph-node--block circle {
+  fill: #a1a1aa;
+  stroke: #71717a;
+}
+
+.graph-node--block.graph-node--muted circle {
+  fill: #d4d4d8;
+  stroke: #a1a1aa;
+}
+
+.graph-node--tag circle {
+  fill: transparent;
+  stroke: #71717a;
 }
 
 .graph-node:hover circle {
@@ -51,11 +70,50 @@
   fill: #52525b;
   pointer-events: none;
   user-select: none;
+  transition: fill 120ms ease;
+  display: none;
+}
+
+/* Labels are visible when either: zoom is past the threshold (class set on
+   the zoom group by the zoom handler) or the user toggled "Always show
+   labels" (class set on the container by the panel). */
+.graph-zoom-group--show-labels .graph-node-label,
+.graph-view--always-labels .graph-node-label {
+  display: block;
 }
 
 .graph-node--tag .graph-node-label {
   font-weight: 600;
   fill: #3f3f46;
+}
+
+/* Hover-highlight: the hovered node and its 1-hop neighbours light up in
+   the accent colour; everything else is dimmed so the local subgraph
+   reads at a glance. */
+.graph-node.is-subdued {
+  opacity: 0.5;
+}
+
+.graph-node.is-highlighted.graph-node--block circle {
+  fill: #6366f1;
+  stroke: #6366f1;
+}
+
+.graph-node.is-highlighted.graph-node--tag circle {
+  stroke: #6366f1;
+}
+
+.graph-node.is-highlighted .graph-node-label {
+  fill: #6366f1;
+}
+
+.graph-edge.is-subdued {
+  opacity: 0.15;
+}
+
+.graph-edge.is-highlighted {
+  stroke: #6366f1;
+  opacity: 1;
 }
 
 .graph-tooltip {
@@ -113,4 +171,166 @@
   max-width: 400px;
   text-align: center;
   padding: 24px;
+}
+
+/* Floating control panel — anchored top-right, sits below the floating
+   titlebar so the glass chrome doesn't blur over it. */
+.graph-controls {
+  position: absolute;
+  top: 64px;
+  right: 24px;
+  z-index: 10;
+  width: 220px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: saturate(180%) blur(8px);
+  -webkit-backdrop-filter: saturate(180%) blur(8px);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  user-select: none;
+}
+
+.graph-controls-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  color: #3f3f46;
+  cursor: pointer;
+  text-align: left;
+}
+
+.graph-controls-header:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.graph-controls-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.graph-controls-chevron {
+  font-size: 18px !important;
+  color: #71717a;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.graph-controls--open .graph-controls-body {
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.graph-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.graph-control-label {
+  font-size: 12px;
+  color: #3f3f46;
+}
+
+/* Toggle switch — input is visually hidden, the knob is the visible UI. */
+.graph-toggle {
+  position: relative;
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  flex: none;
+  border-radius: 999px;
+  background: #d4d4d8;
+  transition: background 120ms ease;
+}
+
+.graph-toggle--on {
+  background: #6366f1;
+}
+
+.graph-toggle-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.graph-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 120ms ease;
+  pointer-events: none;
+}
+
+.graph-toggle--on .graph-toggle-knob {
+  transform: translateX(12px);
+}
+
+.graph-controls-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.graph-controls-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #3f3f46;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.graph-controls-action:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.graph-controls-action .material-symbols-rounded {
+  font-size: 16px !important;
+  color: #71717a;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.graph-controls-action--danger:hover {
+  color: #b91c1c;
+}
+
+.graph-controls-action--danger:hover .material-symbols-rounded {
+  color: #b91c1c;
+}
+
+/* "Show untagged" toggle off → hide untagged blocks and any edge that
+   touches one. We rely on CSS so the simulation doesn't have to rebuild. */
+.graph-view--hide-untagged .graph-node--muted,
+.graph-view--hide-untagged .graph-edge--muted {
+  display: none;
 }

@@ -107,8 +107,8 @@
 		- [x] activate it for *EVERY* node *EVERYWHERE*
 - [ ] check reason why I can’t add more than one role or company
 - [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
-- [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
-- [ ] graph view: remove colouring from node and tag circles. When hovering a circle, highlight it, and all the nodes connected to it (along with the edges), with the accent color.
+- [x] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
+- [x] graph view: remove colouring from node and tag circles. When hovering a circle, highlight it, and all the nodes connected to it (along with the edges), with the accent color.
 - [x] prepend “Today, ” to the title of today’s node
 - [x] clones and nodes with children should not be deleted automatically when blank.
 - [x] when editing clones, show a small warning label along with the cursor and above the text being edited, saying “editing in X places” for a few seconds.

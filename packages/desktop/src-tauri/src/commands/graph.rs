@@ -407,3 +407,10 @@ pub fn save_graph_positions(
     tx.commit()?;
     Ok(())
 }
+
+#[tauri::command]
+pub fn clear_graph_positions(state: State<DbState>) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    conn.execute("DELETE FROM graph_node_positions", [])?;
+    Ok(())
+}

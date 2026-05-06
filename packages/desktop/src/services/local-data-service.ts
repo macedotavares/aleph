@@ -107,6 +107,7 @@ export interface LocalDataService {
   getGraphData(): Promise<GraphData>
   getGraphPositions(): Promise<GraphPosition[]>
   saveGraphPositions(positions: GraphPosition[]): Promise<void>
+  clearGraphPositions(): Promise<void>
   setBlockKind(blockId: string, kind: BlockKind | null): Promise<void>
   getSearchQuery(blockId: string): Promise<SearchQuery | null>
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
@@ -207,6 +208,7 @@ class TauriLocalDataService implements LocalDataService {
   getGraphData() { return tauri.getGraphData() }
   getGraphPositions() { return tauri.getGraphPositions() }
   saveGraphPositions(positions: GraphPosition[]) { return tauri.saveGraphPositions(positions) }
+  clearGraphPositions() { return tauri.clearGraphPositions() }
   setBlockKind(blockId: string, kind: BlockKind | null) { return tauri.setBlockKind(blockId, kind) }
   getSearchQuery(blockId: string) { return tauri.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return tauri.setSearchQuery(blockId, query) }
