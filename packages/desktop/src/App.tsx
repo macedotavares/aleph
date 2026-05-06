@@ -502,7 +502,9 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           onToggleSidebar={() => setSidebarOpen(o => !o)}
         />
         <main className="app-main">
-          <AppContent />
+          <div className="app-main-inner">
+            <AppContent />
+          </div>
         </main>
       </div>
     </NavigationProvider>

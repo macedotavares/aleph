@@ -1580,15 +1580,11 @@ body.outliner-dnd-active * {
 .app-main {
   /* 12px sidebar inset + var(--sidebar-width) + 12px gap = full offset. */
   margin-left: calc(var(--sidebar-width, 220px) + 24px);
-  padding: 16px 24px 48px 24px;
-  /* 12px window inset + titlebar height + 8px breathing — keeps content
-     below the .main-titlebar which is also offset by 12px from the top. */
-  padding-top: calc(var(--titlebar-height) + 20px);
-  max-width: 720px;
-  min-width: 0;
   /* The scroll lives here — not on <body> — so the fixed-positioned
      sidebar and main titlebar don't ride along with WebKit's overscroll
-     bounce when the user scrolls past the top/bottom of the document. */
+     bounce when the user scrolls past the top/bottom of the document.
+     The element extends to the window edge so the scrollbar lives there
+     too; the 720px content cap is applied to the inner wrapper. */
   height: 100vh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1598,9 +1594,17 @@ body.outliner-dnd-active * {
   transition: margin-left 0.15s, padding-left 0.15s;
 }
 
+.app-main-inner {
+  padding: 16px 24px 48px 24px;
+  /* 12px window inset + titlebar height + 8px breathing — keeps content
+     below the .main-titlebar which is also offset by 12px from the top. */
+  padding-top: calc(var(--titlebar-height) + 20px);
+  max-width: 720px;
+  min-width: 0;
+}
+
 .app-layout--sidebar-hidden .app-main {
   margin-left: 0;
-  padding-left: 24px;
 }
 
 /* Thin invisible drag strip on the right edge of the sidebar. The
