@@ -1496,6 +1496,10 @@ body.outliner-dnd-active * {
   font-size: 13px;
   color: rgba(0, 0, 0, 0.78);
   padding-right: 8px;
+  /* Sidebar rows are nav affordances, not editable surfaces — right-click
+     should open the context menu without leaving the title text mid-selection. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .sidebar-pinned-title {

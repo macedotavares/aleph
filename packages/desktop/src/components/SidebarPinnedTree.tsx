@@ -1,10 +1,13 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { BlockBullet } from './BlockBullet.js'
+import { ContextMenu } from './ContextMenu.js'
 import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
 import { useChildren } from '../hooks/useChildren.js'
-import { usePinnedBlocks } from '../hooks/usePinnedBlocks.js'
+import { usePinnedBlocks, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 
@@ -20,17 +23,19 @@ function PinnedChildren({ parentId, depth }: { parentId: string; depth: number }
   return (
     <>
       {items.map((child) => (
-        <PinnedNode key={child.placement.id} block={child} depth={depth} />
+        <PinnedNode key={child.placement.id} block={child} depth={depth} isRoot={false} />
       ))}
     </>
   )
 }
 
-function PinnedNode({ block, depth }: { block: BlockWithPlacement; depth: number }) {
+function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth: number; isRoot: boolean }) {
   const { isCollapsed, toggleCollapsed } = useCollapseContext()
   const { navigateToBlock } = useNavigationContext()
+  const { bump } = useDataVersion()
   const key = collapseKey(block.block.id)
   const collapsed = isCollapsed(key)
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
 
   const navigate = useCallback(async () => {
     try {
@@ -41,11 +46,29 @@ function PinnedNode({ block, depth }: { block: BlockWithPlacement; depth: number
     }
   }, [block.block.id, navigateToBlock])
 
+  // Unpin is only meaningful at the top level of the sidebar tree —
+  // descendant rows are rendered through their parent's pin and don't
+  // have their own placement under Favorites to remove.
+  const handleContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!isRoot) return
+    e.preventDefault()
+    setMenuPos({ x: e.clientX, y: e.clientY })
+  }, [isRoot])
+
+  const closeMenu = useCallback(() => setMenuPos(null), [])
+
+  const handleUnpin = useCallback(async () => {
+    await localDataService.unpinBlock(block.block.id)
+    bump([PINNED_BUMP_TOPIC])
+    closeMenu()
+  }, [block.block.id, bump, closeMenu])
+
   return (
     <>
       <div
         className="sidebar-pinned-node"
         style={{ paddingLeft: `${8 + depth * 14}px` }}
+        onContextMenu={handleContextMenu}
       >
         <BlockBullet
           hasHiddenContent
@@ -63,6 +86,17 @@ function PinnedNode({ block, depth }: { block: BlockWithPlacement; depth: number
         </button>
       </div>
       {!collapsed && <PinnedChildren parentId={block.block.id} depth={depth + 1} />}
+      {menuPos && (
+        <ContextMenu x={menuPos.x} y={menuPos.y} onClose={closeMenu} className="block-context-menu">
+          <button
+            className="block-context-menu-item"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { void handleUnpin() }}
+          >
+            <span className="block-context-menu-label">Unpin from sidebar</span>
+          </button>
+        </ContextMenu>
+      )}
     </>
   )
 }
@@ -77,7 +111,7 @@ export function SidebarPinnedSection() {
       <div className="sidebar-pinned-section">
         <div className="sidebar-pinned-section-title">Pinned</div>
         {items.map((item) => (
-          <PinnedNode key={item.placement.id} block={item} depth={0} />
+          <PinnedNode key={item.placement.id} block={item} depth={0} isRoot />
         ))}
       </div>
     </CollapseProvider>
