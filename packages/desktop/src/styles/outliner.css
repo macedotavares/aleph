@@ -590,13 +590,15 @@ body.outliner-dnd-active * {
   color: #4f46e5;
 }
 
-/* Wrapper around the input + autocomplete — gives the autocomplete a
-   positioning context so it lands directly under the input, not at the
-   default left:56px relative to the row. */
+/* Wrapper around the input + autocomplete — sibling of .block-tags in the
+   row, so it needs to mirror that wrapper's spacing relative to the
+   reference-count badge AND to the editor first-line center. */
 .block-tag-input-wrapper {
   position: relative;
   display: inline-flex;
   align-items: center;
+  margin-left: 4px;  /* matches .block-tags padding-left → gap to badge */
+  margin-top: 4px;   /* matches .block-tags padding-top → first-line center */
 }
 
 .block-tag-input-wrapper .mention-autocomplete {
@@ -604,13 +606,13 @@ body.outliner-dnd-active * {
   top: 100%;
 }
 
-/* Tag input — appears inline after the tag pills. Lives in the .block-tags
-   flex container which is align-items: center; we let centering do the
-   vertical alignment work instead of nudging with asymmetric margins. */
+/* Tag input — sized to match a tag pill exactly so it shares the pill's
+   vertical metrics (no padding, line-height 1.6, 1px border = 19.6px tall,
+   same as a pill's 1+17.6+1 = 19.6). */
 .block-tag-input {
   border: 1px solid #c7d2fe;
   border-radius: 4px;
-  padding: 1px 6px;
+  padding: 0 6px;
   font-size: 11px;
   line-height: 1.6;
   outline: none;
