@@ -856,12 +856,25 @@ export function useOutlinerDnD({
         }
         // 'placement' → 'value' is gated as invalid in compute; nothing to do.
       })
-      // Drop-on-collapsed: expand the host row so the just-dropped child is
-      // visible, and scroll it into view if the new content lands off-screen.
-      if (target.kind === 'placement' && target.dropOnBlockId) {
-        if (collapseRef.current.isCollapsed(target.dropOnBlockId)) {
-          collapseRef.current.toggleCollapsed(target.dropOnBlockId)
+      // After any placement drop that gives newParentId a fresh child,
+      // expand newParentId if it's currently collapsed — otherwise the
+      // just-dropped row would land out of sight (true for drop-on, but
+      // also for nest-via-cursor on a row whose persisted collapse
+      // state happens to be `true`, e.g. a previously-emptied parent
+      // turning back into a parent).
+      if (target.kind === 'placement') {
+        const expandTargetId = target.dropOnBlockId ?? target.newParentId
+        if (
+          expandTargetId &&
+          expandTargetId !== hoistedBlockIdRef.current &&
+          collapseRef.current.isCollapsed(expandTargetId)
+        ) {
+          collapseRef.current.toggleCollapsed(expandTargetId)
         }
+      }
+      // Drop-on-collapsed: scroll the host row into view if the new
+      // content lands off-screen.
+      if (target.kind === 'placement' && target.dropOnBlockId) {
         // Defer to the next frame so the expanded children container is
         // mounted before we measure / scroll.
         requestAnimationFrame(() => {
