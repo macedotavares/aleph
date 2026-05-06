@@ -1503,16 +1503,12 @@ body.outliner-dnd-active * {
   white-space: nowrap;
 }
 
-.sidebar-item:hover {
-  background: rgba(0, 0, 0, 0.045);
-}
-
 /* Selected: neutral pill, tinted icon and label (matches Finder's
    "selected" treatment when the window is unfocused — calmer than a
-   solid blue fill, and lets the accent color stay legible). */
-.sidebar-item--active,
-.sidebar-item--active:hover {
-  background: rgba(0, 0, 0, 0.06);
+   solid blue fill, and lets the accent color stay legible). No hover
+   background on rows — only the active row carries a subtle wash. */
+.sidebar-item--active {
+  background: rgba(0, 0, 0, 0.035);
   color: #007aff;
 }
 
