@@ -530,6 +530,71 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         }
     }
 
+    // Backfill Library citizenship for tagged blocks that don't already have
+    // a Library placement. Mirrors the runtime invariant enforced by
+    // `commands::blocks::add_tag` (which calls `ensure_library_placement`):
+    // every tagged block must be reachable from the Library. The org parser
+    // doesn't synthesize this implicitly during the per-block placement
+    // pass — placements come from explicit org parents — so seeded files
+    // and externally-edited org files (e.g. tagging a heading in Emacs)
+    // would otherwise leave the block out of the Library on next reload.
+    //
+    // Property-value-only refs are intentionally left as private orphans
+    // (see the resurrection block above) — only `block_tags` membership
+    // grants Library citizenship here.
+    {
+        let anchors: [&str; 5] = [
+            "00000000-0000-0000-0000-000000000001", // Root
+            LIBRARY_BLOCK_ID,
+            "00000000-0000-0000-0000-000000000003", // Days
+            "00000000-0000-0000-0000-000000000004", // Tags
+            "00000000-0000-0000-0000-000000000005", // Properties
+        ];
+        let placeholders = anchors.iter().map(|_| "?").collect::<Vec<_>>().join(",");
+        let sql = format!(
+            "SELECT DISTINCT bt.block_id \
+             FROM block_tags bt \
+             WHERE bt.block_id NOT IN (SELECT block_id FROM trash) \
+               AND bt.block_id NOT IN ({placeholders}) \
+               AND NOT EXISTS ( \
+                   SELECT 1 FROM placements p \
+                   WHERE p.block_id = bt.block_id AND p.parent_id = ?{lib_pos} \
+               )",
+            lib_pos = anchors.len() + 1,
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let mut params: Vec<&dyn rusqlite::ToSql> =
+            anchors.iter().map(|a| a as &dyn rusqlite::ToSql).collect();
+        params.push(&LIBRARY_BLOCK_ID);
+        let needs_library: Vec<String> = stmt
+            .query_map(rusqlite::params_from_iter(params.iter().copied()), |row| {
+                row.get::<_, String>(0)
+            })?
+            .filter_map(|r| r.ok())
+            .collect();
+        drop(stmt);
+
+        if !needs_library.is_empty() {
+            let mut child_count: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM placements WHERE parent_id = ?1",
+                    [LIBRARY_BLOCK_ID],
+                    |row| row.get(0),
+                )
+                .unwrap_or(0);
+            for block_id in &needs_library {
+                let placement_id = uuid::Uuid::new_v4().to_string();
+                let position = index_to_key(child_count as usize);
+                conn.execute(
+                    "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    rusqlite::params![placement_id, block_id, LIBRARY_BLOCK_ID, position, now],
+                )?;
+                child_count += 1;
+            }
+        }
+    }
+
     // Collapse any (block_id, parent_id) duplicates. They sometimes accumulate
     // when an older session wrote two headings with the same :ID: under the
     // same parent (e.g. a manually-edited org file). The pair is semantically

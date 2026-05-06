@@ -18,7 +18,7 @@ const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
 /// referenced as a property value lives in the Library" as a hard
 /// invariant — see `convert_to_clone` for the same rule applied at clone
 /// time.
-fn ensure_library_placement(
+pub(crate) fn ensure_library_placement(
     conn: &rusqlite::Connection,
     block_id: &str,
 ) -> Result<(), AppError> {
