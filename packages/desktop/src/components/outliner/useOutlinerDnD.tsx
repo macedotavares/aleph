@@ -32,6 +32,13 @@ type DropTarget =
   | {
       kind: 'placement'
       newParentId: string
+      // Placement id of the new-parent's rendered row, when the new
+      // parent is currently visible in the outline. Collapse state is
+      // keyed per-placement (so clones expand independently), so we use
+      // this — not newParentId — as the key when auto-expanding the
+      // host after a nesting drop. Null when the drop targets the
+      // hoisted root (which has no placement row).
+      newParentPlacementId: string | null
       insertBeforePlacementId: string | null
       indicatorY: number
       indicatorLeft: number
@@ -112,7 +119,7 @@ export function useOutlinerDnD({
   const outlinerCtx = useOutlinerContext()
   const { bump } = useDataVersion()
   const { selectedIds, clear: clearSelection } = useSelectionContext()
-  const { isCollapsed, toggleCollapsed } = useCollapseContext()
+  const { isCollapsed, toggleCollapsed, ensureExpanded } = useCollapseContext()
 
   const [overlay, setOverlay] = useState<DnDOverlayState>({
     active: false,
@@ -128,8 +135,8 @@ export function useOutlinerDnD({
   selectedIdsRef.current = selectedIds
   const hoistedBlockIdRef = useRef(hoistedBlockId)
   hoistedBlockIdRef.current = hoistedBlockId
-  const collapseRef = useRef({ isCollapsed, toggleCollapsed })
-  collapseRef.current = { isCollapsed, toggleCollapsed }
+  const collapseRef = useRef({ isCollapsed, toggleCollapsed, ensureExpanded })
+  collapseRef.current = { isCollapsed, toggleCollapsed, ensureExpanded }
 
   useEffect(() => {
     const container = containerRef.current
@@ -230,6 +237,7 @@ export function useOutlinerDnD({
         return {
           kind: 'placement',
           newParentId: hoistedBlockIdRef.current,
+          newParentPlacementId: null,
           insertBeforePlacementId: null,
           indicatorY: cr.top + 4,
           indicatorLeft: cr.left + 24,
@@ -242,9 +250,13 @@ export function useOutlinerDnD({
       // Sit the 2px line above the first row in the inter-row gap rather
       // than 1px inside the row's top; symmetrical halo bleed and a clean
       // "between" reading.
+      // The new parent here is `first`'s parent — but we don't have a
+      // placement row for it (it's the hoisted root or something above
+      // the visible tree). Leave newParentPlacementId null.
       return {
         kind: 'placement',
         newParentId: first.dataset.parentBlockId ?? hoistedBlockIdRef.current,
+        newParentPlacementId: null,
         insertBeforePlacementId: first.dataset.placementId ?? null,
         indicatorY: fr.top - 2,
         indicatorLeft: fLeft - 4,
@@ -305,6 +317,7 @@ export function useOutlinerDnD({
       desiredDepth = Math.max(0, Math.min(maxDepth, desiredDepth))
 
       let newParentId: string
+      let newParentPlacementId: string | null = null
       let insertBeforePlacementId: string | null
       let indicatorY: number
       let indicatorLeft: number
@@ -336,6 +349,8 @@ export function useOutlinerDnD({
 
       if (desiredDepth > anchorDepth) {
         newParentId = anchor.dataset.rowBlockId!
+        // Nest INTO anchor — the new parent IS anchor.
+        newParentPlacementId = anchor.dataset.placementId ?? null
         const anchorItem = anchor.closest('.outline-item') as HTMLElement | null
         const childContainer = anchorItem?.querySelector<HTMLElement>(':scope > .outline-item-children')
         const firstChildItem = childContainer?.querySelector<HTMLElement>(
@@ -354,6 +369,9 @@ export function useOutlinerDnD({
         const parentRow = ancestors[stepsUp + 1] ?? null
         const referenceRow = ancestors[stepsUp]!
         newParentId = parentRow?.dataset.rowBlockId ?? hoistedBlockIdRef.current
+        // Sibling drop — newParent's row is `parentRow` (null when the
+        // chosen depth is the hoisted root).
+        newParentPlacementId = parentRow?.dataset.placementId ?? null
         const refItem = referenceRow.closest('.outline-item') as HTMLElement | null
         const nextRow = nextNonDraggedRow(refItem?.nextElementSibling as HTMLElement | null)
         insertBeforePlacementId = nextRow?.dataset.placementId ?? null
@@ -371,6 +389,7 @@ export function useOutlinerDnD({
       return {
         kind: 'placement',
         newParentId,
+        newParentPlacementId,
         insertBeforePlacementId,
         indicatorY,
         indicatorLeft,
@@ -389,6 +408,7 @@ export function useOutlinerDnD({
         return {
           kind: 'placement',
           newParentId: hoistedBlockIdRef.current,
+          newParentPlacementId: null,
           insertBeforePlacementId: null,
           indicatorY: cr.top + 4,
           indicatorLeft: cr.left + 24,
@@ -446,6 +466,7 @@ export function useOutlinerDnD({
         return {
           kind: 'placement',
           newParentId: bandRowId,
+          newParentPlacementId: bandRow!.dataset.placementId ?? null,
           insertBeforePlacementId: null,
           indicatorY: 0,
           indicatorLeft: 0,
@@ -857,20 +878,14 @@ export function useOutlinerDnD({
         // 'placement' → 'value' is gated as invalid in compute; nothing to do.
       })
       // After any placement drop that gives newParentId a fresh child,
-      // expand newParentId if it's currently collapsed — otherwise the
-      // just-dropped row would land out of sight (true for drop-on, but
-      // also for nest-via-cursor on a row whose persisted collapse
-      // state happens to be `true`, e.g. a previously-emptied parent
-      // turning back into a parent).
-      if (target.kind === 'placement') {
-        const expandTargetId = target.dropOnBlockId ?? target.newParentId
-        if (
-          expandTargetId &&
-          expandTargetId !== hoistedBlockIdRef.current &&
-          collapseRef.current.isCollapsed(expandTargetId)
-        ) {
-          collapseRef.current.toggleCollapsed(expandTargetId)
-        }
+      // make sure the host row is expanded — otherwise the just-dropped
+      // row would land hidden behind a collapsed parent. Collapse state
+      // is keyed per-PLACEMENT (clones each track their own state), so
+      // we have to use the placement id of the anchor row, not the
+      // block id. ensureExpanded handles the defaultCollapsed-flipped
+      // semantics of the main outliner's persisted set.
+      if (target.kind === 'placement' && target.newParentPlacementId) {
+        collapseRef.current.ensureExpanded(target.newParentPlacementId)
       }
       // Drop-on-collapsed: scroll the host row into view if the new
       // content lands off-screen.
