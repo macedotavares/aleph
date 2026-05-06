@@ -70,7 +70,7 @@
 - [x] remove vertical line from the left of properties block (it’s not needed because the properties table has its own outlines.)
 - [x] bugs: 1. I can’t see “Jorge Luis Boorges” in the Library, but that’s where the breadcrumbs in the corresponding page tell me the node is. 2. if I’m in “Jorge Luis Borges” and I hoist “Ficções” from the references, I get duplicate breadcrumbs — Root>Library>Root. 3. Hoisting “Invisible Cities” shows “Home” as the root of the breadcrumbs. “Home” should never be exposed. Nor “Root”.
 - [x] add a “+” bullet at the end of lists as a clearer affordance, and so that the user doesn’t need to click the end of the last bullet and press enter in order to create a new node. Apply this logic everywhere (e.g. also inside value fields, replacing “empty” node)
-- [ ] Undo is broken in multiple ways. Enter plan mode, write debugging code and ask me for assistance if needed.
+- [x] Undo is broken in multiple ways. Enter plan mode, write debugging code and ask me for assistance if needed.
 - [x] increase spacing between nodes, so that we have at least 2px between their bounding boxes.
 
 - [x] Marcus rivera appears as “cloned in” “Recipe sharing feature” but it isn’t
@@ -108,6 +108,7 @@
 - [ ] check reason why I can’t add more than one role or company
 - [x] BUG: I created a link to a non-existing node (“this”) and it appeared in the library as expected. Then I deleted it. It disappeared from the library, but it’s still accessible through the “testing this” node that links to it.
 - [ ] add a graph controls collapsible card to the top right of the screen. Choose an expressive and useful set of controls, but don’t overwhelm the user.
+- [ ] graph view: remove colouring from node and tag circles. When hovering a circle, highlight it, and all the nodes connected to it (along with the edges), with the accent color.
 - [x] prepend “Today, ” to the title of today’s node
 - [x] clones and nodes with children should not be deleted automatically when blank.
 - [x] when editing clones, show a small warning label along with the cursor and above the text being edited, saying “editing in X places” for a few seconds.
@@ -123,11 +124,16 @@
 - [ ] tags and reference counts are misaligned
 - [ ] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
 - [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library). Allow batch operation when multiple nodes are selected.
-- [ ] allow batch tagging via shortcut or context menu.
+- [x] allow batch tagging via shortcut or context menu.
 - [ ] must we store search queries as json? Doesn’t org-mode have its own search capabilities and syntax? What’s keeping us from leveraging that?
+- [ ] 
 - [x] search: when match mode is “All”, available filtering criteria should always be consistent with filters already in place. For instance, if I select “IS tag album”, it doesn’t make much sense to then be able to add “IS Serves 24”.
 - [x] bug: when opening the references panel for “Cinematic Portuguesa” in the library, the “bookmarks” node travels from its original place at the root of the library and into the references list (inside the panel)
 	- [x] probably related: when expanding “All the Albuns” in the library, “In Rainbows” travels from its place in the Library and into the search results.
+	- [x] allow nesting under clones
+	- [ ] change library icon.
+	- [ ] remove # from UI — change sidebar icon to actual tag; remove “#” from tag pills in tagged blocks. Keep shortcut.
+
 ---
 
 ## Future work captured before deleting old experimental branches.

@@ -7,6 +7,11 @@ interface BlockContextMenuProps {
   // Optional — when omitted, the entry is hidden (e.g. value blocks that
   // don't expose a tag-input affordance).
   onAddTag?: (() => void) | undefined
+  // When the right-clicked row is part of an active multi-selection, the
+  // "Add tag" entry retitles to "Add tag to N blocks" and the submit path
+  // applies the tag to all selected blocks. Caller passes the count;
+  // anything > 1 flips the label.
+  addTagMultiCount?: number | undefined
   // Disabled when the block is protected (Root, Library, Days, Properties).
   canDelete: boolean
   onDelete: () => void
@@ -29,6 +34,7 @@ export function BlockContextMenu({
   y,
   onClose,
   onAddTag,
+  addTagMultiCount,
   canDelete,
   onDelete,
   onTurnIntoSearch,
@@ -48,7 +54,11 @@ export function BlockContextMenu({
               onClose()
             }}
           >
-            <span className="block-context-menu-label">Add tag</span>
+            <span className="block-context-menu-label">
+              {addTagMultiCount && addTagMultiCount > 1
+                ? `Add tag to ${addTagMultiCount} blocks`
+                : 'Add tag'}
+            </span>
           </button>
           <div className="block-context-menu-divider" />
         </>

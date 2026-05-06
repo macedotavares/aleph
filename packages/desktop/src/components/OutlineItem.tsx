@@ -35,6 +35,7 @@ import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
+import { useSelectionContext } from '../contexts/SelectionContext.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
@@ -146,6 +147,12 @@ export function OutlineItem({
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
+  // When the user opens the context menu on a row that is part of an active
+  // marquee selection of >1 placement rows, capture those block IDs at
+  // menu-open time so the "Add tag to N blocks" submit applies to the
+  // selection even if it shifts before they hit Enter.
+  const [tagInputTargetIds, setTagInputTargetIds] = useState<string[] | null>(null)
+  const { selectedIds } = useSelectionContext()
   const tagInputRef = useRef<HTMLInputElement>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
@@ -1040,10 +1047,35 @@ export function OutlineItem({
     }
   }, [item.placement.id, closePortal])
 
+  // Snapshot of block IDs to tag at menu-open time: includes every
+  // placement-row in the active marquee selection, but only when the
+  // right-clicked row is itself part of that selection. Property-value
+  // rows are skipped (they're not taggable as blocks). Null means single
+  // mode — tag only this row's block.
+  const [menuMultiTagIds, setMenuMultiTagIds] = useState<string[] | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-  }, [])
+    const rowKey = item.placement.id
+    if (selectedIds.size > 1 && selectedIds.has(rowKey)) {
+      // Both placement rows and property-value rows stamp the underlying
+      // block id as `data-row-block-id`. Tagging targets the block, so we
+      // can dedupe across both kinds — a clone selected at multiple
+      // placements still counts once.
+      const ids = new Set<string>()
+      document
+        .querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
+        .forEach((row) => {
+          const key = row.dataset.rowKey
+          if (!key || !selectedIds.has(key)) return
+          const blockId = row.dataset.rowBlockId
+          if (blockId) ids.add(blockId)
+        })
+      setMenuMultiTagIds(ids.size > 1 ? Array.from(ids) : null)
+    } else {
+      setMenuMultiTagIds(null)
+    }
+  }, [item.placement.id, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const canDelete = !PROTECTED_IDS.has(item.block.id)
   const isPinned = useIsPinned(item.block.id)
@@ -1181,20 +1213,48 @@ export function OutlineItem({
               ref={tagInputRef}
               className="block-tag-input"
               value={tagInputValue}
-              placeholder="tag name…"
+              placeholder={
+                tagInputTargetIds
+                  ? `tag ${tagInputTargetIds.length} blocks…`
+                  : 'tag name…'
+              }
               onChange={(e) => setTagInputValue(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
-                  addTag(tagInputValue)
+                  const raw = tagInputValue
+                  const targets = tagInputTargetIds
+                  if (targets && targets.length > 1) {
+                    const tag = sanitizeTagQuery(raw)
+                    if (tag) {
+                      void historyStore
+                        .batch('multi-add-tag', async () => {
+                          for (const id of targets) {
+                            await localDataService.addTag(id, tag)
+                          }
+                        }, targets[0] ?? null)
+                        .then(() => {
+                          for (const id of targets) {
+                            bump([`tags:${id}`, `properties:${id}`])
+                          }
+                        })
+                    }
+                  } else {
+                    addTag(raw)
+                  }
                   setTagInputValue('')
                   setTagInputOpen(false)
+                  setTagInputTargetIds(null)
                 }
                 if (e.key === 'Escape') {
                   setTagInputOpen(false)
+                  setTagInputTargetIds(null)
                 }
               }}
-              onBlur={() => setTagInputOpen(false)}
+              onBlur={() => {
+                setTagInputOpen(false)
+                setTagInputTargetIds(null)
+              }}
             />
           )}
           {tagQuery !== null && (
@@ -1302,7 +1362,12 @@ export function OutlineItem({
         x={menuPos.x}
         y={menuPos.y}
         onClose={closeMenu}
-        onAddTag={() => { setTagInputOpen(true); setTagInputValue('') }}
+        onAddTag={() => {
+          setTagInputOpen(true)
+          setTagInputValue('')
+          setTagInputTargetIds(menuMultiTagIds)
+        }}
+        addTagMultiCount={menuMultiTagIds?.length}
         canDelete={canDelete}
         onDelete={handleDeleteBlock}
         onPin={canPin && !isPinned

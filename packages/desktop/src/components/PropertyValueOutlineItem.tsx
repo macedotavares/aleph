@@ -18,7 +18,9 @@ import { BlockRowShell } from './BlockRowShell.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { localDataService } from '../services/local-data-service.js'
+import { historyStore } from '../services/history/index.js'
 import { serializeEditorDOM, setCursorAtEnd } from '../lib/editor-dom.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -154,10 +156,39 @@ function PropertyValueOutlineItemInner({
   // prefix flips CollapseContext's default for this key.
   const { collapsed } = useBlockCollapse(`propvalue:${value.id}`)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+  // Inline tag input opened from the context menu. The value-row's row-key
+  // in marquee selection is `value:<valueId>`; if that row is part of an
+  // active multi-selection, the menu retitles to "Add tag to N blocks"
+  // and the input applies the tag across every selected row's underlying
+  // block id (same scan as OutlineItem).
+  const [tagInputOpen, setTagInputOpen] = useState(false)
+  const [tagInputValue, setTagInputValue] = useState('')
+  const [tagInputTargetIds, setTagInputTargetIds] = useState<string[] | null>(null)
+  const tagInputRef = useRef<HTMLInputElement>(null)
+  const [menuMultiTagIds, setMenuMultiTagIds] = useState<string[] | null>(null)
+  const { selectedIds } = useSelectionContext()
+  useEffect(() => {
+    if (tagInputOpen) tagInputRef.current?.focus()
+  }, [tagInputOpen])
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-  }, [])
+    const rowKey = `value:${value.id}`
+    if (selectedIds.size > 1 && selectedIds.has(rowKey)) {
+      const ids = new Set<string>()
+      document
+        .querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
+        .forEach((row) => {
+          const key = row.dataset.rowKey
+          if (!key || !selectedIds.has(key)) return
+          const refBlockId = row.dataset.rowBlockId
+          if (refBlockId) ids.add(refBlockId)
+        })
+      setMenuMultiTagIds(ids.size > 1 ? Array.from(ids) : null)
+    } else {
+      setMenuMultiTagIds(null)
+    }
+  }, [value.id, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const handleDeleteValue = useCallback(() => {
     onRemoveValue(value.id, propertyId)
@@ -708,6 +739,55 @@ function PropertyValueOutlineItemInner({
               ))}
             </div>
           )}
+          {tagInputOpen && (
+            <input
+              ref={tagInputRef}
+              className="block-tag-input"
+              value={tagInputValue}
+              placeholder={
+                tagInputTargetIds
+                  ? `tag ${tagInputTargetIds.length} blocks…`
+                  : 'tag name…'
+              }
+              onChange={(e) => setTagInputValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  const raw = tagInputValue
+                  const targets = tagInputTargetIds
+                  if (targets && targets.length > 1) {
+                    const tag = sanitizeTagQuery(raw)
+                    if (tag) {
+                      void historyStore
+                        .batch('multi-add-tag', async () => {
+                          for (const id of targets) {
+                            await localDataService.addTag(id, tag)
+                          }
+                        }, targets[0] ?? null)
+                        .then(() => {
+                          for (const id of targets) {
+                            bump([`tags:${id}`, `properties:${id}`])
+                          }
+                        })
+                    }
+                  } else {
+                    addTag(raw)
+                  }
+                  setTagInputValue('')
+                  setTagInputOpen(false)
+                  setTagInputTargetIds(null)
+                }
+                if (e.key === 'Escape') {
+                  setTagInputOpen(false)
+                  setTagInputTargetIds(null)
+                }
+              }}
+              onBlur={() => {
+                setTagInputOpen(false)
+                setTagInputTargetIds(null)
+              }}
+            />
+          )}
           {tagQuery !== null && (
             <TagAutocomplete
               results={tagResults}
@@ -775,6 +855,12 @@ function PropertyValueOutlineItemInner({
         x={menuPos.x}
         y={menuPos.y}
         onClose={closeMenu}
+        onAddTag={() => {
+          setTagInputOpen(true)
+          setTagInputValue('')
+          setTagInputTargetIds(menuMultiTagIds)
+        }}
+        addTagMultiCount={menuMultiTagIds?.length}
         canDelete
         onDelete={handleDeleteValue}
       />

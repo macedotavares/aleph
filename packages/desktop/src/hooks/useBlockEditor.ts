@@ -272,6 +272,15 @@ export function useBlockEditor({
         return
       }
 
+      // Esc with no popup open → blur the editor. Gives users a quick way
+      // to "exit" a node without clicking elsewhere; the existing blur path
+      // handles auto-trash, sole-link → clone conversion, etc.
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        el.blur()
+        return
+      }
+
       // While the selection-mention popup is open, the editor still has focus
       // until the popup's input takes over via autoFocus. Any keystroke that
       // races into that gap mutates the captured range and leaves stray
