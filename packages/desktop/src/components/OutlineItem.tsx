@@ -163,6 +163,29 @@ export function OutlineItem({
   useEffect(() => {
     if (tagInputOpen) tagInputRef.current?.focus()
   }, [tagInputOpen])
+
+  // Outside-click dismisses the menu-triggered tag input. The input's onBlur
+  // only fires when focus moves to another focusable element, so clicks on
+  // plain whitespace would otherwise leave the input open indefinitely.
+  useEffect(() => {
+    if (!tagInputOpen) return
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node | null
+      if (!target) return
+      const input = tagInputRef.current
+      if (input && input.contains(target)) return
+      // The autocomplete is rendered in the same wrapper, so the wrapper
+      // covers both elements. preventDefault on autocomplete buttons keeps
+      // focus on the input, so we'd never see this for legitimate selects —
+      // but we still want clicks on the autocomplete itself not to close.
+      const wrapper = input?.closest('.block-tag-input-wrapper')
+      if (wrapper && wrapper.contains(target)) return
+      setTagInputOpen(false)
+      setTagInputTargetIds(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [tagInputOpen])
   // Prevents concurrent keyboard operations on the same block (e.g. rapid Enter
   // presses that would otherwise each call createBlock with the same position).
   const isProcessing = useRef(false)
