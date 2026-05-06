@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useRef } from 'react'
+import { generateKeyBetween } from '@aleph/shared'
+import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { usePortalTarget } from '../hooks/usePortalTarget.js'
+import { useChildren } from '../hooks/useChildren.js'
+import { localDataService } from '../services/local-data-service.js'
+import { OutlineItem } from './OutlineItem.js'
+import { AddBlockRow } from './AddBlockRow.js'
+
+interface PortalViewProps {
+  // Stable id of the host placement the portal lives under. Used to scope
+  // close calls and to derive cycle-guard collapse keys.
+  hostPlacementId: string
+  // The block being peeked at.
+  linkId: string
+  // Ancestors of the host (root → host's parent), used to detect cycles
+  // when the linked block is up the host's own chain.
+  hostAncestorIds: string[]
+  // Hoist navigation routed up to the outliner.
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
+  onClose: () => void
+}
+
+// In-place editable peek into a linked block. Renders the linked node as a
+// regular <OutlineItem> inside an isolated CollapseProvider so collapse
+// toggles inside the portal don't leak into the main outliner's persisted
+// state — same pattern as ReferencesSection.
+export function PortalView({
+  hostPlacementId,
+  linkId,
+  hostAncestorIds,
+  onHoist,
+  onClose,
+}: PortalViewProps) {
+  const state = usePortalTarget(linkId)
+  const { items: linkChildren } = useChildren(linkId)
+  const { bump } = useDataVersion()
+  const ctx = useOutlinerContext()
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  // Escape-while-focused closes the portal. Bound via capture so it fires
+  // before the editor's keydown handlers (which also use Escape for things
+  // like dismissing autocomplete popups, but those don't propagate when
+  // they're consuming the key).
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.stopPropagation()
+        onClose()
+      }
+    },
+    [onClose],
+  )
+
+  // Append a new empty child to the linked block — the portal's primary
+  // affordance for "do something with this node I just peeked at". Keeps
+  // working for leaf nodes (no children, no properties) which would
+  // otherwise present a dead-end title row.
+  const handleAddChild = useCallback(async () => {
+    const lastPos = linkChildren[linkChildren.length - 1]?.placement.position ?? null
+    const newItem = await localDataService.createBlock(
+      '',
+      null,
+      linkId,
+      generateKeyBetween(lastPos, null),
+    )
+    bump([`children:${linkId}`])
+    ctx.requestFocus(newItem.block.id)
+  }, [linkChildren, linkId, bump, ctx])
+
+  useEffect(() => {
+    if (state.status !== 'missing') return
+    // Self-heal: if the link is dangling, drop the portal rather than
+    // leaving an empty panel behind. The pill's trashed marker is set
+    // separately by useLinkClickHoist.
+    onClose()
+  }, [state.status, onClose])
+
+  if (state.status === 'loading') {
+    return (
+      <div className="portal-view portal-view-loading" ref={containerRef}>
+        <div className="portal-view-header">
+          <button
+            type="button"
+            className="portal-view-close"
+            onClick={onClose}
+            onMouseDown={(e) => e.preventDefault()}
+            aria-label="Close portal"
+            title="Close portal"
+          >
+            <span className="material-symbols-rounded">close</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (state.status === 'missing') {
+    return null
+  }
+
+  const { target } = state
+  // Cycle guard: if the linked block is itself up the host's ancestor
+  // chain, the portal would let the user expand back into a position the
+  // host already lives under. Default-collapse the inner subtree (same
+  // pattern OutlineItem uses for cycle child renderings).
+  const isCycle = hostAncestorIds.includes(linkId)
+  const innerCollapseKey = isCycle
+    ? `cycle:portal:${hostPlacementId}:${linkId}`
+    : `portal:${hostPlacementId}:${target.item.placement.id}`
+
+  return (
+    <div
+      className="portal-view"
+      ref={containerRef}
+      onKeyDown={handleKeyDown}
+    >
+      <div className="portal-view-header">
+        <button
+          type="button"
+          className="portal-view-close"
+          onClick={onClose}
+          onMouseDown={(e) => e.preventDefault()}
+          aria-label="Close portal"
+          title="Close portal"
+        >
+          <span className="material-symbols-rounded">close</span>
+        </button>
+      </div>
+      <CollapseProvider storageKey={null}>
+        <OutlineItem
+          item={target.item}
+          parentBlockId={target.parentBlockId}
+          // Non-collapsible host: portal acts like the references panel —
+          // the row inside it should not try to collapse a wrapper parent
+          // (there isn't one here).
+          parentPlacementId={null}
+          // No outdent target above the portal (the host isn't a true
+          // grandparent in the org sense). Shift+Tab from inside the
+          // portal becomes a no-op, matching references/search panels.
+          grandparentBlockId={null}
+          siblings={[target.item]}
+          selfIndex={0}
+          ancestorIds={target.ancestors}
+          onHoist={onHoist}
+          calendarMeta={null}
+          collapseKey={innerCollapseKey}
+          // Suppress motion's shared-layoutId morph: the linked block is
+          // also rendered at its canonical position elsewhere, and we
+          // don't want motion to bridge the two.
+          disableMorph
+          // Always show an "add child" row at the bottom of the portal —
+          // it's the affordance that makes the panel useful for childless,
+          // property-less nodes (where it'd otherwise be a no-op view).
+          belowSlotAppend={<AddBlockRow onAdd={handleAddChild} />}
+        />
+      </CollapseProvider>
+    </div>
+  )
+}

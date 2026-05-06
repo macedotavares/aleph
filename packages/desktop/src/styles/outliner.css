@@ -2162,3 +2162,60 @@ body.outliner-dnd-active * {
   background: white;
   border-color: #e5e7eb;
 }
+
+/* Portal view — alt-click a link pill to peek inside (and edit) the
+   referenced block in place. Rendered inside the host's children
+   container, sits above the host's own children. The bordered well
+   reads as "another node hoisted-in", distinct from regular children. */
+.portal-view {
+  position: relative;
+  margin: 4px 0 8px 0;
+  padding: 4px 8px 8px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.03);
+}
+
+.portal-view-header {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 20px;
+  margin-bottom: 2px;
+}
+
+.portal-view-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.portal-view-close:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #111827;
+}
+
+.portal-view-close .material-symbols-rounded {
+  font-size: 18px;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* The portal already provides its own border/inset, so the children
+   guide line inside it would just stack a second vertical rule on top
+   of the panel border — turn it off for OutlineItems hosted in a
+   portal. */
+.portal-view .outline-item-children::before {
+  display: none;
+}
+
+.portal-view-loading {
+  min-height: 28px;
+}

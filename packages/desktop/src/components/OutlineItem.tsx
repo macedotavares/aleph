@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MouseEvent as ReactMouseEvent } from 'react'
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -20,6 +20,8 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
+import { usePortalContext } from '../contexts/PortalContext.js'
+import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
@@ -114,6 +116,10 @@ interface OutlineItemProps {
   // doesn't see two simultaneously-mounted shared layoutIds and visually
   // teleport the original row into the listing.
   disableMorph?: boolean | undefined
+  // Extra content appended at the end of the row's `below` slot. Used by
+  // the portal view to show an "add a child" affordance even when the row
+  // would otherwise have nothing under it. Forces `below` to render.
+  belowSlotAppend?: ReactNode | undefined
 }
 
 export function OutlineItem({
@@ -129,6 +135,7 @@ export function OutlineItem({
   parentIsCalendarBlock,
   collapseKey,
   disableMorph,
+  belowSlotAppend,
 }: OutlineItemProps) {
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
@@ -155,6 +162,8 @@ export function OutlineItem({
   const ctx = useOutlinerContext()
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
+  const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
+  const portalLinkId = portalLinkIdFor(item.placement.id)
   const isSearchKind = item.block.kind === 'search'
   const { items: storedChildren } = useChildren(item.block.id)
   // Track whether this row has ever had children — gate for the reactive
@@ -1011,9 +1020,25 @@ export function OutlineItem({
   }, [handleEditorBlur, item.block.id, item.placement.id, item.placementCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
+  // Alt+mouseDown toggles an in-place portal view under this row: a fresh
+  // alt-click opens, a repeat alt-click on the same pill dismisses.
   const handleDivMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
+    useCallback(
+      (linkBlockId: string) => togglePortal(item.placement.id, linkBlockId),
+      [togglePortal, item.placement.id],
+    ),
   )
+
+  // If this row unmounts while a portal is open under it (host scrolled
+  // out, hoist changed, etc.), drop the entry so stale state doesn't
+  // resurface when an unrelated row later gets the same placement id.
+  useEffect(() => {
+    const placementId = item.placement.id
+    return () => {
+      closePortal(placementId)
+    }
+  }, [item.placement.id, closePortal])
 
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -1205,13 +1230,27 @@ export function OutlineItem({
           )}
         </>
       }
-      collapsed={collapsed}
-      below={(hasProperties || hasChildren || isSearchKind) ? (
+      // Portal view (or any caller appending an extra slot) forces the row
+      // to render its `below` slot even when there's nothing else under it
+      // (no children, no properties). Without this, a portal opened on a
+      // leaf row would be invisible — the shell hides `below` while
+      // collapsed, and leaf rows default to collapsed.
+      collapsed={(portalLinkId !== null || belowSlotAppend != null) ? false : collapsed}
+      below={(portalLinkId !== null || hasProperties || hasChildren || isSearchKind || belowSlotAppend != null) ? (
         <>
           {isSearchKind && (
             <SearchSetupPanel
               blockId={item.block.id}
               placementId={item.placement.id}
+            />
+          )}
+          {portalLinkId !== null && (
+            <PortalView
+              hostPlacementId={item.placement.id}
+              linkId={portalLinkId}
+              hostAncestorIds={[...ancestorIds, item.block.id]}
+              onHoist={onHoist}
+              onClose={() => closePortal(item.placement.id)}
             />
           )}
           {hasProperties && (
@@ -1254,6 +1293,7 @@ export function OutlineItem({
               />
             )
           })}
+          {belowSlotAppend}
         </>
       ) : null}
     />

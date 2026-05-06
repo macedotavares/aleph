@@ -15,6 +15,7 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { historyStore, recordRemovePropertyValue, recordRemovePlacement, recordReorderPropertyValues, recordMovePlacement, beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { PortalProvider } from '../contexts/PortalContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
@@ -1187,13 +1188,15 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
   const storageKey = `aleph:outliner-expanded:${rootId}`
   return (
     <CollapseProvider storageKey={storageKey} defaultCollapsed>
-      <OutlinerWithHoisting
-        rootId={rootId}
-        initialHoistId={initialHoistId}
-        initialHoistStack={initialHoistStack}
-        initialPropertyContext={initialPropertyContext}
-        title={title}
-      />
+      <PortalProvider>
+        <OutlinerWithHoisting
+          rootId={rootId}
+          initialHoistId={initialHoistId}
+          initialHoistStack={initialHoistStack}
+          initialPropertyContext={initialPropertyContext}
+          title={title}
+        />
+      </PortalProvider>
     </CollapseProvider>
   )
 }
