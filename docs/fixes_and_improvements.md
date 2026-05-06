@@ -134,8 +134,9 @@
 	- [ ] change library icon.
 	- [ ] remove # from UI — change sidebar icon to actual tag; remove “#” from tag pills in tagged blocks. Keep shortcut.
 	- [ ] when turning a search block into a regular node, keep search results as children
-	- [ ] make sure favourite nodes in the sidebar have their text updated when changed elsewhere
-	- [ ] align title block to the left, along with breadcrumbd and bullet icons. Applicable to calendar nodes, tags and  properties. 
+	- [x] make sure favourite nodes in the sidebar have their text updated when changed elsewhere
+	- [ ] align title block to the left, along with breadcrumbd and bullet icons. Applicable to calendar nodes, tags and  properties.
+	- [ ] right-clicking on top of a node’s text (or a sidebar item) will set a text selection. i believe we fixed this previously but for some reason the problem came back. Additionally, let’s disable the web-view right-click menu, so that only app-specific menus exist.
 
 ---
 

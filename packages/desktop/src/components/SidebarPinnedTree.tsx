@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { BlockBullet } from './BlockBullet.js'
@@ -7,7 +7,7 @@ import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContex
 import { useChildren } from '../hooks/useChildren.js'
 import { usePinnedBlocks, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 
@@ -36,6 +36,25 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   const key = collapseKey(block.block.id)
   const collapsed = isCollapsed(key)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+
+  // Pinned-list rows render with a snapshot of the block's content from
+  // `usePinnedBlocks`, which only refetches when a block is pinned/unpinned —
+  // not when its content changes elsewhere. Subscribe to this block's content
+  // topic so an edit anywhere (outliner, hoist title) refreshes the label.
+  const blockVersion = useTopicVersion(`block:${block.block.id}`)
+  const [content, setContent] = useState(block.block.content)
+  useEffect(() => {
+    setContent(block.block.content)
+  }, [block.block.content])
+  useEffect(() => {
+    if (blockVersion === 0) return
+    let cancelled = false
+    localDataService.getBlock(block.block.id).then((b) => {
+      if (cancelled || !b) return
+      setContent(b.content)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [blockVersion, block.block.id])
 
   const navigate = useCallback(async () => {
     try {
@@ -80,9 +99,9 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
         <button
           className="sidebar-pinned-title"
           onClick={() => { void navigate() }}
-          title={contentToPlainText(block.block.content)}
+          title={contentToPlainText(content)}
         >
-          {contentToPlainText(block.block.content) || '(untitled)'}
+          {contentToPlainText(content) || '(untitled)'}
         </button>
       </div>
       {!collapsed && <PinnedChildren parentId={block.block.id} depth={depth + 1} />}
