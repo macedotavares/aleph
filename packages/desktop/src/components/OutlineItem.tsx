@@ -213,6 +213,13 @@ export function OutlineItem({
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
   const hasHiddenContent = hasChildren || hasProperties || isSearchKind
+  // When this row is the primary row of a non-collapsible host (an in-place
+  // portal panel via Alt+Click), `BlockRowShell` forces the body open
+  // regardless of the row's own collapse state — so a togglable bullet there
+  // would only swap glyphs without changing what's visible. Strip the
+  // collapse affordance from the bullet in that case.
+  const isInNonCollapsibleHost = belowSlotAppend != null
+  const bulletHasHiddenContent = isInNonCollapsibleHost ? false : hasHiddenContent
 
   // Reactive wrapper-collapse: when this row's local children transition from
   // some-to-zero AND its content is a sole-link to a different block (i.e.
@@ -1248,7 +1255,7 @@ export function OutlineItem({
             <BlockBulletSmart
               blockId={item.block.id}
               ancestorIds={ancestorIds}
-              hasHiddenContent={hasHiddenContent}
+              hasHiddenContent={bulletHasHiddenContent}
               isClone={false}
               onHoist={onHoist}
               tinted={tags.length > 0}
@@ -1300,7 +1307,7 @@ export function OutlineItem({
         <BlockBulletSmart
           blockId={item.block.id}
           ancestorIds={ancestorIds}
-          hasHiddenContent={hasHiddenContent}
+          hasHiddenContent={bulletHasHiddenContent}
           isClone={item.placementCount > 1}
           onHoist={onHoist}
           tinted={tags.length > 0}
