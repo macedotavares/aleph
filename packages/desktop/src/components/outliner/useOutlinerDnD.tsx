@@ -60,6 +60,12 @@ interface DragState {
   // Common
   startX: number
   startY: number
+  // Click-offset within the source bullet — distance between
+  // mousedown's clientX and the source bullet's left edge. We use it to
+  // convert clientX into a depth-aligned coordinate so a strictly
+  // vertical drag never picks up a phantom nest depth from the user
+  // having clicked the right half of the 28px-wide bullet hit area.
+  dragOffsetX: number
   pointerX: number
   pointerY: number
   ghostLabel: string
@@ -267,8 +273,20 @@ export function useOutlinerDnD({
       const anchorRect = anchor.getBoundingClientRect()
       const anchorBulletLeft = bulletLeftOf(anchor)
       const baseLeft = anchorBulletLeft - anchorDepth * INDENT_PX
-      const maxDepth = anchorDepth + 1
-      let desiredDepth = Math.round((clientX - baseLeft) / INDENT_PX)
+      // Nesting under a collapsed row with hidden children is intentionally
+      // unreachable from the line gesture — the user must use the explicit
+      // drop-on (middle-band) gesture for that. This avoids surprises where
+      // a slight horizontal cursor offset on a strictly-up drag silently
+      // becomes "make this a child of the collapsed row above".
+      const allowNest = !rowHasHiddenChildren(anchor)
+      const maxDepth = allowNest ? anchorDepth + 1 : anchorDepth
+      // Cancel the click-offset within the source bullet so a pure vertical
+      // drag stays at depth 0 (sibling) — see `dragOffsetX` in DragState.
+      // Equivalent to anchoring the depth ramp at the source bullet's left
+      // edge regardless of where inside the bullet the user clicked.
+      const offsetX = stateRef.current?.dragOffsetX ?? 0
+      const adjustedX = clientX - offsetX
+      let desiredDepth = Math.round((adjustedX - baseLeft) / INDENT_PX)
       desiredDepth = Math.max(0, Math.min(maxDepth, desiredDepth))
 
       let newParentId: string
@@ -781,6 +799,14 @@ export function useOutlinerDnD({
       const rowKey = row.dataset.rowKey ?? ''
 
       const sel = selectedIdsRef.current
+      // Distance from the source-bullet's left edge to where the user
+      // actually pressed. A 28px-wide hit area means a click on the bullet's
+      // visual center already lands ~14px inside the bullet — without this
+      // offset, computeDropTarget would treat that 14px as a horizontal
+      // intent shift and round to depth+1 (nest) on a strictly vertical
+      // drag.
+      const sourceBulletLeft = bullet.getBoundingClientRect().left
+      const dragOffsetX = e.clientX - sourceBulletLeft
 
       if (isValueRow(row)) {
         // Value-source drag.
@@ -822,6 +848,7 @@ export function useOutlinerDnD({
           valueRefBlockIds,
           startX: e.clientX,
           startY: e.clientY,
+          dragOffsetX,
           pointerX: e.clientX,
           pointerY: e.clientY,
           ghostLabel,
@@ -880,6 +907,7 @@ export function useOutlinerDnD({
         valueRefBlockIds: [],
         startX: e.clientX,
         startY: e.clientY,
+        dragOffsetX,
         pointerX: e.clientX,
         pointerY: e.clientY,
         ghostLabel,
