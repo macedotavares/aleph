@@ -2080,29 +2080,22 @@ body.outliner-dnd-active * {
   background: #f5f3ff;
 }
 
-/* "Link this" affordance for unlinked mentions. Pin to the right of the
-   entry row so it lines up with the block content, not on a new line. */
-.references-entry-row {
-  position: relative;
-}
-
-.references-entry-actions {
-  position: absolute;
-  /* Anchored to the row, not the entry-plus-breadcrumb container — top: 4px
-     of the latter would land on the breadcrumb and leave the button half
-     above the row's bounding box. */
-  right: 8px;
-  top: 4px;
-}
-
+/* "Link this" affordance for unlinked mentions. Threaded through
+   OutlineItem's rowExtrasAppend so it flows inline at the end of the row,
+   after the reference badge and tags — keeping the badge-first ordering
+   used everywhere else. */
 .references-entry-link-button {
   background: none;
   border: 1px solid #e5e7eb;
   padding: 2px 8px;
+  margin-left: 6px;
   cursor: pointer;
   font-size: 11px;
   color: #6366f1;
   border-radius: 3px;
+  /* Match the row's other inline extras (reference badge, tag pills) so
+     the button doesn't sit a few pixels above the baseline. */
+  align-self: center;
 }
 
 .references-entry-link-button:hover {

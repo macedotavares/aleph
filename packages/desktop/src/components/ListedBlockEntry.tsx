@@ -115,9 +115,7 @@ export function ListedBlockEntry({
           onHoist={handleHoist}
           calendarMeta={entryCalendarMeta}
           disableMorph
-        />
-        {onLinkMention && (
-          <div className="references-entry-actions">
+          rowExtrasAppend={onLinkMention ? (
             <button
               className="references-entry-link-button"
               onMouseDown={(e) => e.preventDefault()}
@@ -126,8 +124,8 @@ export function ListedBlockEntry({
             >
               Link this
             </button>
-          </div>
-        )}
+          ) : undefined}
+        />
       </div>
     </div>
   )

@@ -121,6 +121,11 @@ interface OutlineItemProps {
   // the portal view to show an "add a child" affordance even when the row
   // would otherwise have nothing under it. Forces `below` to render.
   belowSlotAppend?: ReactNode | undefined
+  // Extra content appended at the end of the row's inline rowExtras slot,
+  // after the reference badge, tags, and selection autocompletes. Used by
+  // the unlinked-mentions list to render the "Link this" button inline so
+  // it lines up with the row instead of overlapping the reference badge.
+  rowExtrasAppend?: ReactNode | undefined
 }
 
 export function OutlineItem({
@@ -137,6 +142,7 @@ export function OutlineItem({
   collapseKey,
   disableMorph,
   belowSlotAppend,
+  rowExtrasAppend,
 }: OutlineItemProps) {
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
@@ -1459,6 +1465,7 @@ export function OutlineItem({
               onClose={closeSelectionMention}
             />
           )}
+          {rowExtrasAppend}
         </>
       }
       // Portal view (or any caller appending an extra slot) forces the row
