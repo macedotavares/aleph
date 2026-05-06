@@ -129,6 +129,12 @@
   color: #888;
 }
 
+/* Non-interactive bullet — used as the headline of a non-collapsible host
+   like the in-place portal panel, where single-click is suppressed. */
+.outline-item-bullet.is-passive {
+  cursor: default;
+}
+
 body.outliner-dnd-active .outline-item-bullet {
   cursor: grabbing;
 }

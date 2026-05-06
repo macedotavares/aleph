@@ -1260,6 +1260,7 @@ export function OutlineItem({
               onHoist={onHoist}
               tinted={tags.length > 0}
               collapseKey={effectiveCollapseKey}
+              passive={isInNonCollapsibleHost}
             />
           }
           content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
@@ -1313,6 +1314,7 @@ export function OutlineItem({
           tinted={tags.length > 0}
           isSearch={isSearchKind}
           collapseKey={effectiveCollapseKey}
+          passive={isInNonCollapsibleHost}
         />
       }
       content={

@@ -14,6 +14,8 @@ interface BlockBulletSmartProps {
   // key so their collapse state is scoped to the value field rather than
   // shared with the same block elsewhere in the outline.
   collapseKey?: string | undefined
+  // Drop the pointer cursor on hover. Forwarded to BlockBullet.
+  passive?: boolean | undefined
 }
 
 // BlockBullet wired to the block's own collapse state and a hoist callback
@@ -28,6 +30,7 @@ export function BlockBulletSmart({
   tinted,
   isSearch,
   collapseKey,
+  passive,
 }: BlockBulletSmartProps) {
   const { collapsed, toggle } = useBlockCollapse(collapseKey ?? blockId)
   return (
@@ -39,6 +42,7 @@ export function BlockBulletSmart({
       onHoist={() => onHoist(blockId, ancestorIds)}
       tinted={tinted}
       isSearch={isSearch}
+      passive={passive}
     />
   )
 }

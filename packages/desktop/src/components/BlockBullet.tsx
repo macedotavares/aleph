@@ -12,6 +12,10 @@ interface BlockBulletProps {
   // Search-kind blocks render a magnifying-glass glyph instead of the
   // default dot, signalling that the row's children are computed.
   isSearch?: boolean | undefined
+  // Drop the pointer cursor on hover. Used by the in-place portal panel,
+  // where the bullet's single-click toggle is suppressed and there's no
+  // useful interaction to advertise.
+  passive?: boolean | undefined
 }
 
 export function BlockBullet({
@@ -22,6 +26,7 @@ export function BlockBullet({
   onHoist,
   tinted = false,
   isSearch = false,
+  passive = false,
 }: BlockBulletProps) {
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -74,7 +79,10 @@ export function BlockBullet({
 
   return (
     <span className={tinted ? 'outline-item-toggle tag-tinted' : 'outline-item-toggle'}>
-      <span className="outline-item-bullet" onMouseDown={handleMouseDown}>
+      <span
+        className={passive ? 'outline-item-bullet is-passive' : 'outline-item-bullet'}
+        onMouseDown={handleMouseDown}
+      >
         {isSearch && hasHiddenContent && collapsed ? (
           // Collapsed search bullet: same outer "halo" circle as the regular
           // collapsed bullet, with a magnifying-glass glyph inside instead of
