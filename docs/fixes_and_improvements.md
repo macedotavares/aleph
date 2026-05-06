@@ -140,7 +140,7 @@
 	- [ ] Add a secondary button inside the Calendar sidebar item. Align it to the right and make it icon-only. When clicked, it will take the user to the Today node.
 	- [ ] when nothing is focused and the user inputs a shortcut (expand, collapse, etc) focus on the topmost node and work from there.
 	- [ ] rubber band effect when hitting scroll limits: make sidebar and top app bar remain fixed and immune to that motion.
-	- [ ] use filled icon style in active sidebar items
+	- [x] use filled icon style in active sidebar items
 
 ---
 
