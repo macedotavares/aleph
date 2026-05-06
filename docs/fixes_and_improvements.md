@@ -121,8 +121,8 @@
 - [x] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
 - [ ] Workspace picker: allow Load / Create
 - [ ] add calendar picker alongside “today” button on “previous day|today|next day” button group
-- [ ] tags and reference counts are misaligned
-- [ ] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
+- [x] tags and reference counts are misaligned
+- [x] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
 - [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library). Allow batch operation when multiple nodes are selected.
 - [x] allow batch tagging via shortcut or context menu.
 - [ ] must we store search queries as json? Doesn’t org-mode have its own search capabilities and syntax? What’s keeping us from leveraging that?
@@ -133,6 +133,9 @@
 	- [x] allow nesting under clones
 	- [ ] change library icon.
 	- [ ] remove # from UI — change sidebar icon to actual tag; remove “#” from tag pills in tagged blocks. Keep shortcut.
+	- [ ] when turning a search block into a regular node, keep search results as children
+	- [ ] make sure favourite nodes in the sidebar have their text updated when changed elsewhere
+	- [ ] align title block to the left, along with breadcrumbd and bullet icons. Applicable to calendar nodes, tags and  properties. 
 
 ---
 

@@ -104,29 +104,31 @@ export function ListedBlockEntry({
           })}
         </nav>
       )}
-      <OutlineItem
-        item={entry}
-        parentBlockId={parentBlockId}
-        grandparentBlockId={null}
-        siblings={siblingItems}
-        selfIndex={selfIndex}
-        ancestorIds={ancestorIds}
-        onHoist={handleHoist}
-        calendarMeta={entryCalendarMeta}
-        disableMorph
-      />
-      {onLinkMention && (
-        <div className="references-entry-actions">
-          <button
-            className="references-entry-link-button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onLinkMention(entry.block.id)}
-            title="Convert this text mention into a real link"
-          >
-            Link this
-          </button>
-        </div>
-      )}
+      <div className="references-entry-row">
+        <OutlineItem
+          item={entry}
+          parentBlockId={parentBlockId}
+          grandparentBlockId={null}
+          siblings={siblingItems}
+          selfIndex={selfIndex}
+          ancestorIds={ancestorIds}
+          onHoist={handleHoist}
+          calendarMeta={entryCalendarMeta}
+          disableMorph
+        />
+        {onLinkMention && (
+          <div className="references-entry-actions">
+            <button
+              className="references-entry-link-button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onLinkMention(entry.block.id)}
+              title="Convert this text mention into a real link"
+            >
+              Link this
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
