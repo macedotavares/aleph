@@ -77,6 +77,7 @@ export class RecordedLocalDataService implements LocalDataService {
     return this.raw.getOrCreateDate(year, month, day)
   }
   getCalendarTree(): Promise<CalendarYear[]> { return this.raw.getCalendarTree() }
+  getDayChildCounts(year: number, month: number) { return this.raw.getDayChildCounts(year, month) }
   getBlockAncestors(blockId: string) { return this.raw.getBlockAncestors(blockId) }
   getBlockBreadcrumbs(blockId: string): Promise<tauri.BlockBreadcrumbs> {
     return this.raw.getBlockBreadcrumbs(blockId)

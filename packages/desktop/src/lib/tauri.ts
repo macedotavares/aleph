@@ -356,6 +356,14 @@ export async function getCalendarTree(): Promise<CalendarYear[]> {
   return invoke<CalendarYear[]>('get_calendar_tree')
 }
 
+// Direct child counts for the day blocks of a given (year, month).
+// Returned as `[day, count]` pairs; days without children (or that don't
+// yet exist) are absent. Used by the date picker to render a content-
+// density dot under each day.
+export async function getDayChildCounts(year: number, month: number): Promise<Array<[number, number]>> {
+  return invoke<Array<[number, number]>>('get_day_child_counts', { year, month })
+}
+
 export async function getBlockAncestors(blockId: string): Promise<string[]> {
   return invoke<string[]>('get_block_ancestors', { blockId })
 }

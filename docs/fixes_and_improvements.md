@@ -151,7 +151,10 @@
 		- [ ] make sure the blue line previewing the drop place aligns with the bullets of the actual target siblings. Currently, if I start dragging a node and move strictly upwards, the placement indicator (and actual drop target) is *inside* the node above.
 		- [ ] dropping inside collapsed nodes should be done by dropping *on top* of target node, and clearly highlighting the target node to signal that *it* is the target. Afterwards, expand the target node, and make sure the dropped node is in view, scrolling there if necessary.
 		- [ ] when dropping (nesting) somewhere inside expanded nodes, regardless of level relative to the current root, make sure the target placement indicator, the blue line, is cleanly aligned with the target siblings.
-		- [ ] popup calendar: mark days according to the amount of content inside of them (based on direct child count). Use a dot under the number, and make the dot darker the more content there is inside. Make sure the minimum amount (1 child) is still visible, and grow from there.
+		- [x] popup calendar: mark days according to the amount of content inside of them (based on direct child count). Use a dot under the number, and make the dot darker the more content there is inside. Make sure the minimum amount (1 child) is still visible, and grow from there.
+		- [x] popup calendar isn’t using the same font as the rest of the app.
+		- [ ] style tooltips
+		- [ ] Discuss and plan: consider auto-deleting nodes from the library when there are no clones left.
 
 ---
 

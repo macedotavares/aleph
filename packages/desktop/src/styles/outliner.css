@@ -1723,6 +1723,12 @@ body.outliner-dnd-active * {
   user-select: none;
 }
 
+/* Buttons inside the picker reset to the system UI font by default;
+   inherit so the popover matches the rest of the app. */
+.calendar-date-picker button {
+  font: inherit;
+}
+
 .calendar-date-picker-header {
   display: flex;
   align-items: center;
@@ -1786,8 +1792,27 @@ body.outliner-dnd-active * {
   color: #333;
   cursor: pointer;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
+  position: relative;
+}
+
+.calendar-date-picker-cell-num {
+  line-height: 1;
+}
+
+.calendar-date-picker-cell-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  /* opacity is set inline based on child-count density */
+}
+
+.calendar-date-picker-cell.is-selected .calendar-date-picker-cell-dot {
+  background: #fff;
 }
 
 .calendar-date-picker-cell:hover {

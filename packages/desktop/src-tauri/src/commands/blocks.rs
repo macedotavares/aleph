@@ -1979,6 +1979,81 @@ pub fn get_calendar_tree(
     Ok(result)
 }
 
+/// Direct-child counts for the day nodes of a given (year, month). Days
+/// that don't yet exist as blocks (lazy-creation) are simply absent from
+/// the returned map. The picker uses these counts to render a density
+/// indicator under each day cell.
+#[tauri::command]
+pub fn get_day_child_counts(
+    year: i32,
+    month: u32,
+    state: State<DbState>,
+) -> Result<Vec<(u32, i64)>, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+
+    if month < 1 || month > 12 {
+        return Ok(Vec::new());
+    }
+    let year_str = year.to_string();
+    let month_str = MONTH_NAMES[(month - 1) as usize].to_string();
+
+    // Resolve year and month blocks; missing → no counts.
+    let year_id: Option<String> = conn
+        .query_row(
+            "SELECT b.id FROM blocks b \
+             JOIN placements p ON p.block_id = b.id \
+             WHERE p.parent_id = ?1 AND b.content = ?2 \
+             AND b.id NOT IN (SELECT block_id FROM trash)",
+            rusqlite::params![DAYS_BLOCK_ID, year_str],
+            |row| row.get(0),
+        )
+        .ok();
+    let Some(year_id) = year_id else { return Ok(Vec::new()) };
+
+    let month_id: Option<String> = conn
+        .query_row(
+            "SELECT b.id FROM blocks b \
+             JOIN placements p ON p.block_id = b.id \
+             WHERE p.parent_id = ?1 AND b.content = ?2 \
+             AND b.id NOT IN (SELECT block_id FROM trash)",
+            rusqlite::params![year_id, month_str],
+            |row| row.get(0),
+        )
+        .ok();
+    let Some(month_id) = month_id else { return Ok(Vec::new()) };
+
+    // For each day block under this month, count its direct children
+    // (placements whose parent_id is the day block, excluding trashed
+    // children). Days without children still surface with count=0; the
+    // frontend skips zeros when rendering the density dot.
+    let mut stmt = conn.prepare(
+        "SELECT b.content,
+                (SELECT COUNT(*) FROM placements cp
+                 JOIN blocks cb ON cb.id = cp.block_id
+                 WHERE cp.parent_id = b.id
+                 AND cb.id NOT IN (SELECT block_id FROM trash)) AS child_count
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE p.parent_id = ?1
+         AND b.id NOT IN (SELECT block_id FROM trash)",
+    )?;
+    let rows = stmt.query_map([month_id.as_str()], |row| {
+        let content: String = row.get(0)?;
+        let count: i64 = row.get(1)?;
+        Ok((content, count))
+    })?;
+
+    let mut out: Vec<(u32, i64)> = Vec::new();
+    for r in rows.flatten() {
+        if let Ok(day) = r.0.parse::<u32>() {
+            if day >= 1 && day <= 31 && r.1 > 0 {
+                out.push((day, r.1));
+            }
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod property_value_suggestions_tests {
     use super::property_value_suggestions;

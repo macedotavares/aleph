@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MONTH_NAMES } from '../lib/calendar.js'
+import { localDataService } from '../services/local-data-service.js'
 
 interface CalendarDatePickerProps {
   // Anchor rectangle in viewport coords; the popover positions itself just
@@ -89,6 +90,43 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose }: Ca
     setViewMonth(next.getMonth())
   }
 
+  // Direct-child counts per day, fetched lazily for whichever month is on
+  // screen. The map is keyed by day-of-month (1..31). Re-runs when the
+  // user steps months. Days that don't yet exist as blocks (lazy creation)
+  // simply don't appear in the map → no dot rendered.
+  const [dayCounts, setDayCounts] = useState<Map<number, number>>(new Map())
+  useEffect(() => {
+    let cancelled = false
+    localDataService
+      .getDayChildCounts(viewYear, viewMonth + 1)
+      .then((rows) => {
+        if (cancelled) return
+        const m = new Map<number, number>()
+        for (const [day, count] of rows) m.set(day, count)
+        setDayCounts(m)
+      })
+      .catch(() => {
+        if (!cancelled) setDayCounts(new Map())
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [viewYear, viewMonth])
+
+  // Map a child-count to a 0..1 density used as the dot opacity. Floor at
+  // ~0.25 so a single child still reads, and saturate at ~16 children so a
+  // single very busy day doesn't crush the rest of the month into mush.
+  const maxCount = useMemo(() => {
+    let m = 1
+    for (const v of dayCounts.values()) if (v > m) m = v
+    return Math.min(m, 16)
+  }, [dayCounts])
+  const densityFor = (count: number) => {
+    if (count <= 0) return 0
+    const t = Math.min(1, count / maxCount)
+    return 0.25 + 0.75 * t
+  }
+
   // Build a 6×7 grid: leading blanks + days of month + trailing blanks.
   const firstWeekday = startOfMonth(viewYear, viewMonth).getDay()
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
@@ -143,6 +181,8 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose }: Ca
             isToday ? 'is-today' : '',
             isSelected ? 'is-selected' : '',
           ].filter(Boolean).join(' ')
+          const count = dayCounts.get(cell.day) ?? 0
+          const density = densityFor(count)
           return (
             <button
               key={i}
@@ -150,7 +190,14 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose }: Ca
               className={cls}
               onClick={() => onPick(viewYear, viewMonth + 1, cell.day)}
             >
-              {cell.day}
+              <span className="calendar-date-picker-cell-num">{cell.day}</span>
+              {density > 0 && (
+                <span
+                  className="calendar-date-picker-cell-dot"
+                  style={{ opacity: density }}
+                  aria-label={`${count} ${count === 1 ? 'item' : 'items'}`}
+                />
+              )}
             </button>
           )
         })}
