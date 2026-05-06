@@ -253,14 +253,17 @@ export function useOutlinerDnD({
       // The new parent here is `first`'s parent — but we don't have a
       // placement row for it (it's the hoisted root or something above
       // the visible tree). Leave newParentPlacementId null.
+      // The line starts 12px right of the bullet's left edge so its
+      // visual head lands roughly on the bullet column rather than
+      // floating in the indent area to the left of it.
       return {
         kind: 'placement',
         newParentId: first.dataset.parentBlockId ?? hoistedBlockIdRef.current,
         newParentPlacementId: null,
         insertBeforePlacementId: first.dataset.placementId ?? null,
         indicatorY: fr.top - 2,
-        indicatorLeft: fLeft - 4,
-        indicatorWidth: Math.max(80, fr.right - fLeft + 4),
+        indicatorLeft: fLeft + 12,
+        indicatorWidth: Math.max(80, fr.right - fLeft - 12),
         invalid: false,
       }
     }
@@ -360,10 +363,12 @@ export function useOutlinerDnD({
         insertBeforePlacementId = firstChildRow?.dataset.placementId ?? null
         const childBulletLeft = anchorBulletLeft + INDENT_PX
         // Sit the line in the inter-row gap below the anchor, not 1px
-        // inside its bottom edge.
+        // inside its bottom edge. Shift the head 12px right of the
+        // child-bullet column so the line visually starts at the
+        // bullet rather than out in the indent gutter.
         indicatorY = anchorRect.bottom
-        indicatorLeft = childBulletLeft - 4
-        indicatorWidth = anchorRect.right - childBulletLeft + 4
+        indicatorLeft = childBulletLeft + 12
+        indicatorWidth = anchorRect.right - childBulletLeft - 12
       } else {
         const stepsUp = anchorDepth - desiredDepth
         const parentRow = ancestors[stepsUp + 1] ?? null
@@ -379,9 +384,10 @@ export function useOutlinerDnD({
         const refBottom = refItem!.getBoundingClientRect().bottom
         // Same gap-aware fix as above. The 2px line then fills the 2px
         // margin between rows cleanly instead of overlapping the row above.
+        // 12px right of the bullet column matches the other branches.
         indicatorY = refBottom
-        indicatorLeft = refBulletLeft - 4
-        indicatorWidth = anchorRect.right - refBulletLeft + 4
+        indicatorLeft = refBulletLeft + 12
+        indicatorWidth = anchorRect.right - refBulletLeft - 12
       }
 
       const draggedSet = new Set(stateRef.current?.draggedBlockIds ?? [])
