@@ -1368,13 +1368,6 @@ export function OutlineItem({
               editing in {item.placementCount} places
             </div>
           )}
-          {item.referenceCount > 1 && (
-            <BlockReferenceBadge
-              blockId={item.block.id}
-              currentParentId={parentBlockId || null}
-              referenceCount={item.referenceCount}
-            />
-          )}
           {tags.length > 0 && (
             <div className="block-tags">
               {tags.map((tag) => (
@@ -1484,6 +1477,13 @@ export function OutlineItem({
               onSelect={onSelectSelectionMention}
               onCreate={createAndSelectionMention}
               onClose={closeSelectionMention}
+            />
+          )}
+          {item.referenceCount > 1 && (
+            <BlockReferenceBadge
+              blockId={item.block.id}
+              currentParentId={parentBlockId || null}
+              referenceCount={item.referenceCount}
             />
           )}
           {rowExtrasAppend}

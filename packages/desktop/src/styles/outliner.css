@@ -507,16 +507,20 @@ body.outliner-dnd-active * {
 .block-reference-count {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   /* Anchor to the row's flex-start (same as the bullet and editor) and
-     nudge down 5px so the badge's center sits on the editor's first-line
-     centerline (padding-top 2 + line-height/2 12 = 14px from row top).
-     Using align-self:center drifts down on multi-line rows. */
+     nudge down 4px so the badge's 20px box centers on the editor's
+     first-line centerline (padding-top 2 + line-height/2 12 = 14px from
+     row top). Matches the tag pills' vertical placement. */
   align-self: flex-start;
-  margin-top: 5px;
-  height: 18px;
-  min-width: 18px;
+  margin-top: 4px;
+  height: 20px;
+  box-sizing: border-box;
+  min-width: 20px;
   padding: 0 5px;
-  margin-left: 6px;
+  /* Push to the right edge of the row so the count is the rightmost
+     inline item (after the editor, tags, and any autocompletes). */
+  margin-left: auto;
   border: 1px solid #e0e0e0;
   border-radius: 4px;
   font: inherit;
@@ -558,10 +562,19 @@ body.outliner-dnd-active * {
   gap: 4px;
   align-items: center;
   /* Top padding lines the pill's centerline up with the editor's first-line
-     centerline (14px from row top). Pills are ~19.6px tall, so 4px → center
-     at 13.8px ≈ first-line center. */
+     centerline (14px from row top). Pills are 20px tall, so 4px → center
+     at 14px exactly. */
   padding: 4px 0 0 4px;
   /* Takes up space in the flex row after the editor, wraps below on narrow widths */
+}
+
+/* Reserve an 8px gap before the ref-count badge — but only when one
+   actually follows. Without `:has()`, putting the margin unconditionally
+   on `.block-tags` shifts the last pill 8px left on rows that don't
+   render a badge, breaking the visual column alignment between tags
+   and ref counts across rows. */
+.block-tags:has(+ .block-reference-count) {
+  margin-right: 8px;
 }
 
 .block-tag {
@@ -571,10 +584,13 @@ body.outliner-dnd-active * {
   background: #eef2ff;
   color: #4f46e5;
   border-radius: 4px;
-  padding: 1px 6px;
+  /* Pinned to 20px so tag pills and the ref-count badge match exactly. */
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 6px;
   font-size: 11px;
   font-weight: 500;
-  line-height: 1.6;
+  line-height: 1;
   user-select: none;
 }
 
@@ -1874,6 +1890,7 @@ body.outliner-dnd-active * {
   border: 1px solid #f0f0f0;
   border-radius: 6px;
   margin-top: 4px;
+  margin-bottom: 4px;
   /* Matches .disclosure-toggle padding-left so the table left edge lines
      up with the triangle / sibling row bullets. */
   margin-left: 5px;
@@ -1894,11 +1911,11 @@ body.outliner-dnd-active * {
 .property-table-key {
   width: 140px;
   flex-shrink: 0;
-  padding: 6px 12px;
+  padding: 4px 12px;
   background: #fafafa;
   border-right: 1px solid #f0f0f0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   font-size: 13px;
   color: #555;
@@ -1918,8 +1935,18 @@ body.outliner-dnd-active * {
 
 .property-table-values {
   flex: 1;
-  padding: 4px 8px;
-  min-height: 32px;
+  padding: 2px 8px;
+  min-height: 26px;
+}
+
+/* Pin every row inside the value cell to the editor's filled height
+   (line-height 1.5 × 16px = 24px + 2px top + 2px bottom padding = 28px).
+   Without this floor, the empty AddBlockRow — which only renders the
+   24px toggle — is 2px shorter than a filled value row, so adding a
+   value visibly grows the row. Multi-value rows still stack naturally
+   on top of this floor. */
+.property-field-values .outline-item-row {
+  min-height: 28px;
 }
 
 /* Type-specific editors */

@@ -46,8 +46,19 @@ export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
   const blockId = props.value.refBlockId!
   const { block } = useBlock(blockId)
 
-  // Don't render until block is loaded — useBlockEditor sets initialContent on mount only
-  if (!block) return null
+  // Don't render the editor until the block is loaded — useBlockEditor
+  // seeds initialContent on mount only. But returning null collapses the
+  // value cell to its min-height for one frame, which reads as a visible
+  // jerk in the property table when a value is added or its refBlockId
+  // is retargeted (suggestion pick, sole-link → clone). Render an empty
+  // placeholder row instead so the cell keeps its height.
+  if (!block) {
+    return (
+      <div className="outline-item" aria-hidden="true">
+        <div className="outline-item-row" />
+      </div>
+    )
+  }
 
   return <PropertyValueOutlineItemInner {...props} blockContent={block.content} />
 }
@@ -736,13 +747,6 @@ function PropertyValueOutlineItemInner({
       }
       rowExtras={
         <>
-          {referenceCount > 1 && (
-            <BlockReferenceBadge
-              blockId={blockId}
-              currentParentId={null}
-              referenceCount={referenceCount}
-            />
-          )}
           {tags.length > 0 && (
             <div className="block-tags">
               {tags.map((tag) => (
@@ -850,6 +854,13 @@ function PropertyValueOutlineItemInner({
               results={suggestResults}
               selectedIndex={selectedSuggestIndex}
               onSelect={applySuggestion}
+            />
+          )}
+          {referenceCount > 1 && (
+            <BlockReferenceBadge
+              blockId={blockId}
+              currentParentId={null}
+              referenceCount={referenceCount}
             />
           )}
         </>
