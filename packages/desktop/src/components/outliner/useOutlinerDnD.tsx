@@ -314,13 +314,34 @@ export function useOutlinerDnD({
       // depth". Keying off `desiredDepth === maxDepth` instead silently
       // turned every sibling-depth drop into a nest when allowNest was
       // false (because maxDepth got capped to anchorDepth in that case).
+      // Walk forward through outline-items, skipping any whose row is
+      // currently being dragged. Without this, dropping "above the
+      // dragged node itself" produced an insertBeforePlacementId that
+      // pointed at the dragged row, which performPlacementToPlacement
+      // then filtered out of `siblings`, defaulting `idx` to the end of
+      // the list and slamming the row to the bottom.
+      const draggedPlacementSet = new Set(stateRef.current?.placementIds ?? [])
+      const nextNonDraggedRow = (startItem: HTMLElement | null): HTMLElement | null => {
+        let item = startItem
+        while (item) {
+          const r = item.querySelector<HTMLElement>(
+            ':scope > .outline-item-row[data-row-block-id]',
+          )
+          const pid = r?.dataset.placementId
+          if (r && pid && !draggedPlacementSet.has(pid)) return r
+          item = item.nextElementSibling as HTMLElement | null
+        }
+        return null
+      }
+
       if (desiredDepth > anchorDepth) {
         newParentId = anchor.dataset.rowBlockId!
         const anchorItem = anchor.closest('.outline-item') as HTMLElement | null
         const childContainer = anchorItem?.querySelector<HTMLElement>(':scope > .outline-item-children')
-        const firstChildRow = childContainer?.querySelector<HTMLElement>(
-          ':scope > .outline-item > .outline-item-row[data-row-block-id]',
-        )
+        const firstChildItem = childContainer?.querySelector<HTMLElement>(
+          ':scope > .outline-item',
+        ) ?? null
+        const firstChildRow = nextNonDraggedRow(firstChildItem)
         insertBeforePlacementId = firstChildRow?.dataset.placementId ?? null
         const childBulletLeft = anchorBulletLeft + INDENT_PX
         // Sit the line in the inter-row gap below the anchor, not 1px
@@ -334,10 +355,7 @@ export function useOutlinerDnD({
         const referenceRow = ancestors[stepsUp]!
         newParentId = parentRow?.dataset.rowBlockId ?? hoistedBlockIdRef.current
         const refItem = referenceRow.closest('.outline-item') as HTMLElement | null
-        const nextItem = refItem?.nextElementSibling as HTMLElement | null
-        const nextRow = nextItem?.querySelector<HTMLElement>(
-          ':scope > .outline-item-row[data-row-block-id]',
-        )
+        const nextRow = nextNonDraggedRow(refItem?.nextElementSibling as HTMLElement | null)
         insertBeforePlacementId = nextRow?.dataset.placementId ?? null
         const refBulletLeft = anchorBulletLeft - stepsUp * INDENT_PX
         const refBottom = refItem!.getBoundingClientRect().bottom
