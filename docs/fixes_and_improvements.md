@@ -139,6 +139,8 @@
 	- [ ] right-clicking on top of a node’s text (or a sidebar item) will set a text selection. i believe we fixed this previously but for some reason the problem came back. Additionally, let’s disable the browser engine’s default right-click menu, so that only app-specific menus exist.
 	- [ ] Add a secondary button inside the Calendar sidebar item. Align it to the right and make it icon-only. When clicked, it will take the user to the Today node.
 	- [ ] when nothing is focused and the user inputs a shortcut (expand, collapse, etc) focus on the topmost node and work from there.
+	- [ ] rubber band effect when hitting scroll limits: make sidebar and top app bar remain fixed and immune to that motion.
+	- [ ] use filled icon style in active sidebar items
 
 ---
 

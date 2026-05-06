@@ -132,12 +132,23 @@
 .graph-tooltip-label {
   white-space: pre-wrap;
   word-break: break-word;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .graph-tooltip-tag {
   margin-top: 4px;
   font-size: 11px;
   color: #a1a1aa;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.graph-tooltip-tag-icon {
+  font-size: 13px;
+  font-variation-settings: 'FILL' 0;
 }
 
 /* Anchored bottom-right so the floating titlebar doesn't blur over it. */

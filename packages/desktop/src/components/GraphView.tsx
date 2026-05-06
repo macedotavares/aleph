@@ -702,12 +702,24 @@ export function GraphView() {
           className="graph-tooltip"
           style={{ left: tooltip.pageX + 14, top: tooltip.pageY + 14 }}
         >
-          <div className="graph-tooltip-label">{tooltip.node.label}</div>
+          <div className="graph-tooltip-label">
+            {tooltip.node.kind === 'tag' && tooltip.node.tag ? (
+              <>
+                <span className="material-symbols-rounded graph-tooltip-tag-icon" aria-hidden>sell</span>
+                {tooltip.node.tag}
+              </>
+            ) : (
+              tooltip.node.label
+            )}
+          </div>
           {tooltip.node.kind === 'block' && tooltip.node.tag && (
-            <div className="graph-tooltip-tag">#{tooltip.node.tag}</div>
+            <div className="graph-tooltip-tag">
+              <span className="material-symbols-rounded graph-tooltip-tag-icon" aria-hidden>sell</span>
+              {tooltip.node.tag}
+            </div>
           )}
           {tooltip.node.kind === 'tag' && (
-            <div className="graph-tooltip-tag">supertag</div>
+            <div className="graph-tooltip-tag">Tag</div>
           )}
         </div>
       )}
