@@ -4,10 +4,6 @@ html, body {
   overscroll-behavior: none;
 }
 
-html {
-  scrollbar-gutter: stable;
-}
-
 :root {
   --motion-quick: 120ms;
   --motion-base: 200ms;
