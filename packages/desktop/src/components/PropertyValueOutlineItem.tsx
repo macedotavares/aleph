@@ -617,6 +617,21 @@ function PropertyValueOutlineItemInner({
     if (hasChildren) return
     const el = divRef.current
     const content = el ? serializeEditorDOM(el) : ''
+    // Empty value cell → remove. Mirrors the auto-trash on blur that
+    // OutlineItem performs for empty regular blocks; without it, an
+    // emptied value lingers and the property table grows phantom rows.
+    // Tag-bearing values aren't auto-removed (a tag is meaningful state
+    // worth preserving even with no text).
+    if (content.length === 0 && tags.length === 0) {
+      isProcessing.current = true
+      try {
+        onRemoveValue(value.id, propertyId)
+        bump()
+      } finally {
+        requestAnimationFrame(() => { isProcessing.current = false })
+      }
+      return
+    }
     const soleLink = parseSoleLink(content)
     if (soleLink && soleLink.id !== blockId) {
       try {
@@ -626,7 +641,7 @@ function PropertyValueOutlineItemInner({
         // Target may be missing or trashed — leave the value as-is.
       }
     }
-  }, [handleEditorBlur, hasChildren, blockId, value.id, bump])
+  }, [handleEditorBlur, hasChildren, tags.length, blockId, value.id, propertyId, onRemoveValue, bump])
 
   const handleFocusWithSuggest = useCallback(() => {
     handleFocus()

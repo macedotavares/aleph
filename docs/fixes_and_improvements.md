@@ -26,7 +26,7 @@
 - [x] make the default bullet smaller. From ~8px to 6px
 - [x] make the sidebar prettier and more modern. Use macOS’ Finder as reference.
 - [x] ellipsis button that appears on hover next to nodes is transparent and lets the line show through. give it a white opaque background
-- [ ] empty nodes inside value fields aren’t getting deleted automatically on blur.
+- [x] empty nodes inside value fields aren’t getting deleted automatically on blur.
 - [x] Moving blocks with Cmd+shift+arrow
 	- currently, moving a block up and down ignores its original nesting level, progressively promoting it until it’s at the root. Subsequent moving makes it jump over siblings. I want to mimic Workflowy’s behaviour: blocks can only move if they’re able to maintain their current nesting level.
 - [x] increase font size to 16px
@@ -145,6 +145,7 @@
 	- [ ] progressive expansion crashes after a couple of levels when in the library. Assuming this is an issue caused by the massive amount of nodes displayed, help me plan the mitigation method.
 	- [ ] search nodes that are pinned in the side bar should display results (but not query config) when expanded.
 	- [x] sidebar items: remove hover state. Make selected bg lighter.
+	- [ ] When a link pill with “Hugo Matos” is expanded in place via Alt+Click, the bullet for “Hugo Matos” inside of the panel 
 
 ---
 
