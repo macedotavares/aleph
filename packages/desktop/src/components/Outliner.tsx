@@ -908,23 +908,27 @@ function readPlacementPreState(
   return { blockId: blockId ?? '', parentId, position: '' }
 }
 
-// Keyboard shortcuts for collapsing / expanding rows. All operate on the
-// outliner container's currently-rendered rows.
-//   Cmd/Ctrl+.            → toggle the focused row
-//   Cmd/Ctrl+Shift+.      → toggle all (collapse if any are expanded with
-//                           visible children, otherwise expand all)
-//   Cmd/Ctrl+Alt+]        → progressive expand (open every row at the
-//                           deepest currently-rendered level so its
-//                           children become visible)
-//   Cmd/Ctrl+Alt+[        → progressive collapse (close every row whose
-//                           direct children are currently visible at the
-//                           deepest such level — the visible "horizon"
-//                           moves up one level)
-function useCollapseShortcuts(containerRef: React.RefObject<HTMLDivElement>) {
-  const { isCollapsed, toggleCollapsed, setManyCollapsed } = useCollapseContext()
-  // Stable refs — handler attaches once, reads the latest values per call.
-  const ctxRef = useRef({ isCollapsed, toggleCollapsed, setManyCollapsed })
-  ctxRef.current = { isCollapsed, toggleCollapsed, setManyCollapsed }
+// Keyboard shortcuts for the outliner. All operate on currently-rendered
+// rows in the active outliner container.
+//   Cmd/Ctrl+↓             → expand the focused row
+//   Cmd/Ctrl+↑             → collapse the focused row
+//   Cmd/Ctrl+→             → progressive expand: open every row at the
+//                            deepest currently-rendered level so its
+//                            children become visible
+//   Cmd/Ctrl+←             → progressive collapse: close every row whose
+//                            direct children are visible at the deepest
+//                            such level — the visible "horizon" moves up
+//                            one level
+//   Cmd/Ctrl+.             → hoist into the focused row
+//   Cmd/Ctrl+Shift+.       → unhoist (one level up the breadcrumb stack)
+function useOutlinerShortcuts(
+  containerRef: React.RefObject<HTMLDivElement>,
+  onHoistFocused: (blockId: string) => void,
+  onUnhoist: () => void,
+) {
+  const { setManyCollapsed } = useCollapseContext()
+  const ctxRef = useRef({ setManyCollapsed, onHoistFocused, onUnhoist })
+  ctxRef.current = { setManyCollapsed, onHoistFocused, onUnhoist }
 
   useEffect(() => {
     const container = containerRef.current
@@ -958,28 +962,18 @@ function useCollapseShortcuts(containerRef: React.RefObject<HTMLDivElement>) {
       return !!item.querySelector(':scope > .outline-item-children')
     }
 
-    function toggleFocused() {
+    function focusedRow(): HTMLElement | null {
       const active = document.activeElement as Element | null
-      if (!active || !container!.contains(active)) return
-      const row = active.closest<HTMLElement>('.outline-item-row[data-placement-id]')
-      if (!row) return
-      const key = row.dataset.placementId
-      if (key) ctxRef.current.toggleCollapsed(key)
+      if (!active || !container!.contains(active)) return null
+      return active.closest<HTMLElement>('.outline-item-row[data-placement-id]')
     }
 
-    function toggleAll() {
-      const rows = rowsInContainer()
-      if (rows.length === 0) return
-      // If any row currently shows children, treat the gesture as "collapse
-      // everything"; otherwise expand all rows we know about. Leaves don't
-      // matter — the set entry just sits there harmlessly.
-      const anyExpanded = rows.some(rowHasVisibleChildren)
-      const updates = rows.flatMap(row => {
-        const key = row.dataset.placementId
-        if (!key) return []
-        return [{ key, collapsed: anyExpanded }]
-      })
-      if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
+    function setFocusedCollapsed(collapsed: boolean) {
+      const row = focusedRow()
+      if (!row) return
+      const key = row.dataset.placementId
+      if (!key) return
+      ctxRef.current.setManyCollapsed([{ key, collapsed }])
     }
 
     function progressive(direction: 'expand' | 'collapse') {
@@ -989,21 +983,21 @@ function useCollapseShortcuts(containerRef: React.RefObject<HTMLDivElement>) {
       const maxDepth = Math.max(...depths)
       if (direction === 'expand') {
         // Open every row at the deepest currently-rendered level. Their
-        // children — depth+1 — become visible.
+        // children — depth+1 — become visible. Setting collapsed=false on
+        // a leaf is a no-op for visibility; the set entry sits harmlessly.
         const updates: Array<{ key: string; collapsed: boolean }> = []
         rows.forEach((row, i) => {
           if (depths[i] !== maxDepth) return
           const key = row.dataset.placementId
           if (!key) return
-          if (!ctxRef.current.isCollapsed(key)) return
           updates.push({ key, collapsed: false })
         })
         if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
       } else {
         // Close every row whose direct children are currently visible at
-        // the deepest such depth — the visible horizon moves up one level.
-        // Find that depth: max depth - 1, but only if there are rows there
-        // that are expanded-with-children. Otherwise no-op (already at root).
+        // the deepest such depth — the horizon moves up one level. Walk
+        // from the deepest rendered depth toward 0 looking for the first
+        // depth that has any expanded-with-children rows.
         let targetDepth = -1
         for (let d = maxDepth; d >= 0; d--) {
           const someExpanded = rows.some(
@@ -1024,21 +1018,51 @@ function useCollapseShortcuts(containerRef: React.RefObject<HTMLDivElement>) {
       }
     }
 
+    function hoistFocused() {
+      const row = focusedRow()
+      if (!row) return
+      const blockId = row.dataset.rowBlockId
+      if (!blockId) return
+      ctxRef.current.onHoistFocused(blockId)
+    }
+
     function onKeyDown(e: KeyboardEvent) {
       if (!(e.metaKey || e.ctrlKey)) return
-      // The outliner is the active surface — if focus has moved to a
-      // dialog, popover, sidebar, etc., let those keep their own handling.
+      // Don't steal the keystroke if focus moved to a dialog, popover,
+      // sidebar, etc. We allow body as a fallback so the user doesn't have
+      // to be focused on a row for global gestures (toggle-all, hoist-up).
       const active = document.activeElement as Element | null
       if (active && !container!.contains(active) && active !== document.body) return
+
       if (e.key === '.') {
         e.preventDefault()
-        if (e.shiftKey) toggleAll()
-        else toggleFocused()
+        if (e.shiftKey) ctxRef.current.onUnhoist()
+        else hoistFocused()
         return
       }
-      if (e.altKey && (e.key === ']' || e.key === '[')) {
+
+      // Arrow shortcuts skip when alt/shift is pressed so they don't
+      // collide with Cmd+Shift+↑/↓ (move block) or future bindings.
+      if (e.shiftKey || e.altKey) return
+
+      if (e.key === 'ArrowDown') {
         e.preventDefault()
-        progressive(e.key === ']' ? 'expand' : 'collapse')
+        setFocusedCollapsed(false)
+        return
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setFocusedCollapsed(true)
+        return
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        progressive('expand')
+        return
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        progressive('collapse')
         return
       }
     }
@@ -1051,14 +1075,16 @@ function useCollapseShortcuts(containerRef: React.RefObject<HTMLDivElement>) {
 interface OutlinerCanvasProps {
   containerRef: React.RefObject<HTMLDivElement>
   hoistedBlockId: string
+  onHoistFocused: (blockId: string) => void
+  onUnhoist: () => void
   children: React.ReactNode
 }
 
-function OutlinerCanvas({ containerRef, hoistedBlockId, children }: OutlinerCanvasProps) {
+function OutlinerCanvas({ containerRef, hoistedBlockId, onHoistFocused, onUnhoist, children }: OutlinerCanvasProps) {
   const { clear } = useSelectionContext()
   const { rect, active } = useMarqueeSelection(containerRef)
   useSelectionActions(containerRef)
-  useCollapseShortcuts(containerRef)
+  useOutlinerShortcuts(containerRef, onHoistFocused, onUnhoist)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
 
   // A new hoist target makes the previous selection meaningless — those rows
@@ -1278,10 +1304,31 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
   const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle
 
+  // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
+  // ancestors / fullPath needed — `hoist` resolves the canonical chain via
+  // breadcrumbs internally, and unhoist just pops one off the stack).
+  const hoistFocusedBlock = useCallback(
+    (blockId: string) => { void hoist(blockId, []) },
+    [hoist],
+  )
+  const unhoistOneLevel = useCallback(
+    () => {
+      const stack = hoistStackRef.current
+      if (stack.length === 0) return
+      void navigateTo(stack.length - 1)
+    },
+    [navigateTo],
+  )
+
   return (
     <SelectionProvider>
       <OutlinerProvider containerRef={containerRef}>
-        <OutlinerCanvas containerRef={containerRef} hoistedBlockId={hoistedBlockId}>
+        <OutlinerCanvas
+          containerRef={containerRef}
+          hoistedBlockId={hoistedBlockId}
+          onHoistFocused={hoistFocusedBlock}
+          onUnhoist={unhoistOneLevel}
+        >
           <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} propertyContext={propertyContext} onNavigate={navigateTo} />
           {title && hoistedBlockId === rootId ? (
             <div className="section-title">{title}</div>

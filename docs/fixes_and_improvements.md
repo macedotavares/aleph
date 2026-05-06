@@ -132,7 +132,7 @@
 	- [x] probably related: when expanding “All the Albuns” in the library, “In Rainbows” travels from its place in the Library and into the search results.
 	- [x] allow nesting under clones
 	- [ ] change library icon.
-	- [ ] remove # from UI — change sidebar icon to actual tag; remove “#” from tag pills in tagged blocks. Keep shortcut.
+	- [ ] Tags: change sidebar icon to actual tag; replace “#” in tag pills with the same tag icon used in the sidebar. When hovering the tag, replace the tag icon with the “remove” button. Keep shortcut to tag in the label.
 	- [ ] when turning a search block into a regular node, keep search results as children
 	- [x] make sure favourite nodes in the sidebar have their text updated when changed elsewhere
 	- [ ] align title block to the left, along with breadcrumbd and bullet icons. Applicable to calendar nodes, tags and  properties.

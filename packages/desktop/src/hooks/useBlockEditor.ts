@@ -401,22 +401,31 @@ export function useBlockEditor({
         return
       }
 
-      // Cmd/Ctrl+↑/↓ — move block among siblings.
-      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && (e.metaKey || e.ctrlKey)) {
+      // Cmd/Ctrl+Shift+↑/↓ — move block among siblings. The plain Cmd+↑/↓
+      // pair is reserved for collapse / expand on the focused row (handled
+      // by useOutlinerShortcuts at the outliner level — we let the event
+      // through to the window listener instead of consuming it here).
+      if (
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+        && (e.metaKey || e.ctrlKey)
+        && e.shiftKey
+      ) {
         e.preventDefault()
         if (e.key === 'ArrowUp') handlersRef.current.onMoveUp()
         else handlersRef.current.onMoveDown()
         return
       }
 
-      if (e.key === 'ArrowUp') {
+      // Plain ArrowUp/Down moves caret between rows; with Cmd/Ctrl held,
+      // the outliner's collapse/expand shortcut takes over instead.
+      if (e.key === 'ArrowUp' && !(e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         const col = getCursorOffset(el)
         ctx.focusPrev(col)
         return
       }
 
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' && !(e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         const col = getCursorOffset(el)
         ctx.focusNext(col)
