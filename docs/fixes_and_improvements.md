@@ -158,11 +158,12 @@
 		- [ ] add new search node criteria
 			- [ ] matches text (“exactly” as an option)
 			- [ ] links to - show node picker with global search
-		- [ ] center the main content container (with the outline) in the available width between the sidebar (or left edge if sidebar hidden) and the right edge.
+		- [x] center the main content container (with the outline) in the available width between the sidebar (or left edge if sidebar hidden) and the right edge.
 		- [x] many nodes called “Today” are present across daily nodes. They were part of the mock org file used to test the app. These nodes called “Today”, placed inside the daily nodes, are tagged #journal, and don’t appear cloned in the library. If I create a tagged node, however, it immediately gets cloned to the library as per the spec. Why this inconsistency?
 		- [ ] close the calendar popup when clicking the calendar button for a second time.
 		- [ ] reduce the height of property rows
 			- [ ] center the property name vertically
+		- [ ] tags apparently stop existing when no nodes use it anymore
 
 ---
 

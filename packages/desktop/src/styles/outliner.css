@@ -1634,8 +1634,10 @@ body.outliner-dnd-active * {
 }
 
 .app-main {
-  /* 12px sidebar inset + var(--sidebar-width) + 12px gap = full offset. */
-  margin-left: calc(var(--sidebar-width, 220px) + 24px);
+  /* Reserve space for the fixed sidebar with padding (not margin) so the
+     inner wrapper's auto margins center it inside the *remaining* width
+     between the sidebar's right edge and the window's right edge. */
+  padding-left: calc(var(--sidebar-width, 220px) + 24px);
   /* Start below the floating main titlebar so the scrollbar track ends
      where the titlebar's bottom edge sits, instead of running up behind
      it to the top of the window. 12px window inset + titlebar height +
@@ -1652,17 +1654,19 @@ body.outliner-dnd-active * {
   /* Transition lives on the base rule so it applies in both directions
      (open → hidden AND hidden → open), staying in sync with the sidebar
      and main-titlebar transitions. */
-  transition: margin-left 0.15s, padding-left 0.15s;
+  transition: padding-left 0.15s;
 }
 
 .app-main-inner {
   padding: 16px 24px 48px 24px;
   max-width: 720px;
   min-width: 0;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .app-layout--sidebar-hidden .app-main {
-  margin-left: 0;
+  padding-left: 0;
 }
 
 /* Thin invisible drag strip on the right edge of the sidebar. The
