@@ -29,6 +29,12 @@ type DropTarget =
       indicatorLeft: number
       indicatorWidth: number
       invalid: boolean
+      // When set, the drop is "into" the row of `dropOnBlockId` as its
+      // last child (collapsed targets only). The overlay draws a
+      // rectangular highlight around the row in place of the line, and
+      // the row is auto-expanded + scrolled-into-view after the drop.
+      dropOnBlockId?: string | null
+      dropOnBox?: { left: number; top: number; width: number; height: number }
     }
   | {
       kind: 'value'
@@ -212,11 +218,14 @@ export function useOutlinerDnD({
       }
       const fr = first.getBoundingClientRect()
       const fLeft = bulletLeftOf(first)
+      // Sit the 2px line above the first row in the inter-row gap rather
+      // than 1px inside the row's top; symmetrical halo bleed and a clean
+      // "between" reading.
       return {
         kind: 'placement',
         newParentId: first.dataset.parentBlockId ?? hoistedBlockIdRef.current,
         insertBeforePlacementId: first.dataset.placementId ?? null,
-        indicatorY: fr.top - 1,
+        indicatorY: fr.top - 2,
         indicatorLeft: fLeft - 4,
         indicatorWidth: Math.max(80, fr.right - fLeft + 4),
         invalid: false,
@@ -243,7 +252,7 @@ export function useOutlinerDnD({
         kind: 'value',
         propertyId,
         insertBeforeValueId,
-        indicatorY: ar.bottom - 1,
+        indicatorY: ar.bottom,
         indicatorLeft: fr.left,
         indicatorWidth: Math.max(80, fr.width),
         invalid,
@@ -277,7 +286,9 @@ export function useOutlinerDnD({
         )
         insertBeforePlacementId = firstChildRow?.dataset.placementId ?? null
         const childBulletLeft = anchorBulletLeft + INDENT_PX
-        indicatorY = anchorRect.bottom - 1
+        // Sit the line in the inter-row gap below the anchor, not 1px
+        // inside its bottom edge.
+        indicatorY = anchorRect.bottom
         indicatorLeft = childBulletLeft - 4
         indicatorWidth = anchorRect.right - childBulletLeft + 4
       } else {
@@ -293,7 +304,9 @@ export function useOutlinerDnD({
         insertBeforePlacementId = nextRow?.dataset.placementId ?? null
         const refBulletLeft = anchorBulletLeft - stepsUp * INDENT_PX
         const refBottom = refItem!.getBoundingClientRect().bottom
-        indicatorY = refBottom - 1
+        // Same gap-aware fix as above. The 2px line then fills the 2px
+        // margin between rows cleanly instead of overlapping the row above.
+        indicatorY = refBottom
         indicatorLeft = refBulletLeft - 4
         indicatorWidth = anchorRect.right - refBulletLeft + 4
       }
@@ -329,6 +342,47 @@ export function useOutlinerDnD({
         }
       }
 
+      // Drop-on-collapsed: when the cursor sits in the middle 50% of a
+      // collapsed row that has hidden children, switch from "drop above /
+      // below" to "drop INTO this row as last child". The overlay renders
+      // a row-wide highlight in place of the line, and the drop side
+      // expands + scrolls the target afterwards. Only meaningful for
+      // placement-source drops (a property value can't graft into a
+      // regular block's children).
+      if (state.sourceKind === 'placement') {
+        for (const row of rows) {
+          if (isValueRow(row)) continue
+          const r = row.getBoundingClientRect()
+          if (clientY < r.top || clientY > r.bottom) continue
+          if (!rowHasHiddenChildren(row)) break
+          const blockId = row.dataset.rowBlockId
+          if (!blockId) break
+          const draggedSet = new Set(state.draggedBlockIds)
+          if (draggedSet.has(blockId)) break
+          const middleTop = r.top + r.height * 0.25
+          const middleBottom = r.bottom - r.height * 0.25
+          if (clientY >= middleTop && clientY <= middleBottom) {
+            return {
+              kind: 'placement',
+              newParentId: blockId,
+              insertBeforePlacementId: null,
+              indicatorY: 0,
+              indicatorLeft: 0,
+              indicatorWidth: 0,
+              invalid: false,
+              dropOnBlockId: blockId,
+              dropOnBox: {
+                left: r.left,
+                top: r.top,
+                width: r.width,
+                height: r.height,
+              },
+            }
+          }
+          break
+        }
+      }
+
       let anchor: HTMLElement | null = null
       for (const row of rows) {
         const r = row.getBoundingClientRect()
@@ -352,7 +406,7 @@ export function useOutlinerDnD({
             kind: 'value',
             propertyId,
             insertBeforeValueId: firstValue.dataset.propertyValueId ?? null,
-            indicatorY: firstValue.getBoundingClientRect().top - 1,
+            indicatorY: firstValue.getBoundingClientRect().top - 2,
             indicatorLeft: fr.left,
             indicatorWidth: Math.max(80, fr.width),
             invalid: false,
@@ -429,6 +483,16 @@ export function useOutlinerDnD({
     function updateAutoExpand(clientX: number, clientY: number) {
       const state = stateRef.current
       if (!state) return
+      // When the cursor sits in the drop-on band of a collapsed row, the
+      // user has already chosen "drop into" via that row — auto-expanding
+      // would dismiss the highlight and convert the gesture into an
+      // ambiguous drop-above/below. Let the explicit drop do the
+      // expansion afterwards instead.
+      if (state.target && state.target.kind === 'placement' && state.target.dropOnBlockId) {
+        state.hoverRowId = state.target.dropOnBlockId
+        state.hoverStart = Date.now()
+        return
+      }
       const el = document.elementFromPoint(clientX, clientY)
       const row = el instanceof Element
         ? (el.closest('.outline-item-row[data-row-block-id]') as HTMLElement | null)
@@ -683,6 +747,23 @@ export function useOutlinerDnD({
         }
         // 'placement' → 'value' is gated as invalid in compute; nothing to do.
       })
+      // Drop-on-collapsed: expand the host row so the just-dropped child is
+      // visible, and scroll it into view if the new content lands off-screen.
+      if (target.kind === 'placement' && target.dropOnBlockId) {
+        if (collapseRef.current.isCollapsed(target.dropOnBlockId)) {
+          collapseRef.current.toggleCollapsed(target.dropOnBlockId)
+        }
+        // Defer to the next frame so the expanded children container is
+        // mounted before we measure / scroll.
+        requestAnimationFrame(() => {
+          const targetRow = container!.querySelector<HTMLElement>(
+            `.outline-item-row[data-row-block-id="${CSS.escape(target.dropOnBlockId!)}"]`,
+          )
+          if (!targetRow) return
+          const item = targetRow.closest('.outline-item') as HTMLElement | null
+          ;(item ?? targetRow).scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        })
+      }
     }
 
     function handleMouseDown(e: MouseEvent) {

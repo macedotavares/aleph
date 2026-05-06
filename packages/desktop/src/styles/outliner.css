@@ -234,6 +234,28 @@ body.outliner-dnd-active * {
   background: #ef4444;
 }
 
+/* Drop-on highlight — used in place of the line when the cursor sits in
+   the middle band of a collapsed row with hidden children, signalling a
+   "drop INTO this row" gesture (the dragged node lands as a child and
+   the target auto-expands afterwards). */
+.outliner-dnd-drop-on {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border: 2px solid #6366f1;
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.08);
+  z-index: 999;
+  pointer-events: none;
+  box-sizing: border-box;
+  transition: transform 80ms ease-out, width 80ms ease-out, height 80ms ease-out;
+}
+
+.outliner-dnd-drop-on.is-invalid {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+}
+
 /* Tagged-row bullet tint — echoes the tag pill's indigo palette. */
 .outline-item-toggle.tag-tinted {
   color: #a5b4fc; /* indigo-300, soft enough to scan without shouting */
