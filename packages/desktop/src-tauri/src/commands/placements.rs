@@ -106,6 +106,7 @@ pub fn get_children(
                 is_reference: is_reference != 0,
             },
             placement_count,
+            prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags,
         })
@@ -265,6 +266,7 @@ pub fn get_backlinks(
                 is_reference: false,
             },
             placement_count,
+            prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags: Vec::new(),
         })
@@ -430,6 +432,7 @@ pub fn convert_to_clone(
             is_reference: resolved_is_reference,
         },
         placement_count,
+        prop_value_ref_count: prop_value_refs,
         reference_count: placement_count + prop_value_refs + mentions_count,
         tags: Vec::new(),
     })
@@ -533,6 +536,7 @@ pub fn reify_placement_to_wrapper(
             is_reference,
         },
         placement_count: 1,
+        prop_value_ref_count: 0,
         // The wrapper itself isn't referenced from anywhere yet; it just
         // contains a link to X. Reference count therefore matches a fresh
         // single-placement block — the link inside it does not count as a
@@ -1623,6 +1627,7 @@ pub fn get_pinned_blocks(
                 is_reference: _placement_is_reference,
             },
             placement_count,
+            prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags,
         })

@@ -393,6 +393,7 @@ pub fn execute_search_query(
                     is_reference: false,
                 },
                 placement_count,
+                prop_value_ref_count: prop_value_refs,
                 reference_count: placement_count + prop_value_refs,
                 tags,
             })

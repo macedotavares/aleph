@@ -384,29 +384,31 @@ function PropertyValueOutlineItemInner({
 
   useAutoRenamePills(divRef)
 
-  // Drive the bullet from the target block's placement count: a value
-  // pointing at any placed block (Library citizen, child of something
-  // else, or both) is a clone-display; a value whose target has no
-  // placements is a private orphan and stays round.
-  // referenceCount adds property-value uses so the badge matches the
-  // references section (clones + property uses).
+  // Drive the bullet from the unified rendering count (placements +
+  // property-value references). The bullet is a diamond when this value
+  // is one of multiple renderings of the underlying block — i.e. another
+  // outline placement OR another property-value field references the
+  // same block. A target with a single rendering (this property field
+  // alone) stays round.
+  // referenceCount adds inline mentions on top of renderings so the
+  // badge matches the references section (renderings + mentions).
   const dataVersion = useDataVersion()
-  const [placementCount, setPlacementCount] = useState(0)
+  const [renderingCount, setRenderingCount] = useState(0)
   const [referenceCount, setReferenceCount] = useState(0)
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      localDataService.getPlacementCount(blockId),
+      localDataService.getRenderingCount(blockId),
       localDataService.getReferenceCount(blockId),
     ])
-      .then(([p, r]) => {
+      .then(([rendering, refs]) => {
         if (cancelled) return
-        setPlacementCount(p)
-        setReferenceCount(r)
+        setRenderingCount(rendering)
+        setReferenceCount(refs)
       })
       .catch(() => {
         if (cancelled) return
-        setPlacementCount(0)
+        setRenderingCount(0)
         setReferenceCount(0)
       })
     return () => { cancelled = true }
@@ -688,11 +690,11 @@ function PropertyValueOutlineItemInner({
           blockId={blockId}
           ancestorIds={ancestorIds}
           hasHiddenContent={hasChildren}
-          // A value whose target has any placement (Library citizen, sub-
-          // tree elsewhere, or both) is being clone-displayed in this
-          // field — show the diamond. A target with zero placements is a
-          // private orphan that lives only inside this field — round.
-          isClone={placementCount > 0}
+          // Diamond when the target block has more than one rendering
+          // (another outline placement or another property-value field
+          // anywhere in the workspace). A single rendering — only this
+          // property field — stays round.
+          isClone={renderingCount > 1}
           onHoist={handleBulletHoist}
           tinted={tags.length > 0}
           collapseKey={`propvalue:${value.id}`}

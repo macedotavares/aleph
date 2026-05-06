@@ -40,7 +40,15 @@ export interface Placement {
 export interface BlockWithPlacement {
   block: Block
   placement: Placement
-  placementCount: number  // 1 = normal, >1 = clone
+  placementCount: number  // outline placements only
+  // How many `block_property_values` rows reference this block via
+  // `ref_block_id` — i.e. the number of property fields rendering this
+  // block as their value. Combined with `placementCount`, gives the total
+  // number of "renderings" of the block (the clone-bullet decision uses
+  // `placementCount + propValueRefCount > 1`).
+  // Optional so reference-entry adapters that only know placement-side
+  // counts keep type-checking — readers default `?? 0`.
+  propValueRefCount?: number
   // Total references to this block: placements + property-value usages
   // + inline mentions from other blocks. The reference badge in the UI
   // shows `referenceCount - 1` (excluding the current rendering, whether

@@ -11,6 +11,7 @@ export {
   setRawForRecord,
   recordMovePlacement,
   recordRemovePlacement,
+  recordDeletePlacementOrTrash,
   recordRemovePropertyValue,
   recordReorderPropertyValues,
   recordRebindPropertyValueRef,

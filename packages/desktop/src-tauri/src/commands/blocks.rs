@@ -100,6 +100,13 @@ pub struct BlockWithPlacement {
     pub placement: Placement,
     #[serde(rename = "placementCount")]
     pub placement_count: i64,
+    /// Property-value references: rows in `block_property_values` whose
+    /// `ref_block_id` points at this block. Each one is the block being
+    /// rendered as a value in some property field. Combined with
+    /// `placement_count`, drives the clone-bullet decision (clone if
+    /// `placement_count + prop_value_ref_count > 1`).
+    #[serde(rename = "propValueRefCount")]
+    pub prop_value_ref_count: i64,
     /// Total references to this block: outline placements + appearances
     /// as a property value + inline mentions in other blocks. The badge
     /// in the UI shows `reference_count - 1` (excluding the current
@@ -381,6 +388,7 @@ pub fn search_blocks(
                 is_reference: false,
             },
             placement_count,
+            prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags: Vec::new(),
         })
@@ -392,6 +400,33 @@ pub fn search_blocks(
         items.push(item);
     }
     Ok(items)
+}
+
+/// Count visible "renderings" of this block: outline placements +
+/// property-value references. Drives the clone-bullet decision in both
+/// outline rows and property-value rows: a block with `> 1` rendering is
+/// rendered as a diamond (one of multiple); `<= 1` rendering stays round
+/// (this is the only rendering, or an unplaced/private orphan). Mentions
+/// are excluded — they're inline links that don't render the block's
+/// structure, so they don't make the block a clone in the bullet sense.
+#[tauri::command]
+pub fn get_rendering_count(id: String, state: State<DbState>) -> Result<i64, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let placements: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM placements WHERE block_id = ?1",
+            [&id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    let prop_refs: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?1",
+            [&id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    Ok(placements + prop_refs)
 }
 
 /// Count placements that anchor this block somewhere in the tree. Used to
@@ -573,6 +608,7 @@ pub fn create_block(
         },
         placement_count,
         // Newly-created blocks have no property-value references yet.
+        prop_value_ref_count: 0,
         reference_count: placement_count,
         tags: Vec::new(),
     };

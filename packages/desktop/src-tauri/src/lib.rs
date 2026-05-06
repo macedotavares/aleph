@@ -191,6 +191,7 @@ pub fn run() {
             commands::workspace::create_workspace,
             commands::blocks::get_block,
             commands::blocks::get_placement_count,
+            commands::blocks::get_rendering_count,
             commands::blocks::get_reference_count,
             commands::blocks::link_unlinked_mention,
             commands::blocks::create_block,

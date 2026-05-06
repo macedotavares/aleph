@@ -13,7 +13,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { historyStore, recordRemovePropertyValue, recordRemovePlacement, recordReorderPropertyValues, recordMovePlacement, beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
+import { historyStore, recordRemovePropertyValue, recordRemovePlacement, recordDeletePlacementOrTrash, recordReorderPropertyValues, recordMovePlacement, beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
 import { PortalProvider } from '../contexts/PortalContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -721,10 +721,13 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
       //   leaves the value visible on next reload)
       // - clone rows (placementCount > 1) → removePlacement (detach just
       //   this rendering, leave the block and other placements intact)
-      // - non-clone placement rows → trashBlock
+      // - last-placement rows → recordDeletePlacementOrTrash, which trashes
+      //   the block only when nothing else references it; otherwise just
+      //   removes the placement and the block survives as a private orphan
+      //   (e.g. still bound as a property value on another block).
       const valueIds: string[] = []
       const placementIdsToDetach: string[] = []
-      const blockIdsToTrash: string[] = []
+      const lastPlacementIds: string[] = []
       const rows = container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
       rows.forEach((row) => {
         const key = row.dataset.rowKey
@@ -739,8 +742,8 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
         const count = Number(row.dataset.placementCount ?? '1')
         if (count > 1 && placementId) {
           placementIdsToDetach.push(placementId)
-        } else if (blockId) {
-          blockIdsToTrash.push(blockId)
+        } else if (placementId && blockId) {
+          lastPlacementIds.push(placementId)
         }
       })
       // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
@@ -767,10 +770,15 @@ function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
               await rawLocalDataService.removePlacement(placementId)
             }
           }
-          for (const blockId of blockIdsToTrash) {
-            await localDataService.trashBlock(blockId)
+          for (const placementId of lastPlacementIds) {
+            const meta = readPlacementPreState(container, placementId)
+            if (meta) {
+              await recordDeletePlacementOrTrash(placementId, meta.blockId, meta.parentId, meta.position)
+            } else {
+              await rawLocalDataService.removePlacement(placementId)
+            }
           }
-        }, blockIdsToTrash[0] ?? null)
+        }, null)
         bump()
         clear()
       })

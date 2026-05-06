@@ -66,6 +66,7 @@ export class RecordedLocalDataService implements LocalDataService {
     return this.raw.getBlockProperties(blockId)
   }
   getPlacementCount(blockId: string) { return this.raw.getPlacementCount(blockId) }
+  getRenderingCount(blockId: string) { return this.raw.getRenderingCount(blockId) }
   getReferenceCount(blockId: string) { return this.raw.getReferenceCount(blockId) }
   getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null): Promise<Block[]> {
     return this.raw.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)

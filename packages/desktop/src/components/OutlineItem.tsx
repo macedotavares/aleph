@@ -24,7 +24,7 @@ import { usePortalContext } from '../contexts/PortalContext.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordRemovePlacement, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -549,7 +549,12 @@ export function OutlineItem({
       // (other clone placements, descendant subtrees).
       if (item.placementCount === 1 && !hasChildren) {
         await historyStore.batch('backspace-trash', async () => {
-          await localDataService.trashBlock(item.block.id)
+          await recordDeletePlacementOrTrash(
+            item.placement.id,
+            item.block.id,
+            parentBlockId,
+            item.placement.position,
+          )
           await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
         }, item.block.id)
         bump([`children:${parentBlockId}`, `block:${item.block.id}`])
@@ -871,7 +876,15 @@ export function OutlineItem({
             item.placement.position,
           )
         } else {
-          await localDataService.trashBlock(item.block.id)
+          // Last placement: trash only when nothing else references the
+          // block (other placements, property values, mentions). Otherwise
+          // detach the placement and let the block live as a private orphan.
+          await recordDeletePlacementOrTrash(
+            item.placement.id,
+            item.block.id,
+            parentBlockId,
+            item.placement.position,
+          )
         }
         await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
       }, item.block.id)
@@ -1161,14 +1174,22 @@ export function OutlineItem({
       // Clones and blocks with children are preserved when blank — auto-trash
       // would silently destroy meaningful structure. The empty row stays put
       // and the user can remove it explicitly via the contextual menu.
-      if (item.placementCount > 1 || hasChildren) return
+      // "Clone" here means any block with multiple renderings: another
+      // outline placement OR a property-value field referencing it.
+      const renderingCount = item.placementCount + (item.propValueRefCount ?? 0)
+      if (renderingCount > 1 || hasChildren) return
       // Batch the auto-trash with the wrapper-collapse check so single Cmd+Z
       // reverses both, and so the collapse fires immediately when this child
       // was the last one inside a sole-link wrapper. Without the collapse
       // here, the wrapper sits as a stale wrapper-with-no-children until the
       // next blur on the wrapper itself happens to re-fire convert_to_clone.
       await historyStore.batch('blur-auto-trash', async () => {
-        await localDataService.trashBlock(item.block.id)
+        await recordDeletePlacementOrTrash(
+          item.placement.id,
+          item.block.id,
+          parentBlockId,
+          item.placement.position,
+        )
         await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
       }, item.block.id)
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
@@ -1315,7 +1336,7 @@ export function OutlineItem({
           blockId={item.block.id}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
-          isClone={item.placementCount > 1}
+          isClone={item.placementCount + (item.propValueRefCount ?? 0) > 1}
           onHoist={onHoist}
           tinted={tags.length > 0}
           isSearch={isSearchKind}

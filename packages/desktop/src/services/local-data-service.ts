@@ -85,6 +85,7 @@ export interface LocalDataService {
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
   setBlockProperty(blockId: string, key: string, value: string, source: string): Promise<BlockProperty>
   getPlacementCount(blockId: string): Promise<number>
+  getRenderingCount(blockId: string): Promise<number>
   getReferenceCount(blockId: string): Promise<number>
   addPropertyValue(propertyId: string, value: string, refBlockId: string | null): Promise<PropertyValue>
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
@@ -179,6 +180,7 @@ class TauriLocalDataService implements LocalDataService {
     return tauri.setBlockProperty(blockId, key, value, source)
   }
   getPlacementCount(blockId: string) { return tauri.getPlacementCount(blockId) }
+  getRenderingCount(blockId: string) { return tauri.getRenderingCount(blockId) }
   getReferenceCount(blockId: string) { return tauri.getReferenceCount(blockId) }
   addPropertyValue(propertyId: string, value: string, refBlockId: string | null) {
     return tauri.addPropertyValue(propertyId, value, refBlockId)

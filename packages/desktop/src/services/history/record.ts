@@ -57,6 +57,32 @@ export async function recordRemovePlacement(
   }, blockId)
 }
 
+/**
+ * Smart "delete this row" for the last placement of a block. When the block
+ * is referenced from elsewhere — a property value (`block_property_values`),
+ * an inline mention, or another placement — only the placement is removed and
+ * the block survives as a private orphan. When this placement is the block's
+ * last reference, the block is trashed (existing semantics).
+ *
+ * Without this split, deleting the sole Library placement of a block that is
+ * also bound as a property value left an orphan placement row in the DB
+ * (trash inserts don't cascade to placements) and the property field kept
+ * rendering a clone-bullet because get_placement_count still returned 1.
+ */
+export async function recordDeletePlacementOrTrash(
+  placementId: string,
+  blockId: string,
+  parentId: string | null,
+  position: string,
+): Promise<void> {
+  const refCount = await svc().getReferenceCount(blockId)
+  if (refCount > 1) {
+    await recordRemovePlacement(placementId, blockId, parentId, position)
+  } else {
+    await svc().trashBlock(blockId)
+  }
+}
+
 export async function recordRemovePropertyValue(
   valueId: string,
   propertyId: string,
