@@ -429,25 +429,22 @@ body.outliner-dnd-active * {
   outline: none;
 }
 
-/* The hoist title sits where its source row's editor sat, so its text
-   starts at the same x as the editor — past the bullet column. */
+/* Hoist titles and section titles both sit flush-left so they align
+   with the breadcrumb bar above and the leftmost edge of the bullet
+   column below. */
 .hoist-title {
   margin: 0 0 12px 0;
-  padding-left: 20px;
+  padding-left: 0;
   line-height: 36px;
 }
 
-/* Section titles (Calendar / Tags / Properties / Library headings) are
-   page-level chrome rather than block content, so they sit flush-left
-   to align with the breadcrumb bar above and the leftmost edge of the
-   bullet column below. */
 .section-title {
   padding-left: 0;
 }
 
 /* Tag autocomplete inside the hoist title aligns with the title text. */
 .hoist-title-wrapper .mention-autocomplete {
-  left: 20px;
+  left: 0;
 }
 
 /* Property-value rows have no actions column, so the editor starts at the
@@ -461,7 +458,7 @@ body.outliner-dnd-active * {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding-left: 20px;
+  padding-left: 0;
   margin: -8px 0 12px 0;
 }
 
