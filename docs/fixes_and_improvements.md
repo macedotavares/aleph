@@ -142,10 +142,11 @@
 	- [x] rubber band effect when hitting scroll limits: make sidebar and top app bar remain fixed and immune to that motion.
 	- [x] use filled icon style in active sidebar items
 	- [x] progressive expansion shortcut (Cmd+right) doesn’t work when collapsed nodes are further down the page (and thus out of view)
-	- [ ] progressive expansion crashes after a couple of levels when in the library. Assuming this is an issue caused by the massive amount of nodes displayed, help me plan the mitigation method.
+	- [x] progressive expansion crashes after a couple of levels when in the library. Assuming this is an issue caused by the massive amount of nodes displayed, help me plan the mitigation method.
 	- [ ] search nodes that are pinned in the side bar should display results (but not query config) when expanded.
 	- [x] sidebar items: remove hover state. Make selected bg lighter.
-	- [ ] When a link pill with “Hugo Matos” is expanded in place via Alt+Click, the bullet for “Hugo Matos” inside of the panel 
+	- [ ] When a link pill pointing to a childless node (“Hugo Matos”, for example) is expanded in place via Alt+Click, the bullet inside the panel is clickable and oscillates between the expanded and collapsed icons, as if it had children.
+	- [ ] allow editing the link labels
 
 ---
 
