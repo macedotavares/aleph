@@ -125,16 +125,18 @@ pub fn create_placement(
     block_id: String,
     parent_id: Option<String>,
     position: String,
+    #[allow(non_snake_case)] isReference: Option<bool>,
     state: State<DbState>,
     sync_tx: State<OrgSyncTx>,
 ) -> Result<Placement, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
     let placement_id = Uuid::new_v4().to_string();
+    let is_reference = isReference.unwrap_or(false);
 
     conn.execute(
-        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        rusqlite::params![placement_id, block_id, parent_id, position, now],
+        "INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        rusqlite::params![placement_id, block_id, parent_id, position, now, if is_reference { 1 } else { 0 }],
     )?;
 
     let result = Placement {
@@ -143,7 +145,7 @@ pub fn create_placement(
         parent_id,
         position,
         created_at: now,
-        is_reference: false,
+        is_reference,
     };
 
     let _ = sync_tx.0.try_send(());

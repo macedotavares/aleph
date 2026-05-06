@@ -133,7 +133,7 @@
 	- [x] allow nesting under clones
 	- [x] change library icon.
 	- [x] Tags: change sidebar icon to actual tag; replace “#” in tag pills with the same tag icon used in the sidebar. When hovering the tag, replace the tag icon with the “remove” button. Keep shortcut to tag in the label.
-	- [ ] when turning a search block into a regular node, keep search results as children
+	- [x] when turning a search block into a regular node, keep search results as children
 	- [x] make sure favourite nodes in the sidebar have their text updated when changed elsewhere
 	- [x] align title block to the left, along with breadcrumb and bullet icons. Applicable to calendar nodes, tags and  properties.
 	- [x] right-clicking on top of a node’s text (or a sidebar item) will set a text selection. i believe we fixed this previously but for some reason the problem came back. Additionally, let’s disable the browser engine’s default right-click menu, so that only app-specific menus exist.
@@ -143,10 +143,14 @@
 	- [x] use filled icon style in active sidebar items
 	- [x] progressive expansion shortcut (Cmd+right) doesn’t work when collapsed nodes are further down the page (and thus out of view)
 	- [x] progressive expansion crashes after a couple of levels when in the library. Assuming this is an issue caused by the massive amount of nodes displayed, help me plan the mitigation method.
-	- [ ] search nodes that are pinned in the side bar should display results (but not query config) when expanded.
+	- [x] search nodes that are pinned in the side bar should display results (but not query config) when expanded.
 	- [x] sidebar items: remove hover state. Make selected bg lighter.
 	- [ ] When a link pill pointing to a childless node (“Hugo Matos”, for example) is expanded in place via Alt+Click, the bullet inside the panel is clickable and oscillates between the expanded and collapsed icons, as if it had children.
 	- [ ] allow editing the link labels
+	- [ ] fix/change drag and drop behaviour
+		- [ ] make sure the blue line previewing the drop place aligns with the bullets of the actual target siblings. Currently, if I start dragging a node and move strictly upwards, the placement indicator (and actual drop target) is *inside* the node above.
+		- [ ] dropping inside collapsed nodes should be done by dropping *on top* of target node, and clearly highlighting the target node to signal that *it* is the target. Afterwards, expand the target node, and make sure the dropped node is in view, scrolling there if necessary.
+		- [ ] when dropping (nesting) somewhere inside expanded nodes, regardless of level relative to the current root, make sure the target placement indicator, the blue line, is cleanly aligned with the target siblings. 
 
 ---
 

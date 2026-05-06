@@ -39,6 +39,7 @@ export interface LocalDataService {
     blockId: string,
     parentId: string | null,
     position: string,
+    isReference?: boolean,
   ): Promise<Placement>
   movePlacement(
     placementId: string,
@@ -126,8 +127,8 @@ class TauriLocalDataService implements LocalDataService {
     return tauri.updateBlock(id, content, blockType)
   }
   getChildren(parentId: string | null) { return tauri.getChildren(parentId) }
-  createPlacement(blockId: string, parentId: string | null, position: string) {
-    return tauri.createPlacement(blockId, parentId, position)
+  createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
+    return tauri.createPlacement(blockId, parentId, position, isReference)
   }
   movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
     return tauri.movePlacement(placementId, newParentId, newPosition)

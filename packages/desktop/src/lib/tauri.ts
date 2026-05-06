@@ -109,8 +109,9 @@ export async function createPlacement(
   blockId: string,
   parentId: string | null,
   position: string,
+  isReference?: boolean,
 ): Promise<Placement> {
-  return invoke<Placement>('create_placement', { blockId, parentId, position })
+  return invoke<Placement>('create_placement', { blockId, parentId, position, isReference })
 }
 
 export async function movePlacement(

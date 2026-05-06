@@ -242,7 +242,7 @@ async function applyCommand(
       } else {
         // Re-create with the same placement id is not supported by the API;
         // create a fresh placement at the same coordinates.
-        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position)
+        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference)
       }
       return
     }

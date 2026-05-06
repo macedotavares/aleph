@@ -5,6 +5,8 @@ import { BlockBullet } from './BlockBullet.js'
 import { ContextMenu } from './ContextMenu.js'
 import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { useSearchQuery } from '../hooks/useSearchQuery.js'
+import { useSearchResults } from '../hooks/useSearchResults.js'
 import { usePinnedBlocks, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -19,6 +21,22 @@ function collapseKey(blockId: string) {
 
 function PinnedChildren({ parentId, depth }: { parentId: string; depth: number }) {
   const { items } = useChildren(parentId)
+  if (items.length === 0) return null
+  return (
+    <>
+      {items.map((child) => (
+        <PinnedNode key={child.placement.id} block={child} depth={depth} isRoot={false} />
+      ))}
+    </>
+  )
+}
+
+// Pinned search nodes render their live results in place of stored children
+// so the sidebar entry behaves like the hoisted view — no query config UI is
+// shown here; expanding just reveals what currently matches.
+function PinnedSearchChildren({ blockId, depth }: { blockId: string; depth: number }) {
+  const { query } = useSearchQuery(blockId)
+  const { items } = useSearchResults(blockId, query)
   if (items.length === 0) return null
   return (
     <>
@@ -104,7 +122,11 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
           {contentToPlainText(content) || '(untitled)'}
         </button>
       </div>
-      {!collapsed && <PinnedChildren parentId={block.block.id} depth={depth + 1} />}
+      {!collapsed && (
+        block.block.kind === 'search'
+          ? <PinnedSearchChildren blockId={block.block.id} depth={depth + 1} />
+          : <PinnedChildren parentId={block.block.id} depth={depth + 1} />
+      )}
       {menuPos && (
         <ContextMenu x={menuPos.x} y={menuPos.y} onClose={closeMenu} className="block-context-menu">
           <button

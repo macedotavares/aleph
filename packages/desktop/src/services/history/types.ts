@@ -30,6 +30,7 @@ export type Command =
       blockId: string
       parentId: string | null
       position: string
+      isReference?: boolean
     }
   | {
       kind: 'removePlacement'

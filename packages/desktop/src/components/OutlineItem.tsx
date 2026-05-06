@@ -482,21 +482,46 @@ export function OutlineItem({
     }
   }, [children, item, ctx, bump, ensureExpanded])
 
+  // Convert this search node into a plain block, materializing the current
+  // search results as reference placements under it. Used by both backspace-
+  // empty and the "Turn into regular block" context-menu entry. Reference
+  // placements (is_reference = 1) are correct here: the user is freezing a
+  // dynamic list of @mention-style links to canonical blocks elsewhere —
+  // adding a child to one of them should reify locally, not propagate to the
+  // canonical block.
+  const materializeSearchAsPlain = useCallback(async () => {
+    const query = await localDataService.getSearchQuery(item.block.id)
+    const results = query
+      ? await localDataService.executeSearchQuery(item.block.id, query)
+      : []
+    await historyStore.batch('search-to-plain', async () => {
+      let prevPos: string | null = null
+      for (const r of results) {
+        if (r.block.id === item.block.id) continue
+        prevPos = generateKeyBetween(prevPos, null)
+        await localDataService.createPlacement(r.block.id, item.block.id, prevPos, true)
+      }
+      await localDataService.setSearchQuery(item.block.id, { filter: null })
+      await localDataService.setBlockKind(item.block.id, null)
+    }, item.block.id)
+    bump([
+      `block:${item.block.id}`,
+      `children:${parentBlockId}`,
+      `children:${item.block.id}`,
+      `search:${item.block.id}`,
+    ])
+  }, [item.block.id, parentBlockId, bump])
+
   const handleBackspaceEmpty = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
     if (isProcessing.current) return
     // Search nodes: backspace on an empty title reverts to a plain block
-    // instead of trashing the row. Reverting is reversible (the user can
-    // type `?` again) and matches the way the user got into this state.
+    // and snapshots the current search results as reference children, so the
+    // user doesn't lose what they had built.
     if (isSearchKind) {
       isProcessing.current = true
       try {
-        await localDataService.setBlockKind(item.block.id, null)
-        bump([
-          `block:${item.block.id}`,
-          `children:${parentBlockId}`,
-          `search:${item.block.id}`,
-        ])
+        await materializeSearchAsPlain()
       } finally {
         isProcessing.current = false
       }
@@ -525,7 +550,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren])
+  }, [item.block.id, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -1538,8 +1563,7 @@ export function OutlineItem({
           : undefined}
         onTurnIntoPlain={isSearchKind
           ? async () => {
-              await localDataService.setBlockKind(item.block.id, null)
-              bump([`block:${item.block.id}`, `children:${parentBlockId}`, `search:${item.block.id}`])
+              await materializeSearchAsPlain()
             }
           : undefined}
       />
