@@ -295,7 +295,11 @@ export function useOutlinerDnD({
       let indicatorLeft: number
       let indicatorWidth: number
 
-      if (desiredDepth === maxDepth) {
+      // Nest selection is "the user moved one indent right of anchor's
+      // depth". Keying off `desiredDepth === maxDepth` instead silently
+      // turned every sibling-depth drop into a nest when allowNest was
+      // false (because maxDepth got capped to anchorDepth in that case).
+      if (desiredDepth > anchorDepth) {
         newParentId = anchor.dataset.rowBlockId!
         const anchorItem = anchor.closest('.outline-item') as HTMLElement | null
         const childContainer = anchorItem?.querySelector<HTMLElement>(':scope > .outline-item-children')
