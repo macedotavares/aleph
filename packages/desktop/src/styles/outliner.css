@@ -1586,6 +1586,12 @@ body.outliner-dnd-active * {
   padding-top: calc(var(--titlebar-height) + 20px);
   max-width: 720px;
   min-width: 0;
+  /* The scroll lives here — not on <body> — so the fixed-positioned
+     sidebar and main titlebar don't ride along with WebKit's overscroll
+     bounce when the user scrolls past the top/bottom of the document. */
+  height: 100vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   /* Transition lives on the base rule so it applies in both directions
      (open → hidden AND hidden → open), staying in sync with the sidebar
      and main-titlebar transitions. */

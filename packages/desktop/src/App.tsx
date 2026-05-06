@@ -126,7 +126,7 @@ const SECTIONS: Section[] = ['calendar', 'library', 'tags', 'properties', 'graph
 
 const SECTION_ICONS: Record<Section, string> = {
   calendar: 'calendar_today',
-  library: 'menu_book',
+  library: 'library_books',
   tags: 'sell',
   properties: 'tune',
   graph: 'hub',
@@ -341,6 +341,19 @@ function AppContent() {
     }
     document.addEventListener('mousedown', onMouseDown, true)
     return () => document.removeEventListener('mousedown', onMouseDown, true)
+  }, [])
+
+  // Disable the WebView's native context menu globally so only app-specific
+  // menus appear. Components that show their own menu still receive the
+  // contextmenu event and call preventDefault themselves; this just covers
+  // every other surface so right-click never falls through to "Reload" /
+  // "Inspect Element" / spell-check.
+  useEffect(() => {
+    function onContextMenu(e: MouseEvent) {
+      e.preventDefault()
+    }
+    document.addEventListener('contextmenu', onContextMenu)
+    return () => document.removeEventListener('contextmenu', onContextMenu)
   }, [])
 
   let body: React.ReactNode

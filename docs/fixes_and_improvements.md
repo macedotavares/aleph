@@ -131,16 +131,17 @@
 - [x] bug: when opening the references panel for “Cinematic Portuguesa” in the library, the “bookmarks” node travels from its original place at the root of the library and into the references list (inside the panel)
 	- [x] probably related: when expanding “All the Albuns” in the library, “In Rainbows” travels from its place in the Library and into the search results.
 	- [x] allow nesting under clones
-	- [ ] change library icon.
+	- [x] change library icon.
 	- [x] Tags: change sidebar icon to actual tag; replace “#” in tag pills with the same tag icon used in the sidebar. When hovering the tag, replace the tag icon with the “remove” button. Keep shortcut to tag in the label.
 	- [ ] when turning a search block into a regular node, keep search results as children
 	- [x] make sure favourite nodes in the sidebar have their text updated when changed elsewhere
 	- [x] align title block to the left, along with breadcrumb and bullet icons. Applicable to calendar nodes, tags and  properties.
-	- [ ] right-clicking on top of a node’s text (or a sidebar item) will set a text selection. i believe we fixed this previously but for some reason the problem came back. Additionally, let’s disable the browser engine’s default right-click menu, so that only app-specific menus exist.
+	- [x] right-clicking on top of a node’s text (or a sidebar item) will set a text selection. i believe we fixed this previously but for some reason the problem came back. Additionally, let’s disable the browser engine’s default right-click menu, so that only app-specific menus exist.
 	- [ ] Add a secondary button inside the Calendar sidebar item. Align it to the right and make it icon-only. When clicked, it will take the user to the Today node.
 	- [ ] when nothing is focused and the user inputs a shortcut (expand, collapse, etc) focus on the topmost node and work from there.
-	- [ ] rubber band effect when hitting scroll limits: make sidebar and top app bar remain fixed and immune to that motion.
+	- [x] rubber band effect when hitting scroll limits: make sidebar and top app bar remain fixed and immune to that motion.
 	- [x] use filled icon style in active sidebar items
+	- [ ] progressive expansion shortcut (Cmd+right) doesn’t work when collapsed nodes are further down the page (and thus out of view)
 
 ---
 
