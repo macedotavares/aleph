@@ -553,19 +553,21 @@ body.outliner-dnd-active * {
   user-select: none;
 }
 
-/* Leading icon — the "actual tag" shape, replaces the old `#` prefix.
-   Hidden when the pill is hovered so the remove button can take its slot. */
-.block-tag-icon {
-  font-size: 12px !important;
+/* Leading-slot icon — either the tag shape (default) or the remove button
+   (on hover). Both share a fixed-width slot so the pill doesn't jiggle
+   when the swap happens. */
+.block-tag-icon,
+.block-tag-remove {
+  width: 13px;
+  height: 13px;
+  font-size: 13px !important;
   line-height: 1;
   color: inherit;
   font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
   display: inline-flex;
   align-items: center;
-}
-
-.block-tag:hover .block-tag-icon {
-  display: none;
+  justify-content: center;
+  flex: none;
 }
 
 .block-tag-remove {
@@ -573,12 +575,11 @@ body.outliner-dnd-active * {
   border: none;
   padding: 0;
   cursor: pointer;
-  color: inherit;
-  font-size: 14px !important;
-  line-height: 1;
   display: none;
-  align-items: center;
-  font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+.block-tag:hover .block-tag-icon {
+  display: none;
 }
 
 .block-tag:hover .block-tag-remove {
