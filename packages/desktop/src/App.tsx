@@ -327,6 +327,22 @@ function AppContent() {
     return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
+  // Suppress WebKit's "select word under cursor on right-click" behavior so
+  // opening a context menu never leaves the user with a stray text selection
+  // they didn't ask for. We only block when the selection is currently
+  // collapsed — a deliberate prior selection (e.g. the user wants to copy
+  // highlighted text) is preserved, matching native macOS expectations.
+  useEffect(() => {
+    function onMouseDown(e: MouseEvent) {
+      if (e.button !== 2) return
+      const sel = window.getSelection()
+      if (sel && !sel.isCollapsed) return
+      e.preventDefault()
+    }
+    document.addEventListener('mousedown', onMouseDown, true)
+    return () => document.removeEventListener('mousedown', onMouseDown, true)
+  }, [])
+
   let body: React.ReactNode
 
   if (view.type === 'tag') {
