@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode, Ref } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { MOTION } from '../lib/motion.js'
 
@@ -145,9 +145,25 @@ export function BlockRowShell({
         {content}
         {rowExtras}
       </div>
-      {showBelow && (
-        <div className="outline-item-children">{below}</div>
-      )}
+      {/* Animate the children container's height + opacity so expand mirrors
+          the collapse direction. AnimatePresence wraps only the container —
+          NOT the row motion.divs inside — to avoid the duplicate / flicker
+          bugs that happened when AnimatePresence wrapped the row layouts. */}
+      <AnimatePresence initial={false}>
+        {showBelow && (
+          <motion.div
+            key="children"
+            className="outline-item-children"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: MOTION.base, ease: MOTION.ease }}
+            style={{ overflow: 'hidden' }}
+          >
+            {below}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   )
 }
