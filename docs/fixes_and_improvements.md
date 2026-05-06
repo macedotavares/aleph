@@ -144,6 +144,7 @@
 	- [x] progressive expansion shortcut (Cmd+right) doesn’t work when collapsed nodes are further down the page (and thus out of view)
 	- [ ] progressive expansion crashes after a couple of levels when in the library. Assuming this is an issue caused by the massive amount of nodes displayed, help me plan the mitigation method.
 	- [ ] search nodes that are pinned in the side bar should display results (but not query config) when expanded.
+	- [ ] sidebar items: remove hover state. Make selected bg lighter.
 
 ---
 
