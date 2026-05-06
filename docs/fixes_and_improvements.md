@@ -137,11 +137,13 @@
 	- [x] make sure favourite nodes in the sidebar have their text updated when changed elsewhere
 	- [x] align title block to the left, along with breadcrumb and bullet icons. Applicable to calendar nodes, tags and  properties.
 	- [x] right-clicking on top of a node’s text (or a sidebar item) will set a text selection. i believe we fixed this previously but for some reason the problem came back. Additionally, let’s disable the browser engine’s default right-click menu, so that only app-specific menus exist.
-	- [ ] Add a secondary button inside the Calendar sidebar item. Align it to the right and make it icon-only. When clicked, it will take the user to the Today node.
-	- [ ] when nothing is focused and the user inputs a shortcut (expand, collapse, etc) focus on the topmost node and work from there.
+	- [x] Add a secondary button inside the Calendar sidebar item. Align it to the right and make it icon-only. When clicked, it will take the user to the Today node.
+	- [x] when nothing is focused and the user inputs a shortcut (expand, collapse, etc) focus on the topmost node and work from there.
 	- [x] rubber band effect when hitting scroll limits: make sidebar and top app bar remain fixed and immune to that motion.
 	- [x] use filled icon style in active sidebar items
-	- [ ] progressive expansion shortcut (Cmd+right) doesn’t work when collapsed nodes are further down the page (and thus out of view)
+	- [x] progressive expansion shortcut (Cmd+right) doesn’t work when collapsed nodes are further down the page (and thus out of view)
+	- [ ] progressive expansion crashes after a couple of levels when in the library. Assuming this is an issue caused by the massive amount of nodes displayed, help me plan the mitigation method.
+	- [ ] search nodes that are pinned in the side bar should display results (but not query config) when expanded.
 
 ---
 

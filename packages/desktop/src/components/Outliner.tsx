@@ -969,8 +969,23 @@ function useOutlinerShortcuts(
       return active.closest<HTMLElement>('.outline-item-row[data-placement-id]')
     }
 
+    // When the user invokes a row-targeted shortcut with nothing focused
+    // (focus on body or just outside the container), fall back to the
+    // topmost row so the shortcut still has a sensible target instead of
+    // silently no-op-ing.
+    function ensureFocusedRow(): HTMLElement | null {
+      const existing = focusedRow()
+      if (existing) return existing
+      const rows = rowsInContainer()
+      const top = rows[0]
+      if (!top) return null
+      const editor = top.querySelector<HTMLElement>('.block-editor-input')
+      if (editor) editor.focus()
+      return top
+    }
+
     function setFocusedCollapsed(collapsed: boolean) {
-      const row = focusedRow()
+      const row = ensureFocusedRow()
       if (!row) return
       const key = row.dataset.placementId
       if (!key) return
@@ -981,7 +996,25 @@ function useOutlinerShortcuts(
       const rows = rowsInContainer()
       if (rows.length === 0) return
       const depths = rows.map(r => depthOfRow(r))
-      const maxDepth = Math.max(...depths)
+      // Compute the depth from rows currently in the user's viewport, not
+      // every rendered row — an out-of-view collapsed branch deeper in the
+      // document would otherwise pull maxDepth past what the user can see,
+      // making the action a visual no-op (it expands rows the user can't
+      // observe and skips the visible ones). Falls back to the full set
+      // when nothing is in view (rare — empty container or rows clipped).
+      const viewport = (() => {
+        const main = document.querySelector<HTMLElement>('.app-main')
+        if (!main) return { top: 0, bottom: window.innerHeight }
+        const r = main.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom }
+      })()
+      const visibleDepths = rows
+        .filter(row => {
+          const r = row.getBoundingClientRect()
+          return r.bottom > viewport.top && r.top < viewport.bottom
+        })
+        .map(r => depthOfRow(r))
+      const maxDepth = Math.max(...(visibleDepths.length > 0 ? visibleDepths : depths))
       if (direction === 'expand') {
         // Open every row at the deepest currently-rendered level. Their
         // children — depth+1 — become visible. Setting collapsed=false on
@@ -1067,7 +1100,7 @@ function useOutlinerShortcuts(
     }
 
     function hoistFocused() {
-      const row = focusedRow()
+      const row = ensureFocusedRow()
       if (!row) return
       const blockId = row.dataset.rowBlockId
       if (!blockId) return

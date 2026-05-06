@@ -136,6 +136,26 @@ function SectionIcon({ section }: { section: Section }) {
   return <span className="material-symbols-rounded">{SECTION_ICONS[section]}</span>
 }
 
+function CalendarTodayButton() {
+  const { navigateToBlock } = useNavigationContext()
+  const onClick = useCallback(async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const path = await localDataService.getOrCreateToday()
+    navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId])
+  }, [navigateToBlock])
+  return (
+    <button
+      type="button"
+      className="sidebar-item-action material-symbols-rounded"
+      onClick={onClick}
+      title="Go to Today"
+      aria-label="Go to Today"
+    >
+      today
+    </button>
+  )
+}
+
 function basename(path: string): string {
   const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   return i >= 0 ? path.slice(i + 1) : path
@@ -200,16 +220,45 @@ function Sidebar({
       />
       <div className="sidebar-sections">
         <WorkspaceHeader path={workspacePath} />
-        {SECTIONS.map(s => (
-          <button
-            key={s}
-            className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
-            onClick={() => navigateToSection(s)}
-          >
-            <span className="sidebar-item-icon"><SectionIcon section={s} /></span>
-            <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
-          </button>
-        ))}
+        {SECTIONS.map(s => {
+          const className = `sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`
+          // Calendar gets a secondary right-aligned button that jumps
+          // straight to today's day node, regardless of the section's
+          // remembered last view. Implemented as a div+role=button so we
+          // can nest a real <button> inside without violating HTML's
+          // no-button-in-button rule.
+          if (s === 'calendar') {
+            return (
+              <div
+                key={s}
+                className={className}
+                role="button"
+                tabIndex={0}
+                onClick={() => navigateToSection(s)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    navigateToSection(s)
+                  }
+                }}
+              >
+                <span className="sidebar-item-icon"><SectionIcon section={s} /></span>
+                <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
+                <CalendarTodayButton />
+              </div>
+            )
+          }
+          return (
+            <button
+              key={s}
+              className={className}
+              onClick={() => navigateToSection(s)}
+            >
+              <span className="sidebar-item-icon"><SectionIcon section={s} /></span>
+              <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
+            </button>
+          )
+        })}
         <SidebarPinnedSection />
       </div>
       {open && (
@@ -329,14 +378,12 @@ function AppContent() {
 
   // Suppress WebKit's "select word under cursor on right-click" behavior so
   // opening a context menu never leaves the user with a stray text selection
-  // they didn't ask for. We only block when the selection is currently
-  // collapsed — a deliberate prior selection (e.g. the user wants to copy
-  // highlighted text) is preserved, matching native macOS expectations.
+  // they didn't ask for. preventDefault on mousedown doesn't clear an
+  // existing selection (it only blocks the browser's default action), so a
+  // deliberate prior selection still survives the right-click intact.
   useEffect(() => {
     function onMouseDown(e: MouseEvent) {
       if (e.button !== 2) return
-      const sel = window.getSelection()
-      if (sel && !sel.isCollapsed) return
       e.preventDefault()
     }
     document.addEventListener('mousedown', onMouseDown, true)
