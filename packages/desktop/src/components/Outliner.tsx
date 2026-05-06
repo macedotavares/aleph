@@ -445,8 +445,12 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   // bounding rect at click-time so the picker can position itself relative
   // to it without taking a ref through to the popover.
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
-  const handleOpenPicker = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-    setPickerAnchor(e.currentTarget.getBoundingClientRect())
+  const pickerButtonRef = useRef<HTMLButtonElement>(null)
+  const handleTogglePicker = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    // Read the rect now — React nulls `currentTarget` once the handler
+    // returns, and the functional updater below may run after that.
+    const rect = e.currentTarget.getBoundingClientRect()
+    setPickerAnchor((prev) => (prev ? null : rect))
   }, [])
   const closePicker = useCallback(() => setPickerAnchor(null), [])
 
@@ -501,8 +505,9 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
             <button className="calendar-nav-btn" onClick={() => navigateByOffset(1)}>Next day</button>
           )}
           <button
+            ref={pickerButtonRef}
             className="calendar-nav-btn calendar-nav-pick"
-            onClick={handleOpenPicker}
+            onClick={handleTogglePicker}
             aria-label="Pick a date"
             title="Pick a date"
           >
@@ -519,6 +524,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
             void navigateToDate(y, m, d)
           }}
           onClose={closePicker}
+          triggerRef={pickerButtonRef}
         />
       )}
     </div>

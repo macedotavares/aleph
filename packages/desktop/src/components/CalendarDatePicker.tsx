@@ -11,6 +11,10 @@ interface CalendarDatePickerProps {
   selected?: Date | null
   onPick: (year: number, month: number, day: number) => void
   onClose: () => void
+  // Element that opens this picker. Excluded from outside-click detection
+  // so the trigger's own onClick can toggle the picker closed instead of
+  // racing with mousedown that closes-then-reopens.
+  triggerRef?: React.RefObject<HTMLElement | null>
 }
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -27,7 +31,7 @@ function isSameDay(a: Date, b: Date): boolean {
   )
 }
 
-export function CalendarDatePicker({ anchorRect, selected, onPick, onClose }: CalendarDatePickerProps) {
+export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, triggerRef }: CalendarDatePickerProps) {
   const today = new Date()
   const initial = selected ?? today
   const [viewYear, setViewYear] = useState(initial.getFullYear())
@@ -61,7 +65,10 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose }: Ca
 
   useEffect(() => {
     function onMouseDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+      const target = e.target as Node
+      if (ref.current && ref.current.contains(target)) return
+      if (triggerRef?.current && triggerRef.current.contains(target)) return
+      onClose()
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -82,7 +89,7 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose }: Ca
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onScroll)
     }
-  }, [onClose])
+  }, [onClose, triggerRef])
 
   const stepMonth = (delta: number) => {
     const next = startOfMonth(viewYear, viewMonth + delta)
