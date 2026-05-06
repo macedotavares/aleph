@@ -127,7 +127,7 @@ const SECTIONS: Section[] = ['calendar', 'library', 'tags', 'properties', 'graph
 const SECTION_ICONS: Record<Section, string> = {
   calendar: 'calendar_today',
   library: 'menu_book',
-  tags: 'tag',
+  tags: 'sell',
   properties: 'tune',
   graph: 'hub',
 }

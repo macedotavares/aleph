@@ -730,6 +730,13 @@ function PropertyValueOutlineItemInner({
             <div className="block-tags">
               {tags.map((tag) => (
                 <span key={tag} className="block-tag">
+                  <span className="material-symbols-rounded block-tag-icon" aria-hidden>sell</span>
+                  <button
+                    className="block-tag-remove material-symbols-rounded"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
+                    aria-label={`Remove tag ${tag}`}
+                  >close</button>
                   <button
                     className="block-tag-name"
                     onMouseDown={(e) => e.preventDefault()}
@@ -737,12 +744,6 @@ function PropertyValueOutlineItemInner({
                   >
                     {tag}
                   </button>
-                  <button
-                    className="block-tag-remove"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
-                    aria-label={`Remove tag ${tag}`}
-                  >x</button>
                 </span>
               ))}
             </div>
