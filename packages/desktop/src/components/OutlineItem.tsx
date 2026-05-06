@@ -343,6 +343,70 @@ export function OutlineItem({
     ],
   )
 
+  // Multi-line paste: the editor has split the current block at the cursor
+  // (head/tail) and already updated the DOM to show `head + lines[0]`. We
+  // persist that change and create siblings for the remaining lines, with
+  // `tail` appended to the last new sibling. Cursor lands at the end of
+  // the last new block.
+  const handleMultiLinePaste = useCallback(
+    async ({ head, tail, lines }: { head: string; tail: string; lines: string[] }) => {
+      if (isProcessing.current) return
+      if (lines.length < 2) return
+      isProcessing.current = true
+      try {
+        await historyStore.batch('paste-multi-line', async () => {
+          // Save the new content for the current block.
+          const newCurrentContent = head + (lines[0] ?? '')
+          if (newCurrentContent !== item.block.content) {
+            await localDataService.updateBlock(item.block.id, newCurrentContent, null)
+            bump([`block:${item.block.id}`])
+          }
+
+          // Build the list of sibling contents for lines[1..N-1], with tail
+          // appended to the last entry.
+          const siblingContents = lines.slice(1)
+          const lastIdx = siblingContents.length - 1
+          siblingContents[lastIdx] = (siblingContents[lastIdx] ?? '') + tail
+
+          // Walk monotonically through the position space — start between the
+          // current block and its next sibling, and after each insert pin the
+          // lower bound to the freshly-generated key so subsequent generations
+          // don't collide.
+          const nextSibling = siblings[selfIndex + 1]
+          const upperBound = nextSibling?.placement.position ?? null
+          let lowerBound: string = item.placement.position
+          let lastNewItemId: string | null = null
+          for (const lineContent of siblingContents) {
+            const pos = generateKeyBetween(lowerBound, upperBound)
+            const created = await localDataService.createBlock(
+              lineContent,
+              null,
+              parentBlockId,
+              pos,
+            )
+            lastNewItemId = created.block.id
+            lowerBound = pos
+          }
+
+          if (lastNewItemId) ctx.requestFocus(lastNewItemId)
+          bump([`children:${parentBlockId}`])
+        }, item.block.id)
+      } finally {
+        isProcessing.current = false
+      }
+    },
+    [
+      item.block.id,
+      item.block.content,
+      item.placement.position,
+      parentBlockId,
+      ctx,
+      bump,
+      siblings,
+      selfIndex,
+    ],
+  )
+
   // Stable ref so handleEnterEmpty can call the latest handleShiftTab without
   // a forward-reference / stale-closure problem.
   const shiftTabRef = useRef<() => void>(() => {})
@@ -762,6 +826,7 @@ export function OutlineItem({
     handleInput,
     handleFocus,
     handleEditorBlur,
+    handlePaste,
     mentionQuery,
     insertMention,
     tagQuery,
@@ -784,6 +849,7 @@ export function OutlineItem({
     onShiftTab: handleShiftTab,
     onMoveUp: handleMoveUp,
     onMoveDown: handleMoveDown,
+    onMultiLinePaste: handleMultiLinePaste,
     onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
       ? async () => {
           await historyStore.batch('search-prefix', async () => {
@@ -1170,6 +1236,7 @@ export function OutlineItem({
             onFocus={handleFocusWithCloneWarning}
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
+            onPaste={handlePaste}
           />
         </BlockTitleText>
       }

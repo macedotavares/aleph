@@ -231,6 +231,15 @@ function HoistTitle({
           onFocus={handleFocus}
           onBlur={handleBlur}
           onMouseDown={handleMouseDown}
+          onPaste={(e) => {
+            // Titles are single-line. Strip formatting AND collapse newlines
+            // so a multi-line clipboard doesn't sneak past the Enter guard
+            // above and inject visible \n into the title.
+            const text = e.clipboardData.getData('text/plain')
+            if (text == null) return
+            e.preventDefault()
+            document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '))
+          }}
         />
       </BlockTitleText>
       {tags.length > 0 && (

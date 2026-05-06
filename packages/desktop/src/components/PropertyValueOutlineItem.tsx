@@ -706,6 +706,14 @@ function PropertyValueOutlineItemInner({
             onFocus={handleFocusWithSuggest}
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
+            onPaste={(e) => {
+              // Property values are single-cell — strip formatting AND
+              // collapse newlines so a multi-line paste lands as one value.
+              const text = e.clipboardData.getData('text/plain')
+              if (text == null) return
+              e.preventDefault()
+              document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '))
+            }}
           />
         )
       }

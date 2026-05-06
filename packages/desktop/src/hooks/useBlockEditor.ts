@@ -42,6 +42,13 @@ interface UseBlockEditorProps {
   // strips the `?`, and seeds an empty filter. Returning false skips the
   // conversion (e.g. the block is protected) so the typed character stays.
   onSearchPrefix?: (() => void | Promise<void>) | undefined
+  // Fired when the user pastes text spanning multiple lines. The hook has
+  // already split the current block at the cursor (`head` / `tail`) and
+  // updated the DOM to show `head + lines[0]`. The consumer is responsible
+  // for persisting the new current-block content and creating sibling blocks
+  // for `lines[1..N-1]` (with `tail` appended to the last line). Single-line
+  // pastes are handled internally as plain-text insertion at the cursor.
+  onMultiLinePaste?: (params: { head: string; tail: string; lines: string[] }) => void
 }
 
 export function useBlockEditor({
@@ -60,6 +67,7 @@ export function useBlockEditor({
   onMoveUp,
   onMoveDown,
   onSearchPrefix,
+  onMultiLinePaste,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
@@ -117,6 +125,7 @@ export function useBlockEditor({
     onShiftTab,
     onMoveUp,
     onMoveDown,
+    onMultiLinePaste,
   })
   useEffect(() => {
     handlersRef.current = {
@@ -130,6 +139,7 @@ export function useBlockEditor({
       onShiftTab,
       onMoveUp,
       onMoveDown,
+      onMultiLinePaste,
     }
   })
 
@@ -468,11 +478,61 @@ export function useBlockEditor({
     }, 300)
   }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix])
 
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent<HTMLDivElement>) => {
+      const el = divRef.current
+      if (!el) return
+      const text = e.clipboardData.getData('text/plain')
+      if (text == null) return
+      e.preventDefault()
+      // Normalize line endings so terminal copies (\r, \r\n) split the same
+      // way as editor copies.
+      const normalized = text.replace(/\r\n?/g, '\n')
+      const lines = normalized.split('\n')
+
+      if (lines.length === 1) {
+        // Single-line paste — strip formatting by inserting plain text at
+        // the cursor. execCommand is deprecated but still the cleanest cross-
+        // browser path that fires a proper input event so the autosave runs.
+        document.execCommand('insertText', false, lines[0])
+        return
+      }
+
+      // Multi-line paste: split current block at cursor, rewrite the DOM to
+      // show `head + lines[0]`, and hand `lines[1..]` + tail off to the
+      // consumer (which creates the sibling blocks and persists everything).
+      // If the user has a non-collapsed selection, drop it first so the
+      // pasted content REPLACES the selection (mirrors execCommand's behaviour
+      // for the single-line branch). Without this, splitAtCursor's boundaries
+      // both lock to the selection start and the selected text would survive
+      // in `tail`.
+      const sel = window.getSelection()
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0)
+        if (!range.collapsed) {
+          range.deleteContents()
+          sel.removeAllRanges()
+          sel.addRange(range)
+        }
+      }
+      const { head, tail } = splitAtCursor(el)
+      const firstLine = lines[0] ?? ''
+      setEditorContent(el, head + firstLine)
+      // Sync the typing-run coalescer with the new DOM content so any pending
+      // run flushes correctly when the consumer's batch commits.
+      const newCanonical = head + firstLine
+      updateTextEdit(blockId, newCanonical, null)
+      handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
+    },
+    [blockId, divRef],
+  )
+
   return {
     handleKeyDown,
     handleInput,
     handleFocus,
     handleEditorBlur,
+    handlePaste,
     mentionQuery,
     insertMention,
     closeMention,
