@@ -147,23 +147,30 @@
 	- [x] sidebar items: remove hover state. Make selected bg lighter.
 	- [x] When a link pill pointing to a childless node (“Hugo Matos”, for example) is expanded in place via Alt+Click, the bullet inside the panel is clickable and oscillates between the expanded and collapsed icons, as if it had children.
 	- [ ] allow editing the link labels
-	- [ ] fix/change drag and drop behaviour
+	- [x] fix/change drag and drop behaviour
 		- [x] make sure the blue line previewing the drop place aligns with the bullets of the actual target siblings. Currently, if I start dragging a node and move strictly upwards, the placement indicator (and actual drop target) is *inside* the node above.
 		- [x] dropping inside collapsed nodes should be done by dropping *on top* of target node, and clearly highlighting the target node to signal that *it* is the target. Afterwards, expand the target node, and make sure the dropped node is in view, scrolling there if necessary.
 		- [x] when dropping (nesting) somewhere inside expanded nodes, regardless of level relative to the current root, make sure the target placement indicator, the blue line, is cleanly aligned with the target siblings.
 		- [x] popup calendar: mark days according to the amount of content inside of them (based on direct child count). Use a dot under the number, and make the dot darker the more content there is inside. Make sure the minimum amount (1 child) is still visible, and grow from there.
 		- [x] popup calendar isn’t using the same font as the rest of the app.
 		- [ ] style tooltips
-		- [ ] Discuss and plan: consider auto-deleting nodes from the library when there are no clones left.
+		- [ ] Tagging automatically clones to the library, but deleting tagged instances from everywhere *but* the gallery doesn’t automatically remove it from there. This is an asymmetry that may surprise, confuse and frustrate users.
+			- Discuss and plan: consider auto-deleting nodes from the library when there are no clones left. Ask for confirmation?
 		- [ ] add new search node criteria
 			- [ ] matches text (“exactly” as an option)
 			- [ ] links to - show node picker with global search
 		- [x] center the main content container (with the outline) in the available width between the sidebar (or left edge if sidebar hidden) and the right edge.
 		- [x] many nodes called “Today” are present across daily nodes. They were part of the mock org file used to test the app. These nodes called “Today”, placed inside the daily nodes, are tagged #journal, and don’t appear cloned in the library. If I create a tagged node, however, it immediately gets cloned to the library as per the spec. Why this inconsistency?
-		- [ ] close the calendar popup when clicking the calendar button for a second time.
-		- [ ] reduce the height of property rows
-			- [ ] center the property name vertically
+		- [x] close the calendar popup when clicking the calendar button for a second time.
+		- [x] reduce the height of property rows
+			- [x] center the property name vertically
 		- [ ] tags apparently stop existing when no nodes use it anymore
+		- [ ] visual bug: when double-clicking the Calendar sidebar item, the label text gets selected.
+		- [ ] references panel overlay: replace with inline expansion panel like the one used for displaying the link pill content portal.
+		- [x] make ref counts the rightmost item in node blocks.
+		- [ ] Enter plan mode: library takes a while to populate. the bullet icons appear first and then the node contents. This is likely due to the large (and growing) number of items. Let’s introduce some kind of lazy rendering, skeleton views, a mix of both or a completely different solution  
+		- [x] collapsing a node animates ok. expanding is sudden.
+		- [x] tags in nodes with no ref count have an unnecessary right margin that prevents them from aligning with the  ref counts in other nodes. 
 
 ---
 
