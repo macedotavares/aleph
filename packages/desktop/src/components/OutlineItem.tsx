@@ -957,8 +957,45 @@ export function OutlineItem({
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
   useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
 
+  // Menu-triggered tag input has its own parallel autocomplete state — the
+  // editor's `#`-driven autocomplete keys off `tagQuery`, but this input is
+  // a separate widget that needs its own results + selection bookkeeping.
+  const { tags: tagInputResults } = useSearchTags(tagInputOpen ? tagInputValue : null)
+  const [selectedTagInputIndex, setSelectedTagInputIndex] = useState(-1)
+  useEffect(() => {
+    setSelectedTagInputIndex(tagInputResults.length > 0 ? 0 : -1)
+  }, [tagInputResults])
+
   const sanitizeTagQuery = (q: string) =>
     q.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+
+  const applyTagInputResult = useCallback((tag: string) => {
+    const targets = tagInputTargetIds
+    if (targets && targets.length > 1) {
+      void historyStore
+        .batch('multi-add-tag', async () => {
+          for (const id of targets) {
+            await localDataService.addTag(id, tag)
+          }
+        }, targets[0] ?? null)
+        .then(() => {
+          for (const id of targets) {
+            bump([`tags:${id}`, `properties:${id}`])
+          }
+        })
+    } else {
+      void addTag(tag)
+    }
+    setTagInputValue('')
+    setTagInputOpen(false)
+    setTagInputTargetIds(null)
+  }, [addTag, tagInputTargetIds, bump])
+
+  const createTagFromTagInput = useCallback(() => {
+    const tag = sanitizeTagQuery(tagInputValue)
+    if (!tag) return
+    applyTagInputResult(tag)
+  }, [tagInputValue, applyTagInputResult])
 
   const applyTagAndAdd = useCallback(async (tag: string) => {
     isProcessing.current = true
@@ -1277,53 +1314,62 @@ export function OutlineItem({
             </div>
           )}
           {tagInputOpen && (
-            <input
-              ref={tagInputRef}
-              className="block-tag-input"
-              value={tagInputValue}
-              placeholder={
-                tagInputTargetIds
-                  ? `tag ${tagInputTargetIds.length} blocks…`
-                  : 'tag name…'
-              }
-              onChange={(e) => setTagInputValue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  const raw = tagInputValue
-                  const targets = tagInputTargetIds
-                  if (targets && targets.length > 1) {
-                    const tag = sanitizeTagQuery(raw)
-                    if (tag) {
-                      void historyStore
-                        .batch('multi-add-tag', async () => {
-                          for (const id of targets) {
-                            await localDataService.addTag(id, tag)
-                          }
-                        }, targets[0] ?? null)
-                        .then(() => {
-                          for (const id of targets) {
-                            bump([`tags:${id}`, `properties:${id}`])
-                          }
-                        })
-                    }
-                  } else {
-                    addTag(raw)
+            <>
+              <input
+                ref={tagInputRef}
+                className="block-tag-input"
+                value={tagInputValue}
+                placeholder={
+                  tagInputTargetIds
+                    ? `tag ${tagInputTargetIds.length} blocks…`
+                    : 'tag name…'
+                }
+                onChange={(e) => setTagInputValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    setSelectedTagInputIndex(i => Math.min(i + 1, tagInputResults.length - 1))
+                    return
                   }
-                  setTagInputValue('')
-                  setTagInputOpen(false)
-                  setTagInputTargetIds(null)
-                }
-                if (e.key === 'Escape') {
-                  setTagInputOpen(false)
-                  setTagInputTargetIds(null)
-                }
-              }}
-              onBlur={() => {
-                setTagInputOpen(false)
-                setTagInputTargetIds(null)
-              }}
-            />
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    setSelectedTagInputIndex(i => Math.max(i - 1, -1))
+                    return
+                  }
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    if (
+                      selectedTagInputIndex >= 0
+                      && tagInputResults[selectedTagInputIndex] !== undefined
+                    ) {
+                      applyTagInputResult(tagInputResults[selectedTagInputIndex]!)
+                    } else {
+                      createTagFromTagInput()
+                    }
+                    return
+                  }
+                  if (e.key === 'Escape') {
+                    setTagInputOpen(false)
+                    setTagInputTargetIds(null)
+                  }
+                }}
+                onBlur={() => {
+                  // Defer so a click on an autocomplete row (which preventDefaults
+                  // its mousedown) can still apply the chosen tag.
+                  setTimeout(() => {
+                    setTagInputOpen(false)
+                    setTagInputTargetIds(null)
+                  }, 0)
+                }}
+              />
+              <TagAutocomplete
+                results={tagInputResults}
+                selectedIndex={selectedTagInputIndex}
+                query={tagInputValue}
+                onSelect={applyTagInputResult}
+                onCreate={createTagFromTagInput}
+              />
+            </>
           )}
           {tagQuery !== null && (
             <TagAutocomplete

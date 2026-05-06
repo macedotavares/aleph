@@ -590,17 +590,20 @@ body.outliner-dnd-active * {
   color: #4f46e5;
 }
 
-/* Tag input — appears inline after the tag pills */
+/* Tag input — appears inline after the tag pills. Lives in the .block-tags
+   flex container which is align-items: center; we let centering do the
+   vertical alignment work instead of nudging with asymmetric margins. */
 .block-tag-input {
   border: 1px solid #c7d2fe;
   border-radius: 4px;
   padding: 1px 6px;
   font-size: 11px;
+  line-height: 1.6;
   outline: none;
   background: #fff;
   color: #1a1a1a;
   width: 100px;
-  margin: 2px 0 2px 4px;
+  margin: 0;
 }
 
 .block-tag-input:focus {
