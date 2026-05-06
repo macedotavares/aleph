@@ -426,13 +426,23 @@ body.outliner-dnd-active * {
   font-size: 28px;
   font-weight: 600;
   color: #111;
-  padding-left: 20px;
   outline: none;
 }
 
+/* The hoist title sits where its source row's editor sat, so its text
+   starts at the same x as the editor — past the bullet column. */
 .hoist-title {
   margin: 0 0 12px 0;
+  padding-left: 20px;
   line-height: 36px;
+}
+
+/* Section titles (Calendar / Tags / Properties / Library headings) are
+   page-level chrome rather than block content, so they sit flush-left
+   to align with the breadcrumb bar above and the leftmost edge of the
+   bullet column below. */
+.section-title {
+  padding-left: 0;
 }
 
 /* Tag autocomplete inside the hoist title aligns with the title text. */
@@ -1573,7 +1583,6 @@ body.outliner-dnd-active * {
 .calendar-nav {
   display: flex;
   gap: 8px;
-  padding-left: 20px;
   margin-bottom: 16px;
 }
 
