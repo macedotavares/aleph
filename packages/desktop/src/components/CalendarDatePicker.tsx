@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MONTH_NAMES } from '../lib/calendar.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -113,18 +113,21 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose }: Ca
     }
   }, [viewYear, viewMonth])
 
-  // Map a child-count to a 0..1 density used as the dot opacity. Floor at
-  // ~0.25 so a single child still reads, and saturate at ~16 children so a
-  // single very busy day doesn't crush the rest of the month into mush.
-  const maxCount = useMemo(() => {
-    let m = 1
-    for (const v of dayCounts.values()) if (v > m) m = v
-    return Math.min(m, 16)
-  }, [dayCounts])
+  // Map a child-count to a 0..1 dot opacity. We use a fixed reference
+  // ceiling rather than the visible month's max — otherwise a sparse
+  // month where the busiest day only has 2 children would render that
+  // 2-child day at full saturation. A log curve over a 30-child cap
+  // gives a smooth ramp where typical "a few children" days read as a
+  // gentle grey, and very busy days approach (but don't quite reach)
+  // black, leaving headroom for visual contrast against the highlighted
+  // "today" / "selected" cells.
+  const DENSITY_FLOOR = 0.18
+  const DENSITY_CEILING = 0.85
+  const DENSITY_CAP = 30
   const densityFor = (count: number) => {
     if (count <= 0) return 0
-    const t = Math.min(1, count / maxCount)
-    return 0.25 + 0.75 * t
+    const t = Math.min(1, Math.log1p(count) / Math.log1p(DENSITY_CAP))
+    return DENSITY_FLOOR + (DENSITY_CEILING - DENSITY_FLOOR) * t
   }
 
   // Build a 6×7 grid: leading blanks + days of month + trailing blanks.
