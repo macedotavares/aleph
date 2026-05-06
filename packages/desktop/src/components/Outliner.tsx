@@ -14,7 +14,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { historyStore, recordRemovePropertyValue, recordRemovePlacement, recordReorderPropertyValues, recordMovePlacement, beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
-import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
 import { PortalProvider } from '../contexts/PortalContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -908,6 +908,146 @@ function readPlacementPreState(
   return { blockId: blockId ?? '', parentId, position: '' }
 }
 
+// Keyboard shortcuts for collapsing / expanding rows. All operate on the
+// outliner container's currently-rendered rows.
+//   Cmd/Ctrl+.            → toggle the focused row
+//   Cmd/Ctrl+Shift+.      → toggle all (collapse if any are expanded with
+//                           visible children, otherwise expand all)
+//   Cmd/Ctrl+Alt+]        → progressive expand (open every row at the
+//                           deepest currently-rendered level so its
+//                           children become visible)
+//   Cmd/Ctrl+Alt+[        → progressive collapse (close every row whose
+//                           direct children are currently visible at the
+//                           deepest such level — the visible "horizon"
+//                           moves up one level)
+function useCollapseShortcuts(containerRef: React.RefObject<HTMLDivElement>) {
+  const { isCollapsed, toggleCollapsed, setManyCollapsed } = useCollapseContext()
+  // Stable refs — handler attaches once, reads the latest values per call.
+  const ctxRef = useRef({ isCollapsed, toggleCollapsed, setManyCollapsed })
+  ctxRef.current = { isCollapsed, toggleCollapsed, setManyCollapsed }
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    function rowsInContainer(): HTMLElement[] {
+      return Array.from(
+        container!.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]'),
+      )
+    }
+
+    function depthOfRow(row: HTMLElement): number {
+      // Walk up to the outliner root, counting the .outline-item-children
+      // wrappers. That count equals the row's nesting depth (0 = top level).
+      let d = 0
+      let n: Element | null = row.parentElement
+      while (n && n !== container) {
+        if (n.classList.contains('outline-item-children')) d++
+        n = n.parentElement
+      }
+      return d
+    }
+
+    function rowHasVisibleChildren(row: HTMLElement): boolean {
+      // The OutlineItem renders <.outline-item-row> followed by an
+      // <.outline-item-children> sibling when the row is expanded AND has
+      // children. We can't tell a leaf from a collapsed-with-children row
+      // from the DOM, but we can tell expanded-with-children unambiguously.
+      const item = row.parentElement
+      if (!item) return false
+      return !!item.querySelector(':scope > .outline-item-children')
+    }
+
+    function toggleFocused() {
+      const active = document.activeElement as Element | null
+      if (!active || !container!.contains(active)) return
+      const row = active.closest<HTMLElement>('.outline-item-row[data-placement-id]')
+      if (!row) return
+      const key = row.dataset.placementId
+      if (key) ctxRef.current.toggleCollapsed(key)
+    }
+
+    function toggleAll() {
+      const rows = rowsInContainer()
+      if (rows.length === 0) return
+      // If any row currently shows children, treat the gesture as "collapse
+      // everything"; otherwise expand all rows we know about. Leaves don't
+      // matter — the set entry just sits there harmlessly.
+      const anyExpanded = rows.some(rowHasVisibleChildren)
+      const updates = rows.flatMap(row => {
+        const key = row.dataset.placementId
+        if (!key) return []
+        return [{ key, collapsed: anyExpanded }]
+      })
+      if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
+    }
+
+    function progressive(direction: 'expand' | 'collapse') {
+      const rows = rowsInContainer()
+      if (rows.length === 0) return
+      const depths = rows.map(r => depthOfRow(r))
+      const maxDepth = Math.max(...depths)
+      if (direction === 'expand') {
+        // Open every row at the deepest currently-rendered level. Their
+        // children — depth+1 — become visible.
+        const updates: Array<{ key: string; collapsed: boolean }> = []
+        rows.forEach((row, i) => {
+          if (depths[i] !== maxDepth) return
+          const key = row.dataset.placementId
+          if (!key) return
+          if (!ctxRef.current.isCollapsed(key)) return
+          updates.push({ key, collapsed: false })
+        })
+        if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
+      } else {
+        // Close every row whose direct children are currently visible at
+        // the deepest such depth — the visible horizon moves up one level.
+        // Find that depth: max depth - 1, but only if there are rows there
+        // that are expanded-with-children. Otherwise no-op (already at root).
+        let targetDepth = -1
+        for (let d = maxDepth; d >= 0; d--) {
+          const someExpanded = rows.some(
+            (row, i) => depths[i] === d && rowHasVisibleChildren(row),
+          )
+          if (someExpanded) { targetDepth = d; break }
+        }
+        if (targetDepth < 0) return
+        const updates: Array<{ key: string; collapsed: boolean }> = []
+        rows.forEach((row, i) => {
+          if (depths[i] !== targetDepth) return
+          if (!rowHasVisibleChildren(row)) return
+          const key = row.dataset.placementId
+          if (!key) return
+          updates.push({ key, collapsed: true })
+        })
+        if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
+      }
+    }
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey)) return
+      // The outliner is the active surface — if focus has moved to a
+      // dialog, popover, sidebar, etc., let those keep their own handling.
+      const active = document.activeElement as Element | null
+      if (active && !container!.contains(active) && active !== document.body) return
+      if (e.key === '.') {
+        e.preventDefault()
+        if (e.shiftKey) toggleAll()
+        else toggleFocused()
+        return
+      }
+      if (e.altKey && (e.key === ']' || e.key === '[')) {
+        e.preventDefault()
+        progressive(e.key === ']' ? 'expand' : 'collapse')
+        return
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [containerRef])
+}
+
 interface OutlinerCanvasProps {
   containerRef: React.RefObject<HTMLDivElement>
   hoistedBlockId: string
@@ -918,6 +1058,7 @@ function OutlinerCanvas({ containerRef, hoistedBlockId, children }: OutlinerCanv
   const { clear } = useSelectionContext()
   const { rect, active } = useMarqueeSelection(containerRef)
   useSelectionActions(containerRef)
+  useCollapseShortcuts(containerRef)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
 
   // A new hoist target makes the previous selection meaningless — those rows

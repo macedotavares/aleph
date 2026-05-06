@@ -35,6 +35,10 @@ interface CollapseContextValue {
   // the freshly-added child is visible even when the parent was sitting at
   // the default-collapsed initial state.
   ensureExpanded: (key: string) => void
+  // Set many keys in a single render. Batch variant of setCollapsed used
+  // by the keyboard shortcuts ("collapse all", "progressive expand", etc.)
+  // so the localStorage write and the rerender happen once per command.
+  setManyCollapsed: (updates: Array<{ key: string; collapsed: boolean }>) => void
 }
 
 const CollapseContext = createContext<CollapseContextValue | null>(null)
@@ -113,8 +117,39 @@ export function CollapseProvider({
     }
   }, [defaultCollapsed, persistenceKey])
 
+  // Batch setter — applies many (key, collapsed) updates with a single
+  // localStorage write and rerender. Mirrors `isCollapsed`'s prefix-aware
+  // mapping between the public collapsed-boolean and the underlying
+  // set-tracks-expanded-or-collapsed semantics.
+  const setManyCollapsed = useCallback(
+    (updates: Array<{ key: string; collapsed: boolean }>) => {
+      const s = setRef.current
+      let changed = false
+      for (const { key, collapsed } of updates) {
+        // searchpanel: → set tracks collapsed (in set ⇒ collapsed)
+        // propvalue:, cycle: → set tracks expanded (in set ⇒ expanded)
+        // default:           tracks expanded if defaultCollapsed, else collapsed
+        const tracksExpanded = key.startsWith('propvalue:')
+          || key.startsWith('cycle:')
+          || (!key.startsWith('searchpanel:') && defaultCollapsed)
+        const wantInSet = tracksExpanded ? !collapsed : collapsed
+        const isInSet = s.has(key)
+        if (wantInSet !== isInSet) {
+          if (wantInSet) s.add(key)
+          else s.delete(key)
+          changed = true
+        }
+      }
+      if (changed) {
+        if (persistenceKey) saveCollapsed(s, persistenceKey)
+        setTick(t => t + 1)
+      }
+    },
+    [defaultCollapsed, persistenceKey],
+  )
+
   return (
-    <CollapseContext.Provider value={{ isCollapsed, toggleCollapsed, ensureExpanded }}>
+    <CollapseContext.Provider value={{ isCollapsed, toggleCollapsed, ensureExpanded, setManyCollapsed }}>
       {children}
     </CollapseContext.Provider>
   )

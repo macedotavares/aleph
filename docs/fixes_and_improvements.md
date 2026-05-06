@@ -81,10 +81,10 @@
 	1. Accept it — most uses of pills in values will be sole-link, which my rebind logic already handles correctly.
 	2. Auto-promote: when a value block's content contains a pill, give it a Library placement so its content survives serialization.
 	3. Pretend it doesn't matter for now and revisit if it bites you.
-- [ ] add shortcuts for
-	- [ ] expand/collapse node
-	- [ ] expand/collapse all
-	- [ ] progressive expansion/collapse (change level across all nodes in view)
+- [x] add shortcuts for
+	- [x] expand/collapse node
+	- [x] expand/collapse all
+	- [x] progressive expansion/collapse (change level across all nodes in view)
 - [x] make nodes in value fields appear collapsed by default
 - [x] fix/change: some value fields have a “+” empty state below the values present there; some don’t. Let’s simplify these fields and remove the button from them. Keep them in the main outline.
 - [x] references section for properties is too different. Make it use the same component as everything else (outline-based instead of inline “#tagname)
