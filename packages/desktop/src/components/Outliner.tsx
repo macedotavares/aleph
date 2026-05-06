@@ -1014,7 +1014,54 @@ function useOutlinerShortcuts(
           if (!key) return
           updates.push({ key, collapsed: true })
         })
-        if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
+        if (updates.length === 0) return
+
+        // Capture an ancestor placement-id chain of the currently focused
+        // editor BEFORE the collapse. If the focused row gets hidden by
+        // the rerender, we'll walk this chain after the next frame and
+        // refocus the closest still-rendered ancestor — otherwise the
+        // user is left with no focus and no way to keep navigating via
+        // keyboard.
+        const focusedEditor = (() => {
+          const a = document.activeElement
+          if (!(a instanceof HTMLElement)) return null
+          if (!container!.contains(a)) return null
+          return a.closest<HTMLElement>('.block-editor-input') ?? null
+        })()
+        const ancestorChain: string[] = []
+        if (focusedEditor) {
+          let n: Element | null = focusedEditor
+          while (n && n !== container) {
+            if (n instanceof HTMLElement
+              && n.classList.contains('outline-item-row')
+              && n.dataset.placementId) {
+              ancestorChain.push(n.dataset.placementId)
+            }
+            n = n.parentElement
+          }
+        }
+
+        ctxRef.current.setManyCollapsed(updates)
+
+        if (focusedEditor && ancestorChain.length > 0) {
+          requestAnimationFrame(() => {
+            if (focusedEditor.isConnected) return
+            // ancestorChain[0] is the focused row itself — already gone.
+            // Walk outward to find the deepest still-rendered ancestor.
+            for (let i = 1; i < ancestorChain.length; i++) {
+              const id = ancestorChain[i]!
+              const row = container!.querySelector<HTMLElement>(
+                `.outline-item-row[data-placement-id="${CSS.escape(id)}"]`,
+              )
+              if (!row) continue
+              const editor = row.querySelector<HTMLElement>('.block-editor-input')
+              if (editor) {
+                editor.focus()
+                return
+              }
+            }
+          })
+        }
       }
     }
 
