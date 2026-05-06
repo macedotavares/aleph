@@ -120,7 +120,7 @@
 - [x] show “today” button at every level of the calendar (calendar root, year, month). Same layout as in Today node, just without the other two buttons
 - [x] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
 - [ ] Workspace picker: allow Load / Create
-- [ ] add calendar picker alongside “today” button on “previous day|today|next day” button group
+- [x] add calendar picker alongside “today” button on “previous day|today|next day” button group
 - [x] tags and reference counts are misaligned
 - [x] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
 - [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library). Allow batch operation when multiple nodes are selected.

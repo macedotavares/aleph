@@ -30,6 +30,7 @@ import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, s
 import { useTags } from '../hooks/useTags.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
+import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { formatDayLabel, parseDateFromCalendar, type CalendarMeta } from '../lib/calendar.js'
 import '../styles/outliner.css'
 
@@ -434,6 +435,21 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
     onNavigateToDate(path)
   }, [onNavigateToDate])
 
+  const navigateToDate = useCallback(async (year: number, month: number, day: number) => {
+    if (!onNavigateToDate) return
+    const path = await localDataService.getOrCreateDate(year, month, day)
+    onNavigateToDate(path)
+  }, [onNavigateToDate])
+
+  // Anchor + open-state for the date-picker popover. We capture the button's
+  // bounding rect at click-time so the picker can position itself relative
+  // to it without taking a ref through to the popover.
+  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
+  const handleOpenPicker = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    setPickerAnchor(e.currentTarget.getBoundingClientRect())
+  }, [])
+  const closePicker = useCallback(() => setPickerAnchor(null), [])
+
   // Depth 0 (calendar root) needs no hoistedBlock — title is a constant.
   if (calendarDepth !== 0 && !hoistedBlock) return null
 
@@ -484,7 +500,26 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           {isDay && (
             <button className="calendar-nav-btn" onClick={() => navigateByOffset(1)}>Next day</button>
           )}
+          <button
+            className="calendar-nav-btn calendar-nav-pick"
+            onClick={handleOpenPicker}
+            aria-label="Pick a date"
+            title="Pick a date"
+          >
+            <span className="material-symbols-rounded">calendar_today</span>
+          </button>
         </div>
+      )}
+      {pickerAnchor && (
+        <CalendarDatePicker
+          anchorRect={pickerAnchor}
+          selected={currentDate}
+          onPick={(y, m, d) => {
+            closePicker()
+            void navigateToDate(y, m, d)
+          }}
+          onClose={closePicker}
+        />
       )}
     </div>
   )
