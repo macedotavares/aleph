@@ -138,8 +138,21 @@ export function BlockReferenceBadge({ blockId, currentParentId, referenceCount }
         title={label}
         aria-label={label}
         aria-expanded={open}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setOpen((o) => !o)}
+        onMouseDown={(e) => {
+          // preventDefault: keep focus where it is.
+          // stopPropagation: keep document-level mousedown listeners
+          // (marquee, DnD, autocomplete dismissers) from interpreting
+          // the click as a stray event — important when the badge is
+          // rendered inside a PortalView, where any outer-frame
+          // dismiss path would tear the portal down before the
+          // popover renders.
+          e.preventDefault()
+          e.stopPropagation()
+        }}
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen((o) => !o)
+        }}
       >
         {otherCount}
       </button>

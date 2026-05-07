@@ -153,6 +153,11 @@ function PropertyValueOutlineItemInner({
 }: PropertyValueOutlineItemProps & { blockContent: string }) {
   const blockId = value.refBlockId!
   const divRef = useRef<HTMLDivElement>(null)
+  // Stable identity so React doesn't re-apply dangerouslySetInnerHTML on
+  // every re-render — without this, autosave bumps that round-trip the
+  // edited content back into `blockContent` rewrite the live DOM mid-edit
+  // and reset the caret to the start.
+  const [initialEditorHtml] = useState(() => ({ __html: renderEditorHtml(blockContent) }))
   const isProcessing = useRef(false)
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
@@ -745,7 +750,7 @@ function PropertyValueOutlineItemInner({
             // Seed the editable's DOM during render so text + pills paint
             // in the first frame. useBlockEditor's mount effect skips its
             // own write when the DOM is already populated.
-            dangerouslySetInnerHTML={{ __html: renderEditorHtml(blockContent) }}
+            dangerouslySetInnerHTML={initialEditorHtml}
           />
         )
       }

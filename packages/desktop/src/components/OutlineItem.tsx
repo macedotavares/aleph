@@ -39,6 +39,16 @@ import { useSelectionContext } from '../contexts/SelectionContext.js'
 
 const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 
+// Refcount of OutlineItem mounts per placement.id. Used by the
+// portal-cleanup effect below to distinguish a real unmount of the
+// last copy (where we want to close the portal under this host) from
+// a transient unmount that React's StrictMode dev double-invoke
+// reverses, AND from an "informational" copy unmounting (e.g. the
+// references panel renders the same placement as a reference entry —
+// when that copy unmounts on popover dismiss, the original outliner
+// copy is still mounted and hosts the open portal).
+const portalHostMountCount = new Map<string, number>()
+
 // If the parent of a just-mutated row is a sole-link wrapper (own content is
 // `[[id:X][label]]`) and the mutation left it with zero children, collapse it
 // back into a placement of canonical X. This is the inverse direction of
@@ -162,6 +172,11 @@ export function OutlineItem({
   const tagInputRef = useRef<HTMLInputElement>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
+  // Seed the contentEditable's HTML once on mount. The object identity must
+  // stay stable across renders or React will re-apply dangerouslySetInnerHTML
+  // every time content bumps back via autosave — that wipes the live DOM
+  // mid-typing and resets the caret to the start.
+  const [initialEditorHtml] = useState(() => ({ __html: renderEditorHtml(item.block.content) }))
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   const { navigateToTag } = useNavigationContext()
@@ -1225,10 +1240,32 @@ export function OutlineItem({
   // If this row unmounts while a portal is open under it (host scrolled
   // out, hoist changed, etc.), drop the entry so stale state doesn't
   // resurface when an unrelated row later gets the same placement id.
+  //
+  // The close is deferred via a microtask so React StrictMode's dev-only
+  // mount → unmount → mount double-invoke doesn't tear down a real,
+  // user-opened portal: the row re-adds itself to `mountedHosts` before
+  // the microtask fires, and we bail. Same defer also covers any other
+  // transient unmount-then-remount React reconciliation may do.
   useEffect(() => {
     const placementId = item.placement.id
+    portalHostMountCount.set(placementId, (portalHostMountCount.get(placementId) ?? 0) + 1)
     return () => {
-      closePortal(placementId)
+      const next = (portalHostMountCount.get(placementId) ?? 1) - 1
+      if (next <= 0) {
+        portalHostMountCount.delete(placementId)
+      } else {
+        portalHostMountCount.set(placementId, next)
+      }
+      // Defer the close so a remount in the same tick (StrictMode
+      // double-invoke, or React reconciliation remount with the same
+      // key) cancels it. Refcount handles the case where the same
+      // placement is rendered in multiple places (e.g. an outliner
+      // row + a reference-entry copy inside that block's references
+      // popover) — the close only fires when the LAST copy unmounts.
+      queueMicrotask(() => {
+        if ((portalHostMountCount.get(placementId) ?? 0) > 0) return
+        closePortal(placementId)
+      })
     }
   }, [item.placement.id, closePortal])
 
@@ -1361,7 +1398,7 @@ export function OutlineItem({
             // Seed the editable's DOM during render so text + pills paint
             // in the first frame. useBlockEditor's mount effect skips its
             // own write when the DOM is already populated.
-            dangerouslySetInnerHTML={{ __html: renderEditorHtml(item.block.content) }}
+            dangerouslySetInnerHTML={initialEditorHtml}
           />
         </BlockTitleText>
       }
