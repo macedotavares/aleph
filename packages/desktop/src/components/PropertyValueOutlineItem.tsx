@@ -21,7 +21,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
-import { serializeEditorDOM, setCursorAtEnd } from '../lib/editor-dom.js'
+import { serializeEditorDOM, setCursorAtEnd, renderEditorHtml } from '../lib/editor-dom.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, PropertyValueSuggestAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
@@ -742,6 +742,10 @@ function PropertyValueOutlineItemInner({
               e.preventDefault()
               document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '))
             }}
+            // Seed the editable's DOM during render so text + pills paint
+            // in the first frame. useBlockEditor's mount effect skips its
+            // own write when the DOM is already populated.
+            dangerouslySetInnerHTML={{ __html: renderEditorHtml(blockContent) }}
           />
         )
       }

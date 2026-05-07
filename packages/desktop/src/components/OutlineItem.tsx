@@ -25,7 +25,7 @@ import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
-import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent } from '../lib/editor-dom.js'
+import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
@@ -1358,6 +1358,10 @@ export function OutlineItem({
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
             onPaste={handlePaste}
+            // Seed the editable's DOM during render so text + pills paint
+            // in the first frame. useBlockEditor's mount effect skips its
+            // own write when the DOM is already populated.
+            dangerouslySetInnerHTML={{ __html: renderEditorHtml(item.block.content) }}
           />
         </BlockTitleText>
       }
@@ -1495,6 +1499,7 @@ export function OutlineItem({
       // leaf row would be invisible — the shell hides `below` while
       // collapsed, and leaf rows default to collapsed.
       collapsed={(portalLinkId !== null || belowSlotAppend != null) ? false : collapsed}
+      asyncBelow={portalLinkId !== null}
       below={(portalLinkId !== null || hasProperties || hasChildren || isSearchKind || belowSlotAppend != null) ? (
         <>
           {isSearchKind && (

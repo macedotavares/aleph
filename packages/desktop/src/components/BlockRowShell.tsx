@@ -66,6 +66,13 @@ interface BlockRowShellProps {
   // `placement.id` for outliner rows. Omit on rows that don't move and
   // don't need same-mount layout animation.
   layoutId?: string | undefined
+
+  // Skip the children-container's entrance height animation. Set when
+  // `below` content resizes asynchronously (e.g. the PortalView's
+  // loading → loaded swap), where the entrance animation otherwise
+  // locks in at the loading-state height and the rest of the panel
+  // pops in afterwards.
+  asyncBelow?: boolean
 }
 
 // Canonical layout primitive for any "block row" in the UI.
@@ -89,6 +96,7 @@ export function BlockRowShell({
   rowClassName,
   onRowContextMenu,
   layoutId,
+  asyncBelow = false,
 }: BlockRowShellProps) {
   const hasActionsColumn = actions !== undefined
   const showBelow = below != null && !collapsed
@@ -148,22 +156,31 @@ export function BlockRowShell({
       {/* Animate the children container's height + opacity so expand mirrors
           the collapse direction. AnimatePresence wraps only the container —
           NOT the row motion.divs inside — to avoid the duplicate / flicker
-          bugs that happened when AnimatePresence wrapped the row layouts. */}
-      <AnimatePresence initial={false}>
-        {showBelow && (
-          <motion.div
-            key="children"
-            className="outline-item-children"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: MOTION.base, ease: MOTION.ease }}
-            style={{ overflow: 'hidden' }}
-          >
-            {below}
-          </motion.div>
-        )}
-      </AnimatePresence>
+          bugs that happened when AnimatePresence wrapped the row layouts.
+          When `asyncBelow` is set (portal expansion), skip the height
+          animation: motion measures the natural height once at animation
+          start, but the portal's loading → loaded swap fires after that
+          measurement, so the panel would otherwise stop animating at the
+          loading-state height and snap up to its full size. */}
+      {asyncBelow ? (
+        showBelow && <div className="outline-item-children">{below}</div>
+      ) : (
+        <AnimatePresence initial={false}>
+          {showBelow && (
+            <motion.div
+              key="children"
+              className="outline-item-children"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: MOTION.base, ease: MOTION.ease }}
+              style={{ overflow: 'hidden' }}
+            >
+              {below}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
     </motion.div>
   )
 }

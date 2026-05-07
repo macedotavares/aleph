@@ -35,6 +35,49 @@ export function serializeEditorDOM(root: Node): string {
   return out
 }
 
+/** Build the HTML string that `setEditorContent` would write to the DOM.
+ * Used as `dangerouslySetInnerHTML` on contentEditable mounts so the row
+ * paints with text + pills in the very first frame, instead of painting
+ * an empty editor and filling content from a post-mount `useEffect` —
+ * the latter is what produced the visible "bullets first, content
+ * after" lag on large outlines like Library. The structure must match
+ * `setEditorContent` exactly so serialize/round-trip stays identical. */
+export function renderEditorHtml(content: string): string {
+  let html = ''
+  LINK_RE.lastIndex = 0
+  let lastIndex = 0
+  let m: RegExpExecArray | null
+  let lastWasPill = false
+  while ((m = LINK_RE.exec(content)) !== null) {
+    if (m.index > lastIndex) {
+      html += escapeText(content.slice(lastIndex, m.index))
+      lastWasPill = false
+    }
+    html += `<span class="inline-link" data-link-id="${escapeAttr(m[1]!)}" contenteditable="false">${escapeText(m[2]!)}</span>`
+    lastIndex = m.index + m[0].length
+    lastWasPill = true
+  }
+  if (lastIndex < content.length) {
+    html += escapeText(content.slice(lastIndex))
+    lastWasPill = false
+  }
+  // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
+  // pill, never when the editor is empty.
+  if (lastWasPill) html += ZWSP
+  return html
+}
+
+function escapeText(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function escapeAttr(s: string): string {
+  return escapeText(s).replace(/"/g, '&quot;')
+}
+
 /** Replace `el`'s children with text nodes and pill spans parsed from `content`. */
 export function setEditorContent(el: HTMLElement, content: string): void {
   while (el.firstChild) el.removeChild(el.firstChild)

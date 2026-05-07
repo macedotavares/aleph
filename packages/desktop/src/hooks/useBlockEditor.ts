@@ -146,8 +146,17 @@ export function useBlockEditor({
   // Set initial content on mount only — content is then owned by the DOM.
   // Inline links are rendered as atomic pills; raw text between them is
   // placed in text nodes so the browser can edit it.
+  //
+  // If the caller pre-seeded the DOM via `dangerouslySetInnerHTML`
+  // (renderEditorHtml from editor-dom.ts), the editable already has the
+  // matching DOM and we skip the rewrite — that avoids the post-mount
+  // "bullets first, content fills in after" lag visible on large
+  // outlines like Library.
   useEffect(() => {
-    if (divRef.current) setEditorContent(divRef.current, initialContent)
+    const el = divRef.current
+    if (!el) return
+    if (el.firstChild) return
+    setEditorContent(el, initialContent)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
