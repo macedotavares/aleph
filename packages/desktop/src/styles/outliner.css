@@ -503,7 +503,9 @@ body.outliner-dnd-active * {
 }
 
 /* Reference count badge — number of other places a block is referenced.
-   Clicking opens the references popover. */
+   Clicking toggles an inline references panel under the row (rendered
+   by OutlineItem in its `below` slot, alongside properties and
+   children — same pattern as link portals). */
 .block-reference-count {
   display: inline-flex;
   align-items: center;
@@ -535,24 +537,14 @@ body.outliner-dnd-active * {
   border-color: #c0c0c0;
   color: #444;
 }
-
-/* References popover panel — floats above the row when the badge is clicked. */
-.reference-popover {
-  position: fixed;
-  z-index: 100;
-  width: min(540px, 90vw);
-  max-height: min(60vh, 520px);
-  overflow: auto;
-  background: #fff;
-  border: 1px solid #d0d0d0;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  padding: 8px 12px;
+/* Active state — the inline references panel under this row is open. */
+.block-reference-count.is-active {
+  background: #f1f1f1;
+  border-color: #c0c0c0;
+  color: #333;
 }
-.reference-popover .references-section {
-  margin: 0;
-  padding: 0;
-  border: none;
+.block-reference-count.is-active:hover {
+  background: #e8e8e8;
 }
 
 /* Tag pills */
@@ -2008,6 +2000,24 @@ body.outliner-dnd-active * {
   margin-top: 32px;
   padding-top: 16px;
   border-top: 1px solid #f0f0f0;
+}
+
+/* Inline references panel — opened by the ref-count badge and rendered
+   in OutlineItem's `below` slot. Sits in the same visual rhythm as the
+   property table: rounded outline, tight to the row above, indented to
+   line up with sibling bullets. Resets the hoisted-view styling above
+   (no big top margin, no separator border). */
+.outline-item-children > .references-section {
+  margin-top: 4px;
+  margin-bottom: 4px;
+  margin-left: 5px;
+  padding: 8px 12px;
+  border: 1px solid #f0f0f0;
+  border-top: 1px solid #f0f0f0;
+  border-radius: 6px;
+}
+.outline-item-children > .references-section .references-heading {
+  padding: 0 0 8px 0;
 }
 
 .references-heading {

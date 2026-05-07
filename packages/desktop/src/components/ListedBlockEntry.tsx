@@ -115,6 +115,7 @@ export function ListedBlockEntry({
           onHoist={handleHoist}
           calendarMeta={entryCalendarMeta}
           disableMorph
+          informational
           rowExtrasAppend={onLinkMention ? (
             <button
               className="references-entry-link-button"

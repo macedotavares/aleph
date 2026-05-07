@@ -118,6 +118,7 @@ export function ClonedBlockEntry({
         onHoist={handleHoist}
         calendarMeta={parentCalendarMeta}
         disableMorph
+        informational
       />
     </div>
   )

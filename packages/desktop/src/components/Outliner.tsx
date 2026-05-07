@@ -16,6 +16,7 @@ import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { historyStore, recordRemovePropertyValue, recordRemovePlacement, recordDeletePlacementOrTrash, recordReorderPropertyValues, recordMovePlacement, beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
 import { PortalProvider } from '../contexts/PortalContext.js'
+import { ReferencesProvider } from '../contexts/ReferencesContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
@@ -1516,13 +1517,15 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
   return (
     <CollapseProvider storageKey={storageKey} defaultCollapsed>
       <PortalProvider>
-        <OutlinerWithHoisting
-          rootId={rootId}
-          initialHoistId={initialHoistId}
-          initialHoistStack={initialHoistStack}
-          initialPropertyContext={initialPropertyContext}
-          title={title}
-        />
+        <ReferencesProvider>
+          <OutlinerWithHoisting
+            rootId={rootId}
+            initialHoistId={initialHoistId}
+            initialHoistStack={initialHoistStack}
+            initialPropertyContext={initialPropertyContext}
+            title={title}
+          />
+        </ReferencesProvider>
       </PortalProvider>
     </CollapseProvider>
   )

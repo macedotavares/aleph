@@ -21,6 +21,8 @@ import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { usePortalContext } from '../contexts/PortalContext.js'
+import { useReferencesContext } from '../contexts/ReferencesContext.js'
+import { ReferencesSection } from './ReferencesSection.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -136,6 +138,13 @@ interface OutlineItemProps {
   // the unlinked-mentions list to render the "Link this" button inline so
   // it lines up with the row instead of overlapping the reference badge.
   rowExtrasAppend?: ReactNode | undefined
+  // Informational rendering — the row appears as an entry inside another
+  // panel (references list, search results in a panel, etc.) rather than
+  // as a first-class outliner placement. Suppresses portal + references
+  // inline expansion so a placement that's already hosting one of those
+  // doesn't duplicate (or recursively render) the panel inside its own
+  // listing copy.
+  informational?: boolean | undefined
 }
 
 export function OutlineItem({
@@ -153,6 +162,7 @@ export function OutlineItem({
   disableMorph,
   belowSlotAppend,
   rowExtrasAppend,
+  informational,
 }: OutlineItemProps) {
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
@@ -214,7 +224,15 @@ export function OutlineItem({
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
   const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
-  const portalLinkId = portalLinkIdFor(item.placement.id)
+  // Suppress portal AND references inline expansion when this row is an
+  // informational copy (e.g. rendered as an entry inside its own
+  // references panel). Without this guard, a placement that's hosting
+  // an open portal or references panel would re-render that same panel
+  // inside any listing copy of itself — infinite recursion.
+  const portalLinkId = informational ? null : portalLinkIdFor(item.placement.id)
+  const references = useReferencesContext()
+  const referencesOpen = informational ? false : references.isOpen(item.placement.id)
+  const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
   const { items: storedChildren } = useChildren(item.block.id)
   // Track whether this row has ever had children — gate for the reactive
@@ -1522,8 +1540,7 @@ export function OutlineItem({
           )}
           {item.referenceCount > 1 && (
             <BlockReferenceBadge
-              blockId={item.block.id}
-              currentParentId={parentBlockId || null}
+              placementId={item.placement.id}
               referenceCount={item.referenceCount}
             />
           )}
@@ -1535,9 +1552,13 @@ export function OutlineItem({
       // (no children, no properties). Without this, a portal opened on a
       // leaf row would be invisible — the shell hides `below` while
       // collapsed, and leaf rows default to collapsed.
-      collapsed={(portalLinkId !== null || belowSlotAppend != null) ? false : collapsed}
-      asyncBelow={portalLinkId !== null}
-      below={(portalLinkId !== null || hasProperties || hasChildren || isSearchKind || belowSlotAppend != null) ? (
+      collapsed={(portalLinkId !== null || referencesOpen || belowSlotAppend != null) ? false : collapsed}
+      // Async-resizing inner content: portal panels load their target
+      // async, the references panel's useBlockReferences fetches async.
+      // Skipping the height entrance animation prevents the
+      // animation-locks-at-loading-height stagger we hit before.
+      asyncBelow={portalLinkId !== null || referencesOpen}
+      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || isSearchKind || belowSlotAppend != null) ? (
         <>
           {isSearchKind && (
             <SearchSetupPanel
@@ -1554,7 +1575,7 @@ export function OutlineItem({
               onClose={() => closePortal(item.placement.id)}
             />
           )}
-          {hasProperties && (
+          {hasProperties && !collapsed && (
             <BlockPropertiesSection
               blockId={item.block.id}
               placementId={item.placement.id}
@@ -1562,7 +1583,15 @@ export function OutlineItem({
               ancestorIds={[...ancestorIds, item.block.id]}
             />
           )}
-          {hasChildren && children.map((child, index) => {
+          {referencesOpen && (
+            <ReferencesSection
+              blockId={item.block.id}
+              currentParentId={parentBlockId || null}
+              onHoist={onHoist}
+              onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath)}
+            />
+          )}
+          {hasChildren && !collapsed && children.map((child, index) => {
             // Cycle guard: a block already up the ancestor chain would
             // otherwise recurse forever. Render it with a per-occurrence
             // collapse key (cycle:…) that defaults to collapsed. The user

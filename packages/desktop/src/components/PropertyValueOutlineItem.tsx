@@ -18,6 +18,8 @@ import { BlockRowShell } from './BlockRowShell.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { useReferencesContext } from '../contexts/ReferencesContext.js'
+import { ReferencesSection } from './ReferencesSection.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
@@ -162,7 +164,14 @@ function PropertyValueOutlineItemInner({
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
   const { tags, addTag, removeTag } = useTags(blockId)
-  const { navigateToTag } = useNavigationContext()
+  const { navigateToTag, navigateToBlock } = useNavigationContext()
+  // Property-value rows use a synthetic key so the references-open
+  // state lives in the same Set as outliner-row entries without
+  // colliding with placement ids — value rows are orphan blocks
+  // and have no real placement.id.
+  const referencesKey = `value:${value.id}`
+  const references = useReferencesContext()
+  const referencesOpen = references.isOpen(referencesKey)
   const { items: children } = useChildren(blockId)
   const hasChildren = children.length > 0
   // Scope collapse state to *this* property-value rendering rather than
@@ -867,34 +876,46 @@ function PropertyValueOutlineItemInner({
           )}
           {referenceCount > 1 && (
             <BlockReferenceBadge
-              blockId={blockId}
-              currentParentId={null}
+              placementId={referencesKey}
               referenceCount={referenceCount}
             />
           )}
         </>
       }
-      collapsed={collapsed}
-      below={hasChildren ? children.map((child, index) => {
-        const isCycle =
-          child.block.id === blockId ||
-          ancestorIds.includes(child.block.id)
-        const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
-        return (
-          <OutlineItem
-            key={child.block.id}
-            item={child}
-            parentBlockId={blockId}
-            grandparentBlockId={null}
-            siblings={children}
-            selfIndex={index}
-            ancestorIds={[...ancestorIds, blockId]}
-            onHoist={onHoist}
-            calendarMeta={null}
-            collapseKey={childCollapseKey}
-          />
-        )
-      }) : null}
+      collapsed={referencesOpen ? false : collapsed}
+      asyncBelow={referencesOpen}
+      below={(referencesOpen || hasChildren) ? (
+        <>
+          {referencesOpen && (
+            <ReferencesSection
+              blockId={blockId}
+              currentParentId={null}
+              onHoist={onHoist}
+              onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath)}
+            />
+          )}
+          {hasChildren && !collapsed && children.map((child, index) => {
+            const isCycle =
+              child.block.id === blockId ||
+              ancestorIds.includes(child.block.id)
+            const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
+            return (
+              <OutlineItem
+                key={child.block.id}
+                item={child}
+                parentBlockId={blockId}
+                grandparentBlockId={null}
+                siblings={children}
+                selfIndex={index}
+                ancestorIds={[...ancestorIds, blockId]}
+                onHoist={onHoist}
+                calendarMeta={null}
+                collapseKey={childCollapseKey}
+              />
+            )
+          })}
+        </>
+      ) : null}
     />
     {menuPos && (
       <BlockContextMenu
