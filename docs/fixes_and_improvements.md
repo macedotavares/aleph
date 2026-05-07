@@ -168,7 +168,8 @@
 		- [ ] visual bug: when double-clicking the Calendar sidebar item, the label text gets selected.
 		- [ ] references panel overlay: replace with inline expansion panel like the one used for displaying the link pill content portal.
 		- [x] make ref counts the rightmost item in node blocks.
-		- [ ] Enter plan mode: library takes a while to populate. the bullet icons appear first and then the node contents. This is likely due to the large (and growing) number of items. Let’s introduce some kind of lazy rendering, skeleton views, a mix of both or a completely different solution  
+		- [x] library takes a while to populate. the bullet icons appear first and then the node contents. (Phase A: contentEditable seeded via dangerouslySetInnerHTML so text + pills paint in the first frame. Phase B: batched FTS for mention counts in `get_children` — one query for the whole list instead of N.)
+		- [ ] virtualize the outliner when the library outgrows phase A/B (deferred — option D from the plan). Render only the visible window + buffer. Real work because variable row heights (tags wrap, expanded children), marquee selection, DnD across windows, keyboard nav, and the hoist-FLIP animation all assume the source row is mounted. Foundation work needed before introducing the windowing library: pull DnD state out of per-row hooks; ensure selection state survives unmount; verify motion `layoutId` keeps the hoist morph stable when the source row is virtualized away. Pick this up when (a) the library has thousands of items, or (b) initial paint feels slow even with phase A+B in place.
 		- [x] collapsing a node animates ok. expanding is sudden.
 		- [x] tags in nodes with no ref count have an unnecessary right margin that prevents them from aligning with the  ref counts in other nodes. 
 
