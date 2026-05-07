@@ -50,6 +50,84 @@ pub fn count_block_mentions(conn: &Connection, block_id: &str) -> i64 {
     .unwrap_or(0)
 }
 
+// Batched version of `count_block_mentions`. Issues a single FTS query
+// matching any of the target ids, then attributes mentions by parsing
+// each matching block's content for `[[id:…]]` references. For a list
+// of N target ids this replaces N FTS queries — a measurable win for
+// the Library load path, where N is the number of direct children.
+//
+// Semantics match the per-id helper: each *placement* of a mentioning
+// block contributes one to the target's count, regardless of how many
+// times the target id appears in that block's content (so a mention
+// repeated three times in the same content still counts as one — what
+// the original COUNT(*) over an FTS-matched JOIN computed).
+pub fn batch_count_block_mentions(
+    conn: &Connection,
+    block_ids: &[&str],
+) -> HashMap<String, i64> {
+    let mut counts: HashMap<String, i64> =
+        block_ids.iter().map(|id| (id.to_string(), 0)).collect();
+    if block_ids.is_empty() {
+        return counts;
+    }
+    // Block ids are uuids — alphanumerics + dashes — so no FTS escaping
+    // beyond the surrounding double quotes is needed.
+    let id_terms: String = block_ids
+        .iter()
+        .map(|id| format!("\"{}\"", id))
+        .collect::<Vec<_>>()
+        .join(" OR ");
+    let target_set: HashSet<&str> = block_ids.iter().copied().collect();
+
+    let mut stmt = match conn.prepare(
+        "SELECT b.id, b.content, COUNT(p.id) AS placement_count
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         GROUP BY b.id",
+    ) {
+        Ok(s) => s,
+        Err(_) => return counts,
+    };
+    let rows = match stmt.query_map(rusqlite::params![id_terms], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, i64>(2)?,
+        ))
+    }) {
+        Ok(r) => r,
+        Err(_) => return counts,
+    };
+
+    for r in rows.flatten() {
+        let (mentioning_id, content, placement_count) = r;
+        let mut already_counted: HashSet<String> = HashSet::new();
+        let mut pos = 0;
+        while let Some(idx) = content[pos..].find("[[id:") {
+            let start = pos + idx + 5;
+            match content[start..].find(']') {
+                Some(end_offset) => {
+                    let end = start + end_offset;
+                    let referenced = &content[start..end];
+                    if referenced != mentioning_id
+                        && target_set.contains(referenced)
+                        && already_counted.insert(referenced.to_string())
+                    {
+                        if let Some(c) = counts.get_mut(referenced) {
+                            *c += placement_count;
+                        }
+                    }
+                    pos = end + 1;
+                }
+                None => break,
+            }
+        }
+    }
+    counts
+}
+
 #[tauri::command]
 pub fn get_children(
     parent_id: Option<String>,
@@ -114,9 +192,19 @@ pub fn get_children(
 
     let mut items = Vec::new();
     for r in results {
-        let mut item = r?;
-        item.reference_count += count_block_mentions(&conn, &item.block.id);
-        items.push(item);
+        items.push(r?);
+    }
+    // One FTS query for the whole set instead of N — replaces what was
+    // a per-row count_block_mentions call inside this loop. This is the
+    // Library hot path; with hundreds of children, the savings are the
+    // user-visible difference between "row data appears progressively"
+    // and "row data lands in one frame".
+    let ids: Vec<&str> = items.iter().map(|i| i.block.id.as_str()).collect();
+    let mention_counts = batch_count_block_mentions(&conn, &ids);
+    for item in items.iter_mut() {
+        if let Some(c) = mention_counts.get(&item.block.id) {
+            item.reference_count += c;
+        }
     }
     Ok(items)
 }
@@ -274,9 +362,14 @@ pub fn get_backlinks(
 
     let mut items = Vec::new();
     for r in results {
-        let mut item = r?;
-        item.reference_count += count_block_mentions(&conn, &item.block.id);
-        items.push(item);
+        items.push(r?);
+    }
+    let ids: Vec<&str> = items.iter().map(|i| i.block.id.as_str()).collect();
+    let mention_counts = batch_count_block_mentions(&conn, &ids);
+    for item in items.iter_mut() {
+        if let Some(c) = mention_counts.get(&item.block.id) {
+            item.reference_count += c;
+        }
     }
     Ok(items)
 }
@@ -863,8 +956,14 @@ pub fn get_block_references(
     })?;
 
     let mut mentions: Vec<FtsRow> = mentions_rows.filter_map(|r| r.ok()).collect();
-    for row in mentions.iter_mut() {
-        row.reference_count += count_block_mentions(&conn, &row.block.id);
+    {
+        let ids: Vec<&str> = mentions.iter().map(|r| r.block.id.as_str()).collect();
+        let mention_counts = batch_count_block_mentions(&conn, &ids);
+        for row in mentions.iter_mut() {
+            if let Some(c) = mention_counts.get(&row.block.id) {
+                row.reference_count += c;
+            }
+        }
     }
 
     // --- 2. Clones: every other placement of this same block, surfaced
@@ -926,6 +1025,11 @@ pub fn get_block_references(
         grandparent_id: Option<String>,
     }
 
+    // Batch the mention-count FTS for every unique parent id once,
+    // instead of issuing one FTS query per loop iteration.
+    let parent_id_strs: Vec<&str> = unique_parent_ids.iter().map(String::as_str).collect();
+    let parent_mention_counts = batch_count_block_mentions(&conn, &parent_id_strs);
+
     let mut parents: Vec<ParentRow> = Vec::new();
     for pid in &unique_parent_ids {
         // Skip if the parent block is trashed.
@@ -975,7 +1079,7 @@ pub fn get_block_references(
             )
             .unwrap_or(0);
         let grandparent_id = canonical.parent_id.clone();
-        let mentions_count = count_block_mentions(&conn, pid);
+        let mentions_count = parent_mention_counts.get(pid).copied().unwrap_or(0);
         parents.push(ParentRow {
             parent_block,
             parent_placement: canonical,
@@ -1062,8 +1166,14 @@ pub fn get_block_references(
     })?;
 
     let mut all_props: Vec<PropRow> = prop_rows.filter_map(|r| r.ok()).collect();
-    for row in all_props.iter_mut() {
-        row.reference_count += count_block_mentions(&conn, &row.block.id);
+    {
+        let ids: Vec<&str> = all_props.iter().map(|r| r.block.id.as_str()).collect();
+        let mention_counts = batch_count_block_mentions(&conn, &ids);
+        for row in all_props.iter_mut() {
+            if let Some(c) = mention_counts.get(&row.block.id) {
+                row.reference_count += c;
+            }
+        }
     }
 
     // Group by property name
@@ -1295,10 +1405,15 @@ pub fn get_unlinked_mentions(
     let parent_ids: Vec<Option<String>> = page.iter().map(|r| r.1.parent_id.clone()).collect();
     let ancestor_map = build_ancestor_paths(&conn, &parent_ids);
 
+    // One FTS query for the whole page instead of one per entry.
+    let page_ids: Vec<&str> = page.iter().map(|r| r.0.id.as_str()).collect();
+    let page_mention_counts = batch_count_block_mentions(&conn, &page_ids);
+
     let entries: Vec<ReferenceEntry> = page
         .into_iter()
         .map(|(block, placement, placement_count, reference_count)| {
-            let reference_count = reference_count + count_block_mentions(&conn, &block.id);
+            let reference_count = reference_count
+                + page_mention_counts.get(&block.id).copied().unwrap_or(0);
             let anc = placement
                 .parent_id
                 .as_ref()
@@ -1635,9 +1750,14 @@ pub fn get_pinned_blocks(
 
     let mut items = Vec::new();
     for r in results {
-        let mut item = r?;
-        item.reference_count += count_block_mentions(&conn, &item.block.id);
-        items.push(item);
+        items.push(r?);
+    }
+    let ids: Vec<&str> = items.iter().map(|i| i.block.id.as_str()).collect();
+    let mention_counts = batch_count_block_mentions(&conn, &ids);
+    for item in items.iter_mut() {
+        if let Some(c) = mention_counts.get(&item.block.id) {
+            item.reference_count += c;
+        }
     }
     Ok(items)
 }

@@ -395,9 +395,14 @@ pub fn search_blocks(
     })?;
     let mut items = Vec::new();
     for r in results {
-        let mut item = r?;
-        item.reference_count += crate::commands::placements::count_block_mentions(&conn, &item.block.id);
-        items.push(item);
+        items.push(r?);
+    }
+    let ids: Vec<&str> = items.iter().map(|i| i.block.id.as_str()).collect();
+    let mention_counts = crate::commands::placements::batch_count_block_mentions(&conn, &ids);
+    for item in items.iter_mut() {
+        if let Some(c) = mention_counts.get(&item.block.id) {
+            item.reference_count += c;
+        }
     }
     Ok(items)
 }
