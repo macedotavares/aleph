@@ -176,7 +176,8 @@
 		- [x] collapsing a node animates ok. expanding is sudden.
 		- [x] tags in nodes with no ref count have an unnecessary right margin that prevents them from aligning with the  ref counts in other nodes. 
 		- [ ] Tier 3 editor tests: add blur-cleanup invariants for `OutlineItem` and `PropertyValueOutlineItem`. Cases to cover: (a) empty plain block on blur → trashed; (b) empty block with children → preserved; (c) empty block with tags → preserved; (d) empty block that's a clone (placementCount > 1 or propValueRefCount > 0) → preserved; (e) block whose content parses as a sole `[[id:…][label]]` link → converted to a clone of the referenced block. These guard the `handleBlur` ladder against regressions. Setup needed: lightweight mocks for `OutlinerContext`, `DataVersionContext`, `SelectionContext`, `NavigationContext`, `useTags`, `useChildren`, and `localDataService` — small mock factory helpers (`renderInOutliner(ui, overrides)`) so subsequent component tests don't re-implement context plumbing. Tier 1 + 2 already shipped (editor-dom round-trip + cursor-jump regression test).
-		- [ ] Enter plan node: Graph view should display *ALL* the link (clone or mention) connections between any pair of nodes. Currently, it does so for a first level only. It should traverse the full tree and surface all the connections
+		- [ ] Enter plan node: Graph view should display *ALL* the link (clone or mention) connections between any pair of nodes. Currently, it does so for a first level only. It should traverse the full tree and surface all the nodes that have connections
+		- [ ] link portals don’t work in references
 
 ---
 

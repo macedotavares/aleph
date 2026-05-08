@@ -8,6 +8,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { localDataService } from '../services/local-data-service.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { RemoveButton } from './buttons/RemoveButton.js'
 
 interface PortalViewProps {
   // Stable id of the host placement the portal lives under. Used to scope
@@ -82,16 +83,7 @@ export function PortalView({
     return (
       <div className="portal-view portal-view-loading" ref={containerRef}>
         <div className="portal-view-header">
-          <button
-            type="button"
-            className="portal-view-close"
-            onClick={onClose}
-            onMouseDown={(e) => e.preventDefault()}
-            aria-label="Close portal"
-            title="Close portal"
-          >
-            <span className="material-symbols-rounded">close</span>
-          </button>
+          <RemoveButton onClick={onClose} title="Close portal" />
         </div>
       </div>
     )
@@ -118,16 +110,7 @@ export function PortalView({
       onKeyDown={handleKeyDown}
     >
       <div className="portal-view-header">
-        <button
-          type="button"
-          className="portal-view-close"
-          onClick={onClose}
-          onMouseDown={(e) => e.preventDefault()}
-          aria-label="Close portal"
-          title="Close portal"
-        >
-          <span className="material-symbols-rounded">close</span>
-        </button>
+        <RemoveButton onClick={onClose} title="Close portal" />
       </div>
       <CollapseProvider storageKey={null}>
         <OutlineItem

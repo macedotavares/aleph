@@ -10,6 +10,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { localDataService } from '../services/local-data-service.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { OutlineItem } from './OutlineItem.js'
+import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
 const PROPERTY_TYPE_OPTIONS: { value: PrimitiveType; label: string }[] = [
@@ -95,15 +96,10 @@ function TagSchemaList({
             calendarMeta={null}
             informational
             rowExtrasAppend={
-              <button
-                className="tag-schema-remove"
+              <RemoveButton
                 onClick={() => removeProperty(p.tagProperty.propertyId)}
-                onMouseDown={(e) => e.stopPropagation()}
-                aria-label={`Remove ${formatPropertyName(p.definition?.name ?? '')} from tag schema`}
-                title="Remove from tag schema"
-              >
-                ×
-              </button>
+                title={`Remove ${formatPropertyName(p.definition?.name ?? '')} from tag schema`}
+              />
             }
           />
         )
@@ -154,11 +150,10 @@ function TagSchemaList({
               >
                 Add
               </button>
-              <button
-                className="tag-schema-remove"
+              <RemoveButton
                 onClick={() => { setInputValue(''); setDraftType('text'); setInputOpen(false) }}
-                aria-label="Cancel"
-              >×</button>
+                title="Cancel"
+              />
             </>
           )}
         </div>

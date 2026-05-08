@@ -7,6 +7,7 @@ import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { PropertyField } from './PropertyField.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
+import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
 export interface BlockPropertiesSectionProps {
@@ -90,14 +91,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                     ancestorIds={ancestorIds}
                   />
                 </div>
-                <button
-                  className="property-table-remove"
+                <RemoveButton
                   onClick={() => { void removeProperty(p.propertyId) }}
-                  title="Remove this property from the block"
-                  aria-label={`Remove ${formatPropertyName(p.key)} from block`}
-                >
-                  ×
-                </button>
+                  title={`Remove ${formatPropertyName(p.key)} from block`}
+                />
               </div>
             ))}
           </div>

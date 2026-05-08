@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Block, PrimitiveType, PropertyDefinition, PropertyOp, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
+import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
 
@@ -78,17 +79,19 @@ interface SearchClauseRowProps {
   onRemove: () => void
   onValidateTag?: (tag: string) => Promise<string | null>
   formatPropertyName: (name: string) => string
-  // Drag-reorder: state and callbacks owned by the panel; the row is
-  // a controlled drag participant. `dropPosition` is non-null only
-  // when this row is the active drop target — drives the inline
-  // indicator above/below the row.
+  // Drag-reorder: HTML5 DnD with continuous-reorder model. The grip
+  // is the only `draggable` element so the row body can still receive
+  // text-select gestures. On dragstart we set the entire row as the
+  // drag preview via `setDragImage`. The row reports cursor crossings
+  // via `onDragOverPosition`; the panel reorders in real time.
+  //
+  // `is-dragging` applies `opacity: 0` to the source row — fully
+  // invisible but still rendered (visibility:hidden cancels the
+  // active drag in WKWebView).
   isDragging?: boolean
-  dropPosition?: 'above' | 'below' | null
   onDragStart?: () => void
   onDragEnd?: () => void
   onDragOverPosition?: (position: 'above' | 'below') => void
-  onDragLeavePosition?: () => void
-  onDrop?: (sourceId: string, position: 'above' | 'below') => void
 }
 
 export function SearchClauseRow({
@@ -101,64 +104,61 @@ export function SearchClauseRow({
   onValidateTag,
   formatPropertyName,
   isDragging = false,
-  dropPosition = null,
   onDragStart,
   onDragEnd,
   onDragOverPosition,
-  onDragLeavePosition,
-  onDrop,
 }: SearchClauseRowProps) {
   const rowRef = useRef<HTMLDivElement>(null)
 
   const handleDragStart = (e: React.DragEvent<HTMLSpanElement>) => {
     e.dataTransfer.setData('text/plain', clause.id)
     e.dataTransfer.effectAllowed = 'move'
-    // Use the whole row as the drag preview rather than the tiny grip
-    // icon, which would otherwise be the default for a draggable
-    // child element.
+    // The default `setDragImage(liveElement, ...)` uses a live reference
+    // in WKWebView, so when the source row goes `opacity: 0` (via the
+    // `is-dragging` class) the floating preview also vanishes. Cloning
+    // the row at dragstart, parking it offscreen, and using the clone
+    // as the drag image gives a stable, opaque preview that's
+    // independent of the source's runtime styling.
     if (rowRef.current) {
       const rect = rowRef.current.getBoundingClientRect()
+      const clone = rowRef.current.cloneNode(true) as HTMLElement
+      clone.style.position = 'absolute'
+      clone.style.top = '-9999px'
+      clone.style.left = '-9999px'
+      clone.style.width = `${rect.width}px`
+      clone.style.opacity = '1'
+      clone.style.pointerEvents = 'none'
+      // Strip is-dragging in case it ever lands on the source before
+      // the snapshot — the clone shouldn't be transparent.
+      clone.classList.remove('is-dragging')
+      document.body.appendChild(clone)
       e.dataTransfer.setDragImage(
-        rowRef.current,
+        clone,
         e.clientX - rect.left,
         e.clientY - rect.top,
       )
+      // Browser captures the bitmap synchronously during dragstart.
+      // Remove the offscreen clone on the next tick to keep the DOM
+      // tidy — the floating preview retains the captured image.
+      setTimeout(() => clone.remove(), 0)
     }
     onDragStart?.()
   }
 
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!onDragOverPosition) return
+  // dragenter + dragover both call preventDefault and pin
+  // dropEffect='move' so the OS shows the move cursor (no green "+"
+  // copy indicator).
+  const setMoveEffect = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    setMoveEffect(e)
+    if (!onDragOverPosition) return
     const rect = e.currentTarget.getBoundingClientRect()
     const midpoint = rect.top + rect.height / 2
     onDragOverPosition(e.clientY < midpoint ? 'above' : 'below')
-  }
-
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!onDragLeavePosition) return
-    // dragleave fires when the cursor enters a child too. Only fire
-    // the leave callback when the cursor genuinely leaves the row —
-    // detect by checking relatedTarget against the row element.
-    if (
-      rowRef.current &&
-      e.relatedTarget instanceof Node &&
-      rowRef.current.contains(e.relatedTarget)
-    ) {
-      return
-    }
-    onDragLeavePosition()
-  }
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!onDrop) return
-    e.preventDefault()
-    const sourceId = e.dataTransfer.getData('text/plain')
-    if (!sourceId || sourceId === clause.id) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const midpoint = rect.top + rect.height / 2
-    onDrop(sourceId, e.clientY < midpoint ? 'above' : 'below')
   }
   // Verb toggle reads `is` / `is not` between subject and value, so the row
   // scans as natural English ("Tag is album", "Rating is not 4"). It stays a
@@ -174,19 +174,14 @@ export function SearchClauseRow({
     </button>
   )
 
-  const dropClass = dropPosition === 'above'
-    ? ' is-drop-above'
-    : dropPosition === 'below'
-      ? ' is-drop-below'
-      : ''
-
   return (
     <div
       ref={rowRef}
-      className={`search-setup-row search-clause-row${isDragging ? ' is-dragging' : ''}${dropClass}`}
+      className={`search-setup-row search-clause-row${isDragging ? ' is-dragging' : ''}`}
+      data-clause-id={clause.id}
+      onDragEnter={setMoveEffect}
       onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      onDrop={setMoveEffect}
     >
       <span
         className="search-clause-drag-handle"
@@ -215,13 +210,7 @@ export function SearchClauseRow({
           formatPropertyName={formatPropertyName}
         />
       )}
-      <button
-        className="search-clause-remove"
-        title="Remove clause"
-        onClick={onRemove}
-      >
-        ×
-      </button>
+      <RemoveButton onClick={onRemove} title="Remove clause" />
     </div>
   )
 }

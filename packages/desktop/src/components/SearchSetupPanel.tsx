@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { MOTION } from '../lib/motion.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { SearchClauseRow } from './SearchClauseRow.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
@@ -322,30 +324,74 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     }))
   }
 
-  // Drag-and-drop reorder. State lives at the panel level so each row
-  // can read whether it's the active drop target and render a position
-  // indicator. `dropTarget` is the row the cursor is over plus whether
-  // the drop would land above or below it (split at vertical midpoint).
+  // Drag-and-drop reorder. Continuous-reorder model: as the cursor
+  // crosses a row's midpoint during dragover, the list updates in real
+  // time so rows physically shift to accommodate the dragged row's new
+  // position. Releasing the drag is a commit no-op — the order is
+  // already what it should be. `draggingId` drives the source row's
+  // dimmed visual; the ref-mirror is what the dragover handler reads,
+  // because dragover fires before React commits the state update from
+  // dragstart, leaving the state-only closure stale.
   const [draggingId, setDraggingId] = useState<string | null>(null)
-  const [dropTarget, setDropTarget] = useState<
-    | { id: string; position: 'above' | 'below' }
-    | null
-  >(null)
+  const draggingIdRef = useRef<string | null>(null)
+  const beginDragging = (id: string) => {
+    draggingIdRef.current = id
+    setDraggingId(id)
+    // Body attribute lets CSS suppress drag-handle :hover styles on
+    // every clause row while a drag is in flight — without it, rows
+    // shifting under the cursor during continuous reorder light up
+    // their handle's hover state spuriously.
+    document.body.dataset.clauseDragging = 'true'
+  }
+  const endDragging = () => {
+    draggingIdRef.current = null
+    setDraggingId(null)
+    delete document.body.dataset.clauseDragging
+  }
+  // Belt-and-suspenders cleanup: if the component unmounts mid-drag
+  // the dragend handler never fires. Strip the body attribute so
+  // it doesn't leak into other surfaces.
+  useEffect(() => () => { delete document.body.dataset.clauseDragging }, [])
+
+  // Window-level dragover catcher in the capture phase. This runs
+  // before any element-specific handler — including the source row's
+  // own onDragOver — so `dropEffect = 'move'` is already pinned by
+  // the time the first dragover lands. Without this the OS shows its
+  // default copy ("+") cursor for the brief window between dragstart
+  // and the first row-level handler running. Only active while a
+  // clause drag is in flight, so it doesn't interfere with anything
+  // else that may use HTML5 DnD elsewhere in the app.
+  useEffect(() => {
+    if (!draggingId) return
+    const handler = (e: DragEvent) => {
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+    }
+    window.addEventListener('dragover', handler, { capture: true })
+    return () => window.removeEventListener('dragover', handler, { capture: true })
+  }, [draggingId])
+
+  // Panel-wide dragover (fallback for the gap-between-rows case kept
+  // as React handler too — capture-phase window handler above is the
+  // primary, but this is a safety net for any frame where the
+  // window listener hasn't bound yet).
+  const handlePanelDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!draggingIdRef.current) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+  }
 
   const reorderClauses = (sourceId: string, targetId: string, position: 'above' | 'below') => {
     setDraft((prev) => {
       const fromIndex = prev.clauses.findIndex((c) => c.id === sourceId)
       if (fromIndex === -1) return prev
-      let toIndex = prev.clauses.findIndex((c) => c.id === targetId)
+      const toIndex = prev.clauses.findIndex((c) => c.id === targetId)
       if (toIndex === -1) return prev
-      // Insertion index in the target's frame (before any removal).
       const insertIndex = position === 'above' ? toIndex : toIndex + 1
-      // No-op if the move would land in the same slot.
       if (insertIndex === fromIndex || insertIndex === fromIndex + 1) return prev
       const next = [...prev.clauses]
       const [moved] = next.splice(fromIndex, 1)
       if (!moved) return prev
-      // Removing the source shifts subsequent indices left by one.
       const adjustedInsert = fromIndex < insertIndex ? insertIndex - 1 : insertIndex
       next.splice(adjustedInsert, 0, moved)
       return { ...prev, clauses: next }
@@ -436,7 +482,10 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Search" />
       {!collapsed && (
         <div className="outline-item-children">
-          <div className="search-setup-panel">
+          <div
+            className="search-setup-panel"
+            onDragOver={handlePanelDragOver}
+          >
             <div className="search-setup-row search-setup-combinator-row">
               <span className="search-setup-label">Match</span>
               <button
@@ -466,44 +515,33 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
               </div>
             )}
             {draft.clauses.map((clause) => (
-              <SearchClauseRow
+              <motion.div
                 key={clause.id}
-                clause={clause}
-                propertyById={propertyById}
-                definitions={effectiveDefinitions}
-                allowedTags={allowedTags}
-                onChange={(patch) => updateClause(clause.id, patch)}
-                onRemove={() => removeClause(clause.id)}
-                onValidateTag={(tag) => validateTagChange(clause.id, tag)}
-                formatPropertyName={formatPropertyName}
-                isDragging={draggingId === clause.id}
-                dropPosition={
-                  dropTarget && dropTarget.id === clause.id
-                    ? dropTarget.position
-                    : null
-                }
-                onDragStart={() => setDraggingId(clause.id)}
-                onDragEnd={() => {
-                  setDraggingId(null)
-                  setDropTarget(null)
-                }}
-                onDragOverPosition={(position) => {
-                  if (!draggingId || draggingId === clause.id) return
-                  setDropTarget((prev) =>
-                    prev && prev.id === clause.id && prev.position === position
-                      ? prev
-                      : { id: clause.id, position },
-                  )
-                }}
-                onDragLeavePosition={() => {
-                  setDropTarget((prev) => (prev?.id === clause.id ? null : prev))
-                }}
-                onDrop={(sourceId, position) => {
-                  reorderClauses(sourceId, clause.id, position)
-                  setDraggingId(null)
-                  setDropTarget(null)
-                }}
-              />
+                layout="position"
+                transition={{ duration: MOTION.base, ease: MOTION.ease }}
+              >
+                <SearchClauseRow
+                  clause={clause}
+                  propertyById={propertyById}
+                  definitions={effectiveDefinitions}
+                  allowedTags={allowedTags}
+                  onChange={(patch) => updateClause(clause.id, patch)}
+                  onRemove={() => removeClause(clause.id)}
+                  onValidateTag={(tag) => validateTagChange(clause.id, tag)}
+                  formatPropertyName={formatPropertyName}
+                  isDragging={draggingId === clause.id}
+                  onDragStart={() => beginDragging(clause.id)}
+                  onDragEnd={endDragging}
+                  onDragOverPosition={(position) => {
+                    // Read the ref, not state — dragover fires between
+                    // dragstart and the state-update commit, so a state-
+                    // only closure here would still see `null`.
+                    const dragging = draggingIdRef.current
+                    if (!dragging || dragging === clause.id) return
+                    reorderClauses(dragging, clause.id, position)
+                  }}
+                />
+              </motion.div>
             ))}
             <div className="dashed-add-row search-setup-actions">
               <DashedAddButton onClick={addTagClause}>
