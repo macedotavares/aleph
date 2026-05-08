@@ -799,6 +799,28 @@ body.outliner-dnd-active * {
   text-align: center;
 }
 
+/* Property-name suggestion rows: name on the left, type chip pushed to
+   the right edge of the row. Reuses the .mention-autocomplete-item
+   shell — only the inner layout differs from a plain text suggestion. */
+.property-name-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.property-name-suggestion-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.property-name-suggestion-type {
+  margin-left: auto;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
 .mention-autocomplete--with-search {
   min-width: 320px;
   max-height: 360px;

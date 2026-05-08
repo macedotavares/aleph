@@ -3,6 +3,7 @@ import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { ClonedBlockEntry } from './ClonedBlockEntry.js'
@@ -78,6 +79,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   // default collapsed, user toggles don't leak into the main outliner's state.
   return (
     <CollapseProvider storageKey={null} defaultCollapsed>
+      <ExpansionDepthBoundary>
       <div className="references-section">
         <div className="references-heading">References</div>
 
@@ -140,6 +142,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
           />
         )}
       </div>
+      </ExpansionDepthBoundary>
     </CollapseProvider>
   )
 }

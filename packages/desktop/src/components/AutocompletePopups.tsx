@@ -17,7 +17,7 @@ import { contentToPlainText } from '../lib/render-links.js'
 // renders at that element's left edge / just below its bottom — the
 // same visual anchor the inline CSS used to provide via
 // `top: 100%; left: 56px`.
-function PortaledAutocomplete({
+export function PortaledAutocomplete({
   children,
   className = 'mention-autocomplete',
   onBlur,
@@ -29,9 +29,14 @@ function PortaledAutocomplete({
   const anchorRef = useRef<HTMLSpanElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
+  // Recompute on every render so the popup tracks layout shifts caused
+  // by sibling rows appearing or disappearing — e.g. committing a
+  // suggestion in the schema panel inserts a new property above the
+  // draft, pushing the draft down. Without re-measuring the anchor on
+  // each render, the popup would stay at its mount-time bbox and end
+  // up overlapping the new row. The cost is one getBoundingClientRect
+  // per render, which is cheap and only runs while the popup is open.
   useLayoutEffect(() => {
-    const anchor = anchorRef.current
-    if (!anchor) return
     const findTarget = (): Element | null => {
       const el = anchorRef.current
       if (!el) return null
@@ -48,7 +53,14 @@ function PortaledAutocomplete({
       const target = findTarget()
       if (!target) return
       const rect = target.getBoundingClientRect()
-      setPos({ left: rect.left, top: rect.bottom + 4 })
+      setPos((prev) => {
+        const next = { left: rect.left, top: rect.bottom + 4 }
+        // Avoid an infinite render loop: bail out when the position
+        // hasn't actually changed (state setter would otherwise still
+        // fire a render even if the value is shallow-equal).
+        if (prev && prev.left === next.left && prev.top === next.top) return prev
+        return next
+      })
     }
     updatePos()
     window.addEventListener('scroll', updatePos, true)
@@ -57,7 +69,7 @@ function PortaledAutocomplete({
       window.removeEventListener('scroll', updatePos, true)
       window.removeEventListener('resize', updatePos)
     }
-  }, [])
+  })
 
   return (
     <>

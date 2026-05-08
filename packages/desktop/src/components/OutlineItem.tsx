@@ -21,6 +21,7 @@ import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { usePortalContext } from '../contexts/PortalContext.js'
+import { useExpansionDepth, MAX_EXPANSION_DEPTH } from '../contexts/ExpansionDepthContext.js'
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
@@ -234,15 +235,20 @@ export function OutlineItem({
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
   const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
-  // Portal: ALLOWED in informational rows. Same reasoning as references
-  // (see below) — alt-clicking an inline link is an explicit user
-  // gesture, bounded by user action, not a render loop. Earlier the
-  // guard was on for fear of recursion when the row itself is a sole-
-  // link wrapper to the same canonical block being portaled, which
-  // would duplicate content. That edge is rare and harmless; the
-  // user-facing cost of the guard (link portals dead inside every
-  // references / tagged-blocks / search-results panel) outweighs it.
-  const portalLinkId = portalLinkIdFor(item.placement.id)
+  // Portal + references state are keyed by placement id and shared
+  // across every rendering of that placement. When the same block
+  // appears inside an expansion (portal contents, references panel
+  // entry), reading the same "open" state would re-render the
+  // expansion → render the block again → render the same expansion
+  // → infinite recursion. `useExpansionDepth` tracks how many
+  // expansion boundaries (PortalView, ReferencesSection) we've
+  // crossed; past `MAX_EXPANSION_DEPTH` we suppress both surfaces so
+  // the chain terminates. The first expansion the user triggers
+  // (alt-click portal, or references-badge click) still works — only
+  // the recursion is cut.
+  const expansionDepth = useExpansionDepth()
+  const expansionAllowed = expansionDepth < MAX_EXPANSION_DEPTH
+  const portalLinkId = expansionAllowed ? portalLinkIdFor(item.placement.id) : null
   const references = useReferencesContext()
   // References: ALLOWED in informational rows. The badge on a
   // references-panel entry should expand that entry's own references
@@ -250,7 +256,7 @@ export function OutlineItem({
   // the row sits in the main outliner or in another panel. Each click
   // is explicit; users opening a deep chain of nested panels is a
   // bounded interaction, not a render loop.
-  const referencesOpen = references.isOpen(item.placement.id)
+  const referencesOpen = expansionAllowed && references.isOpen(item.placement.id)
   const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
   const { items: storedChildren } = useChildren(item.block.id)
@@ -735,6 +741,13 @@ export function OutlineItem({
 
   const handleTab = useCallback(async () => {
     if (isProcessing.current) return
+    // Listing surfaces (schema panels, references entries) are not tree
+    // positions — Tab on a property-def row would move the placement
+    // under the previous sibling, removing it from the listing source
+    // (PROPERTIES_BLOCK_ID's children) and making the row vanish. Skip
+    // the structural op entirely; the editor still gets the focus
+    // event, which is the only thing the user sees.
+    if (informational) return
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (selfIndex === 0) return // first sibling — nowhere to indent into
@@ -805,10 +818,11 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride])
+  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, informational])
 
   const handleShiftTab = useCallback(async () => {
     if (isProcessing.current) return
+    if (informational) return // listing rows aren't tree positions — see handleTab
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (grandparentBlockId === null) return // root level — can't dedent further
@@ -852,7 +866,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride])
+  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, informational])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -1443,6 +1457,9 @@ export function OutlineItem({
             className="block-editor-input"
             contentEditable
             suppressContentEditableWarning
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
             onKeyDown={handleKeyDownWithMention}
             onInput={handleInputWithCloneWarning}
             onFocus={handleFocusWithCloneWarning}

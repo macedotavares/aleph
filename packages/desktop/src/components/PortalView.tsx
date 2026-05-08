@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { generateKeyBetween } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { usePortalTarget } from '../hooks/usePortalTarget.js'
@@ -113,6 +114,7 @@ export function PortalView({
         <RemoveButton onClick={onClose} title="Close portal" />
       </div>
       <CollapseProvider storageKey={null}>
+        <ExpansionDepthBoundary>
         <OutlineItem
           item={target.item}
           parentBlockId={target.parentBlockId}
@@ -139,6 +141,7 @@ export function PortalView({
           // property-less nodes (where it'd otherwise be a no-op view).
           belowSlotAppend={<AddBlockRow onAdd={handleAddChild} />}
         />
+        </ExpansionDepthBoundary>
       </CollapseProvider>
     </div>
   )

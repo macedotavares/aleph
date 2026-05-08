@@ -446,12 +446,21 @@ fn ensure_template_seeded(
     now: i64,
 ) -> Result<(), AppError> {
     let source_children: Vec<(String, String, String)> = {
+        // Skip empty-content sources: they're typically abandoned
+        // drafts (user clicked + in the template outliner, didn't
+        // follow through with typing). Cloning them onto every tagged
+        // block produces blank rows the user can't easily attribute
+        // back to the tag config. A genuinely-empty intentional
+        // template item is rare — when it appears, the user can use
+        // a single space or a placeholder character to re-enable
+        // seeding.
         let mut stmt = conn.prepare(
             "SELECT b.id, b.content, p.position \
              FROM placements p JOIN blocks b ON b.id = p.block_id \
              WHERE p.parent_id = ?1 \
                AND b.id NOT IN (SELECT block_id FROM trash) \
                AND b.id NOT IN (SELECT id FROM property_definitions) \
+               AND b.content != '' \
              ORDER BY p.position ASC",
         )?;
         let rs: Vec<_> = stmt
@@ -480,7 +489,21 @@ fn ensure_template_seeded(
             )
             .ok();
         let target_child_id = match existing_copy {
-            Some(id) => id,
+            Some(id) => {
+                // Repair: copies left empty by an earlier seeding pass
+                // (when the source was created with empty content and
+                // the user typed the name afterwards) get backfilled
+                // here. Bounded to "copy is empty AND source is not"
+                // so user-authored content is never overwritten.
+                if !content.is_empty() {
+                    conn.execute(
+                        "UPDATE blocks SET content = ?1, updated_at = ?2 \
+                         WHERE id = ?3 AND content = ''",
+                        rusqlite::params![content, now, id],
+                    )?;
+                }
+                id
+            },
             None => {
                 let new_id = Uuid::new_v4().to_string();
                 conn.execute(
@@ -1222,6 +1245,18 @@ pub fn update_block(
         }
     }
 
+    // Capture the pre-update content so we can decide which template
+    // copies are still "unedited" (i.e., match the source) and should
+    // therefore receive the new content. Copies that have diverged from
+    // the source's old content are user-edited and stay put.
+    let prior_content: Option<String> = conn
+        .query_row(
+            "SELECT content FROM blocks WHERE id = ?1",
+            [&id],
+            |row| row.get(0),
+        )
+        .ok();
+
     let rows = conn.execute(
         "UPDATE blocks SET content = ?1, type = ?2, updated_at = ?3 WHERE id = ?4",
         rusqlite::params![content, block_type, now, id],
@@ -1229,6 +1264,42 @@ pub fn update_block(
 
     if rows == 0 {
         return Err(AppError::NotFound(id));
+    }
+
+    // If this block is a template source (has copies elsewhere via
+    // `template_source_id`), propagate the content change to copies
+    // that haven't been edited by the user. The "unedited" gate is
+    // `copy.content == prior_content` — copies that already diverged
+    // from the source represent user authorship and must not be
+    // overwritten. Without this, users would have to type their template
+    // names twice (once at the source, once on every existing copy),
+    // and the bullet-but-no-content rendering bug returns.
+    if let Some(prior) = &prior_content {
+        if prior != &content {
+            conn.execute(
+                "UPDATE blocks SET content = ?1, updated_at = ?2 \
+                 WHERE template_source_id = ?3 AND content = ?4 \
+                   AND id NOT IN (SELECT block_id FROM trash)",
+                rusqlite::params![content, now, id, prior],
+            )?;
+        }
+    }
+
+    // When the edit is on a tag-template node (descendant of a tag
+    // block under the Tags anchor), re-run the tag-wide sync. The
+    // create_block hook above only seeds non-empty sources, so a
+    // brand-new template item is born blank → unseeded; the user's
+    // first keystroke into it lands here, which is when the sync
+    // should propagate. Idempotent for non-template blocks (resolves
+    // to None and does nothing).
+    if let Ok(Some((_, tag))) = resolve_tag_for_template_block(&conn, &id) {
+        // Skip when the source is still empty — same rule as
+        // ensure_template_seeded — and when prior_content was already
+        // non-empty (in which case the in-place propagation above
+        // covered it; running sync would be redundant).
+        if !content.is_empty() && prior_content.as_deref().unwrap_or("").is_empty() {
+            sync_tag_template(&conn, &tag, now)?;
+        }
     }
 
     let block = conn.query_row(

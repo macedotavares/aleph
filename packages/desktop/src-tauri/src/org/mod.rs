@@ -450,6 +450,34 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         [],
     )?;
 
+    // Trash empty templated copies whose source is also empty (or
+    // whose source has been removed). These are leftover ghosts from
+    // prior seeding when the user hadn't yet typed the source's name —
+    // empty-content copies have no value to the user and clutter every
+    // tagged block. Constraints:
+    //   - copy has no children of its own (preserves user-added work)
+    //   - copy has only one placement (not cloned/referenced elsewhere)
+    //   - copy isn't referenced as a property value
+    // Mirrors the safety gates in `cascade_trash_template_copies`.
+    conn.execute(
+        "INSERT OR REPLACE INTO trash (block_id, trashed_at) \
+         SELECT b.id, ?1 FROM blocks b \
+         WHERE b.template_tag IS NOT NULL \
+           AND b.content = '' \
+           AND b.id NOT IN (SELECT block_id FROM trash) \
+           AND (SELECT COUNT(*) FROM placements WHERE block_id = b.id) = 1 \
+           AND NOT EXISTS ( \
+             SELECT 1 FROM placements cp \
+             JOIN blocks cb ON cb.id = cp.block_id \
+             WHERE cp.parent_id = b.id \
+               AND cb.id NOT IN (SELECT block_id FROM trash) \
+           ) \
+           AND NOT EXISTS ( \
+             SELECT 1 FROM block_property_values WHERE ref_block_id = b.id \
+           )",
+        rusqlite::params![now],
+    )?;
+
     // Template broadcast on load: ensure every tagged block carries the
     // current template subtree. Catches drift introduced by direct org-
     // file edits and brings legacy tagged blocks (created before the

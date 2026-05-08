@@ -180,7 +180,7 @@
 		- [x] all the tags lost their schemas
 		- [x] “tagged blocks” section doesn’t work the same as other reference sections. For instance, nodes are not selectable and “Delete block” from right-click menu no-oops. As with many other cases, this needs harmonising. Check your memory for the roadmap on this type of consistency work.
 		- [x] add default content even if node already has children (like Tana). nodes coming from default content have coloured bullets and always appear at the top
-		- [ ] increase gap between node bullets and text by 4px. Make sure it applies to *ALL* the nodes. Again, check your memory for the consistency concerns and all the refactoring that is planned around them.
+		- [ ] increase gap between node bullets and text by 4px. Make sure it applies to *ALL* the nodes. Increase padding between container/bg and rightmost element — tag, ref counter, button, etc.) Again, check your memory for the consistency concerns and all the refactoring that is planned around them. 
 		- [ ] Search clauses: tag selector component should be the one used for other properties. → “+ tag” pill button triggers same searchable list populated with all the tags on file. Also, instead of just a “is/is not” toggle, there should be other options like “is one of/is all of/is not set” etc. again, same select component as used for properties.
 		- [x] bug: tags stop existing (or at least disappear from tags page) when no nodes use them anymore. Tags should only be explicitly deleted by the user.
 		- [ ] in tag page:
@@ -188,6 +188,11 @@
 			- [ ] replace “+ Add Property” button with a simple “+”, like the one at the end of every outliner block
 		- [ ] activate the right-click menu on node titles (except main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
 		- [ ] when the active view is the today node, don’t show the “go to today” secondary button in the Calendar sidebar item.
+		- [ ] Selection
+			- [ ] Allow selecting non-consecutive rows by pressing cmd while dragging
+			- [ ] allow cmd+click to select multiple nodes one by one
+			- [ ] allow click+shift+click to select everything between two nodes.
+			- [ ] allow reordering of pinned nodes in the sidebar. Allow drag start from any part of the node block. Animate reordering in real time. Make it visually polished and rich. Check the work we’ve previously done for the rendering of search clauses.
 
 ---
 

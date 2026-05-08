@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PrimitiveType } from '@aleph/shared'
+import type { PrimitiveType, PropertyDefinition } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -17,6 +17,7 @@ import { OutlineItem } from './OutlineItem.js'
 import { useMarqueeSelection, useSelectionActions } from './Outliner.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
+import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
 const PROPERTY_TYPE_OPTIONS: { value: PrimitiveType; label: string }[] = [
@@ -56,7 +57,7 @@ function TagSchemaList({
   tag: string
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
 }) {
-  const { propertiesWithDefs, addPropertyByName, removeProperty } = useTagProperties(tag)
+  const { propertiesWithDefs, definitions, addProperty, addPropertyByName, removeProperty } = useTagProperties(tag)
   const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
   // Build a quick lookup from property-def block id → its canonical
   // BlockWithPlacement (the def's row under the Properties anchor).
@@ -65,15 +66,103 @@ function TagSchemaList({
   const [inputOpen, setInputOpen] = useState(false)
   const [inputValue, setInputValue] = useState('')
   const [draftType, setDraftType] = useState<PrimitiveType>('text')
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [draftMulti, setDraftMulti] = useState(false)
+  // -1 == "Create" (when shown). 0..suggestions.length-1 == existing.
+  // Default to 0 (top existing); when there's no existing match we
+  // re-default to -1 below so the create button gets the highlight.
+  const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
+  const [editorFocused, setEditorFocused] = useState(false)
+  const editorRef = useRef<HTMLDivElement>(null)
 
-  const commit = useCallback(() => {
+  // Suggest existing property defs not already bound to this tag,
+  // ranked so the exact match (if any) lands at index 0. That way
+  // typing the full name of an existing property and pressing Enter
+  // binds it instead of creating a new one. Same scoring shape as
+  // `usePropertyValueSuggestions` — exact > prefix > substring.
+  const boundIds = new Set(propertiesWithDefs.map((p) => p.tagProperty.propertyId))
+  const queryLower = inputValue.trim().toLowerCase()
+  const suggestions = definitions
+    .filter((d) => !boundIds.has(d.id))
+    .filter((d) => queryLower === '' || d.name.toLowerCase().includes(queryLower))
+    .map((d) => {
+      const lname = d.name.toLowerCase()
+      const score =
+        lname === queryLower ? 0
+          : lname.startsWith(queryLower) ? 1
+            : 2
+      return { d, score }
+    })
+    .sort((a, b) => a.score - b.score || a.d.name.localeCompare(b.d.name))
+    .slice(0, 8)
+    .map((x) => x.d)
+  const exactMatch = suggestions.some((d) => d.name.toLowerCase() === queryLower)
+  const showCreate = queryLower.length > 0 && !exactMatch
+  const popupVisible = inputOpen && editorFocused && (suggestions.length > 0 || showCreate)
+
+  // Selection bounds: keep the highlight on a sensible row whenever
+  // the suggestion shape changes (typing narrows the list, etc.).
+  // Default to "create" (-1) when create is visible AND there are no
+  // existing matches; otherwise default to top existing (0).
+  useEffect(() => {
+    const minIdx = showCreate ? -1 : 0
+    const maxIdx = suggestions.length - 1
+    setSelectedSuggestIndex((prev) => {
+      if (prev > maxIdx) return Math.max(minIdx, maxIdx)
+      if (prev < minIdx) return minIdx
+      // When create is shown and there are no existing options, snap
+      // to -1 so Enter creates immediately. When create is hidden but
+      // there are options, snap to 0 so Enter binds the exact match.
+      if (showCreate && suggestions.length === 0) return -1
+      if (!showCreate && prev < 0) return 0
+      return prev
+    })
+  }, [showCreate, suggestions.length])
+
+  const commit = useCallback(async () => {
+    // -1 (create) or 0..n-1 (existing) drives the branch.
+    if (selectedSuggestIndex >= 0 && selectedSuggestIndex < suggestions.length) {
+      const picked = suggestions[selectedSuggestIndex]!
+      await addProperty(picked.id)
+      setInputValue('')
+      setDraftType('text')
+      setDraftMulti(false)
+      setSelectedSuggestIndex(0)
+      if (editorRef.current) editorRef.current.textContent = ''
+      setTimeout(() => editorRef.current?.focus(), 0)
+      return
+    }
     const key = sanitizePropertyName(inputValue)
-    if (key) addPropertyByName(key, draftType)
+    if (!key) {
+      // Empty Enter / blur — close the draft, like cancel.
+      setInputValue('')
+      setDraftType('text')
+      setDraftMulti(false)
+      setInputOpen(false)
+      return
+    }
+    await addPropertyByName(key, draftType)
+    // `addPropertyByName` always creates the def with `multi: 1` by
+    // default (find_or_create_property_definition's hardcoded value).
+    // If the user picked single-value in the draft chips, push that
+    // through after creation. Cheap follow-up update; no UI flicker
+    // because the row isn't rendered until the next bump anyway.
+    if (!draftMulti) {
+      const defs = await localDataService.getPropertyDefinitions()
+      const def = defs.find((d) => d.name === key)
+      if (def && def.multi !== draftMulti) {
+        await localDataService.updatePropertyDefinition(def.id, def.name, def.type, draftMulti)
+      }
+    }
+    // Reset and keep the draft open so the user can chain Enter-Enter
+    // to author multiple properties without re-clicking +. Mirrors
+    // the regular outliner's "Enter creates next sibling" rhythm.
     setInputValue('')
     setDraftType('text')
-    setInputOpen(false)
-  }, [inputValue, draftType, addPropertyByName])
+    setDraftMulti(false)
+    setSelectedSuggestIndex(0)
+    if (editorRef.current) editorRef.current.textContent = ''
+    setTimeout(() => editorRef.current?.focus(), 0)
+  }, [inputValue, draftType, draftMulti, addPropertyByName, addProperty, selectedSuggestIndex, suggestions])
 
   return (
     <div>
@@ -110,59 +199,238 @@ function TagSchemaList({
           />
         )
       })}
-      <div className="outline-item">
-        <div className="outline-item-row" style={{ paddingLeft: 'var(--space-gutter)' }}>
-          {!inputOpen ? (
-            <button
-              className="tag-schema-add"
-              onClick={() => {
-                setInputOpen(true)
-                setTimeout(() => inputRef.current?.focus(), 0)
-              }}
-            >
-              + Add property
-            </button>
-          ) : (
-            <>
-              <input
-                ref={inputRef}
-                className="block-tag-input"
-                value={inputValue}
-                placeholder="property name…"
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); commit() }
-                  if (e.key === 'Escape') { setInputValue(''); setDraftType('text'); setInputOpen(false) }
+      {inputOpen && (
+        <DraftPropertyRow
+          editorRef={editorRef}
+          type={draftType}
+          multi={draftMulti}
+          onNameChange={setInputValue}
+          onTypeChange={setDraftType}
+          onMultiToggle={() => setDraftMulti((v) => !v)}
+          onCommit={commit}
+          onCancel={() => {
+            setInputValue('')
+            setDraftType('text')
+            setDraftMulti(false)
+            setInputOpen(false)
+            setSelectedSuggestIndex(0)
+            if (editorRef.current) editorRef.current.textContent = ''
+          }}
+          onArrowDown={() =>
+            setSelectedSuggestIndex((i) => Math.min(i + 1, suggestions.length - 1))
+          }
+          onArrowUp={() =>
+            setSelectedSuggestIndex((i) => Math.max(i - 1, showCreate ? -1 : 0))
+          }
+          onFocus={() => setEditorFocused(true)}
+          onBlur={() => {
+            // Defer so a click on a suggestion (which preventDefault's
+            // mousedown to keep focus) still lands before we hide the
+            // popup. If focus genuinely moved away, popupVisible will
+            // be false on the next paint and the popup unmounts.
+            setTimeout(() => setEditorFocused(false), 0)
+          }}
+          autocomplete={
+            popupVisible ? (
+              <PropertyNameSuggestAutocomplete
+                suggestions={suggestions}
+                showCreate={showCreate}
+                createLabel={inputValue.trim()}
+                selectedIndex={selectedSuggestIndex}
+                onSelect={(i) => {
+                  setSelectedSuggestIndex(i)
+                  void commit()
                 }}
-                // No onBlur auto-commit — clicking the type selector to
-                // change `draftType` would otherwise commit before the
-                // type is set.
               />
-              <select
-                className="property-decoration-chip property-decoration-type"
-                value={draftType}
-                onChange={(e) => setDraftType(e.target.value as PrimitiveType)}
-                aria-label="New property type"
-                title="Property type"
-              >
-                {PROPERTY_TYPE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-              <button
-                className="tag-schema-add"
-                onClick={commit}
-                disabled={!inputValue.trim()}
-              >
-                Add
-              </button>
-              <RemoveButton
-                onClick={() => { setInputValue(''); setDraftType('text'); setInputOpen(false) }}
-                title="Cancel"
-              />
-            </>
-          )}
+            ) : null
+          }
+        />
+      )}
+      {/* The + button shows when no draft is open OR when the active
+          draft has typed content — the latter signals "you can keep
+          adding more after this one". An empty draft hides the +
+          to avoid stacking two empty add-affordances. */}
+      {(!inputOpen || inputValue.trim().length > 0) && (
+        <AddBlockRow
+          onAdd={() => {
+            // Clicking + while a non-empty draft is open commits the
+            // current entry first; the auto-spawn in `commit` then
+            // refocuses an empty draft below. If no draft is open,
+            // just open one.
+            if (inputOpen && inputValue.trim().length > 0) {
+              void commit()
+              return
+            }
+            setInputOpen(true)
+            setTimeout(() => editorRef.current?.focus(), 0)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+// Suggestion popup for the property-name draft. Layout mirrors
+// `MentionAutocomplete`: blue "+ Create …" button at the top
+// (selectedIndex === -1), border-bottom separator, then the list of
+// existing property defs (selectedIndex 0..n-1). Same selection /
+// scroll-into-view rhythm as well, so keyboard nav feels identical
+// to the @-mention popup the user is already familiar with.
+//
+// `selectedIndex` semantics:
+//   -1            → "Create new" button (only when `showCreate`)
+//   0..suggestions.length-1 → existing property def
+function PropertyNameSuggestAutocomplete({
+  suggestions,
+  showCreate,
+  createLabel,
+  selectedIndex,
+  onSelect,
+}: {
+  suggestions: PropertyDefinition[]
+  showCreate: boolean
+  createLabel: string
+  selectedIndex: number
+  onSelect: (index: number) => void
+}) {
+  const createRef = useRef<HTMLButtonElement | null>(null)
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+
+  useEffect(() => {
+    if (selectedIndex === -1) {
+      createRef.current?.scrollIntoView({ block: 'nearest' })
+    } else {
+      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selectedIndex])
+
+  return (
+    <PortaledAutocomplete>
+      {showCreate && (
+        <button
+          ref={createRef}
+          className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); onSelect(-1) }}
+        >
+          + Create “{createLabel}”
+        </button>
+      )}
+      {suggestions.map((d, i) => (
+        <button
+          key={d.id}
+          ref={(el) => { itemRefs.current[i] = el }}
+          className={`mention-autocomplete-item property-name-suggestion${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); onSelect(i) }}
+        >
+          <span className="property-name-suggestion-label">{formatPropertyName(d.name)}</span>
+          <span className="property-decoration-chip property-decoration-type property-name-suggestion-type">
+            {d.type}
+          </span>
+        </button>
+      ))}
+    </PortaledAutocomplete>
+  )
+}
+
+// Inline draft row for "+ new property". Visually mirrors a property-
+// definition OutlineItem row: bullet + editable name + type chip +
+// multi flag + remove (cancel) button. State is kept entirely on the
+// frontend until the user commits — no transient property def in the
+// DB, so an abandoned draft leaves no trace and there's no FK cleanup
+// to coordinate.
+//
+// The shape is hand-rolled rather than reusing OutlineItem because
+// OutlineItem requires a real `BlockWithPlacement`. Once an
+// `<OutlinerShell>`-style decoration contract for "draft block" lands
+// (audit V8/R8 follow-on), this should fold into it.
+function DraftPropertyRow({
+  editorRef,
+  type,
+  multi,
+  onNameChange,
+  onTypeChange,
+  onMultiToggle,
+  onCommit,
+  onCancel,
+  onArrowDown,
+  onArrowUp,
+  onFocus,
+  onBlur,
+  autocomplete,
+}: {
+  editorRef: React.RefObject<HTMLDivElement>
+  type: PrimitiveType
+  multi: boolean
+  onNameChange: (v: string) => void
+  onTypeChange: (v: PrimitiveType) => void
+  onMultiToggle: () => void
+  onCommit: () => void
+  onCancel: () => void
+  onArrowDown: () => void
+  onArrowUp: () => void
+  onFocus: () => void
+  onBlur: () => void
+  autocomplete?: React.ReactNode
+}) {
+  return (
+    <div className="outline-item">
+      <div className="outline-item-row">
+        <span className="outline-item-toggle">
+          <span className="outline-item-bullet">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <circle cx="5" cy="5" r="3" fill="currentColor" />
+            </svg>
+          </span>
+        </span>
+        <div
+          ref={editorRef}
+          className="block-editor-input"
+          contentEditable
+          suppressContentEditableWarning
+          spellCheck={false}
+          onInput={(e) => onNameChange(e.currentTarget.textContent ?? '')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); onCommit() }
+            else if (e.key === 'Escape') { e.preventDefault(); onCancel() }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); onArrowDown() }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); onArrowUp() }
+          }}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          // No onBlur auto-commit — clicking the type chip / multi
+          // toggle would otherwise fire commit before the user finished
+          // configuring the chips. Commit is explicit (Enter, or click
+          // away from the row entirely is reserved for cancel-on-empty
+          // semantics; left out here for safety).
+        />
+        <div className="block-decoration-chips">
+          <select
+            className="property-decoration-chip property-decoration-type"
+            value={type}
+            onChange={(e) => onTypeChange(e.target.value as PrimitiveType)}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Property type"
+            title="Property type"
+          >
+            {PROPERTY_TYPE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={`property-decoration-chip property-decoration-multi${multi ? ' is-multi' : ''}`}
+            onClick={(e) => { e.stopPropagation(); onMultiToggle() }}
+            onMouseDown={(e) => e.stopPropagation()}
+            title={multi ? 'Multi-valued (click for single)' : 'Single-valued (click for multi)'}
+            aria-label={multi ? 'Multi-valued' : 'Single-valued'}
+            aria-pressed={multi}
+          >
+            {multi ? '∗' : '1'}
+          </button>
         </div>
+        <RemoveButton onClick={onCancel} title="Cancel" />
+        {autocomplete}
       </div>
     </div>
   )
@@ -349,7 +617,7 @@ export function TagView({ tag }: TagViewProps) {
 
             <div className="references-subsection">
               <div className="references-subsection-header references-subsection-static">
-                <span className="references-subsection-title">Schema</span>
+                <span className="references-subsection-title">Properties</span>
               </div>
               <TagSchemaList tag={tag} onHoist={handleHoist} />
             </div>

@@ -753,6 +753,9 @@ function PropertyValueOutlineItemInner({
             className="block-editor-input"
             contentEditable
             suppressContentEditableWarning
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
             onKeyDown={handleKeyDownWithMention}
             onInput={handleInputWithSuggest}
             onFocus={handleFocusWithSuggest}
