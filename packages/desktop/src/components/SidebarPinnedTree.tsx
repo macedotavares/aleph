@@ -19,34 +19,6 @@ function collapseKey(blockId: string) {
   return `sidebar-pinned:${blockId}`
 }
 
-function PinnedChildren({ parentId, depth }: { parentId: string; depth: number }) {
-  const { items } = useChildren(parentId)
-  if (items.length === 0) return null
-  return (
-    <>
-      {items.map((child) => (
-        <PinnedNode key={child.placement.id} block={child} depth={depth} isRoot={false} />
-      ))}
-    </>
-  )
-}
-
-// Pinned search nodes render their live results in place of stored children
-// so the sidebar entry behaves like the hoisted view — no query config UI is
-// shown here; expanding just reveals what currently matches.
-function PinnedSearchChildren({ blockId, depth }: { blockId: string; depth: number }) {
-  const { query } = useSearchQuery(blockId)
-  const { items } = useSearchResults(blockId, query)
-  if (items.length === 0) return null
-  return (
-    <>
-      {items.map((child) => (
-        <PinnedNode key={child.placement.id} block={child} depth={depth} isRoot={false} />
-      ))}
-    </>
-  )
-}
-
 function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth: number; isRoot: boolean }) {
   const { isCollapsed, toggleCollapsed } = useCollapseContext()
   const { navigateToBlock } = useNavigationContext()
@@ -54,6 +26,23 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   const key = collapseKey(block.block.id)
   const collapsed = isCollapsed(key)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+
+  // Children resolution: regular blocks pull from useChildren; search
+  // nodes pull live results. Both hooks are called unconditionally so
+  // hook order stays stable across re-renders (the irrelevant call
+  // returns []). The counted result drives `hasHiddenContent` on the
+  // bullet — without this the chevron appears for every pinned block,
+  // even childless ones, and clicking it cycles glyphs without
+  // revealing anything.
+  const isSearch = block.block.kind === 'search'
+  const { items: storedChildren } = useChildren(block.block.id)
+  const { query: searchQuery } = useSearchQuery(isSearch ? block.block.id : '')
+  const { items: searchChildren } = useSearchResults(
+    block.block.id,
+    isSearch ? searchQuery : null,
+  )
+  const childItems = isSearch ? searchChildren : storedChildren
+  const hasChildren = childItems.length > 0
 
   // Pinned-list rows render with a snapshot of the block's content from
   // `usePinnedBlocks`, which only refetches when a block is pinned/unpinned —
@@ -108,7 +97,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
         onContextMenu={handleContextMenu}
       >
         <BlockBullet
-          hasHiddenContent
+          hasHiddenContent={hasChildren}
           collapsed={collapsed}
           isClone={false}
           onToggleCollapse={() => toggleCollapsed(key)}
@@ -122,11 +111,14 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
           {contentToPlainText(content) || '(untitled)'}
         </button>
       </div>
-      {!collapsed && (
-        block.block.kind === 'search'
-          ? <PinnedSearchChildren blockId={block.block.id} depth={depth + 1} />
-          : <PinnedChildren parentId={block.block.id} depth={depth + 1} />
-      )}
+      {!collapsed && hasChildren && childItems.map((child) => (
+        <PinnedNode
+          key={child.placement.id}
+          block={child}
+          depth={depth + 1}
+          isRoot={false}
+        />
+      ))}
       {menuPos && (
         <ContextMenu x={menuPos.x} y={menuPos.y} onClose={closeMenu} className="block-context-menu">
           <button

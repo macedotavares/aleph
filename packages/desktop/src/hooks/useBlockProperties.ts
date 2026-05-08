@@ -73,5 +73,26 @@ export function useBlockProperties(blockId: string) {
     }))
   }, [properties])
 
-  return { properties, setProperty, addValue, removeValue, reorderValues }
+  // Delete a property entirely from this block — clears all values and
+  // the block_properties row. The property *definition* under the
+  // Properties anchor isn't touched; only this block's binding to it.
+  // For tag-bound properties, the inverse is `addProperty(definitionId)`
+  // which reseeds an empty row; the section's tray of removed-but-
+  // schema-defined properties drives that round-trip.
+  const removeProperty = useCallback(async (propertyDefId: string) => {
+    await localDataService.removeBlockProperty(blockId, propertyDefId)
+    setProperties(prev => prev.filter(p => p.propertyId !== propertyDefId))
+  }, [blockId])
+
+  // Re-attach a schema property to this block as an empty row. Refetches
+  // afterwards so the new row arrives populated with the right `key`,
+  // `propertyType`, etc. (the Rust insert produces just the row; the
+  // resolved view comes from the JOINing query).
+  const addProperty = useCallback(async (propertyDefId: string) => {
+    await localDataService.addBlockProperty(blockId, propertyDefId)
+    const fresh = await localDataService.getBlockProperties(blockId)
+    setProperties(fresh)
+  }, [blockId])
+
+  return { properties, setProperty, addValue, removeValue, reorderValues, removeProperty, addProperty }
 }

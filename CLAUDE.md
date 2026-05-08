@@ -4,6 +4,25 @@ You are helping build Aleph, a block-based tool for thought and open knowledge n
 The full product specification is at `docs/spec.md`. Read it when you need
 deeper context on any feature or design decision.
 
+The forward-looking work plan lives at `docs/roadmap.md` — read this when
+the user asks "what's next", when picking up a new stage, or when deciding
+sequencing. It's the durable companion to this file: `CLAUDE.md` is *how*
+to build, `docs/spec.md` is *what* to build, `docs/roadmap.md` is *what's
+next and in what order*.
+
+The structural-debt ledger for the view layer lives at
+`docs/architecture-audit.md`. Read this **before** adding any feature that
+touches block rendering, and consult its remediation backlog whenever the
+user asks "what's next?" — it tracks rule §10 violations alongside the
+forward roadmap.
+
+The visual counterpart — design tokens, primitive components, ad-hoc CSS
+drift — lives at `docs/design-system.md`. Read this **before** adding any
+new visual primitive (chip, button, empty state, color, spacing). Same
+hygiene as the architecture audit: shipped items marked, no silent
+additions. When the user asks "what's next?", check both alongside the
+forward roadmap.
+
 These instructions apply to every session. Follow them without exception.
 
 ---
@@ -136,6 +155,37 @@ All AI calls go through a provider-agnostic interface.
 ### 9. No server-side in-memory shared state
 Avoid anything that breaks under horizontal scaling.
 Background jobs must be queueable and retriable.
+
+### 10. Decorate, don't duplicate (outline-everything)
+Every block has exactly **one** rendering primitive. Context-specific
+affordances are decorations layered onto that primitive, driven by the
+block's kind. **Whenever you reach for a parallel component, that's a
+refactor signal — not a shortcut.**
+
+This is the UI-layer expression of "everything is a block": just as the
+data model has no distinction between original and reference, the UI
+must have no parallel renderers for the same conceptual entity. A
+property definition rendered in the tag schema panel and one rendered
+in the Properties anchor are the same block — they must surface the
+same affordances (type chip, multi flag, name editor) automatically.
+
+Practical rules:
+- Before writing a new component for a "special case," look for the
+  existing row primitive (`OutlineItem`, `BlockRowShell`, etc.) and
+  check whether a decoration on the existing row, keyed off block kind
+  or context, is sufficient.
+- If yes (default): extend the row primitive. The affordance surfaces
+  automatically wherever that block kind appears.
+- If genuinely no (functionally impossible — e.g. a chart over a
+  result set): document the exception in the commit message and keep
+  the deviation local.
+- When touching code near a duplicated renderer, consolidate it (or
+  file a concrete follow-up) rather than building next to it.
+- Specializations are wrappers/decorators, not replacements.
+
+This applies just as strongly to references sections, value fields,
+embeds, and any surface that displays blocks. They are
+outline-everything candidates by default.
 
 ---
 

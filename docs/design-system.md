@@ -1,0 +1,290 @@
+# Aleph Design System
+
+> **Living document.** The authoritative inventory of visual primitives
+> in Aleph, plus the structural-debt ledger for ad-hoc CSS, magic
+> numbers, and duplicated styling patterns. Visual counterpart to
+> `architecture-audit.md`.
+>
+> **For future Claude sessions:** when the user asks "what's next?" or
+> when about to add a visual primitive (chip, button, empty state,
+> color, spacing decision), **read this file first**. The "Remediation
+> backlog" is prioritized and status-tracked. Update it as items
+> ship — never delete shipped items; mark them `(✅ shipped <date>)`.
+
+Last full inventory: 2026-05-08 (D0 shipped same day).
+
+---
+
+## Why this exists
+
+Same logic as `CLAUDE.md` rule §10 ("decorate, don't duplicate") —
+applied to styling rather than behavior. Local-optimization pressure
+produces parallel CSS classes for the same conceptual primitive
+(chips, buttons, empty states) and hardcoded color/spacing magic
+numbers scattered across stylesheets.
+
+The architecture audit enforces single-renderer-per-block at the
+behavior layer. This document enforces single-primitive-per-visual-
+concept at the styling layer. Both are the same principle, applied at
+different altitudes.
+
+---
+
+## Token layers
+
+Status legend: ⚪ not extracted · 🟡 partial · ✅ extracted.
+
+Tokens are defined in `packages/desktop/src/styles/tokens.css` and
+imported once at app entry (`src/main.tsx`).
+
+### Colors ✅ (D0, partial — load-bearing tokens; long-tail deferred)
+
+Extracted in D0 (2026-05-08). Most-used semantic tokens shipped;
+long-tail one-off greys / shadows / niche reds remain as literals
+and are tracked under "Duplicates inventory" for a follow-up sweep.
+
+| Token | Hex | Used as |
+|---|---|---|
+| `--color-accent` | `#6366f1` | Primary accent (links, active chips, focus borders) |
+| `--color-accent-strong` | `#4f46e5` | Hover / active variant |
+| `--color-accent-deep` | `#4338ca` | On tinted background |
+| `--color-accent-bg` | `#eef2ff` | Default chip / pill background |
+| `--color-accent-bg-hover` | `#e0e7ff` | Tinted bg hover |
+| `--color-accent-bg-strong` | `#ddd6fe` | Multi-flag active |
+| `--color-accent-bg-faint` | `#f5f3ff` | Faintest tint (hover-only) |
+| `--color-accent-border-focus` | `#c7d2fe` | Focused input/select border |
+| `--color-text-strong` | `#111` | Strong primary text |
+| `--color-text` | `#333` | Default body text |
+| `--color-text-muted` | `#6b7280` | Subdued text |
+| `--color-text-subdued` | `#9ca3af` | More subdued (greyer) |
+| `--color-text-faint` | `#aaa` | Faintest hint / placeholder |
+| `--color-bg` | `#fff` | Page background |
+| `--color-surface-2` | `#f0f0f0` | Secondary surface |
+| `--color-surface-3` | `#fafafa` | Tertiary surface |
+| `--color-border` | `#e5e7eb` | Default border |
+| `--color-border-soft` | `#e0e0e0` | Softer variant |
+| `--color-border-strong` | `#d1d5db` | Stronger variant |
+| `--color-error` | `#b91c1c` | Error |
+| `--color-error-text` | `#c0392b` | Error text variant |
+| `--color-warning-bg` | `#fef3c7` | Warning chip bg (today/now date constants) |
+| `--color-warning-text` | `#92400e` | Warning chip text |
+
+**Long-tail deferred** (in "Duplicates inventory"): `#999`, `#888`,
+`#666`, `#bbb`, `#ccc`, `#ddd`, `#1a1a1a`, `#007aff`, `#ef4444`,
+`#1f2937`, various `rgba()` blends.
+
+### Spacing 🟡 (defined; replacements deferred)
+
+Tokens defined in `tokens.css`. Bulk replacement in `outliner.css`
+deferred — context-dependent (same `4px` is used as padding,
+margin, gap, top/left positioning, transforms). A future sweep will
+replace with semantic context.
+
+| Token | Value |
+|---|---|
+| `--space-1` | 2px |
+| `--space-2` | 4px |
+| `--space-3` | 6px |
+| `--space-4` | 8px |
+| `--space-5` | 12px |
+| `--space-6` | 16px |
+| `--space-7` | 24px |
+| `--space-8` | 32px |
+| `--space-gutter` | 28px (outliner indentation step) |
+
+In use today: `paddingLeft: 'var(--space-gutter)'` for the
+"+ Add property" row in TagView.
+
+### Radii ✅
+
+| Token | Value | Where |
+|---|---|---|
+| `--radius-sm` | 3px | Chips, inline-link pills |
+| `--radius-md` | 4px | Inputs, default rounded surfaces |
+| `--radius-lg` | 6px | Larger panels, popovers |
+| `--radius-pill` | 12px | Fully rounded chip / pill |
+| `--radius-round` | 999px | Circular avatars / dots |
+
+### Typography ✅
+
+| Token | Value |
+|---|---|
+| `--text-xs` | 11px |
+| `--text-sm` | 12px |
+| `--text-base` | 13px |
+| `--text-md` | 16px |
+| `--text-lg` | 18px |
+| `--text-xl` | 22px |
+| `--text-2xl` | 28px |
+| `--weight-normal` | 400 |
+| `--weight-medium` | 500 |
+| `--weight-bold` | 600 |
+
+---
+
+## Primitives (catalogued, not implemented)
+
+Each primitive consolidates 2–6 parallel CSS rule sets. Sketches what
+the unified API looks like; consolidation tracked in the remediation
+backlog.
+
+### `<Chip>` ⚪ — biggest single consolidation
+
+Today's parallel rule sets, all rendering "small rounded pill with
+text + optional remove/click affordance":
+
+| Class | Where | Notes |
+|---|---|---|
+| `.block-tag` | Outliner rows, hoist titles | Has icon + remove + name-button (navigates to tag view) |
+| `.search-clause-chip` | Search filter value chips | Read-only, with remove |
+| `.property-decoration-chip` | Type chip + multi flag on property defs | Read-only or click |
+| `.search-clause-chip-constant` | Today/now date constants in search | Yellow variant |
+| `.search-clause-quick-chip` | Today/now quick-add buttons | Outline-only style |
+| `.tag-schema-add` | "+ Add property" button | Half-chip, half-button |
+| `.date-property-value` | Date pill in property cells | Pill that opens a picker |
+
+Proposed variants on a single `<Chip>`:
+- `tone`: tinted | outlined | warning | muted
+- `removable`: yes/no
+- `interactive`: navigate-on-click | open-on-click | static
+- `icon`: optional leading icon
+
+This is **R6** in the architecture audit. Closing R6 = consolidating
+all of the above.
+
+### `<EmptyState>` ⚪
+
+Today's parallel placeholders:
+- "Pick a date" (date property cell — `.date-property-value.is-empty`)
+- "no properties yet" (search clause property select)
+- "No values yet" (search clause value picker)
+- "No blocks tagged X yet" (tag view, `.outliner-empty`)
+- "(unknown)" / "(empty)" sentinels scattered in PropertyValue rows
+
+Each is a one-off `<div>` or `<button>` with bespoke styling
+(sometimes italics, sometimes muted color, sometimes both).
+
+Proposed: `<EmptyState>` primitive — subdued text, never italics,
+optional CTA. One rule set.
+
+### `<Button>` ⚪
+
+Today: ad-hoc styling per call site. The hoist-title save button,
+clause-add buttons, "Add" property submit, "+ Tag", "+ Property",
+"Today" / "Tomorrow" navigation buttons (calendar nav), the bullet's
+own click-target — each is its own treatment.
+
+Proposed variants: `primary` | `secondary` | `ghost` | `icon-only`.
+
+### `<TextInput>` ⚪
+
+`.block-tag-input`, `.search-clause-input`, the contentEditable
+hoist-title and outline rows. The contentEditable pattern is its own
+beast (already partially primitive via `block-editor-input`); plain
+`<input>` patterns drift more.
+
+### `<Select>` ⚪
+
+`.search-clause-property-select`, `.search-clause-op-select`,
+`.tag-schema-type-select` (now `.property-decoration-chip` for the
+type chip), the boolean `true/false/—` select in search clauses.
+Native `<select>` with shared styling.
+
+### `<DisclosureToggle>` 🟡
+
+Already exists as a component (`DisclosureToggle.tsx`). Stays —
+consolidates a real pattern. Documented here so it doesn't get
+re-implemented.
+
+---
+
+## Duplicates inventory (today's reality)
+
+Beyond the primitive duplications above, miscellaneous drift caught
+during inventory:
+
+- **Two breadcrumb components** — `BreadcrumbBar` and the inline
+  `references-entry-breadcrumb` in `ListedBlockEntry`. Audit V5.
+- **Border-radius bias** — pills use 12px, inputs use 4px, chips use
+  3px. Inconsistent visual language.
+- **Inline `style={{...}}`** — scattered throughout (e.g.
+  `style={{ paddingLeft: '28px' }}`). These bypass the stylesheet
+  entirely; a token sweep needs to find and replace them too.
+- **Italic for "subdued/placeholder"** — used once
+  (`.date-property-value.is-empty`, removed on inventory). Pattern
+  not used anywhere else; flagged and corrected before adoption
+  could spread.
+- **Long-tail color one-offs** (post-D0): `#999` (9), `#888` (5),
+  `#666` (5), `#bbb` (3), `#ccc` (6), `#ddd` (2), `#1a1a1a` (6),
+  `#007aff` (5), `#ef4444` (3), `#1f2937` (3) — additional grey
+  shades and niche colors not folded into the D0 token set. Many
+  could collapse into existing tokens (`#999` ↔ `--color-text-muted`?)
+  or warrant new tokens. Defer to a follow-up sweep that decides
+  case-by-case.
+- **Inline-style spacing literals** (post-D0): 15 occurrences of
+  `style={{...}}` in `.tsx` files; most are dynamic (positioning,
+  transforms, computed widths), but a few are static spacing values
+  that could use tokens. Worth a focused pass after token coverage
+  expands beyond colors/typography/radii to spacing.
+- **Compound color values** (`rgba()` blends): not extracted in D0.
+  E.g. `rgba(99, 102, 241, 0.15)` is "accent at 15% alpha" — needs
+  either dedicated tokens (`--color-accent-glow`, `--color-accent-fade`)
+  or `color-mix()` with the base token. Decide when D1 (`<Chip>`)
+  forces consolidation.
+
+---
+
+## Remediation backlog (prioritized)
+
+| Item | Status | Sketch |
+|---|---|---|
+| **D0**. Extract design tokens | ✅ shipped 2026-05-08 | Color (load-bearing), typography, radius tokens extracted; spacing tokens defined but replacements deferred (context-dependent). 335 token references in `outliner.css`. Long-tail one-off colors and inline-style spacing literals tracked under Duplicates inventory. |
+| **D1**. `<Chip>` primitive (= audit R6) | 🟡 partial 2026-05-08 | First variant shipped: `<DashedAddButton>` consolidates `.search-setup-add-button` + `.property-tray-button` into one component + one `.dashed-add-button` class. Other chip variants (tag pills, ref-count badge, search-clause value chips, date pill) still parallel — fold them in incrementally. |
+| **D2**. `<EmptyState>` primitive | open | Replaces 5 hand-styled placeholders. Subdued text, optional CTA, never italics. |
+| **D3**. `<Button>` primitive | open | Primary / secondary / ghost / icon-only. |
+| **D4**. `<TextInput>` primitive | open | Plain inputs only; contentEditable stays as the editor primitive. |
+| **D5**. `<Select>` primitive | open | Native `<select>` wrapper with consistent styling. |
+
+**Sequencing:**
+- D0 first — small, contained, high leverage. Single PR.
+- D1 next — pairs with audit R2; visible payoff.
+- D2 thereafter — small, visible.
+- D3–D5 as items in the audit force consolidation. No pre-emptive
+  complete library.
+
+Items in this backlog interleave with `architecture-audit.md`'s
+backlog. When picking up "what's next," consult both.
+
+---
+
+## How this plugs into other plans
+
+- **`CLAUDE.md` rule §10** is the parent principle (behavior layer);
+  this doc is its visual counterpart.
+- **`docs/architecture-audit.md`** R5 (single breadcrumb) and R6
+  (shared `<Chip>`) live in both ledgers — same item, dual home.
+  Marking shipped in one mirrors to the other.
+- **`docs/roadmap.md`** Part 1 stages and Part 2 phases occasionally
+  need new visual primitives. When they do, the primitive lands here
+  before being used; no inline-CSS one-offs.
+- **`docs/plans/extract-design-tokens.md`** is the focused plan for
+  D0.
+
+---
+
+## Hygiene
+
+When making any change that adds, removes, or refactors visual styling:
+
+1. Open this file. Find the affected primitive or token.
+2. If shipping a fix: mark `(✅ shipped <YYYY-MM-DD> <commit>)` in the
+   status column. Don't delete; the trail is useful.
+3. If introducing a new ad-hoc pattern: add it to "Duplicates
+   inventory" with a remediation sketch. Don't silently accept drift.
+4. If proposing a new primitive: add a section under "Primitives"
+   with the variants and a list of existing patterns it would
+   replace.
+5. New tokens: add to the appropriate token table; update the count.
+
+This document is the durable counterweight to local-optimization
+pressure on the visual layer. Use it.

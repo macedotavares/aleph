@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FilterNode, PropertyDefinition, SearchQuery, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
@@ -7,6 +7,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { SearchClauseRow } from './SearchClauseRow.js'
+import { DashedAddButton } from './buttons/DashedAddButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
 // ---------------------------------------------------------------------------
@@ -21,6 +22,7 @@ export type ClauseDraft =
       id: string
       kind: 'property'
       propertyId: string
+      op: PropertyOp
       values: TypedValue[]
       not: boolean
     }
@@ -39,11 +41,15 @@ function clauseToFilter(c: ClauseDraft): FilterNode | null {
     if (!c.tag) return null
     inner = { kind: 'tag', tag: c.tag }
   } else {
-    if (!c.propertyId || c.values.length === 0) return null
+    if (!c.propertyId) return null
+    // exists / not-exists ignore the values list; everything else needs at
+    // least one value to be a meaningful filter.
+    const valuelessOp = c.op === 'exists' || c.op === 'not-exists'
+    if (!valuelessOp && c.values.length === 0) return null
     inner = {
       kind: 'property',
       propertyId: c.propertyId,
-      op: 'has-any',
+      op: c.op,
       values: c.values,
     }
   }
@@ -95,6 +101,7 @@ function filterToClause(node: FilterNode): ClauseDraft | null {
       id: nextDraftId(),
       kind: 'property',
       propertyId: inner.propertyId,
+      op: inner.op ?? 'has-any',
       values: inner.values ?? [],
       not,
     }
@@ -315,6 +322,36 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     }))
   }
 
+  // Drag-and-drop reorder. State lives at the panel level so each row
+  // can read whether it's the active drop target and render a position
+  // indicator. `dropTarget` is the row the cursor is over plus whether
+  // the drop would land above or below it (split at vertical midpoint).
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<
+    | { id: string; position: 'above' | 'below' }
+    | null
+  >(null)
+
+  const reorderClauses = (sourceId: string, targetId: string, position: 'above' | 'below') => {
+    setDraft((prev) => {
+      const fromIndex = prev.clauses.findIndex((c) => c.id === sourceId)
+      if (fromIndex === -1) return prev
+      let toIndex = prev.clauses.findIndex((c) => c.id === targetId)
+      if (toIndex === -1) return prev
+      // Insertion index in the target's frame (before any removal).
+      const insertIndex = position === 'above' ? toIndex : toIndex + 1
+      // No-op if the move would land in the same slot.
+      if (insertIndex === fromIndex || insertIndex === fromIndex + 1) return prev
+      const next = [...prev.clauses]
+      const [moved] = next.splice(fromIndex, 1)
+      if (!moved) return prev
+      // Removing the source shifts subsequent indices left by one.
+      const adjustedInsert = fromIndex < insertIndex ? insertIndex - 1 : insertIndex
+      next.splice(adjustedInsert, 0, moved)
+      return { ...prev, clauses: next }
+    })
+  }
+
   const removeClause = (id: string) => {
     setDraft((prev) => ({
       ...prev,
@@ -341,6 +378,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
           id: nextDraftId(),
           kind: 'property',
           propertyId: effectiveDefinitions[0]?.id ?? '',
+          op: 'has-any',
           values: [],
           not: false,
         },
@@ -438,14 +476,40 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 onRemove={() => removeClause(clause.id)}
                 onValidateTag={(tag) => validateTagChange(clause.id, tag)}
                 formatPropertyName={formatPropertyName}
+                isDragging={draggingId === clause.id}
+                dropPosition={
+                  dropTarget && dropTarget.id === clause.id
+                    ? dropTarget.position
+                    : null
+                }
+                onDragStart={() => setDraggingId(clause.id)}
+                onDragEnd={() => {
+                  setDraggingId(null)
+                  setDropTarget(null)
+                }}
+                onDragOverPosition={(position) => {
+                  if (!draggingId || draggingId === clause.id) return
+                  setDropTarget((prev) =>
+                    prev && prev.id === clause.id && prev.position === position
+                      ? prev
+                      : { id: clause.id, position },
+                  )
+                }}
+                onDragLeavePosition={() => {
+                  setDropTarget((prev) => (prev?.id === clause.id ? null : prev))
+                }}
+                onDrop={(sourceId, position) => {
+                  reorderClauses(sourceId, clause.id, position)
+                  setDraggingId(null)
+                  setDropTarget(null)
+                }}
               />
             ))}
-            <div className="search-setup-row search-setup-actions">
-              <button className="search-setup-add-button" onClick={addTagClause}>
+            <div className="dashed-add-row search-setup-actions">
+              <DashedAddButton onClick={addTagClause}>
                 + Tag
-              </button>
-              <button
-                className="search-setup-add-button"
+              </DashedAddButton>
+              <DashedAddButton
                 onClick={addPropertyClause}
                 disabled={
                   allowedPropertyIds !== null && effectiveDefinitions.length === 0
@@ -457,7 +521,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 }
               >
                 + Property
-              </button>
+              </DashedAddButton>
             </div>
           </div>
         </div>

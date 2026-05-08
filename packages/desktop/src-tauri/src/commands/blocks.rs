@@ -42,6 +42,25 @@ pub(crate) fn ensure_library_placement(
     {
         return Ok(());
     }
+    // Calendar descendants (year/month/day blocks) live under Days and
+    // shouldn't be cloned into Library — promoting a day block via a
+    // property-value rebind would create a misleading second "home" for
+    // it under the Library tree.
+    let in_calendar: i64 = conn
+        .query_row(
+            "WITH RECURSIVE chain(id) AS ( \
+               SELECT parent_id FROM placements WHERE block_id = ?1 \
+               UNION \
+               SELECT p.parent_id FROM placements p JOIN chain c ON p.block_id = c.id \
+             ) \
+             SELECT EXISTS(SELECT 1 FROM chain WHERE id = ?2)",
+            rusqlite::params![block_id, DAYS_BLOCK_ID],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    if in_calendar > 0 {
+        return Ok(());
+    }
     let child_count: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM placements WHERE parent_id = ?1",
@@ -317,6 +336,195 @@ pub fn remove_tag(
     )?;
     let _ = sync_tx.0.try_send(());
     Ok(())
+}
+
+/// Rename `old_name` to `new_name` everywhere a tag string appears: on
+/// `block_tags`, on `tag_properties` (preserving the schema binding),
+/// and inside any `block_search_queries.query_json` that references the
+/// tag in a `kind: "tag"` filter node. Bumps `updated_at` on every block
+/// touched so the org-sync watcher rewrites the file with the new tag
+/// names. Rejects empty names, no-ops on identical names, and refuses to
+/// rename onto an existing tag (caller can manually re-tag if a merge is
+/// desired).
+#[tauri::command]
+pub fn rename_tag(
+    old_name: String,
+    new_name: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    if new_name.trim().is_empty() {
+        return Err(AppError::InvalidInput("tag name cannot be empty".into()));
+    }
+    if old_name == new_name {
+        return Ok(());
+    }
+
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+
+    // Collision guard: refuse if anything already uses new_name.
+    let collision: i64 = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM block_tags WHERE tag = ?1) \
+             + EXISTS(SELECT 1 FROM tag_properties WHERE tag = ?1)",
+            rusqlite::params![new_name],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    if collision > 0 {
+        return Err(AppError::InvalidInput(format!(
+            "tag '{}' already exists",
+            new_name
+        )));
+    }
+
+    // Block-tag membership.
+    conn.execute(
+        "UPDATE block_tags SET tag = ?1 WHERE tag = ?2",
+        rusqlite::params![new_name, old_name],
+    )?;
+
+    // Schema binding.
+    conn.execute(
+        "UPDATE tag_properties SET tag = ?1 WHERE tag = ?2",
+        rusqlite::params![new_name, old_name],
+    )?;
+
+    // Search-node queries: walk every saved JSON and rewrite tag-kind
+    // filter nodes whose `tag` field matches the old name.
+    let rows: Vec<(String, String)> = {
+        let mut stmt = conn.prepare("SELECT block_id, query_json FROM block_search_queries")?;
+        let iter = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for r in iter {
+            out.push(r?);
+        }
+        out
+    };
+
+    for (block_id, json_text) in rows {
+        let mut value: serde_json::Value = match serde_json::from_str(&json_text) {
+            Ok(v) => v,
+            Err(_) => continue, // malformed JSON: leave it; set_block_kind clears such rows on its own.
+        };
+        if rewrite_tag_in_filter_value(&mut value, &old_name, &new_name) {
+            let updated = serde_json::to_string(&value).map_err(|e| {
+                AppError::InvalidInput(format!("re-serialize search query: {e}"))
+            })?;
+            conn.execute(
+                "UPDATE block_search_queries SET query_json = ?1, updated_at = ?2 WHERE block_id = ?3",
+                rusqlite::params![updated, now, block_id],
+            )?;
+            // Bump the search-node block so org-sync picks up the JSON.
+            conn.execute(
+                "UPDATE blocks SET updated_at = ?1 WHERE id = ?2",
+                rusqlite::params![now, block_id],
+            )?;
+        }
+    }
+
+    // Bump every block now carrying the renamed tag so the org rewriter
+    // emits the new heading-tag string.
+    conn.execute(
+        "UPDATE blocks SET updated_at = ?1 \
+         WHERE id IN (SELECT block_id FROM block_tags WHERE tag = ?2)",
+        rusqlite::params![now, new_name],
+    )?;
+
+    let _ = sync_tx.0.try_send(());
+    Ok(())
+}
+
+/// Recursively walk a JSON value, rewriting any object of the form
+/// `{"kind":"tag","tag":"<old>"}` so its tag becomes `<new>`. Returns
+/// true if at least one node was rewritten.
+fn rewrite_tag_in_filter_value(
+    v: &mut serde_json::Value,
+    old: &str,
+    new: &str,
+) -> bool {
+    match v {
+        serde_json::Value::Object(map) => {
+            let mut changed = false;
+            let is_tag_node = map
+                .get("kind")
+                .and_then(|k| k.as_str())
+                .map(|k| k == "tag")
+                .unwrap_or(false);
+            if is_tag_node {
+                if let Some(tag) = map.get_mut("tag") {
+                    if tag.as_str() == Some(old) {
+                        *tag = serde_json::Value::String(new.to_string());
+                        changed = true;
+                    }
+                }
+            }
+            for (_, val) in map.iter_mut() {
+                if rewrite_tag_in_filter_value(val, old, new) {
+                    changed = true;
+                }
+            }
+            changed
+        }
+        serde_json::Value::Array(arr) => {
+            let mut changed = false;
+            for val in arr.iter_mut() {
+                if rewrite_tag_in_filter_value(val, old, new) {
+                    changed = true;
+                }
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod rewrite_tag_in_filter_value_tests {
+    use super::*;
+
+    #[test]
+    fn rewrites_top_level_tag_node() {
+        let mut v: serde_json::Value =
+            serde_json::from_str(r#"{"kind":"tag","tag":"old"}"#).unwrap();
+        assert!(rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert_eq!(v["tag"], serde_json::Value::String("new".into()));
+    }
+
+    #[test]
+    fn leaves_unrelated_tag_nodes_untouched() {
+        let mut v: serde_json::Value =
+            serde_json::from_str(r#"{"kind":"tag","tag":"other"}"#).unwrap();
+        assert!(!rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert_eq!(v["tag"], serde_json::Value::String("other".into()));
+    }
+
+    #[test]
+    fn rewrites_nested_in_all_group() {
+        let mut v: serde_json::Value = serde_json::from_str(
+            r#"{"kind":"all","children":[{"kind":"tag","tag":"old"},{"kind":"tag","tag":"keep"}]}"#,
+        )
+        .unwrap();
+        assert!(rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert_eq!(v["children"][0]["tag"], serde_json::Value::String("new".into()));
+        assert_eq!(v["children"][1]["tag"], serde_json::Value::String("keep".into()));
+    }
+
+    #[test]
+    fn does_not_touch_property_tag_field_lookalikes() {
+        // A `kind: "property"` node may legitimately have a `tag`-named
+        // sub-key in some user-authored shape. We only rewrite when
+        // kind == "tag" specifically.
+        let mut v: serde_json::Value = serde_json::from_str(
+            r#"{"kind":"property","propertyId":"x","tag":"old","values":[]}"#,
+        )
+        .unwrap();
+        assert!(!rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert_eq!(v["tag"], serde_json::Value::String("old".into()));
+    }
 }
 
 #[tauri::command]
@@ -633,6 +841,42 @@ pub fn update_block(
 ) -> Result<Block, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
+
+    // Property-definition rename collision check. Property defs are
+    // matched by name via `find_or_create_property_definition`; two
+    // defs sharing a name produces undefined lookup behavior. When this
+    // block is a property def and the new name (trimmed) is already
+    // owned by a different def, reject the rename. Caller surfaces the
+    // error inline.
+    let is_property_def: i64 = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?1)",
+            [&id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    if is_property_def > 0 {
+        let trimmed = content.trim();
+        if !trimmed.is_empty() {
+            let collision: i64 = conn
+                .query_row(
+                    "SELECT EXISTS( \
+                       SELECT 1 FROM property_definitions pd \
+                       JOIN blocks b ON b.id = pd.id \
+                       WHERE b.content = ?1 AND pd.id != ?2 \
+                         AND b.id NOT IN (SELECT block_id FROM trash))",
+                    rusqlite::params![trimmed, id],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            if collision > 0 {
+                return Err(AppError::InvalidInput(format!(
+                    "Property \"{}\" already exists.",
+                    trimmed
+                )));
+            }
+        }
+    }
 
     let rows = conn.execute(
         "UPDATE blocks SET content = ?1, type = ?2, updated_at = ?3 WHERE id = ?4",
@@ -1084,18 +1328,21 @@ pub fn remove_tag_property(
     get_tag_schema_inner(&conn, &tag)
 }
 
-// Keep old commands as wrappers for backward compat
+// Keep old commands as wrappers for backward compat. `prop_type` is honored
+// only when a fresh property definition is created — for an existing
+// definition (matched by name), the type stays put. Edit the type
+// explicitly via update_property_definition.
 #[tauri::command]
 pub fn add_schema_property(
     tag: String,
     key: String,
+    prop_type: Option<String>,
     state: State<DbState>,
     sync_tx: State<OrgSyncTx>,
 ) -> Result<Vec<TagSchemaProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
-    // Find or create property definition by name
-    let def_id = find_or_create_property_definition(&conn, &key, now)?;
+    let def_id = find_or_create_property_definition(&conn, &key, now, prop_type.as_deref())?;
     drop(conn);
     add_tag_property(tag, def_id, state, sync_tx)
 }
@@ -1531,6 +1778,95 @@ pub fn rebind_property_value_ref(
     Ok(())
 }
 
+/// Re-attach a schema property to a block — the inverse of
+/// `remove_block_property` for tag-bound properties. Inserts an empty
+/// `block_properties` row with source='tag', mirroring what `add_tag`
+/// does at the schema-binding level. Used by the properties section's
+/// "tray" of removed-but-schema-defined properties: when the user
+/// clicks `+ <Property>`, this command reseeds the row.
+///
+/// Idempotent: if the row already exists for this (block, property) the
+/// call is a no-op. The caller is responsible for ensuring the property
+/// is genuinely schema-defined on this block (i.e. one of the block's
+/// tags binds it). The command itself doesn't enforce that — it'll
+/// happily attach any property to any block, which is acceptable
+/// because adhoc properties are also allowed.
+#[tauri::command]
+pub fn add_block_property(
+    block_id: String,
+    property_id: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+    let exists: i64 = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM block_properties WHERE block_id = ?1 AND property_id = ?2)",
+            rusqlite::params![block_id, property_id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+    if exists > 0 {
+        return Ok(());
+    }
+    let key_name: String = conn
+        .query_row(
+            "SELECT content FROM blocks WHERE id = ?1",
+            [&property_id],
+            |row| row.get(0),
+        )
+        .map_err(|_| AppError::NotFound(property_id.clone()))?;
+    let bp_id = Uuid::new_v4().to_string();
+    conn.execute(
+        "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) \
+         VALUES (?1, ?2, ?3, '', 'tag', ?4, ?5, ?5)",
+        rusqlite::params![bp_id, block_id, key_name, property_id, now],
+    )?;
+    let _ = sync_tx.0.try_send(());
+    Ok(())
+}
+
+/// Delete a property entirely from a block, regardless of source. Removes
+/// every `block_property_values` row for the property on this block, then
+/// the `block_properties` row itself. Used by the block's properties
+/// section "×" affordance, so a user can clean up orphaned properties left
+/// behind by tag changes (or just clear an adhoc property in one click
+/// rather than removing values one at a time).
+///
+/// Idempotent: if the property doesn't exist on the block the call is a
+/// no-op.
+#[tauri::command]
+pub fn remove_block_property(
+    block_id: String,
+    property_id: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    // Collect bp.id for this (block, property_def) pair so we can
+    // cascade delete the value rows by FK.
+    let bp_id: Option<String> = conn
+        .query_row(
+            "SELECT id FROM block_properties WHERE block_id = ?1 AND property_id = ?2",
+            rusqlite::params![block_id, property_id],
+            |row| row.get(0),
+        )
+        .ok();
+    if let Some(bpid) = bp_id {
+        conn.execute(
+            "DELETE FROM block_property_values WHERE property_id = ?1",
+            rusqlite::params![bpid],
+        )?;
+        conn.execute(
+            "DELETE FROM block_properties WHERE id = ?1",
+            rusqlite::params![bpid],
+        )?;
+    }
+    let _ = sync_tx.0.try_send(());
+    Ok(())
+}
+
 #[tauri::command]
 pub fn remove_property_value(
     value_id: String,
@@ -1645,7 +1981,12 @@ pub fn get_property_value_suggestions(
 // Property definitions CRUD
 // ---------------------------------------------------------------------------
 
-fn find_or_create_property_definition(conn: &rusqlite::Connection, name: &str, now: i64) -> Result<String, AppError> {
+fn find_or_create_property_definition(
+    conn: &rusqlite::Connection,
+    name: &str,
+    now: i64,
+    prop_type: Option<&str>,
+) -> Result<String, AppError> {
     // Try to find existing
     let existing: Option<String> = conn
         .query_row(
@@ -1679,9 +2020,10 @@ fn find_or_create_property_definition(conn: &rusqlite::Connection, name: &str, n
         "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         rusqlite::params![placement_id, def_id, PROPERTIES_BLOCK_ID, pos, now],
     )?;
+    let resolved_type = prop_type.unwrap_or("text");
     conn.execute(
-        "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?1, 'text', 1, ?2, ?2)",
-        rusqlite::params![def_id, now],
+        "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?1, ?2, 1, ?3, ?3)",
+        rusqlite::params![def_id, resolved_type, now],
     )?;
     Ok(def_id)
 }

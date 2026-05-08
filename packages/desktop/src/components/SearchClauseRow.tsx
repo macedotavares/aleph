@@ -1,8 +1,73 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Block, PropertyDefinition, TypedValue } from '@aleph/shared'
+import type { Block, PrimitiveType, PropertyDefinition, PropertyOp, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { CalendarDatePicker } from './CalendarDatePicker.js'
+import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
+
+// Op options per property type. Each option's label is self-contained
+// (it includes any negation directly: "is not", "is empty"), so the
+// property clause editor needs no separate verb toggle — the op chip
+// reads as the predicate verb. Tag clauses keep their is/is-not verb
+// because tags don't have ops.
+//
+// Type-specific filtering keeps nonsensical ops out of the picker
+// (a text property like Author shouldn't offer `<`). When the user
+// switches a clause's property to a different type and the current op
+// isn't valid for the new type, the editor falls back to a sane
+// default (the first option for that type).
+type OpOption = { value: PropertyOp; label: string }
+
+const COMPARABLE_OPS: OpOption[] = [
+  { value: 'eq', label: 'is' },
+  { value: 'neq', label: 'is not' },
+  { value: 'lt', label: '<' },
+  { value: 'lte', label: '≤' },
+  { value: 'gt', label: '>' },
+  { value: 'gte', label: '≥' },
+  { value: 'exists', label: 'is set' },
+  { value: 'not-exists', label: 'is empty' },
+]
+
+const STRINGY_OPS: OpOption[] = [
+  { value: 'eq', label: 'is' },
+  { value: 'neq', label: 'is not' },
+  { value: 'has-any', label: 'is any of' },
+  { value: 'exists', label: 'is set' },
+  { value: 'not-exists', label: 'is empty' },
+]
+
+const BOOLEAN_OPS: OpOption[] = [
+  { value: 'eq', label: 'is' },
+  { value: 'exists', label: 'is set' },
+  { value: 'not-exists', label: 'is empty' },
+]
+
+function opOptionsForType(propType: PrimitiveType): OpOption[] {
+  switch (propType) {
+    case 'number':
+    case 'date':
+      return COMPARABLE_OPS
+    case 'boolean':
+      return BOOLEAN_OPS
+    case 'text':
+    case 'url':
+    case 'image':
+    case 'file':
+    case 'location':
+    default:
+      return STRINGY_OPS
+  }
+}
+
+// Comparison ops take exactly one value — chip multiplicity collapses on
+// switch from has-any.
+const SINGLE_VALUE_OPS: ReadonlySet<PropertyOp> = new Set([
+  'eq', 'neq', 'lt', 'lte', 'gt', 'gte',
+])
+
+const VALUELESS_OPS: ReadonlySet<PropertyOp> = new Set(['exists', 'not-exists'])
 
 interface SearchClauseRowProps {
   clause: ClauseDraft
@@ -13,6 +78,17 @@ interface SearchClauseRowProps {
   onRemove: () => void
   onValidateTag?: (tag: string) => Promise<string | null>
   formatPropertyName: (name: string) => string
+  // Drag-reorder: state and callbacks owned by the panel; the row is
+  // a controlled drag participant. `dropPosition` is non-null only
+  // when this row is the active drop target — drives the inline
+  // indicator above/below the row.
+  isDragging?: boolean
+  dropPosition?: 'above' | 'below' | null
+  onDragStart?: () => void
+  onDragEnd?: () => void
+  onDragOverPosition?: (position: 'above' | 'below') => void
+  onDragLeavePosition?: () => void
+  onDrop?: (sourceId: string, position: 'above' | 'below') => void
 }
 
 export function SearchClauseRow({
@@ -24,7 +100,66 @@ export function SearchClauseRow({
   onRemove,
   onValidateTag,
   formatPropertyName,
+  isDragging = false,
+  dropPosition = null,
+  onDragStart,
+  onDragEnd,
+  onDragOverPosition,
+  onDragLeavePosition,
+  onDrop,
 }: SearchClauseRowProps) {
+  const rowRef = useRef<HTMLDivElement>(null)
+
+  const handleDragStart = (e: React.DragEvent<HTMLSpanElement>) => {
+    e.dataTransfer.setData('text/plain', clause.id)
+    e.dataTransfer.effectAllowed = 'move'
+    // Use the whole row as the drag preview rather than the tiny grip
+    // icon, which would otherwise be the default for a draggable
+    // child element.
+    if (rowRef.current) {
+      const rect = rowRef.current.getBoundingClientRect()
+      e.dataTransfer.setDragImage(
+        rowRef.current,
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+      )
+    }
+    onDragStart?.()
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!onDragOverPosition) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    const rect = e.currentTarget.getBoundingClientRect()
+    const midpoint = rect.top + rect.height / 2
+    onDragOverPosition(e.clientY < midpoint ? 'above' : 'below')
+  }
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!onDragLeavePosition) return
+    // dragleave fires when the cursor enters a child too. Only fire
+    // the leave callback when the cursor genuinely leaves the row —
+    // detect by checking relatedTarget against the row element.
+    if (
+      rowRef.current &&
+      e.relatedTarget instanceof Node &&
+      rowRef.current.contains(e.relatedTarget)
+    ) {
+      return
+    }
+    onDragLeavePosition()
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!onDrop) return
+    e.preventDefault()
+    const sourceId = e.dataTransfer.getData('text/plain')
+    if (!sourceId || sourceId === clause.id) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const midpoint = rect.top + rect.height / 2
+    onDrop(sourceId, e.clientY < midpoint ? 'above' : 'below')
+  }
   // Verb toggle reads `is` / `is not` between subject and value, so the row
   // scans as natural English ("Tag is album", "Rating is not 4"). It stays a
   // visible affordance — subdued in the positive case, highlighted in the
@@ -39,8 +174,30 @@ export function SearchClauseRow({
     </button>
   )
 
+  const dropClass = dropPosition === 'above'
+    ? ' is-drop-above'
+    : dropPosition === 'below'
+      ? ' is-drop-below'
+      : ''
+
   return (
-    <div className="search-setup-row search-clause-row">
+    <div
+      ref={rowRef}
+      className={`search-setup-row search-clause-row${isDragging ? ' is-dragging' : ''}${dropClass}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <span
+        className="search-clause-drag-handle"
+        draggable
+        onDragStart={handleDragStart}
+        onDragEnd={onDragEnd}
+        title="Drag to reorder"
+        aria-label="Drag to reorder"
+      >
+        <span className="material-symbols-rounded">drag_indicator</span>
+      </span>
       {clause.kind === 'tag' ? (
         <TagClauseEditor
           tag={clause.tag}
@@ -54,7 +211,6 @@ export function SearchClauseRow({
           clause={clause}
           definitions={definitions}
           propertyById={propertyById}
-          verb={verb}
           onChange={onChange}
           formatPropertyName={formatPropertyName}
         />
@@ -208,67 +364,57 @@ function PropertyClauseEditor({
   clause,
   definitions,
   propertyById,
-  verb,
   onChange,
   formatPropertyName,
 }: {
   clause: Extract<ClauseDraft, { kind: 'property' }>
   definitions: PropertyDefinition[]
   propertyById: Map<string, PropertyDefinition>
-  verb: ReactNode
   onChange: (patch: Partial<ClauseDraft>) => void
   formatPropertyName: (name: string) => string
 }) {
   const def = propertyById.get(clause.propertyId)
-  const [picker, setPicker] = useState<{
-    candidates: Block[]
-    open: boolean
-    query: string
-  }>({ candidates: [], open: false, query: '' })
-  const wrapRef = useRef<HTMLDivElement>(null)
+  const propType: PrimitiveType = def?.type ?? 'text'
+  const opOptions = opOptionsForType(propType)
+  // If the clause's current op isn't valid for this property's type
+  // (e.g. user switched from a number prop to a text prop while op
+  // was `<`), fall back to the first option for the new type.
+  const opIsValid = opOptions.some((o) => o.value === clause.op)
+  const effectiveOp: PropertyOp = opIsValid ? clause.op : (opOptions[0]?.value ?? 'eq')
+  const isSingle = SINGLE_VALUE_OPS.has(effectiveOp)
+  const isValueless = VALUELESS_OPS.has(effectiveOp)
 
-  // Load candidate values whenever the property changes or the picker opens.
-  useEffect(() => {
-    if (!picker.open || !clause.propertyId) return
-    let cancelled = false
-    localDataService
-      .getPropertyValueSuggestions(clause.propertyId, picker.query, null)
-      .then((blocks) => {
-        if (!cancelled) setPicker((p) => ({ ...p, candidates: blocks }))
-      })
-    return () => {
-      cancelled = true
+  // Switching op may invalidate the current values shape — collapse to
+  // one value when moving from has-any to a comparison op, clear when
+  // moving to exists / not-exists. Keep the existing single value when
+  // going the other way (has-any can carry one chip just fine).
+  const handleOpChange = (next: PropertyOp) => {
+    if (VALUELESS_OPS.has(next)) {
+      onChange({ op: next, values: [] })
+      return
     }
-  }, [clause.propertyId, picker.open, picker.query])
-
-  useEffect(() => {
-    if (!picker.open) return
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setPicker((p) => ({ ...p, open: false }))
-      }
+    if (SINGLE_VALUE_OPS.has(next) && clause.values.length > 1) {
+      onChange({ op: next, values: clause.values.slice(0, 1) })
+      return
     }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [picker.open])
-
-  const toggleValue = (block: Block) => {
-    const existing = clause.values.find((v) => v.refBlockId === block.id)
-    let next: TypedValue[]
-    if (existing) {
-      next = clause.values.filter((v) => v.refBlockId !== block.id)
-    } else {
-      const valueType = def?.type ?? 'text'
-      next = [
-        ...clause.values,
-        { type: valueType, raw: block.content, refBlockId: block.id },
-      ]
-    }
-    onChange({ values: next })
+    onChange({ op: next })
   }
 
+  // Switching property may put the current op out of range for the new
+  // type. Detect the mismatch in an effect and silently rewrite the op
+  // to the first valid one for the new type, also clearing values
+  // (different type → existing values were typed for the old shape).
+  useEffect(() => {
+    if (!def) return
+    if (!opOptions.some((o) => o.value === clause.op)) {
+      onChange({ op: opOptions[0]?.value ?? 'eq', values: [] })
+    }
+    // We intentionally depend on def.type, not the full def, so an
+    // unrelated def edit (e.g. rename) doesn't re-fire this.
+  }, [def?.type, clause.op, onChange]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="search-clause-property" ref={wrapRef}>
+    <div className="search-clause-property">
       <select
         className="search-clause-property-select"
         value={clause.propertyId}
@@ -287,68 +433,331 @@ function PropertyClauseEditor({
           </option>
         ))}
       </select>
-      {verb}
-      <div className="search-clause-values">
-        {clause.values.map((v) => (
-          <span key={v.refBlockId ?? v.raw} className="search-clause-chip">
-            {v.raw || '(empty)'}
-            <button
-              className="search-clause-chip-remove"
-              onClick={() =>
-                onChange({
-                  values: clause.values.filter(
-                    (x) => (x.refBlockId ?? x.raw) !== (v.refBlockId ?? v.raw),
-                  ),
-                })
-              }
-            >
-              ×
-            </button>
-          </span>
+      <select
+        className="search-clause-op-select"
+        value={effectiveOp}
+        onChange={(e) => handleOpChange(e.target.value as PropertyOp)}
+      >
+        {opOptions.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
         ))}
-        <button
-          className="search-clause-add-value"
-          onClick={() => setPicker((p) => ({ ...p, open: !p.open, query: '' }))}
-        >
-          + value
-        </button>
-        {picker.open && (
-          <div className="search-clause-suggestions">
-            <input
-              type="text"
-              className="search-clause-input search-clause-suggestion-search"
-              autoFocus
-              value={picker.query}
-              placeholder="search values"
-              onChange={(e) =>
-                setPicker((p) => ({ ...p, query: e.target.value }))
-              }
-            />
-            {picker.candidates.length === 0 && (
-              <div className="search-clause-suggestion-empty">
-                No values yet.
-              </div>
-            )}
-            {picker.candidates.map((c) => {
-              const selected = clause.values.some((v) => v.refBlockId === c.id)
-              return (
-                <button
-                  key={c.id}
-                  className={`search-clause-suggestion${
-                    selected ? ' is-selected' : ''
-                  }`}
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    toggleValue(c)
-                  }}
-                >
-                  {c.content}
-                </button>
+      </select>
+      {!isValueless && (
+        isSingle ? (
+          <SingleValueEditor
+            propType={propType}
+            value={clause.values[0] ?? null}
+            onChange={(v) => onChange({ values: v ? [v] : [] })}
+          />
+        ) : (
+          <MultiValuePicker
+            propertyId={clause.propertyId}
+            propType={propType}
+            values={clause.values}
+            onChange={(values) => onChange({ values })}
+          />
+        )
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Multi-value picker (used for has-any / has-all). The original chip-based
+// picker, hoisted here unchanged so the op-aware shell can swap editors.
+// ---------------------------------------------------------------------------
+
+function MultiValuePicker({
+  propertyId,
+  propType,
+  values,
+  onChange,
+}: {
+  propertyId: string
+  propType: PrimitiveType
+  values: TypedValue[]
+  onChange: (values: TypedValue[]) => void
+}) {
+  const [picker, setPicker] = useState<{
+    candidates: Block[]
+    open: boolean
+    query: string
+  }>({ candidates: [], open: false, query: '' })
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!picker.open || !propertyId) return
+    let cancelled = false
+    localDataService
+      .getPropertyValueSuggestions(propertyId, picker.query, null)
+      .then((blocks) => {
+        if (!cancelled) setPicker((p) => ({ ...p, candidates: blocks }))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [propertyId, picker.open, picker.query])
+
+  useEffect(() => {
+    if (!picker.open) return
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setPicker((p) => ({ ...p, open: false }))
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [picker.open])
+
+  const toggleValue = (block: Block) => {
+    const existing = values.find((v) => v.refBlockId === block.id)
+    if (existing) {
+      onChange(values.filter((v) => v.refBlockId !== block.id))
+    } else {
+      onChange([
+        ...values,
+        { type: propType, raw: block.content, refBlockId: block.id },
+      ])
+    }
+  }
+
+  return (
+    <div className="search-clause-values" ref={wrapRef}>
+      {values.map((v) => (
+        <span key={v.refBlockId ?? v.raw} className="search-clause-chip">
+          {v.raw || '(empty)'}
+          <button
+            className="search-clause-chip-remove"
+            onClick={() =>
+              onChange(
+                values.filter(
+                  (x) => (x.refBlockId ?? x.raw) !== (v.refBlockId ?? v.raw),
+                ),
               )
-            })}
-          </div>
-        )}
-      </div>
+            }
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <button
+        className="search-clause-add-value"
+        onClick={() => setPicker((p) => ({ ...p, open: !p.open, query: '' }))}
+      >
+        + value
+      </button>
+      {picker.open && (
+        <div className="search-clause-suggestions">
+          <input
+            type="text"
+            className="search-clause-input search-clause-suggestion-search"
+            autoFocus
+            value={picker.query}
+            placeholder="search values"
+            onChange={(e) =>
+              setPicker((p) => ({ ...p, query: e.target.value }))
+            }
+          />
+          {picker.candidates.length === 0 && (
+            <div className="search-clause-suggestion-empty">
+              No values yet.
+            </div>
+          )}
+          {picker.candidates.map((c) => {
+            const selected = values.some((v) => v.refBlockId === c.id)
+            return (
+              <button
+                key={c.id}
+                className={`search-clause-suggestion${
+                  selected ? ' is-selected' : ''
+                }`}
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  toggleValue(c)
+                }}
+              >
+                {c.content}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Single-value editor (used for eq, neq, lt, lte, gt, gte). Renders a typed
+// input matching the property type. Date types also offer Today/Now quick
+// picks that resolve to a `dateConstant` rather than a literal date — saved
+// searches stay live as time advances.
+// ---------------------------------------------------------------------------
+
+function SingleValueEditor({
+  propType,
+  value,
+  onChange,
+}: {
+  propType: PrimitiveType
+  value: TypedValue | null
+  onChange: (v: TypedValue | null) => void
+}) {
+  const display =
+    value?.dateConstant === 'today'
+      ? 'today'
+      : value?.dateConstant === 'now'
+        ? 'now'
+        : value?.raw ?? ''
+
+  const setRaw = (raw: string) => {
+    if (raw === '') onChange(null)
+    else onChange({ type: propType, raw })
+  }
+
+  const setDateConstant = (c: 'today' | 'now') => {
+    onChange({ type: propType, raw: '', dateConstant: c })
+  }
+
+  if (propType === 'date') {
+    return (
+      <DateClauseValue
+        value={value}
+        onChange={onChange}
+        onSetConstant={setDateConstant}
+      />
+    )
+  }
+  if (propType === 'number') {
+    return (
+      <input
+        type="number"
+        className="search-clause-input search-clause-input-number"
+        value={value?.raw ?? ''}
+        placeholder="0"
+        onChange={(e) => setRaw(e.target.value)}
+      />
+    )
+  }
+  if (propType === 'boolean') {
+    return (
+      <select
+        className="search-clause-op-select"
+        value={value?.raw ?? ''}
+        onChange={(e) => setRaw(e.target.value)}
+      >
+        <option value="">—</option>
+        <option value="true">true</option>
+        <option value="false">false</option>
+      </select>
+    )
+  }
+  // text, url, image, location, file — plain text input.
+  return (
+    <input
+      type="text"
+      className="search-clause-input"
+      value={value?.raw ?? ''}
+      placeholder="value"
+      onChange={(e) => setRaw(e.target.value)}
+    />
+  )
+}
+
+// Date clause editor: pill-style trigger + the same calendar picker used
+// in the daily nav and in date property cells. The clause's `raw` field
+// stores ISO `YYYY-MM-DD` so the SQL compiler's string compare against
+// `bpv.value` keeps working as-is. The visible label uses
+// `formatIsoDateLabel`, matching how dates render everywhere else.
+function DateClauseValue({
+  value,
+  onChange,
+  onSetConstant,
+}: {
+  value: TypedValue | null
+  onChange: (v: TypedValue | null) => void
+  onSetConstant: (c: 'today' | 'now') => void
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
+  const isConstant = value?.dateConstant != null
+
+  const openPicker = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    setPickerAnchor((prev) => (prev ? null : rect))
+  }
+  const closePicker = () => setPickerAnchor(null)
+
+  const handlePick = (year: number, month: number, day: number) => {
+    closePicker()
+    onChange({ type: 'date', raw: isoDateString(year, month, day) })
+  }
+
+  const triggerLabel = isConstant
+    ? value?.dateConstant
+    : value?.raw
+      ? formatIsoDateLabel(value.raw)
+      : 'Pick a date'
+
+  return (
+    <div className="search-clause-single-value date-property-row">
+      {isConstant ? (
+        <span className="search-clause-chip search-clause-chip-constant">
+          {triggerLabel}
+          <button
+            className="search-clause-chip-remove"
+            onClick={() => onChange(null)}
+          >
+            ×
+          </button>
+        </span>
+      ) : value?.raw ? (
+        // Search-clause date values don't reference a real day block
+        // (they're a comparison threshold, not a clone), so no
+        // navigate-on-click. Visually still the inline-link pill so
+        // dates look the same here as in property cells.
+        <span className="inline-link" aria-readonly="true">
+          {triggerLabel}
+        </span>
+      ) : (
+        <span className="date-property-empty">{triggerLabel}</span>
+      )}
+      <button
+        ref={triggerRef}
+        type="button"
+        className="date-property-trigger"
+        onClick={openPicker}
+        title="Pick a date"
+        aria-label="Pick a date"
+      >
+        <span className="material-symbols-rounded">calendar_today</span>
+      </button>
+      <button
+        type="button"
+        className="search-clause-quick-chip"
+        onClick={() => onSetConstant('today')}
+        disabled={value?.dateConstant === 'today'}
+      >
+        today
+      </button>
+      <button
+        type="button"
+        className="search-clause-quick-chip"
+        onClick={() => onSetConstant('now')}
+        disabled={value?.dateConstant === 'now'}
+      >
+        now
+      </button>
+      {pickerAnchor && (
+        <CalendarDatePicker
+          anchorRect={pickerAnchor}
+          selected={value?.raw ? parseIsoDate(value.raw) : null}
+          onPick={handlePick}
+          onClose={closePicker}
+          triggerRef={triggerRef}
+        />
+      )}
     </div>
   )
 }

@@ -23,6 +23,8 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { usePortalContext } from '../contexts/PortalContext.js'
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
+import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
+import { INFORMATIONAL_OVERRIDE } from '../lib/decoration.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -145,6 +147,13 @@ interface OutlineItemProps {
   // doesn't duplicate (or recursively render) the panel inside its own
   // listing copy.
   informational?: boolean | undefined
+  // Decoration overrides — applied on top of the per-role default
+  // computed by `useBlockDecoration`. Phase A: type only, no consumer
+  // reads it yet. Phase B: OutlineItem internally translates legacy
+  // props (`informational`, `disableMorph`, `calendarMeta`-derived
+  // contentLabel) into this shape and merges callers' explicit
+  // overrides last.
+  decorationOverrides?: Partial<import('../lib/decoration.js').Decoration> | undefined
 }
 
 export function OutlineItem({
@@ -163,6 +172,7 @@ export function OutlineItem({
   belowSlotAppend,
   rowExtrasAppend,
   informational,
+  decorationOverrides,
 }: OutlineItemProps) {
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
@@ -224,14 +234,20 @@ export function OutlineItem({
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
   const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
-  // Suppress portal AND references inline expansion when this row is an
-  // informational copy (e.g. rendered as an entry inside its own
-  // references panel). Without this guard, a placement that's hosting
-  // an open portal or references panel would re-render that same panel
-  // inside any listing copy of itself — infinite recursion.
+  // Portal: suppress inline expansion when this row is an informational
+  // copy. The portal targets a sole-link wrapper's canonical block; if
+  // the wrapper's row appears as an entry inside another panel, opening
+  // the portal there would re-render the same canonical content
+  // recursively. Keep the guard.
   const portalLinkId = informational ? null : portalLinkIdFor(item.placement.id)
   const references = useReferencesContext()
-  const referencesOpen = informational ? false : references.isOpen(item.placement.id)
+  // References: ALLOWED in informational rows. The badge on a
+  // references-panel entry should expand that entry's own references
+  // panel inline — same gesture, same outcome, regardless of whether
+  // the row sits in the main outliner or in another panel. Each click
+  // is explicit; users opening a deep chain of nested panels is a
+  // bounded interaction, not a render loop.
+  const referencesOpen = references.isOpen(item.placement.id)
   const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
   const { items: storedChildren } = useChildren(item.block.id)
@@ -312,30 +328,38 @@ export function OutlineItem({
     bump,
   ])
 
-  // Calendar block detection — determine role and format label.
-  // calendarMeta has no year/month → this is a year block
-  // calendarMeta has year but no month → this is a month block
-  // calendarMeta has year and month → this is a day block
-  const isCalendarBlock = calendarMeta !== null
-  const calendarRole: 'year' | 'month' | 'day' | null = calendarMeta
-    ? (calendarMeta.year == null ? 'year'
-      : calendarMeta.monthName == null ? 'month'
-      : 'day')
-    : null
-
-  // Compute the formatted label for calendar day blocks.
-  const calendarLabel = calendarRole === 'day' && calendarMeta?.year && calendarMeta?.monthName
-    ? formatDayLabel(parseInt(item.block.content, 10), calendarMeta.monthName, calendarMeta.year)
-    : null
-
-  // Compute calendarMeta for this block's children.
+  // Decoration — single source of truth for what affordances this row
+  // exposes. Computed from the block's role + caller overrides. The
+  // legacy props (`informational`, `disableMorph`, `decorationOverrides`)
+  // are merged here; downstream rendering reads from `decoration`
+  // rather than the legacy props directly.
+  const { role, decoration: roleDecoration } = useBlockDecoration({
+    block: item.block,
+    placement: item.placement,
+    ancestorIds,
+    calendarContext: calendarMeta
+      ? { year: calendarMeta.year, monthName: calendarMeta.monthName }
+      : undefined,
+  })
+  const decoration = (() => {
+    let d = roleDecoration
+    if (informational) d = { ...d, ...INFORMATIONAL_OVERRIDE }
+    if (disableMorph) d = { ...d, motion: false }
+    if (decorationOverrides) d = { ...d, ...decorationOverrides }
+    return d
+  })()
+  const isCalendarBlock = decoration.bullet === 'calendar-readonly'
+  // Children of calendar blocks need calendarMeta propagation. Year's
+  // children are months (carry year only); month's children are days
+  // (carry year + monthName); day's children are normal blocks.
   let childCalendarMeta: CalendarMeta | null = null
-  if (calendarRole === 'year') {
-    childCalendarMeta = { year: parseInt(item.block.content, 10) }
-  } else if (calendarRole === 'month' && calendarMeta?.year != null) {
-    childCalendarMeta = { year: calendarMeta.year, monthName: item.block.content }
+  if (role.role === 'calendar') {
+    if (role.depth === 'year') {
+      childCalendarMeta = { year: parseInt(item.block.content, 10) }
+    } else if (role.depth === 'month' && calendarMeta?.year != null) {
+      childCalendarMeta = { year: calendarMeta.year, monthName: item.block.content }
+    }
   }
-  // day blocks' children are normal blocks → childCalendarMeta stays null
 
   // A1 + normal Enter: create sibling above (cursor at start) or split block.
   const handleEnter = useCallback(
@@ -1321,9 +1345,12 @@ export function OutlineItem({
   const isPinned = useIsPinned(item.block.id)
   const canPin = !ANCHOR_BLOCK_IDS.has(item.block.id)
 
-  // Calendar blocks get a simplified, non-editable render.
+  // Calendar blocks get a simplified, non-editable render. The display
+  // label comes from the decoration's `contentLabel` field — for day
+  // blocks this is the formatted "Friday, 8 May" form, for year/month
+  // it's the raw content (year string or month name).
   if (isCalendarBlock) {
-    const displayLabel = calendarLabel ?? item.block.content
+    const displayLabel = decoration.contentLabel ?? item.block.content
     return (
       <>
         <BlockRowShell
@@ -1422,6 +1449,11 @@ export function OutlineItem({
       }
       rowExtras={
         <>
+          {decoration.trailingChips.length > 0 && (
+            <div className="block-decoration-chips">
+              {decoration.trailingChips}
+            </div>
+          )}
           {showCloneEditWarning && item.placementCount > 1 && (
             <div className="clone-edit-warning" aria-hidden>
               editing in {item.placementCount} places

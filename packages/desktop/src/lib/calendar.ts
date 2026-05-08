@@ -24,6 +24,44 @@ export function formatDayLabel(dayNum: number, monthName: string, year: number):
   return `${weekday}, ${dayNum} ${monthName}`
 }
 
+// Render an ISO `YYYY-MM-DD` string in the same human form day blocks
+// use everywhere else (`Friday, 8 May`). Falls back to the raw string if
+// the input doesn't parse — defensive against migration leftovers and
+// out-of-range dates.
+export function formatIsoDateLabel(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim())
+  if (!m) return iso
+  const year = parseInt(m[1]!, 10)
+  const month = parseInt(m[2]!, 10)
+  const day = parseInt(m[3]!, 10)
+  if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) return iso
+  if (month < 1 || month > 12 || day < 1 || day > 31) return iso
+  const monthName = MONTH_NAMES[month - 1]
+  if (!monthName) return iso
+  return formatDayLabel(day, monthName, year)
+}
+
+// Inverse: a `YYYY-MM-DD` ISO string from a year/month/day triple. Used
+// when we hand a calendar pick (1-indexed month) to the storage layer
+// where bpv.value lives as ISO for sortable comparisons.
+export function isoDateString(year: number, month: number, day: number): string {
+  const mm = String(month).padStart(2, '0')
+  const dd = String(day).padStart(2, '0')
+  return `${year}-${mm}-${dd}`
+}
+
+// Parse a `YYYY-MM-DD` string into a Date for consumption by components
+// that expect a `Date` (e.g. CalendarDatePicker's `selected` prop).
+export function parseIsoDate(iso: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim())
+  if (!m) return null
+  const year = parseInt(m[1]!, 10)
+  const month = parseInt(m[2]!, 10)
+  const day = parseInt(m[3]!, 10)
+  if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) return null
+  return new Date(year, month - 1, day)
+}
+
 export function parseDateFromCalendar(year: number, monthName: string, day: number): Date | null {
   const monthIndex = MONTH_NAMES.indexOf(monthName)
   if (monthIndex === -1) return null

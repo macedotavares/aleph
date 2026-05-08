@@ -228,6 +228,10 @@ export async function removeTag(blockId: string, tag: string): Promise<void> {
   return invoke<void>('remove_tag', { blockId, tag })
 }
 
+export async function renameTag(oldName: string, newName: string): Promise<void> {
+  return invoke<void>('rename_tag', { oldName, newName })
+}
+
 export async function searchBlocks(query: string): Promise<BlockWithPlacement[]> {
   return invoke<BlockWithPlacement[]>('search_blocks', { query })
 }
@@ -252,8 +256,12 @@ export async function getTagSchema(tag: string): Promise<TagSchemaProperty[]> {
   return invoke<TagSchemaProperty[]>('get_tag_schema', { tag })
 }
 
-export async function addSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]> {
-  return invoke<TagSchemaProperty[]>('add_schema_property', { tag, key })
+export async function addSchemaProperty(
+  tag: string,
+  key: string,
+  propType?: string,
+): Promise<TagSchemaProperty[]> {
+  return invoke<TagSchemaProperty[]>('add_schema_property', { tag, key, propType })
 }
 
 export async function removeSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]> {
@@ -299,6 +307,14 @@ export async function rebindPropertyValueRef(
 
 export async function removePropertyValue(valueId: string): Promise<void> {
   return invoke<void>('remove_property_value', { valueId })
+}
+
+export async function removeBlockProperty(blockId: string, propertyId: string): Promise<void> {
+  return invoke<void>('remove_block_property', { blockId, propertyId })
+}
+
+export async function addBlockProperty(blockId: string, propertyId: string): Promise<void> {
+  return invoke<void>('add_block_property', { blockId, propertyId })
 }
 
 export async function reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void> {

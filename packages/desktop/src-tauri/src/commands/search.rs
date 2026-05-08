@@ -7,6 +7,7 @@ use crate::commands::blocks::{Block, BlockWithPlacement, Placement};
 use crate::db::DbState;
 use crate::error::AppError;
 use crate::OrgSyncTx;
+use chrono::{Local, Utc};
 use rusqlite::types::ToSql;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -34,6 +35,19 @@ pub enum PropertyOp {
     HasAll,
     Exists,
     NotExists,
+    Eq,
+    Neq,
+    Lt,
+    Lte,
+    Gt,
+    Gte,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DateConstant {
+    Now,
+    Today,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -43,6 +57,22 @@ pub struct TypedValue {
     pub raw: String,
     #[serde(default, rename = "refBlockId")]
     pub ref_block_id: Option<String>,
+    #[serde(default, rename = "dateConstant")]
+    pub date_constant: Option<DateConstant>,
+}
+
+impl TypedValue {
+    /// The string the SQL compiler should bind for this value. If
+    /// `date_constant` is set, the constant resolves at compile time —
+    /// `today` to `YYYY-MM-DD` in the user's local timezone (matching how
+    /// dates are entered via `<input type="date">`); `now` to UTC RFC3339.
+    fn resolved(&self) -> String {
+        match &self.date_constant {
+            Some(DateConstant::Today) => Local::now().format("%Y-%m-%d").to_string(),
+            Some(DateConstant::Now) => Utc::now().to_rfc3339(),
+            None => self.raw.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -112,6 +142,12 @@ fn translate(node: &FilterNode, params: &mut Vec<Box<dyn ToSql>>) -> String {
                 }
                 PropertyOp::HasAny => has_values_sql(property_id, values, params, false),
                 PropertyOp::HasAll => has_values_sql(property_id, values, params, true),
+                PropertyOp::Eq
+                | PropertyOp::Neq
+                | PropertyOp::Lt
+                | PropertyOp::Lte
+                | PropertyOp::Gt
+                | PropertyOp::Gte => compare_values_sql(property_id, op, values, params),
             }
         }
     }
@@ -177,6 +213,59 @@ fn has_values_sql(
             .collect();
         format!("({})", parts.join(" AND "))
     }
+}
+
+/// Build `EXISTS (...)` for binary comparison ops (`eq`, `neq`, `lt`,
+/// `lte`, `gt`, `gte`). Multi-value semantics: ANY value satisfies — the
+/// inner clauses are OR-joined. Type coercion is per-value:
+///   - `number` → `CAST(bpv.value AS REAL) <op> CAST(? AS REAL)`
+///   - reference (any non-null `ref_block_id`) → compare `bpv.ref_block_id`
+///     directly; only meaningful for `eq`/`neq`. Lt/gt against a ref id
+///     compares the UUID string, which is harmless but not useful.
+///   - everything else → string comparison on `bpv.value`. Dates stored
+///     in ISO `YYYY-MM-DD` form sort correctly under string compare.
+/// An empty values list collapses to `1=0` — no value to compare against
+/// means the predicate cannot be satisfied.
+fn compare_values_sql(
+    property_id: &str,
+    op: &PropertyOp,
+    values: &[TypedValue],
+    params: &mut Vec<Box<dyn ToSql>>,
+) -> String {
+    let sql_op = match op {
+        PropertyOp::Eq => "=",
+        PropertyOp::Neq => "!=",
+        PropertyOp::Lt => "<",
+        PropertyOp::Lte => "<=",
+        PropertyOp::Gt => ">",
+        PropertyOp::Gte => ">=",
+        _ => unreachable!("compare_values_sql called with non-comparison op"),
+    };
+    if values.is_empty() {
+        return "1=0".to_string();
+    }
+    params.push(Box::new(property_id.to_string()));
+    let conds: Vec<String> = values
+        .iter()
+        .map(|v| {
+            if let Some(ref rid) = v.ref_block_id {
+                params.push(Box::new(rid.clone()));
+                format!("bpv.ref_block_id {} ?", sql_op)
+            } else if v.value_type == "number" {
+                params.push(Box::new(v.resolved()));
+                format!("CAST(bpv.value AS REAL) {} CAST(? AS REAL)", sql_op)
+            } else {
+                params.push(Box::new(v.resolved()));
+                format!("bpv.value {} ?", sql_op)
+            }
+        })
+        .collect();
+    format!(
+        "EXISTS (SELECT 1 FROM block_properties bp \
+         JOIN block_property_values bpv ON bpv.property_id = bp.id \
+         WHERE bp.block_id = b.id AND bp.property_id = ? AND ({}))",
+        conds.join(" OR ")
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -401,4 +490,122 @@ pub fn execute_search_query(
         .filter_map(|r| r.ok())
         .collect();
     Ok(rows)
+}
+
+#[cfg(test)]
+mod compare_values_sql_tests {
+    use super::*;
+
+    fn collect_params(params: &[Box<dyn ToSql>]) -> Vec<String> {
+        // ToSql doesn't expose a String view directly; for these tests every
+        // param we push is a plain String, so reach for ToSqlOutput's Borrowed
+        // / Owned form via the trait object's `to_sql` impl.
+        params
+            .iter()
+            .map(|p| match p.to_sql().expect("test param ToSql") {
+                rusqlite::types::ToSqlOutput::Borrowed(v) => match v {
+                    rusqlite::types::ValueRef::Text(b) => {
+                        std::str::from_utf8(b).unwrap().to_string()
+                    }
+                    other => format!("{:?}", other),
+                },
+                rusqlite::types::ToSqlOutput::Owned(v) => match v {
+                    rusqlite::types::Value::Text(s) => s,
+                    other => format!("{:?}", other),
+                },
+                other => format!("{:?}", other),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn empty_values_collapses_to_false() {
+        let mut params: Vec<Box<dyn ToSql>> = Vec::new();
+        let sql = compare_values_sql("p1", &PropertyOp::Lt, &[], &mut params);
+        assert_eq!(sql, "1=0");
+        assert!(params.is_empty());
+    }
+
+    #[test]
+    fn number_compare_casts_to_real() {
+        let mut params: Vec<Box<dyn ToSql>> = Vec::new();
+        let values = vec![TypedValue {
+            value_type: "number".into(),
+            raw: "2".into(),
+            ref_block_id: None,
+            date_constant: None,
+        }];
+        let sql = compare_values_sql("p1", &PropertyOp::Gte, &values, &mut params);
+        assert!(sql.contains("CAST(bpv.value AS REAL) >= CAST(? AS REAL)"));
+        assert_eq!(collect_params(&params), vec!["p1".to_string(), "2".to_string()]);
+    }
+
+    #[test]
+    fn date_compare_uses_string_op() {
+        let mut params: Vec<Box<dyn ToSql>> = Vec::new();
+        let values = vec![TypedValue {
+            value_type: "date".into(),
+            raw: "2026-05-07".to_string(),
+            ref_block_id: None,
+            date_constant: None,
+        }];
+        let sql = compare_values_sql("p1", &PropertyOp::Lt, &values, &mut params);
+        assert!(sql.contains("bpv.value < ?"));
+        assert_eq!(collect_params(&params), vec!["p1".to_string(), "2026-05-07".to_string()]);
+    }
+
+    #[test]
+    fn date_constant_today_resolves_at_compile_time() {
+        let mut params: Vec<Box<dyn ToSql>> = Vec::new();
+        let values = vec![TypedValue {
+            value_type: "date".into(),
+            raw: "".into(),
+            ref_block_id: None,
+            date_constant: Some(DateConstant::Today),
+        }];
+        let _ = compare_values_sql("p1", &PropertyOp::Lt, &values, &mut params);
+        let bound = collect_params(&params);
+        assert_eq!(bound[0], "p1");
+        // YYYY-MM-DD shape is what we bind for today.
+        let today = &bound[1];
+        assert_eq!(today.len(), 10);
+        assert_eq!(&today[4..5], "-");
+        assert_eq!(&today[7..8], "-");
+    }
+
+    #[test]
+    fn ref_value_compares_ref_block_id() {
+        let mut params: Vec<Box<dyn ToSql>> = Vec::new();
+        let values = vec![TypedValue {
+            value_type: "text".into(),
+            raw: "label".into(),
+            ref_block_id: Some("abc-123".to_string()),
+            date_constant: None,
+        }];
+        let sql = compare_values_sql("p1", &PropertyOp::Eq, &values, &mut params);
+        assert!(sql.contains("bpv.ref_block_id = ?"));
+        assert_eq!(collect_params(&params), vec!["p1".to_string(), "abc-123".to_string()]);
+    }
+
+    #[test]
+    fn multiple_values_or_join() {
+        let mut params: Vec<Box<dyn ToSql>> = Vec::new();
+        let values = vec![
+            TypedValue {
+                value_type: "number".into(),
+                raw: "1".into(),
+                ref_block_id: None,
+                date_constant: None,
+            },
+            TypedValue {
+                value_type: "number".into(),
+                raw: "2".into(),
+                ref_block_id: None,
+                date_constant: None,
+            },
+        ];
+        let sql = compare_values_sql("p1", &PropertyOp::Eq, &values, &mut params);
+        // Two clauses joined by OR (multi-value comparison = ANY satisfies).
+        assert_eq!(sql.matches(" OR ").count(), 1);
+    }
 }

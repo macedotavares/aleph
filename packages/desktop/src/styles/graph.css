@@ -5,7 +5,7 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: #fafafa;
+  background: var(--color-surface-3);
 }
 
 .graph-svg {
@@ -66,7 +66,7 @@
 }
 
 .graph-node-label {
-  font-size: 11px;
+  font-size: var(--text-xs);
   fill: #52525b;
   pointer-events: none;
   user-select: none;
@@ -83,7 +83,7 @@
 }
 
 .graph-node--tag .graph-node-label {
-  font-weight: 600;
+  font-weight: var(--weight-bold);
   fill: #3f3f46;
 }
 
@@ -95,16 +95,16 @@
 }
 
 .graph-node.is-highlighted.graph-node--block circle {
-  fill: #6366f1;
-  stroke: #6366f1;
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
 }
 
 .graph-node.is-highlighted.graph-node--tag circle {
-  stroke: #6366f1;
+  stroke: var(--color-accent);
 }
 
 .graph-node.is-highlighted .graph-node-label {
-  fill: #6366f1;
+  fill: var(--color-accent);
 }
 
 .graph-edge.is-subdued {
@@ -112,7 +112,7 @@
 }
 
 .graph-edge.is-highlighted {
-  stroke: #6366f1;
+  stroke: var(--color-accent);
   opacity: 1;
 }
 
@@ -121,9 +121,9 @@
   z-index: 1000;
   padding: 8px 10px;
   background: rgba(24, 24, 27, 0.95);
-  color: #fafafa;
-  border-radius: 6px;
-  font-size: 12px;
+  color: var(--color-surface-3);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
   max-width: 280px;
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
@@ -139,7 +139,7 @@
 
 .graph-tooltip-tag {
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: #a1a1aa;
   display: inline-flex;
   align-items: center;
@@ -147,7 +147,7 @@
 }
 
 .graph-tooltip-tag-icon {
-  font-size: 13px;
+  font-size: var(--text-base);
   font-variation-settings: 'FILL' 0;
 }
 
@@ -158,13 +158,13 @@
   right: 24px;
   z-index: 10;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: #52525b;
   background: rgba(255, 255, 255, 0.7);
   backdrop-filter: saturate(180%) blur(8px);
   -webkit-backdrop-filter: saturate(180%) blur(8px);
   border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   pointer-events: none;
   user-select: none;
 }
@@ -221,13 +221,13 @@
 }
 
 .graph-controls-title {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
   letter-spacing: 0.02em;
 }
 
 .graph-controls-chevron {
-  font-size: 18px !important;
+  font-size: var(--text-lg) !important;
   color: #71717a;
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
@@ -249,7 +249,7 @@
 }
 
 .graph-control-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: #3f3f46;
 }
 
@@ -260,13 +260,13 @@
   width: 28px;
   height: 16px;
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--radius-round);
   background: #d4d4d8;
   transition: background 120ms ease;
 }
 
 .graph-toggle--on {
-  background: #6366f1;
+  background: var(--color-accent);
 }
 
 .graph-toggle-input {
@@ -286,7 +286,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-bg);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition: transform 120ms ease;
   pointer-events: none;
@@ -312,10 +312,10 @@
   padding: 6px 8px;
   background: transparent;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-md);
   color: #3f3f46;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
   cursor: pointer;
   text-align: left;
   transition: background 120ms ease, color 120ms ease;
@@ -326,17 +326,17 @@
 }
 
 .graph-controls-action .material-symbols-rounded {
-  font-size: 16px !important;
+  font-size: var(--text-md) !important;
   color: #71717a;
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
 .graph-controls-action--danger:hover {
-  color: #b91c1c;
+  color: var(--color-error);
 }
 
 .graph-controls-action--danger:hover .material-symbols-rounded {
-  color: #b91c1c;
+  color: var(--color-error);
 }
 
 /* "Show untagged" toggle off → hide untagged blocks and any edge that

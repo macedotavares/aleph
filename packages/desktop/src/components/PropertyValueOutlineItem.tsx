@@ -28,6 +28,7 @@ import { parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { MentionAutocomplete, PropertyValueSuggestAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
+import { DatePropertyValue } from './DatePropertyValue.js'
 
 interface PropertyValueOutlineItemProps {
   value: PropertyValue
@@ -89,40 +90,12 @@ function TypedValueEditor({
 
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])
 
-  if (propertyType === 'date') {
-    return (
-      <input
-        type="date"
-        className="typed-editor typed-editor-date"
-        value={value}
-        onChange={e => handleChange(e.target.value)}
-      />
-    )
-  }
-  if (propertyType === 'url') {
-    return (
-      <div className="typed-editor-url-wrap">
-        <input
-          type="url"
-          className="typed-editor typed-editor-url"
-          value={value}
-          placeholder="https://…"
-          onChange={e => handleChange(e.target.value)}
-        />
-        {value && (
-          <a
-            href={value}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="typed-editor-url-link"
-            onMouseDown={e => e.stopPropagation()}
-          >
-            ↗
-          </a>
-        )}
-      </div>
-    )
-  }
+  // URL: routes to the standard contentEditable path (no special
+  // input/launch-button wrapper). Per design, URLs should be
+  // auto-detected anywhere a user types them, not boxed into a
+  // dedicated editor — see `docs/design-system.md` follow-up
+  // ("auto-detect URLs in block content"). Until that lands, URL-
+  // typed properties at minimum stop showing the clunky bespoke UI.
   if (propertyType === 'boolean') {
     return (
       <label className="typed-editor typed-editor-boolean">
@@ -134,7 +107,22 @@ function TypedValueEditor({
       </label>
     )
   }
-  // text, number, image, location, file — fall through to regular contentEditable
+  if (propertyType === 'number') {
+    return (
+      <input
+        type="number"
+        className="typed-editor typed-editor-number"
+        value={value}
+        placeholder="0"
+        // Stay locale-permissive: don't enforce step or min/max in the
+        // input. Filtering happens at the search compiler, which casts
+        // bpv.value to REAL — anything `Number(value)` can parse round-
+        // trips correctly. Empty string is a valid "unset" value.
+        onChange={e => handleChange(e.target.value)}
+      />
+    )
+  }
+  // text, image, location, file — fall through to regular contentEditable
   return null
 }
 
@@ -700,8 +688,19 @@ function PropertyValueOutlineItemInner({
     [onHoist],
   )
 
+  // Date cells route to a dedicated picker → day-block-clone path (see
+  // DatePropertyValue). Other primitive types still use the inline typed
+  // editors. Plain text and the editors that need a workspace assets
+  // folder (image/file/location) fall through to contentEditable.
+  const isDate = propertyType === 'date'
   const useTypedEditor =
-    propertyType && propertyType !== 'text' && propertyType !== 'number' && propertyType !== 'image' && propertyType !== 'location' && propertyType !== 'file'
+    !isDate &&
+    propertyType
+    && propertyType !== 'text'
+    && propertyType !== 'url'
+    && propertyType !== 'image'
+    && propertyType !== 'location'
+    && propertyType !== 'file'
 
   return (
     <>
@@ -726,7 +725,18 @@ function PropertyValueOutlineItemInner({
         />
       }
       content={
-        useTypedEditor ? (
+        isDate ? (
+          <>
+            <DatePropertyValue
+              valueId={value.id}
+              isoValue={value.value}
+              refBlockId={value.refBlockId}
+              onNavigate={(id) => { void handleBulletHoist(id, []) }}
+            />
+            {/* Hidden div to keep useBlockEditor hooks working */}
+            <div ref={divRef} data-block-id={blockId} style={{ display: 'none' }} />
+          </>
+        ) : useTypedEditor ? (
           <>
             <TypedValueEditor
               blockId={blockId}

@@ -1,0 +1,339 @@
+# Aleph Architecture Audit — Block Rendering
+
+> **Living document.** This audit catalogs every place where Aleph's UI
+> renders block-shaped entities, marking which surfaces honor CLAUDE.md
+> rule §10 ("decorate, don't duplicate") and which drift into parallel
+> renderers. It is the authoritative ledger of structural debt in the
+> view layer.
+>
+> **For future Claude sessions:** when the user asks "what's next?" or
+> when about to add a feature that touches block rendering, **read this
+> file first**. The "Remediation backlog" section is prioritized and
+> status-tracked. Update it as items ship — never delete shipped items;
+> mark them `(✅ shipped <date> <commit>)`.
+
+Last full audit: 2026-05-08. Slice agents: row primitives, references
+surfaces, edge surfaces.
+
+---
+
+## Why this exists
+
+Spec principle (verbatim): *"Everything is a block. Every block is
+addressable. All instances of a block are identical clones."*
+
+CLAUDE.md rule §10 makes this load-bearing in the UI layer: every block
+has **one** rendering primitive; affordances vary by decoration, not by
+parallel components. The spec has been honored at the data layer since
+day one. The view layer keeps drifting under local-optimization
+pressure (smaller-feels-cheaper-than-refactor). This document is the
+counterweight.
+
+---
+
+## Current row primitives
+
+The canonical layer. All three are real today.
+
+| Primitive | File | Purpose |
+|---|---|---|
+| `BlockRowShell` | `packages/desktop/src/components/BlockRowShell.tsx` | Pure layout. Bullet + content + actions + extras + below. No semantic logic. |
+| `OutlineItem` | `packages/desktop/src/components/OutlineItem.tsx` | Feature-complete outline row. Accepts `calendarMeta`, `informational`, etc. as decorations. |
+| `PropertyValueOutlineItem` | `packages/desktop/src/components/PropertyValueOutlineItem.tsx` | Orphan-block-as-value row. Wraps `BlockRowShell`. Branches on `propertyType` to swap content editor. |
+
+`OutlineItem`'s context-driven branching (calendarMeta, isCalendarBlock
+at line ~1325) is **clean** — it's pure data flow, not hardcoded
+block-kind checks. `PropertyValueOutlineItem`'s `propertyType` branching
+(lines 709–714) is also clean conceptually. The parallel renderers
+listed below are what's NOT clean.
+
+---
+
+## Violations — ordered by severity
+
+### V1 — `PropertyDefinitionsList` reconstructs row mechanics from scratch *(critical)*
+
+**Status:** ✅ shipped 2026-05-08 (R0 + R1 paired refactor; commit
+hash to fill on commit). Replaced by `TagSchemaList` rendering each
+property def via `OutlineItem` with the `property-definition` role
+default surfacing TypeChip + MultiFlag everywhere.
+
+**Location:** `packages/desktop/src/components/TagView.tsx:99–234`.
+
+**Symptom:** A property definition is a real block under the Properties
+anchor. In the tag's schema panel it renders with a name editor, a
+type chip (`<select>`), and a remove button — but the row itself is
+hand-built (`<div className="outline-item-row tag-schema-row">` with
+inline custom-SVG bullet, lines 137–144), not delegated to
+`BlockRowShell` or `OutlineItem`. The same property def, encountered
+anywhere else in the outliner (e.g. hoisted to its own page or shown
+under the Properties anchor), shows none of those affordances.
+
+**Why it's critical:** This is the user-facing complaint that triggered
+this audit ("properties listed in a tag's schema have a select for
+property type; properties listed in the Properties section don't").
+
+**Remediation:** Render property defs through `OutlineItem` with a
+property-def decoration set (type chip, multi flag, optional inverse
+name). The decoration must surface wherever the def is rendered, not
+just in TagView.
+
+---
+
+### V2 — `DatePropertyValue` and `DateClauseValue` are parallel date renderers *(critical, partly self-inflicted)*
+
+**Status:** ✅ visual primitive unified 2026-05-08. Both now render
+the date as an `.inline-link` pill (the same primitive every other
+block clone uses) plus a small calendar-icon trigger button. Click
+the pill in a property cell → navigate to the day block; click the
+trigger → picker. In search clauses the pill is read-only (no
+navigate target). Further consolidation into a single shared
+component folds into design-system D1 (`<Chip>` primitive).
+
+**Locations:**
+- `packages/desktop/src/components/DatePropertyValue.tsx` — bare
+  `<button className="date-property-value">` (line ~50).
+- `packages/desktop/src/components/SearchClauseRow.tsx:524–603`
+  (`DateClauseValue`) — separate component, same CSS class, same
+  `formatIsoDateLabel`, different interaction model.
+
+**Symptom:** Two components rendering "a date as a clickable
+chip/button." Same visual, parallel implementation. The property cell
+*is* wrapped in `BlockRowShell` (so the row exists) but the date pill
+inside it doesn't share a primitive with the search clause version.
+
+**Remediation:** Define a `DateValueDecoration` (or absorb into a
+`TypedValueDecoration` system) used by both the property-cell content
+slot and the search-clause value slot. One component, one CSS.
+
+---
+
+### V3 — Day-block label formatting drift across surfaces *(cross-cutting, moderate)*
+
+**Status:** open.
+
+**Symptom:** A day block's `content` is just the day number (`"8"`).
+The human-readable form (`"Friday, 8 May"`) is computed from ancestors
+via `formatDayLabel` / `formatDayNodeLabel`. Surfaces that have
+calendar context format correctly; surfaces that don't show raw `"8"`.
+
+**Correctly formatted:**
+- `OutlineItem` rendering with `calendarMeta` (calendar tree, references
+  via `ListedBlockEntry`/`ClonedBlockEntry`).
+- `BreadcrumbBar.tsx:23–51` (uses `formatDayLabel` directly).
+- `Outliner.tsx`'s hoist title (line ~480, formats based on calendar
+  context).
+
+**Drift — shows "8" instead of formatted label:**
+- `AutocompletePopups.tsx` — `MentionAutocomplete` result rows (~104–112,
+  159–172). Day blocks in @-mention results render as raw content.
+- `GlobalSearch.tsx:106–122` — global search results.
+- `SidebarPinnedTree.tsx` — `PinnedNode` uses `contentToPlainText` (line
+  ~120) with no calendar context.
+- Any surface that calls `contentToPlainText(block.content)` without
+  ancestor awareness.
+
+**Remediation:** Single helper `formatBlockLabel(block, ancestors)` that
+returns the formatted day label when applicable, otherwise the
+plain-text content. Surfaces that today fall back to
+`contentToPlainText` switch to this. Requires the surfaces to have
+ancestor-chain access; some don't (autocomplete results) and may need
+a server-side helper that returns label-resolved blocks.
+
+---
+
+### V4 — `SidebarPinnedTree.PinnedNode` is a parallel row renderer *(moderate; arguably acceptable)*
+
+**Status:** open — needs a decision on scope.
+
+**Location:** `packages/desktop/src/components/SidebarPinnedTree.tsx:50–143`.
+
+**Symptom:** Pinned-block tree nodes render as
+`<div className="sidebar-pinned-node">` with manual `BlockBullet` +
+plain-text label button. No tags, no references badge, no clone
+warning, no property surfacing. Custom collapse logic, custom context
+menu (unpin-only).
+
+**Tension:** This is *intentionally* lightweight — a sidebar shouldn't
+carry the full editing surface. But a pinned `#task` doesn't show its
+priority chip, an embedded clone doesn't show its diamond bullet, a
+day block shows raw "8". So "lightweight" has slid into "missing
+information."
+
+**Remediation options:**
+- **Minimal:** Adopt a "compact decoration set" pattern on
+  `OutlineItem` and use it here. The row primitive learns a `compact`
+  mode that strips heavy decorations (no portal, no references panel)
+  but keeps cheap ones (formatted labels, clone bullet, tags chips).
+- **Maximal:** Accept the divergence as a designed choice, but
+  promote enough decorations (formatted labels, clone bullets) into the
+  current parallel renderer that the visual identity is the same. The
+  rule §10 violation persists at the structure level but not the
+  perception level.
+
+Recommend the minimal/structural fix once the decoration contract from
+the consolidation work below exists.
+
+---
+
+### V5 — Two breadcrumb primitives *(moderate)*
+
+**Status:** open.
+
+**Locations:**
+- `packages/desktop/src/components/BreadcrumbBar.tsx` — full breadcrumb
+  (`.breadcrumb-bar`, `.breadcrumb-crumb`).
+- `packages/desktop/src/components/ListedBlockEntry.tsx:81–105` — a
+  separate breadcrumb (`.references-entry-breadcrumb-crumb`) used in
+  references and tag listings.
+
+**Symptom:** Same conceptual element (ancestor path), two CSS rule
+sets, two render paths. Both call `formatDayLabel` so the *output* is
+consistent — but the structure is duplicated.
+
+**Remediation:** Extract a single breadcrumb component (probably from
+`BreadcrumbBar`) that accepts a `compact` flag and use it in both
+places. CSS folds together.
+
+---
+
+### V6 — `block-tag` vs `search-clause-chip` are parallel chip patterns *(minor; dual-listed in design-system D1)*
+
+**Status:** open.
+
+**Locations:**
+- `OutlineItem.tsx` — block-tag chip (`.block-tag`, with name + remove
+  buttons, navigates to tag view on name click).
+- `SearchClauseRow.tsx` — search-clause-chip (`.search-clause-chip`,
+  remove only). `DateClauseValue` constant chip
+  (`.search-clause-chip-constant`) extends this.
+
+**Symptom:** Same visual primitive (rounded chip with text + remove
+button), two CSS rule sets. Affordances differ (block-tag is
+clickable to navigate; search chip is read-only).
+
+**Remediation:** A shared `<Chip>` primitive with optional
+`onNavigate`. The CSS unifies. Each call site decides its decorations.
+
+---
+
+### V7 — `UsedByTagsSubsection` mirrors row DOM without using primitives *(minor; tags aren't blocks today)*
+
+**Status:** open — depends on whether tags become first-class block
+entities (Stage 7 of the tag/property roadmap turns this on, via the
+`tags` registry table).
+
+**Location:** `packages/desktop/src/components/ReferencesSection.tsx:283–320`.
+
+**Symptom:** Renders tag entries by hand with `BlockBullet` + plain
+text in `outline-item-row`. Tags are strings today, so this is
+defensible, but the structure mimics a row primitive.
+
+**Remediation:** When Stage 7 (tag inheritance) lands, tags become
+first-class blocks under a Tags anchor. At that point, this rendering
+should switch to `OutlineItem` with a tag-decoration set. Until then,
+flag and watch.
+
+---
+
+## Acceptable deviations
+
+These look like parallel renderers but are intentional. Re-evaluate if
+the underlying constraint changes.
+
+- **Autocomplete popups** (`AutocompletePopups.tsx`) — transient
+  popovers, not block surfaces. Lightweight `<button>` rows are
+  appropriate. *(Caveat: still needs day-label formatting per V3.)*
+- **GlobalSearch results** (`GlobalSearch.tsx`) — same rationale.
+  *(Same V3 caveat.)*
+- **`BlockContextMenu`** — not a block renderer; it's an action panel.
+- **`CalendarDatePicker`** — UI for picking a date. Renders day
+  density dots, not block rows. Acceptable.
+
+---
+
+## What's healthy
+
+To balance the violations: significant infrastructure already honors
+the principle. Don't accidentally regress these.
+
+- **References panels** (`ReferencesSection`, `ListedBlockEntry`,
+  `ClonedBlockEntry`) all wrap `OutlineItem` with thin decorations
+  (breadcrumb, "Link this" button). Same primitive, scoped extras.
+- **Tag-view tagged-blocks list** routes through `ListedBlockEntry`.
+- **Search-node results** render via recursive `OutlineItem`.
+- **Calendar tree** — day/month/year render as `OutlineItem` with
+  `calendarMeta` decoration. Branching at `OutlineItem.tsx:1325–1378`
+  is context-driven (full conditional render with same primitive),
+  not parallel.
+- **`BlockRowShell`** is genuinely layout-only. Good shape.
+- **Hoist titles** in `Outliner.tsx` and `TagView.tsx` now share the
+  `.hoist-title` contentEditable pattern (recently unified).
+- **Property values** route through `PropertyValueOutlineItem` →
+  `BlockRowShell`. Tags, references badge, references section all
+  identical to `OutlineItem`.
+
+---
+
+## Remediation backlog (prioritized)
+
+| Item | Severity | Status | Sketch |
+|---|---|---|---|
+| **R0**. Define the decoration contract on `OutlineItem` | foundational | ✅ shipped 2026-05-08 | `BlockRole` (shared types) + `getBlockRole(block, placement, ancestors)` (pure fn, 9 unit tests) + `Decoration` shape + `defaultsFor(role)` + `useBlockDecoration` hook. `OutlineItem` consumes decoration internally; legacy props (`informational`, `disableMorph`, `calendarMeta`-derived label) preserved as shorthand. |
+| **R1**. Fix V1: property defs render via `OutlineItem` everywhere | critical | ✅ shipped 2026-05-08 | TypeChip + MultiFlag as standalone components in `components/decorations/`. `defaultsFor({role:'property-definition'})` populates `trailingChips` so chips surface in TagView schema, Properties anchor, references, hoisted view, and search results. `TagSchemaList` replaces `PropertyDefinitionsList`; rename via OutlineItem editor → `update_block` cascades into `block_properties.key` + server-side collision check. |
+| **R2**. Fix V2: unify `DatePropertyValue` + `DateClauseValue` | critical | ✅ visual unified 2026-05-08 | Both render `.inline-link` pill + calendar-icon trigger. Day-block clone semantics in property cells (click pill = navigate); read-only pill in search clauses. Further consolidation into one component → D1. |
+| **R3**. Fix V3: `formatBlockLabel(block, ancestors)` everywhere | cross-cutting | not started | One helper, replace `contentToPlainText` calls in autocomplete, global search, sidebar. May need a server-side label-resolved query for surfaces that don't have ancestors locally. |
+| **R4**. Fix V4: lightweight decoration mode for `OutlineItem` | moderate | not started | Reuse the primitive for sidebar pinned tree, drop the parallel `PinnedNode`. |
+| **R5**. Fix V5: extract single breadcrumb primitive | moderate | not started | `BreadcrumbBar` with compact mode; folds in `references-entry-breadcrumb`. |
+| **R6**. Fix V6: shared `<Chip>` primitive | minor | not started | Use in `block-tag`, `search-clause-chip`, date constant chip. |
+| **R7**. Re-evaluate V7 when Stage 7 (tag inheritance) lands | conditional | not started | Promote tags to first-class blocks; render via `OutlineItem`. |
+
+**Recommended sequencing:**
+- **R0 → R1 → R2** is the critical path. R0 is foundational; R1 closes
+  the critical-priority user complaint; R2 retires self-inflicted debt
+  before it spreads.
+- **R3** can run in parallel — it's cross-cutting and doesn't depend on
+  R0.
+- **R4 → R5 → R6** are polish on top of R0; do them after the contract
+  exists.
+- **R7** is gated on roadmap Part 1 Stage 7.
+
+---
+
+## How this document plugs into other plans
+
+- **`CLAUDE.md` rule §10** is the principle this document enforces.
+- **`docs/roadmap.md`** Part 1 (tag/property layer) and Part 2
+  (publishing) are about *adding* features. This document is about
+  *consolidating* the rendering layer, which runs alongside both. When
+  the user asks "what's next?", check this audit's backlog **and** the
+  roadmap stages. Both are real work; both belong on the agenda.
+- **Roadmap cross-cutting concern §1** ("PrimitiveType extension") and
+  this audit's R0 (decoration contract) are linked: extending property
+  shapes (select, reference) needs the decoration system to exist or
+  it'll spawn another wave of parallel editors.
+- **`docs/design-system.md`** is the visual counterpart to this
+  document. Audit items R5 (single breadcrumb) and R6 (shared `<Chip>`)
+  are also design-system items — same item, dual home. Marking shipped
+  in one mirrors to the other.
+
+---
+
+## Audit hygiene
+
+When making any change that adds, removes, or refactors a block
+rendering surface:
+
+1. Open this file. Find the affected items.
+2. If shipping a fix: mark `(✅ shipped <YYYY-MM-DD> <short commit>)`
+   in the status column. Don't delete; the trail is useful.
+3. If introducing a new violation: add a new V-row in "Violations" and
+   a corresponding R-row in "Remediation backlog" with a sketch. Don't
+   silently accept drift.
+4. If accepting drift as designed: add it to "Acceptable deviations"
+   with rationale. Re-audit later.
+5. If you uncover a new healthy surface: add it to "What's healthy" so
+   future refactors don't accidentally regress it.
+
+This document is the durable counterweight to local-optimization
+pressure. Use it.

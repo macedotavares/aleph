@@ -34,9 +34,11 @@ export function useTagProperties(tag: string) {
     bump()
   }, [tag, bump])
 
-  // Legacy: add by name (creates property definition if needed)
-  const addPropertyByName = useCallback(async (key: string) => {
-    const updated = await localDataService.addSchemaProperty(tag, key)
+  // Legacy: add by name (creates property definition if needed). `propType`
+  // is honored only when a fresh definition is created; the existing
+  // definition's type is preserved when the name already exists.
+  const addPropertyByName = useCallback(async (key: string, propType?: string) => {
+    const updated = await localDataService.addSchemaProperty(tag, key, propType)
     setProperties(updated)
     // Refresh definitions since a new one may have been created
     localDataService.getPropertyDefinitions().then(setDefinitions)
@@ -49,5 +51,12 @@ export function useTagProperties(tag: string) {
     definition: definitions.find(d => d.id === tp.propertyId) ?? null,
   }))
 
-  return { properties, propertiesWithDefs, definitions, addProperty, removeProperty, addPropertyByName }
+  return {
+    properties,
+    propertiesWithDefs,
+    definitions,
+    addProperty,
+    removeProperty,
+    addPropertyByName,
+  }
 }

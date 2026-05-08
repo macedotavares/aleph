@@ -10,6 +10,26 @@ export type PrimitiveType =
 
 export type BlockKind = 'search'
 
+// View-layer role assigned to a block by `getBlockRole(block, placement,
+// ancestors)`. This is *not* the same as `BlockKind` on the data layer
+// — `BlockKind` flags blocks that have a special data sub-table
+// (search nodes have a `block_search_queries` row); `BlockRole` is
+// derived purely from context (anchor IDs, ancestor chain, placement
+// parent) and drives the row primitive's default decoration set.
+//
+// Detection priority (first match wins):
+//   1. anchor — block.id matches an anchor UUID
+//   2. search — block.kind === 'search'
+//   3. calendar — DAYS_BLOCK_ID appears in the ancestor chain
+//   4. property-definition — placement.parent_id === PROPERTIES_BLOCK_ID
+//   5. regular — default
+export type BlockRole =
+  | { role: 'regular' }
+  | { role: 'search' }
+  | { role: 'property-definition' }
+  | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
+  | { role: 'anchor'; anchor: 'root' | 'library' | 'days' | 'tags' | 'properties' }
+
 export interface Block {
   id: string           // UUID v4
   content: string

@@ -1,6 +1,80 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+
+// Autocomplete popups inside a property cell (or anywhere a parent has
+// `overflow: hidden` for collapse-height animation, e.g. BlockRowShell's
+// motion wrapper) get clipped at the cell boundary if they're rendered
+// inline. Portal them to <body> with `position: fixed` driven by the
+// host editor's bounding rect, so they always float freely above
+// everything else.
+//
+// Anchoring strategy: the popup walks up from its in-place anchor to
+// find the nearest `.block-editor-input` (active contentEditable) or
+// `.outline-item-row` (the row's positioning context). The popup
+// renders at that element's left edge / just below its bottom — the
+// same visual anchor the inline CSS used to provide via
+// `top: 100%; left: 56px`.
+function PortaledAutocomplete({
+  children,
+  className = 'mention-autocomplete',
+  onBlur,
+}: {
+  children: ReactNode
+  className?: string
+  onBlur?: (e: React.FocusEvent<HTMLDivElement>) => void
+}) {
+  const anchorRef = useRef<HTMLSpanElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current
+    if (!anchor) return
+    const findTarget = (): Element | null => {
+      const el = anchorRef.current
+      if (!el) return null
+      // Prefer the active editor (contentEditable or named class) for
+      // alignment with the typed text. Fall back to the row.
+      return (
+        el.closest('.block-editor-input') ??
+        el.closest('.outline-item-row') ??
+        el.closest('.hoist-title-wrapper') ??
+        el.closest('.block-tag-input-wrapper')
+      )
+    }
+    const updatePos = () => {
+      const target = findTarget()
+      if (!target) return
+      const rect = target.getBoundingClientRect()
+      setPos({ left: rect.left, top: rect.bottom + 4 })
+    }
+    updatePos()
+    window.addEventListener('scroll', updatePos, true)
+    window.addEventListener('resize', updatePos)
+    return () => {
+      window.removeEventListener('scroll', updatePos, true)
+      window.removeEventListener('resize', updatePos)
+    }
+  }, [])
+
+  return (
+    <>
+      <span ref={anchorRef} style={{ display: 'none' }} aria-hidden />
+      {pos && createPortal(
+        <div
+          className={className}
+          style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 1000 }}
+          onBlur={onBlur}
+        >
+          {children}
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
 
 export function SelectionMentionAutocomplete({
   label,
@@ -67,7 +141,7 @@ export function SelectionMentionAutocomplete({
   }
 
   return (
-    <div
+    <PortaledAutocomplete
       className="mention-autocomplete mention-autocomplete--with-search"
       onBlur={(e) => {
         // Close when focus leaves the popup entirely.
@@ -111,7 +185,7 @@ export function SelectionMentionAutocomplete({
           </button>
         )
       })}
-    </div>
+    </PortaledAutocomplete>
   )
 }
 
@@ -142,7 +216,7 @@ export function MentionAutocomplete({
   const createLabel = query ? `Create "${query}"` : 'Create new block'
 
   return (
-    <div className="mention-autocomplete">
+    <PortaledAutocomplete>
       <button
         ref={createRef}
         className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
@@ -172,7 +246,7 @@ export function MentionAutocomplete({
           </button>
         )
       })}
-    </div>
+    </PortaledAutocomplete>
   )
 }
 
@@ -205,7 +279,7 @@ export function TagAutocomplete({
   const showCreate = sanitized.length > 0 && !results.includes(sanitized)
 
   return (
-    <div className="mention-autocomplete">
+    <PortaledAutocomplete>
       {showCreate && (
         <button
           ref={createRef}
@@ -228,7 +302,7 @@ export function TagAutocomplete({
           #{tag}
         </button>
       ))}
-    </div>
+    </PortaledAutocomplete>
   )
 }
 
@@ -250,7 +324,7 @@ export function PropertyValueSuggestAutocomplete({
   }, [selectedIndex])
 
   return (
-    <div className="mention-autocomplete">
+    <PortaledAutocomplete>
       {results.map((b, i) => {
         const text = contentToPlainText(b.content)
         return (
@@ -264,6 +338,6 @@ export function PropertyValueSuggestAutocomplete({
           </button>
         )
       })}
-    </div>
+    </PortaledAutocomplete>
   )
 }

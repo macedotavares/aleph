@@ -4,6 +4,7 @@ import { generateKeyBetween, DAYS_BLOCK_ID } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
+import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
@@ -40,10 +41,16 @@ export { formatDayLabel }
 
 function HoistTitle({
   blockId,
+  ancestorIds,
   morphSourceId,
   onHoist,
 }: {
   blockId: string
+  // Hoist-stack ancestors of this block, root → parent order. Used to
+  // compute the block's role for trailing-chip decoration (e.g. a
+  // hoisted property def gets the TypeChip + MultiFlag here, matching
+  // how it appears as a row in the Properties anchor outline).
+  ancestorIds: string[]
   // Placement id (or any per-rendering id) that was the hoist source. The
   // title uses this as its motion layoutId so the morph connects only to
   // the specific row the user hoisted from — not to other clones / cycle
@@ -56,6 +63,21 @@ function HoistTitle({
   const { block } = useBlock(blockId)
   const ref = useRef<HTMLDivElement>(null)
   const { bump } = useDataVersion()
+
+  // Decoration for the hoisted block — surfaces trailing chips (e.g.
+  // TypeChip + MultiFlag for a hoisted property def) in the title row,
+  // matching how the same block presents as an OutlineItem elsewhere.
+  // Synthetic placement: parentId derived from the hoist stack so role
+  // detection (property-definition / calendar-day / anchor) matches
+  // the canonical placement's behavior.
+  const syntheticPlacement = ancestorIds.length > 0
+    ? { parentId: ancestorIds[ancestorIds.length - 1] ?? null }
+    : { parentId: null }
+  const { decoration } = useBlockDecoration({
+    block: block ?? { id: blockId, kind: null, content: '' },
+    placement: syntheticPlacement,
+    ancestorIds,
+  })
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const initialized = useRef(false)
 
@@ -244,6 +266,11 @@ function HoistTitle({
           }}
         />
       </BlockTitleText>
+      {decoration.trailingChips.length > 0 && (
+        <div className="block-decoration-chips hoist-title-chips">
+          {decoration.trailingChips}
+        </div>
+      )}
       {tags.length > 0 && (
         <div className="hoist-title-tags">
           {tags.map((tag) => (
@@ -566,8 +593,11 @@ function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): Mar
 
     function isClickableTarget(target: EventTarget | null): boolean {
       if (!(target instanceof HTMLElement)) return false
+      // [draggable="true"] is here so native HTML5 DnD on any handle
+      // takes priority over starting a marquee — without it, the
+      // marquee's preventDefault on mousedown cancels the drag init.
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], .inline-link, .block-tag, .outline-item-bullet'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet'
       )
     }
 
@@ -1465,13 +1495,13 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
             <div className="section-title">{title}</div>
           ) : title && hoistedBlockId !== rootId ? (
             <AnimatePresence mode="popLayout" initial={false}>
-              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} morphSourceId={morphSourceId} onHoist={hoist} />
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
             </AnimatePresence>
           ) : showCalendarTitle ? (
             <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
           ) : showHoistTitle ? (
             <AnimatePresence mode="popLayout" initial={false}>
-              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} morphSourceId={morphSourceId} onHoist={hoist} />
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
             </AnimatePresence>
           ) : null}
           {hoistedBlockId !== rootId && (

@@ -1,7 +1,12 @@
+import { useMemo } from 'react'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
+import { useTags } from '../hooks/useTags.js'
+import { useTagSchemas } from '../hooks/useTagSchemas.js'
+import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { PropertyField } from './PropertyField.js'
+import { DashedAddButton } from './buttons/DashedAddButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
 export interface BlockPropertiesSectionProps {
@@ -17,16 +22,49 @@ export interface BlockPropertiesSectionProps {
 }
 
 export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestorIds }: BlockPropertiesSectionProps) {
-  const { properties, addValue, removeValue, reorderValues } = useBlockProperties(blockId)
+  const { properties, addValue, removeValue, reorderValues, removeProperty, addProperty } = useBlockProperties(blockId)
   const collapseKey = placementId ? `${blockId}:${placementId}:props` : `${blockId}:props`
   const { collapsed, toggle } = useBlockCollapse(collapseKey)
+
+  // Tray of schema-defined-but-not-currently-attached properties: when
+  // the user removes a tag-bound property from a tagged block, it
+  // re-surfaces here as a `+ Property` button. Click reseeds the row
+  // (empty) via add_block_property. The set is the union of the
+  // block's tags' schemas, minus the property defs already attached.
+  const { tags } = useTags(blockId)
+  const { schemas: tagSchemas } = useTagSchemas(tags)
+  const { definitions } = usePropertyDefinitions()
+  const trayDefs = useMemo(() => {
+    const attached = new Set(properties.map((p) => p.propertyId))
+    const schemaIds = new Set<string>()
+    for (const ids of tagSchemas.values()) {
+      for (const id of ids) schemaIds.add(id)
+    }
+    return definitions
+      .filter((d) => schemaIds.has(d.id) && !attached.has(d.id))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [properties, tagSchemas, definitions])
+
   const visible = properties.filter(p => p.source === 'tag' || p.values.length > 0)
-  if (visible.length === 0) return null
+  if (visible.length === 0 && trayDefs.length === 0) return null
   return (
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
       {!collapsed && (
         <div className="outline-item-children">
+          {trayDefs.length > 0 && (
+            <div className="property-tray dashed-add-row">
+              {trayDefs.map((def) => (
+                <DashedAddButton
+                  key={def.id}
+                  onClick={() => { void addProperty(def.id) }}
+                  title={`Add ${formatPropertyName(def.name)} back to this block`}
+                >
+                  + {formatPropertyName(def.name)}
+                </DashedAddButton>
+              ))}
+            </div>
+          )}
           <div className="property-table">
             {visible.map((p) => (
               <div key={p.id} className="property-table-row">
@@ -52,6 +90,14 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                     ancestorIds={ancestorIds}
                   />
                 </div>
+                <button
+                  className="property-table-remove"
+                  onClick={() => { void removeProperty(p.propertyId) }}
+                  title="Remove this property from the block"
+                  aria-label={`Remove ${formatPropertyName(p.key)} from block`}
+                >
+                  ×
+                </button>
               </div>
             ))}
           </div>

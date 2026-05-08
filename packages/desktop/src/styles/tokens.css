@@ -1,0 +1,101 @@
+/* Aleph design tokens — D0 (extract design tokens) from
+   docs/design-system.md. The de facto visual system named, so primitive
+   consolidation (D1 Chip, D2 EmptyState, …) and audit cleanups
+   (R2 date-pill unification, R6 shared chip) have shared building
+   blocks instead of magic numbers.
+
+   Naming: semantic over literal. Prefer `--color-accent` over
+   `--color-indigo`; prefer `--space-3` over `--space-tight`. When a
+   value drifts away from its semantic name, rename rather than
+   spawn a new token.
+
+   Coverage: the most-used, semantically-clear values across
+   outliner.css / global.css / graph.css. Long-tail one-offs (rare
+   shadows, niche text colors, component-specific sizes) stay as
+   literal values for now and get a follow-up sweep. See
+   docs/design-system.md for the inventory and remediation backlog. */
+
+:root {
+  /* -------------------------------------------------------------------
+     Brand / accent — Aleph's indigo. The accent is the primary
+     interactive color (links, active chips, focus outlines).
+     ------------------------------------------------------------------- */
+  --color-accent:           #6366f1;
+  --color-accent-strong:    #4f46e5;
+  --color-accent-deep:      #4338ca;
+  --color-accent-bg:        #eef2ff;
+  --color-accent-bg-hover:  #e0e7ff;
+  --color-accent-bg-strong: #ddd6fe;
+  --color-accent-bg-faint:  #f5f3ff;
+  --color-accent-border-focus: #c7d2fe;
+
+  /* -------------------------------------------------------------------
+     Text — primary, then graded muted/subdued/faint variants.
+     ------------------------------------------------------------------- */
+  --color-text-strong:  #111;
+  --color-text:         #333;
+  --color-text-muted:   #6b7280;
+  --color-text-subdued: #9ca3af;
+  --color-text-faint:   #aaa;
+
+  /* -------------------------------------------------------------------
+     Surfaces — page background plus tinted secondary surfaces.
+     ------------------------------------------------------------------- */
+  --color-bg:         #fff;
+  --color-surface-2:  #f0f0f0;
+  --color-surface-3:  #fafafa;
+
+  /* -------------------------------------------------------------------
+     Borders — default + softer / stronger variants.
+     ------------------------------------------------------------------- */
+  --color-border:        #e5e7eb;
+  --color-border-soft:   #e0e0e0;
+  --color-border-strong: #d1d5db;
+
+  /* -------------------------------------------------------------------
+     Status — errors, warnings.
+     ------------------------------------------------------------------- */
+  --color-error:        #b91c1c;
+  --color-error-text:   #c0392b;
+  --color-warning-bg:   #fef3c7;
+  --color-warning-text: #92400e;
+
+  /* -------------------------------------------------------------------
+     Spacing — discrete scale. Use semantic step names; introduce new
+     steps only when an existing one is genuinely wrong, not just to
+     avoid one off-grid value.
+     ------------------------------------------------------------------- */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 24px;
+  --space-8: 32px;
+  --space-gutter: 28px;  /* outliner indentation step */
+
+  /* -------------------------------------------------------------------
+     Radii — chip / input / pill / fully-round.
+     ------------------------------------------------------------------- */
+  --radius-sm:    3px;   /* chips, inline-link pills */
+  --radius-md:    4px;   /* inputs, default rounded surfaces */
+  --radius-lg:    6px;   /* larger panels, popovers */
+  --radius-pill:  12px;  /* fully rounded chip / pill */
+  --radius-round: 999px; /* circular avatars / dots */
+
+  /* -------------------------------------------------------------------
+     Typography — sizes (xs → 2xl) and weights.
+     ------------------------------------------------------------------- */
+  --text-xs:   11px;
+  --text-sm:   12px;
+  --text-base: 13px;
+  --text-md:   16px;
+  --text-lg:   18px;
+  --text-xl:   22px;
+  --text-2xl:  28px;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-bold:   600;
+}

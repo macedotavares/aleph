@@ -64,6 +64,7 @@ export interface LocalDataService {
   getBlockTags(blockId: string): Promise<BlockTag[]>
   addTag(blockId: string, tag: string): Promise<void>
   removeTag(blockId: string, tag: string): Promise<void>
+  renameTag(oldName: string, newName: string): Promise<void>
   searchBlocks(query: string): Promise<BlockWithPlacement[]>
   findPropertyOwner(blockId: string): Promise<string | null>
   trashBlock(blockId: string): Promise<void>
@@ -78,7 +79,7 @@ export interface LocalDataService {
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
   getTagSchema(tag: string): Promise<TagSchemaProperty[]>
-  addSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>
+  addSchemaProperty(tag: string, key: string, propType?: string): Promise<TagSchemaProperty[]>
   removeSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>
   addTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
   removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
@@ -90,6 +91,8 @@ export interface LocalDataService {
   addPropertyValue(propertyId: string, value: string, refBlockId: string | null): Promise<PropertyValue>
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
   removePropertyValue(valueId: string): Promise<void>
+  removeBlockProperty(blockId: string, propertyId: string): Promise<void>
+  addBlockProperty(blockId: string, propertyId: string): Promise<void>
   reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
   getPropertyValueSuggestions(
     propertyDefId: string,
@@ -157,6 +160,7 @@ class TauriLocalDataService implements LocalDataService {
   getBlockTags(blockId: string) { return tauri.getBlockTags(blockId) }
   addTag(blockId: string, tag: string) { return tauri.addTag(blockId, tag) }
   removeTag(blockId: string, tag: string) { return tauri.removeTag(blockId, tag) }
+  renameTag(oldName: string, newName: string) { return tauri.renameTag(oldName, newName) }
   searchBlocks(query: string) { return tauri.searchBlocks(query) }
   findPropertyOwner(blockId: string) { return tauri.findPropertyOwner(blockId) }
   trashBlock(blockId: string) { return tauri.trashBlock(blockId) }
@@ -171,7 +175,7 @@ class TauriLocalDataService implements LocalDataService {
   searchTags(query: string) { return tauri.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return tauri.getTagsWithProperties(propertyIds) }
   getTagSchema(tag: string) { return tauri.getTagSchema(tag) }
-  addSchemaProperty(tag: string, key: string) { return tauri.addSchemaProperty(tag, key) }
+  addSchemaProperty(tag: string, key: string, propType?: string) { return tauri.addSchemaProperty(tag, key, propType) }
   removeSchemaProperty(tag: string, key: string) { return tauri.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return tauri.addTagProperty(tag, propertyId) }
   removeTagProperty(tag: string, propertyId: string) { return tauri.removeTagProperty(tag, propertyId) }
@@ -189,6 +193,8 @@ class TauriLocalDataService implements LocalDataService {
     return tauri.rebindPropertyValueRef(valueId, newRefBlockId, label)
   }
   removePropertyValue(valueId: string) { return tauri.removePropertyValue(valueId) }
+  removeBlockProperty(blockId: string, propertyId: string) { return tauri.removeBlockProperty(blockId, propertyId) }
+  addBlockProperty(blockId: string, propertyId: string) { return tauri.addBlockProperty(blockId, propertyId) }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return tauri.reorderPropertyValues(propertyId, valueIds)
   }

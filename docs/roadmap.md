@@ -1,0 +1,544 @@
+# Aleph Roadmap
+
+This document is the durable, forward-looking work plan for Aleph. It
+complements `SPEC.md` (which is the *what*) by laying out *what's next*
+and *in what order*. Update it as work lands.
+
+**Four workstreams live here**, runnable in parallel:
+
+1. **Tag & Property Layer** — most leveraged surface. Active. Stage 1
+   shipped 2026-05-07.
+2. **Publishing & MVP** — single largest remaining body of work to
+   reach the spec's MVP scope (§1.5 in `SPEC.md`). Not yet started.
+3. **View-layer consolidation** — see
+   [`architecture-audit.md`](./architecture-audit.md). Cross-cutting
+   debt at the *behavior* layer: parallel renderers, decoration
+   drift, formatting inconsistency. R0 + R1 shipped 2026-05-08.
+4. **Design system** — see [`design-system.md`](./design-system.md).
+   Cross-cutting debt at the *visual* layer: design tokens, primitive
+   components, ad-hoc CSS, magic numbers. D0 (token extraction)
+   planned at `plans/extract-design-tokens.md`.
+
+When the user asks "what's next?", check **all four** — every one is a
+live agenda. The forward roadmaps below add features; the audits
+consolidate what already exists.
+
+Each roadmap stage, audit item, and design-system item ships as its own
+PR with a focused planning pass before each. **Don't batch stages.**
+
+---
+
+## Part 1 — Tag & Property Layer
+
+The tag/property layer is the most leveraged surface in Aleph: every
+improvement ripples into Search nodes, References, the inline block UI,
+and (eventually) the shape of signed published blocks. Today it's
+roughly Notion-grade for the basics; the goal is to close the gap to a
+Tana-grade structured-graph experience, stage by stage.
+
+### Baseline (as of 2026-05-07, pre-Stage-1)
+
+- Typed editors existed for `date` / `url` / `boolean`
+  (`packages/desktop/src/components/PropertyValueOutlineItem.tsx`,
+  `TypedValueEditor`). Other types fell through to `contentEditable`.
+- Reference-typed values worked at the data layer via
+  `block_property_values.ref_block_id` (`db/schema.rs`). Org round-trip
+  parsed and serialized `[[id:uuid][label]]` correctly
+  (`org/mod.rs:1851–1879`, `754–835`).
+- Inverse relations existed as `PropertyReferenceGroup` surfaced in the
+  "Appears as property" tab (`commands/placements.rs:1257–1289`,
+  `ReferencesSection.tsx:106–120`).
+- Multi-value storage solid: `block_property_values` rows with
+  sequential `position`. CRUD fully wired in `commands/blocks.rs`.
+- `tag_properties` table bound property defs to tags; `add_tag()`
+  seeded empty property rows.
+- **Missing**: no UI to set a property's *type*. Properties were always
+  text. Closed in Stage 1.
+
+### Cross-cutting concerns (decide once, before Stage 3)
+
+1. **PrimitiveType extension.** Today `PrimitiveType` is one of
+   `text|url|image|number|date|location|file|boolean`
+   (`packages/shared/src/types/block.ts`). Recommendation: keep
+   `PrimitiveType` as is; add structured optional fields to
+   `PropertyDefinition` (`options?: string[]`,
+   `referenceTagFilter?: string`, `inverseName?: string`,
+   `inverseInline?: boolean`). Avoids forking the type enum across
+   schema, search, and editors.
+2. **Org serialization.** Multi-values currently join with single
+   spaces (`org/mod.rs:808–831`). Lossy for any select option
+   containing a space, ambiguous for free text. Switch to one
+   `:KEY:` line per value (org-mode supports repeated drawer keys)
+   **before Stage 3 lands**. Forward-only migration; existing files
+   keep parsing.
+3. **Signed-block round-trip.** Whatever shape we land for typed
+   values must serialize cleanly to canonical JSON (SPEC §9.3). Keep
+   the wire shape on `TypedValue` in
+   `packages/shared/src/types/search.ts` and reuse it as the
+   "property value over the wire" type. Don't invent a parallel
+   published shape later.
+4. **Migration discipline.** `db/schema.rs` is monolithic. CLAUDE
+   rule §6 wants per-version files. Worth splitting before adding
+   more tables. Not a hard blocker — call it out in the next
+   schema-changing PR if not done by then.
+
+### Stage 1 — Finish typed editors + type-aware search ✅ (shipped 2026-05-07)
+
+**What shipped**:
+- `PropertyOp` extended with `eq | neq | lt | lte | gt | gte`
+  (`packages/shared/src/types/search.ts`).
+- `DateConstant` (`now`/`today`) on `TypedValue` — resolves at SQL
+  compile time so saved searches stay live as time advances.
+- Type-aware comparison in the SQL compiler
+  (`packages/desktop/src-tauri/src/commands/search.rs`):
+  numbers `CAST AS REAL`, dates lex-compared, refs compared on
+  `ref_block_id`. New unit tests (6) cover the helper.
+- Number editor in `PropertyValueOutlineItem.tsx`
+  (`<input type="number">`, tabular numerals).
+- Op selector in `SearchClauseRow`:
+  `has any | is | < | ≤ | > | ≥ | exists`. Comparison ops collapse
+  to single-value editing; multi-chip picker preserved for
+  `has-any`/`has-all`. `Today`/`Now` quick-chips appear for
+  date-typed clauses.
+- **Property type setter in `TagView`'s schema editor**: type select
+  on the "+ Add property" row (creates the def with the chosen
+  type), and a clickable type chip on each existing property row
+  (re-types via `update_property_definition`).
+- Rust `add_schema_property` accepts optional `propType`; honored
+  only for fresh defs — existing defs matched by name keep their
+  current type, change explicitly via the chip.
+
+**Carry-over (deliberately deferred)**:
+- **Datetime variant** of the date editor — needs either a new
+  `PrimitiveType` (`'datetime'`, with all the ripples), or a flag on
+  `PropertyDefinition`. Recommendation: a flag, but defer the
+  decision until users feel the gap.
+- **`image` / `file` / `location` editors** — file picker that
+  copies into a workspace assets folder. Needs the assets folder
+  convention defined first (recommend `assets/` next to the org
+  file). Defer to its own micro-stage when needed.
+- **Number formatting** — locale-aware *display* (vs. the editing
+  representation) on read-only views. Currently both are raw.
+
+**Notes on shared definitions** (UX surprise to flag): Property
+definitions are workspace-global and matched by name. If `due-date`
+is already used by another tag, adding it to a new tag reuses the
+existing definition (and its type). Changing the type from any
+tag's schema panel changes it everywhere. The current model. If
+per-tag type overrides are wanted, that's a separate scope.
+
+### Stage 2 — Tag templates: default child blocks (M)
+
+**Goal**: applying `#meeting` auto-creates "Attendees / Agenda /
+Notes" children. The killer Tana feature.
+
+**Schema**: new table `tag_templates` —
+`(tag TEXT, position INTEGER, content TEXT, depth INTEGER)`.
+`depth` lets a template encode a tree, not just a flat list. One
+template per tag for now; multi-variant templates ("Apply meeting /
+Apply 1:1") are post-MVP.
+
+**Shared types**:
+`TagTemplate { tag: string; nodes: TagTemplateNode[] }` where
+`TagTemplateNode` carries `content`, `depth`, `tag?` (so a template
+can itself apply nested tags).
+
+**Rust**:
+- `commands/blocks.rs::add_tag()` — after property seeding, if
+  `tag_templates` has rows for this tag *and* the block has no
+  children, insert template children. Trigger sync.
+- New CRUD: `set_tag_template`, `get_tag_template`,
+  `clear_tag_template`.
+
+**UI**: in `TagView`, add a "Default content" section under the
+property schema — an inline mini-outliner that authors the template
+tree.
+
+**Decision (recommendation)**: if a tag is applied to a block that
+*already* has children, skip seeding. Tana works the same way.
+
+**Verification**: define template on `#meeting`, create new block,
+apply `#meeting`, see three children appear; remove tag, children
+stay (template seeding is one-shot, not bound).
+
+### Stage 3 — Select / multi-select property type (S)
+
+**Prereq**: org serialization migration (see cross-cutting #2).
+
+**Goal**: properties can declare a fixed set of options; values
+picked from a chip dropdown.
+
+**Type changes**: add `options?: string[]` to `PropertyDefinition`
+(don't extend `PrimitiveType`). When `options` is non-empty, the
+editor switches to a chip picker. `multi: true` + `options` =
+multi-select.
+
+**Schema**: add `options TEXT` column to `property_definitions`
+storing a JSON array. Forward-only migration.
+
+**UI**: new `SelectValueEditor` in `PropertyValueOutlineItem.tsx` —
+chip + dropdown, keyboard-navigable. Reuse `TagAutocomplete`
+styling.
+
+**Search**: existing `has-any` / `has-all` already work because
+options are stored as plain strings.
+
+**Verification**: define `status` on `#task` with options
+`Backlog/Todo/Doing/Done`, set values across a few tasks, filter by
+`status has-any [Doing, Todo]`.
+
+### Stage 4 — Reference property type, scoped to a tag (M)
+
+**Goal**: a property's value can be a block link, optionally
+constrained to blocks carrying a particular tag (`task.project`
+must be `#project`). Turns properties from form fields into typed
+graph edges.
+
+**Already there**: `block_property_values.ref_block_id` storage;
+org serialization; `PropertyReferenceGroup` for inverse lookup.
+
+**Needed**:
+- `PropertyDefinition.referenceTagFilter?: string` — when set, the
+  picker scopes to blocks carrying that tag.
+- Schema: add `reference_tag_filter TEXT NULL` column to
+  `property_definitions`. Forward-only migration.
+- New `ReferenceValueEditor` — inline picker, fuzzy search over
+  blocks carrying the configured tag (or all blocks if
+  unconfigured). On select, writes the value with `ref_block_id`
+  set. Reuses `@`-mention's autocomplete machinery.
+
+**Search**: `has-any [refBlockId]` already works. Comparison ops
+also already work via the Stage 1 ref-id branch.
+
+**Verification**: define `project` on `#task` with
+`referenceTagFilter: project`, pick a `#project` block, jump from a
+task's project property to the project page.
+
+### Stage 5 — Inline inverse relations on the referenced block (S)
+
+**Goal**: when you open a `#project`, its tasks appear *inline* as
+a typed backlink section ("Tasks: …"), not buried in a generic
+"Appears as property" group.
+
+**Already there**: `PropertyReferenceGroup` already groups by
+property. Gap: naming and surfacing.
+
+**Type changes**:
+- `PropertyDefinition.inverseName?: string` — display name on the
+  referenced side (e.g. property `project` → inverse name `Tasks`).
+- `PropertyDefinition.inverseInline?: boolean` — when true, the
+  inverse group renders inline near the block's content rather than
+  only in the references panel.
+
+**UI**: in `BlockPropertiesSection` (or a sibling), look up
+PropertyDefinitions where this block's tag matches
+`referenceTagFilter`. Render those groups inline with `inverseName`
+as the label. Keep "Appears as property" as the catchall fallback.
+
+**Decision (recommendation)**: render as a list of one-line block
+summaries for v1; table view comes in Stage 8 and supersedes this
+presentation when reached.
+
+**Verification**: open a `#project` with three tasks pointing at
+it; see a "Tasks" section listing the three blocks; click-to-
+navigate works.
+
+### Stage 6 — Required fields + apply-tag prompt (S)
+
+**Goal**: when you tag a block, missing required fields prompt for
+input immediately.
+
+**Schema**: add `required INTEGER DEFAULT 0` column to
+`tag_properties`.
+
+**UI**:
+- TagView's property schema editor gets a "required" checkbox per
+  row.
+- `add_tag()` flow: after seeding, the desktop client checks for
+  required fields with empty values; opens a small inline prompt
+  *under* the block (not a modal — modals interrupt outliner flow).
+- Visual indicator on missing required fields in `PropertyField`
+  (red dot or italicized "required").
+
+**Decision (recommendation)**: non-blocking. Yellow strip under the
+block until required fields are filled. Blocking modals fight the
+outliner's flow.
+
+**Verification**: mark `due-date` required on `#task`, apply
+`#task` to a block, see the prompt appear; fill it; prompt
+disappears.
+
+### Stage 7 — Tag inheritance (M)
+
+**Goal**: `#engineering-task` extends `#task` and inherits its
+property schema and template.
+
+**Schema**: add `extends TEXT NULL` column to a new `tags` registry
+table (today there's no first-class tag entity — tags are just
+strings in `block_tags` and `tag_properties`). The new `tags`
+table: `(name TEXT PRIMARY KEY, extends TEXT NULL, description TEXT, created_at)`.
+
+**Resolution rule**: the effective property schema for `#X` is its
+own `tag_properties` rows ∪ the schema of `extends`, recursively.
+Override by `name` collision: child wins. Cycle detection
+required.
+
+**No new UI surface** beyond a parent selector in TagView. The
+benefit is felt downstream.
+
+**Verification**: define `#task` with `priority` and `due-date`;
+define `#engineering-task extends #task` adding `repo`; apply
+`#engineering-task`, all three fields seed.
+
+### Stage 8 — Tag-scoped table view in Search nodes (M)
+
+**Goal**: results of `tag = #meeting` render as a table, columns =
+properties, rows = blocks. Visually the biggest payoff in this
+roadmap.
+
+**Already there**: Search nodes already separate query from
+rendering (SPEC §3.7). The list renderer is the only one today.
+
+**Needed**:
+- New renderer `TableSearchResults` that, given a result set and a
+  single inferred tag (from the filter), pulls the tag's effective
+  property schema and renders columns.
+- Cell rendering reuses `TypedValueEditor` from Stage 1 → cells are
+  inline editable.
+- Sort by column header (uses Stage 1's type-aware comparisons).
+- Inline row add at the bottom (creates a new block under Library,
+  applies the tag, prompts for required fields per Stage 6).
+
+**Verification**: create a search node `tag = #task`, switch view
+mode to table, edit `priority` inline, sort by `due-date`.
+
+### Suggested order
+
+```
+1 (done) → 2 → 3 → 4 → 6 → 5 → 8 → 7
+```
+
+Rationale:
+- **1 first** — enables comparisons in search and unblocks (8). Pure
+  polish, low risk. ✅ Shipped.
+- **2 next** — biggest single feel improvement; independent.
+- **3 → 4** — enum + reference are the two "data-shape" upgrades.
+  Together they make properties feel like a real schema. 3 first
+  because it's smaller.
+- **6 before 5** — required fields adds discipline that the inline
+  inverse view in (5) benefits from (clean data → useful inverse
+  views).
+- **5 before 8** — inverse relations inline is a small layout
+  primitive that table view (8) reuses.
+- **8 before 7** — table view is more visible than inheritance and
+  lands faster. Inheritance is polish once tag definitions feel
+  rich enough to deserve hierarchy.
+
+### Files most touched (reference)
+
+- `packages/shared/src/types/block.ts` — PropertyDefinition,
+  BlockProperty, PropertyValue extensions.
+- `packages/shared/src/types/search.ts` — PropertyOp extensions,
+  TypedValue reuse.
+- `packages/desktop/src-tauri/src/db/schema.rs` — migration entries
+  v15+.
+- `packages/desktop/src-tauri/src/commands/blocks.rs` —
+  tag/template/property CRUD.
+- `packages/desktop/src-tauri/src/commands/search.rs` — type-aware
+  op compilation.
+- `packages/desktop/src-tauri/src/org/mod.rs` — serializer/parser
+  updates (one-line-per-value, options, references).
+- `packages/desktop/src/components/PropertyField.tsx`,
+  `PropertyValueOutlineItem.tsx`, `BlockPropertiesSection.tsx` —
+  editors.
+- `packages/desktop/src/components/TagView.tsx` — schema editor,
+  template authoring.
+- New: `TableSearchResults.tsx` (Stage 8),
+  `ReferenceValueEditor.tsx` (Stage 4),
+  `SelectValueEditor.tsx` (Stage 3).
+
+### Verification template (every stage)
+
+- **Round-trip test**: edit via UI → org file matches expected
+  text → reload app → SQLite rebuild from org → state preserved.
+- **Search test**: at least one search-node query exercising the
+  new capability.
+- **Backlinks/references test**: where applicable, the references
+  panel reflects the new property values correctly.
+
+---
+
+## Part 2 — Publishing & MVP
+
+The private graph is roughly 90% of MVP scope (SPEC §1.5). The
+single biggest remaining gap is **publishing** — without it,
+"Aleph is a local PKM clone" (SPEC §1.5). This roadmap drives
+toward thin publishing per SPEC §9.2.
+
+This work is **not started**. Scope is large enough to need its
+own dedicated planning pass when picked up; the phases below are
+the skeleton, not a full plan.
+
+### Why this is the MVP gap
+
+`packages/api` is a one-procedure tRPC skeleton (Express + tRPC
+with a `blocks.health` query, Supabase client init, no schema, no
+auth, no signatures). `packages/shared` has no signed-block types.
+`packages/desktop` has no key pair, no publish UI, no tRPC client,
+no resolver. Roughly 60–70% of remaining MVP effort lives here.
+
+### Sequencing rationale
+
+Build in the order the spec data model demands, surfacing visible
+progress as soon as feasible:
+
+1. Identity (UI: keypair generation flow)
+2. Shared signed-block types (no UI, but unblocks API and desktop)
+3. API rebuild (DB schema, signature verification, write
+   procedures)
+4. Desktop publish UX (right-click → Publish, end-to-end smoke)
+5. Resolver + remote @mention rendering (cross-workspace block
+   resolution)
+6. Tests for the four critical paths
+
+Each stage produces something demoable as soon as (4) lands.
+
+### Phase A — Identity (M)
+
+**Scope**: ed25519 key pair generated on first launch, stored
+encrypted (passphrase-protected) in the user's app data directory.
+
+**Files**:
+- New: `packages/desktop/src-tauri/src/identity/mod.rs` —
+  ed25519 keygen, passphrase-encrypted at-rest format.
+  Recommend Tauri Stronghold or a hand-rolled aes-gcm + scrypt KDF.
+- New: `packages/desktop/src/components/IdentitySetup.tsx` —
+  first-launch flow: passphrase prompt, public key display, "save
+  recovery phrase" affordance (post-MVP can be just
+  "back up this file: …").
+- New: `packages/desktop/src/services/identity-service.ts` —
+  desktop-side identity API.
+
+**Spec**: §4 (tech stack), §9.3, §14.
+
+### Phase B — Shared signed-block types (S)
+
+**Scope**: define the canonical-JSON shape that signatures cover.
+Per SPEC §9.3, signed over `{ id, content, type, parent_id,
+created_at, updated_at }`.
+
+**Files**:
+- `packages/shared/src/types/published.ts` — `SignedBlock`,
+  `Signature`, `Pubkey`, `Handle`, canonical-JSON serializer
+  signature (the function lives in api/desktop, but the *contract*
+  is in shared).
+- Cross-cutting concern from Part 1 §3 applies: typed property
+  values must serialize cleanly into this canonical JSON. Add
+  property-value handling to the canonical-JSON spec **here**, not
+  later, so Stage 4 / Stage 8 of Part 1 don't need to re-design.
+
+### Phase C — API rebuild (L)
+
+**Scope**: replace the Supabase scaffolding. Real schema + real
+auth-by-signature. SPEC §18.5.
+
+**Files**:
+- `packages/api/migrations/` — new directory; per-version files
+  (CLAUDE rule §6). Tables: `published_blocks`, `handles`.
+- `packages/api/src/services/blocks.ts` — replace stub with: store
+  signed block, verify signature, return signed block.
+- `packages/api/src/services/handles.ts` — register/resolve handles.
+- `packages/api/src/middleware/verify-signature.ts` — every write
+  procedure goes through this.
+- `packages/api/src/routers/blocks.ts` — `publish`, `unpublish`,
+  `update`, `getBlock`, `listByAuthor`.
+- `packages/api/src/routers/handles.ts` — `register`, `update`,
+  `lookup`.
+- `packages/api/src/well-known.ts` — `GET /.well-known/aleph.json`
+  (NIP-05 style; SPEC §4.6).
+- `packages/api/src/public-routes.ts` — `GET /@handle/block-uuid`
+  returning HTML + JSON (SPEC §17.3).
+
+**Decision points**:
+- Postgres for hosted, SQLite for self-hosted (SPEC §18.5). Pick a
+  migration tool that supports both, or settle for one and document.
+- Handle rendering: HTML page + JSON content negotiation, vs.
+  separate routes. Recommend content negotiation per Accept header.
+
+### Phase D — Desktop publish UX + tRPC client (M)
+
+**Scope**: right-click block → Publish. First-time setup flow for
+handle + instance choice (SPEC §9.2 step 1). Updates manual via
+explicit re-push.
+
+**Files**:
+- `packages/desktop/src/services/published-data-service.ts` —
+  tRPC client; mirrors the local-data-service interface for the
+  remote subset. Components/hooks should not know which they're
+  talking to (CLAUDE rule §3.3 / SPEC §3.3).
+- New: `packages/desktop/src/components/PublishDialog.tsx`,
+  `InstanceSetup.tsx`, sidebar "Published" badge.
+- `packages/desktop/src/components/BlockContextMenu.tsx` — add
+  Publish/Unpublish/Update actions.
+
+### Phase E — Resolver + remote @mention rendering (M)
+
+**Scope**: `@alice@her-aleph.com/uuid` form. Resolve via well-known
+endpoint, fetch signed block, render as live read-only embed.
+Required for MVP item #7 (cross-workspace block resolution).
+
+**Files**:
+- `packages/desktop/src/services/resolver.ts` — given
+  `@handle@domain`, fetch and cache pubkey from
+  `https://domain/.well-known/aleph.json`.
+- `useBlockEditor.ts` — autocomplete already handles local
+  `[[id:uuid]]`; add a parallel path that produces a `pubkey:uuid`
+  reference when the user types `@alice@…`.
+- New: `RemoteEmbed.tsx` — read-only renderer for fetched signed
+  blocks. Shows tombstone when source is unreachable.
+
+### Phase F — Tests for the four critical paths (M)
+
+Per CLAUDE rule "Critical Paths That Must Have Tests" / SPEC §3.x:
+- Publishing / unpublishing
+- Block signing / verification (positive + negative)
+- Handle resolution (well-known endpoint parsing, including malformed inputs)
+- All tRPC procedures that write to the database
+
+### Open decisions deferred until this work begins
+
+- Storage backend split (Postgres vs SQLite for hosted vs self-hosted).
+- File storage for image/file primitives (instance-local vs
+  S3-compatible). SPEC §4 marks both viable; TBD.
+- Migration tool choice (recommend `node-pg-migrate` or `kysely`).
+- Recovery story for lost passphrase — post-MVP per SPEC §14.
+
+### Effort estimate (Claude-Code-paced)
+
+| Bucket | Effort |
+|---|---|
+| A — Identity | M |
+| B — Shared signed-block types | S |
+| C — API rebuild | L |
+| D — Desktop publish UX | M |
+| E — Resolver + remote @mention | M |
+| F — Critical-path tests | M |
+| Polish, error states, network UX | S–M |
+
+Net: a focused multi-week push in Claude-Code time. Nothing
+requires undoing what's built — the architecture is on rails.
+
+---
+
+## Cross-roadmap conventions
+
+- Every stage ships as its own PR. Don't batch.
+- Every schema change is a new migration file (CLAUDE rule §6),
+  forward-only.
+- Shared types first (CLAUDE rule §3), service second, hook/UI
+  last.
+- Mark items here `(✅ shipped <date>)` as they land. Don't delete
+  shipped items — they're useful provenance.
+- When picking up a stage, plan it in
+  `docs/plans/<stage-name>.md` before coding. The plan is for that
+  PR; this roadmap is for the program.

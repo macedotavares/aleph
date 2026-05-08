@@ -94,7 +94,7 @@ export class RecordedLocalDataService implements LocalDataService {
   saveGraphPositions(positions: GraphPosition[]) { return this.raw.saveGraphPositions(positions) }
   clearGraphPositions() { return this.raw.clearGraphPositions() }
   // Schema/definition mutations: not user-recoverable today; left as raw passes.
-  addSchemaProperty(tag: string, key: string) { return this.raw.addSchemaProperty(tag, key) }
+  addSchemaProperty(tag: string, key: string, propType?: string) { return this.raw.addSchemaProperty(tag, key, propType) }
   removeSchemaProperty(tag: string, key: string) { return this.raw.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return this.raw.addTagProperty(tag, propertyId) }
   removeTagProperty(tag: string, propertyId: string) { return this.raw.removeTagProperty(tag, propertyId) }
@@ -118,6 +118,17 @@ export class RecordedLocalDataService implements LocalDataService {
   getPinnedBlocks() { return this.raw.getPinnedBlocks() }
   removePropertyValue(valueId: string) {
     return this.raw.removePropertyValue(valueId)
+  }
+  // Same hands-off treatment as removePropertyValue: not yet routed
+  // through the undo machinery. The user can re-add the property by
+  // re-tagging (for tag-bound props) or via the schema panel; explicit
+  // undo support folds in alongside the broader recorded-data-service
+  // expansion (see audit follow-up).
+  removeBlockProperty(blockId: string, propertyId: string) {
+    return this.raw.removeBlockProperty(blockId, propertyId)
+  }
+  addBlockProperty(blockId: string, propertyId: string) {
+    return this.raw.addBlockProperty(blockId, propertyId)
   }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return this.raw.reorderPropertyValues(propertyId, valueIds)
@@ -234,6 +245,10 @@ export class RecordedLocalDataService implements LocalDataService {
     await this.raw.removeTag(blockId, tag)
     push({ kind: 'removeTag', blockId, tag }, blockId)
   }
+
+  // Tag rename touches many blocks at once and isn't routed through the
+  // single-block undo machinery — leave it as a raw pass for now.
+  renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
 
   async setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
     let before: BlockKind | null = null
