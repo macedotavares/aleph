@@ -265,6 +265,17 @@ body.outliner-dnd-active * {
   color: #818cf8; /* indigo-400 on hover */
 }
 
+/* Template-seeded row bullet — uses the same indigo accent as tag-tinted
+   for now (visual distinction will come once custom tag colors land and
+   the template bullet can carry its source tag's hue). */
+.outline-item-toggle.template-tinted {
+  color: #a5b4fc; /* indigo-300 */
+}
+
+.outline-item-toggle.template-tinted .outline-item-bullet:hover {
+  color: #818cf8; /* indigo-400 on hover */
+}
+
 /* Block context menu — portalled to <body>, opened on right-click of any
    block row. Position is set inline (top/left) by the ContextMenu primitive. */
 .block-context-menu {

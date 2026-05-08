@@ -74,7 +74,7 @@ const FAVORITES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000006";
 const ANCHOR_IDS: &[&str] = &[ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, FAVORITES_BLOCK_ID];
 
 /// Property keys that are internal to Aleph and must not be treated as user properties.
-const RESERVED_KEYS: &[&str] = &["ID", "CREATED", "SCHEMA_KEYS", "TYPE", "MULTI", "KIND", "QUERY"];
+const RESERVED_KEYS: &[&str] = &["ID", "CREATED", "SCHEMA_KEYS", "SCHEMA", "TYPE", "MULTI", "KIND", "QUERY", "TEMPLATE_TAG", "TEMPLATE_SOURCE"];
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -195,6 +195,14 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         std::collections::HashMap::new();
 
     let mut skip_children_level: Option<usize> = None;
+    // Tracks whether we're currently parsing inside the Tags anchor's
+    // subtree. Tag blocks now host real children — their default-content
+    // template — so we no longer skip parsing under Tags. We do still
+    // need to recognize sole-link headings under tag blocks as legacy
+    // schema-binding entries (old format pre-Stage 2) and *not* turn
+    // them into placement clones; load_tag_properties picks them up
+    // separately.
+    let mut tags_subtree_level: Option<usize> = None;
 
     for block in &blocks {
         // If we were skipping children, stop when we reach a sibling or parent
@@ -203,6 +211,11 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
                 skip_children_level = None;
             } else {
                 continue;
+            }
+        }
+        if let Some(level) = tags_subtree_level {
+            if block.level <= level {
+                tags_subtree_level = None;
             }
         }
 
@@ -215,10 +228,12 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             continue;
         }
 
-        // Tags and Properties anchors are processed as blocks (they get placements
-        // under Root), but their children are handled by the dedicated loaders.
-        let is_special_anchor = block.id.as_deref() == Some(TAGS_BLOCK_ID)
-            || block.id.as_deref() == Some(PROPERTIES_BLOCK_ID);
+        // Properties anchor: children handled by load_property_definitions.
+        // Tags anchor: children parsed normally as tag blocks (templates).
+        let is_special_anchor = block.id.as_deref() == Some(PROPERTIES_BLOCK_ID);
+        if block.id.as_deref() == Some(TAGS_BLOCK_ID) {
+            tags_subtree_level = Some(block.level);
+        }
 
         while parent_stack.last().map_or(false, |(l, _)| *l >= block.level) {
             parent_stack.pop();
@@ -230,6 +245,18 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             parent_stack.last().map(|(_, id)| id.as_str())
         };
 
+        // Inside the Tags subtree, legacy schema-binding entries from
+        // pre-Stage-2 builds use the sole-link form `*** [[id:prop]]`.
+        // Those are schema bindings, not template content — `load_tag_
+        // properties` reads them out and folds them into `tag_properties`,
+        // so we drop the heading entirely here (no block, no placement)
+        // to keep the tag block's children tree clean.
+        if tags_subtree_level.is_some()
+            && block.id.is_none()
+            && parse_sole_placement_heading(&block.content).is_some()
+        {
+            continue;
+        }
         // Detect clone-link headings: no :PROPERTIES: drawer and content is
         // a sole `[[id:uuid][label]]` (categorization) or `[[ref:uuid][label]]`
         // (reference). The latter persists is_reference=1 across reloads.
@@ -268,14 +295,16 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
 
         let block_created_at = block.created_at.unwrap_or(now);
         conn.execute(
-            "INSERT INTO blocks (id, content, type, kind, created_at, updated_at) \
-             VALUES (?1, ?2, NULL, ?3, ?4, ?5) \
+            "INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, created_at, updated_at) \
+             VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, ?7) \
              ON CONFLICT(id) DO UPDATE SET \
-               content    = excluded.content, \
-               type       = excluded.type, \
-               kind       = excluded.kind, \
-               updated_at = excluded.updated_at",
-            rusqlite::params![block_id, block.content, block.kind, block_created_at, now],
+               content            = excluded.content, \
+               type               = excluded.type, \
+               kind               = excluded.kind, \
+               template_tag       = excluded.template_tag, \
+               template_source_id = excluded.template_source_id, \
+               updated_at         = excluded.updated_at",
+            rusqlite::params![block_id, block.content, block.kind, block.template_tag, block.template_source_id, block_created_at, now],
         )?;
 
         if block.kind.as_deref() == Some("search") {
@@ -405,6 +434,42 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
         "DELETE FROM trash WHERE block_id IN (SELECT id FROM blocks)",
         [],
     )?;
+
+    // Self-heal orphan template copies: a block carrying `template_tag`
+    // but no `template_source_id` is a leftover from past sessions where
+    // the template source was wiped (broken-writer bugs from earlier
+    // Stage 2 iterations could leave these). Clearing `template_tag`
+    // makes them indistinguishable from regular user content (no tinted
+    // bullet) and unblocks re-seeding when the user removes and re-adds
+    // the tag — `add_tag`'s idempotency check would otherwise see them
+    // as already-seeded and skip the new template. Idempotent — safely
+    // runs on every load.
+    conn.execute(
+        "UPDATE blocks SET template_tag = NULL \
+         WHERE template_tag IS NOT NULL AND template_source_id IS NULL",
+        [],
+    )?;
+
+    // Template broadcast on load: ensure every tagged block carries the
+    // current template subtree. Catches drift introduced by direct org-
+    // file edits and brings legacy tagged blocks (created before the
+    // user authored the template) up to date. The sync is idempotent —
+    // blocks that already have a copy of each source piece are
+    // untouched.
+    let distinct_tags: Vec<String> = {
+        let mut stmt = conn.prepare("SELECT DISTINCT tag FROM block_tags")?;
+        let rs: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .filter_map(|r| r.ok())
+            .collect();
+        rs
+    };
+    for tag in distinct_tags {
+        crate::commands::blocks::sync_tag_template(conn, &tag, now)
+            .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(
+                std::io::Error::new(std::io::ErrorKind::Other, e.to_string()),
+            )))?;
+    }
 
     // Resurrect referenced-but-unheaded blocks. Inline link pills
     // `[[id:uuid][label]]` and property-value ref_block_ids may refer to a
@@ -671,26 +736,58 @@ struct SerializeData {
     block_kinds: HashMap<String, String>,
     /// block_id → search-query JSON string (only for kind = 'search').
     block_search_queries: HashMap<String, String>,
+    /// block_id → template tag name. Present for blocks created via
+    /// tag-template seeding; persisted in the org drawer as
+    /// `:TEMPLATE_TAG: <tag>` and consumed by the writer to emit that
+    /// drawer key (and force a property drawer on the block).
+    template_tags: HashMap<String, String>,
+    /// block_id → source block id (the tag-block child this copy came
+    /// from). Persisted as `:TEMPLATE_SOURCE: <uuid>`.
+    template_sources: HashMap<String, String>,
+    /// Set of block IDs that appear as a `template_source_id` value of
+    /// at least one other block. Forces a property drawer (and stable
+    /// :ID:) on those source blocks so the pointer remains valid across
+    /// org reloads — without this, the lazy-ID rule would assign a
+    /// fresh UUID to a plain template-source heading and break the
+    /// cascade-on-delete lookup.
+    is_template_source: HashSet<String>,
 }
 
 fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Error> {
-    // 1. All non-trashed blocks (also load `kind` for system-level discriminators).
+    // 1. All non-trashed blocks (also load `kind`, `template_tag`, and
+    // `template_source_id` for system-level discriminators).
     let mut block_stmt = conn.prepare(
-        "SELECT id, content, created_at, kind FROM blocks \
+        "SELECT id, content, created_at, kind, template_tag, template_source_id FROM blocks \
          WHERE id NOT IN (SELECT block_id FROM trash)",
     )?;
     let mut blocks: HashMap<String, (String, i64)> = HashMap::new();
     let mut block_kinds: HashMap<String, String> = HashMap::new();
+    let mut template_tags: HashMap<String, String> = HashMap::new();
+    let mut template_sources: HashMap<String, String> = HashMap::new();
+    let mut is_template_source: HashSet<String> = HashSet::new();
     for row in block_stmt.query_map([], |r| Ok((
         r.get::<_, String>(0)?,
         r.get::<_, String>(1)?,
         r.get::<_, i64>(2)?,
         r.get::<_, Option<String>>(3)?,
+        r.get::<_, Option<String>>(4)?,
+        r.get::<_, Option<String>>(5)?,
     )))? {
-        if let Ok((id, content, created_at, kind)) = row {
+        if let Ok((id, content, created_at, kind, template_tag, template_source_id)) = row {
             if let Some(k) = kind {
                 if !k.is_empty() {
                     block_kinds.insert(id.clone(), k);
+                }
+            }
+            if let Some(t) = template_tag {
+                if !t.is_empty() {
+                    template_tags.insert(id.clone(), t);
+                }
+            }
+            if let Some(s) = template_source_id {
+                if !s.is_empty() {
+                    template_sources.insert(id.clone(), s.clone());
+                    is_template_source.insert(s);
                 }
             }
             blocks.insert(id, (content, created_at));
@@ -922,6 +1019,9 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
         tag_props: tag_props_map,
         block_kinds,
         block_search_queries,
+        template_tags,
+        template_sources,
+        is_template_source,
     })
 }
 
@@ -1038,8 +1138,21 @@ fn write_block_mem(
     // attach correctly.
     let has_local_children = data.children.get(block_id).map_or(false, |c| !c.is_empty());
     let is_wrapper = has_local_children && parse_org_link(content).is_some();
-    let needs_drawer =
-        is_anchor || is_linked || is_cloned || has_tags || has_props || has_kind || is_wrapper;
+    let template_tag = data.template_tags.get(block_id);
+    let has_template_tag = template_tag.is_some();
+    let template_source = data.template_sources.get(block_id);
+    let has_template_source = template_source.is_some();
+    let is_a_template_source = data.is_template_source.contains(block_id);
+    let needs_drawer = is_anchor
+        || is_linked
+        || is_cloned
+        || has_tags
+        || has_props
+        || has_kind
+        || is_wrapper
+        || has_template_tag
+        || has_template_source
+        || is_a_template_source;
 
     if needs_drawer {
         out.push_str(":PROPERTIES:\n");
@@ -1052,6 +1165,12 @@ fn write_block_mem(
                     out.push_str(&format!(":QUERY: {}\n", q));
                 }
             }
+        }
+        if let Some(t) = template_tag {
+            out.push_str(&format!(":TEMPLATE_TAG: {}\n", t));
+        }
+        if let Some(s) = template_source {
+            out.push_str(&format!(":TEMPLATE_SOURCE: {}\n", s));
         }
         if let Some(props) = props {
             for (key, value) in props {
@@ -1076,15 +1195,61 @@ fn write_block_mem(
             out.push_str(":END:\n");
         }
     } else if block_id == TAGS_BLOCK_ID {
+        // Walk actual tag block children. Each tag's schema bindings
+        // emit as a `:SCHEMA:` drawer entry on the tag block; template
+        // content emits as regular child blocks via the recursive
+        // writer. Property-def placements (legacy clones, if any
+        // remain) are skipped here — schema is the drawer's job.
+        let prop_def_ids: HashSet<&str> = data
+            .prop_defs
+            .iter()
+            .map(|(id, _, _, _, _)| id.as_str())
+            .collect();
+        let tag_props_by_name: HashMap<&str, &Vec<(String, String)>> = data
+            .tag_props
+            .iter()
+            .map(|(tag, props)| (tag.as_str(), props))
+            .collect();
         let child_stars = "*".repeat(level + 1);
-        let grandchild_stars = "*".repeat(level + 2);
-        for (tag, props) in &data.tag_props {
-            out.push_str(&format!("{} {}\n", child_stars, tag));
-            for (prop_id, prop_name) in props {
-                out.push_str(&format!(
-                    "{} [[id:{}][{}]]\n",
-                    grandchild_stars, prop_id, prop_name
-                ));
+        if let Some(child_ids) = data.children.get(block_id) {
+            for tag_block_id in child_ids {
+                let tag_name = data
+                    .blocks
+                    .get(tag_block_id)
+                    .map(|(c, _)| c.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if tag_name.is_empty() {
+                    continue;
+                }
+                out.push_str(&format!("{} {}\n", child_stars, tag_name));
+                let bindings = tag_props_by_name.get(tag_name.as_str());
+                if bindings.map_or(false, |b| !b.is_empty()) {
+                    out.push_str(":PROPERTIES:\n");
+                    let schema_ids: String = bindings
+                        .unwrap()
+                        .iter()
+                        .map(|(id, _)| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    out.push_str(&format!(":SCHEMA: {}\n", schema_ids));
+                    out.push_str(":END:\n");
+                }
+                if let Some(template_child_ids) = data.children.get(tag_block_id) {
+                    for template_child_id in template_child_ids {
+                        if prop_def_ids.contains(template_child_id.as_str()) {
+                            continue;
+                        }
+                        write_block_mem(
+                            template_child_id,
+                            level + 2,
+                            out,
+                            data,
+                            tag_block_id,
+                            None,
+                        );
+                    }
+                }
             }
         }
     } else if let Some(child_ids) = data.children.get(block_id) {
@@ -1215,6 +1380,19 @@ fn load_tag_properties(
         if block.level == tags_level + 1 {
             current_tag = Some(block.content.clone());
             position = 0;
+
+            // New format: :SCHEMA: drawer holds property-definition UUIDs directly.
+            if !block.schema_ids.is_empty() {
+                for def_id in &block.schema_ids {
+                    conn.execute(
+                        "INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) \
+                         VALUES (?1, ?2, ?3, ?4)",
+                        rusqlite::params![block.content, def_id, position, now],
+                    )?;
+                    position += 1;
+                }
+                continue;
+            }
 
             // Handle old SCHEMA_KEYS format (backward compat)
             if !block.schema_keys.is_empty() {
@@ -1968,6 +2146,12 @@ struct OrgBlock {
     properties: Vec<(String, String)>,
     /// Schema keys from :SCHEMA_KEYS: — only populated inside * Tags section.
     schema_keys: Vec<String>,
+    /// Schema property-def IDs from :SCHEMA: — Stage 2 format. Tag-block
+    /// drawer carries a space-separated list of property def UUIDs that
+    /// represent the tag's schema bindings. Replaces the legacy
+    /// `*** [[id:prop]]` sole-link children form, which conflicted with
+    /// the tag block hosting real template content.
+    schema_ids: Vec<String>,
     /// Property type from :TYPE: — only for property definitions.
     prop_type: Option<String>,
     /// Property multi from :MULTI: — only for property definitions.
@@ -1976,6 +2160,14 @@ struct OrgBlock {
     kind: Option<String>,
     /// Search query JSON from :QUERY: (only for kind == "search").
     query_json: Option<String>,
+    /// Template-tag marker from :TEMPLATE_TAG: — present on blocks that
+    /// were seeded by tag-template application. Drives colored bullets
+    /// and the always-on-top ordering in the UI.
+    template_tag: Option<String>,
+    /// Pointer back to the tag-block child this block was deep-copied
+    /// from (`:TEMPLATE_SOURCE: <uuid>`). Drives the cascade-on-template-
+    /// delete rule. Persisted alongside `template_tag`.
+    template_source_id: Option<String>,
 }
 
 fn parse(content: &str) -> Vec<OrgBlock> {
@@ -1988,10 +2180,13 @@ fn parse(content: &str) -> Vec<OrgBlock> {
     let mut cur_created_at: Option<i64> = None;
     let mut cur_properties: Vec<(String, String)> = Vec::new();
     let mut cur_schema_keys: Vec<String> = Vec::new();
+    let mut cur_schema_ids: Vec<String> = Vec::new();
     let mut cur_prop_type: Option<String> = None;
     let mut cur_prop_multi: Option<bool> = None;
     let mut cur_kind: Option<String> = None;
     let mut cur_query: Option<String> = None;
+    let mut cur_template_tag: Option<String> = None;
+    let mut cur_template_source_id: Option<String> = None;
     let mut in_props = false;
     let mut has_block = false;
 
@@ -2010,10 +2205,13 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                         created_at: cur_created_at.take(),
                         properties: std::mem::take(&mut cur_properties),
                         schema_keys: std::mem::take(&mut cur_schema_keys),
+                        schema_ids: std::mem::take(&mut cur_schema_ids),
                         prop_type: cur_prop_type.take(),
                         prop_multi: cur_prop_multi.take(),
                         kind: cur_kind.take(),
                         query_json: cur_query.take(),
+                        template_tag: cur_template_tag.take(),
+                        template_source_id: cur_template_source_id.take(),
                     });
                 }
                 let raw = t[stars..].trim_start();
@@ -2025,10 +2223,13 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                 cur_created_at = None;
                 cur_properties = Vec::new();
                 cur_schema_keys = Vec::new();
+                cur_schema_ids = Vec::new();
                 cur_prop_type = None;
                 cur_prop_multi = None;
                 cur_kind = None;
                 cur_query = None;
+                cur_template_tag = None;
+                cur_template_source_id = None;
                 in_props = false;
                 has_block = true;
                 continue;
@@ -2051,6 +2252,14 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                     .map(|k| k.trim().to_string())
                     .filter(|k| !k.is_empty())
                     .collect();
+            } else if let Some(v) = t.strip_prefix(":SCHEMA:") {
+                // Stage 2 format — space-separated property def UUIDs.
+                cur_schema_ids = v
+                    .trim()
+                    .split_whitespace()
+                    .map(|s| s.to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
             } else if let Some(v) = t.strip_prefix(":TYPE:") {
                 cur_prop_type = Some(v.trim().to_string());
             } else if let Some(v) = t.strip_prefix(":MULTI:") {
@@ -2061,6 +2270,12 @@ fn parse(content: &str) -> Vec<OrgBlock> {
             } else if let Some(v) = t.strip_prefix(":QUERY:") {
                 let s = v.trim().to_string();
                 cur_query = if s.is_empty() { None } else { Some(s) };
+            } else if let Some(v) = t.strip_prefix(":TEMPLATE_TAG:") {
+                let s = v.trim().to_string();
+                cur_template_tag = if s.is_empty() { None } else { Some(s) };
+            } else if let Some(v) = t.strip_prefix(":TEMPLATE_SOURCE:") {
+                let s = v.trim().to_string();
+                cur_template_source_id = if s.is_empty() { None } else { Some(s) };
             } else if t.starts_with(':') {
                 if let Some(rest) = t.strip_prefix(':') {
                     if let Some(colon) = rest.find(':') {
@@ -2084,10 +2299,13 @@ fn parse(content: &str) -> Vec<OrgBlock> {
             created_at: cur_created_at,
             properties: cur_properties,
             schema_keys: cur_schema_keys,
+            schema_ids: cur_schema_ids,
             prop_type: cur_prop_type,
             prop_multi: cur_prop_multi,
             kind: cur_kind,
             query_json: cur_query,
+            template_tag: cur_template_tag,
+            template_source_id: cur_template_source_id,
         });
     }
 
@@ -2453,5 +2671,298 @@ mod roundtrip_tests {
         let second = serialize(&conn).expect("second serialize");
 
         assert_eq!(first, second, "serialize is not idempotent — file would drift on save");
+    }
+
+    #[test]
+    fn tag_template_children_round_trip() {
+        // Stage 2: a tag block under the Tags anchor hosts default-content
+        // children (the template). The template content must survive a
+        // save/load cycle, because that's what `add_tag` deep-copies onto
+        // newly-tagged blocks. Without round-trip the user's defaults get
+        // wiped on every reload.
+        let (conn, _dir) = fresh_db();
+        let tag_block = "b1000000-0000-4000-a000-0000000000a1";
+        let input = format!(
+            "{HEADER}** Tags\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000004\n\
+            :END:\n\
+            *** album\n\
+            :PROPERTIES:\n\
+            :ID: {tag_block}\n\
+            :END:\n\
+            **** Tracklist\n\
+            **** Liner notes\n"
+        );
+        load_into_sqlite(&conn, &input).expect("first load");
+        let first = serialize(&conn).expect("first serialize");
+        assert!(first.contains("*** album"), "tag heading missing:\n{first}");
+        assert!(first.contains("**** Tracklist"), "template child missing:\n{first}");
+        assert!(first.contains("**** Liner notes"), "template child missing:\n{first}");
+
+        // Reload the serialized output and verify children are still there —
+        // catches the regression where the writer synthesized Tags from
+        // tag_props alone and dropped the actual children.
+        load_into_sqlite(&conn, &first).expect("second load");
+        let second = serialize(&conn).expect("second serialize");
+        assert!(second.contains("**** Tracklist"), "template child lost on reload:\n{second}");
+        assert!(second.contains("**** Liner notes"), "template child lost on reload:\n{second}");
+    }
+
+    #[test]
+    fn template_tag_round_trips() {
+        // Blocks seeded by tag-template application carry a `template_tag`
+        // field. The writer must emit `:TEMPLATE_TAG: <tag>` in the
+        // drawer (which also forces a property drawer on the block), and
+        // the parser must read it back. This is the source-of-truth path
+        // for the colored-bullet UI affordance — without round-trip,
+        // template-sourced bullets revert to plain on every reload.
+        let (conn, _dir) = fresh_db();
+        let id = "b1000000-0000-4000-a000-0000000000a3";
+        let src_id = "b1000000-0000-4000-a000-0000000000a4";
+        let now: i64 = 1_700_000_000_000;
+        // Source block under Library (stand-in for a tag block child).
+        // The orphan-self-heal in load_into_sqlite clears `template_tag`
+        // when `template_source_id IS NULL`, so the test must seed both
+        // fields for the round-trip to mean anything.
+        conn.execute(
+            "INSERT INTO blocks (id, content, type, created_at, updated_at) \
+             VALUES (?1, 'src', NULL, ?2, ?2)",
+            rusqlite::params![src_id, now],
+        )
+        .expect("src insert");
+        conn.execute(
+            "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+             VALUES ('ps1', ?1, '00000000-0000-0000-0000-000000000002', 'a1', ?2)",
+            rusqlite::params![src_id, now],
+        )
+        .expect("src placement");
+        conn.execute(
+            "INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, created_at, updated_at) \
+             VALUES (?1, 'Tracklist', NULL, NULL, 'album', ?2, ?3, ?3)",
+            rusqlite::params![id, src_id, now],
+        )
+        .expect("insert");
+        conn.execute(
+            "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+             VALUES ('p1', ?1, '00000000-0000-0000-0000-000000000002', 'a0', ?2)",
+            rusqlite::params![id, now],
+        )
+        .expect("placement");
+
+        let serialized = serialize(&conn).expect("serialize");
+        assert!(
+            serialized.contains(":TEMPLATE_TAG: album"),
+            ":TEMPLATE_TAG: missing in serialized output:\n{serialized}"
+        );
+
+        // Round-trip: load the serialized output back and verify the
+        // template_tag column survives.
+        load_into_sqlite(&conn, &serialized).expect("reload");
+        let loaded: Option<String> = conn
+            .query_row(
+                "SELECT template_tag FROM blocks WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .expect("query");
+        assert_eq!(
+            loaded.as_deref(),
+            Some("album"),
+            "template_tag lost on reload"
+        );
+    }
+
+    #[test]
+    fn user_file_legacy_format_loads_schema() {
+        // Mirrors the structure of the user's actual workspace.org —
+        // Properties anchor at ID …005 (correct), Tags anchor at …004,
+        // tags use sole-link schema bindings.
+        let (conn, _dir) = fresh_db();
+        let prop_a = "a1000000-0000-4000-a000-000000000001";
+        let prop_b = "a1000000-0000-4000-a000-000000000002";
+        let input = format!(
+            "* Root\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000001\n:END:\n\
+            ** Library\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000002\n:END:\n\
+            ** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** author\n\
+            :PROPERTIES:\n:ID: {prop_a}\n:TYPE: text\n:MULTI: true\n:END:\n\
+            *** year\n\
+            :PROPERTIES:\n:ID: {prop_b}\n:TYPE: number\n:MULTI: false\n:END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n\
+            *** book\n\
+            **** [[id:{prop_a}][author]]\n\
+            **** [[id:{prop_b}][year]]\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM tag_properties WHERE tag = 'book'", [], |r| r.get(0))
+            .expect("query");
+        assert_eq!(count, 2, "user-format schema bindings not loaded; tag_properties:\n{}",
+            {
+                let mut s = String::new();
+                let mut stmt = conn.prepare("SELECT tag, property_id FROM tag_properties").unwrap();
+                let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).unwrap();
+                for row in rows {
+                    let (t, p) = row.unwrap();
+                    s.push_str(&format!("  {} -> {}\n", t, p));
+                }
+                s
+            }
+        );
+    }
+
+    #[test]
+    fn legacy_sole_link_tag_schema_loads() {
+        // Pre-Stage-2 writer emitted tag schema bindings as sole-link
+        // headings under each tag block:
+        //   *** album
+        //   **** [[id:rating-uuid][rating]]
+        // The new parser must not turn those headings into placement
+        // clones (they're schema, not template content) but must still
+        // populate `tag_properties`.
+        let (conn, _dir) = fresh_db();
+        let tag_block = "b1000000-0000-4000-a000-0000000000b1";
+        let prop_def = "c1000000-0000-4000-a000-0000000000c1";
+        let input = format!(
+            "{HEADER}** Properties\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000003\n\
+            :END:\n\
+            *** rating\n\
+            :PROPERTIES:\n\
+            :ID: {prop_def}\n\
+            :TYPE: number\n\
+            :MULTI: false\n\
+            :END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000004\n\
+            :END:\n\
+            *** album\n\
+            :PROPERTIES:\n\
+            :ID: {tag_block}\n\
+            :END:\n\
+            **** [[id:{prop_def}][rating]]\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        let bound: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM tag_properties WHERE tag = 'album' AND property_id = ?1",
+                rusqlite::params![prop_def],
+                |row| row.get(0),
+            )
+            .expect("query");
+        assert_eq!(bound, 1, "legacy sole-link schema not loaded into tag_properties");
+
+        // The legacy entry should not also appear as a placement clone
+        // under the tag block (which would render as bogus template
+        // content in the UI).
+        let placement_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM placements WHERE parent_id = ?1 AND block_id = ?2",
+                rusqlite::params![tag_block, prop_def],
+                |row| row.get(0),
+            )
+            .expect("query");
+        assert_eq!(placement_count, 0, "legacy schema link became a placement clone");
+    }
+
+    #[test]
+    fn legacy_sole_link_schema_survives_round_trip() {
+        // The actual scenario the user hit: their org file was written by
+        // the pre-Stage-2 writer (sole-link form) and gets reopened with
+        // the Stage 2 build. After save → reload, the schema bindings
+        // must still be present (now reformatted as `:SCHEMA:` drawer).
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-0000000000c2";
+        let input = format!(
+            "{HEADER}** Properties\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000003\n\
+            :END:\n\
+            *** rating\n\
+            :PROPERTIES:\n\
+            :ID: {prop_def}\n\
+            :TYPE: number\n\
+            :MULTI: false\n\
+            :END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000004\n\
+            :END:\n\
+            *** album\n\
+            **** [[id:{prop_def}][rating]]\n"
+        );
+        load_into_sqlite(&conn, &input).expect("first load");
+        let first = serialize(&conn).expect("first serialize");
+        assert!(
+            first.contains(&format!(":SCHEMA: {prop_def}")),
+            "schema dropped on first save:\n{first}"
+        );
+
+        load_into_sqlite(&conn, &first).expect("second load");
+        let bound: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM tag_properties WHERE tag = 'album' AND property_id = ?1",
+                rusqlite::params![prop_def],
+                |row| row.get(0),
+            )
+            .expect("query");
+        assert_eq!(bound, 1, "schema lost on reload from new format");
+    }
+
+    #[test]
+    fn tag_schema_drawer_round_trips() {
+        // The tag→property bindings now live in a `:SCHEMA:` drawer on the
+        // tag block (a space-separated list of property-def UUIDs), not as
+        // sole-link children. Verify it makes it through a save/load cycle
+        // and ends up in `tag_properties`.
+        let (conn, _dir) = fresh_db();
+        let tag_block = "b1000000-0000-4000-a000-0000000000a2";
+        let prop_def = "c1000000-0000-4000-a000-0000000000c1";
+        let input = format!(
+            "{HEADER}** Properties\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000003\n\
+            :END:\n\
+            *** rating\n\
+            :PROPERTIES:\n\
+            :ID: {prop_def}\n\
+            :TYPE: number\n\
+            :MULTI: false\n\
+            :END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n\
+            :ID: 00000000-0000-0000-0000-000000000004\n\
+            :END:\n\
+            *** album\n\
+            :PROPERTIES:\n\
+            :ID: {tag_block}\n\
+            :SCHEMA: {prop_def}\n\
+            :END:\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        let bound: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM tag_properties WHERE tag = 'album' AND property_id = ?1",
+                rusqlite::params![prop_def],
+                |row| row.get(0),
+            )
+            .expect("query");
+        assert_eq!(bound, 1, "schema binding not loaded into tag_properties");
+
+        let output = serialize(&conn).expect("serialize");
+        assert!(
+            output.contains(&format!(":SCHEMA: {prop_def}")),
+            ":SCHEMA: drawer missing in serialized output:\n{output}"
+        );
     }
 }

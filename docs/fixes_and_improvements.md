@@ -101,7 +101,6 @@
 - [x] improve display of property names. capitalisation: either preserve user input or make all caps if that’s unfeasible; spaces: if spaces aren’t allowed in org-mode, keep the added hyphens there, but display spaces as user intended in the UI.
 - [x] allow drag&drop in the outline. Both for moving up/down and re-nesting under a new parent. Take special care to make it good-looking, elegant and fluid. Take cues from workflowy, tana or even other unrelated apps that do it well.
 - [ ] allow customisation of tag tint (affecting tag itself and node bullet)
-	- [ ] RELATED: the configuration of tags and properties is half-baked, barely more than a stub.
 - [x] create right-click contextual menu component.
 	- [x] first use: replace the “…” that appears on hover to the left of every node in normal outline.
 		- [x] activate it for *EVERY* node *EVERYWHERE*
@@ -165,9 +164,8 @@
 		- [x] reduce the height of property rows
 			- [x] center the property name vertically
 			- [x] no way to remove empty properties from untagged nodes.
-		- [ ] tags apparently stop existing when no nodes use it anymore
 		- [ ] visual bug: when double-clicking the Calendar sidebar item, the label text gets selected.
-		- [ ] references panel overlay: replace with inline expansion panel like the one used for displaying the link pill content portal.
+		- [x] references panel overlay: replace with inline expansion panel like the one used for displaying the link pill content portal.
 		- [ ] auto-scroll when drag-selecting
 		- [ ] fix scrollbar so that layout doesn’t shift
 		- [x] make ref counts the rightmost item in node blocks.
@@ -178,6 +176,17 @@
 		- [ ] Tier 3 editor tests: add blur-cleanup invariants for `OutlineItem` and `PropertyValueOutlineItem`. Cases to cover: (a) empty plain block on blur → trashed; (b) empty block with children → preserved; (c) empty block with tags → preserved; (d) empty block that's a clone (placementCount > 1 or propValueRefCount > 0) → preserved; (e) block whose content parses as a sole `[[id:…][label]]` link → converted to a clone of the referenced block. These guard the `handleBlur` ladder against regressions. Setup needed: lightweight mocks for `OutlinerContext`, `DataVersionContext`, `SelectionContext`, `NavigationContext`, `useTags`, `useChildren`, and `localDataService` — small mock factory helpers (`renderInOutliner(ui, overrides)`) so subsequent component tests don't re-implement context plumbing. Tier 1 + 2 already shipped (editor-dom round-trip + cursor-jump regression test).
 		- [ ] Enter plan node: Graph view should display *ALL* the link (clone or mention) connections between any pair of nodes. Currently, it does so for a first level only. It should traverse the full tree and surface all the nodes that have connections
 		- [ ] link portals don’t work in references
+		- [x] when on a tag page, clicking the tags breadcrumb takes me to the previous page (either calendar or library)
+		- [x] all the tags lost their schemas
+		- [ ] “tagged blocks” section doesn’t work the same as other reference sections. For instance, nodes are not selectable. As with many other cases, this needs harmonising. Check your memory for the roadmap on this type of consistency work.
+		- [x] add default content even if node already has children (like Tana). nodes coming from default content have coloured bullets and always appear at the top
+		- [ ] increase gap between node bullets and text. Make sure it applies to *ALL* the nodes. Again, check your memory for the consistency concerns and all the refactoring that is planned around them.
+		- [ ] Search clauses: tag selector component should be the one used for other properties. → “+ tag” pill button triggers same searchable list populated with all the tags on file. Also, instead of just a “is/is not” toggle, there should be other options like “is one of/is all of/is not set” etc. again, same select component as used for properties.
+		- [ ] tags apparently stop existing when no nodes use them anymore
+		- [ ] in tag page:
+			- [ ] rename SCHEMA to PROPERTIES
+			- [ ] replace “+ Add Property” button with a simple “+”, like the one at the end of every outliner block
+		- [ ] activate the right-click menu on node titles (except main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
 
 ---
 

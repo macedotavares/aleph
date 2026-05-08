@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: i32 = 14;
+pub const SCHEMA_VERSION: i32 = 16;
 
 pub const CREATE_SCHEMA_VERSION: &str = "
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -189,3 +189,14 @@ CREATE TABLE IF NOT EXISTS block_search_queries (
 // — adding children at this placement reifies it into a local wrapper).
 // Implemented entirely via the PRAGMA table_info probe in db::init_db
 // because SQLite has no IF NOT EXISTS for ALTER TABLE; no SQL constant here.
+
+// V15: blocks.template_tag column. Marks blocks created via tag-template
+// seeding (deep-copied from a tag block's children when the tag is first
+// applied). Drives the colored-bullet UI affordance and the always-on-top
+// ordering. Implemented via the PRAGMA table_info probe in db::init_db.
+
+// V16: blocks.template_source_id column. Points back to the tag-block
+// child this block was deep-copied from. Drives the cascade-on-template-
+// delete rule: when the source is trashed, copies that haven't been
+// "evolved" by the user (no extra children, no inbound references) are
+// cascade-trashed too. Implemented via PRAGMA table_info probe.

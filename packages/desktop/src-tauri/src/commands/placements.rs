@@ -150,7 +150,8 @@ pub fn get_children(
                 (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
                 b.kind,
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
-                p.is_reference
+                p.is_reference,
+                b.template_tag
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?1
@@ -174,6 +175,7 @@ pub fn get_children(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(12)?,
+                template_tag: row.get(15)?,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -302,6 +304,22 @@ pub fn move_placement(
         },
     )?;
 
+    // Template broadcast: if the move puts the block inside a tag
+    // block's subtree, push the resulting template state out to every
+    // existing tagged block. Same hook as create_block — keeps tagged
+    // nodes in sync with the canonical template.
+    if let Some(ref pid) = new_parent_id {
+        if let Ok(Some((_, tag))) =
+            crate::commands::blocks::resolve_tag_for_template_block(&conn, pid)
+        {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis() as i64;
+            crate::commands::blocks::sync_tag_template(&conn, &tag, now)?;
+        }
+    }
+
     let _ = sync_tx.0.try_send(());
 
     Ok(placement)
@@ -342,6 +360,7 @@ pub fn get_backlinks(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(12)?,
+                template_tag: None,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -509,6 +528,7 @@ pub fn convert_to_clone(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(5)?,
+                template_tag: None,
             })
         },
     )?;
@@ -614,6 +634,7 @@ pub fn reify_placement_to_wrapper(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(5)?,
+                template_tag: None,
             })
         },
     )?;
@@ -940,6 +961,7 @@ pub fn get_block_references(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(12)?,
+                template_tag: None,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -1054,6 +1076,7 @@ pub fn get_block_references(
                     created_at: row.get(3)?,
                     updated_at: row.get(4)?,
                     kind: row.get(5)?,
+                    template_tag: None,
                 })
             },
         ) {
@@ -1150,6 +1173,7 @@ pub fn get_block_references(
                 created_at: row.get(5)?,
                 updated_at: row.get(6)?,
                 kind: row.get(14)?,
+                template_tag: None,
             },
             placement: Placement {
                 id: row.get(7)?,
@@ -1362,6 +1386,7 @@ pub fn get_unlinked_mentions(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(12)?,
+                template_tag: None,
             },
             Placement {
                 id: row.get(5)?,
@@ -1732,6 +1757,7 @@ pub fn get_pinned_blocks(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(12)?,
+                template_tag: None,
             },
             placement: Placement {
                 id: row.get(5)?,

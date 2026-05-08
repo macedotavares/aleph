@@ -191,7 +191,14 @@ function TagTemplateOutliner({
     return () => { cancelled = true }
   }, [tag])
 
-  const { items: children } = useChildren(tagBlockId)
+  const { items: rawChildren } = useChildren(tagBlockId)
+  // Filter out any property-def placement clones that may have leaked
+  // in from legacy pre-Stage-2 tag blocks (where each schema binding
+  // was a sole-link heading under the tag). Schema lives in `:SCHEMA:`
+  // now; this view only renders genuine template content.
+  const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
+  const propertyDefIds = new Set(propertyDefBlocks.map((b) => b.block.id))
+  const children = rawChildren.filter((c) => !propertyDefIds.has(c.block.id))
 
   const addChild = useCallback(async () => {
     if (!tagBlockId) return
@@ -233,7 +240,7 @@ interface TagViewProps {
 }
 
 export function TagView({ tag }: TagViewProps) {
-  const { navigateBack, canGoBack, navigateToBlock, navigateToTag } = useNavigationContext()
+  const { navigateToBlock, navigateToTag, navigateToSection } = useNavigationContext()
   const { blocks } = useBlocksByTag(tag)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -306,16 +313,14 @@ export function TagView({ tag }: TagViewProps) {
     <CollapseProvider storageKey={`aleph:tag-view-expanded:${tag}`} defaultCollapsed>
       <OutlinerProvider containerRef={containerRef}>
           <div className="outliner" ref={containerRef}>
-            {canGoBack && (
-              <nav className="breadcrumb-bar">
-                <span className="breadcrumb-segment">
-                  <button className="breadcrumb-crumb" onClick={navigateBack}>
-                    Tags
-                  </button>
-                  <span className="breadcrumb-sep">›</span>
-                </span>
-              </nav>
-            )}
+            <nav className="breadcrumb-bar">
+              <span className="breadcrumb-segment">
+                <button className="breadcrumb-crumb" onClick={() => navigateToSection('tags', { resetToRoot: true })}>
+                  Tags
+                </button>
+                <span className="breadcrumb-sep">›</span>
+              </span>
+            </nav>
 
             <div
               ref={titleRef}

@@ -423,6 +423,36 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         }
     }
 
+    // V15: blocks.template_tag column.
+    {
+        let has_template_tag: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(blocks)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"template_tag".to_string())
+        };
+        if !has_template_tag {
+            conn.execute_batch("ALTER TABLE blocks ADD COLUMN template_tag TEXT;")?;
+        }
+    }
+
+    // V16: blocks.template_source_id column.
+    {
+        let has_template_source_id: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(blocks)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"template_source_id".to_string())
+        };
+        if !has_template_source_id {
+            conn.execute_batch("ALTER TABLE blocks ADD COLUMN template_source_id TEXT;")?;
+        }
+    }
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(

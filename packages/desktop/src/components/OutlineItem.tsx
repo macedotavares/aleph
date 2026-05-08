@@ -1368,6 +1368,7 @@ export function OutlineItem({
               isClone={false}
               onHoist={onHoist}
               tinted={tags.length > 0}
+              templated={!!item.block.templateTag}
               collapseKey={effectiveCollapseKey}
               passive={isInNonCollapsibleHost}
             />
@@ -1421,6 +1422,7 @@ export function OutlineItem({
           isClone={item.placementCount + (item.propValueRefCount ?? 0) > 1}
           onHoist={onHoist}
           tinted={tags.length > 0}
+          templated={!!item.block.templateTag}
           isSearch={isSearchKind}
           collapseKey={effectiveCollapseKey}
           passive={isInNonCollapsibleHost}

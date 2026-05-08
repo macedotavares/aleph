@@ -49,7 +49,12 @@ export function useTags(blockId: string, initialTags?: string[]) {
       if (!tag) return
       await localDataService.addTag(blockId, tag)
       setTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]))
-      bump([`properties:${blockId}`])
+      // `children:` covers Stage 2's template-seeding side-effect (the
+      // tag's default-content tree gets deep-copied onto this block
+      // when the target was empty); without it, the new children only
+      // appear after a full reload. `properties:` covers schema-seeded
+      // property rows.
+      bump([`children:${blockId}`, `properties:${blockId}`])
     },
     [blockId, bump],
   )

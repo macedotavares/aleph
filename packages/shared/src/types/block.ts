@@ -37,6 +37,11 @@ export interface Block {
   kind: BlockKind | null
   createdAt: number    // Unix ms
   updatedAt: number
+  // Set when this block was created via tag-template seeding. Stores
+  // the source tag name. Drives the colored-bullet UI affordance and
+  // the always-on-top ordering inside its parent. Persisted in the
+  // org file as `:TEMPLATE_TAG: <tag>` in the block's drawer.
+  templateTag?: string | null
 }
 
 export interface Placement {

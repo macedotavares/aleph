@@ -9,6 +9,9 @@ interface BlockBulletProps {
   // When true, the bullet takes on the tag accent color so tagged rows
   // are scannable at a glance.
   tinted?: boolean | undefined
+  // When true, the bullet renders in the template accent color — flags
+  // blocks that were seeded by tag-template application.
+  templated?: boolean | undefined
   // Search-kind blocks render a magnifying-glass glyph instead of the
   // default dot, signalling that the row's children are computed.
   isSearch?: boolean | undefined
@@ -25,6 +28,7 @@ export function BlockBullet({
   onToggleCollapse,
   onHoist,
   tinted = false,
+  templated = false,
   isSearch = false,
   passive = false,
 }: BlockBulletProps) {
@@ -77,8 +81,11 @@ export function BlockBullet({
     [hasHiddenContent, onHoist, onToggleCollapse],
   )
 
+  const wrapperClasses = ['outline-item-toggle']
+  if (tinted) wrapperClasses.push('tag-tinted')
+  if (templated) wrapperClasses.push('template-tinted')
   return (
-    <span className={tinted ? 'outline-item-toggle tag-tinted' : 'outline-item-toggle'}>
+    <span className={wrapperClasses.join(' ')}>
       <span
         className={passive ? 'outline-item-bullet is-passive' : 'outline-item-bullet'}
         onMouseDown={handleMouseDown}

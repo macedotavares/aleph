@@ -21,7 +21,7 @@ export type AppView =
 interface NavigationContextValue {
   view: AppView
   activeSection: Section
-  navigateToSection: (section: Section) => void
+  navigateToSection: (section: Section, opts?: { resetToRoot?: boolean }) => void
   navigateToTag: (tag: string) => void
   navigateToBlock: (blockId: string, fullPath: string[], propertyContext?: string | null) => void
   navigateBack: () => void
@@ -85,9 +85,15 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     setView(next)
   }, [view])
 
-  const navigateToSection = useCallback((section: Section) => {
+  const navigateToSection = useCallback((section: Section, opts?: { resetToRoot?: boolean }) => {
     // Restore the last view we had inside this section, if any. Falls back
-    // to the section root on first visit.
+    // to the section root on first visit. `resetToRoot` skips the remembered
+    // view — used by breadcrumb clicks where the user explicitly wants the
+    // section index, not their previous spot inside it.
+    if (opts?.resetToRoot) {
+      pushView({ type: 'section', section })
+      return
+    }
     const remembered = sectionViewsRef.current[section]
     pushView(remembered ?? { type: 'section', section })
   }, [pushView])

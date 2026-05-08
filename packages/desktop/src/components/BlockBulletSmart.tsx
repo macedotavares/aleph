@@ -8,6 +8,10 @@ interface BlockBulletSmartProps {
   isClone: boolean
   onHoist: (blockId: string, ancestorIds: string[]) => void
   tinted?: boolean
+  // True when the block was seeded by a tag template — bullet is rendered
+  // in a distinct accent color so the user can spot template content at
+  // a glance.
+  templated?: boolean
   isSearch?: boolean
   // Override the key under which collapse state is stored. Defaults to the
   // bare blockId. Property-value renderings pass a `propvalue:<value-id>`
@@ -28,6 +32,7 @@ export function BlockBulletSmart({
   isClone,
   onHoist,
   tinted,
+  templated,
   isSearch,
   collapseKey,
   passive,
@@ -41,6 +46,7 @@ export function BlockBulletSmart({
       onToggleCollapse={toggle}
       onHoist={() => onHoist(blockId, ancestorIds)}
       tinted={tinted}
+      templated={templated}
       isSearch={isSearch}
       passive={passive}
     />

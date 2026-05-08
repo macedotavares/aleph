@@ -90,6 +90,8 @@ pub struct Block {
     pub created_at: i64,
     #[serde(rename = "updatedAt")]
     pub updated_at: i64,
+    #[serde(default, rename = "templateTag", skip_serializing_if = "Option::is_none")]
+    pub template_tag: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -314,14 +316,17 @@ pub(crate) fn find_or_create_tag_block(
 /// `target_block_id`, generating fresh UUIDs for both blocks and
 /// placements. Source positions are preserved (different parent →
 /// no collision). Used by `add_tag` to seed the tag's template tree
-/// onto a freshly-tagged block. Caller is responsible for the
-/// "target has no children yet" check — this function unconditionally
-/// appends.
+/// onto a freshly-tagged block. When `template_tag` is `Some`, every
+/// freshly-created block gets `blocks.template_tag` set to that tag —
+/// this drives the colored-bullet UI affordance and the always-on-top
+/// ordering. The marker propagates down the recursive copy so a
+/// template tree two levels deep stays fully marked.
 pub(crate) fn deep_copy_subtree(
     conn: &rusqlite::Connection,
     source_block_id: &str,
     target_block_id: &str,
     now: i64,
+    template_tag: Option<&str>,
 ) -> Result<(), AppError> {
     let children: Vec<(String, String, String)> = {
         let mut stmt = conn.prepare(
@@ -329,6 +334,7 @@ pub(crate) fn deep_copy_subtree(
              FROM placements p JOIN blocks b ON b.id = p.block_id \
              WHERE p.parent_id = ?1 \
                AND b.id NOT IN (SELECT block_id FROM trash) \
+               AND b.id NOT IN (SELECT id FROM property_definitions) \
              ORDER BY p.position ASC",
         )?;
         let rows: Result<Vec<_>, _> = stmt
@@ -345,15 +351,201 @@ pub(crate) fn deep_copy_subtree(
     for (src_child_id, content, position) in children {
         let new_block_id = Uuid::new_v4().to_string();
         conn.execute(
-            "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
-            rusqlite::params![new_block_id, content, now],
+            "INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) \
+             VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5)",
+            rusqlite::params![new_block_id, content, template_tag, src_child_id, now],
         )?;
         let new_placement_id = Uuid::new_v4().to_string();
         conn.execute(
             "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
             rusqlite::params![new_placement_id, new_block_id, target_block_id, position, now],
         )?;
-        deep_copy_subtree(conn, &src_child_id, &new_block_id, now)?;
+        deep_copy_subtree(conn, &src_child_id, &new_block_id, now, template_tag)?;
+    }
+    Ok(())
+}
+
+/// If `block_id` lives inside the Tags anchor's subtree, return
+/// `(tag_block_id, tag_name)`. Used by mutations that change template
+/// content — they need to know which tag to broadcast the change to.
+/// Returns `None` for blocks outside the Tags subtree (the common case).
+pub(crate) fn resolve_tag_for_template_block(
+    conn: &rusqlite::Connection,
+    block_id: &str,
+) -> Result<Option<(String, String)>, AppError> {
+    // Walk up the placement chain until we hit either TAGS_BLOCK_ID
+    // (template territory) or a non-tag root (regular content). The
+    // tag block is the descendant of TAGS_BLOCK_ID along this path —
+    // i.e. the block whose parent_id == TAGS_BLOCK_ID.
+    let mut cur = block_id.to_string();
+    loop {
+        let parent: Option<String> = conn
+            .query_row(
+                "SELECT parent_id FROM placements WHERE block_id = ?1 LIMIT 1",
+                [&cur],
+                |r| r.get(0),
+            )
+            .ok()
+            .flatten();
+        match parent {
+            Some(p) if p == TAGS_BLOCK_ID => {
+                let name: String = conn
+                    .query_row(
+                        "SELECT content FROM blocks WHERE id = ?1",
+                        [&cur],
+                        |r| r.get(0),
+                    )
+                    .map_err(AppError::from)?;
+                return Ok(Some((cur, name)));
+            }
+            Some(p) => cur = p,
+            None => return Ok(None),
+        }
+    }
+}
+
+/// Make every block tagged with `tag` carry a copy of the current
+/// template subtree under the tag block. Existing copies are preserved
+/// (matched by `template_source_id`); only missing pieces are added.
+/// This is the broadcast counterpart to `cascade_trash_template_copies`:
+/// when the user authors new template content, every existing tagged
+/// block picks it up automatically.
+pub(crate) fn sync_tag_template(
+    conn: &rusqlite::Connection,
+    tag: &str,
+    now: i64,
+) -> Result<(), AppError> {
+    let tag_block_id = find_or_create_tag_block(conn, tag, now)?;
+    let tagged_blocks: Vec<String> = {
+        let mut stmt = conn.prepare(
+            "SELECT block_id FROM block_tags WHERE tag = ?1",
+        )?;
+        let rows: Vec<String> = stmt
+            .query_map([tag], |r| r.get::<_, String>(0))?
+            .filter_map(|r| r.ok())
+            .collect();
+        rows
+    };
+    for tagged in tagged_blocks {
+        ensure_template_seeded(conn, &tag_block_id, &tagged, tag, now)?;
+        promote_template_children_to_top(conn, &tagged)?;
+    }
+    Ok(())
+}
+
+/// Recursive worker for `sync_tag_template`. Walks the source subtree
+/// rooted at `source_parent` and ensures the structure is mirrored under
+/// `target_parent`. For every source child, either reuses an existing
+/// copy (matched by `template_source_id`) or creates a new copy at the
+/// matching position. Recurses so nested template additions also seed.
+fn ensure_template_seeded(
+    conn: &rusqlite::Connection,
+    source_parent: &str,
+    target_parent: &str,
+    tag: &str,
+    now: i64,
+) -> Result<(), AppError> {
+    let source_children: Vec<(String, String, String)> = {
+        let mut stmt = conn.prepare(
+            "SELECT b.id, b.content, p.position \
+             FROM placements p JOIN blocks b ON b.id = p.block_id \
+             WHERE p.parent_id = ?1 \
+               AND b.id NOT IN (SELECT block_id FROM trash) \
+               AND b.id NOT IN (SELECT id FROM property_definitions) \
+             ORDER BY p.position ASC",
+        )?;
+        let rs: Vec<_> = stmt
+            .query_map([source_parent], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?
+            .filter_map(|r| r.ok())
+            .collect();
+        rs
+    };
+    for (src_child_id, content, position) in source_children {
+        // Existing copy under target_parent? Match by template_source_id.
+        let existing_copy: Option<String> = conn
+            .query_row(
+                "SELECT b.id FROM blocks b \
+                 JOIN placements p ON p.block_id = b.id \
+                 WHERE p.parent_id = ?1 AND b.template_source_id = ?2 \
+                   AND b.id NOT IN (SELECT block_id FROM trash) \
+                 LIMIT 1",
+                rusqlite::params![target_parent, src_child_id],
+                |r| r.get(0),
+            )
+            .ok();
+        let target_child_id = match existing_copy {
+            Some(id) => id,
+            None => {
+                let new_id = Uuid::new_v4().to_string();
+                conn.execute(
+                    "INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) \
+                     VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?5)",
+                    rusqlite::params![new_id, content, tag, src_child_id, now],
+                )?;
+                let new_placement_id = Uuid::new_v4().to_string();
+                conn.execute(
+                    "INSERT INTO placements (id, block_id, parent_id, position, created_at) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    rusqlite::params![new_placement_id, new_id, target_parent, position, now],
+                )?;
+                new_id
+            }
+        };
+        ensure_template_seeded(conn, &src_child_id, &target_child_id, tag, now)?;
+    }
+    Ok(())
+}
+
+/// Resequence every direct child of `target_block_id` so that all blocks
+/// carrying a `template_tag` come first (in their existing relative
+/// order), followed by everything else (also in existing relative order).
+/// Positions are reassigned with `index_to_key(0), index_to_key(1), …`
+/// so the resulting keys are valid for the JS-side fractional-indexing
+/// library. Called from `add_tag` after seeding the template so the
+/// freshly-copied children appear at the top regardless of the target's
+/// pre-existing children.
+fn promote_template_children_to_top(
+    conn: &rusqlite::Connection,
+    target_block_id: &str,
+) -> Result<(), AppError> {
+    let rows: Vec<(String, String, Option<String>)> = {
+        let mut stmt = conn.prepare(
+            "SELECT p.id, p.position, b.template_tag \
+             FROM placements p JOIN blocks b ON b.id = p.block_id \
+             WHERE p.parent_id = ?1 \
+               AND b.id NOT IN (SELECT block_id FROM trash) \
+             ORDER BY p.position ASC",
+        )?;
+        let rs: Result<Vec<_>, _> = stmt
+            .query_map([target_block_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                ))
+            })?
+            .collect();
+        rs?
+    };
+    let (templated, normal): (Vec<_>, Vec<_>) =
+        rows.into_iter().partition(|(_, _, t)| t.is_some());
+    let ordered: Vec<String> = templated
+        .into_iter()
+        .chain(normal.into_iter())
+        .map(|(pid, _, _)| pid)
+        .collect();
+    for (idx, placement_id) in ordered.iter().enumerate() {
+        let new_pos = crate::org::index_to_key(idx);
+        conn.execute(
+            "UPDATE placements SET position = ?1 WHERE id = ?2",
+            rusqlite::params![new_pos, placement_id],
+        )?;
     }
     Ok(())
 }
@@ -419,19 +611,30 @@ pub fn add_tag(
     // Ensure the tag block exists under the Tags anchor (lazy registry —
     // first time this tag is used, the block springs into existence).
     let tag_block_id = find_or_create_tag_block(&conn, &tag, now)?;
-    // Seed the template (tag block's children) onto the target if the
-    // target has no children of its own. Skipping on non-empty targets
-    // matches Tana semantics — the user's existing content takes
-    // priority over the template's defaults.
-    let target_child_count: i64 = conn
+    // Seed the template (tag block's children) onto the target. Unlike
+    // earlier Stage 2, we no longer gate on "target has no children" —
+    // template content gets prepended even when the user has their own
+    // notes underneath. Template-sourced blocks are marked via
+    // `blocks.template_tag` so the UI can render their bullets in a
+    // distinct color and the renumber step can float them to the top.
+    //
+    // Idempotency: if any direct child of the target already carries
+    // `template_tag = <this tag>`, the template was already seeded for
+    // this (block, tag) pair and we skip — re-applying a tag must not
+    // duplicate template children.
+    let already_seeded: i64 = conn
         .query_row(
-            "SELECT COUNT(*) FROM placements WHERE parent_id = ?1",
-            [&block_id],
+            "SELECT COUNT(*) FROM placements p \
+             JOIN blocks b ON b.id = p.block_id \
+             WHERE p.parent_id = ?1 AND b.template_tag = ?2 \
+               AND b.id NOT IN (SELECT block_id FROM trash)",
+            rusqlite::params![block_id, tag],
             |r| r.get(0),
         )
         .unwrap_or(0);
-    if target_child_count == 0 {
-        deep_copy_subtree(&conn, &tag_block_id, &block_id, now)?;
+    if already_seeded == 0 {
+        deep_copy_subtree(&conn, &tag_block_id, &block_id, now, Some(&tag))?;
+        promote_template_children_to_top(&conn, &block_id)?;
     }
     // Tagged blocks are canonically Library citizens — ensure a Library
     // placement exists so breadcrumbs, references, and the bullet's
@@ -712,6 +915,7 @@ pub fn search_blocks(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(12)?,
+                template_tag: None,
             },
             placement: Placement {
                 id: row.get(5)?,
@@ -849,6 +1053,7 @@ pub fn get_block(id: String, state: State<DbState>) -> Result<Block, AppError> {
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(5)?,
+                template_tag: None,
             })
         },
     ).map_err(|_| AppError::NotFound(id))?;
@@ -928,6 +1133,17 @@ pub fn create_block(
         0
     };
 
+    // Template-content authoring: if this block was created inside a tag
+    // block's subtree, broadcast the current template to every block
+    // tagged with that tag. This is what makes "default content" feel
+    // alive — adding a new line to a tag's template instantly seeds it
+    // on every existing tagged node.
+    if let Some(ref pid) = parent_id {
+        if let Ok(Some((_, tag))) = resolve_tag_for_template_block(&conn, pid) {
+            sync_tag_template(&conn, &tag, now)?;
+        }
+    }
+
     let result = BlockWithPlacement {
         block: Block {
             id: block_id.clone(),
@@ -936,6 +1152,7 @@ pub fn create_block(
             kind: None,
             created_at: now,
             updated_at: now,
+            template_tag: None,
         },
         placement: Placement {
             id: placement_id,
@@ -1025,6 +1242,7 @@ pub fn update_block(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(5)?,
+                template_tag: None,
             })
         },
     )?;
@@ -1101,6 +1319,7 @@ pub fn link_unlinked_mention(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(5)?,
+                template_tag: None,
             })
         },
     )?;
@@ -1284,6 +1503,7 @@ pub fn get_blocks_by_tag(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(12)?,
+                template_tag: None,
             },
             Placement {
                 id: row.get(5)?,
@@ -2079,6 +2299,7 @@ pub(crate) fn property_value_suggestions(
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 kind: row.get(5)?,
+                template_tag: None,
             })
         },
     )?;

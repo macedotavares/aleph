@@ -470,6 +470,7 @@ pub fn execute_search_query(
                     created_at: row.get(3)?,
                     updated_at: row.get(4)?,
                     kind: row.get(5)?,
+                    template_tag: None,
                 },
                 placement: Placement {
                     id: row.get(6)?,
