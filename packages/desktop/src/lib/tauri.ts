@@ -232,6 +232,10 @@ export async function renameTag(oldName: string, newName: string): Promise<void>
   return invoke<void>('rename_tag', { oldName, newName })
 }
 
+export async function getOrCreateTagBlock(tag: string): Promise<string> {
+  return invoke<string>('get_or_create_tag_block', { tag })
+}
+
 export async function searchBlocks(query: string): Promise<BlockWithPlacement[]> {
   return invoke<BlockWithPlacement[]>('search_blocks', { query })
 }

@@ -65,6 +65,7 @@ export interface LocalDataService {
   addTag(blockId: string, tag: string): Promise<void>
   removeTag(blockId: string, tag: string): Promise<void>
   renameTag(oldName: string, newName: string): Promise<void>
+  getOrCreateTagBlock(tag: string): Promise<string>
   searchBlocks(query: string): Promise<BlockWithPlacement[]>
   findPropertyOwner(blockId: string): Promise<string | null>
   trashBlock(blockId: string): Promise<void>
@@ -161,6 +162,7 @@ class TauriLocalDataService implements LocalDataService {
   addTag(blockId: string, tag: string) { return tauri.addTag(blockId, tag) }
   removeTag(blockId: string, tag: string) { return tauri.removeTag(blockId, tag) }
   renameTag(oldName: string, newName: string) { return tauri.renameTag(oldName, newName) }
+  getOrCreateTagBlock(tag: string) { return tauri.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return tauri.searchBlocks(query) }
   findPropertyOwner(blockId: string) { return tauri.findPropertyOwner(blockId) }
   trashBlock(blockId: string) { return tauri.trashBlock(blockId) }

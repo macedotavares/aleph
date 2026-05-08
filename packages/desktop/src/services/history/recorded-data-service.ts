@@ -249,6 +249,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // Tag rename touches many blocks at once and isn't routed through the
   // single-block undo machinery — leave it as a raw pass for now.
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
+  getOrCreateTagBlock(tag: string) { return this.raw.getOrCreateTagBlock(tag) }
 
   async setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
     let before: BlockKind | null = null

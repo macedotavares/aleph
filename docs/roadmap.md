@@ -127,39 +127,52 @@ existing definition (and its type). Changing the type from any
 tag's schema panel changes it everywhere. The current model. If
 per-tag type overrides are wanted, that's a separate scope.
 
-### Stage 2 — Tag templates: default child blocks (M)
+### Stage 2 — Tag templates: default child blocks ✅ (shipped 2026-05-08)
 
-**Goal**: applying `#meeting` auto-creates "Attendees / Agenda /
-Notes" children. The killer Tana feature.
+**What shipped:** applying `#meeting` auto-creates the children
+authored under that tag's block. The killer Tana feature.
 
-**Schema**: new table `tag_templates` —
-`(tag TEXT, position INTEGER, content TEXT, depth INTEGER)`.
-`depth` lets a template encode a tree, not just a flat list. One
-template per tag for now; multi-variant templates ("Apply meeting /
-Apply 1:1") are post-MVP.
+**Architecture (chose B-shape, "everything is a node"):**
 
-**Shared types**:
-`TagTemplate { tag: string; nodes: TagTemplateNode[] }` where
-`TagTemplateNode` carries `content`, `depth`, `tag?` (so a template
-can itself apply nested tags).
+Tag templates live as **children of the tag's own block under the
+Tags anchor**, not in a separate metadata table. This promotes tags
+to first-class blocks (one block per distinct tag, lazily created
+on first use). Sets up Stage 7 (tag inheritance) for free — tag
+blocks already exist, Stage 7 just extends them with an `extends`
+field.
 
-**Rust**:
-- `commands/blocks.rs::add_tag()` — after property seeding, if
-  `tag_templates` has rows for this tag *and* the block has no
-  children, insert template children. Trigger sync.
-- New CRUD: `set_tag_template`, `get_tag_template`,
-  `clear_tag_template`.
+- Tag block under `Tags` anchor: content = tag name (canonical
+  lowercase-kebab), siblings under `TAGS_BLOCK_ID`.
+- Template = tag block's children (real blocks, real placements,
+  edited via the standard outliner).
+- `add_tag` lazy-creates the tag block, then deep-copies its
+  children onto the target block when target has no children of
+  its own. Skipping on non-empty targets matches Tana semantics.
 
-**UI**: in `TagView`, add a "Default content" section under the
-property schema — an inline mini-outliner that authors the template
-tree.
+**Files (Rust):**
+- `commands/blocks.rs` — `find_or_create_tag_block` helper,
+  `deep_copy_subtree` helper (recursive — copies block + placement
+  with fresh UUIDs, preserves order). `add_tag` extended to call
+  both. New `get_or_create_tag_block` Tauri command for TagView's
+  authoring outliner to resolve the tag's block id.
 
-**Decision (recommendation)**: if a tag is applied to a block that
-*already* has children, skip seeding. Tana works the same way.
+**Files (TypeScript):**
+- `lib/tauri.ts`, `services/local-data-service.ts`,
+  `services/history/recorded-data-service.ts` — `getOrCreateTagBlock`
+  threaded through.
+- `components/TagView.tsx` — new `TagTemplateOutliner` subcomponent,
+  rendered as the "Default content" section between Schema and
+  Tagged blocks. The outliner *is* the editor — no parallel
+  renderer. Reuses `OutlineItem` directly with the existing
+  `OutlinerProvider` + `CollapseProvider`.
 
-**Verification**: define template on `#meeting`, create new block,
-apply `#meeting`, see three children appear; remove tag, children
-stay (template seeding is one-shot, not bound).
+**Decision applied:** seeding skipped on already-populated targets.
+Tag templates are one-shot — editing the template later doesn't
+retroactively update existing tagged blocks.
+
+**Stage 7 implication:** tag blocks now exist as a registry. Stage 7
+becomes "add `extends` field + resolution logic," not "introduce tag
+blocks AND inheritance."
 
 ### Stage 3 — Select / multi-select property type (S)
 

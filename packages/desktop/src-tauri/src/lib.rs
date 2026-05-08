@@ -200,6 +200,7 @@ pub fn run() {
             commands::blocks::add_tag,
             commands::blocks::remove_tag,
             commands::blocks::rename_tag,
+            commands::blocks::get_or_create_tag_block,
             commands::blocks::search_blocks,
             commands::blocks::find_property_owner,
             commands::blocks::get_blocks_by_tag,

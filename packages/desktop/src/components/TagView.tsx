@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PrimitiveType } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { OutlinerProvider } from '../contexts/OutlinerContext.js'
+import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { localDataService } from '../services/local-data-service.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { OutlineItem } from './OutlineItem.js'
+import { AddBlockRow } from './AddBlockRow.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
@@ -162,6 +164,70 @@ function TagSchemaList({
   )
 }
 
+// Template authoring surface for a tag. The tag's block under the Tags
+// anchor is the host: its children form the default-content tree that
+// `add_tag` deep-copies onto a freshly-tagged block. Editing this
+// outliner edits the template in place — no parallel renderer, the
+// outliner *is* the editor.
+function TagTemplateOutliner({
+  tag,
+  onHoist,
+}: {
+  tag: string
+  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
+}) {
+  const [tagBlockId, setTagBlockId] = useState<string | null>(null)
+  const ctx = useOutlinerContext()
+  const { bump } = useDataVersion()
+
+  // Lazy-resolve the tag block on mount. find_or_create on the Rust
+  // side, so navigating to a brand-new tag's view simply springs the
+  // block into existence.
+  useEffect(() => {
+    let cancelled = false
+    localDataService.getOrCreateTagBlock(tag).then((id) => {
+      if (!cancelled) setTagBlockId(id)
+    })
+    return () => { cancelled = true }
+  }, [tag])
+
+  const { items: children } = useChildren(tagBlockId)
+
+  const addChild = useCallback(async () => {
+    if (!tagBlockId) return
+    const lastPos = children[children.length - 1]?.placement.position ?? null
+    const newItem = await localDataService.createBlock(
+      '',
+      null,
+      tagBlockId,
+      generateKeyBetween(lastPos, null),
+    )
+    ctx.requestFocus(newItem.block.id)
+    bump([`children:${tagBlockId}`])
+  }, [tagBlockId, children, ctx, bump])
+
+  if (!tagBlockId) return null
+
+  return (
+    <div>
+      {children.map((child, index) => (
+        <OutlineItem
+          key={child.placement.id}
+          item={child}
+          parentBlockId={tagBlockId}
+          grandparentBlockId={TAGS_BLOCK_ID}
+          siblings={children}
+          selfIndex={index}
+          ancestorIds={[TAGS_BLOCK_ID, tagBlockId]}
+          onHoist={onHoist}
+          calendarMeta={null}
+        />
+      ))}
+      <AddBlockRow onAdd={addChild} />
+    </div>
+  )
+}
+
 interface TagViewProps {
   tag: string
 }
@@ -274,6 +340,13 @@ export function TagView({ tag }: TagViewProps) {
                 <span className="references-subsection-title">Schema</span>
               </div>
               <TagSchemaList tag={tag} onHoist={handleHoist} />
+            </div>
+
+            <div className="references-subsection">
+              <div className="references-subsection-header references-subsection-static">
+                <span className="references-subsection-title">Default content</span>
+              </div>
+              <TagTemplateOutliner tag={tag} onHoist={handleHoist} />
             </div>
 
             <div className="references-subsection">

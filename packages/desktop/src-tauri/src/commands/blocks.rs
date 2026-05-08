@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 const DAYS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000003";
 const LIBRARY_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000002";
+const TAGS_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000004";
 const PROPERTIES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000005";
 
 /// Ensure `block_id` has a placement directly under Library. Idempotent —
@@ -264,6 +265,115 @@ pub fn get_block_tags(block_id: String, state: State<DbState>) -> Result<Vec<Blo
     Ok(items)
 }
 
+/// Find the canonical block under the Tags anchor whose content matches
+/// `tag`, creating one if it doesn't exist. Tags are first-class blocks
+/// from this point on — their children form the tag's default-content
+/// template (Stage 2). Each tag block is uniquely identified by name
+/// (canonical lowercase-kebab form, set by the caller). The block lives
+/// directly under `TAGS_BLOCK_ID`; its children are the template tree.
+pub(crate) fn find_or_create_tag_block(
+    conn: &rusqlite::Connection,
+    tag: &str,
+    now: i64,
+) -> Result<String, AppError> {
+    let existing: Option<String> = conn
+        .query_row(
+            "SELECT b.id FROM blocks b \
+             JOIN placements p ON p.block_id = b.id \
+             WHERE p.parent_id = ?1 AND b.content = ?2 \
+               AND b.id NOT IN (SELECT block_id FROM trash)",
+            rusqlite::params![TAGS_BLOCK_ID, tag],
+            |r| r.get(0),
+        )
+        .ok();
+    if let Some(id) = existing {
+        return Ok(id);
+    }
+    let block_id = Uuid::new_v4().to_string();
+    conn.execute(
+        "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
+        rusqlite::params![block_id, tag, now],
+    )?;
+    let max_pos: i64 = conn
+        .query_row(
+            "SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?1",
+            rusqlite::params![TAGS_BLOCK_ID],
+            |r| r.get(0),
+        )
+        .unwrap_or(-1);
+    let placement_id = Uuid::new_v4().to_string();
+    let pos = format!("a{}", max_pos + 1);
+    conn.execute(
+        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![placement_id, block_id, TAGS_BLOCK_ID, pos, now],
+    )?;
+    Ok(block_id)
+}
+
+/// Recursively copy every descendant of `source_block_id` under
+/// `target_block_id`, generating fresh UUIDs for both blocks and
+/// placements. Source positions are preserved (different parent →
+/// no collision). Used by `add_tag` to seed the tag's template tree
+/// onto a freshly-tagged block. Caller is responsible for the
+/// "target has no children yet" check — this function unconditionally
+/// appends.
+pub(crate) fn deep_copy_subtree(
+    conn: &rusqlite::Connection,
+    source_block_id: &str,
+    target_block_id: &str,
+    now: i64,
+) -> Result<(), AppError> {
+    let children: Vec<(String, String, String)> = {
+        let mut stmt = conn.prepare(
+            "SELECT b.id, b.content, p.position \
+             FROM placements p JOIN blocks b ON b.id = p.block_id \
+             WHERE p.parent_id = ?1 \
+               AND b.id NOT IN (SELECT block_id FROM trash) \
+             ORDER BY p.position ASC",
+        )?;
+        let rows: Result<Vec<_>, _> = stmt
+            .query_map([source_block_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?
+            .collect();
+        rows?
+    };
+    for (src_child_id, content, position) in children {
+        let new_block_id = Uuid::new_v4().to_string();
+        conn.execute(
+            "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
+            rusqlite::params![new_block_id, content, now],
+        )?;
+        let new_placement_id = Uuid::new_v4().to_string();
+        conn.execute(
+            "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![new_placement_id, new_block_id, target_block_id, position, now],
+        )?;
+        deep_copy_subtree(conn, &src_child_id, &new_block_id, now)?;
+    }
+    Ok(())
+}
+
+/// Tauri-exposed wrapper around `find_or_create_tag_block`. Used by
+/// TagView to know which block to render the template-authoring
+/// outliner against. Idempotent — callers can mount/unmount freely.
+#[tauri::command]
+pub fn get_or_create_tag_block(
+    tag: String,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<String, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let now = now_ms();
+    let id = find_or_create_tag_block(&conn, &tag, now)?;
+    let _ = sync_tx.0.try_send(());
+    Ok(id)
+}
+
 #[tauri::command]
 pub fn add_tag(
     block_id: String,
@@ -305,6 +415,23 @@ pub fn add_tag(
                 rusqlite::params![prop_id, block_id, key_name, property_id, now],
             )?;
         }
+    }
+    // Ensure the tag block exists under the Tags anchor (lazy registry —
+    // first time this tag is used, the block springs into existence).
+    let tag_block_id = find_or_create_tag_block(&conn, &tag, now)?;
+    // Seed the template (tag block's children) onto the target if the
+    // target has no children of its own. Skipping on non-empty targets
+    // matches Tana semantics — the user's existing content takes
+    // priority over the template's defaults.
+    let target_child_count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM placements WHERE parent_id = ?1",
+            [&block_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    if target_child_count == 0 {
+        deep_copy_subtree(&conn, &tag_block_id, &block_id, now)?;
     }
     // Tagged blocks are canonically Library citizens — ensure a Library
     // placement exists so breadcrumbs, references, and the bullet's
