@@ -53,10 +53,10 @@ listed below are what's NOT clean.
 
 ### V1 — `PropertyDefinitionsList` reconstructs row mechanics from scratch *(critical)*
 
-**Status:** ✅ shipped 2026-05-08 (R0 + R1 paired refactor; commit
-hash to fill on commit). Replaced by `TagSchemaList` rendering each
-property def via `OutlineItem` with the `property-definition` role
-default surfacing TypeChip + MultiFlag everywhere.
+**Status:** ✅ shipped 2026-05-08 (R0 + R1 paired refactor in commit
+`1e5ec80`). Replaced by `TagSchemaList` rendering each property def
+via `OutlineItem` with the `property-definition` role default
+surfacing TypeChip + MultiFlag everywhere.
 
 **Location:** `packages/desktop/src/components/TagView.tsx:99–234`.
 
