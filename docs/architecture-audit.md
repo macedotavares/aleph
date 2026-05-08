@@ -217,6 +217,66 @@ clickable to navigate; search chip is read-only).
 
 ---
 
+### V8 — `TagView` reimplements `Outliner`'s shell ad-hoc *(critical; recurring source of "works there, not here" bugs)*
+
+**Status:** open. Discovered 2026-05-08 across three rounds of bug
+reports in a single session.
+
+**Locations:**
+- `packages/desktop/src/components/Outliner.tsx` — wraps in
+  `SelectionProvider` + `ReferencesProvider`, runs `useMarqueeSelection`
+  + `useSelectionActions` + `useOutlinerDnD`, renders the marquee
+  shield/rect overlay. All bundled inside `OutlinerCanvas` (private to
+  this file).
+- `packages/desktop/src/components/TagView.tsx` — own top-level shell.
+  Re-creates the provider stack and canvas-hook calls **manually**.
+  Adding a new provider/hook to `Outliner` does NOT propagate.
+
+**Symptom:** A drift where shared row primitives (`OutlineItem`,
+`ListedBlockEntry`) work fine in `Outliner` but silently no-op in
+`TagView` because a context they consume defaults to a no-op when
+unprovided. In one session this surfaced four times:
+1. Selection: rows not selectable → `SelectionProvider` missing.
+2. Drag-selection: marquee never started → `useMarqueeSelection` /
+   `useSelectionActions` not wired.
+3. Reference-count badge: clicks were inert → `ReferencesProvider`
+   missing.
+4. Link portals: alt-click on inline links did nothing →
+   `PortalProvider` missing (compounded by an over-broad
+   `informational` guard inside `OutlineItem` that disabled portals on
+   any informational row, killing the badge in references-section
+   entries even when the parent Outliner *did* provide the context).
+
+**Why it happens:** the row component is shared (good), but the **shell
+that surrounds the rows** (provider stack + canvas-level event hooks +
+overlay rendering) is hand-rolled per top-level view. Each new context
+or hook the Outliner gains is a fresh latent bug in `TagView` — and in
+any future top-level view (graph view, published-block view) that
+follows the same pattern.
+
+**Remediation:** extract `<OutlinerShell>` (or `OutlinerCanvasContainer`)
+that bundles, in one place:
+- The full provider stack (`SelectionProvider`, `ReferencesProvider`,
+  any future ones).
+- `useMarqueeSelection` / `useSelectionActions` / `useOutlinerDnD`.
+- The `outliner-marquee-shield` + marquee-rect overlay.
+- A `containerRef` slot exposed to children (so each view can still own
+  its layout above the shell).
+
+`Outliner.tsx`'s current `OutlinerCanvas` is the natural skeleton —
+extract it to its own file, generalize over the children, and have both
+`Outliner` and `TagView` (and future views) wrap with it. After that:
+- Adding a new context to the shell propagates everywhere by
+  construction.
+- The rule-§10 lapse is gone — no parallel scaffolding to keep in sync.
+- Future top-level views inherit the right behavior with one wrapper.
+
+This is rule §10 applied at the **shell** level, not just the row
+level. The row consolidation is in good shape (R1 shipped); the shell
+consolidation is the next frontier.
+
+---
+
 ### V7 — `UsedByTagsSubsection` mirrors row DOM without using primitives *(minor; tags aren't blocks today)*
 
 **Status:** open — depends on whether tags become first-class block
@@ -287,6 +347,7 @@ the principle. Don't accidentally regress these.
 | **R5**. Fix V5: extract single breadcrumb primitive | moderate | not started | `BreadcrumbBar` with compact mode; folds in `references-entry-breadcrumb`. |
 | **R6**. Fix V6: shared `<Chip>` primitive | minor | not started | Use in `block-tag`, `search-clause-chip`, date constant chip. |
 | **R7**. Re-evaluate V7 when Stage 7 (tag inheritance) lands | conditional | not started | Promote tags to first-class blocks; render via `OutlineItem`. |
+| **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | not started | Pull `OutlinerCanvas` out of `Outliner.tsx` into its own file. Make it own `SelectionProvider` + `ReferencesProvider` (and any future providers), `useMarqueeSelection`, `useSelectionActions`, `useOutlinerDnD`, and the marquee overlay. Both `Outliner` and `TagView` wrap their bodies with it. Future top-level views (graph, published-block) inherit by construction. Schedule before any new top-level view ships. |
 
 **Recommended sequencing:**
 - **R0 → R1 → R2** is the critical path. R0 is foundational; R1 closes
@@ -297,6 +358,12 @@ the principle. Don't accidentally regress these.
 - **R4 → R5 → R6** are polish on top of R0; do them after the contract
   exists.
 - **R7** is gated on roadmap Part 1 Stage 7.
+- **R8** is now the most pressing structural fix: the row consolidation
+  is in good shape, but the shell consolidation isn't. Every new
+  feature that adds a provider or canvas-level hook to `Outliner` is a
+  latent bug in `TagView` until R8 lands. Schedule it before any new
+  top-level view (graph, published-block) ships, and ideally before the
+  next round of Outliner provider additions.
 
 ---
 

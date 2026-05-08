@@ -1749,11 +1749,25 @@ pub fn search_tags(query: String, state: State<DbState>) -> Result<Vec<String>, 
     } else {
         format!("%{}%", query.to_lowercase())
     };
+    // Tags are first-class blocks under the Tags anchor (their schema
+    // and template content live there). The canonical roster is that
+    // set of children, not `block_tags` — which only records *usage*
+    // and would erase a tag the moment the user removes it from every
+    // block. Union with `block_tags` covers any legacy tags that never
+    // got a tag block (pre-Stage 2 data) and won't be re-created until
+    // someone re-applies them.
     let mut stmt = conn.prepare(
-        "SELECT DISTINCT tag FROM block_tags WHERE LOWER(tag) LIKE ?1 ORDER BY tag LIMIT 30",
+        "SELECT DISTINCT tag FROM ( \
+           SELECT b.content AS tag FROM placements p \
+             JOIN blocks b ON b.id = p.block_id \
+             WHERE p.parent_id = ?1 AND b.id NOT IN (SELECT block_id FROM trash) \
+           UNION \
+           SELECT tag FROM block_tags \
+         ) WHERE LOWER(tag) LIKE ?2 \
+         ORDER BY tag LIMIT 30",
     )?;
     let tags = stmt
-        .query_map([pattern], |row| row.get(0))?
+        .query_map(rusqlite::params![TAGS_BLOCK_ID, pattern], |row| row.get(0))?
         .collect::<Result<Vec<String>, _>>()?;
     Ok(tags)
 }

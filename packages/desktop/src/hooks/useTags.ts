@@ -54,7 +54,13 @@ export function useTags(blockId: string, initialTags?: string[]) {
       // when the target was empty); without it, the new children only
       // appear after a full reload. `properties:` covers schema-seeded
       // property rows.
-      bump([`children:${blockId}`, `properties:${blockId}`])
+      bump([
+        `children:${blockId}`,
+        `properties:${blockId}`,
+        // Refresh the tag's "Tagged blocks" listing so the freshly
+        // tagged block appears there without a manual reload.
+        `blocks-by-tag:${tag}`,
+      ])
     },
     [blockId, bump],
   )
@@ -63,7 +69,7 @@ export function useTags(blockId: string, initialTags?: string[]) {
     async (tag: string) => {
       await localDataService.removeTag(blockId, tag)
       setTags((prev) => prev.filter((t) => t !== tag))
-      bump([`properties:${blockId}`])
+      bump([`properties:${blockId}`, `blocks-by-tag:${tag}`])
     },
     [blockId, bump],
   )

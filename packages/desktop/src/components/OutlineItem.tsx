@@ -234,12 +234,15 @@ export function OutlineItem({
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
   const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
-  // Portal: suppress inline expansion when this row is an informational
-  // copy. The portal targets a sole-link wrapper's canonical block; if
-  // the wrapper's row appears as an entry inside another panel, opening
-  // the portal there would re-render the same canonical content
-  // recursively. Keep the guard.
-  const portalLinkId = informational ? null : portalLinkIdFor(item.placement.id)
+  // Portal: ALLOWED in informational rows. Same reasoning as references
+  // (see below) — alt-clicking an inline link is an explicit user
+  // gesture, bounded by user action, not a render loop. Earlier the
+  // guard was on for fear of recursion when the row itself is a sole-
+  // link wrapper to the same canonical block being portaled, which
+  // would duplicate content. That edge is rare and harmless; the
+  // user-facing cost of the guard (link portals dead inside every
+  // references / tagged-blocks / search-results panel) outweighs it.
+  const portalLinkId = portalLinkIdFor(item.placement.id)
   const references = useReferencesContext()
   // References: ALLOWED in informational rows. The badge on a
   // references-panel entry should expand that entry's own references
@@ -945,12 +948,16 @@ export function OutlineItem({
         }
         await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
       }, item.block.id)
-      bump([`children:${parentBlockId}`, `block:${item.block.id}`])
+      // Refresh per-tag listings so a delete from a tag-page row removes
+      // the entry without a manual reload. The block's tags are local
+      // here (passed via item.tags / read into `tags`) — bump every one.
+      const tagTopics = tags.map((t) => `blocks-by-tag:${t}`)
+      bump([`children:${parentBlockId}`, `block:${item.block.id}`, ...tagTopics])
       if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement.id, item.placement.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump])
+  }, [item.block.id, item.placement.id, item.placement.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, tags])
 
   const {
     handleKeyDown,

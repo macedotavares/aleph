@@ -571,7 +571,7 @@ interface MarqueeState {
   active: boolean
 }
 
-function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): MarqueeState {
+export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): MarqueeState {
   const [rect, setRect] = useState<MarqueeRect | null>(null)
   const [active, setActive] = useState(false)
   const { setSelectedIds, clear } = useSelectionContext()
@@ -737,7 +737,7 @@ function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): Mar
 // every selected block; Cmd/Ctrl+ArrowUp/Down shift the selected placements
 // up/down within their parent (each one gets the existing single-block move
 // applied, processed in DOM order so a contiguous group migrates as a unit).
-function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
+export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
   const { selectedIds, clear } = useSelectionContext()
   const { bump } = useDataVersion()
   const outlinerCtx = useOutlinerContext()

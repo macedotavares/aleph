@@ -4,6 +4,9 @@ import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, generateKeyBetween } from '@aleph/s
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
+import { SelectionProvider } from '../contexts/SelectionContext.js'
+import { ReferencesProvider } from '../contexts/ReferencesContext.js'
+import { PortalProvider } from '../contexts/PortalContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -11,6 +14,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { OutlineItem } from './OutlineItem.js'
+import { useMarqueeSelection, useSelectionActions } from './Outliner.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
@@ -312,7 +316,10 @@ export function TagView({ tag }: TagViewProps) {
   return (
     <CollapseProvider storageKey={`aleph:tag-view-expanded:${tag}`} defaultCollapsed>
       <OutlinerProvider containerRef={containerRef}>
-          <div className="outliner" ref={containerRef}>
+        <SelectionProvider>
+          <ReferencesProvider>
+            <PortalProvider>
+              <TagViewCanvas containerRef={containerRef}>
             <nav className="breadcrumb-bar">
               <span className="breadcrumb-segment">
                 <button className="breadcrumb-crumb" onClick={() => navigateToSection('tags', { resetToRoot: true })}>
@@ -375,8 +382,40 @@ export function TagView({ tag }: TagViewProps) {
                 </div>
               )}
             </div>
-          </div>
+              </TagViewCanvas>
+            </PortalProvider>
+          </ReferencesProvider>
+        </SelectionProvider>
       </OutlinerProvider>
     </CollapseProvider>
+  )
+}
+
+// Wraps the tag-view body and runs the same marquee + keyboard-action
+// hooks the main Outliner uses, so drag-selection and selection-driven
+// shortcuts (delete, move) work the same here as in the rest of the app.
+// Lives inside SelectionProvider so the hooks can read/write the
+// selection set; keeping this as a small inner component avoids a
+// larger refactor of TagView into a dedicated outliner shell.
+function TagViewCanvas({
+  containerRef,
+  children,
+}: {
+  containerRef: React.RefObject<HTMLDivElement>
+  children: React.ReactNode
+}) {
+  const { rect, active } = useMarqueeSelection(containerRef)
+  useSelectionActions(containerRef)
+  return (
+    <div ref={containerRef} className="outliner">
+      {children}
+      {active && <div className="outliner-marquee-shield" />}
+      {rect && (
+        <div
+          className="outliner-marquee"
+          style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+        />
+      )}
+    </div>
   )
 }
