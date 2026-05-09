@@ -1664,6 +1664,33 @@ pub fn add_tag_property(
         "INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?1, ?2, ?3, ?4)",
         rusqlite::params![tag, property_id, max_pos + 1, now],
     )?;
+    // Re-home the property def under the Properties anchor if its placement
+    // there has gone missing (def was created earlier, then removed from
+    // the Properties listing). Without this, binding the def to a tag
+    // schema leaves it invisible — `useChildren(PROPERTIES_BLOCK_ID)` won't
+    // surface it and the schema row renders as a blank placeholder.
+    let has_placement: bool = conn
+        .query_row(
+            "SELECT 1 FROM placements WHERE block_id = ?1 AND parent_id = ?2 LIMIT 1",
+            rusqlite::params![property_id, PROPERTIES_BLOCK_ID],
+            |_| Ok(()),
+        )
+        .is_ok();
+    if !has_placement {
+        let max_props_pos: i64 = conn
+            .query_row(
+                "SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?1",
+                rusqlite::params![PROPERTIES_BLOCK_ID],
+                |row| row.get(0),
+            )
+            .unwrap_or(-1);
+        let placement_id = Uuid::new_v4().to_string();
+        let pos = format!("a{}", max_props_pos + 1);
+        conn.execute(
+            "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![placement_id, property_id, PROPERTIES_BLOCK_ID, pos, now],
+        )?;
+    }
     // Get property name for the key column
     let key_name: String = conn
         .query_row("SELECT content FROM blocks WHERE id = ?1", [&property_id], |r| r.get(0))

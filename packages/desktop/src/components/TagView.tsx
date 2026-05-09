@@ -14,6 +14,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { OutlineItem } from './OutlineItem.js'
+import { DisclosureToggle } from './DisclosureToggle.js'
 import { useMarqueeSelection, useSelectionActions } from './Outliner.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
@@ -109,43 +110,49 @@ function TagSchemaList({
     setSelectedSuggestIndex((prev) => {
       if (prev > maxIdx) return Math.max(minIdx, maxIdx)
       if (prev < minIdx) return minIdx
-      // When create is shown and there are no existing options, snap
-      // to -1 so Enter creates immediately. When create is hidden but
-      // there are options, snap to 0 so Enter binds the exact match.
+      // Default to the top suggestion (index 0) whenever there's at
+      // least one — binding an existing property is the common path
+      // (typing "cui" → Enter binds "cuisine"). Only fall back to the
+      // "+ Create" row (index -1) when no suggestions exist for the
+      // typed query. To create a fresh property whose name is a prefix
+      // of an existing one, ArrowUp wraps to the Create button.
       if (showCreate && suggestions.length === 0) return -1
       if (!showCreate && prev < 0) return 0
       return prev
     })
   }, [showCreate, suggestions.length])
 
+  // Reset draft state and close the draft. Adding another property
+  // requires an explicit + click — chained Enter-Enter authoring is
+  // intentionally off here.
+  const closeDraft = useCallback(() => {
+    setInputValue('')
+    setDraftType('text')
+    setDraftMulti(false)
+    setSelectedSuggestIndex(0)
+    setInputOpen(false)
+    if (editorRef.current) editorRef.current.textContent = ''
+  }, [])
+
   const commit = useCallback(async () => {
     // -1 (create) or 0..n-1 (existing) drives the branch.
     if (selectedSuggestIndex >= 0 && selectedSuggestIndex < suggestions.length) {
       const picked = suggestions[selectedSuggestIndex]!
       await addProperty(picked.id)
-      setInputValue('')
-      setDraftType('text')
-      setDraftMulti(false)
-      setSelectedSuggestIndex(0)
-      if (editorRef.current) editorRef.current.textContent = ''
-      setTimeout(() => editorRef.current?.focus(), 0)
+      closeDraft()
       return
     }
     const key = sanitizePropertyName(inputValue)
     if (!key) {
       // Empty Enter / blur — close the draft, like cancel.
-      setInputValue('')
-      setDraftType('text')
-      setDraftMulti(false)
-      setInputOpen(false)
+      closeDraft()
       return
     }
     await addPropertyByName(key, draftType)
     // `addPropertyByName` always creates the def with `multi: 1` by
     // default (find_or_create_property_definition's hardcoded value).
     // If the user picked single-value in the draft chips, push that
-    // through after creation. Cheap follow-up update; no UI flicker
-    // because the row isn't rendered until the next bump anyway.
+    // through after creation.
     if (!draftMulti) {
       const defs = await localDataService.getPropertyDefinitions()
       const def = defs.find((d) => d.name === key)
@@ -153,16 +160,8 @@ function TagSchemaList({
         await localDataService.updatePropertyDefinition(def.id, def.name, def.type, draftMulti)
       }
     }
-    // Reset and keep the draft open so the user can chain Enter-Enter
-    // to author multiple properties without re-clicking +. Mirrors
-    // the regular outliner's "Enter creates next sibling" rhythm.
-    setInputValue('')
-    setDraftType('text')
-    setDraftMulti(false)
-    setSelectedSuggestIndex(0)
-    if (editorRef.current) editorRef.current.textContent = ''
-    setTimeout(() => editorRef.current?.focus(), 0)
-  }, [inputValue, draftType, draftMulti, addPropertyByName, addProperty, selectedSuggestIndex, suggestions])
+    closeDraft()
+  }, [inputValue, draftType, draftMulti, addPropertyByName, addProperty, selectedSuggestIndex, suggestions, closeDraft])
 
   return (
     <div>
@@ -246,21 +245,12 @@ function TagSchemaList({
           }
         />
       )}
-      {/* The + button shows when no draft is open OR when the active
-          draft has typed content — the latter signals "you can keep
-          adding more after this one". An empty draft hides the +
-          to avoid stacking two empty add-affordances. */}
-      {(!inputOpen || inputValue.trim().length > 0) && (
+      {/* + visible only when no draft is open. Commit/cancel close the
+          draft, so the user has to click + again to add another
+          property — chained authoring is intentionally explicit. */}
+      {!inputOpen && (
         <AddBlockRow
           onAdd={() => {
-            // Clicking + while a non-empty draft is open commits the
-            // current entry first; the auto-spawn in `commit` then
-            // refocuses an empty draft below. If no draft is open,
-            // just open one.
-            if (inputOpen && inputValue.trim().length > 0) {
-              void commit()
-              return
-            }
             setInputOpen(true)
             setTimeout(() => editorRef.current?.focus(), 0)
           }}
@@ -518,6 +508,11 @@ export function TagView({ tag }: TagViewProps) {
 
   const titleRef = useRef<HTMLDivElement>(null)
   const [renameError, setRenameError] = useState<string | null>(null)
+  // Each subsection is collapsible — same disclosure-toggle pattern as the
+  // inline references panel ("MENTIONED IN", "CLONED IN", etc.).
+  const [propsExpanded, setPropsExpanded] = useState(true)
+  const [defaultExpanded, setDefaultExpanded] = useState(true)
+  const [taggedExpanded, setTaggedExpanded] = useState(true)
   // Reset the title's text whenever the underlying tag changes (navigation,
   // successful rename). Done imperatively so React never re-renders the
   // contenteditable's children mid-edit and clobbers the caret.
@@ -616,37 +611,55 @@ export function TagView({ tag }: TagViewProps) {
             {renameError && <div className="tag-view-rename-error">{renameError}</div>}
 
             <div className="references-subsection">
-              <div className="references-subsection-header references-subsection-static">
-                <span className="references-subsection-title">Properties</span>
-              </div>
-              <TagSchemaList tag={tag} onHoist={handleHoist} />
+              <DisclosureToggle
+                expanded={propsExpanded}
+                onToggle={() => setPropsExpanded((v) => !v)}
+                label="Properties"
+              />
+              {propsExpanded && (
+                <div className="references-subsection-body">
+                  <TagSchemaList tag={tag} onHoist={handleHoist} />
+                </div>
+              )}
             </div>
 
             <div className="references-subsection">
-              <div className="references-subsection-header references-subsection-static">
-                <span className="references-subsection-title">Default content</span>
-              </div>
-              <TagTemplateOutliner tag={tag} onHoist={handleHoist} />
+              <DisclosureToggle
+                expanded={defaultExpanded}
+                onToggle={() => setDefaultExpanded((v) => !v)}
+                label="Default content"
+              />
+              {defaultExpanded && (
+                <div className="references-subsection-body">
+                  <TagTemplateOutliner tag={tag} onHoist={handleHoist} />
+                </div>
+              )}
             </div>
 
             <div className="references-subsection">
-              <div className="references-subsection-header references-subsection-static">
-                <span className="references-subsection-title">Tagged blocks</span>
-                <span className="references-subsection-count">({blocks.length})</span>
-              </div>
-              {blocks.map((entry, index) => (
-                <ListedBlockEntry
-                  key={`${entry.block.id}-${entry.placement.id}`}
-                  entry={entry}
-                  siblings={blocks}
-                  selfIndex={index}
-                  onHoist={handleHoist}
-                  onNavigateAbsolute={handleNavigateAbsolute}
-                />
-              ))}
-              {blocks.length === 0 && (
-                <div className="outliner-empty">
-                  No blocks tagged {tag} yet.
+              <DisclosureToggle
+                expanded={taggedExpanded}
+                onToggle={() => setTaggedExpanded((v) => !v)}
+                label="Tagged blocks"
+                count={blocks.length}
+              />
+              {taggedExpanded && (
+                <div className="references-subsection-body">
+                  {blocks.map((entry, index) => (
+                    <ListedBlockEntry
+                      key={`${entry.block.id}-${entry.placement.id}`}
+                      entry={entry}
+                      siblings={blocks}
+                      selfIndex={index}
+                      onHoist={handleHoist}
+                      onNavigateAbsolute={handleNavigateAbsolute}
+                    />
+                  ))}
+                  {blocks.length === 0 && (
+                    <div className="outliner-empty">
+                      No blocks tagged {tag} yet.
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -196,22 +196,25 @@ function ReferenceSubsection({
         count={total >= 0 ? total : undefined}
       />
 
-      {expanded && entries.map((entry, index) => (
-        <ListedBlockEntry
-          key={`${entry.block.id}-${entry.placement.id}`}
-          entry={entry}
-          siblings={entries}
-          selfIndex={index}
-          onHoist={onHoist}
-          onNavigateAbsolute={onNavigateAbsolute}
-          onLinkMention={onLinkMention}
-        />
-      ))}
-
-      {showLoadMore && (
-        <button className="references-load-more" onClick={onLoadMore}>
-          Show more…
-        </button>
+      {expanded && (
+        <div className="references-subsection-body">
+          {entries.map((entry, index) => (
+            <ListedBlockEntry
+              key={`${entry.block.id}-${entry.placement.id}`}
+              entry={entry}
+              siblings={entries}
+              selfIndex={index}
+              onHoist={onHoist}
+              onNavigateAbsolute={onNavigateAbsolute}
+              onLinkMention={onLinkMention}
+            />
+          ))}
+          {showLoadMore && (
+            <button className="references-load-more" onClick={onLoadMore}>
+              Show more…
+            </button>
+          )}
+        </div>
       )}
     </div>
   )
@@ -251,21 +254,24 @@ function ClonedInSubsection({
         count={total >= 0 ? total : undefined}
       />
 
-      {expanded && entries.map((entry, index) => (
-        <ClonedBlockEntry
-          key={`${entry.parentBlock.id}-${entry.parentPlacement.id}`}
-          entry={entry}
-          siblings={entries}
-          selfIndex={index}
-          onHoist={onHoist}
-          onNavigateAbsolute={onNavigateAbsolute}
-        />
-      ))}
-
-      {showLoadMore && (
-        <button className="references-load-more" onClick={onLoadMore}>
-          Show more…
-        </button>
+      {expanded && (
+        <div className="references-subsection-body">
+          {entries.map((entry, index) => (
+            <ClonedBlockEntry
+              key={`${entry.parentBlock.id}-${entry.parentPlacement.id}`}
+              entry={entry}
+              siblings={entries}
+              selfIndex={index}
+              onHoist={onHoist}
+              onNavigateAbsolute={onNavigateAbsolute}
+            />
+          ))}
+          {showLoadMore && (
+            <button className="references-load-more" onClick={onLoadMore}>
+              Show more…
+            </button>
+          )}
+        </div>
       )}
     </div>
   )
@@ -296,28 +302,32 @@ function UsedByTagsSubsection({ tags, onNavigateToTag }: UsedByTagsSubsectionPro
         count={tags.length}
       />
 
-      {expanded && tags.map((tag) => (
-        <div key={tag} className="references-entry">
-          <div className="outline-item">
-            <div className="outline-item-row">
-              <BlockBullet
-                hasHiddenContent={false}
-                collapsed={false}
-                isClone={false}
-                onToggleCollapse={() => {}}
-                onHoist={() => onNavigateToTag(tag)}
-              />
-              <div
-                className="block-editor-input"
-                style={{ cursor: 'pointer' }}
-                onClick={() => onNavigateToTag(tag)}
-              >
-                {tag}
+      {expanded && (
+        <div className="references-subsection-body">
+          {tags.map((tag) => (
+            <div key={tag} className="references-entry">
+              <div className="outline-item">
+                <div className="outline-item-row">
+                  <BlockBullet
+                    hasHiddenContent={false}
+                    collapsed={false}
+                    isClone={false}
+                    onToggleCollapse={() => {}}
+                    onHoist={() => onNavigateToTag(tag)}
+                  />
+                  <div
+                    className="block-editor-input"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => onNavigateToTag(tag)}
+                  >
+                    {tag}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   )
 }

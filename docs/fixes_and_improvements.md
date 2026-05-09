@@ -174,18 +174,21 @@
 		- [x] collapsing a node animates ok. expanding is sudden.
 		- [x] tags in nodes with no ref count have an unnecessary right margin that prevents them from aligning with the  ref counts in other nodes. 
 		- [ ] Tier 3 editor tests: add blur-cleanup invariants for `OutlineItem` and `PropertyValueOutlineItem`. Cases to cover: (a) empty plain block on blur → trashed; (b) empty block with children → preserved; (c) empty block with tags → preserved; (d) empty block that's a clone (placementCount > 1 or propValueRefCount > 0) → preserved; (e) block whose content parses as a sole `[[id:…][label]]` link → converted to a clone of the referenced block. These guard the `handleBlur` ladder against regressions. Setup needed: lightweight mocks for `OutlinerContext`, `DataVersionContext`, `SelectionContext`, `NavigationContext`, `useTags`, `useChildren`, and `localDataService` — small mock factory helpers (`renderInOutliner(ui, overrides)`) so subsequent component tests don't re-implement context plumbing. Tier 1 + 2 already shipped (editor-dom round-trip + cursor-jump regression test).
-		- [ ] Enter plan node: Graph view should display *ALL* the link (clone or mention) connections between any pair of nodes. Currently, it does so for a first level only. It should traverse the full tree and surface all the nodes that have connections
+		- [ ] Enter plan node: let’s improve Graph view
+			- [ ] display *ALL* the link (clone or mention) connections between any pair of nodes. Currently, it does so for a first level only. It should traverse the full tree and surface all the nodes that have connections
+			- [ ] add “show in graph” to the contextual menu of eligible nodes. Open graph view entered on node.
+			- [ ] add search: highlight matching nodes and zoom to fit around the boundaries of results 
 		- [ ] link portals don’t work in references
 		- [x] when on a tag page, clicking the tags breadcrumb takes me to the previous page (either calendar or library)
 		- [x] all the tags lost their schemas
 		- [x] “tagged blocks” section doesn’t work the same as other reference sections. For instance, nodes are not selectable and “Delete block” from right-click menu no-oops. As with many other cases, this needs harmonising. Check your memory for the roadmap on this type of consistency work.
 		- [x] add default content even if node already has children (like Tana). nodes coming from default content have coloured bullets and always appear at the top
-		- [ ] increase gap between node bullets and text by 4px. Make sure it applies to *ALL* the nodes. Increase padding between container/bg and rightmost element — tag, ref counter, button, etc.) Again, check your memory for the consistency concerns and all the refactoring that is planned around them. 
+		- [x] increase gap between node bullets and text by 4px. Make sure it applies to *ALL* the nodes. Increase padding between container/bg and rightmost element — tag, ref counter, button, etc.) Again, check your memory for the consistency concerns and all the refactoring that is planned around them. 
 		- [ ] Search clauses: tag selector component should be the one used for other properties. → “+ tag” pill button triggers same searchable list populated with all the tags on file. Also, instead of just a “is/is not” toggle, there should be other options like “is one of/is all of/is not set” etc. again, same select component as used for properties.
 		- [x] bug: tags stop existing (or at least disappear from tags page) when no nodes use them anymore. Tags should only be explicitly deleted by the user.
-		- [ ] in tag page:
-			- [ ] rename SCHEMA to PROPERTIES
-			- [ ] replace “+ Add Property” button with a simple “+”, like the one at the end of every outliner block
+		- [x] in tag page:
+			- [x] rename SCHEMA to PROPERTIES
+			- [x] replace “+ Add Property” button with a simple “+”, like the one at the end of every outliner block
 		- [ ] activate the right-click menu on node titles (except main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
 		- [ ] when the active view is the today node, don’t show the “go to today” secondary button in the Calendar sidebar item.
 		- [ ] Selection
@@ -193,6 +196,8 @@
 			- [ ] allow cmd+click to select multiple nodes one by one
 			- [ ] allow click+shift+click to select everything between two nodes.
 			- [ ] allow reordering of pinned nodes in the sidebar. Allow drag start from any part of the node block. Animate reordering in real time. Make it visually polished and rich. Check the work we’ve previously done for the rendering of search clauses.
+			- [x] BUG: can’t add new properties to tags, only choose from existing ones. Since this seems to be a regression and we’ve already too long messing around with this, UNLESS YOU’RE ABSOLUTELY SURE ABOUT THE CAUSE, you’d better hook up some logging tools and have me check the console for you.
+			- [ ] 
 
 ---
 
