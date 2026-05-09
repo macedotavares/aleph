@@ -345,3 +345,61 @@
 .graph-view--hide-untagged .graph-edge--muted {
   display: none;
 }
+
+/* Stacked variant: label sits above the input for full-width controls
+   (search box). */
+.graph-control-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  cursor: default;
+}
+
+.graph-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: #18181b;
+  background: var(--color-surface-2, #fff);
+  border: 1px solid #d4d4d8;
+  border-radius: var(--radius-md, 6px);
+  outline: none;
+}
+
+.graph-search-input:focus {
+  border-color: var(--color-accent);
+}
+
+/* "Show in graph" focus highlight. Survives 4s after the affordance fires
+   so the eye has time to find the node, then auto-clears. */
+.graph-node.graph-node--focused circle {
+  stroke: var(--color-accent);
+  stroke-width: 4;
+}
+
+.graph-node.graph-node--focused .graph-node-label {
+  fill: var(--color-accent);
+  font-weight: var(--weight-bold);
+}
+
+/* In-graph search: dim everything that isn't a match, brighten matches.
+   Composes with hover/focus so the user can still hover-inspect a match. */
+.graph-zoom-group--searching .graph-node:not(.graph-node--match) {
+  opacity: 0.18;
+}
+
+.graph-zoom-group--searching .graph-edge {
+  opacity: 0.08;
+}
+
+.graph-node.graph-node--match circle {
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+
+.graph-node.graph-node--match .graph-node-label {
+  fill: var(--color-accent);
+  font-weight: var(--weight-bold);
+}

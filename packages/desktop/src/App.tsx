@@ -448,7 +448,7 @@ function AppContent() {
     } else if (section === 'tags') {
       body = <TagsSection />
     } else if (section === 'graph') {
-      body = <GraphView />
+      body = <GraphView focusBlockId={view.focusBlockId ?? null} />
     } else {
       const blockId = section === 'library' ? LIBRARY_BLOCK_ID : PROPERTIES_BLOCK_ID
       body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />

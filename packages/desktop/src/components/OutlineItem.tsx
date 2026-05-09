@@ -200,7 +200,7 @@ export function OutlineItem({
   const [initialEditorHtml] = useState(() => ({ __html: renderEditorHtml(item.block.content) }))
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
-  const { navigateToTag } = useNavigationContext()
+  const { navigateToTag, navigateToGraphFocused } = useNavigationContext()
 
   useEffect(() => {
     if (tagInputOpen) tagInputRef.current?.focus()
@@ -1420,6 +1420,9 @@ export function OutlineItem({
             onClose={closeMenu}
             canDelete={canDelete}
             onDelete={handleDeleteBlock}
+            onShowInGraph={!PROTECTED_IDS.has(item.block.id)
+              ? () => navigateToGraphFocused(item.block.id)
+              : undefined}
           />
         )}
       </>
@@ -1731,6 +1734,9 @@ export function OutlineItem({
           ? async () => {
               await materializeSearchAsPlain()
             }
+          : undefined}
+        onShowInGraph={!PROTECTED_IDS.has(item.block.id)
+          ? () => navigateToGraphFocused(item.block.id)
           : undefined}
       />
     )}

@@ -4,7 +4,7 @@ import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/sha
 export type Section = 'calendar' | 'library' | 'tags' | 'properties' | 'graph'
 
 export type AppView =
-  | { type: 'section'; section: Section }
+  | { type: 'section'; section: Section; focusBlockId?: string }
   | { type: 'tag'; tag: string }
   | {
       type: 'block'
@@ -22,6 +22,7 @@ interface NavigationContextValue {
   view: AppView
   activeSection: Section
   navigateToSection: (section: Section, opts?: { resetToRoot?: boolean }) => void
+  navigateToGraphFocused: (blockId: string) => void
   navigateToTag: (tag: string) => void
   navigateToBlock: (blockId: string, fullPath: string[], propertyContext?: string | null) => void
   navigateBack: () => void
@@ -43,7 +44,12 @@ function sectionForRoot(rootId: string): Section {
 
 function isSameView(a: AppView, b: AppView): boolean {
   if (a.type !== b.type) return false
-  if (a.type === 'section' && b.type === 'section') return a.section === b.section
+  if (a.type === 'section' && b.type === 'section') {
+    if (a.section !== b.section) return false
+    // Two graph views with different focus targets are distinct so the
+    // history stack records the focus change.
+    return a.focusBlockId === (b as typeof a).focusBlockId
+  }
   if (a.type === 'tag' && b.type === 'tag') return a.tag === b.tag
   if (a.type === 'block' && b.type === 'block') return a.blockId === b.blockId
   return false
@@ -98,6 +104,10 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     pushView(remembered ?? { type: 'section', section })
   }, [pushView])
 
+  const navigateToGraphFocused = useCallback((blockId: string) => {
+    pushView({ type: 'section', section: 'graph', focusBlockId: blockId })
+  }, [pushView])
+
   const navigateToTag = useCallback((tag: string) => {
     pushView({ type: 'tag', tag })
   }, [pushView])
@@ -143,6 +153,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       view,
       activeSection,
       navigateToSection,
+      navigateToGraphFocused,
       navigateToTag,
       navigateToBlock,
       navigateBack,

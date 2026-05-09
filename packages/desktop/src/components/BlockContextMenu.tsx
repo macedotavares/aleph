@@ -24,6 +24,9 @@ interface BlockContextMenuProps {
   // whichever matches the current pin state. Hidden for anchor blocks.
   onPin?: (() => void) | undefined
   onUnpin?: (() => void) | undefined
+  // Open the Graph view focused on this block. Hidden for anchor blocks
+  // and transient placeholder rows that have no persistent identity.
+  onShowInGraph?: (() => void) | undefined
 }
 
 // Floating menu shown on right-click of a block row. Wraps the generic
@@ -41,6 +44,7 @@ export function BlockContextMenu({
   onTurnIntoPlain,
   onPin,
   onUnpin,
+  onShowInGraph,
 }: BlockContextMenuProps) {
   return (
     <ContextMenu x={x} y={y} onClose={onClose} className="block-context-menu">
@@ -109,6 +113,18 @@ export function BlockContextMenu({
           }}
         >
           <span className="block-context-menu-label">Turn into plain block</span>
+        </button>
+      )}
+      {onShowInGraph && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onShowInGraph()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Show in graph</span>
         </button>
       )}
       {(['Complete', 'Duplicate'] as const).map((label) => (

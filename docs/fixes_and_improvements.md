@@ -59,6 +59,7 @@
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [x] disable auto-correct suggestions
 	- [ ] later: discuss fuzziness, weighing, prioritisation, and grouping of results. Allow link insertion from there.
+	- [ ] show breadcrumbs over results
 - [x] Plan: make better use of main window’s app bar.
 	- [x] move sidebar show/hide button there
 	- [x] move navigation arrows there
@@ -197,7 +198,15 @@
 			- [ ] allow click+shift+click to select everything between two nodes.
 			- [ ] allow reordering of pinned nodes in the sidebar. Allow drag start from any part of the node block. Animate reordering in real time. Make it visually polished and rich. Check the work we’ve previously done for the rendering of search clauses.
 			- [x] BUG: can’t add new properties to tags, only choose from existing ones. Since this seems to be a regression and we’ve already too long messing around with this, UNLESS YOU’RE ABSOLUTELY SURE ABOUT THE CAUSE, you’d better hook up some logging tools and have me check the console for you.
-			- [ ] 
+			- [ ] random node
+			- [ ] default values and system variables in properties
+			- [ ] brainstorm on how to deal with unintentional duplicates.
+				- [ ] auto-merge if no children?
+				- [ ] user-initiated cleanup routine?
+			- [ ] show breadcrumbs over suggestions in any panel that surfaces nodes (globally search, link completion, value nodes, etc.; I may be forgetting some; explore.). Make them as small as possible while keeping them accessible.
+			- [x] BUG: double clicking 2026-07-31 (and many other value nodes) in the graph opens an empty page with “Home” as the sole breadcrumb. There’s no “Home” anywhere else. The node with that particular name is actually in Library > Customer Insights Pipeline > Deadline [which is a property]. Double clicking on these value nodes in the graph should take us to the same type of view that we get when we click on them inside value fields.
+			- [x] graph pan, zoom, filtering (and all panel options) should persist across visits to the section.
+			- [x] when searching the graph, the automatic zoom to fit should take into account the presence or absence of the sidebar. Currently, some matching nodes appear behind it.
 
 ---
 

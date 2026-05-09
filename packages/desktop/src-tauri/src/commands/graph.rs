@@ -57,6 +57,37 @@ fn extract_inline_link_targets(content: &str) -> Vec<String> {
     out
 }
 
+/// True when `content` is exactly one inline `[[id:…]]` reference and
+/// nothing else (whitespace around it is allowed). These "mention pill"
+/// blocks have no identity of their own — they're a labelled pointer at
+/// the link target — so the graph view treats them as the target rather
+/// than rendering a duplicate node.
+///
+/// Example: a block whose only content is `[[id:UUID][Marta]]` would
+/// otherwise show up as a second "Marta" node connected to the canonical
+/// Marta, which reads as "Marta connected to itself."
+fn is_pure_mention_block(content: &str) -> bool {
+    const NEEDLE: &str = "[[id:";
+    const UUID_LEN: usize = 36;
+    let trimmed = content.trim();
+    if !trimmed.starts_with(NEEDLE) || trimmed.len() < NEEDLE.len() + UUID_LEN + 2 {
+        return false;
+    }
+    let after_uuid_idx = NEEDLE.len() + UUID_LEN;
+    let after_uuid = &trimmed[after_uuid_idx..];
+    let link_end_idx = if after_uuid.starts_with("]]") {
+        after_uuid_idx + 2
+    } else if let Some(label_part) = after_uuid.strip_prefix("][") {
+        match label_part.find("]]") {
+            Some(close) => after_uuid_idx + 2 + close + 2,
+            None => return false,
+        }
+    } else {
+        return false;
+    };
+    trimmed[link_end_idx..].chars().all(char::is_whitespace)
+}
+
 /// Replace every `[[id:UUID][LABEL]]` with just `LABEL` for human-readable
 /// node labels and tooltips. Link-less variants (`[[id:UUID]]`) collapse to
 /// empty string. Anything that doesn't parse cleanly is passed through
@@ -194,10 +225,26 @@ pub fn get_graph_data(state: State<DbState>) -> Result<GraphData, AppError> {
         }
     }
 
-    // First pass: collect all candidate link edges from two sources:
+    // Mention-pill blocks: content is just `[[id:…]]` (with optional label).
+    // These are not standalone concepts — they label a reference to another
+    // block and otherwise have no content of their own. We hide them from
+    // the graph (unless tagged) so they don't render as a duplicate of the
+    // link target. See `is_pure_mention_block` for the precise rule.
+    let pure_mention_blocks: HashSet<String> = block_content
+        .iter()
+        .filter(|(_, content)| is_pure_mention_block(content))
+        .map(|(id, _)| id.clone())
+        .collect();
+    let is_hidden_pill = |id: &str| -> bool {
+        pure_mention_blocks.contains(id) && !block_first_tag.contains_key(id)
+    };
+
+    // First pass: collect all candidate link edges from three sources:
     //   1. Property-value references (block_property_values.ref_block_id)
     //   2. Inline `[[id:UUID]]` links in block content
-    // Both are flattened into one (source, target) list, deduplicated.
+    //   3. Reference clones (placements.is_reference = 1) — parent → block
+    // All are flattened into one (source, target) list, deduplicated. Mentions
+    // and clones are merged: the graph view doesn't distinguish them.
     let mut raw_edge_set: HashSet<(String, String)> = HashSet::new();
     {
         let mut stmt = conn.prepare(
@@ -225,7 +272,22 @@ pub fn get_graph_data(state: State<DbState>) -> Result<GraphData, AppError> {
             }
         }
     }
-    let raw_link_edges: Vec<(String, String)> = raw_edge_set
+    // Reference clones: a placement with is_reference=1 means the parent block
+    // points at the child as a reference (drag-clone or @mention auto-promote).
+    {
+        let mut stmt = conn.prepare(
+            "SELECT parent_id, block_id FROM placements WHERE is_reference = 1 AND parent_id IS NOT NULL",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .filter_map(|r| r.ok());
+        for (parent, child) in rows {
+            raw_edge_set.insert((parent, child));
+        }
+    }
+    let link_edges: Vec<(String, String)> = raw_edge_set
         .into_iter()
         .filter(|(owner, target)| {
             !is_anchor(owner)
@@ -233,26 +295,19 @@ pub fn get_graph_data(state: State<DbState>) -> Result<GraphData, AppError> {
                 && owner != target
                 && !trashed.contains(owner)
                 && !trashed.contains(target)
+                // Both endpoints must reference real blocks we have content for.
+                // (Targets of inline `[[id:…]]` to non-existent blocks are
+                // already filtered above; this also drops clone edges to
+                // already-deleted blocks not yet in trash.)
+                && block_content.contains_key(owner)
+                && block_content.contains_key(target)
+                // Mention-pill blocks aren't real graph entities — drop any
+                // edge that touches one. Also keeps them out of block_node_ids
+                // since the only way an untagged block enters that set is by
+                // being an edge endpoint.
+                && !is_hidden_pill(owner)
+                && !is_hidden_pill(target)
         })
-        .collect();
-
-    // Drop "orphan value" blocks: untagged blocks whose only role is to be
-    // referenced as a property value (target of edges, never the source of
-    // anything). These are auto-created Library stubs from typing property
-    // values — they collide with real blocks of the same name (e.g. a stub
-    // "Charlotte Wells" created from a property field shadows the actual
-    // Library entry), and clicking them in the graph navigates to the empty
-    // stub instead of the real content. A block stays in the graph only if
-    // it's tagged or is itself the source of at least one link edge.
-    let edge_sources: HashSet<String> =
-        raw_link_edges.iter().map(|(a, _)| a.clone()).collect();
-    let is_real_block = |id: &str| -> bool {
-        block_first_tag.contains_key(id) || edge_sources.contains(id)
-    };
-
-    let link_edges: Vec<(String, String)> = raw_link_edges
-        .into_iter()
-        .filter(|(a, b)| is_real_block(a) && is_real_block(b))
         .collect();
 
     // Final block node set: tagged blocks + every endpoint of a kept link edge.

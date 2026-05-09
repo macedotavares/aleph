@@ -64,7 +64,29 @@ interface TooltipState {
   pageY: number
 }
 
-export function GraphView() {
+// In-session persistence: GraphView is unmounted when the user navigates
+// away from the section, so plain component state evaporates on every
+// visit. We stash the panel toggles, search query, and camera transform
+// at module scope so coming back to the section restores them. Cleared
+// only on app restart — durable cross-session persistence (localStorage,
+// SQLite) is not requested yet.
+const persistedGraphState = {
+  panelOpen: true,
+  showUntagged: true,
+  alwaysShowLabels: false,
+  searchQuery: '',
+  camera: null as { k: number; x: number; y: number } | null,
+}
+
+interface GraphViewProps {
+  // When set, the build effect highlights the matching node and zooms the
+  // viewport to fit it + its 1-hop neighbours (entered via the outliner's
+  // "Show in graph" affordance). Treated as a one-shot: applied once per
+  // value, then user pan/zoom or a search supersedes it.
+  focusBlockId?: string | null
+}
+
+export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   const { data, loading, error } = useGraphData()
   const { navigateToBlock, navigateToTag } = useNavigationContext()
   const { bump } = useDataVersion()
@@ -77,10 +99,24 @@ export function GraphView() {
   // Imperative hook the build effect populates so the panel can call
   // "Zoom to fit" without forcing the whole effect to re-run.
   const fitToViewportRef = useRef<(() => void) | null>(null)
+  // Imperative APIs exported by the build effect: apply focus highlight +
+  // neighborhood zoom; apply search highlight + fit-to-matches. Set inside
+  // the build effect, called from outer effects keyed on the relevant state.
+  const applyFocusRef = useRef<((id: string | null) => void) | null>(null)
+  const applySearchRef = useRef<((ids: Set<string>) => void) | null>(null)
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
-  const [panelOpen, setPanelOpen] = useState(true)
-  const [showUntagged, setShowUntagged] = useState(true)
-  const [alwaysShowLabels, setAlwaysShowLabels] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(() => persistedGraphState.panelOpen)
+  const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
+  const [alwaysShowLabels, setAlwaysShowLabels] = useState(() => persistedGraphState.alwaysShowLabels)
+  const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
+
+  // Mirror panel state into the module-level cache so the next mount of
+  // this component restores what the user left behind. Camera transform
+  // is mirrored from inside the d3-zoom handler in the build effect.
+  useEffect(() => { persistedGraphState.panelOpen = panelOpen }, [panelOpen])
+  useEffect(() => { persistedGraphState.showUntagged = showUntagged }, [showUntagged])
+  useEffect(() => { persistedGraphState.alwaysShowLabels = alwaysShowLabels }, [alwaysShowLabels])
+  useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
   // Toggle a container class instead of re-running the build effect — the
   // simulation is expensive to rebuild and CSS-based hiding is instant.
@@ -157,6 +193,26 @@ export function GraphView() {
     const edges: SimEdge[] = data.edges.map(e => ({ source: e.source, target: e.target, kind: e.kind }))
     return { simNodes: nodes, simEdges: edges }
   }, [data])
+
+  // In-graph search runs locally over the already-loaded sim nodes. Doing
+  // it client-side avoids the global FTS endpoint's LIMIT 20 cap (which
+  // intentionally exists for the Cmd+F palette) and matches every node
+  // whose label contains the query — including tag nodes by tag name.
+  const searchMatches = useMemo<Set<string>>(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (q.length === 0) return new Set()
+    const out = new Set<string>()
+    for (const n of simNodes) {
+      if (n.label.toLowerCase().includes(q)) {
+        out.add(n.id)
+        continue
+      }
+      if (n.kind === 'tag' && n.tag && n.tag.toLowerCase().includes(q)) {
+        out.add(n.id)
+      }
+    }
+    return out
+  }, [searchQuery, simNodes])
 
   // Build / rebuild the simulation and the SVG node/edge structure when data changes.
   // Render structure once with React; on each tick, mutate DOM attributes
@@ -314,8 +370,22 @@ export function GraphView() {
 
     async function navigateNode(d: SimNode) {
       if (d.kind === 'block') {
-        const ancestors = await localDataService.getBlockAncestors(d.id)
-        navigateToBlock(d.id, ancestors.length > 0 ? ancestors : [d.id])
+        // Use getBlockBreadcrumbs (not getBlockAncestors) so property-value
+        // orphans — date cells, name cells, anything created inline in a
+        // property field — route via the property owner and surface the
+        // property key as the breadcrumb suffix. getBlockAncestors returns
+        // an empty path for these, which lands the user on a "Home"-only
+        // empty page.
+        try {
+          const crumbs = await localDataService.getBlockBreadcrumbs(d.id)
+          if (crumbs.ancestors.length > 0) {
+            navigateToBlock(d.id, crumbs.ancestors, crumbs.propertyContext)
+          } else {
+            navigateToBlock(d.id, [d.id])
+          }
+        } catch {
+          // Trashed or unreachable — silently no-op.
+        }
       } else if (d.kind === 'tag' && d.tag) {
         navigateToTag(d.tag)
       }
@@ -440,6 +510,14 @@ export function GraphView() {
           zoomScale = event.transform.k
           setLabelsVisibility(zoomScale)
         }
+        // Persist the camera so re-mounting the section restores pan/zoom.
+        // Captures programmatic transforms too (fit-to-viewport, focus,
+        // search) — they all flow through this handler via zoom.transform.
+        persistedGraphState.camera = {
+          k: event.transform.k,
+          x: event.transform.x,
+          y: event.transform.y,
+        }
       })
     svgSel.call(zoomBehavior)
 
@@ -475,9 +553,27 @@ export function GraphView() {
     // graph was constrained to a narrow column, then we switched to a full-
     // window layer). Compute the bounding box of all node positions and fit
     // it into the viewport with padding.
-    function computeFitTransform() {
+    //
+    // Generalised over a node subset so "fit to matches" (search) and
+    // "fit to neighbourhood" (focus) reuse the same camera transform path.
+    // `kMax` lets focus zoom in tighter than the default 2× cap used for
+    // the all-nodes fit.
+    //
+    // Sidebar-aware: the graph SVG is `position: fixed; inset: 0` so the
+    // sidebar (z-index 22) sits *on top* of part of the viewport. Without
+    // a left inset, a search whose only match sits near the left edge of
+    // the bbox lands behind the sidebar. The right-side controls panel is
+    // narrow and collapsible enough that we don't bother insetting for it.
+    function getViewportInsets() {
+      let left = 0
+      const sidebar = document.querySelector<HTMLElement>('.sidebar:not(.sidebar--hidden)')
+      if (sidebar) left = sidebar.getBoundingClientRect().width
+      // Top inset accounts for the floating titlebar; bottom for stats badge.
+      return { left, top: 64, right: 0, bottom: 24 }
+    }
+    function computeFitTransformFor(subset: SimNode[], kMax = 2) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-      for (const n of simNodes) {
+      for (const n of subset) {
         const x = n.x ?? 0, y = n.y ?? 0
         if (x < minX) minX = x
         if (y < minY) minY = y
@@ -485,30 +581,111 @@ export function GraphView() {
         if (y > maxY) maxY = y
       }
       if (!isFinite(minX)) return zoomIdentity
+      const insets = getViewportInsets()
+      const availLeft = insets.left
+      const availRight = w - insets.right
+      const availTop = insets.top
+      const availBottom = h - insets.bottom
+      const availW = Math.max(1, availRight - availLeft)
+      const availH = Math.max(1, availBottom - availTop)
       const padding = 80
       const bboxW = Math.max(1, maxX - minX)
       const bboxH = Math.max(1, maxY - minY)
-      const scaleX = (w - padding * 2) / bboxW
-      const scaleY = (h - padding * 2) / bboxH
-      const k = Math.min(2, Math.max(0.2, Math.min(scaleX, scaleY)))
+      const scaleX = (availW - padding * 2) / bboxW
+      const scaleY = (availH - padding * 2) / bboxH
+      const k = Math.min(kMax, Math.max(0.2, Math.min(scaleX, scaleY)))
       const cx = (minX + maxX) / 2
       const cy = (minY + maxY) / 2
-      const tx = w / 2 - k * cx
-      const ty = h / 2 - k * cy
+      // Centre on the available rect's midpoint, not the SVG's midpoint.
+      const availCx = (availLeft + availRight) / 2
+      const availCy = (availTop + availBottom) / 2
+      const tx = availCx - k * cx
+      const ty = availCy - k * cy
       return zoomIdentity.translate(tx, ty).scale(k)
     }
-    const fitTransform = computeFitTransform()
-    svgSel.call(zoomBehavior.transform, fitTransform)
-    zoomScale = fitTransform.k
+    // Restore the persisted camera if we have one — that's the core of
+    // pan/zoom persistence across visits. Otherwise fall back to fitting
+    // all nodes to the viewport. The persisted transform was captured
+    // under whatever sidebar state the user left, so we apply it as-is.
+    const initialTransform = persistedGraphState.camera
+      ? zoomIdentity
+          .translate(persistedGraphState.camera.x, persistedGraphState.camera.y)
+          .scale(persistedGraphState.camera.k)
+      : computeFitTransformFor(simNodes)
+    svgSel.call(zoomBehavior.transform, initialTransform)
+    zoomScale = initialTransform.k
     setLabelsVisibility(zoomScale)
 
     // Expose an imperative refit so the panel's "Zoom to fit" can re-run the
     // bbox computation against current node positions.
     fitToViewportRef.current = () => {
-      const t = computeFitTransform()
+      const t = computeFitTransformFor(simNodes)
       svgSel.call(zoomBehavior.transform, t)
       zoomScale = t.k
       setLabelsVisibility(zoomScale)
+    }
+
+    // "Show in graph": center on a node + its 1-hop neighbours, mark it as
+    // focused, and clear the highlight after a few seconds (or on next user
+    // pan/zoom). We tolerate the focus id not matching any visible node —
+    // it just means the block isn't currently in the graph.
+    let focusClearTimer: number | null = null
+    function clearFocusHighlight() {
+      if (focusClearTimer != null) {
+        clearTimeout(focusClearTimer)
+        focusClearTimer = null
+      }
+      for (const g of nodeEls.values()) g.classList.remove('graph-node--focused')
+    }
+    applyFocusRef.current = (id) => {
+      clearFocusHighlight()
+      if (!id) return
+      const target = simNodesById.get(id)
+      if (!target) return
+      const subset: SimNode[] = [target]
+      for (const nid of adjacency.get(id) ?? []) {
+        const sn = simNodesById.get(nid)
+        if (sn) subset.push(sn)
+      }
+      const t = computeFitTransformFor(subset, 2.5)
+      svgSel.call(zoomBehavior.transform, t)
+      zoomScale = t.k
+      setLabelsVisibility(zoomScale)
+      const g = nodeEls.get(id)
+      if (g) g.classList.add('graph-node--focused')
+      focusClearTimer = window.setTimeout(clearFocusHighlight, 4000)
+    }
+
+    // In-graph search: highlight matches, dim everything else, frame the
+    // viewport around the match bbox. Empty match set clears the highlight
+    // and leaves the camera where it is.
+    function clearSearchHighlight() {
+      groupEl.classList.remove('graph-zoom-group--searching')
+      for (const g of nodeEls.values()) g.classList.remove('graph-node--match')
+    }
+    applySearchRef.current = (ids) => {
+      if (ids.size === 0) {
+        clearSearchHighlight()
+        return
+      }
+      // Clear the focus highlight if both are active — search wins.
+      clearFocusHighlight()
+      groupEl.classList.add('graph-zoom-group--searching')
+      const matchedNodes: SimNode[] = []
+      for (const [nid, g] of nodeEls) {
+        const isMatch = ids.has(nid)
+        g.classList.toggle('graph-node--match', isMatch)
+        if (isMatch) {
+          const sn = simNodesById.get(nid)
+          if (sn) matchedNodes.push(sn)
+        }
+      }
+      if (matchedNodes.length > 0) {
+        const t = computeFitTransformFor(matchedNodes, 2.5)
+        svgSel.call(zoomBehavior.transform, t)
+        zoomScale = t.k
+        setLabelsVisibility(zoomScale)
+      }
     }
 
     // No forceCenter: it pulls every unpinned node toward the centroid
@@ -585,6 +762,9 @@ export function GraphView() {
       sim.stop()
       simRef.current = null
       fitToViewportRef.current = null
+      applyFocusRef.current = null
+      applySearchRef.current = null
+      if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
       clearPendingClick()
       svgSel.on('.zoom', null)
@@ -594,6 +774,18 @@ export function GraphView() {
       nodesGroup.innerHTML = ''
     }
   }, [data, simNodes, simEdges, navigateToBlock, navigateToTag])
+
+  // Apply / clear the focus highlight whenever the prop or the underlying
+  // simulation changes. Depends on simNodes so a graph rebuild re-applies
+  // the focus to the freshly-mounted node group.
+  useEffect(() => {
+    applyFocusRef.current?.(focusBlockId ?? null)
+  }, [focusBlockId, simNodes])
+
+  // Apply / clear search highlight when matches or the simulation change.
+  useEffect(() => {
+    applySearchRef.current?.(searchMatches)
+  }, [searchMatches])
 
   if (error) {
     return (
@@ -638,6 +830,16 @@ export function GraphView() {
         </button>
         {panelOpen && (
           <div className="graph-controls-body">
+            <div className="graph-control-row graph-control-row--stacked">
+              <span className="graph-control-label">Search</span>
+              <input
+                type="search"
+                className="graph-search-input"
+                placeholder="Find a node…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
             <label className="graph-control-row">
               <span className="graph-control-label">Show untagged</span>
               <span
