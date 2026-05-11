@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
+import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -14,7 +15,7 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const { navigateToBlock } = useNavigationContext()
+  const { navigateToBlock, navigateToTag } = useNavigationContext()
 
   const results = useSearchBlocks(query.trim() ? query : null)
 
@@ -33,6 +34,20 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
   const openResult = useCallback(
     async (result: BlockWithPlacement) => {
       const id = result.block.id
+      // Tag-anchor blocks (children of the Tags section) represent tags,
+      // not user content. Hoisting into one yields an empty page rooted
+      // at the Tags container — the breadcrumb collapses to "Home" and
+      // the sidebar highlights Library by default. Route to the tag's
+      // dedicated view instead so search-for-tag-name works as the user
+      // expects.
+      if (result.placement.parentId === TAGS_BLOCK_ID) {
+        const tagName = contentToPlainText(result.block.content || '').trim()
+        if (tagName.length > 0) {
+          navigateToTag(tagName)
+          onClose()
+          return
+        }
+      }
       // Single call covers both real placements and orphan property-value
       // blocks: the latter come back with ancestors walked through the
       // property's owner plus a propertyContext suffix the breadcrumb bar
@@ -42,7 +57,7 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
       navigateToBlock(id, breadcrumbs.ancestors, breadcrumbs.propertyContext)
       onClose()
     },
-    [navigateToBlock, onClose],
+    [navigateToBlock, navigateToTag, onClose],
   )
 
   const handleKeyDown = useCallback(

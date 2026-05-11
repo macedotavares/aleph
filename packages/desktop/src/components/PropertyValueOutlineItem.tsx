@@ -491,7 +491,18 @@ function PropertyValueOutlineItemInner({
     suggestActive,
   )
   const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
-  useEffect(() => { setSelectedSuggestIndex(0) }, [suggestResults])
+  // The suggestion popup only captures Enter once the user has explicitly
+  // moved into the list with ArrowDown/Up. Without this gate, focusing an
+  // already-bound value (where the popup shows the value's own block as a
+  // match) would let Enter rebind the value instead of falling through to
+  // handleEnter — which on a multi-value property is the only way to grow
+  // a sibling. Resets whenever the result set changes so the user has to
+  // re-engage with each fresh popup.
+  const [suggestNavigated, setSuggestNavigated] = useState(false)
+  useEffect(() => {
+    setSelectedSuggestIndex(0)
+    setSuggestNavigated(false)
+  }, [suggestResults])
 
   const applySuggestion = useCallback(async (block: Block) => {
     isProcessing.current = true
@@ -592,15 +603,23 @@ function PropertyValueOutlineItemInner({
       if (suggestActive && suggestResults.length > 0) {
         if (e.key === 'ArrowDown') {
           e.preventDefault()
+          setSuggestNavigated(true)
           setSelectedSuggestIndex(i => Math.min(i + 1, suggestResults.length - 1))
           return
         }
         if (e.key === 'ArrowUp') {
           e.preventDefault()
+          setSuggestNavigated(true)
           setSelectedSuggestIndex(i => Math.max(i - 1, 0))
           return
         }
-        if (e.key === 'Enter') {
+        // Enter applies the highlighted suggestion only after the user has
+        // engaged with the popup (Arrow keys). Otherwise it falls through
+        // to handleEnter so multi-value fields can grow a sibling without
+        // the popup hijacking the keystroke — which it would otherwise do
+        // whenever the value's own bound block matches its own text (the
+        // resting state for any already-filled value).
+        if (e.key === 'Enter' && suggestNavigated) {
           const block = suggestResults[selectedSuggestIndex]
           if (block) {
             e.preventDefault()
@@ -616,7 +635,7 @@ function PropertyValueOutlineItemInner({
       }
       handleKeyDown(e)
     },
-    [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock, suggestActive, suggestResults, selectedSuggestIndex, applySuggestion],
+    [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock, suggestActive, suggestResults, selectedSuggestIndex, suggestNavigated, applySuggestion],
   )
 
   // Sole-link → clone conversion (the value-field analog of the same

@@ -339,8 +339,31 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             )?;
         }
 
-        // Restore block properties from the :PROPERTIES: drawer.
-        for (key, raw_value) in &block.properties {
+        // Group drawer-line values by key. Two shapes feed in here:
+        //   - Legacy: one `:role:` line whose value contains every
+        //     `[[id:…]]` token, joined by spaces.
+        //   - Current: one `:role:` line per value (org-mode permits
+        //     repeated drawer keys), produced by the serializer post-
+        //     2026-05-11 to keep free-text multi-values lossless.
+        // `parse_property_values` handles the first shape per line; we
+        // merge across lines here so a UNIQUE constraint on
+        // (property_id, position) doesn't silently drop later entries.
+        let mut grouped: Vec<(String, Vec<(String, Option<String>)>)> = Vec::new();
+        {
+            let mut key_index: HashMap<String, usize> = HashMap::new();
+            for (key, raw_value) in &block.properties {
+                let parsed = parse_property_values(raw_value);
+                match key_index.get(key) {
+                    Some(&i) => grouped[i].1.extend(parsed),
+                    None => {
+                        key_index.insert(key.clone(), grouped.len());
+                        grouped.push((key.clone(), parsed));
+                    }
+                }
+            }
+        }
+
+        for (key, parsed_raw) in &grouped {
             // Resolve the drawer key to a property_def id, accepting:
             //   - new named form (`role`, `date_of_birth`)
             //   - collision-disambiguated form (`role@a1b2c3d4`)
@@ -357,15 +380,16 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             };
 
             let prop_id = uuid::Uuid::new_v4().to_string();
-            // Dedup identical (label, ref_id) entries within a single property
-            // value list — defensive against corruption like
-            //   :prop@X: [[id:Y][L]] [[id:Y][L]]
-            // that older builds could write to disk. A user listing the same
-            // value twice for one property is meaningless, so collapsing is safe.
+            // Dedup identical (label, ref_id) entries — defensive against
+            // corruption like `:prop@X: [[id:Y][L]] [[id:Y][L]]` that older
+            // builds could write to disk, and against accidental duplicate
+            // drawer lines. A user listing the same value twice for one
+            // property is meaningless, so collapsing is safe.
             let parsed_values: Vec<(String, Option<String>)> = {
-                let raw = parse_property_values(raw_value);
                 let mut seen: HashSet<(String, Option<String>)> = HashSet::new();
-                raw.into_iter()
+                parsed_raw
+                    .iter()
+                    .cloned()
                     .filter(|pair| seen.insert(pair.clone()))
                     .collect()
             };
@@ -930,16 +954,6 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
         if let Ok((block_id, prop_id, key, property_def_id)) = row {
             if let Some(vals) = prop_values.get(&prop_id) {
                 if !vals.is_empty() {
-                    let parts: Vec<String> = vals
-                        .iter()
-                        .map(|(v, ref_id)| {
-                            if let Some(rid) = ref_id {
-                                format!("[[id:{}][{}]]", rid, flatten_org_label(v))
-                            } else {
-                                v.clone()
-                            }
-                        })
-                        .collect();
                     let serialized_key = match property_def_id {
                         Some(def_id) => {
                             let name = prop_def_names
@@ -950,10 +964,22 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
                         }
                         None => key,
                     };
-                    block_props
-                        .entry(block_id)
-                        .or_default()
-                        .push((serialized_key, parts.join(" ")));
+                    // One drawer line per value. Org-mode allows repeated
+                    // keys, and the parser at `parse_property_values` /
+                    // `load_into_sqlite` collects every line into its own
+                    // `block_property_values` row. The previous space-join
+                    // shape was lossy for any free-text value containing
+                    // whitespace ("In Progress" → parsed as one token by
+                    // the [[id:…]] walker's fallback branch).
+                    let entries = block_props.entry(block_id).or_default();
+                    for (v, ref_id) in vals {
+                        let rendered = if let Some(rid) = ref_id {
+                            format!("[[id:{}][{}]]", rid, flatten_org_label(v))
+                        } else {
+                            v.clone()
+                        };
+                        entries.push((serialized_key.clone(), rendered));
+                    }
                 }
             }
         }
@@ -2992,5 +3018,217 @@ mod roundtrip_tests {
             output.contains(&format!(":SCHEMA: {prop_def}")),
             ":SCHEMA: drawer missing in serialized output:\n{output}"
         );
+    }
+
+    // Multi-value property serialization migration: switched from
+    // space-joined-on-one-line to one `:KEY:` drawer line per value so
+    // free-text values containing whitespace ("In Progress", "On Hold")
+    // survive round-trip. The parser merges repeated drawer keys back
+    // into a single `block_properties` row with ordered values, and the
+    // legacy space-joined shape still parses for files written before
+    // this change.
+
+    #[test]
+    fn multi_ref_property_roundtrip_preserves_position_and_labels() {
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-000000000401";
+        let target_x = "b1000000-0000-4000-a000-000000000401";
+        let target_y = "b1000000-0000-4000-a000-000000000402";
+        let owner = "b1000000-0000-4000-a000-000000000403";
+        let input = format!(
+            "{HEADER}*** Senior Engineer\n\
+            :PROPERTIES:\n:ID: {target_x}\n:END:\n\
+            *** Product Manager\n\
+            :PROPERTIES:\n:ID: {target_y}\n:END:\n\
+            *** Alex  :person:\n\
+            :PROPERTIES:\n\
+            :ID: {owner}\n\
+            :role: [[id:{target_x}][Senior Engineer]]\n\
+            :role: [[id:{target_y}][Product Manager]]\n\
+            :END:\n\
+            ** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** role\n\
+            :PROPERTIES:\n:ID: {prop_def}\n:TYPE: text\n:MULTI: true\n:END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n\
+            *** person\n\
+            **** [[id:{prop_def}][role]]\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        let rows: Vec<(String, Option<String>, i64)> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT bpv.value, bpv.ref_block_id, bpv.position \
+                     FROM block_property_values bpv \
+                     JOIN block_properties bp ON bp.id = bpv.property_id \
+                     WHERE bp.block_id = ?1 ORDER BY bpv.position ASC",
+                )
+                .unwrap();
+            let it = stmt
+                .query_map(rusqlite::params![owner], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, i64>(2)?))
+                })
+                .unwrap();
+            it.filter_map(|r| r.ok()).collect()
+        };
+        assert_eq!(rows.len(), 2, "expected 2 values, got {rows:?}");
+        assert_eq!(rows[0], ("Senior Engineer".to_string(), Some(target_x.to_string()), 0));
+        assert_eq!(rows[1], ("Product Manager".to_string(), Some(target_y.to_string()), 1));
+
+        let first = serialize(&conn).expect("serialize");
+        // Each value emits its own `:role:` line.
+        let role_lines = first.matches(":role:").count();
+        assert_eq!(role_lines, 2, "expected two :role: lines, got {role_lines}:\n{first}");
+        assert!(first.contains(&format!(":role: [[id:{target_x}][Senior Engineer]]")));
+        assert!(first.contains(&format!(":role: [[id:{target_y}][Product Manager]]")));
+
+        // Idempotent: round-trip again, byte-identical.
+        load_into_sqlite(&conn, &first).expect("second load");
+        let second = serialize(&conn).expect("second serialize");
+        assert_eq!(first, second, "serialize is not idempotent:\nfirst:\n{first}\nsecond:\n{second}");
+    }
+
+    #[test]
+    fn multi_text_property_with_spaces_roundtrip() {
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-000000000411";
+        let owner = "b1000000-0000-4000-a000-000000000411";
+        let input = format!(
+            "{HEADER}*** Ship the migration  :task:\n\
+            :PROPERTIES:\n\
+            :ID: {owner}\n\
+            :status: In Progress\n\
+            :status: On Hold\n\
+            :END:\n\
+            ** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** status\n\
+            :PROPERTIES:\n:ID: {prop_def}\n:TYPE: text\n:MULTI: true\n:END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n\
+            *** task\n\
+            **** [[id:{prop_def}][status]]\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        let values: Vec<(String, i64)> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT bpv.value, bpv.position FROM block_property_values bpv \
+                     JOIN block_properties bp ON bp.id = bpv.property_id \
+                     WHERE bp.block_id = ?1 ORDER BY bpv.position ASC",
+                )
+                .unwrap();
+            let it = stmt
+                .query_map(rusqlite::params![owner], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+                })
+                .unwrap();
+            it.filter_map(|r| r.ok()).collect()
+        };
+        assert_eq!(
+            values,
+            vec![("In Progress".to_string(), 0), ("On Hold".to_string(), 1)],
+            "free-text multi-values with spaces did not survive load",
+        );
+
+        let out = serialize(&conn).expect("serialize");
+        let status_lines = out.matches(":status:").count();
+        assert_eq!(status_lines, 2, "expected two :status: lines, got {status_lines}:\n{out}");
+        // Free-text values are backed by auto-created blocks under Library,
+        // so the serialized form is `[[id:UUID][In Progress]]` rather than
+        // raw text — confirm the label survives intact in each line.
+        assert!(out.contains("][In Progress]]"), "label 'In Progress' missing:\n{out}");
+        assert!(out.contains("][On Hold]]"), "label 'On Hold' missing:\n{out}");
+    }
+
+    #[test]
+    fn legacy_space_joined_refs_still_parse() {
+        // Pre-migration writer emitted multiple ref values on a single
+        // drawer line. The new parser must still ingest them and the
+        // re-serializer must rewrite them to the multi-line shape.
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-000000000421";
+        let target_x = "b1000000-0000-4000-a000-000000000421";
+        let target_y = "b1000000-0000-4000-a000-000000000422";
+        let owner = "b1000000-0000-4000-a000-000000000423";
+        let input = format!(
+            "{HEADER}*** Senior\n\
+            :PROPERTIES:\n:ID: {target_x}\n:END:\n\
+            *** PM\n\
+            :PROPERTIES:\n:ID: {target_y}\n:END:\n\
+            *** Jane  :person:\n\
+            :PROPERTIES:\n\
+            :ID: {owner}\n\
+            :role: [[id:{target_x}][Senior]] [[id:{target_y}][PM]]\n\
+            :END:\n\
+            ** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** role\n\
+            :PROPERTIES:\n:ID: {prop_def}\n:TYPE: text\n:MULTI: true\n:END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n\
+            *** person\n\
+            **** [[id:{prop_def}][role]]\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        let rows: Vec<(String, Option<String>, i64)> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT bpv.value, bpv.ref_block_id, bpv.position \
+                     FROM block_property_values bpv \
+                     JOIN block_properties bp ON bp.id = bpv.property_id \
+                     WHERE bp.block_id = ?1 ORDER BY bpv.position ASC",
+                )
+                .unwrap();
+            let it = stmt
+                .query_map(rusqlite::params![owner], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, i64>(2)?))
+                })
+                .unwrap();
+            it.filter_map(|r| r.ok()).collect()
+        };
+        assert_eq!(rows.len(), 2, "legacy space-joined refs lost on load: {rows:?}");
+        assert_eq!(rows[0], ("Senior".to_string(), Some(target_x.to_string()), 0));
+        assert_eq!(rows[1], ("PM".to_string(), Some(target_y.to_string()), 1));
+
+        // Forward migration on save: emits the new multi-line shape.
+        let out = serialize(&conn).expect("serialize");
+        let role_lines = out.matches(":role:").count();
+        assert_eq!(role_lines, 2, "forward migration didn't rewrite to multi-line:\n{out}");
+    }
+
+    #[test]
+    fn single_value_property_still_emits_one_line() {
+        // A property with a single value should produce exactly one
+        // drawer line, identical to the pre-migration output.
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-000000000431";
+        let owner = "b1000000-0000-4000-a000-000000000431";
+        let input = format!(
+            "{HEADER}*** Tidy desk  :task:\n\
+            :PROPERTIES:\n\
+            :ID: {owner}\n\
+            :priority: high\n\
+            :END:\n\
+            ** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** priority\n\
+            :PROPERTIES:\n:ID: {prop_def}\n:TYPE: text\n:MULTI: false\n:END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n\
+            *** task\n\
+            **** [[id:{prop_def}][priority]]\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+        let out = serialize(&conn).expect("serialize");
+        let priority_lines = out.matches(":priority:").count();
+        assert_eq!(priority_lines, 1, "single-value property emitted {priority_lines} drawer lines:\n{out}");
+        // Free-text values are backed by auto-created blocks, so the
+        // serialized form wraps the label as `[[id:UUID][high]]`.
+        assert!(out.contains("][high]]"), "value label 'high' missing:\n{out}");
     }
 }

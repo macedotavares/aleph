@@ -303,6 +303,42 @@ flag and watch.
 
 ---
 
+### V9 — `'Home'` fallback label in `BreadcrumbBar` is a tell *(minor; correctness smell)*
+
+**Status:** open. Surfaced 2026-05-12 by a global-search routing bug
+where searching the tag name `task` landed the user on a block view
+rooted at `TAGS_BLOCK_ID` and the breadcrumb crumb rendered as `Home`.
+
+**Location:** `packages/desktop/src/components/BreadcrumbBar.tsx:29` —
+
+```ts
+label = ROOT_LABELS[rootId] ?? 'Home'
+```
+
+`ROOT_LABELS` covers `DAYS_BLOCK_ID`, `LIBRARY_BLOCK_ID`,
+`PROPERTIES_BLOCK_ID`. Any other anchor at the root position of a hoist
+stack falls through to the literal `'Home'`, which appears nowhere else
+in the UI and tells the user nothing useful.
+
+**Why it matters:** the fallback only fires when navigation has put the
+view in a state we didn't design for (e.g. rooting at `TAGS_BLOCK_ID`,
+or some future anchor we haven't taught the breadcrumb about). The
+right answer in those cases is to fix the navigation, not patch the
+breadcrumb — but if the fallback ever has to render, `'Home'` is the
+wrong choice. A hardcoded fallback like this is a tell that something
+upstream went off-script.
+
+**Remediation:** decide between (a) removing the fallback entirely and
+treating an unknown root as a programmer error (assert / Sentry-style
+breadcrumb), or (b) deriving the label from the block's content — the
+same path other crumbs already take. Option (b) is more forgiving but
+hides routing bugs; option (a) surfaces them. The 2026-05-12
+global-search fix routed the symptomatic case (tag-anchor blocks) to
+`navigateToTag` so this fallback no longer fires in practice, but it
+remains latent for any future anchor-rooted view.
+
+---
+
 ## Acceptable deviations
 
 These look like parallel renderers but are intentional. Re-evaluate if
@@ -355,6 +391,7 @@ the principle. Don't accidentally regress these.
 | **R6**. Fix V6: shared `<Chip>` primitive | minor | not started | Use in `block-tag`, `search-clause-chip`, date constant chip. |
 | **R7**. Re-evaluate V7 when Stage 7 (tag inheritance) lands | conditional | not started | Promote tags to first-class blocks; render via `OutlineItem`. |
 | **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | ✅ shipped 2026-05-09 | New `components/outliner/OutlinerShell.tsx` owns Collapse/Portal/References/Selection/Outliner providers, marquee + selection-actions + outliner-shortcuts hooks, and (opt-in via `hoistedBlockId`) the row-drag DnD hook + overlay. Canvas hooks moved to sibling `canvasHooks.ts`. `Outliner` and `TagView` both wrap with it; TagView gains marquee, selection actions, references, portal, and keyboard shortcuts that were previously missing. DnD opt-out for TagView until tag-scoped drop semantics are designed. |
+| **R9**. Fix V9: remove or replace `BreadcrumbBar`'s `'Home'` fallback | minor | not started | Decide between asserting on unknown root (surfaces upstream routing bugs immediately) and deriving the label from block content (forgiving, but hides bugs). Either way the literal `'Home'` should not ship. Tag-anchor case already routed away in `GlobalSearch.tsx` (2026-05-12); this is the residual latent path. |
 
 **Recommended sequencing:**
 - **R0 → R1 → R2** is the critical path. R0 is foundational; R1 closes
@@ -370,6 +407,9 @@ the principle. Don't accidentally regress these.
   hooks added to it propagate to every consumer by construction. Future
   top-level views (graph, published-block, tags-section consolidation)
   should adopt it on day one rather than reinventing the shell.
+- **R9** is small, independent, and can land any time. Worth doing
+  before adding any new section root, so the choice of fallback
+  strategy is in place before the next surface needs it.
 
 ---
 
