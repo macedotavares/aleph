@@ -219,8 +219,15 @@ clickable to navigate; search chip is read-only).
 
 ### V8 — `TagView` reimplements `Outliner`'s shell ad-hoc *(critical; recurring source of "works there, not here" bugs)*
 
-**Status:** open. Discovered 2026-05-08 across three rounds of bug
-reports in a single session.
+**Status:** ✅ shipped 2026-05-09. `OutlinerShell` now bundles the five
+providers, the four canvas hooks, and the marquee + DnD overlay in one
+component (`packages/desktop/src/components/outliner/OutlinerShell.tsx`).
+`Outliner` and `TagView` both wrap their body in it; future top-level
+views inherit shell behavior by construction. Row-drag DnD stays opt-in
+via `hoistedBlockId` (`Outliner` opts in, `TagView` opts out for v1 —
+drop semantics in tag-scoped views aren't designed yet). Canvas-level
+hooks moved out of `Outliner.tsx` into a sibling
+`components/outliner/canvasHooks.ts`.
 
 **Locations:**
 - `packages/desktop/src/components/Outliner.tsx` — wraps in
@@ -347,7 +354,7 @@ the principle. Don't accidentally regress these.
 | **R5**. Fix V5: extract single breadcrumb primitive | moderate | not started | `BreadcrumbBar` with compact mode; folds in `references-entry-breadcrumb`. |
 | **R6**. Fix V6: shared `<Chip>` primitive | minor | not started | Use in `block-tag`, `search-clause-chip`, date constant chip. |
 | **R7**. Re-evaluate V7 when Stage 7 (tag inheritance) lands | conditional | not started | Promote tags to first-class blocks; render via `OutlineItem`. |
-| **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | not started | Pull `OutlinerCanvas` out of `Outliner.tsx` into its own file. Make it own `SelectionProvider` + `ReferencesProvider` (and any future providers), `useMarqueeSelection`, `useSelectionActions`, `useOutlinerDnD`, and the marquee overlay. Both `Outliner` and `TagView` wrap their bodies with it. Future top-level views (graph, published-block) inherit by construction. Schedule before any new top-level view ships. |
+| **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | ✅ shipped 2026-05-09 | New `components/outliner/OutlinerShell.tsx` owns Collapse/Portal/References/Selection/Outliner providers, marquee + selection-actions + outliner-shortcuts hooks, and (opt-in via `hoistedBlockId`) the row-drag DnD hook + overlay. Canvas hooks moved to sibling `canvasHooks.ts`. `Outliner` and `TagView` both wrap with it; TagView gains marquee, selection actions, references, portal, and keyboard shortcuts that were previously missing. DnD opt-out for TagView until tag-scoped drop semantics are designed. |
 
 **Recommended sequencing:**
 - **R0 → R1 → R2** is the critical path. R0 is foundational; R1 closes
@@ -358,12 +365,11 @@ the principle. Don't accidentally regress these.
 - **R4 → R5 → R6** are polish on top of R0; do them after the contract
   exists.
 - **R7** is gated on roadmap Part 1 Stage 7.
-- **R8** is now the most pressing structural fix: the row consolidation
-  is in good shape, but the shell consolidation isn't. Every new
-  feature that adds a provider or canvas-level hook to `Outliner` is a
-  latent bug in `TagView` until R8 lands. Schedule it before any new
-  top-level view (graph, published-block) ships, and ideally before the
-  next round of Outliner provider additions.
+- **R8** shipped 2026-05-09. `<OutlinerShell>` is now the canonical
+  wrapper for outline-style top-level views; new providers and canvas
+  hooks added to it propagate to every consumer by construction. Future
+  top-level views (graph, published-block, tags-section consolidation)
+  should adopt it on day one rather than reinventing the shell.
 
 ---
 

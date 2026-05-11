@@ -79,7 +79,12 @@ export async function recordDeletePlacementOrTrash(
   if (refCount > 1) {
     await recordRemovePlacement(placementId, blockId, parentId, position)
   } else {
+    // Raw call so the recorded-service decorator doesn't auto-push (we own
+    // the history entry here). Without this manual push, undo had no entry
+    // to invert — the block was lost forever. Symptomatic surface: marquee
+    // delete of a Library row with no other references.
     await svc().trashBlock(blockId)
+    historyStore.run({ kind: 'trashBlock', blockId }, blockId)
   }
 }
 

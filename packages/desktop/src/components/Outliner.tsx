@@ -14,20 +14,15 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { historyStore, recordRemovePropertyValue, recordRemovePlacement, recordDeletePlacementOrTrash, recordReorderPropertyValues, recordMovePlacement, beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
-import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
-import { PortalProvider } from '../contexts/PortalContext.js'
-import { ReferencesProvider } from '../contexts/ReferencesContext.js'
+import { beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
-import { OutlinerProvider, useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { SelectionProvider, useSelectionContext } from '../contexts/SelectionContext.js'
-import { useOutlinerDnD } from './outliner/useOutlinerDnD.js'
-import { DnDOverlay } from './outliner/DnDOverlay.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
@@ -559,725 +554,10 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   )
 }
 
-// Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
-// drag; rows whose bounding box intersects the rectangle become selected.
-// Mousedown on a contentEditable / button / link / pill is left alone so
-// native text-selection and clicks still work — and clears any prior marquee
-// selection so the visual state matches the user's intent.
-interface MarqueeRect { x: number; y: number; w: number; h: number }
-
-interface MarqueeState {
-  rect: MarqueeRect | null
-  active: boolean
-}
-
-export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): MarqueeState {
-  const [rect, setRect] = useState<MarqueeRect | null>(null)
-  const [active, setActive] = useState(false)
-  const { setSelectedIds, clear } = useSelectionContext()
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    let dragStart: { x: number; y: number } | null = null
-    let dragging = false
-    // When mousedown lands inside a contenteditable, we let native text
-    // selection run as long as the cursor stays within that editor — this
-    // preserves "drag to select text within a block". The moment the cursor
-    // leaves that editor, we promote the gesture to a marquee so the user
-    // can extend selection across multiple blocks.
-    let originEditor: HTMLElement | null = null
-    let inMarqueeMode = false
-    const THRESHOLD = 4
-
-    function isClickableTarget(target: EventTarget | null): boolean {
-      if (!(target instanceof HTMLElement)) return false
-      // [draggable="true"] is here so native HTML5 DnD on any handle
-      // takes priority over starting a marquee — without it, the
-      // marquee's preventDefault on mousedown cancels the drag init.
-      return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet'
-      )
-    }
-
-    function promoteToMarquee() {
-      inMarqueeMode = true
-      setActive(true)
-      // Wipe whatever text the native selection grabbed before we took over.
-      document.getSelection()?.removeAllRanges()
-    }
-
-    function handleMouseDown(e: MouseEvent) {
-      if (e.button !== 0) return
-      if (!(e.target instanceof HTMLElement)) return
-      // Sidebar clicks are owned by sidebar handlers — never start a marquee
-      // from there.
-      if (e.target.closest('.sidebar')) return
-      if (isClickableTarget(e.target)) {
-        // Buttons / links / pills handle themselves. Drop any prior marquee
-        // selection so the click feels clean.
-        clear()
-        return
-      }
-      dragStart = { x: e.clientX, y: e.clientY }
-      dragging = false
-      inMarqueeMode = false
-      originEditor = e.target.closest('[contenteditable="true"]') as HTMLElement | null
-
-      if (originEditor) {
-        // Started on text. Let the browser run text selection inside this
-        // editor. We'll promote to marquee in handleMouseMove if the cursor
-        // exits the editor.
-        clear()
-      } else {
-        // Started on whitespace. Start the marquee right away.
-        promoteToMarquee()
-        e.preventDefault()
-      }
-      window.addEventListener('mousemove', handleMouseMove)
-      window.addEventListener('mouseup', handleMouseUp)
-    }
-
-    function handleMouseMove(e: MouseEvent) {
-      if (!dragStart) return
-
-      // If we started inside a text editor, decide whether the gesture has
-      // become a multi-block drag yet. Once the cursor leaves the origin
-      // editor, switch to marquee — the shield mounts on the next render
-      // and everything from here on out is the same as a whitespace drag.
-      if (!inMarqueeMode) {
-        if (originEditor) {
-          const under = document.elementFromPoint(e.clientX, e.clientY)
-          if (under && originEditor.contains(under)) {
-            // Still inside the origin editor — native text selection owns
-            // this gesture.
-            return
-          }
-          promoteToMarquee()
-        } else {
-          // Whitespace gesture — already in marquee mode (set on mousedown).
-        }
-      }
-
-      const dx = e.clientX - dragStart.x
-      const dy = e.clientY - dragStart.y
-
-      if (!dragging) {
-        if (Math.hypot(dx, dy) < THRESHOLD) return
-        dragging = true
-        document.getSelection()?.removeAllRanges()
-      }
-      e.preventDefault()
-
-      const x = Math.min(e.clientX, dragStart.x)
-      const y = Math.min(e.clientY, dragStart.y)
-      const w = Math.abs(dx)
-      const h = Math.abs(dy)
-      setRect({ x, y, w, h })
-
-      const rows = container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
-      const right = x + w
-      const bottom = y + h
-      const hits = new Set<string>()
-      rows.forEach((row) => {
-        const r = row.getBoundingClientRect()
-        if (r.right >= x && r.left <= right && r.bottom >= y && r.top <= bottom) {
-          const key = row.dataset.rowKey
-          if (key) hits.add(key)
-        }
-      })
-      setSelectedIds(hits)
-    }
-
-    function handleMouseUp() {
-      const wasDragging = dragging
-      const wasMarquee = inMarqueeMode
-      dragStart = null
-      dragging = false
-      inMarqueeMode = false
-      originEditor = null
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', handleMouseUp)
-      if (!wasMarquee) {
-        // Gesture stayed inside an editor (or was a plain click on text).
-        // Native text selection / focus already happened — leave it alone.
-        return
-      }
-      setRect(null)
-      setActive(false)
-      if (!wasDragging) {
-        // Marquee was armed but the user never crossed the threshold — treat
-        // as a plain click on whitespace and clear any prior selection.
-        clear()
-      }
-    }
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') clear()
-    }
-
-    // Listen at the document level — drags often start in the empty area to
-    // the right of the .outliner column (inside .app-main), and a listener
-    // scoped to .outliner would never see those mousedowns.
-    document.addEventListener('mousedown', handleMouseDown)
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', handleMouseUp)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [containerRef, setSelectedIds, clear])
-
-  return { rect, active }
-}
-
-// Keyboard actions on the active marquee selection. Backspace/Delete trash
-// every selected block; Cmd/Ctrl+ArrowUp/Down shift the selected placements
-// up/down within their parent (each one gets the existing single-block move
-// applied, processed in DOM order so a contiguous group migrates as a unit).
-export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
-  const { selectedIds, clear } = useSelectionContext()
-  const { bump } = useDataVersion()
-  const outlinerCtx = useOutlinerContext()
-  // Avoid reattaching the keydown listener on every selection change.
-  const selectedIdsRef = useRef(selectedIds)
-  selectedIdsRef.current = selectedIds
-  const outlinerCtxRef = useRef(outlinerCtx)
-  outlinerCtxRef.current = outlinerCtx
-
-  useEffect(() => {
-    async function deleteSelected() {
-      const keys = selectedIdsRef.current
-      if (keys.size === 0) return
-      const container = containerRef.current
-      if (!container) return
-      // Resolve each selected row-key to the action it implies:
-      // - value rows  → removePropertyValue (trashing the underlying orphan
-      //   leaves the value visible on next reload)
-      // - clone rows (placementCount > 1) → removePlacement (detach just
-      //   this rendering, leave the block and other placements intact)
-      // - last-placement rows → recordDeletePlacementOrTrash, which trashes
-      //   the block only when nothing else references it; otherwise just
-      //   removes the placement and the block survives as a private orphan
-      //   (e.g. still bound as a property value on another block).
-      const valueIds: string[] = []
-      const placementIdsToDetach: string[] = []
-      const lastPlacementIds: string[] = []
-      const rows = container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
-      rows.forEach((row) => {
-        const key = row.dataset.rowKey
-        if (!key || !keys.has(key)) return
-        const valueId = row.dataset.propertyValueId
-        if (valueId) {
-          valueIds.push(valueId)
-          return
-        }
-        const blockId = row.dataset.rowBlockId
-        const placementId = row.dataset.placementId
-        const count = Number(row.dataset.placementCount ?? '1')
-        if (count > 1 && placementId) {
-          placementIdsToDetach.push(placementId)
-        } else if (placementId && blockId) {
-          lastPlacementIds.push(placementId)
-        }
-      })
-      // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
-      // doesn't auto-trash empty blocks or convert sole-link blocks to clones
-      // (which would multiply placements per action). One history batch so
-      // the whole multi-row delete reverses in a single Cmd+Z.
-      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        await historyStore.batch('selection-delete', async () => {
-          // Capture pre-state for value rows and clone placements before we
-          // delete them — the recorded service can't read these on its own.
-          for (const valueId of valueIds) {
-            const meta = readValuePreState(container, valueId)
-            if (meta) {
-              await recordRemovePropertyValue(valueId, meta.propertyId, meta.value, meta.refBlockId)
-            } else {
-              await rawLocalDataService.removePropertyValue(valueId)
-            }
-          }
-          for (const placementId of placementIdsToDetach) {
-            const meta = readPlacementPreState(container, placementId)
-            if (meta) {
-              await recordRemovePlacement(placementId, meta.blockId, meta.parentId, meta.position)
-            } else {
-              await rawLocalDataService.removePlacement(placementId)
-            }
-          }
-          for (const placementId of lastPlacementIds) {
-            const meta = readPlacementPreState(container, placementId)
-            if (meta) {
-              await recordDeletePlacementOrTrash(placementId, meta.blockId, meta.parentId, meta.position)
-            } else {
-              await rawLocalDataService.removePlacement(placementId)
-            }
-          }
-        }, null)
-        bump()
-        clear()
-      })
-    }
-
-    async function moveSelected(direction: 'up' | 'down') {
-      const container = containerRef.current
-      if (!container) return
-      const ids = selectedIdsRef.current
-      if (ids.size === 0) return
-
-      // DOM order matches visual order; for "up" we process top-to-bottom so
-      // a group of contiguous selected siblings migrates upward as a unit.
-      // For "down" we reverse so the group migrates downward as a unit.
-      const rows = Array.from(
-        container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]'),
-      )
-      let selectedRows = rows.filter((r) => {
-        const key = r.dataset.rowKey
-        return !!key && ids.has(key)
-      })
-      if (direction === 'down') selectedRows = selectedRows.reverse()
-
-      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        await historyStore.batch('selection-move', async () => {
-          // Property-value rows reorder via reorderPropertyValues, not
-          // movePlacement — they're not in the placements table. Group
-          // selected value rows by property, compute the new order in one
-          // shot per property, dispatch a single reorder call. The shift
-          // rule mirrors the placement loop: each contiguous run of
-          // selected siblings migrates by one slot in the chosen direction.
-          const valueSelectionByProperty = new Map<string, Set<string>>()
-          for (const row of selectedRows) {
-            const valueId = row.dataset.propertyValueId
-            const propertyId = row.dataset.propertyId
-            if (!valueId || !propertyId) continue
-            let set = valueSelectionByProperty.get(propertyId)
-            if (!set) {
-              set = new Set<string>()
-              valueSelectionByProperty.set(propertyId, set)
-            }
-            set.add(valueId)
-          }
-          for (const [propertyId, selectedSet] of valueSelectionByProperty) {
-            const propertyRows = Array.from(
-              container.querySelectorAll<HTMLElement>(
-                `.outline-item-row[data-property-id="${CSS.escape(propertyId)}"]`,
-              ),
-            )
-            const ordered = propertyRows
-              .map((r) => r.dataset.propertyValueId)
-              .filter((v): v is string => !!v)
-            if (ordered.length < 2) continue
-            const before = [...ordered]
-            // Single-pass swap: every selected row whose neighbor in the
-            // direction is unselected swaps with that neighbor.
-            if (direction === 'up') {
-              for (let i = 1; i < ordered.length; i++) {
-                if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i - 1]!)) {
-                  ;[ordered[i - 1], ordered[i]] = [ordered[i]!, ordered[i - 1]!]
-                }
-              }
-            } else {
-              for (let i = ordered.length - 2; i >= 0; i--) {
-                if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i + 1]!)) {
-                  ;[ordered[i], ordered[i + 1]] = [ordered[i + 1]!, ordered[i]!]
-                }
-              }
-            }
-            await recordReorderPropertyValues(propertyId, before, ordered)
-          }
-
-          for (const row of selectedRows) {
-            const placementId = row.dataset.placementId
-            const parentBlockId = row.dataset.parentBlockId
-            if (!placementId || !parentBlockId) continue
-
-            const siblings = await localDataService.getChildren(parentBlockId)
-            const idx = siblings.findIndex((s) => s.placement.id === placementId)
-            if (idx === -1) continue
-
-            let newPos: string
-            const oldPos = siblings[idx]!.placement.position
-            if (direction === 'up') {
-              if (idx === 0) continue
-              const prev = siblings[idx - 1]!
-              const beforePrev = siblings[idx - 2]
-              newPos = generateKeyBetween(beforePrev?.placement.position ?? null, prev.placement.position)
-            } else {
-              if (idx === siblings.length - 1) continue
-              const next = siblings[idx + 1]!
-              const afterNext = siblings[idx + 2]
-              newPos = generateKeyBetween(next.placement.position, afterNext?.placement.position ?? null)
-            }
-
-            await recordMovePlacement(placementId, parentBlockId, oldPos, parentBlockId, newPos)
-          }
-        })
-        bump()
-      })
-    }
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (selectedIdsRef.current.size === 0) return
-      // Real form fields keep their keys (tag input, property values). A
-      // contentEditable left over from the marquee origin does NOT bail —
-      // when there's an active selection the marquee owns the keyboard.
-      const active = document.activeElement as HTMLElement | null
-      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-        return
-      }
-
-      if (e.key === 'Backspace' || e.key === 'Delete') {
-        e.preventDefault()
-        e.stopPropagation()
-        void deleteSelected()
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 'ArrowUp') {
-        e.preventDefault()
-        e.stopPropagation()
-        void moveSelected('up')
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 'ArrowDown') {
-        e.preventDefault()
-        e.stopPropagation()
-        void moveSelected('down')
-      }
-    }
-
-    // Capture phase: run before React's synthetic-event dispatch so we can
-    // stopPropagation and prevent OutlineItem's per-block onKeyDown from
-    // also moving/deleting (which is what was leaking through and only
-    // affecting the most recently focused row).
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [containerRef, clear, bump])
-}
-
-// Read pre-state for a value row from the DOM. The selection delete path needs
-// to know each value's propertyId / value text / refBlockId so the inverse can
-// re-add it; we don't have a getValueById API.
-function readValuePreState(
-  container: HTMLElement,
-  valueId: string,
-): { propertyId: string; value: string; refBlockId: string | null } | null {
-  const row = container.querySelector<HTMLElement>(
-    `.outline-item-row[data-property-value-id="${CSS.escape(valueId)}"]`,
-  )
-  if (!row) return null
-  const propertyId = row.dataset.propertyId ?? null
-  if (!propertyId) return null
-  const refBlockId = row.dataset.rowBlockId ?? null
-  const editor = row.querySelector<HTMLElement>('.block-editor-input')
-  const value = editor?.textContent ?? ''
-  return { propertyId, value, refBlockId }
-}
-
-function readPlacementPreState(
-  container: HTMLElement,
-  placementId: string,
-): { blockId: string; parentId: string | null; position: string } | null {
-  const row = container.querySelector<HTMLElement>(
-    `.outline-item-row[data-placement-id="${CSS.escape(placementId)}"]`,
-  )
-  if (!row) return null
-  const blockId = row.dataset.rowBlockId
-  const parentId = row.dataset.parentBlockId ?? null
-  // Position isn't surfaced via dataset; fetch lazily through siblings.
-  // Best-effort: leave empty string and rely on undo-replay calling
-  // `createPlacement` with whatever position we captured. Without a real
-  // position, undo will fall through to creating at end of parent — accept
-  // this for v1.
-  return { blockId: blockId ?? '', parentId, position: '' }
-}
-
-// Keyboard shortcuts for the outliner. All operate on currently-rendered
-// rows in the active outliner container.
-//   Cmd/Ctrl+↓             → expand the focused row
-//   Cmd/Ctrl+↑             → collapse the focused row
-//   Cmd/Ctrl+→             → progressive expand: open every row at the
-//                            deepest currently-rendered level so its
-//                            children become visible
-//   Cmd/Ctrl+←             → progressive collapse: close every row whose
-//                            direct children are visible at the deepest
-//                            such level — the visible "horizon" moves up
-//                            one level
-//   Cmd/Ctrl+.             → hoist into the focused row
-//   Cmd/Ctrl+Shift+.       → unhoist (one level up the breadcrumb stack)
-function useOutlinerShortcuts(
-  containerRef: React.RefObject<HTMLDivElement>,
-  onHoistFocused: (blockId: string) => void,
-  onUnhoist: () => void,
-) {
-  const { setManyCollapsed } = useCollapseContext()
-  const ctxRef = useRef({ setManyCollapsed, onHoistFocused, onUnhoist })
-  ctxRef.current = { setManyCollapsed, onHoistFocused, onUnhoist }
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    function rowsInContainer(): HTMLElement[] {
-      return Array.from(
-        container!.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]'),
-      )
-    }
-
-    function depthOfRow(row: HTMLElement): number {
-      // Walk up to the outliner root, counting the .outline-item-children
-      // wrappers. That count equals the row's nesting depth (0 = top level).
-      let d = 0
-      let n: Element | null = row.parentElement
-      while (n && n !== container) {
-        if (n.classList.contains('outline-item-children')) d++
-        n = n.parentElement
-      }
-      return d
-    }
-
-    function rowHasVisibleChildren(row: HTMLElement): boolean {
-      // The OutlineItem renders <.outline-item-row> followed by an
-      // <.outline-item-children> sibling when the row is expanded AND has
-      // children. We can't tell a leaf from a collapsed-with-children row
-      // from the DOM, but we can tell expanded-with-children unambiguously.
-      const item = row.parentElement
-      if (!item) return false
-      return !!item.querySelector(':scope > .outline-item-children')
-    }
-
-    function focusedRow(): HTMLElement | null {
-      const active = document.activeElement as Element | null
-      if (!active || !container!.contains(active)) return null
-      return active.closest<HTMLElement>('.outline-item-row[data-placement-id]')
-    }
-
-    // When the user invokes a row-targeted shortcut with nothing focused
-    // (focus on body or just outside the container), fall back to the
-    // topmost row so the shortcut still has a sensible target instead of
-    // silently no-op-ing.
-    function ensureFocusedRow(): HTMLElement | null {
-      const existing = focusedRow()
-      if (existing) return existing
-      const rows = rowsInContainer()
-      const top = rows[0]
-      if (!top) return null
-      const editor = top.querySelector<HTMLElement>('.block-editor-input')
-      if (editor) editor.focus()
-      return top
-    }
-
-    function setFocusedCollapsed(collapsed: boolean) {
-      const row = ensureFocusedRow()
-      if (!row) return
-      const key = row.dataset.placementId
-      if (!key) return
-      ctxRef.current.setManyCollapsed([{ key, collapsed }])
-    }
-
-    function progressive(direction: 'expand' | 'collapse') {
-      const rows = rowsInContainer()
-      if (rows.length === 0) return
-      const depths = rows.map(r => depthOfRow(r))
-      // Compute the depth from rows currently in the user's viewport, not
-      // every rendered row — an out-of-view collapsed branch deeper in the
-      // document would otherwise pull maxDepth past what the user can see,
-      // making the action a visual no-op (it expands rows the user can't
-      // observe and skips the visible ones). Falls back to the full set
-      // when nothing is in view (rare — empty container or rows clipped).
-      const viewport = (() => {
-        const main = document.querySelector<HTMLElement>('.app-main')
-        if (!main) return { top: 0, bottom: window.innerHeight }
-        const r = main.getBoundingClientRect()
-        return { top: r.top, bottom: r.bottom }
-      })()
-      const visibleDepths = rows
-        .filter(row => {
-          const r = row.getBoundingClientRect()
-          return r.bottom > viewport.top && r.top < viewport.bottom
-        })
-        .map(r => depthOfRow(r))
-      const maxDepth = Math.max(...(visibleDepths.length > 0 ? visibleDepths : depths))
-      if (direction === 'expand') {
-        // Open every row at the deepest currently-rendered level. Their
-        // children — depth+1 — become visible. Setting collapsed=false on
-        // a leaf is a no-op for visibility; the set entry sits harmlessly.
-        const updates: Array<{ key: string; collapsed: boolean }> = []
-        rows.forEach((row, i) => {
-          if (depths[i] !== maxDepth) return
-          const key = row.dataset.placementId
-          if (!key) return
-          updates.push({ key, collapsed: false })
-        })
-        if (updates.length > 0) ctxRef.current.setManyCollapsed(updates)
-      } else {
-        // Close every row whose direct children are currently visible at
-        // the deepest such depth — the horizon moves up one level. Walk
-        // from the deepest rendered depth toward 0 looking for the first
-        // depth that has any expanded-with-children rows.
-        let targetDepth = -1
-        for (let d = maxDepth; d >= 0; d--) {
-          const someExpanded = rows.some(
-            (row, i) => depths[i] === d && rowHasVisibleChildren(row),
-          )
-          if (someExpanded) { targetDepth = d; break }
-        }
-        if (targetDepth < 0) return
-        const updates: Array<{ key: string; collapsed: boolean }> = []
-        rows.forEach((row, i) => {
-          if (depths[i] !== targetDepth) return
-          if (!rowHasVisibleChildren(row)) return
-          const key = row.dataset.placementId
-          if (!key) return
-          updates.push({ key, collapsed: true })
-        })
-        if (updates.length === 0) return
-
-        // Capture an ancestor placement-id chain of the currently focused
-        // editor BEFORE the collapse. If the focused row gets hidden by
-        // the rerender, we'll walk this chain after the next frame and
-        // refocus the closest still-rendered ancestor — otherwise the
-        // user is left with no focus and no way to keep navigating via
-        // keyboard.
-        const focusedEditor = (() => {
-          const a = document.activeElement
-          if (!(a instanceof HTMLElement)) return null
-          if (!container!.contains(a)) return null
-          return a.closest<HTMLElement>('.block-editor-input') ?? null
-        })()
-        const ancestorChain: string[] = []
-        if (focusedEditor) {
-          let n: Element | null = focusedEditor
-          while (n && n !== container) {
-            if (n instanceof HTMLElement
-              && n.classList.contains('outline-item-row')
-              && n.dataset.placementId) {
-              ancestorChain.push(n.dataset.placementId)
-            }
-            n = n.parentElement
-          }
-        }
-
-        ctxRef.current.setManyCollapsed(updates)
-
-        if (focusedEditor && ancestorChain.length > 0) {
-          requestAnimationFrame(() => {
-            if (focusedEditor.isConnected) return
-            // ancestorChain[0] is the focused row itself — already gone.
-            // Walk outward to find the deepest still-rendered ancestor.
-            for (let i = 1; i < ancestorChain.length; i++) {
-              const id = ancestorChain[i]!
-              const row = container!.querySelector<HTMLElement>(
-                `.outline-item-row[data-placement-id="${CSS.escape(id)}"]`,
-              )
-              if (!row) continue
-              const editor = row.querySelector<HTMLElement>('.block-editor-input')
-              if (editor) {
-                editor.focus()
-                return
-              }
-            }
-          })
-        }
-      }
-    }
-
-    function hoistFocused() {
-      const row = ensureFocusedRow()
-      if (!row) return
-      const blockId = row.dataset.rowBlockId
-      if (!blockId) return
-      ctxRef.current.onHoistFocused(blockId)
-    }
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (!(e.metaKey || e.ctrlKey)) return
-      // Don't steal the keystroke if focus moved to a dialog, popover,
-      // sidebar, etc. We allow body as a fallback so the user doesn't have
-      // to be focused on a row for global gestures (toggle-all, hoist-up).
-      const active = document.activeElement as Element | null
-      if (active && !container!.contains(active) && active !== document.body) return
-
-      if (e.key === '.') {
-        e.preventDefault()
-        if (e.shiftKey) ctxRef.current.onUnhoist()
-        else hoistFocused()
-        return
-      }
-
-      // Arrow shortcuts skip when alt/shift is pressed so they don't
-      // collide with Cmd+Shift+↑/↓ (move block) or future bindings.
-      if (e.shiftKey || e.altKey) return
-
-      if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        setFocusedCollapsed(false)
-        return
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        setFocusedCollapsed(true)
-        return
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        progressive('expand')
-        return
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        progressive('collapse')
-        return
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [containerRef])
-}
-
-interface OutlinerCanvasProps {
-  containerRef: React.RefObject<HTMLDivElement>
-  hoistedBlockId: string
-  onHoistFocused: (blockId: string) => void
-  onUnhoist: () => void
-  children: React.ReactNode
-}
-
-function OutlinerCanvas({ containerRef, hoistedBlockId, onHoistFocused, onUnhoist, children }: OutlinerCanvasProps) {
-  const { clear } = useSelectionContext()
-  const { rect, active } = useMarqueeSelection(containerRef)
-  useSelectionActions(containerRef)
-  useOutlinerShortcuts(containerRef, onHoistFocused, onUnhoist)
-  const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
-
-  // A new hoist target makes the previous selection meaningless — those rows
-  // are gone from view. Clear so stale entries can't linger across navigation.
-  useEffect(() => { clear() }, [hoistedBlockId, clear])
-
-  return (
-    <div ref={containerRef} className="outliner">
-      {children}
-      {/* Transparent full-viewport shield. While active, it sits above all
-          content and catches every mousemove, so contentEditable rows never
-          see the cursor and WKWebView's selection algorithm has no anchor
-          to work with. Window-level mousemove/mouseup still fire because
-          events bubble from the shield up to window. */}
-      {active && <div className="outliner-marquee-shield" />}
-      {rect && (
-        <div
-          className="outliner-marquee"
-          style={{
-            left: rect.x,
-            top: rect.y,
-            width: rect.w,
-            height: rect.h,
-          }}
-        />
-      )}
-      <DnDOverlay state={dndOverlay} />
-    </div>
-  )
-}
-
-function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
+// Marquee selection, selection actions, and outliner keyboard shortcuts
+// now live in `components/outliner/canvasHooks.ts`. They're invoked by
+// `OutlinerShell` so every top-level outline view gets them by default.
+export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
   const { view, navigateToBlock } = useNavigationContext()
   const { setChildrenOverride } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
@@ -1457,7 +737,6 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
     navigateToBlock(blockId, stack, ctx)
   }, [navigateToBlock])
 
-  const containerRef = useRef<HTMLDivElement>(null)
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
   const calendarDepth = isCalendar
     ? (hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1)
@@ -1481,82 +760,62 @@ function OutlinerWithHoisting({ rootId, initialHoistId, initialHoistStack, initi
     [navigateTo],
   )
 
-  return (
-    <SelectionProvider>
-      <OutlinerProvider containerRef={containerRef}>
-        <OutlinerCanvas
-          containerRef={containerRef}
-          hoistedBlockId={hoistedBlockId}
-          onHoistFocused={hoistFocusedBlock}
-          onUnhoist={unhoistOneLevel}
-        >
-          <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} propertyContext={propertyContext} onNavigate={navigateTo} />
-          {title && hoistedBlockId === rootId ? (
-            <div className="section-title">{title}</div>
-          ) : title && hoistedBlockId !== rootId ? (
-            <AnimatePresence mode="popLayout" initial={false}>
-              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
-            </AnimatePresence>
-          ) : showCalendarTitle ? (
-            <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
-          ) : showHoistTitle ? (
-            <AnimatePresence mode="popLayout" initial={false}>
-              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
-            </AnimatePresence>
-          ) : null}
-          {hoistedBlockId !== rootId && (
-            isSearchKindHoisted ? (
-              // Search nodes don't carry a properties table — their config
-              // lives in the setup panel. Render it where properties would
-              // normally sit so the hoisted view exposes the filter UI.
-              <SearchSetupPanel blockId={hoistedBlockId} />
-            ) : (
-              <BlockPropertiesSection
-                blockId={hoistedBlockId}
-                onHoist={hoist}
-                ancestorIds={[hoistedBlockId]}
-              />
-            )
-          )}
-          <OutlinerInner
-            hoistedBlockId={hoistedBlockId}
-            onHoist={hoist}
-            calendarMeta={calendarMeta}
-          />
-          {hoistedBlockId !== rootId && (
-            <ReferencesSection
-              key={`refs-${hoistedBlockId}`}
-              blockId={hoistedBlockId}
-              currentParentId={hoistStack[hoistStack.length - 1] ?? null}
-              onHoist={hoist}
-              onNavigateAbsolute={navigateAbsolute}
-            />
-          )}
-        </OutlinerCanvas>
-      </OutlinerProvider>
-    </SelectionProvider>
-  )
-}
-
-export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
-  // Per-view collapse storage. Each section root (calendar/library/properties
-  // and any standalone block view) keeps its own expansion state, so a node
-  // expanded in one workspace view doesn't appear expanded everywhere.
-  // Default is collapsed; the persisted set tracks expanded keys.
+  // Per-view collapse storage key. Each section root (calendar/library/
+  // properties and any standalone block view) keeps its own expansion state
+  // so a node expanded in one workspace view doesn't appear expanded
+  // everywhere. Default is collapsed; the persisted set tracks expanded keys.
   const storageKey = `aleph:outliner-expanded:${rootId}`
+
   return (
-    <CollapseProvider storageKey={storageKey} defaultCollapsed>
-      <PortalProvider>
-        <ReferencesProvider>
-          <OutlinerWithHoisting
-            rootId={rootId}
-            initialHoistId={initialHoistId}
-            initialHoistStack={initialHoistStack}
-            initialPropertyContext={initialPropertyContext}
-            title={title}
+    <OutlinerShell
+      collapseStorageKey={storageKey}
+      defaultCollapsed
+      hoistedBlockId={hoistedBlockId}
+      onHoistFocused={hoistFocusedBlock}
+      onUnhoist={unhoistOneLevel}
+    >
+      <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} propertyContext={propertyContext} onNavigate={navigateTo} />
+      {title && hoistedBlockId === rootId ? (
+        <div className="section-title">{title}</div>
+      ) : title && hoistedBlockId !== rootId ? (
+        <AnimatePresence mode="popLayout" initial={false}>
+          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
+        </AnimatePresence>
+      ) : showCalendarTitle ? (
+        <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
+      ) : showHoistTitle ? (
+        <AnimatePresence mode="popLayout" initial={false}>
+          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
+        </AnimatePresence>
+      ) : null}
+      {hoistedBlockId !== rootId && (
+        isSearchKindHoisted ? (
+          // Search nodes don't carry a properties table — their config
+          // lives in the setup panel. Render it where properties would
+          // normally sit so the hoisted view exposes the filter UI.
+          <SearchSetupPanel blockId={hoistedBlockId} />
+        ) : (
+          <BlockPropertiesSection
+            blockId={hoistedBlockId}
+            onHoist={hoist}
+            ancestorIds={[hoistedBlockId]}
           />
-        </ReferencesProvider>
-      </PortalProvider>
-    </CollapseProvider>
+        )
+      )}
+      <OutlinerInner
+        hoistedBlockId={hoistedBlockId}
+        onHoist={hoist}
+        calendarMeta={calendarMeta}
+      />
+      {hoistedBlockId !== rootId && (
+        <ReferencesSection
+          key={`refs-${hoistedBlockId}`}
+          blockId={hoistedBlockId}
+          currentParentId={hoistStack[hoistStack.length - 1] ?? null}
+          onHoist={hoist}
+          onNavigateAbsolute={navigateAbsolute}
+        />
+      )}
+    </OutlinerShell>
   )
 }

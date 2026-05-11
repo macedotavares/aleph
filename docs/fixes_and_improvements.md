@@ -123,7 +123,9 @@
 - [x] add calendar picker alongside “today” button on “previous day|today|next day” button group
 - [x] tags and reference counts are misaligned
 - [x] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
-- [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library). Allow batch operation when multiple nodes are selected.
+- [ ] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library).
+- [ ] Allow batch operation when multiple nodes are selected.
+	- [ ] delete, move, indent, outdent, etc.
 - [x] allow batch tagging via shortcut or context menu.
 - [ ] must we store search queries as json? Doesn’t org-mode have its own search capabilities and syntax? What’s keeping us from leveraging that?
 - [ ] 
@@ -154,7 +156,7 @@
 		- [x] popup calendar: mark days according to the amount of content inside of them (based on direct child count). Use a dot under the number, and make the dot darker the more content there is inside. Make sure the minimum amount (1 child) is still visible, and grow from there.
 		- [x] popup calendar isn’t using the same font as the rest of the app.
 		- [ ] style tooltips
-		- [ ] Tagging automatically clones to the library, but deleting tagged instances from everywhere *but* the gallery doesn’t automatically remove it from there. This is an asymmetry that may surprise, confuse and frustrate users.
+		- [ ] Tagging automatically clones to the library, but deleting tagged instances from everywhere *but* the library doesn’t automatically remove it from there. This is an asymmetry that may surprise, confuse and frustrate users.
 			- Discuss and plan: consider auto-deleting nodes from the library when there are no clones left. Ask for confirmation?
 		- [ ] add new search node criteria
 			- [ ] matches text (“exactly” as an option)
@@ -168,29 +170,28 @@
 		- [ ] visual bug: when double-clicking the Calendar sidebar item, the label text gets selected.
 		- [x] references panel overlay: replace with inline expansion panel like the one used for displaying the link pill content portal.
 		- [ ] auto-scroll when drag-selecting
-		- [ ] fix scrollbar so that layout doesn’t shift
+		- [ ] fix scrollbar so that layout doesn’t shift when content grows larger than a screenful
 		- [x] make ref counts the rightmost item in node blocks.
 		- [x] library takes a while to populate. the bullet icons appear first and then the node contents. (Phase A: contentEditable seeded via dangerouslySetInnerHTML so text + pills paint in the first frame. Phase B: batched FTS for mention counts in `get_children` — one query for the whole list instead of N.)
 		- [ ] virtualize the outliner when the library outgrows phase A/B (deferred — option D from the plan). Render only the visible window + buffer. Real work because variable row heights (tags wrap, expanded children), marquee selection, DnD across windows, keyboard nav, and the hoist-FLIP animation all assume the source row is mounted. Foundation work needed before introducing the windowing library: pull DnD state out of per-row hooks; ensure selection state survives unmount; verify motion `layoutId` keeps the hoist morph stable when the source row is virtualized away. Pick this up when (a) the library has thousands of items, or (b) initial paint feels slow even with phase A+B in place.
 		- [x] collapsing a node animates ok. expanding is sudden.
 		- [x] tags in nodes with no ref count have an unnecessary right margin that prevents them from aligning with the  ref counts in other nodes. 
 		- [ ] Tier 3 editor tests: add blur-cleanup invariants for `OutlineItem` and `PropertyValueOutlineItem`. Cases to cover: (a) empty plain block on blur → trashed; (b) empty block with children → preserved; (c) empty block with tags → preserved; (d) empty block that's a clone (placementCount > 1 or propValueRefCount > 0) → preserved; (e) block whose content parses as a sole `[[id:…][label]]` link → converted to a clone of the referenced block. These guard the `handleBlur` ladder against regressions. Setup needed: lightweight mocks for `OutlinerContext`, `DataVersionContext`, `SelectionContext`, `NavigationContext`, `useTags`, `useChildren`, and `localDataService` — small mock factory helpers (`renderInOutliner(ui, overrides)`) so subsequent component tests don't re-implement context plumbing. Tier 1 + 2 already shipped (editor-dom round-trip + cursor-jump regression test).
-		- [ ] Enter plan node: let’s improve Graph view
-			- [ ] display *ALL* the link (clone or mention) connections between any pair of nodes. Currently, it does so for a first level only. It should traverse the full tree and surface all the nodes that have connections
-			- [ ] add “show in graph” to the contextual menu of eligible nodes. Open graph view entered on node.
-			- [ ] add search: highlight matching nodes and zoom to fit around the boundaries of results 
+		- [x] Enter plan node: let’s improve Graph view
+			- [x] display *ALL* the link (clone or mention) connections between any pair of nodes. Currently, it does so for a first level only. It should traverse the full tree and surface all the nodes that have connections
+			- [x] add “show in graph” to the contextual menu of eligible nodes. Open graph view entered on node.
+			- [x] add search: highlight matching nodes and zoom to fit around the boundaries of results 
 		- [ ] link portals don’t work in references
 		- [x] when on a tag page, clicking the tags breadcrumb takes me to the previous page (either calendar or library)
 		- [x] all the tags lost their schemas
 		- [x] “tagged blocks” section doesn’t work the same as other reference sections. For instance, nodes are not selectable and “Delete block” from right-click menu no-oops. As with many other cases, this needs harmonising. Check your memory for the roadmap on this type of consistency work.
 		- [x] add default content even if node already has children (like Tana). nodes coming from default content have coloured bullets and always appear at the top
 		- [x] increase gap between node bullets and text by 4px. Make sure it applies to *ALL* the nodes. Increase padding between container/bg and rightmost element — tag, ref counter, button, etc.) Again, check your memory for the consistency concerns and all the refactoring that is planned around them. 
-		- [ ] Search clauses: tag selector component should be the one used for other properties. → “+ tag” pill button triggers same searchable list populated with all the tags on file. Also, instead of just a “is/is not” toggle, there should be other options like “is one of/is all of/is not set” etc. again, same select component as used for properties.
+		- [ ] Search clauses: tag selector component should be the one used for other properties. → “+ tag” pill button triggers same searchable list populated with all the tags on file. Also, instead of just a “is/is not” toggle, there should be other options like “is one of/is all of/is not set” etc. again, same select component as the one used for properties.
 		- [x] bug: tags stop existing (or at least disappear from tags page) when no nodes use them anymore. Tags should only be explicitly deleted by the user.
 		- [x] in tag page:
 			- [x] rename SCHEMA to PROPERTIES
 			- [x] replace “+ Add Property” button with a simple “+”, like the one at the end of every outliner block
-		- [ ] activate the right-click menu on node titles (except main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
 		- [ ] when the active view is the today node, don’t show the “go to today” secondary button in the Calendar sidebar item.
 		- [ ] Selection
 			- [ ] Allow selecting non-consecutive rows by pressing cmd while dragging
@@ -207,6 +208,9 @@
 			- [x] BUG: double clicking 2026-07-31 (and many other value nodes) in the graph opens an empty page with “Home” as the sole breadcrumb. There’s no “Home” anywhere else. The node with that particular name is actually in Library > Customer Insights Pipeline > Deadline [which is a property]. Double clicking on these value nodes in the graph should take us to the same type of view that we get when we click on them inside value fields.
 			- [x] graph pan, zoom, filtering (and all panel options) should persist across visits to the section.
 			- [x] when searching the graph, the automatic zoom to fit should take into account the presence or absence of the sidebar. Currently, some matching nodes appear behind it.
+			- [ ] node titles
+				- [ ] make them reachable via keyboard (arrow up/down)
+				- [ ] add contextual right-click menu (except on main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
 
 ---
 

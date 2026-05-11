@@ -1,0 +1,192 @@
+import React, { useEffect, useRef } from 'react'
+import { CollapseProvider } from '../../contexts/CollapseContext.js'
+import { PortalProvider } from '../../contexts/PortalContext.js'
+import { ReferencesProvider } from '../../contexts/ReferencesContext.js'
+import { SelectionProvider, useSelectionContext } from '../../contexts/SelectionContext.js'
+import { OutlinerProvider } from '../../contexts/OutlinerContext.js'
+import {
+  useMarqueeSelection,
+  useSelectionActions,
+  useOutlinerShortcuts,
+} from './canvasHooks.js'
+import { useOutlinerDnD } from './useOutlinerDnD.js'
+import { DnDOverlay } from './DnDOverlay.js'
+
+// Shared shell for top-level outline-style views. Bundles the provider
+// stack (Collapse / Portal / References / Selection / Outliner), the
+// canvas-level hooks (marquee, selection actions, keyboard shortcuts,
+// drag-and-drop) and the marquee + DnD overlay DOM. Two top-level views
+// use it today: `Outliner` (with hoisting + DnD) and `TagView` (without).
+//
+// Adding a new provider or canvas hook here propagates to every
+// consumer by construction — that's the whole point. See
+// `docs/architecture-audit.md` R8 for context.
+
+interface OutlinerShellProps {
+  // CollapseProvider needs a per-view storage key so collapse state
+  // doesn't leak between sections.
+  collapseStorageKey: string
+  defaultCollapsed?: boolean | undefined
+  // Hoist context. When `hoistedBlockId` is set, the shell wires up
+  // row-drag DnD against that root and forwards Cmd+. / Cmd+Shift+. to
+  // the supplied callbacks. When omitted, DnD is disabled and the
+  // hoist shortcuts no-op (collapse/expand shortcuts still work).
+  // TagView passes none of these for v1.
+  hoistedBlockId?: string | undefined
+  onHoistFocused?: ((blockId: string) => void) | undefined
+  onUnhoist?: (() => void) | undefined
+  // Class on the wrapping div. Defaults to "outliner".
+  className?: string | undefined
+  children: React.ReactNode
+}
+
+const noop = () => {}
+
+export function OutlinerShell({
+  collapseStorageKey,
+  defaultCollapsed,
+  hoistedBlockId,
+  onHoistFocused,
+  onUnhoist,
+  className,
+  children,
+}: OutlinerShellProps) {
+  return (
+    <CollapseProvider storageKey={collapseStorageKey} defaultCollapsed={defaultCollapsed ?? false}>
+      <PortalProvider>
+        <ReferencesProvider>
+          <SelectionProvider>
+            <ShellInner
+              hoistedBlockId={hoistedBlockId}
+              onHoistFocused={onHoistFocused}
+              onUnhoist={onUnhoist}
+              className={className ?? 'outliner'}
+            >
+              {children}
+            </ShellInner>
+          </SelectionProvider>
+        </ReferencesProvider>
+      </PortalProvider>
+    </CollapseProvider>
+  )
+}
+
+// `containerRef` is owned here so it lives inside the provider stack
+// (OutlinerProvider needs it) and the canvas hooks can read it. Splitting
+// into a `WithDnD` / `WithoutDnD` variant below keeps React's hook rules
+// happy — `useOutlinerDnD` must be called unconditionally per branch.
+function ShellInner({
+  hoistedBlockId,
+  onHoistFocused,
+  onUnhoist,
+  className,
+  children,
+}: {
+  hoistedBlockId?: string | undefined
+  onHoistFocused?: ((blockId: string) => void) | undefined
+  onUnhoist?: (() => void) | undefined
+  className: string
+  children: React.ReactNode
+}) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  return (
+    <OutlinerProvider containerRef={containerRef}>
+      {hoistedBlockId != null ? (
+        <ShellCanvasWithDnD
+          containerRef={containerRef}
+          hoistedBlockId={hoistedBlockId}
+          onHoistFocused={onHoistFocused}
+          onUnhoist={onUnhoist}
+          className={className}
+        >
+          {children}
+        </ShellCanvasWithDnD>
+      ) : (
+        <ShellCanvasNoDnD
+          containerRef={containerRef}
+          onHoistFocused={onHoistFocused}
+          onUnhoist={onUnhoist}
+          className={className}
+        >
+          {children}
+        </ShellCanvasNoDnD>
+      )}
+    </OutlinerProvider>
+  )
+}
+
+function ShellCanvasWithDnD({
+  containerRef,
+  hoistedBlockId,
+  onHoistFocused,
+  onUnhoist,
+  className,
+  children,
+}: {
+  containerRef: React.RefObject<HTMLDivElement>
+  hoistedBlockId: string
+  onHoistFocused?: ((blockId: string) => void) | undefined
+  onUnhoist?: (() => void) | undefined
+  className: string
+  children: React.ReactNode
+}) {
+  const { clear } = useSelectionContext()
+  const { rect, active } = useMarqueeSelection(containerRef)
+  useSelectionActions(containerRef)
+  useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
+  const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
+
+  // A new hoist target makes the previous selection meaningless — those rows
+  // are gone from view. Clear so stale entries can't linger across navigation.
+  useEffect(() => { clear() }, [hoistedBlockId, clear])
+
+  return (
+    <div ref={containerRef} className={className}>
+      {children}
+      {/* Transparent full-viewport shield. While active, it sits above all
+          content and catches every mousemove, so contentEditable rows never
+          see the cursor and WKWebView's selection algorithm has no anchor
+          to work with. Window-level mousemove/mouseup still fire because
+          events bubble from the shield up to window. */}
+      {active && <div className="outliner-marquee-shield" />}
+      {rect && (
+        <div
+          className="outliner-marquee"
+          style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+        />
+      )}
+      <DnDOverlay state={dndOverlay} />
+    </div>
+  )
+}
+
+function ShellCanvasNoDnD({
+  containerRef,
+  onHoistFocused,
+  onUnhoist,
+  className,
+  children,
+}: {
+  containerRef: React.RefObject<HTMLDivElement>
+  onHoistFocused?: ((blockId: string) => void) | undefined
+  onUnhoist?: (() => void) | undefined
+  className: string
+  children: React.ReactNode
+}) {
+  const { rect, active } = useMarqueeSelection(containerRef)
+  useSelectionActions(containerRef)
+  useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
+
+  return (
+    <div ref={containerRef} className={className}>
+      {children}
+      {active && <div className="outliner-marquee-shield" />}
+      {rect && (
+        <div
+          className="outliner-marquee"
+          style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+        />
+      )}
+    </div>
+  )
+}
