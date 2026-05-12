@@ -211,6 +211,8 @@ pub fn run() {
             commands::blocks::remove_schema_property,
             commands::blocks::add_tag_property,
             commands::blocks::remove_tag_property,
+            commands::blocks::update_tag_property_required,
+            commands::blocks::get_missing_required_props,
             commands::blocks::get_block_properties,
             commands::blocks::set_block_property,
             commands::blocks::add_property_value,

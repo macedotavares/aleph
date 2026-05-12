@@ -15,6 +15,7 @@ import type {
   ReferenceEntry,
   SearchQuery,
   TagSchemaProperty,
+  MissingRequiredProp,
   UnlinkedMentions,
 } from '@aleph/shared'
 import * as tauri from '../lib/tauri.js'
@@ -84,6 +85,8 @@ export interface LocalDataService {
   removeSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>
   addTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
   removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
+  updateTagPropertyRequired(tag: string, propertyId: string, required: boolean): Promise<void>
+  getMissingRequiredProps(blockId: string, tag: string): Promise<MissingRequiredProp[]>
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
   setBlockProperty(blockId: string, key: string, value: string, source: string): Promise<BlockProperty>
   getPlacementCount(blockId: string): Promise<number>
@@ -181,6 +184,12 @@ class TauriLocalDataService implements LocalDataService {
   removeSchemaProperty(tag: string, key: string) { return tauri.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return tauri.addTagProperty(tag, propertyId) }
   removeTagProperty(tag: string, propertyId: string) { return tauri.removeTagProperty(tag, propertyId) }
+  updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) {
+    return tauri.updateTagPropertyRequired(tag, propertyId, required)
+  }
+  getMissingRequiredProps(blockId: string, tag: string) {
+    return tauri.getMissingRequiredProps(blockId, tag)
+  }
   getBlockProperties(blockId: string) { return tauri.getBlockProperties(blockId) }
   setBlockProperty(blockId: string, key: string, value: string, source: string) {
     return tauri.setBlockProperty(blockId, key, value, source)

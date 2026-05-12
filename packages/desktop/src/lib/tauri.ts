@@ -11,6 +11,7 @@ import type {
   CalendarYear,
   GraphData,
   GraphPosition,
+  MissingRequiredProp,
   Placement,
   PropertyDefinition,
   PropertyValue,
@@ -278,6 +279,21 @@ export async function addTagProperty(tag: string, propertyId: string): Promise<T
 
 export async function removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]> {
   return invoke<TagSchemaProperty[]>('remove_tag_property', { tag, propertyId })
+}
+
+export async function updateTagPropertyRequired(
+  tag: string,
+  propertyId: string,
+  required: boolean,
+): Promise<void> {
+  return invoke<void>('update_tag_property_required', { tag, propertyId, required })
+}
+
+export async function getMissingRequiredProps(
+  blockId: string,
+  tag: string,
+): Promise<MissingRequiredProp[]> {
+  return invoke<MissingRequiredProp[]>('get_missing_required_props', { blockId, tag })
 }
 
 export async function getBlockProperties(blockId: string): Promise<BlockProperty[]> {

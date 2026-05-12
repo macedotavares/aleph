@@ -211,6 +211,10 @@
 			- [ ] node titles
 				- [ ] make them reachable via keyboard (arrow up/down)
 				- [ ] add contextual right-click menu (except on main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
+			- [ ] when we added preset options to properties, we did that on the “text” type, and now we’re left with no a way to enter free content in value fields.
+				- [ ] let’s keep “text” as it was before — allow the creation or linking of nodes as in normal outline.
+				- [ ] create a new property type for selecting from a list (both single and multi)
+			- [ ] show properties panel expanded by default when expanding a node. Persist user-set state after that.
 
 ---
 

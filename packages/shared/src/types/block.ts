@@ -106,7 +106,21 @@ export interface TagSchemaProperty {
   tag: string
   propertyId: string   // references a PropertyDefinition block ID
   position: number     // ordering within the tag
+  // Per-tag required flag (Stage 6). When true, applying this tag to a
+  // block surfaces the inline required-fields prompt for any of the
+  // tag's required properties that don't yet have a value. The same
+  // property def can be required on one tag and optional on another.
+  required: boolean
   createdAt: number
+}
+
+// Returned by `get_missing_required_props` — one entry per required
+// property def the block hasn't yet filled for a given tag.
+export interface MissingRequiredProp {
+  propertyId: string
+  name: string
+  propertyType: PrimitiveType
+  propertyMulti: boolean
 }
 
 export type PropertySource = 'tag' | 'adhoc' | 'trashed'

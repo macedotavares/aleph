@@ -459,6 +459,10 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
     // tag/property roadmap to constrain property values to a fixed set
     // resolved at runtime from blocks (leaf → itself, parent → children,
     // search → results).
+    //
+    // NOTE: The Stage 3 redesign (commits 8b6cd21 / ad21bf0 / cb83117)
+    // moved options to be the property def's child placements, so this
+    // column is unused. Kept as a no-op to avoid re-migration churn.
     {
         let has_options: bool = {
             let mut stmt = conn.prepare("PRAGMA table_info(property_definitions)")?;
@@ -471,6 +475,27 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         if !has_options {
             conn.execute_batch(
                 "ALTER TABLE property_definitions ADD COLUMN options TEXT DEFAULT NULL;",
+            )?;
+        }
+    }
+
+    // V18: tag_properties.required — per-tag required flag. The same
+    // property def can be required for one tag and optional for another
+    // (e.g. due-date is required for #task but optional for #project),
+    // so this lives on tag_properties rather than property_definitions.
+    // Stage 6 of the tag/property roadmap.
+    {
+        let has_required: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(tag_properties)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"required".to_string())
+        };
+        if !has_required {
+            conn.execute_batch(
+                "ALTER TABLE tag_properties ADD COLUMN required INTEGER NOT NULL DEFAULT 0;",
             )?;
         }
     }

@@ -1309,6 +1309,22 @@ body.outliner-dnd-active * {
   background: var(--color-accent-bg, rgba(0, 0, 0, 0.04));
 }
 
+/* Stage 6: required-flag chip — per-tag, rendered only in TagSchemaList
+   (the chip lives outside the global decoration registry because the
+   flag is on tag_properties, not on the property def itself). */
+.property-decoration-required {
+  width: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+  color: var(--color-text-muted);
+}
+
+.property-decoration-required.is-required {
+  background: var(--color-accent-bg-strong);
+  color: var(--color-accent);
+}
+
 .tag-view-divider {
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
@@ -2756,5 +2772,74 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .portal-view-loading {
   min-height: 28px;
+}
+
+/* ---------------------------------------------------------------------------
+   Stage 6: required-fields prompt + row indicator
+--------------------------------------------------------------------------- */
+
+.required-fields-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: var(--color-warning, #b45309);
+  background: var(--color-warning-bg, rgba(180, 83, 9, 0.12));
+  border: 1px solid var(--color-warning-border, rgba(180, 83, 9, 0.32));
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.required-fields-indicator:hover {
+  background: var(--color-warning-bg-strong, rgba(180, 83, 9, 0.2));
+}
+
+.required-fields-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  margin-top: 4px;
+  background: var(--color-surface-3);
+  border-left: 3px solid var(--color-warning, #b45309);
+  border-radius: var(--radius-lg);
+}
+
+.required-fields-prompt-header {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.required-fields-prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.required-fields-prompt-label {
+  min-width: 100px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.required-fields-prompt-input {
+  flex: 1;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: #18181b;
+  background: var(--color-surface-2, #fff);
+  border: 1px solid #d4d4d8;
+  border-radius: var(--radius-md);
+  outline: none;
+}
+
+.required-fields-prompt-input:focus {
+  border-color: var(--color-accent);
 }
 

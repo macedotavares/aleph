@@ -166,8 +166,29 @@ pub struct TagSchemaProperty {
     #[serde(rename = "propertyId")]
     pub property_id: String,
     pub position: i64,
+    /// Per-tag required flag (Stage 6). When true, applying this tag
+    /// to a block surfaces a prompt for the property if it doesn't yet
+    /// have a value. The same property def can be required on one tag
+    /// and optional on another — the flag lives on the join row.
+    #[serde(default)]
+    pub required: bool,
     #[serde(rename = "createdAt")]
     pub created_at: i64,
+}
+
+/// Result returned by `get_missing_required_props` — a property def
+/// the block needs to fill in to satisfy at least one of its tags'
+/// required-field constraints. Carries enough metadata for the
+/// frontend prompt to render the right editor variant.
+#[derive(Debug, Serialize)]
+pub struct MissingRequiredProp {
+    #[serde(rename = "propertyId")]
+    pub property_id: String,
+    pub name: String,
+    #[serde(rename = "propertyType")]
+    pub property_type: String,
+    #[serde(rename = "propertyMulti")]
+    pub property_multi: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -1624,23 +1645,7 @@ pub fn get_tag_schema(
     state: State<DbState>,
 ) -> Result<Vec<TagSchemaProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
-    let mut stmt = conn.prepare(
-        "SELECT tp.tag, tp.property_id, tp.position, tp.created_at \
-         FROM tag_properties tp \
-         WHERE tp.tag = ?1 \
-         ORDER BY tp.position ASC",
-    )?;
-    let results = stmt.query_map([&tag], |row| {
-        Ok(TagSchemaProperty {
-            tag: row.get(0)?,
-            property_id: row.get(1)?,
-            position: row.get(2)?,
-            created_at: row.get(3)?,
-        })
-    })?;
-    let mut items = Vec::new();
-    for r in results { items.push(r?); }
-    Ok(items)
+    get_tag_schema_inner(&conn, &tag)
 }
 
 #[tauri::command]
@@ -1821,17 +1826,82 @@ pub fn remove_schema_property(
 
 fn get_tag_schema_inner(conn: &rusqlite::Connection, tag: &str) -> Result<Vec<TagSchemaProperty>, AppError> {
     let mut stmt = conn.prepare(
-        "SELECT tp.tag, tp.property_id, tp.position, tp.created_at \
+        "SELECT tp.tag, tp.property_id, tp.position, tp.required, tp.created_at \
          FROM tag_properties tp \
          WHERE tp.tag = ?1 \
          ORDER BY tp.position ASC",
     )?;
     let results = stmt.query_map([tag], |row| {
+        let required_val: i64 = row.get(3)?;
         Ok(TagSchemaProperty {
             tag: row.get(0)?,
             property_id: row.get(1)?,
             position: row.get(2)?,
-            created_at: row.get(3)?,
+            required: required_val != 0,
+            created_at: row.get(4)?,
+        })
+    })?;
+    let mut items = Vec::new();
+    for r in results { items.push(r?); }
+    Ok(items)
+}
+
+#[tauri::command]
+#[allow(non_snake_case)]
+pub fn update_tag_property_required(
+    tag: String,
+    propertyId: String,
+    required: bool,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    conn.execute(
+        "UPDATE tag_properties SET required = ?1 WHERE tag = ?2 AND property_id = ?3",
+        rusqlite::params![if required { 1 } else { 0 }, tag, propertyId],
+    )?;
+    let _ = sync_tx.0.try_send(());
+    Ok(())
+}
+
+/// Return the set of required property definitions on `tag` that
+/// `block_id` has not yet filled. A property counts as filled when at
+/// least one `block_property_values` row carries a non-empty `value`
+/// (post-trim) OR a non-null `ref_block_id`. The frontend uses this to
+/// drive the inline apply-tag prompt. Boolean properties are excluded
+/// — they're always "filled" by definition (true / false).
+#[tauri::command]
+#[allow(non_snake_case)]
+pub fn get_missing_required_props(
+    blockId: String,
+    tag: String,
+    state: State<DbState>,
+) -> Result<Vec<MissingRequiredProp>, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let mut stmt = conn.prepare(
+        "SELECT tp.property_id, b.content, pd.type, pd.multi \
+         FROM tag_properties tp \
+         JOIN blocks b ON b.id = tp.property_id \
+         JOIN property_definitions pd ON pd.id = tp.property_id \
+         WHERE tp.tag = ?1 \
+           AND tp.required = 1 \
+           AND pd.type != 'boolean' \
+           AND NOT EXISTS ( \
+             SELECT 1 FROM block_property_values bpv \
+             JOIN block_properties bp ON bp.id = bpv.property_id \
+             WHERE bp.block_id = ?2 \
+               AND bp.property_id = tp.property_id \
+               AND (TRIM(bpv.value) != '' OR bpv.ref_block_id IS NOT NULL) \
+           ) \
+         ORDER BY tp.position ASC",
+    )?;
+    let results = stmt.query_map(rusqlite::params![tag, blockId], |row| {
+        let multi_val: i64 = row.get(3)?;
+        Ok(MissingRequiredProp {
+            property_id: row.get(0)?,
+            name: row.get(1)?,
+            property_type: row.get(2)?,
+            property_multi: multi_val != 0,
         })
     })?;
     let mut items = Vec::new();

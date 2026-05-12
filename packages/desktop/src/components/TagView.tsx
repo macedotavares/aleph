@@ -14,6 +14,7 @@ import { DisclosureToggle } from './DisclosureToggle.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
+import { RequiredChip } from './decorations/RequiredChip.js'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
@@ -56,6 +57,7 @@ function TagSchemaList({
 }) {
   const { propertiesWithDefs, definitions, addProperty, addPropertyByName, removeProperty } = useTagProperties(tag)
   const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
+  const { bump } = useDataVersion()
   // Build a quick lookup from property-def block id → its canonical
   // BlockWithPlacement (the def's row under the Properties anchor).
   const blocksById = new Map(propertyDefBlocks.map((b) => [b.block.id, b]))
@@ -186,10 +188,23 @@ function TagSchemaList({
             calendarMeta={null}
             informational
             rowExtrasAppend={
-              <RemoveButton
-                onClick={() => removeProperty(p.tagProperty.propertyId)}
-                title={`Remove ${formatPropertyName(p.definition?.name ?? '')} from tag schema`}
-              />
+              <>
+                <RequiredChip
+                  required={p.tagProperty.required}
+                  onToggle={async () => {
+                    await localDataService.updateTagPropertyRequired(
+                      tag,
+                      p.tagProperty.propertyId,
+                      !p.tagProperty.required,
+                    )
+                    bump([`tag:${tag}`])
+                  }}
+                />
+                <RemoveButton
+                  onClick={() => removeProperty(p.tagProperty.propertyId)}
+                  title={`Remove ${formatPropertyName(p.definition?.name ?? '')} from tag schema`}
+                />
+              </>
             }
           />
         )
