@@ -98,6 +98,15 @@ export interface PropertyDefinition {
   name: string         // block content = human-readable name
   type: PrimitiveType  // from :TYPE: drawer property
   multi: boolean       // from :MULTI: drawer property (default true)
+  // Ordered list of option-source block ids. Each id resolves to one
+  // or more options at runtime (see `resolveOptions`):
+  //   - leaf block          → the block itself is the option
+  //   - parent block        → its children are the options
+  //   - search-kind block   → its results are the options
+  // `undefined` (default) = no options configured; the property uses
+  // its native editor (free-text / typed). Empty array = options
+  // configured but no sources yet (strict; no values acceptable).
+  optionSourceIds?: string[]
   createdAt: number
   updatedAt: number
 }

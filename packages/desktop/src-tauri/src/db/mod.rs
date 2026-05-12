@@ -453,6 +453,28 @@ pub fn init_db(app_data_dir: &std::path::Path) -> Result<Connection, rusqlite::E
         }
     }
 
+    // V17: property_definitions.options column. Stores a JSON array of
+    // option-source block ids (ordered). NULL = no options configured
+    // (the property uses its native editor). Used by Stage 3 of the
+    // tag/property roadmap to constrain property values to a fixed set
+    // resolved at runtime from blocks (leaf → itself, parent → children,
+    // search → results).
+    {
+        let has_options: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(property_definitions)")?;
+            let cols: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))?
+                .filter_map(|r| r.ok())
+                .collect();
+            cols.contains(&"options".to_string())
+        };
+        if !has_options {
+            conn.execute_batch(
+                "ALTER TABLE property_definitions ADD COLUMN options TEXT DEFAULT NULL;",
+            )?;
+        }
+    }
+
     if version < schema::SCHEMA_VERSION {
         conn.execute("DELETE FROM schema_version", [])?;
         conn.execute(

@@ -74,7 +74,7 @@ const FAVORITES_BLOCK_ID: &str = "00000000-0000-0000-0000-000000000006";
 const ANCHOR_IDS: &[&str] = &[ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, FAVORITES_BLOCK_ID];
 
 /// Property keys that are internal to Aleph and must not be treated as user properties.
-const RESERVED_KEYS: &[&str] = &["ID", "CREATED", "SCHEMA_KEYS", "SCHEMA", "TYPE", "MULTI", "KIND", "QUERY", "TEMPLATE_TAG", "TEMPLATE_SOURCE"];
+const RESERVED_KEYS: &[&str] = &["ID", "CREATED", "SCHEMA_KEYS", "SCHEMA", "TYPE", "MULTI", "OPTIONS", "KIND", "QUERY", "TEMPLATE_TAG", "TEMPLATE_SOURCE"];
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -779,8 +779,10 @@ struct SerializeData {
     reference_placements: HashSet<(String, String)>,
     /// block_id → vec of (serialized_key, rendered_value)
     block_props: HashMap<String, Vec<(String, String)>>,
-    /// Property definitions: vec of (id, name, type, multi, created_at)
-    prop_defs: Vec<(String, String, String, i64, i64)>,
+    /// Property definitions: vec of (id, name, type, multi, options_json, created_at).
+    /// `options_json` is the raw column value (`Some("[\"id1\",\"id2\"]")` or
+    /// `None`); decoded at write time and emitted as repeated `:OPTIONS:` lines.
+    prop_defs: Vec<(String, String, String, i64, Option<String>, i64)>,
     /// Tag property links: tag → vec of (property_id, property_name)
     tag_props: Vec<(String, Vec<(String, String)>)>,
     /// block_id → block kind (e.g. "search"). Only blocks with a non-null
@@ -924,18 +926,33 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
     // 6a. Property definitions (loaded early so step 6b can encode keys
     // using property names instead of UUIDs).
     let mut def_stmt = conn.prepare(
-        "SELECT pd.id, b.content, pd.type, pd.multi, b.created_at \
+        "SELECT pd.id, b.content, pd.type, pd.multi, pd.options, b.created_at \
          FROM property_definitions pd \
          JOIN blocks b ON b.id = pd.id \
          ORDER BY b.created_at ASC",
     )?;
-    let prop_defs: Vec<(String, String, String, i64, i64)> = def_stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+    let prop_defs: Vec<(String, String, String, i64, Option<String>, i64)> = def_stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
         .filter_map(|r| r.ok())
         .collect();
+
+    // Property options reference blocks by id. Mark each option-source
+    // block id as "linked" so the serializer keeps its `:ID:` drawer
+    // even if the block is otherwise a plain leaf (no tags, no other
+    // references). Without this the round-trip drops the source block's
+    // id on save and the next reload can't resolve the option.
+    for (_id, _name, _ptype, _multi, options_json, _created) in &prop_defs {
+        if let Some(json) = options_json {
+            if let Ok(source_ids) = serde_json::from_str::<Vec<String>>(json) {
+                for sid in source_ids {
+                    linked_ids.insert(sid);
+                }
+            }
+        }
+    }
     let prop_def_names: HashMap<String, String> = prop_defs
         .iter()
-        .map(|(id, name, _, _, _)| (id.clone(), name.clone()))
+        .map(|(id, name, _, _, _, _)| (id.clone(), name.clone()))
         .collect();
     let slug_index = build_property_slug_index(&prop_defs);
 
@@ -1236,7 +1253,7 @@ fn write_block_mem(
 
     if block_id == PROPERTIES_BLOCK_ID {
         let child_stars = "*".repeat(level + 1);
-        for (id, name, ptype, multi, created_at) in &data.prop_defs {
+        for (id, name, ptype, multi, options_json, created_at) in &data.prop_defs {
             out.push_str(&format!("{} {}\n", child_stars, name));
             out.push_str(":PROPERTIES:\n");
             out.push_str(&format!(":ID: {}\n", id));
@@ -1246,6 +1263,25 @@ fn write_block_mem(
                 ":MULTI: {}\n",
                 if *multi != 0 { "true" } else { "false" }
             ));
+            // Repeated :OPTIONS: lines (one per source) — the parser
+            // collects them into prop_options and the loader writes them
+            // back as the JSON array in property_definitions.options.
+            if let Some(json) = options_json {
+                if let Ok(source_ids) = serde_json::from_str::<Vec<String>>(json) {
+                    for source_id in &source_ids {
+                        let label = data
+                            .blocks
+                            .get(source_id)
+                            .map(|(content, _)| flatten_org_label(content))
+                            .unwrap_or_default();
+                        if label.is_empty() {
+                            out.push_str(&format!(":OPTIONS: [[id:{source_id}]]\n"));
+                        } else {
+                            out.push_str(&format!(":OPTIONS: [[id:{source_id}][{label}]]\n"));
+                        }
+                    }
+                }
+            }
             out.push_str(":END:\n");
         }
     } else if block_id == TAGS_BLOCK_ID {
@@ -1257,7 +1293,7 @@ fn write_block_mem(
         let prop_def_ids: HashSet<&str> = data
             .prop_defs
             .iter()
-            .map(|(id, _, _, _, _)| id.as_str())
+            .map(|(id, _, _, _, _, _)| id.as_str())
             .collect();
         let tag_props_by_name: HashMap<&str, &Vec<(String, String)>> = data
             .tag_props
@@ -1381,11 +1417,20 @@ fn load_property_definitions(
             rusqlite::params![placement_id, def_id, PROPERTIES_BLOCK_ID, index_to_key(position_counter), now],
         )?;
 
+        // Encode :OPTIONS: source ids as a JSON array. Empty Vec → NULL
+        // (no options configured, native editor); non-empty → JSON array
+        // of source block ids in drawer order.
+        let options_json: Option<String> = if block.prop_options.is_empty() {
+            None
+        } else {
+            serde_json::to_string(&block.prop_options).ok()
+        };
+
         // Insert property definition
         conn.execute(
-            "INSERT OR REPLACE INTO property_definitions (id, type, multi, created_at, updated_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            rusqlite::params![def_id, ptype, if multi { 1 } else { 0 }, created_at, now],
+            "INSERT OR REPLACE INTO property_definitions (id, type, multi, options, created_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![def_id, ptype, if multi { 1 } else { 0 }, options_json, created_at, now],
         )?;
 
         position_counter += 1;
@@ -1641,8 +1686,8 @@ mod drawer_key_tests {
     use super::{property_drawer_key, resolve_drawer_key, build_property_slug_index};
     use std::collections::HashSet;
 
-    fn def(id: &str, name: &str) -> (String, String, String, i64, i64) {
-        (id.to_string(), name.to_string(), "text".to_string(), 1, 0)
+    fn def(id: &str, name: &str) -> (String, String, String, i64, Option<String>, i64) {
+        (id.to_string(), name.to_string(), "text".to_string(), 1, None, 0)
     }
 
     #[test]
@@ -1760,9 +1805,9 @@ mod slugify_tests {
 /// Build the slug → [property_def_id] index used to detect collisions during
 /// serialization. Property defs whose name doesn't slug get no entry here —
 /// they always fall back to `prop@<uuid>` regardless of collisions.
-fn build_property_slug_index(prop_defs: &[(String, String, String, i64, i64)]) -> HashMap<String, Vec<String>> {
+fn build_property_slug_index(prop_defs: &[(String, String, String, i64, Option<String>, i64)]) -> HashMap<String, Vec<String>> {
     let mut idx: HashMap<String, Vec<String>> = HashMap::new();
-    for (id, name, _ptype, _multi, _created) in prop_defs {
+    for (id, name, _ptype, _multi, _options, _created) in prop_defs {
         if let Some(slug) = slugify_property_name(name) {
             idx.entry(slug).or_default().push(id.clone());
         }
@@ -2210,6 +2255,13 @@ struct OrgBlock {
     prop_type: Option<String>,
     /// Property multi from :MULTI: — only for property definitions.
     prop_multi: Option<bool>,
+    /// Option-source block ids from repeated `:OPTIONS:` drawer lines —
+    /// only for property definitions. Each line is `[[id:UUID]]` or
+    /// `[[id:UUID][label]]`. The id is canonical; the label is best-effort
+    /// (re-resolved at render time so renames of the source block surface
+    /// automatically on next save). Empty Vec when no `:OPTIONS:` drawer
+    /// line is present.
+    prop_options: Vec<String>,
     /// Block kind from :KIND: (e.g. "search").
     kind: Option<String>,
     /// Search query JSON from :QUERY: (only for kind == "search").
@@ -2237,6 +2289,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
     let mut cur_schema_ids: Vec<String> = Vec::new();
     let mut cur_prop_type: Option<String> = None;
     let mut cur_prop_multi: Option<bool> = None;
+    let mut cur_prop_options: Vec<String> = Vec::new();
     let mut cur_kind: Option<String> = None;
     let mut cur_query: Option<String> = None;
     let mut cur_template_tag: Option<String> = None;
@@ -2262,6 +2315,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                         schema_ids: std::mem::take(&mut cur_schema_ids),
                         prop_type: cur_prop_type.take(),
                         prop_multi: cur_prop_multi.take(),
+                        prop_options: std::mem::take(&mut cur_prop_options),
                         kind: cur_kind.take(),
                         query_json: cur_query.take(),
                         template_tag: cur_template_tag.take(),
@@ -2280,6 +2334,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                 cur_schema_ids = Vec::new();
                 cur_prop_type = None;
                 cur_prop_multi = None;
+                cur_prop_options = Vec::new();
                 cur_kind = None;
                 cur_query = None;
                 cur_template_tag = None;
@@ -2318,6 +2373,16 @@ fn parse(content: &str) -> Vec<OrgBlock> {
                 cur_prop_type = Some(v.trim().to_string());
             } else if let Some(v) = t.strip_prefix(":MULTI:") {
                 cur_prop_multi = Some(v.trim() == "true");
+            } else if let Some(v) = t.strip_prefix(":OPTIONS:") {
+                // Repeated drawer keys (one per option source). Extract
+                // the id from each `[[id:UUID]]` token; labels are
+                // discarded (re-resolved at render time so renaming the
+                // source surfaces automatically).
+                for (_label, ref_id) in parse_property_values(v.trim()) {
+                    if let Some(id) = ref_id {
+                        cur_prop_options.push(id);
+                    }
+                }
             } else if let Some(v) = t.strip_prefix(":KIND:") {
                 let s = v.trim().to_string();
                 cur_kind = if s.is_empty() { None } else { Some(s) };
@@ -2356,6 +2421,7 @@ fn parse(content: &str) -> Vec<OrgBlock> {
             schema_ids: cur_schema_ids,
             prop_type: cur_prop_type,
             prop_multi: cur_prop_multi,
+            prop_options: cur_prop_options,
             kind: cur_kind,
             query_json: cur_query,
             template_tag: cur_template_tag,
@@ -3230,5 +3296,133 @@ mod roundtrip_tests {
         // Free-text values are backed by auto-created blocks, so the
         // serialized form wraps the label as `[[id:UUID][high]]`.
         assert!(out.contains("][high]]"), "value label 'high' missing:\n{out}");
+    }
+
+    // Stage 3: property options (options-as-nodes). `:OPTIONS:` drawer
+    // lines on a property definition list block ids that resolve at
+    // runtime to the property's allowed values. The serializer emits
+    // one line per source (label included for human readability, id is
+    // canonical); the parser collects ids ignoring labels.
+
+    #[test]
+    fn property_options_round_trip_preserves_source_order() {
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-000000000501";
+        let opt_a = "b1000000-0000-4000-a000-000000000501";
+        let opt_b = "b1000000-0000-4000-a000-000000000502";
+        let opt_c = "b1000000-0000-4000-a000-000000000503";
+        let input = format!(
+            "{HEADER}*** Backlog\n\
+            :PROPERTIES:\n:ID: {opt_a}\n:END:\n\
+            *** Doing\n\
+            :PROPERTIES:\n:ID: {opt_b}\n:END:\n\
+            *** Done\n\
+            :PROPERTIES:\n:ID: {opt_c}\n:END:\n\
+            ** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** status\n\
+            :PROPERTIES:\n\
+            :ID: {prop_def}\n\
+            :TYPE: text\n\
+            :MULTI: true\n\
+            :OPTIONS: [[id:{opt_a}][Backlog]]\n\
+            :OPTIONS: [[id:{opt_b}][Doing]]\n\
+            :OPTIONS: [[id:{opt_c}][Done]]\n\
+            :END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        // Stored in property_definitions.options as JSON in source order.
+        let stored_json: Option<String> = conn
+            .query_row(
+                "SELECT options FROM property_definitions WHERE id = ?1",
+                [prop_def],
+                |r| r.get(0),
+            )
+            .ok()
+            .and_then(|v: Option<String>| v);
+        let stored = stored_json.expect("options column populated");
+        assert_eq!(
+            stored,
+            format!("[\"{opt_a}\",\"{opt_b}\",\"{opt_c}\"]"),
+        );
+
+        let first = serialize(&conn).expect("serialize");
+        let options_lines = first.matches(":OPTIONS:").count();
+        assert_eq!(options_lines, 3, "expected three :OPTIONS: lines:\n{first}");
+        assert!(first.contains(&format!(":OPTIONS: [[id:{opt_a}][Backlog]]")));
+        assert!(first.contains(&format!(":OPTIONS: [[id:{opt_b}][Doing]]")));
+        assert!(first.contains(&format!(":OPTIONS: [[id:{opt_c}][Done]]")));
+
+        // Idempotent.
+        load_into_sqlite(&conn, &first).expect("reload");
+        let second = serialize(&conn).expect("reserialize");
+        assert_eq!(first, second, "options serialization not idempotent:\n{first}\n---\n{second}");
+    }
+
+    #[test]
+    fn property_options_label_is_best_effort_id_is_canonical() {
+        // Org file written by hand: label is stale ("OLD") but the id
+        // is still valid. The parser must ignore the label and use the
+        // id; on next save, the serializer rewrites the label to the
+        // source block's current content.
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-000000000511";
+        let opt = "b1000000-0000-4000-a000-000000000511";
+        let input = format!(
+            "{HEADER}*** Backlog\n\
+            :PROPERTIES:\n:ID: {opt}\n:END:\n\
+            ** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** status\n\
+            :PROPERTIES:\n\
+            :ID: {prop_def}\n\
+            :TYPE: text\n\
+            :MULTI: true\n\
+            :OPTIONS: [[id:{opt}][OLD]]\n\
+            :END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+        let out = serialize(&conn).expect("serialize");
+        // Label rewritten to the source block's actual content; old
+        // label string no longer present.
+        assert!(out.contains(&format!(":OPTIONS: [[id:{opt}][Backlog]]")));
+        assert!(!out.contains("][OLD]]"), "stale label persisted:\n{out}");
+    }
+
+    #[test]
+    fn property_without_options_keeps_column_null() {
+        let (conn, _dir) = fresh_db();
+        let prop_def = "c1000000-0000-4000-a000-000000000521";
+        let input = format!(
+            "{HEADER}** Properties\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000005\n:END:\n\
+            *** priority\n\
+            :PROPERTIES:\n\
+            :ID: {prop_def}\n\
+            :TYPE: text\n\
+            :MULTI: false\n\
+            :END:\n\
+            ** Tags\n\
+            :PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000004\n:END:\n"
+        );
+        load_into_sqlite(&conn, &input).expect("load");
+
+        let stored: Option<String> = conn
+            .query_row(
+                "SELECT options FROM property_definitions WHERE id = ?1",
+                [prop_def],
+                |r| r.get(0),
+            )
+            .ok()
+            .and_then(|v: Option<String>| v);
+        assert!(stored.is_none(), "no-:OPTIONS: property got non-NULL options column: {stored:?}");
+
+        let out = serialize(&conn).expect("serialize");
+        assert!(!out.contains(":OPTIONS:"), ":OPTIONS: emitted unexpectedly:\n{out}");
     }
 }

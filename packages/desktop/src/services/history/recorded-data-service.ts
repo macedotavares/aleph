@@ -98,11 +98,11 @@ export class RecordedLocalDataService implements LocalDataService {
   removeSchemaProperty(tag: string, key: string) { return this.raw.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return this.raw.addTagProperty(tag, propertyId) }
   removeTagProperty(tag: string, propertyId: string) { return this.raw.removeTagProperty(tag, propertyId) }
-  createPropertyDefinition(name: string, propType: string, multi: boolean) {
-    return this.raw.createPropertyDefinition(name, propType, multi)
+  createPropertyDefinition(name: string, propType: string, multi: boolean, optionSourceIds?: string[] | null) {
+    return this.raw.createPropertyDefinition(name, propType, multi, optionSourceIds)
   }
-  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean) {
-    return this.raw.updatePropertyDefinition(id, name, propType, multi)
+  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean, optionSourceIds?: string[] | null) {
+    return this.raw.updatePropertyDefinition(id, name, propType, multi, optionSourceIds)
   }
   deletePropertyDefinition(id: string) { return this.raw.deletePropertyDefinition(id) }
 

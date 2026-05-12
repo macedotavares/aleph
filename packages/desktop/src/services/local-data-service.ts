@@ -100,8 +100,8 @@ export interface LocalDataService {
     query: string,
     excludeBlockId: string | null,
   ): Promise<Block[]>
-  createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
-  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
+  createPropertyDefinition(name: string, propType: string, multi: boolean, optionSourceIds?: string[] | null): Promise<PropertyDefinition>
+  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean, optionSourceIds?: string[] | null): Promise<PropertyDefinition>
   deletePropertyDefinition(id: string): Promise<void>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
   getPropertyDefinition(id: string): Promise<PropertyDefinition>
@@ -203,11 +203,11 @@ class TauriLocalDataService implements LocalDataService {
   getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null) {
     return tauri.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }
-  createPropertyDefinition(name: string, propType: string, multi: boolean) {
-    return tauri.createPropertyDefinition(name, propType, multi)
+  createPropertyDefinition(name: string, propType: string, multi: boolean, optionSourceIds?: string[] | null) {
+    return tauri.createPropertyDefinition(name, propType, multi, optionSourceIds)
   }
-  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean) {
-    return tauri.updatePropertyDefinition(id, name, propType, multi)
+  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean, optionSourceIds?: string[] | null) {
+    return tauri.updatePropertyDefinition(id, name, propType, multi, optionSourceIds)
   }
   deletePropertyDefinition(id: string) { return tauri.deletePropertyDefinition(id) }
   getPropertyDefinitions() { return tauri.getPropertyDefinitions() }

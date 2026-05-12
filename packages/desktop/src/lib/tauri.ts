@@ -342,8 +342,14 @@ export async function createPropertyDefinition(
   name: string,
   propType: string,
   multi: boolean,
+  optionSourceIds?: string[] | null,
 ): Promise<PropertyDefinition> {
-  return invoke<PropertyDefinition>('create_property_definition', { name, propType, multi })
+  return invoke<PropertyDefinition>('create_property_definition', {
+    name,
+    propType,
+    multi,
+    optionSourceIds: optionSourceIds ?? null,
+  })
 }
 
 export async function updatePropertyDefinition(
@@ -351,8 +357,15 @@ export async function updatePropertyDefinition(
   name: string,
   propType: string,
   multi: boolean,
+  optionSourceIds?: string[] | null,
 ): Promise<PropertyDefinition> {
-  return invoke<PropertyDefinition>('update_property_definition', { id, name, propType, multi })
+  return invoke<PropertyDefinition>('update_property_definition', {
+    id,
+    name,
+    propType,
+    multi,
+    optionSourceIds: optionSourceIds ?? null,
+  })
 }
 
 export async function deletePropertyDefinition(id: string): Promise<void> {
