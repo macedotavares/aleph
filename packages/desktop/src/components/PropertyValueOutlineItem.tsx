@@ -37,11 +37,6 @@ interface PropertyValueOutlineItemProps {
   propertyDefId: string
   propertyType?: PrimitiveType
   propertyMulti: boolean
-  // When non-empty, the value editor's autocomplete is constrained to
-  // the runtime-resolved option set from these source block ids
-  // (Stage 3, options-as-nodes). When absent / empty, the editor uses
-  // its native suggestion source (any block with that property).
-  propertyOptionSourceIds?: string[] | undefined
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
@@ -138,7 +133,6 @@ function PropertyValueOutlineItemInner({
   propertyDefId,
   propertyType,
   propertyMulti,
-  propertyOptionSourceIds,
   siblingValues,
   selfIndex,
   onAddValue,
@@ -485,27 +479,28 @@ function PropertyValueOutlineItemInner({
   // this value's ref to the chosen block (clone semantics) — see the
   // sole-link → clone behavior in handleBlur for the analog path.
   //
-  // Strict-options mode: when the property def carries option sources,
-  // the popup is constrained to the runtime-resolved set instead of the
-  // ambient "any block used here before" pool. The autocomplete UX is
-  // identical; only the candidate list changes. See
-  // `docs/roadmap.md:177–201` (Stage 3) for the model.
+  // Strict-options mode: when the property def has child placements
+  // (which ARE the option sources — Stage 3, "options are the def's
+  // children"), the popup is constrained to the runtime-resolved option
+  // set. The autocomplete UX is identical; only the candidate list
+  // changes. Live updates flow automatically because resolveOptions
+  // reads the live placement table on each data-version bump.
   const [isFocused, setIsFocused] = useState(false)
   const [currentText, setCurrentText] = useState(blockContent)
-  const optionsConstrained = (propertyOptionSourceIds?.length ?? 0) > 0
   const suggestActive =
     isFocused
     && mentionQuery === null
     && tagQuery === null
     && parseSoleLink(currentText) === null
+  const { options: resolvedOptions } = useResolvedOptions(
+    suggestActive ? propertyDefId : null,
+  )
+  const optionsConstrained = resolvedOptions.length > 0
   const ambientSuggestResults = usePropertyValueSuggestions(
     propertyDefId,
     suggestActive && !optionsConstrained ? currentText : '',
     blockId,
     suggestActive && !optionsConstrained,
-  )
-  const { options: resolvedOptions } = useResolvedOptions(
-    optionsConstrained ? propertyOptionSourceIds : null,
   )
   const suggestResults = useMemo(() => {
     if (!optionsConstrained) return ambientSuggestResults

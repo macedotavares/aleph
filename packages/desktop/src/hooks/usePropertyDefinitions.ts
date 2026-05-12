@@ -17,15 +17,15 @@ export function usePropertyDefinitions() {
 
   useEffect(() => { refresh() }, [refresh, version])
 
-  const create = useCallback(async (name: string, propType = 'text', multi = true, optionSourceIds?: string[] | null) => {
-    const def = await localDataService.createPropertyDefinition(name, propType, multi, optionSourceIds)
+  const create = useCallback(async (name: string, propType = 'text', multi = true) => {
+    const def = await localDataService.createPropertyDefinition(name, propType, multi)
     setDefinitions(prev => [...prev, def])
     bump()
     return def
   }, [bump])
 
-  const update = useCallback(async (id: string, name: string, propType: string, multi: boolean, optionSourceIds?: string[] | null) => {
-    const updated = await localDataService.updatePropertyDefinition(id, name, propType, multi, optionSourceIds)
+  const update = useCallback(async (id: string, name: string, propType: string, multi: boolean) => {
+    const updated = await localDataService.updatePropertyDefinition(id, name, propType, multi)
     setDefinitions(prev => prev.map(d => d.id === id ? updated : d))
     bump()
     return updated

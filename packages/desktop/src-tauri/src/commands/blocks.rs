@@ -2,7 +2,6 @@ use crate::db::DbState;
 use crate::error::AppError;
 use crate::OrgSyncTx;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
 use uuid::Uuid;
@@ -198,12 +197,6 @@ pub struct BlockProperty {
     pub property_type: String,
     #[serde(rename = "propertyMulti")]
     pub property_multi: bool,
-    /// Resolved from PropertyDefinition.options. Carries the same JSON-
-    /// decoded source-id list shape so value editors can constrain
-    /// their autocomplete. Absent when the property def isn't
-    /// configured with options.
-    #[serde(rename = "propertyOptionSourceIds", default, skip_serializing_if = "Option::is_none")]
-    pub property_option_source_ids: Option<Vec<String>>,
     pub source: String,
     pub values: Vec<PropertyValue>,
     #[serde(rename = "createdAt")]
@@ -219,12 +212,6 @@ pub struct PropertyDefinition {
     #[serde(rename = "type")]
     pub prop_type: String,
     pub multi: bool,
-    /// Ordered list of option-source block ids. `None` = no options
-    /// configured (free-text / native editor). When non-empty, the
-    /// value editor constrains entry to the runtime-resolved option set
-    /// (see `resolveOptions` on the TS side).
-    #[serde(rename = "optionSourceIds", default, skip_serializing_if = "Option::is_none")]
-    pub option_source_ids: Option<Vec<String>>,
     #[serde(rename = "createdAt")]
     pub created_at: i64,
     #[serde(rename = "updatedAt")]
@@ -1953,23 +1940,21 @@ pub fn get_block_properties(
 ) -> Result<Vec<BlockProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
-    // Single query: properties + definition type/multi/options via LEFT JOIN
+    // Single query: properties + definition type/multi via LEFT JOIN
     let mut stmt = conn.prepare(
         "SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
                 bp.created_at, bp.updated_at,
-                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
-                pd.options
+                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1)
          FROM block_properties bp
          LEFT JOIN property_definitions pd ON pd.id = bp.property_id
          WHERE bp.block_id = ?1
          ORDER BY bp.created_at ASC",
     )?;
-    let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64, Option<String>)> =
+    let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64)> =
         stmt.query_map([&block_id], |row| {
             Ok((
                 row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?,
                 row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?,
-                row.get(9)?,
             ))
         })?.filter_map(|r| r.ok()).collect();
 
@@ -2007,7 +1992,7 @@ pub fn get_block_properties(
     }
 
     let mut items = Vec::new();
-    for (id, bid, key, source, prop_def_id, created_at, updated_at, prop_type, multi, options_json) in rows {
+    for (id, bid, key, source, prop_def_id, created_at, updated_at, prop_type, multi) in rows {
         items.push(BlockProperty {
             id: id.clone(),
             block_id: bid,
@@ -2015,7 +2000,6 @@ pub fn get_block_properties(
             key,
             property_type: prop_type,
             property_multi: multi != 0,
-            property_option_source_ids: deserialize_option_source_ids(&options_json),
             source,
             values: values_map.remove(&id).unwrap_or_default(),
             created_at,
@@ -2089,19 +2073,18 @@ pub fn set_block_property(
         )?;
     }
     let values = load_property_values(&conn, &prop_id)?;
-    let (property_type, property_multi, options_json) = if let Some(ref def_id) = prop_def_id {
+    let (property_type, property_multi) = if let Some(ref def_id) = prop_def_id {
         conn.query_row(
-            "SELECT type, multi, options FROM property_definitions WHERE id = ?1",
+            "SELECT type, multi FROM property_definitions WHERE id = ?1",
             rusqlite::params![def_id],
             |row| {
                 let t: String = row.get(0)?;
                 let m: i64 = row.get(1)?;
-                let o: Option<String> = row.get(2)?;
-                Ok((t, m != 0, o))
+                Ok((t, m != 0))
             },
-        ).unwrap_or(("text".to_string(), true, None))
+        ).unwrap_or(("text".to_string(), true))
     } else {
-        ("text".to_string(), true, None)
+        ("text".to_string(), true)
     };
     let prop = BlockProperty {
         id: prop_id,
@@ -2110,7 +2093,6 @@ pub fn set_block_property(
         key,
         property_type,
         property_multi,
-        property_option_source_ids: deserialize_option_source_ids(&options_json),
         source,
         values,
         created_at: prop_created_at,
@@ -2507,12 +2489,10 @@ fn find_or_create_property_definition(
 }
 
 #[tauri::command]
-#[allow(non_snake_case)]
 pub fn create_property_definition(
     name: String,
     prop_type: String,
     multi: bool,
-    optionSourceIds: Option<Vec<String>>,
     state: State<DbState>,
     sync_tx: State<OrgSyncTx>,
 ) -> Result<PropertyDefinition, AppError> {
@@ -2536,10 +2516,9 @@ pub fn create_property_definition(
         "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         rusqlite::params![placement_id, def_id, PROPERTIES_BLOCK_ID, pos, now],
     )?;
-    let options_json = serialize_option_source_ids(&optionSourceIds);
     conn.execute(
-        "INSERT INTO property_definitions (id, type, multi, options, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-        rusqlite::params![def_id, prop_type, if multi { 1 } else { 0 }, options_json, now],
+        "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+        rusqlite::params![def_id, prop_type, if multi { 1 } else { 0 }, now],
     )?;
     let _ = sync_tx.0.try_send(());
     Ok(PropertyDefinition {
@@ -2547,172 +2526,29 @@ pub fn create_property_definition(
         name,
         prop_type,
         multi,
-        option_source_ids: optionSourceIds,
         created_at: now,
         updated_at: now,
     })
 }
 
 #[tauri::command]
-#[allow(non_snake_case)]
 pub fn update_property_definition(
     id: String,
     name: String,
     prop_type: String,
     multi: bool,
-    optionSourceIds: Option<Vec<String>>,
     state: State<DbState>,
     sync_tx: State<OrgSyncTx>,
 ) -> Result<PropertyDefinition, AppError> {
-    let mut conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
-
-    // Read the prior options state so we can detect a null/empty →
-    // non-empty transition and trigger the auto-migration that
-    // promotes existing distinct values to option blocks.
-    let prior_options_json: Option<String> = conn
-        .query_row(
-            "SELECT options FROM property_definitions WHERE id = ?1",
-            [&id],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .unwrap_or(None);
-    let prior_sources = deserialize_option_source_ids(&prior_options_json);
-
-    let was_empty = prior_sources.as_ref().map(|v| v.is_empty()).unwrap_or(true);
-    let now_has_sources = optionSourceIds.as_ref().map(|v| !v.is_empty()).unwrap_or(false);
-    let first_configure = was_empty && now_has_sources;
-
-    let mut effective_sources = optionSourceIds.clone().unwrap_or_default();
-
-    // First-time configure: promote any existing property values that
-    // aren't already covered by the new source list. Each distinct
-    // value either reuses its current `ref_block_id` (if set) or seeds
-    // a fresh block under Library with the value's text. All affected
-    // `block_property_values` rows get their `ref_block_id` rebound
-    // before we persist the new options list, so the strict-options
-    // invariant holds end-to-end.
-    if first_configure {
-        let tx = conn.transaction()?;
-        // Collect every (value_id, value_text, ref_block_id) for this
-        // property's rows.
-        let existing: Vec<(String, String, Option<String>)> = {
-            let mut stmt = tx.prepare(
-                "SELECT bpv.id, bpv.value, bpv.ref_block_id \
-                 FROM block_property_values bpv \
-                 JOIN block_properties bp ON bp.id = bpv.property_id \
-                 WHERE bp.property_id = ?1",
-            )?;
-            let it = stmt.query_map([&id], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            })?;
-            it.filter_map(|r| r.ok()).collect()
-        };
-
-        // Build a label → option-block-id map seeded from the new sources
-        // (we resolve them to leaf labels) so we can detect "already an
-        // option" without a runtime resolver round-trip.
-        let mut covered: HashSet<String> = effective_sources.iter().cloned().collect();
-        let mut covered_labels: HashSet<String> = HashSet::new();
-        for source_id in &effective_sources {
-            // If the source is a leaf (no children), its own content
-            // counts as a covered label. Parents and search-kind blocks
-            // are best-effort here (their resolution may shift); for the
-            // initial promotion we only need to avoid duplicating exact
-            // leaf-source labels.
-            let has_children: bool = tx
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM placements WHERE parent_id = ?1)",
-                    [source_id],
-                    |r| r.get::<_, i64>(0).map(|n| n != 0),
-                )
-                .unwrap_or(false);
-            if !has_children {
-                if let Ok(label) = tx.query_row(
-                    "SELECT content FROM blocks WHERE id = ?1",
-                    [source_id],
-                    |r| r.get::<_, String>(0),
-                ) {
-                    covered_labels.insert(label);
-                }
-            }
-        }
-
-        // For each distinct existing value, ensure a covering option
-        // source exists. Refs (ref_block_id IS NOT NULL) just append the
-        // ref'd block; plain values create a new Library entry.
-        let mut value_to_block: std::collections::HashMap<String, String> =
-            std::collections::HashMap::new();
-        for (_vid, val, ref_id_opt) in &existing {
-            if let Some(ref_id) = ref_id_opt {
-                if !covered.contains(ref_id) {
-                    effective_sources.push(ref_id.clone());
-                    covered.insert(ref_id.clone());
-                }
-                continue;
-            }
-            // Plain value — share one block per distinct value text so
-            // multiple legacy rows with the same value land on one option.
-            if value_to_block.contains_key(val) {
-                continue;
-            }
-            if covered_labels.contains(val) {
-                // Already coverable via a leaf-source; nothing to add.
-                continue;
-            }
-            let new_block_id = Uuid::new_v4().to_string();
-            tx.execute(
-                "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?1, ?2, NULL, ?3, ?3)",
-                rusqlite::params![new_block_id, val, now],
-            )?;
-            let placement_id = Uuid::new_v4().to_string();
-            let lib_pos = format!("z{}", &new_block_id[..4]);
-            tx.execute(
-                "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                rusqlite::params![placement_id, new_block_id, LIBRARY_BLOCK_ID, lib_pos, now],
-            )?;
-            effective_sources.push(new_block_id.clone());
-            covered.insert(new_block_id.clone());
-            value_to_block.insert(val.clone(), new_block_id);
-        }
-
-        // Rebind property_value rows that need it: plain values get the
-        // newly-created block as their ref; ref'd values are already
-        // covered above (their existing ref_id was added to sources).
-        for (vid, val, ref_id_opt) in &existing {
-            if ref_id_opt.is_some() { continue; }
-            if let Some(target_id) = value_to_block.get(val) {
-                tx.execute(
-                    "UPDATE block_property_values SET ref_block_id = ?1, updated_at = ?2 WHERE id = ?3",
-                    rusqlite::params![target_id, now, vid],
-                )?;
-            }
-        }
-        tx.commit()?;
-    }
-
-    let final_sources = if optionSourceIds.is_none() && !first_configure {
-        // Caller passed null and there's no migration to do — keep null
-        // (NULL = no options configured). When the caller passes Some([]),
-        // we honour it as "options configured but empty".
-        None
-    } else {
-        Some(effective_sources)
-    };
-
-    let options_json = serialize_option_source_ids(&final_sources);
-
     conn.execute(
         "UPDATE blocks SET content = ?1, updated_at = ?2 WHERE id = ?3",
         rusqlite::params![name, now, id],
     )?;
     conn.execute(
-        "UPDATE property_definitions SET type = ?1, multi = ?2, options = ?3, updated_at = ?4 WHERE id = ?5",
-        rusqlite::params![prop_type, if multi { 1 } else { 0 }, options_json, now, id],
+        "UPDATE property_definitions SET type = ?1, multi = ?2, updated_at = ?3 WHERE id = ?4",
+        rusqlite::params![prop_type, if multi { 1 } else { 0 }, now, id],
     )?;
     // Update block_properties.key for all properties referencing this definition
     conn.execute(
@@ -2723,23 +2559,7 @@ pub fn update_property_definition(
         .query_row("SELECT created_at FROM blocks WHERE id = ?1", [&id], |r| r.get(0))
         .unwrap_or(now);
     let _ = sync_tx.0.try_send(());
-    Ok(PropertyDefinition {
-        id,
-        name,
-        prop_type,
-        multi,
-        option_source_ids: final_sources,
-        created_at,
-        updated_at: now,
-    })
-}
-
-fn serialize_option_source_ids(ids: &Option<Vec<String>>) -> Option<String> {
-    ids.as_ref().map(|v| serde_json::to_string(v).unwrap_or_else(|_| "[]".to_string()))
-}
-
-fn deserialize_option_source_ids(json: &Option<String>) -> Option<Vec<String>> {
-    json.as_ref().and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
+    Ok(PropertyDefinition { id, name, prop_type, multi, created_at, updated_at: now })
 }
 
 #[tauri::command]
@@ -2765,7 +2585,7 @@ pub fn get_property_definitions(
 ) -> Result<Vec<PropertyDefinition>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let mut stmt = conn.prepare(
-        "SELECT pd.id, b.content, pd.type, pd.multi, pd.options, pd.created_at, pd.updated_at \
+        "SELECT pd.id, b.content, pd.type, pd.multi, pd.created_at, pd.updated_at \
          FROM property_definitions pd \
          JOIN blocks b ON b.id = pd.id \
          WHERE b.id NOT IN (SELECT block_id FROM trash) \
@@ -2773,15 +2593,13 @@ pub fn get_property_definitions(
     )?;
     let results = stmt.query_map([], |row| {
         let multi_val: i64 = row.get(3)?;
-        let options_json: Option<String> = row.get(4)?;
         Ok(PropertyDefinition {
             id: row.get(0)?,
             name: row.get(1)?,
             prop_type: row.get(2)?,
             multi: multi_val != 0,
-            option_source_ids: deserialize_option_source_ids(&options_json),
-            created_at: row.get(5)?,
-            updated_at: row.get(6)?,
+            created_at: row.get(4)?,
+            updated_at: row.get(5)?,
         })
     })?;
     let mut items = Vec::new();
@@ -2796,22 +2614,20 @@ pub fn get_property_definition(
 ) -> Result<PropertyDefinition, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let def = conn.query_row(
-        "SELECT pd.id, b.content, pd.type, pd.multi, pd.options, pd.created_at, pd.updated_at \
+        "SELECT pd.id, b.content, pd.type, pd.multi, pd.created_at, pd.updated_at \
          FROM property_definitions pd \
          JOIN blocks b ON b.id = pd.id \
          WHERE pd.id = ?1",
         [&id],
         |row| {
             let multi_val: i64 = row.get(3)?;
-            let options_json: Option<String> = row.get(4)?;
             Ok(PropertyDefinition {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 prop_type: row.get(2)?,
                 multi: multi_val != 0,
-                option_source_ids: deserialize_option_source_ids(&options_json),
-                created_at: row.get(5)?,
-                updated_at: row.get(6)?,
+                created_at: row.get(4)?,
+                updated_at: row.get(5)?,
             })
         },
     ).map_err(|_| AppError::NotFound(id))?;

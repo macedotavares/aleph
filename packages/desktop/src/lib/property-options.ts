@@ -1,85 +1,56 @@
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 
-// One option resolved from a property def's source list. Carries the
-// origin sourceId so the UI can disambiguate when a block reaches
-// multiple sources, and so search-result options remain attributable
-// to their dynamic source.
+// One option resolved from one of the property def's child placements.
+// Carries the originating sourceBlockId / sourcePlacementId so the UI
+// can attribute "this option came from <source>" when needed.
 export interface ResolvedOption {
   block: BlockWithPlacement
-  sourceId: string
+  sourceBlockId: string
+  sourcePlacementId: string
 }
 
-// Resolve a property def's ordered option-source list to a flat,
-// deduped (by block id) list of option blocks. Each source dispatches
-// by kind / children:
-//   - search-kind block  → its search results
-//   - block with children → its direct children (in placement order)
-//   - leaf block         → the block itself
-// Sources that fail to resolve (trashed, missing, broken search) are
-// skipped silently. The caller is responsible for caching — the
-// `useResolvedOptions` hook applies coarse invalidation via the global
-// data-version topic.
+// Resolve a property def's options. The def's child placements ARE the
+// option sources; each one dispatches by kind/children:
+//   - search-kind child   → its search results
+//   - child with children → its direct children
+//   - leaf child          → the child itself
+//
+// The data model is just placements — no separate options column, no
+// `:OPTIONS:` drawer. Edits to the property def's outline (adding /
+// removing / reordering children) are immediately reflected here on
+// the next bump because we read from the live placement table.
 export async function resolveOptions(
-  sourceIds: string[],
+  propertyDefId: string,
 ): Promise<ResolvedOption[]> {
-  if (sourceIds.length === 0) return []
+  const sources = await localDataService.getChildren(propertyDefId)
+  if (sources.length === 0) return []
   const out: ResolvedOption[] = []
   const seen = new Set<string>()
-  for (const sourceId of sourceIds) {
-    const opts = await resolveOneSource(sourceId)
-    for (const block of opts) {
+  for (const src of sources) {
+    const resolved = await resolveOneSource(src)
+    for (const block of resolved) {
       if (seen.has(block.block.id)) continue
       seen.add(block.block.id)
-      out.push({ block, sourceId })
+      out.push({
+        block,
+        sourceBlockId: src.block.id,
+        sourcePlacementId: src.placement.id,
+      })
     }
   }
   return out
 }
 
-async function resolveOneSource(
-  sourceId: string,
-): Promise<BlockWithPlacement[]> {
-  let source
-  try {
-    source = await localDataService.getBlock(sourceId)
-  } catch {
-    return []
-  }
-  if (!source) return []
-
-  if (source.kind === 'search') {
+async function resolveOneSource(src: BlockWithPlacement): Promise<BlockWithPlacement[]> {
+  if (src.block.kind === 'search') {
     try {
-      const query = await localDataService.getSearchQuery(sourceId)
+      const query = await localDataService.getSearchQuery(src.block.id)
       if (!query) return []
-      return await localDataService.executeSearchQuery(sourceId, query)
-    } catch {
-      return []
-    }
+      return await localDataService.executeSearchQuery(src.block.id, query)
+    } catch { return [] }
   }
-
-  const children = await localDataService.getChildren(sourceId)
+  const children = await localDataService.getChildren(src.block.id)
   if (children.length > 0) return children
-
-  // Leaf source — wrap as a single-element list. We need a
-  // BlockWithPlacement to match the result type, so fetch the canonical
-  // placement via the source's ancestor lookup. If the block has no
-  // placement (e.g. it's a freshly-orphan property-value block), we
-  // synthesise a placeholder placement; the option editor only reads
-  // block.id / block.content so this is acceptable.
-  return [
-    {
-      block: source,
-      placement: {
-        id: '',
-        blockId: source.id,
-        parentId: null,
-        position: '',
-        createdAt: source.createdAt,
-      },
-      placementCount: 1,
-      referenceCount: 1,
-      tags: [],
-    } as BlockWithPlacement,
-  ]
+  return [src]
 }
