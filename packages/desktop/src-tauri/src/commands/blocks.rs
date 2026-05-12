@@ -198,6 +198,12 @@ pub struct BlockProperty {
     pub property_type: String,
     #[serde(rename = "propertyMulti")]
     pub property_multi: bool,
+    /// Resolved from PropertyDefinition.options. Carries the same JSON-
+    /// decoded source-id list shape so value editors can constrain
+    /// their autocomplete. Absent when the property def isn't
+    /// configured with options.
+    #[serde(rename = "propertyOptionSourceIds", default, skip_serializing_if = "Option::is_none")]
+    pub property_option_source_ids: Option<Vec<String>>,
     pub source: String,
     pub values: Vec<PropertyValue>,
     #[serde(rename = "createdAt")]
@@ -1947,21 +1953,23 @@ pub fn get_block_properties(
 ) -> Result<Vec<BlockProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
-    // Single query: properties + definition type/multi via LEFT JOIN
+    // Single query: properties + definition type/multi/options via LEFT JOIN
     let mut stmt = conn.prepare(
         "SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
                 bp.created_at, bp.updated_at,
-                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1)
+                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
+                pd.options
          FROM block_properties bp
          LEFT JOIN property_definitions pd ON pd.id = bp.property_id
          WHERE bp.block_id = ?1
          ORDER BY bp.created_at ASC",
     )?;
-    let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64)> =
+    let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64, Option<String>)> =
         stmt.query_map([&block_id], |row| {
             Ok((
                 row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?,
                 row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?,
+                row.get(9)?,
             ))
         })?.filter_map(|r| r.ok()).collect();
 
@@ -1999,7 +2007,7 @@ pub fn get_block_properties(
     }
 
     let mut items = Vec::new();
-    for (id, bid, key, source, prop_def_id, created_at, updated_at, prop_type, multi) in rows {
+    for (id, bid, key, source, prop_def_id, created_at, updated_at, prop_type, multi, options_json) in rows {
         items.push(BlockProperty {
             id: id.clone(),
             block_id: bid,
@@ -2007,6 +2015,7 @@ pub fn get_block_properties(
             key,
             property_type: prop_type,
             property_multi: multi != 0,
+            property_option_source_ids: deserialize_option_source_ids(&options_json),
             source,
             values: values_map.remove(&id).unwrap_or_default(),
             created_at,
@@ -2080,18 +2089,19 @@ pub fn set_block_property(
         )?;
     }
     let values = load_property_values(&conn, &prop_id)?;
-    let (property_type, property_multi) = if let Some(ref def_id) = prop_def_id {
+    let (property_type, property_multi, options_json) = if let Some(ref def_id) = prop_def_id {
         conn.query_row(
-            "SELECT type, multi FROM property_definitions WHERE id = ?1",
+            "SELECT type, multi, options FROM property_definitions WHERE id = ?1",
             rusqlite::params![def_id],
             |row| {
                 let t: String = row.get(0)?;
                 let m: i64 = row.get(1)?;
-                Ok((t, m != 0))
+                let o: Option<String> = row.get(2)?;
+                Ok((t, m != 0, o))
             },
-        ).unwrap_or(("text".to_string(), true))
+        ).unwrap_or(("text".to_string(), true, None))
     } else {
-        ("text".to_string(), true)
+        ("text".to_string(), true, None)
     };
     let prop = BlockProperty {
         id: prop_id,
@@ -2100,6 +2110,7 @@ pub fn set_block_property(
         key,
         property_type,
         property_multi,
+        property_option_source_ids: deserialize_option_source_ids(&options_json),
         source,
         values,
         created_at: prop_created_at,

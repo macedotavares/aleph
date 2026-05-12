@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Block, PropertyValue, PrimitiveType } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
@@ -9,6 +9,7 @@ import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
+import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -36,6 +37,11 @@ interface PropertyValueOutlineItemProps {
   propertyDefId: string
   propertyType?: PrimitiveType
   propertyMulti: boolean
+  // When non-empty, the value editor's autocomplete is constrained to
+  // the runtime-resolved option set from these source block ids
+  // (Stage 3, options-as-nodes). When absent / empty, the editor uses
+  // its native suggestion source (any block with that property).
+  propertyOptionSourceIds?: string[] | undefined
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
@@ -132,6 +138,7 @@ function PropertyValueOutlineItemInner({
   propertyDefId,
   propertyType,
   propertyMulti,
+  propertyOptionSourceIds,
   siblingValues,
   selfIndex,
   onAddValue,
@@ -477,19 +484,37 @@ function PropertyValueOutlineItemInner({
   // property definition anywhere in the workspace. Selecting one rebinds
   // this value's ref to the chosen block (clone semantics) — see the
   // sole-link → clone behavior in handleBlur for the analog path.
+  //
+  // Strict-options mode: when the property def carries option sources,
+  // the popup is constrained to the runtime-resolved set instead of the
+  // ambient "any block used here before" pool. The autocomplete UX is
+  // identical; only the candidate list changes. See
+  // `docs/roadmap.md:177–201` (Stage 3) for the model.
   const [isFocused, setIsFocused] = useState(false)
   const [currentText, setCurrentText] = useState(blockContent)
+  const optionsConstrained = (propertyOptionSourceIds?.length ?? 0) > 0
   const suggestActive =
     isFocused
     && mentionQuery === null
     && tagQuery === null
     && parseSoleLink(currentText) === null
-  const suggestResults = usePropertyValueSuggestions(
+  const ambientSuggestResults = usePropertyValueSuggestions(
     propertyDefId,
-    suggestActive ? currentText : '',
+    suggestActive && !optionsConstrained ? currentText : '',
     blockId,
-    suggestActive,
+    suggestActive && !optionsConstrained,
   )
+  const { options: resolvedOptions } = useResolvedOptions(
+    optionsConstrained ? propertyOptionSourceIds : null,
+  )
+  const suggestResults = useMemo(() => {
+    if (!optionsConstrained) return ambientSuggestResults
+    const q = currentText.trim().toLowerCase()
+    return resolvedOptions
+      .map(ro => ro.block.block)
+      .filter(b => b.id !== blockId)
+      .filter(b => q.length === 0 || (b.content ?? '').toLowerCase().includes(q))
+  }, [optionsConstrained, ambientSuggestResults, resolvedOptions, currentText, blockId])
   const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
   // The suggestion popup only captures Enter once the user has explicitly
   // moved into the list with ArrowDown/Up. Without this gate, focusing an

@@ -9,6 +9,8 @@ import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
+import { PropertyDefOptionsPanel } from './PropertyDefOptionsPanel.js'
+import { usePropertyDefinitions } from './../hooks/usePropertyDefinitions.js'
 import type { SearchQuery } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
@@ -594,6 +596,12 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
   // inside OutlinerInner).
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const isSearchKindHoisted = hoistedBlock?.kind === 'search'
+  // When the hoisted block is itself a property definition, render the
+  // options-source configuration panel (Stage 3) above the outline.
+  // Property defs don't carry a meaningful properties section of their
+  // own, so this slot becomes the natural home for the options editor.
+  const { definitions: allPropDefs } = usePropertyDefinitions()
+  const isPropertyDefHoisted = allPropDefs.some(d => d.id === hoistedBlockId)
 
   const hoistedRef = useRef(hoistedBlockId)
   hoistedRef.current = hoistedBlockId
@@ -794,6 +802,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
           // lives in the setup panel. Render it where properties would
           // normally sit so the hoisted view exposes the filter UI.
           <SearchSetupPanel blockId={hoistedBlockId} />
+        ) : isPropertyDefHoisted ? (
+          <PropertyDefOptionsPanel blockId={hoistedBlockId} />
         ) : (
           <BlockPropertiesSection
             blockId={hoistedBlockId}

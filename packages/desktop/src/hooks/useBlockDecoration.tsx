@@ -15,6 +15,7 @@ import { getBlockRole } from '../lib/block-role.js'
 import { formatDayLabel } from '../lib/calendar.js'
 import { TypeChip } from '../components/decorations/TypeChip.js'
 import { MultiFlag } from '../components/decorations/MultiFlag.js'
+import { OptionsCount } from '../components/decorations/OptionsCount.js'
 
 export interface BlockDecorationInput {
   block: Pick<Block, 'id' | 'kind' | 'content'>
@@ -82,6 +83,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
         trailingChips: [
           <TypeChip key="type" propertyId={input.block.id} />,
           <MultiFlag key="multi" propertyId={input.block.id} />,
+          <OptionsCount key="options" propertyId={input.block.id} />,
         ],
       }
     }

@@ -137,6 +137,10 @@ export interface BlockProperty {
   key: string          // resolved from property definition's name (for display)
   propertyType: PrimitiveType  // resolved from property definition
   propertyMulti: boolean       // resolved from property definition
+  // Resolved from PropertyDefinition.optionSourceIds; when non-empty,
+  // the value editor's autocomplete is constrained to these sources'
+  // runtime-resolved option set (Stage 3).
+  propertyOptionSourceIds?: string[] | undefined
   source: PropertySource
   values: PropertyValue[]
   createdAt: number
