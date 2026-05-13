@@ -11,14 +11,19 @@ export interface TagPropertyWithDef {
 export function useTagProperties(tag: string) {
   const [properties, setProperties] = useState<TagSchemaProperty[]>([])
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
-  const { bump } = useDataVersion()
+  const { bump, version } = useDataVersion()
 
   const fetch = useCallback(() => {
     localDataService.getTagSchema(tag).then(setProperties)
     localDataService.getPropertyDefinitions().then(setDefinitions)
   }, [tag])
 
-  useEffect(() => { fetch() }, [fetch])
+  // Subscribe to the global data version so history-store undo/redo
+  // (which bumps after replay) and any other side-channel write (org
+  // file reload, schema rename cascade) refresh the schema list. The
+  // direct user actions still update optimistically via `setProperties`
+  // below; the version dep ensures replay flows through too.
+  useEffect(() => { fetch() }, [fetch, version])
 
   const addProperty = useCallback(async (propertyId: string) => {
     const updated = await localDataService.addTagProperty(tag, propertyId)
