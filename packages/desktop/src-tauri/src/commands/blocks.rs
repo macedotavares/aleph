@@ -2017,7 +2017,11 @@ pub fn get_block_properties(
     // Single query: properties + definition type/multi + per-tag
     // required-flag (Stage 6) via LEFT JOIN. `is_required` is true when
     // this block carries at least one tag that marks this property as
-    // required on its tag_properties row.
+    // required on its tag_properties row. Trashed property defs are
+    // excluded so the property row disappears from the block's table
+    // as soon as the user trashes the def under the Properties anchor
+    // (same effect as clicking the row's × button — the binding goes
+    // away, the values stay on disk if the def is restored later).
     let mut stmt = conn.prepare(
         "SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
                 bp.created_at, bp.updated_at,
@@ -2031,6 +2035,8 @@ pub fn get_block_properties(
          FROM block_properties bp
          LEFT JOIN property_definitions pd ON pd.id = bp.property_id
          WHERE bp.block_id = ?1
+           AND (bp.property_id IS NULL
+                OR bp.property_id NOT IN (SELECT block_id FROM trash))
          ORDER BY bp.created_at ASC",
     )?;
     let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64, i64)> =

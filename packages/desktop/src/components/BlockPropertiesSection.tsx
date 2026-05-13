@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useTags } from '../hooks/useTags.js'
@@ -79,7 +80,14 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       delete
                     </span>
                   )}
-                  <span className="property-table-key-name">{formatPropertyName(p.key)}</span>
+                  <button
+                    type="button"
+                    className="property-table-key-name"
+                    onClick={() => onHoist(p.propertyId, [PROPERTIES_BLOCK_ID])}
+                    title={`Open ${formatPropertyName(p.key)} (hoist into property def)`}
+                  >
+                    {formatPropertyName(p.key)}
+                  </button>
                 </div>
                 <div className="property-table-values">
                   <PropertyField
