@@ -1847,10 +1847,9 @@ fn get_tag_schema_inner(conn: &rusqlite::Connection, tag: &str) -> Result<Vec<Ta
 }
 
 #[tauri::command]
-#[allow(non_snake_case)]
 pub fn update_tag_property_required(
     tag: String,
-    propertyId: String,
+    property_id: String,
     required: bool,
     state: State<DbState>,
     sync_tx: State<OrgSyncTx>,
@@ -1858,7 +1857,7 @@ pub fn update_tag_property_required(
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     conn.execute(
         "UPDATE tag_properties SET required = ?1 WHERE tag = ?2 AND property_id = ?3",
-        rusqlite::params![if required { 1 } else { 0 }, tag, propertyId],
+        rusqlite::params![if required { 1 } else { 0 }, tag, property_id],
     )?;
     let _ = sync_tx.0.try_send(());
     Ok(())
@@ -1871,9 +1870,8 @@ pub fn update_tag_property_required(
 /// drive the inline apply-tag prompt. Boolean properties are excluded
 /// — they're always "filled" by definition (true / false).
 #[tauri::command]
-#[allow(non_snake_case)]
 pub fn get_missing_required_props(
-    blockId: String,
+    block_id: String,
     tag: String,
     state: State<DbState>,
 ) -> Result<Vec<MissingRequiredProp>, AppError> {
@@ -1895,7 +1893,7 @@ pub fn get_missing_required_props(
            ) \
          ORDER BY tp.position ASC",
     )?;
-    let results = stmt.query_map(rusqlite::params![tag, blockId], |row| {
+    let results = stmt.query_map(rusqlite::params![tag, block_id], |row| {
         let multi_val: i64 = row.get(3)?;
         Ok(MissingRequiredProp {
             property_id: row.get(0)?,

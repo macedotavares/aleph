@@ -197,7 +197,9 @@ function TagSchemaList({
                       p.tagProperty.propertyId,
                       !p.tagProperty.required,
                     )
-                    bump([`tag:${tag}`])
+                    // Global bump so `useTagProperties` (which
+                    // subscribes to the global topic) refetches.
+                    bump()
                   }}
                 />
                 <RemoveButton
