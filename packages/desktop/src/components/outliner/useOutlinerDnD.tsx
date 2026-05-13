@@ -919,6 +919,13 @@ export function useOutlinerDnD({
       if (!bullet) return
       const row = bullet.closest('.outline-item-row[data-row-block-id]') as HTMLElement | null
       if (!row) return
+      // Informational rows (the property def rendered inside a block's
+      // properties table, TagSchemaList rows, references-panel entries)
+      // aren't structurally part of the outline at this location — they
+      // mirror a block whose canonical placement is elsewhere. Dragging
+      // would yank the canonical placement under whatever the user
+      // dropped onto, which is never what the user means here. Bail.
+      if (row.closest('[data-dnd-disabled="true"]') || row.dataset.dndDisabled === 'true') return
       const blockId = row.dataset.rowBlockId
       if (!blockId) return
       const rowKey = row.dataset.rowKey ?? ''

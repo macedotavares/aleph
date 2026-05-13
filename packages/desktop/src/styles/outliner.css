@@ -2115,33 +2115,21 @@ body.outliner-dnd-active * {
 }
 
 .property-table-key {
-  /* Wider than the prior 140px to fit an OutlineItem (bullet + name +
-     decoration chips); flex-basis rather than fixed width so very long
-     property names can grow into more space rather than truncating. */
+  /* Holds the property def rendered as an OutlineItem. No chrome of
+     its own — the row inside looks identical to a regular outline
+     row, per the user's "everything is a node" rule. Width is a
+     flex-basis so very long property names can grow into more space
+     rather than truncating; trashed-icon + name flow inline. */
   flex: 0 0 240px;
-  padding: 2px 8px;
-  background: var(--color-surface-3);
-  border-right: 1px solid var(--color-surface-2);
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-base);
-  color: #555;
-  user-select: none;
   overflow: hidden;
 }
 
-/* Property-name OutlineItem rendered inside the key cell: trim the
-   row's own background / margins so it sits flush in the grey strip
-   rather than fighting the cell's chrome. */
 .property-table-key .outline-item {
   flex: 1;
   min-width: 0;
-}
-
-.property-table-key .outline-item-row {
-  padding-left: 0;
-  background: transparent;
 }
 
 .property-table-key-name {

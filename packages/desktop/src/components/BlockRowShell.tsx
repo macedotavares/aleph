@@ -73,6 +73,14 @@ interface BlockRowShellProps {
   // locks in at the loading-state height and the rest of the panel
   // pops in afterwards.
   asyncBelow?: boolean
+
+  // Suppresses DnD initiation on the row's bullet (useOutlinerDnD's
+  // mousedown handler bails when this is set). Informational rows
+  // mirror a block whose canonical placement is elsewhere; dragging
+  // would yank the canonical placement under the drop target, which
+  // is never what the user intends. Also blocks Tab/indent nesting
+  // via the same gate.
+  dndDisabled?: boolean | undefined
 }
 
 // Canonical layout primitive for any "block row" in the UI.
@@ -97,6 +105,7 @@ export function BlockRowShell({
   onRowContextMenu,
   layoutId,
   asyncBelow = false,
+  dndDisabled = false,
 }: BlockRowShellProps) {
   const hasActionsColumn = actions !== undefined
   const showBelow = below != null && !collapsed
@@ -144,6 +153,7 @@ export function BlockRowShell({
         data-parent-block-id={parentBlockId}
         data-property-value-id={propertyValueId}
         data-property-id={propertyId}
+        data-dnd-disabled={dndDisabled ? 'true' : undefined}
         onContextMenu={onRowContextMenu}
       >
         {hasActionsColumn && (

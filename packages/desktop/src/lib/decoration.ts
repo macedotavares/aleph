@@ -155,4 +155,12 @@ export function applyOverrides(
 export const INFORMATIONAL_OVERRIDE: Partial<Decoration> = {
   motion: false,
   belowSlots: [],
+  // Hide the per-block decoration chips (TypeChip / MultiFlag /
+  // OptionsCount on property defs) in informational contexts — the
+  // block's properties table, TagSchemaList, references panels, etc.
+  // These editors are meant to live only on the hoisted-block title,
+  // where the user has navigated to *that* block specifically and is
+  // making config-level changes. Surfacing them inline turns every
+  // tagged row into a config bar.
+  trailingChips: [],
 }

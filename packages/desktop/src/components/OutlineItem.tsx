@@ -1379,6 +1379,7 @@ export function OutlineItem({
           placementId={item.placement.id}
           placementCount={item.placementCount}
           parentBlockId={parentBlockId}
+          dndDisabled={informational}
           onRowContextMenu={handleRowContextMenu}
           layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
           bullet={
@@ -1436,6 +1437,7 @@ export function OutlineItem({
       placementId={item.placement.id}
       placementCount={item.placementCount}
       parentBlockId={parentBlockId}
+      dndDisabled={informational}
       onRowContextMenu={handleRowContextMenu}
       layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
       bullet={
