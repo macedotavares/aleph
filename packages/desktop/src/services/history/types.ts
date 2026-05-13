@@ -49,6 +49,8 @@ export type Command =
     }
   | { kind: 'addTag'; blockId: string; tag: string }
   | { kind: 'removeTag'; blockId: string; tag: string }
+  | { kind: 'addTagProperty'; tag: string; propertyId: string }
+  | { kind: 'removeTagProperty'; tag: string; propertyId: string }
   | {
       kind: 'setBlockKind'
       blockId: string

@@ -197,6 +197,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'removePropertyValue':
     case 'reorderPropertyValues':
     case 'rebindPropertyValueRef':
+    case 'addTagProperty':
+    case 'removeTagProperty':
       return null
     case 'convertToClone':
       return cmd.containerBlockId
@@ -268,6 +270,19 @@ async function applyCommand(
     case 'removeTag': {
       if (dir === 'undo') await svc.addTag(cmd.blockId, cmd.tag)
       else await svc.removeTag(cmd.blockId, cmd.tag)
+      return
+    }
+    case 'addTagProperty': {
+      if (dir === 'undo') await svc.removeTagProperty(cmd.tag, cmd.propertyId)
+      else await svc.addTagProperty(cmd.tag, cmd.propertyId)
+      return
+    }
+    case 'removeTagProperty': {
+      // Inverse calls addTagProperty, which re-seeds block_properties
+      // rows on existing tagged blocks (flipping 'trashed' rows back
+      // to 'tag' — values survive). Symmetric with the remove path.
+      if (dir === 'undo') await svc.addTagProperty(cmd.tag, cmd.propertyId)
+      else await svc.removeTagProperty(cmd.tag, cmd.propertyId)
       return
     }
     case 'setBlockKind': {

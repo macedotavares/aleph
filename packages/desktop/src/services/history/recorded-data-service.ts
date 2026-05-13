@@ -96,8 +96,19 @@ export class RecordedLocalDataService implements LocalDataService {
   // Schema/definition mutations: not user-recoverable today; left as raw passes.
   addSchemaProperty(tag: string, key: string, propType?: string) { return this.raw.addSchemaProperty(tag, key, propType) }
   removeSchemaProperty(tag: string, key: string) { return this.raw.removeSchemaProperty(tag, key) }
-  addTagProperty(tag: string, propertyId: string) { return this.raw.addTagProperty(tag, propertyId) }
-  removeTagProperty(tag: string, propertyId: string) { return this.raw.removeTagProperty(tag, propertyId) }
+  async addTagProperty(tag: string, propertyId: string) {
+    const result = await this.raw.addTagProperty(tag, propertyId)
+    push({ kind: 'addTagProperty', tag, propertyId })
+    return result
+  }
+  async removeTagProperty(tag: string, propertyId: string) {
+    // Pair-symmetric with addTagProperty: undo re-attaches the property
+    // to the tag (which revives 'trashed' block_properties rows so
+    // values survive). See history-store.ts removeTagProperty case.
+    const result = await this.raw.removeTagProperty(tag, propertyId)
+    push({ kind: 'removeTagProperty', tag, propertyId })
+    return result
+  }
   updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) {
     return this.raw.updateTagPropertyRequired(tag, propertyId, required)
   }
