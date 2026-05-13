@@ -39,6 +39,26 @@ export function useTagProperties(tag: string) {
     bump()
   }, [tag, bump])
 
+  // Reorder the schema rows for this tag. `direction` shifts the row
+  // at `propertyId` one step up or down. The Cmd+↑/↓ handler in
+  // TagSchemaList calls this; the underlying tag_properties.position
+  // values are rewritten as 0..N over the new ordering. See
+  // architecture-audit R10 for the deeper refactor that would let the
+  // canvas-level reorder hooks just work for this surface.
+  const moveProperty = useCallback(async (propertyId: string, direction: 'up' | 'down') => {
+    const idx = properties.findIndex(p => p.propertyId === propertyId)
+    if (idx === -1) return
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+    if (swapIdx < 0 || swapIdx >= properties.length) return
+    const next = properties.slice()
+    const tmp = next[idx]!
+    next[idx] = next[swapIdx]!
+    next[swapIdx] = tmp
+    setProperties(next)
+    await localDataService.reorderTagProperties(tag, next.map(p => p.propertyId))
+    bump()
+  }, [properties, tag, bump])
+
   // Legacy: add by name (creates property definition if needed). `propType`
   // is honored only when a fresh definition is created; the existing
   // definition's type is preserved when the name already exists.
@@ -62,6 +82,7 @@ export function useTagProperties(tag: string) {
     definitions,
     addProperty,
     removeProperty,
+    moveProperty,
     addPropertyByName,
   }
 }

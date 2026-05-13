@@ -392,6 +392,7 @@ the principle. Don't accidentally regress these.
 | **R7**. Re-evaluate V7 when Stage 7 (tag inheritance) lands | conditional | not started | Promote tags to first-class blocks; render via `OutlineItem`. |
 | **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | ✅ shipped 2026-05-09 | New `components/outliner/OutlinerShell.tsx` owns Collapse/Portal/References/Selection/Outliner providers, marquee + selection-actions + outliner-shortcuts hooks, and (opt-in via `hoistedBlockId`) the row-drag DnD hook + overlay. Canvas hooks moved to sibling `canvasHooks.ts`. `Outliner` and `TagView` both wrap with it; TagView gains marquee, selection actions, references, portal, and keyboard shortcuts that were previously missing. DnD opt-out for TagView until tag-scoped drop semantics are designed. |
 | **R9**. Fix V9: remove or replace `BreadcrumbBar`'s `'Home'` fallback | minor | not started | Decide between asserting on unknown root (surfaces upstream routing bugs immediately) and deriving the label from block content (forgiving, but hides bugs). Either way the literal `'Home'` should not ship. Tag-anchor case already routed away in `GlobalSearch.tsx` (2026-05-12); this is the residual latent path. |
+| **R10**. Tag schema bindings should be child placements of the tag block | moderate | not started | Today `tag_properties.position` drives schema order, but TagSchemaList rows render OutlineItems whose canonical placement is under `PROPERTIES_BLOCK_ID`. The canvas-level reorder hooks (Cmd+↑/↓, DnD) move the *Properties* placement, not the tag's schema order, so a shim handler in `TagView.tsx` (2026-05-13) wires Cmd+↑/↓ to a new `reorder_tag_properties` command. Proper fix: represent each schema binding as an `is_reference=1` placement under the tag block — the existing reorder mechanism then "just works" and `tag_properties` becomes a derived index (or drops entirely). Same pattern as Stage 3's options-as-children redesign. Ship-ready follow-up to retire the shim. |
 
 **Recommended sequencing:**
 - **R0 → R1 → R2** is the critical path. R0 is foundational; R1 closes
@@ -410,6 +411,10 @@ the principle. Don't accidentally regress these.
 - **R9** is small, independent, and can land any time. Worth doing
   before adding any new section root, so the choice of fallback
   strategy is in place before the next surface needs it.
+- **R10** retires the per-tag reorder shim. Land it before Stage 7
+  (tag inheritance) — that stage adds more `tag_properties` semantics,
+  which would all need migrating once schema bindings become real
+  placements.
 
 ---
 

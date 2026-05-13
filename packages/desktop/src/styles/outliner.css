@@ -2115,9 +2115,11 @@ body.outliner-dnd-active * {
 }
 
 .property-table-key {
-  width: 140px;
-  flex-shrink: 0;
-  padding: 4px 12px;
+  /* Wider than the prior 140px to fit an OutlineItem (bullet + name +
+     decoration chips); flex-basis rather than fixed width so very long
+     property names can grow into more space rather than truncating. */
+  flex: 0 0 240px;
+  padding: 2px 8px;
   background: var(--color-surface-3);
   border-right: 1px solid var(--color-surface-2);
   display: flex;
@@ -2126,24 +2128,24 @@ body.outliner-dnd-active * {
   font-size: var(--text-base);
   color: #555;
   user-select: none;
+  overflow: hidden;
+}
+
+/* Property-name OutlineItem rendered inside the key cell: trim the
+   row's own background / margins so it sits flush in the grey strip
+   rather than fighting the cell's chrome. */
+.property-table-key .outline-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.property-table-key .outline-item-row {
+  padding-left: 0;
+  background: transparent;
 }
 
 .property-table-key-name {
   font-weight: var(--weight-medium);
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.property-table-key-name:hover,
-.property-table-key-name:focus {
-  color: var(--color-accent);
-  text-decoration: underline;
-  outline: none;
 }
 
 .property-table-key-trashed {

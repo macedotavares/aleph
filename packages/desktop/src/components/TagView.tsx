@@ -55,9 +55,36 @@ function TagSchemaList({
   tag: string
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
 }) {
-  const { propertiesWithDefs, definitions, addProperty, addPropertyByName, removeProperty } = useTagProperties(tag)
+  const { propertiesWithDefs, definitions, addProperty, addPropertyByName, removeProperty, moveProperty } = useTagProperties(tag)
   const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
   const { bump } = useDataVersion()
+  // Local container that captures Cmd+↑/↓ on a focused schema row and
+  // routes it to `moveProperty` (which updates tag_properties.position
+  // for this tag). Capture phase + stopPropagation prevents the
+  // canvas-level reorder hook from also firing — its mover would move
+  // the placement under the Properties anchor, not under this tag's
+  // schema. Architectural follow-up: see audit R10.
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey)) return
+      if (e.shiftKey || e.altKey) return
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+      const active = document.activeElement as Element | null
+      if (!active || !el!.contains(active)) return
+      const row = active.closest<HTMLElement>('.outline-item-row[data-row-block-id]')
+      if (!row) return
+      const blockId = row.dataset.rowBlockId
+      if (!blockId) return
+      e.preventDefault()
+      e.stopPropagation()
+      void moveProperty(blockId, e.key === 'ArrowUp' ? 'up' : 'down')
+    }
+    el.addEventListener('keydown', onKeyDown, true)
+    return () => el.removeEventListener('keydown', onKeyDown, true)
+  }, [moveProperty])
   // Build a quick lookup from property-def block id → its canonical
   // BlockWithPlacement (the def's row under the Properties anchor).
   const blocksById = new Map(propertyDefBlocks.map((b) => [b.block.id, b]))
@@ -162,7 +189,7 @@ function TagSchemaList({
   }, [inputValue, draftType, draftMulti, addPropertyByName, addProperty, selectedSuggestIndex, suggestions, closeDraft])
 
   return (
-    <div>
+    <div ref={listRef}>
       {propertiesWithDefs.map((p) => {
         const item = blocksById.get(p.tagProperty.propertyId)
         if (!item) {

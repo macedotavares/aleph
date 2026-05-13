@@ -2,10 +2,12 @@ import { useMemo } from 'react'
 import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
+import { useChildren } from '../hooks/useChildren.js'
 import { useTags } from '../hooks/useTags.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
+import { OutlineItem } from './OutlineItem.js'
 import { PropertyField } from './PropertyField.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
@@ -27,6 +29,17 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   const { properties, addValue, removeValue, reorderValues, removeProperty, addProperty } = useBlockProperties(blockId)
   const collapseKey = placementId ? `${blockId}:${placementId}:props` : `${blockId}:props`
   const { collapsed, toggle } = useBlockCollapse(collapseKey)
+  // Property defs as real blocks under the Properties anchor — used to
+  // render each property *name* as an OutlineItem in the key cell, so
+  // right-click → context menu, hoist via bullet, decorations
+  // (TypeChip / MultiFlag / OptionsCount), etc. all work without
+  // bespoke UI. Falls back to a plain label if the def block can't be
+  // resolved (e.g. trashed-but-not-yet-filtered orphan).
+  const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
+  const defBlocksById = useMemo(
+    () => new Map(propertyDefBlocks.map(b => [b.block.id, b])),
+    [propertyDefBlocks],
+  )
 
   // Tray of schema-defined-but-not-currently-attached properties: when
   // the user removes a tag-bound property from a tagged block, it
@@ -68,43 +81,53 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
             </div>
           )}
           <div className="property-table">
-            {visible.map((p) => (
-              <div key={p.id} className="property-table-row">
-                <div className="property-table-key">
-                  {p.source === 'trashed' && (
-                    <span
-                      className="material-symbols-rounded property-table-key-trashed"
-                      aria-label="No longer in tag schema"
-                      title="No longer in tag schema"
-                    >
-                      delete
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className="property-table-key-name"
-                    onClick={() => onHoist(p.propertyId, [PROPERTIES_BLOCK_ID])}
-                    title={`Open ${formatPropertyName(p.key)} (hoist into property def)`}
-                  >
-                    {formatPropertyName(p.key)}
-                  </button>
-                </div>
-                <div className="property-table-values">
-                  <PropertyField
-                    property={p}
-                    onAddValue={addValue}
-                    onRemoveValue={removeValue}
-                    onReorderValues={reorderValues}
-                    onHoist={onHoist}
-                    ancestorIds={ancestorIds}
+            {visible.map((p) => {
+              const defBlock = defBlocksById.get(p.propertyId)
+              return (
+                <div key={p.id} className="property-table-row">
+                  <div className="property-table-key">
+                    {p.source === 'trashed' && (
+                      <span
+                        className="material-symbols-rounded property-table-key-trashed"
+                        aria-label="No longer in tag schema"
+                        title="No longer in tag schema"
+                      >
+                        delete
+                      </span>
+                    )}
+                    {defBlock ? (
+                      <OutlineItem
+                        item={defBlock}
+                        parentBlockId={PROPERTIES_BLOCK_ID}
+                        grandparentBlockId={null}
+                        siblings={propertyDefBlocks}
+                        selfIndex={propertyDefBlocks.findIndex(b => b.block.id === defBlock.block.id)}
+                        ancestorIds={[PROPERTIES_BLOCK_ID]}
+                        onHoist={onHoist}
+                        calendarMeta={null}
+                        informational
+                      />
+                    ) : (
+                      <span className="property-table-key-name">{formatPropertyName(p.key)}</span>
+                    )}
+                  </div>
+                  <div className="property-table-values">
+                    <PropertyField
+                      property={p}
+                      onAddValue={addValue}
+                      onRemoveValue={removeValue}
+                      onReorderValues={reorderValues}
+                      onHoist={onHoist}
+                      ancestorIds={ancestorIds}
+                    />
+                  </div>
+                  <RemoveButton
+                    onClick={() => { void removeProperty(p.propertyId) }}
+                    title={`Remove ${formatPropertyName(p.key)} from block`}
                   />
                 </div>
-                <RemoveButton
-                  onClick={() => { void removeProperty(p.propertyId) }}
-                  title={`Remove ${formatPropertyName(p.key)} from block`}
-                />
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}

@@ -112,6 +112,9 @@ export class RecordedLocalDataService implements LocalDataService {
   updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) {
     return this.raw.updateTagPropertyRequired(tag, propertyId, required)
   }
+  reorderTagProperties(tag: string, orderedPropertyIds: string[]) {
+    return this.raw.reorderTagProperties(tag, orderedPropertyIds)
+  }
   getMissingRequiredProps(blockId: string, tag: string) {
     return this.raw.getMissingRequiredProps(blockId, tag)
   }

@@ -289,6 +289,13 @@ export async function updateTagPropertyRequired(
   return invoke<void>('update_tag_property_required', { tag, propertyId, required })
 }
 
+export async function reorderTagProperties(
+  tag: string,
+  orderedPropertyIds: string[],
+): Promise<void> {
+  return invoke<void>('reorder_tag_properties', { tag, orderedPropertyIds })
+}
+
 export async function getMissingRequiredProps(
   blockId: string,
   tag: string,

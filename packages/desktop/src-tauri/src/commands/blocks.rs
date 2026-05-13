@@ -1869,6 +1869,34 @@ pub fn update_tag_property_required(
     Ok(())
 }
 
+/// Reorder a tag's schema rows. `ordered_property_ids` is the full
+/// new ordering — every property id currently bound to the tag must
+/// appear exactly once. Positions are assigned 0..N matching the
+/// supplied order. The user invokes this from TagSchemaList via
+/// Cmd+↑/↓ on a focused schema row. See architecture-audit R10 for
+/// the larger refactor (schema bindings as `is_reference=1`
+/// placements under the tag block) that would let the canvas-level
+/// reorder hooks just work, retiring this command.
+#[tauri::command]
+pub fn reorder_tag_properties(
+    tag: String,
+    ordered_property_ids: Vec<String>,
+    state: State<DbState>,
+    sync_tx: State<OrgSyncTx>,
+) -> Result<(), AppError> {
+    let mut conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let tx = conn.transaction()?;
+    for (idx, pid) in ordered_property_ids.iter().enumerate() {
+        tx.execute(
+            "UPDATE tag_properties SET position = ?1 WHERE tag = ?2 AND property_id = ?3",
+            rusqlite::params![idx as i64, tag, pid],
+        )?;
+    }
+    tx.commit()?;
+    let _ = sync_tx.0.try_send(());
+    Ok(())
+}
+
 /// Return the set of required property definitions on `tag` that
 /// `block_id` has not yet filled. A property counts as filled when at
 /// least one `block_property_values` row carries a non-empty `value`

@@ -86,6 +86,7 @@ export interface LocalDataService {
   addTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
   removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
   updateTagPropertyRequired(tag: string, propertyId: string, required: boolean): Promise<void>
+  reorderTagProperties(tag: string, orderedPropertyIds: string[]): Promise<void>
   getMissingRequiredProps(blockId: string, tag: string): Promise<MissingRequiredProp[]>
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
   setBlockProperty(blockId: string, key: string, value: string, source: string): Promise<BlockProperty>
@@ -186,6 +187,9 @@ class TauriLocalDataService implements LocalDataService {
   removeTagProperty(tag: string, propertyId: string) { return tauri.removeTagProperty(tag, propertyId) }
   updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) {
     return tauri.updateTagPropertyRequired(tag, propertyId, required)
+  }
+  reorderTagProperties(tag: string, orderedPropertyIds: string[]) {
+    return tauri.reorderTagProperties(tag, orderedPropertyIds)
   }
   getMissingRequiredProps(blockId: string, tag: string) {
     return tauri.getMissingRequiredProps(blockId, tag)
