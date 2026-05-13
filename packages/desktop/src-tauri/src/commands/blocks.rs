@@ -218,6 +218,12 @@ pub struct BlockProperty {
     pub property_type: String,
     #[serde(rename = "propertyMulti")]
     pub property_multi: bool,
+    /// True when this property is marked required on at least one of
+    /// the block's tags (Stage 6). Empty value cells render with a
+    /// "required" affordance; PropertyField uses this to style the
+    /// empty placeholder when `values.length === 0`.
+    #[serde(default, rename = "isRequired")]
+    pub is_required: bool,
     pub source: String,
     pub values: Vec<PropertyValue>,
     #[serde(rename = "createdAt")]
@@ -2008,21 +2014,31 @@ pub fn get_block_properties(
 ) -> Result<Vec<BlockProperty>, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
 
-    // Single query: properties + definition type/multi via LEFT JOIN
+    // Single query: properties + definition type/multi + per-tag
+    // required-flag (Stage 6) via LEFT JOIN. `is_required` is true when
+    // this block carries at least one tag that marks this property as
+    // required on its tag_properties row.
     let mut stmt = conn.prepare(
         "SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
                 bp.created_at, bp.updated_at,
-                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1)
+                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
+                EXISTS(
+                  SELECT 1 FROM tag_properties tp
+                  WHERE tp.property_id = bp.property_id
+                    AND tp.required = 1
+                    AND tp.tag IN (SELECT tag FROM block_tags WHERE block_id = bp.block_id)
+                ) AS is_required
          FROM block_properties bp
          LEFT JOIN property_definitions pd ON pd.id = bp.property_id
          WHERE bp.block_id = ?1
          ORDER BY bp.created_at ASC",
     )?;
-    let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64)> =
+    let rows: Vec<(String, String, String, String, Option<String>, i64, i64, String, i64, i64)> =
         stmt.query_map([&block_id], |row| {
             Ok((
                 row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?,
                 row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?, row.get(8)?,
+                row.get(9)?,
             ))
         })?.filter_map(|r| r.ok()).collect();
 
@@ -2060,7 +2076,7 @@ pub fn get_block_properties(
     }
 
     let mut items = Vec::new();
-    for (id, bid, key, source, prop_def_id, created_at, updated_at, prop_type, multi) in rows {
+    for (id, bid, key, source, prop_def_id, created_at, updated_at, prop_type, multi, is_required) in rows {
         items.push(BlockProperty {
             id: id.clone(),
             block_id: bid,
@@ -2068,6 +2084,7 @@ pub fn get_block_properties(
             key,
             property_type: prop_type,
             property_multi: multi != 0,
+            is_required: is_required != 0,
             source,
             values: values_map.remove(&id).unwrap_or_default(),
             created_at,
@@ -2161,6 +2178,11 @@ pub fn set_block_property(
         key,
         property_type,
         property_multi,
+        // set_block_property is rarely on a hot path that needs this
+        // flag (the user just edited a value, so it's not empty). Read
+        // it lazily via the get_block_properties path on next render
+        // rather than re-joining here.
+        is_required: false,
         source,
         values,
         created_at: prop_created_at,

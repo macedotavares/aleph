@@ -142,6 +142,10 @@ export interface BlockProperty {
   key: string          // resolved from property definition's name (for display)
   propertyType: PrimitiveType  // resolved from property definition
   propertyMulti: boolean       // resolved from property definition
+  // True when this property is marked required on at least one of the
+  // block's tags (Stage 6). Empty value cells render with a "required"
+  // affordance to surface the constraint in-place.
+  isRequired?: boolean
   source: PropertySource
   values: PropertyValue[]
   createdAt: number

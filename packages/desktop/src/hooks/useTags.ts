@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
-import { useRequiredFieldsContext } from '../contexts/RequiredFieldsContext.js'
 
 function sanitizeTag(raw: string): string {
   return raw
@@ -21,7 +20,6 @@ function sanitizeTag(raw: string): string {
 export function useTags(blockId: string, initialTags?: string[]) {
   const version = useTopicVersion(`tags:${blockId}`)
   const { bump } = useDataVersion()
-  const requiredFields = useRequiredFieldsContext()
   const [tags, setTags] = useState<string[]>(() => initialTags ?? [])
   const [tagsLoaded, setTagsLoaded] = useState(initialTags !== undefined)
   // Track the version at which we last fetched/seeded so that a subsequent
@@ -63,22 +61,8 @@ export function useTags(blockId: string, initialTags?: string[]) {
         // tagged block appears there without a manual reload.
         `blocks-by-tag:${tag}`,
       ])
-      // Stage 6: if the just-applied tag has required fields the block
-      // hasn't filled, auto-open the inline prompt under the row. We
-      // query *after* the tag is saved so the backend sees the full
-      // tag set when checking schema. Errors here are non-fatal — the
-      // tag is already applied; worst case the user fills the field
-      // later via the warning chip.
-      try {
-        const missing = await localDataService.getMissingRequiredProps(blockId, tag)
-        if (missing.length > 0) {
-          requiredFields.open(blockId)
-        }
-      } catch {
-        // ignore — prompt is best-effort
-      }
     },
-    [blockId, bump, requiredFields],
+    [blockId, bump],
   )
 
   const removeTag = useCallback(

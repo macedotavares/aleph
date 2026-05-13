@@ -23,9 +23,6 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { usePortalContext } from '../contexts/PortalContext.js'
 import { useExpansionDepth, MAX_EXPANSION_DEPTH } from '../contexts/ExpansionDepthContext.js'
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
-import { useRequiredFieldsContext } from '../contexts/RequiredFieldsContext.js'
-import { useMissingRequiredProps } from '../hooks/useMissingRequiredProps.js'
-import { RequiredFieldsPrompt } from './RequiredFieldsPrompt.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 import { INFORMATIONAL_OVERRIDE } from '../lib/decoration.js'
@@ -260,14 +257,6 @@ export function OutlineItem({
   // is explicit; users opening a deep chain of nested panels is a
   // bounded interaction, not a render loop.
   const referencesOpen = expansionAllowed && references.isOpen(item.placement.id)
-  // Stage 6: inline required-fields prompt — keyed by block id (not
-  // placement id) so every clone of the same block surfaces the same
-  // missing-required state in sync. Auto-opens after a tag with
-  // required fields is applied (see useTags.addTag); auto-closes when
-  // the user fills every missing field.
-  const requiredFields = useRequiredFieldsContext()
-  const { missing: missingRequired } = useMissingRequiredProps(item.block.id)
-  const requiredFieldsOpen = expansionAllowed && requiredFields.isOpen(item.block.id) && missingRequired.length > 0
   const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
   const { items: storedChildren } = useChildren(item.block.id)
@@ -1616,18 +1605,6 @@ export function OutlineItem({
               referenceCount={item.referenceCount}
             />
           )}
-          {missingRequired.length > 0 && (
-            <button
-              type="button"
-              className="required-fields-indicator"
-              onClick={(e) => { e.stopPropagation(); requiredFields.toggle(item.block.id) }}
-              onMouseDown={(e) => e.stopPropagation()}
-              title={`${missingRequired.length} required field${missingRequired.length === 1 ? '' : 's'} missing`}
-              aria-label="Missing required fields"
-            >
-              ⚠ {missingRequired.length}
-            </button>
-          )}
           {rowExtrasAppend}
         </>
       }
@@ -1636,13 +1613,13 @@ export function OutlineItem({
       // (no children, no properties). Without this, a portal opened on a
       // leaf row would be invisible — the shell hides `below` while
       // collapsed, and leaf rows default to collapsed.
-      collapsed={(portalLinkId !== null || referencesOpen || requiredFieldsOpen || belowSlotAppend != null) ? false : collapsed}
+      collapsed={(portalLinkId !== null || referencesOpen || belowSlotAppend != null) ? false : collapsed}
       // Async-resizing inner content: portal panels load their target
       // async, the references panel's useBlockReferences fetches async.
       // Skipping the height entrance animation prevents the
       // animation-locks-at-loading-height stagger we hit before.
-      asyncBelow={portalLinkId !== null || referencesOpen || requiredFieldsOpen}
-      below={(portalLinkId !== null || referencesOpen || requiredFieldsOpen || hasProperties || hasChildren || isSearchKind || belowSlotAppend != null) ? (
+      asyncBelow={portalLinkId !== null || referencesOpen}
+      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || isSearchKind || belowSlotAppend != null) ? (
         <>
           {isSearchKind && (
             <SearchSetupPanel
@@ -1674,9 +1651,6 @@ export function OutlineItem({
               onHoist={onHoist}
               onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath)}
             />
-          )}
-          {requiredFieldsOpen && (
-            <RequiredFieldsPrompt blockId={item.block.id} />
           )}
           {hasChildren && !collapsed && children.map((child, index) => {
             // Cycle guard: a block already up the ancestor chain would

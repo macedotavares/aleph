@@ -34,6 +34,10 @@ export function PropertyField({
   // an already-filled field is visual noise that varied awkwardly between
   // single- and multi-value props.
   const isEmpty = property.values.length === 0
+  // Stage 6: when the property is marked required on one of the block's
+  // tags AND no value exists yet, surface the constraint in-place on
+  // the empty add-row instead of as an out-of-band prompt.
+  const showRequiredHint = isEmpty && property.isRequired === true
 
   const handleAddValue = useCallback(async () => {
     if (isCreating.current) return
@@ -80,7 +84,16 @@ export function PropertyField({
           ancestorIds={ancestorIds}
         />
       ))}
-      {isEmpty && <AddBlockRow onAdd={handleAddValue} />}
+      {isEmpty && (
+        <div className={`property-field-add-row${showRequiredHint ? ' property-field-add-row--required' : ''}`}>
+          <AddBlockRow onAdd={handleAddValue} />
+          {showRequiredHint && (
+            <span className="property-field-required-hint" title="This property is required on one of the block's tags">
+              Required
+            </span>
+          )}
+        </div>
+      )}
     </div>
   )
 }

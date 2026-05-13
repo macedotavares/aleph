@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from 'react'
 import { CollapseProvider } from '../../contexts/CollapseContext.js'
 import { PortalProvider } from '../../contexts/PortalContext.js'
 import { ReferencesProvider } from '../../contexts/ReferencesContext.js'
-import { RequiredFieldsProvider } from '../../contexts/RequiredFieldsContext.js'
 import { SelectionProvider, useSelectionContext } from '../../contexts/SelectionContext.js'
 import { OutlinerProvider } from '../../contexts/OutlinerContext.js'
 import {
@@ -56,18 +55,16 @@ export function OutlinerShell({
     <CollapseProvider storageKey={collapseStorageKey} defaultCollapsed={defaultCollapsed ?? false}>
       <PortalProvider>
         <ReferencesProvider>
-          <RequiredFieldsProvider>
-            <SelectionProvider>
-              <ShellInner
-                hoistedBlockId={hoistedBlockId}
-                onHoistFocused={onHoistFocused}
-                onUnhoist={onUnhoist}
-                className={className ?? 'outliner'}
-              >
-                {children}
-              </ShellInner>
-            </SelectionProvider>
-          </RequiredFieldsProvider>
+          <SelectionProvider>
+            <ShellInner
+              hoistedBlockId={hoistedBlockId}
+              onHoistFocused={onHoistFocused}
+              onUnhoist={onUnhoist}
+              className={className ?? 'outliner'}
+            >
+              {children}
+            </ShellInner>
+          </SelectionProvider>
         </ReferencesProvider>
       </PortalProvider>
     </CollapseProvider>
