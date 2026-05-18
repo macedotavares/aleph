@@ -189,6 +189,7 @@ pub fn run() {
             commands::workspace::get_workspace_status,
             commands::workspace::set_workspace_path,
             commands::workspace::create_workspace,
+            commands::workspace::open_url,
             commands::blocks::get_block,
             commands::blocks::get_placement_count,
             commands::blocks::get_rendering_count,

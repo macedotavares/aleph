@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Block, PropertyValue, PrimitiveType } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { openUrl } from '../lib/tauri.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -119,9 +120,25 @@ function TypedValueEditor({
 // Stage 6 / "everything is a node" follow-up: instead of forcing
 // typed input via specialised editors, accept any value and surface
 // a warning chip when the entered value doesn't parse as the
-// declared property type. Returns null when the value matches the
-// type, when the value is empty, or when the type has no meaningful
-// parser (text / image / location / file).
+// declared property type.
+//
+// `parseUrl` tries to build a URL from raw text, prepending https://
+// if no protocol was supplied so "example.com" is treated as a URL
+// the same way most browsers' address bars do. Used both by the
+// mismatch check and by the open-link affordance below.
+function parseUrl(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return null
+  const withScheme = /^[a-z][\w+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const u = new URL(withScheme)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    return u.toString()
+  } catch {
+    return null
+  }
+}
+
 function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: string): string | null {
   if (!propertyType) return null
   const trimmed = content.trim()
@@ -135,14 +152,7 @@ function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: str
       // CAST(value AS REAL) — same parser semantics.
       return Number.isFinite(Number(trimmed)) ? null : 'not a number'
     case 'url':
-      try {
-        // Allow protocol-relative ("example.com") by prepending
-        // https:// — URL constructor otherwise rejects them.
-        new URL(/^[a-z][\w+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`)
-        return null
-      } catch {
-        return 'not a url'
-      }
+      return parseUrl(trimmed) !== null ? null : 'not a url'
     case 'boolean':
       return trimmed === 'true' || trimmed === 'false' ? null : 'not a boolean'
     case 'date':
@@ -766,6 +776,13 @@ function PropertyValueOutlineItemInner({
   const isDate = propertyType === 'date'
   const useTypedEditor = propertyType === 'boolean'
   const mismatchLabel = typeMismatchLabel(propertyType, blockContent)
+  // URL row affordance: render a small "open" button when the
+  // declared type is `url` and the value parses to http(s). The user
+  // can still edit the value inline (contentEditable); the button
+  // routes through Tauri to the OS default browser. No clickable
+  // anchor on the editable text itself — clicking text would race
+  // with editing.
+  const openableUrl = propertyType === 'url' ? parseUrl(blockContent) : null
 
   return (
     <>
@@ -843,9 +860,21 @@ function PropertyValueOutlineItemInner({
       }
       rowExtras={
         <>
+          {openableUrl && (
+            <button
+              type="button"
+              className="property-value-open-url row-inline-chip"
+              onClick={(e) => { e.stopPropagation(); void openUrl(openableUrl) }}
+              onMouseDown={(e) => e.stopPropagation()}
+              title={`Open ${openableUrl} in the default browser`}
+              aria-label="Open in browser"
+            >
+              <span className="material-symbols-rounded" aria-hidden>open_in_new</span>
+            </button>
+          )}
           {mismatchLabel && (
             <span
-              className="property-value-type-mismatch"
+              className="property-value-type-mismatch row-inline-chip"
               title={`Value doesn't match property type "${propertyType}"`}
             >
               {mismatchLabel}

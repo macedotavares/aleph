@@ -54,6 +54,13 @@ export async function createWorkspace(dir: string, filename?: string): Promise<v
   await invoke<void>('create_workspace', { dir, filename: filename ?? null })
 }
 
+// Open `url` in the OS default browser via the platform opener
+// (`open` / `xdg-open` / `start`). Rejects anything that isn't
+// http(s) on the Rust side. Callers should validate URL shape too.
+export async function openUrl(url: string): Promise<void> {
+  await invoke<void>('open_url', { url })
+}
+
 export async function getPlacementCount(id: string): Promise<number> {
   return invoke<number>('get_placement_count', { id })
 }

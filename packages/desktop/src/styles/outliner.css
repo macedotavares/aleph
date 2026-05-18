@@ -2803,6 +2803,23 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   letter-spacing: 0.04em;
 }
 
+/* --------------------------------------------------------------------
+   Convention: any chip / badge / button rendered as a direct child of
+   `.outline-item-row` (via rowExtras) must opt into vertical alignment
+   with the editor's first-line center by adding the `row-inline-chip`
+   class. The 4px top offset matches the tuned offset on `.block-tags`
+   (padding-top: 4px) — the row uses align-items: flex-start, so each
+   inline-chip's 20px-tall body otherwise sits flush with the row's
+   top edge while the editor's first line begins ~14px down.
+
+   New chips: always add `row-inline-chip` to the className. If you
+   forget, the chip will read as "4px too high" — that's a recurring
+   regression the user has flagged multiple times.
+-------------------------------------------------------------------- */
+.row-inline-chip {
+  margin-top: 4px;
+}
+
 /* Type-mismatch chip on a property-value row: shown when the entered
    value doesn't parse as the declared property type. Free-typing is
    allowed everywhere now (rule §10 — value fields are outline
@@ -2821,6 +2838,33 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   user-select: none;
+}
+
+/* "Open in default browser" button on a `url`-typed property value
+   when the value parses as http(s). The user still edits the value
+   inline via contentEditable; this affordance is the launcher. */
+.property-value-open-url {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+
+.property-value-open-url:hover {
+  background: var(--color-accent-bg, rgba(0, 0, 0, 0.04));
+}
+
+.property-value-open-url .material-symbols-rounded {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .property-field-add-row--required {

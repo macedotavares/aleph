@@ -106,3 +106,26 @@ pub fn create_workspace(
 
     app.restart();
 }
+
+/// Open `url` in the OS default browser. Dispatches via the platform
+/// opener (`open` on macOS, `xdg-open` on Linux, `cmd /C start` on
+/// Windows). Frontend callers must validate the URL shape before
+/// calling — we don't sanity-check here beyond the http(s) prefix to
+/// avoid `file://` or `javascript:` routes.
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), AppError> {
+    let lower = url.trim().to_lowercase();
+    if !lower.starts_with("http://") && !lower.starts_with("https://") {
+        return Err(AppError::InvalidInput(format!(
+            "open_url only opens http(s) URLs; got: {url}"
+        )));
+    }
+    #[cfg(target_os = "macos")]
+    let cmd = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(target_os = "linux")]
+    let cmd = std::process::Command::new("xdg-open").arg(&url).spawn();
+    #[cfg(target_os = "windows")]
+    let cmd = std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+    cmd.map_err(|e| AppError::InvalidInput(format!("Failed to open URL: {e}")))?;
+    Ok(())
+}
