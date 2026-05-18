@@ -1035,7 +1035,7 @@ export function OutlineItem({
     onDeleteInstance: handleDeleteBlock,
   })
 
-  useAutoRenamePills(divRef)
+  useAutoRenamePills(divRef, item.block.id, parentBlockId)
 
   // "Editing in N places" hint shown briefly when the user starts typing in
   // a clone. Armed on focus, fires once on the first input event of that

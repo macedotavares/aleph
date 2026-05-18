@@ -1,6 +1,7 @@
 import { useContext, useEffect } from 'react'
 import { DataVersionContext } from '../contexts/DataVersion.js'
-import { localDataService } from '../services/local-data-service.js'
+import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
+import { serializeEditorDOM } from '../lib/editor-dom.js'
 
 // Keep inline-link pills in `el` in sync with their target blocks' current
 // content. A pill is considered "default-labeled" when its text matches the
@@ -8,8 +9,20 @@ import { localDataService } from '../services/local-data-service.js'
 // the target is renamed. Pills whose label diverges from the target's
 // content (e.g. a selection-mention link where the user kept the selected
 // text as the label) are treated as custom and left alone.
-export function useAutoRenamePills(ref: React.RefObject<HTMLElement | null>) {
-  const { subscribe } = useContext(DataVersionContext)
+//
+// When `containingBlockId` is supplied, the hook also persists the renamed
+// pill labels back to `blocks.content` for the containing block. Without
+// this write-back, the DOM is correct in the live editor but the canonical
+// content stored in SQLite still references the old labels — so when the
+// containing block's row unmounts and remounts (hoist, navigation, search
+// result open, …) the editor re-seeds from stale content and the old
+// labels return.
+export function useAutoRenamePills(
+  ref: React.RefObject<HTMLElement | null>,
+  containingBlockId?: string,
+  containingParentBlockId?: string | null,
+) {
+  const { subscribe, bump } = useContext(DataVersionContext)
 
   useEffect(() => {
     const el = ref.current
@@ -20,6 +33,20 @@ export function useAutoRenamePills(ref: React.RefObject<HTMLElement | null>) {
     // Last target content we observed for each id, after marking custom
     // pills. Used to decide which pills track which renames.
     const lastSeen = new Map<string, string>()
+
+    // Persist the editor's current DOM (with freshly renamed pill labels)
+    // back to the containing block's `content` field. Uses the raw service
+    // so this side-effect doesn't enter the user's undo stack — the user
+    // didn't perform the edit; the auto-rename is a passive sync.
+    const persistContainingContent = () => {
+      if (!containingBlockId) return
+      const canonical = serializeEditorDOM(el)
+      void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => {
+        const topics = [`block:${containingBlockId}`]
+        if (containingParentBlockId) topics.push(`children:${containingParentBlockId}`)
+        bump(topics)
+      }).catch(() => {})
+    }
 
     const refreshPillsFor = (id: string) => {
       if (cancelled) return
@@ -47,9 +74,14 @@ export function useAutoRenamePills(ref: React.RefObject<HTMLElement | null>) {
         })
         if (prev === undefined || prev === newContent) return
         // Target was renamed — propagate to pills that track its label.
+        let renamedAny = false
         pills.forEach(pill => {
-          if (pill.dataset.labelTracksTarget === 'true') pill.textContent = newContent
+          if (pill.dataset.labelTracksTarget === 'true' && pill.textContent !== newContent) {
+            pill.textContent = newContent
+            renamedAny = true
+          }
         })
+        if (renamedAny) persistContainingContent()
       }).catch(() => {})
     }
 
@@ -81,5 +113,5 @@ export function useAutoRenamePills(ref: React.RefObject<HTMLElement | null>) {
       for (const unsub of unsubs.values()) unsub()
       unsubs.clear()
     }
-  }, [ref, subscribe])
+  }, [ref, subscribe, bump, containingBlockId, containingParentBlockId])
 }

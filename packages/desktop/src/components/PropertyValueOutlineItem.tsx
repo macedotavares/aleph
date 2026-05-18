@@ -443,7 +443,7 @@ function PropertyValueOutlineItemInner({
     onDeleteInstance: handleDeleteInstance,
   })
 
-  useAutoRenamePills(divRef)
+  useAutoRenamePills(divRef, blockId)
 
   // Drive the bullet from the unified rendering count (placements +
   // property-value references). The bullet is a diamond when this value

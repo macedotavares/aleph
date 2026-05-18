@@ -101,7 +101,7 @@ function HoistTitle({
     }
   }, [])
 
-  useAutoRenamePills(ref)
+  useAutoRenamePills(ref, blockId)
 
   const saveContent = useCallback(
     async (content: string) => {
