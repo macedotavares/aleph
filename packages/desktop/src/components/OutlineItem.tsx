@@ -1292,7 +1292,6 @@ export function OutlineItem({
       if (target.closest('.inline-link')) return
       if (target.closest('.block-tag')) return
       if (target.closest('button, a, input, textarea, select, label')) return
-      if (!item.placement.isReference) return
       e.preventDefault()
       void (async () => {
         await historyStore.batch('reify-on-side-click', async () => {
@@ -1310,7 +1309,7 @@ export function OutlineItem({
         }, item.block.id)
       })()
     },
-    [isPill, isEditingPill, informational, item.placement.id, item.placement.isReference, item.block.id, ctx, bump, parentBlockId],
+    [isPill, isEditingPill, informational, item.placement.id, item.block.id, ctx, bump, parentBlockId],
   )
 
   // In pill non-edit mode, the content div is contentEditable=false and
