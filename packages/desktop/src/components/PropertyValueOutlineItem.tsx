@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Block, PropertyValue, PrimitiveType } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
-import { openUrl } from '../lib/tauri.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -15,6 +14,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
+import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
@@ -747,8 +747,17 @@ function PropertyValueOutlineItemInner({
     if (el) setCurrentText(serializeEditorDOM(el))
   }, [handleInput])
 
-  const handleDivMouseDown = useLinkClickHoist(
+  const handleLinkHoist = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
+  )
+  const handleAutoLinkClick = useAutoLinkClick()
+  const handleDivMouseDown = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      handleAutoLinkClick(e)
+      if (e.defaultPrevented) return
+      void handleLinkHoist(e)
+    },
+    [handleAutoLinkClick, handleLinkHoist],
   )
 
   // Bullet click on a property-value block must hoist via the *canonical*
@@ -776,13 +785,10 @@ function PropertyValueOutlineItemInner({
   const isDate = propertyType === 'date'
   const useTypedEditor = propertyType === 'boolean'
   const mismatchLabel = typeMismatchLabel(propertyType, blockContent)
-  // URL row affordance: render a small "open" button when the
-  // declared type is `url` and the value parses to http(s). The user
-  // can still edit the value inline (contentEditable); the button
-  // routes through Tauri to the OS default browser. No clickable
-  // anchor on the editable text itself — clicking text would race
-  // with editing.
-  const openableUrl = propertyType === 'url' ? parseUrl(blockContent) : null
+  // URL opening is handled by the inline auto-link mechanism (Cmd-click on
+  // any http(s) URL in any block's content — see useAutoLinkClick). No
+  // URL-specific row button here; the mismatch chip still flags malformed
+  // values via `parseUrl`.
 
   return (
     <>
@@ -860,18 +866,6 @@ function PropertyValueOutlineItemInner({
       }
       rowExtras={
         <>
-          {openableUrl && (
-            <button
-              type="button"
-              className="property-value-open-url row-inline-chip"
-              onClick={(e) => { e.stopPropagation(); void openUrl(openableUrl) }}
-              onMouseDown={(e) => e.stopPropagation()}
-              title={`Open ${openableUrl} in the default browser`}
-              aria-label="Open in browser"
-            >
-              <span className="material-symbols-rounded" aria-hidden>open_in_new</span>
-            </button>
-          )}
           {mismatchLabel && (
             <span
               className="property-value-type-mismatch row-inline-chip"

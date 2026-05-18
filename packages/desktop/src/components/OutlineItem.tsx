@@ -20,6 +20,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
+import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
 import { usePortalContext } from '../contexts/PortalContext.js'
 import { useExpansionDepth, MAX_EXPANSION_DEPTH } from '../contexts/ExpansionDepthContext.js'
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
@@ -1292,12 +1293,24 @@ export function OutlineItem({
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
   // alt-click opens, a repeat alt-click on the same pill dismisses.
-  const handleDivMouseDown = useLinkClickHoist(
+  const handleLinkHoist = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
     useCallback(
       (linkBlockId: string) => togglePortal(item.placement.id, linkBlockId),
       [togglePortal, item.placement.id],
     ),
+  )
+  const handleAutoLinkClick = useAutoLinkClick()
+  // Combined mouseDown: auto-link Cmd-click wins first (it only fires with
+  // the modifier and won't be confused with inline-link hoist). Falls
+  // through to the inline-link handler otherwise.
+  const handleDivMouseDown = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      handleAutoLinkClick(e)
+      if (e.defaultPrevented) return
+      void handleLinkHoist(e)
+    },
+    [handleAutoLinkClick, handleLinkHoist],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled

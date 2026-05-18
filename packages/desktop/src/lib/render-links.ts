@@ -12,6 +12,51 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
+// http(s) URLs in plain text. Word-boundary on the left; on the right we
+// stop at whitespace and the brackets/quotes that would never legitimately
+// appear inside a URL. Trailing sentence punctuation (.,;:!?) is trimmed
+// after the match — `see https://example.com.` should not include the
+// period in the link.
+const URL_RE = /\bhttps?:\/\/[^\s<>"'`\[\]{}|\\^]+/g
+const TRAILING_PUNCT_RE = /[.,;:!?)\]}'"`]+$/
+
+/** Trim trailing sentence punctuation that the URL regex greedily captured. */
+function trimUrlTail(match: string): string {
+  return match.replace(TRAILING_PUNCT_RE, '')
+}
+
+/** Return [{ kind: 'text', value } | { kind: 'url', value }] segments of a
+ * plain-text string. URLs are not HTML-escaped; callers must escape them. */
+export function splitUrlSegments(text: string): Array<{ kind: 'text' | 'url'; value: string }> {
+  const out: Array<{ kind: 'text' | 'url'; value: string }> = []
+  URL_RE.lastIndex = 0
+  let last = 0
+  let m: RegExpExecArray | null
+  while ((m = URL_RE.exec(text)) !== null) {
+    const url = trimUrlTail(m[0])
+    if (url.length === 0) continue
+    const matchEnd = m.index + url.length
+    if (m.index > last) out.push({ kind: 'text', value: text.slice(last, m.index) })
+    out.push({ kind: 'url', value: url })
+    last = matchEnd
+    URL_RE.lastIndex = matchEnd
+  }
+  if (last < text.length) out.push({ kind: 'text', value: text.slice(last) })
+  return out
+}
+
+/** Render a plain-text string as HTML, wrapping http(s) URLs in
+ * `<span class="auto-link">`. Non-URL text is HTML-escaped. */
+export function linkifyTextToHtml(text: string): string {
+  return splitUrlSegments(text)
+    .map((seg) =>
+      seg.kind === 'url'
+        ? `<span class="auto-link">${escapeHtml(seg.value)}</span>`
+        : escapeHtml(seg.value),
+    )
+    .join('')
+}
+
 export function hasLinks(content: string): boolean {
   return content.includes('[[id:')
 }
@@ -102,12 +147,13 @@ export function parseSoleLink(content: string): { id: string; label: string } | 
   return { id: only.id, label: only.label }
 }
 
-/** Replace [[id:uuid][label]] with styled spans. All other text is HTML-escaped. */
+/** Replace [[id:uuid][label]] with styled spans. Plain-text segments
+ * additionally have http(s) URLs wrapped as `<span class="auto-link">`. */
 export function renderLinksHTML(content: string): string {
   return tokenize(content)
     .map((t) =>
       t.type === 'text'
-        ? escapeHtml(t.value)
+        ? linkifyTextToHtml(t.value)
         : `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(t.id)}">${escapeHtml(t.label)}</span>`,
     )
     .join('')

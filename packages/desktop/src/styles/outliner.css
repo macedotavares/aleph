@@ -902,6 +902,19 @@ body.outliner-dnd-active * {
   background: #f3f4f6;
 }
 
+/* Auto-detected http(s) URLs in block content. Unlike .inline-link pills,
+   these are editable plain text — only the styling differs. Cmd/Ctrl-click
+   opens the URL in the default browser (handled in useAutoLinkClick).
+   Plain click positions the caret as for any other text — the underline +
+   accent color is the visual cue, the title attribute the discovery cue. */
+.auto-link {
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-accent-strong);
+}
+
 /* Workspace setup — first-launch + missing-workspace screen */
 .workspace-setup {
   position: fixed;
@@ -2838,33 +2851,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   user-select: none;
-}
-
-/* "Open in default browser" button on a `url`-typed property value
-   when the value parses as http(s). The user still edits the value
-   inline via contentEditable; this affordance is the launcher. */
-.property-value-open-url {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 8px;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  background: none;
-  border: none;
-  color: var(--color-accent);
-  cursor: pointer;
-  border-radius: var(--radius-md);
-}
-
-.property-value-open-url:hover {
-  background: var(--color-accent-bg, rgba(0, 0, 0, 0.04));
-}
-
-.property-value-open-url .material-symbols-rounded {
-  font-size: 16px;
-  line-height: 1;
 }
 
 .property-field-add-row--required {

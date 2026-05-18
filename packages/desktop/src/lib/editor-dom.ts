@@ -4,7 +4,14 @@
 // The block editor keeps inline links as atomic "pill" spans while the user
 // edits. The canonical on-disk representation is `[[id:uuid][label]]`. These
 // helpers serialize the DOM back to that syntax and parse it the other way.
+//
+// Plain-text segments also get http(s) URLs wrapped in
+// `<span class="auto-link">`. Unlike pills, auto-link spans are NOT atomic
+// (no contenteditable=false) — they're plain styled text users can edit.
+// `serializeEditorDOM` recurses into them so they round-trip as their text.
 // ---------------------------------------------------------------------------
+
+import { linkifyTextToHtml, splitUrlSegments } from './render-links.js'
 
 const LINK_RE = /\[\[id:([^\]]+)\]\[([^\]]*)\]\]/g
 // Zero-width space. Appended after a trailing pill so the browser has a
@@ -50,7 +57,7 @@ export function renderEditorHtml(content: string): string {
   let lastWasPill = false
   while ((m = LINK_RE.exec(content)) !== null) {
     if (m.index > lastIndex) {
-      html += escapeText(content.slice(lastIndex, m.index))
+      html += linkifyTextToHtml(content.slice(lastIndex, m.index))
       lastWasPill = false
     }
     html += `<span class="inline-link" data-link-id="${escapeAttr(m[1]!)}" contenteditable="false">${escapeText(m[2]!)}</span>`
@@ -58,7 +65,7 @@ export function renderEditorHtml(content: string): string {
     lastWasPill = true
   }
   if (lastIndex < content.length) {
-    html += escapeText(content.slice(lastIndex))
+    html += linkifyTextToHtml(content.slice(lastIndex))
     lastWasPill = false
   }
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
@@ -86,15 +93,35 @@ export function setEditorContent(el: HTMLElement, content: string): void {
   let m: RegExpExecArray | null
   while ((m = LINK_RE.exec(content)) !== null) {
     if (m.index > lastIndex) {
-      el.appendChild(document.createTextNode(content.slice(lastIndex, m.index)))
+      appendLinkifiedText(el, content.slice(lastIndex, m.index))
     }
     el.appendChild(buildPill(m[1]!, m[2]!))
     lastIndex = m.index + m[0].length
   }
   if (lastIndex < content.length) {
-    el.appendChild(document.createTextNode(content.slice(lastIndex)))
+    appendLinkifiedText(el, content.slice(lastIndex))
   }
   ensureTrailingTextNode(el)
+}
+
+/** Append `text` to `parent` as a mix of text nodes and `.auto-link` spans
+ * (one span per detected http(s) URL). Unlike pills, auto-link spans are
+ * editable plain text — they only differ visually and on Cmd-click. */
+function appendLinkifiedText(parent: Node, text: string): void {
+  for (const seg of splitUrlSegments(text)) {
+    if (seg.kind === 'url') {
+      parent.appendChild(buildAutoLink(seg.value))
+    } else if (seg.value.length > 0) {
+      parent.appendChild(document.createTextNode(seg.value))
+    }
+  }
+}
+
+function buildAutoLink(url: string): HTMLSpanElement {
+  const span = document.createElement('span')
+  span.className = 'auto-link'
+  span.textContent = url
+  return span
 }
 
 /** If the last child is a pill, append a zero-width-space text node so
