@@ -712,6 +712,9 @@ function PropertyValueOutlineItemInner({
   // block instead of leaving an orphan whose content happens to be a
   // pill. The orphan is trashed if nothing else references it.
   const handleBlur = useCallback(async () => {
+    // Exit pill edit-mode on blur. handleEditorBlur below still commits
+    // any pending text edits via the existing debounced save path.
+    setIsEditingPill(false)
     handleEditorBlur()
     setIsFocused(false)
     if (isProcessing.current) return
@@ -795,6 +798,35 @@ function PropertyValueOutlineItemInner({
   const isDate = propertyType === 'date'
   const useTypedEditor = propertyType === 'boolean'
   const mismatchLabel = typeMismatchLabel(propertyType, blockContent)
+
+  // Pill mode for value fields whose backing block has multiple
+  // renderings (e.g. `Album.artist → [[Bowie]]` where Bowie is also
+  // placed in Library). Editing the value's text would mutate Bowie's
+  // content workspace-wide; the pill makes that explicit (double-click
+  // to enter edit mode). Pill mode doesn't apply to the typed-editor
+  // path (date picker, boolean toggle) — those aren't text inputs.
+  const isPill = renderingCount > 1 && !isDate && !useTypedEditor
+  const [isEditingPill, setIsEditingPill] = useState(false)
+  const pillModeActive = isPill && !isEditingPill
+  useEffect(() => {
+    if (!isPill && isEditingPill) setIsEditingPill(false)
+  }, [isPill, isEditingPill])
+  useEffect(() => {
+    if (isEditingPill && divRef.current) divRef.current.focus()
+  }, [isEditingPill])
+  const handlePillDoubleClick = useCallback(() => {
+    if (!isPill) return
+    setIsEditingPill(true)
+  }, [isPill])
+  const handlePillKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault()
+        handleDeleteInstance()
+      }
+    },
+    [handleDeleteInstance],
+  )
   // URL opening is handled by the inline auto-link mechanism (Cmd-click on
   // any http(s) URL in any block's content — see useAutoLinkClick). No
   // URL-specific row button here; the mismatch chip still flags malformed
@@ -806,6 +838,7 @@ function PropertyValueOutlineItemInner({
       blockId={blockId}
       propertyValueId={value.id}
       propertyId={propertyId}
+      pillMode={isPill}
       onRowContextMenu={handleRowContextMenu}
       bullet={
         <BlockBulletSmart
@@ -849,16 +882,18 @@ function PropertyValueOutlineItemInner({
             ref={divRef}
             data-block-id={blockId}
             className="block-editor-input"
-            contentEditable
+            contentEditable={!pillModeActive}
             suppressContentEditableWarning
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
-            onKeyDown={handleKeyDownWithMention}
+            tabIndex={pillModeActive ? -1 : undefined}
+            onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
             onInput={handleInputWithSuggest}
             onFocus={handleFocusWithSuggest}
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
+            onDoubleClick={handlePillDoubleClick}
             onPaste={(e) => {
               // Property values are single-cell — strip formatting AND
               // collapse newlines so a multi-line paste lands as one value.

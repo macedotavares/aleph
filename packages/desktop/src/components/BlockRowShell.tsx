@@ -81,6 +81,17 @@ interface BlockRowShellProps {
   // is never what the user intends. Also blocks Tab/indent nesting
   // via the same gate.
   dndDisabled?: boolean | undefined
+
+  // When true, the row renders in "pill mode": the content cell is
+  // visually compact (accent background, rounded) and starts out
+  // non-editable. The row owner is expected to toggle the content's
+  // `contentEditable` and place a double-click gesture to enter edit
+  // mode. Bullet, children container, and rowExtras render unchanged.
+  //
+  // Rule §10: this is a decoration on the existing row primitive, not a
+  // parallel "pill component". Pill mode is the visual treatment for
+  // any block whose `renderingCount > 1` (clones).
+  pillMode?: boolean | undefined
 }
 
 // Canonical layout primitive for any "block row" in the UI.
@@ -106,6 +117,7 @@ export function BlockRowShell({
   layoutId,
   asyncBelow = false,
   dndDisabled = false,
+  pillMode = false,
 }: BlockRowShellProps) {
   const hasActionsColumn = actions !== undefined
   const showBelow = below != null && !collapsed
@@ -120,6 +132,7 @@ export function BlockRowShell({
   const rowClasses = ['outline-item-row']
   if (rowClassName) rowClasses.push(rowClassName)
   if (selected) rowClasses.push('is-selected')
+  if (pillMode) rowClasses.push('is-pill-mode')
 
   // Animations live on the row wrapper, not on the children container.
   // - `layout="position"` animates only position changes (Y/X), never size.

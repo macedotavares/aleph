@@ -1245,7 +1245,54 @@ export function OutlineItem({
   // Empty block auto-trash on blur. Inline-link pills are already in the DOM
   // (useBlockEditor mounted them and they survive focus/blur), so there's no
   // re-rendering to do here.
+  // Pill mode: blocks with multiple renderings (other placements or
+  // property-value refs) render their content as a non-editable pill
+  // instead of an editable text field. Edits to a clone's content
+  // propagate to every rendering, so we require an explicit double-click
+  // gesture to enter edit mode. Informational rows already render in a
+  // decoration-cleared mode (e.g. references panel) — no extra chrome.
+  const totalRenderingCount = item.placementCount + (item.propValueRefCount ?? 0)
+  const isPill = totalRenderingCount > 1 && !informational
+  const [isEditingPill, setIsEditingPill] = useState(false)
+  const pillModeActive = isPill && !isEditingPill
+  // When a clone's renderingCount drops back to 1 (the other placement
+  // was removed elsewhere), exit any open edit-mode silently.
+  useEffect(() => {
+    if (!isPill && isEditingPill) setIsEditingPill(false)
+  }, [isPill, isEditingPill])
+  // After the user double-clicks a pill, React swaps contentEditable=true
+  // on next render — refocus so the editor receives subsequent keystrokes.
+  useEffect(() => {
+    if (isEditingPill && divRef.current) divRef.current.focus()
+  }, [isEditingPill, divRef])
+
+  const handlePillDoubleClick = useCallback(() => {
+    if (!isPill) return
+    setIsEditingPill(true)
+  }, [isPill])
+
+  // In pill non-edit mode, the content div is contentEditable=false and
+  // useBlockEditor's keystroke pipeline (which intercepts Cmd+Backspace,
+  // arrow nav, etc.) doesn't run on input events because there is no
+  // editor input to fire. Plain Backspace / Delete on a focused pill
+  // should still detach the placement — same intent as Cmd+Backspace,
+  // same handler. Editing mode (isEditingPill=true) routes through the
+  // normal editor keydown wrapper instead.
+  const handlePillKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault()
+        void handleDeleteBlock()
+      }
+    },
+    [handleDeleteBlock],
+  )
+
   const handleBlur = useCallback(async () => {
+    // Exit pill edit-mode on blur. The existing handleEditorBlur path
+    // below still runs (debounced save flush + auto-trash + sole-link
+    // → clone conversion).
+    setIsEditingPill(false)
     handleEditorBlur()
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
     if (ctx.isBlockMoving(item.block.id)) return  // guard: block is mid-move (context-level, survives remount)
@@ -1457,6 +1504,7 @@ export function OutlineItem({
       placementCount={item.placementCount}
       parentBlockId={parentBlockId}
       dndDisabled={informational}
+      pillMode={isPill}
       onRowContextMenu={handleRowContextMenu}
       layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
       bullet={
@@ -1479,16 +1527,22 @@ export function OutlineItem({
             ref={divRef}
             data-block-id={item.block.id}
             className="block-editor-input"
-            contentEditable
+            contentEditable={!pillModeActive}
             suppressContentEditableWarning
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
-            onKeyDown={handleKeyDownWithMention}
+            // tabIndex={-1} on a non-editable pill makes click-to-focus
+            // work — needed so the row's keydown receives Backspace.
+            // Editable rows manage focus through contentEditable's own
+            // tab default; we don't add tabIndex there.
+            tabIndex={pillModeActive ? -1 : undefined}
+            onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
             onInput={handleInputWithCloneWarning}
             onFocus={handleFocusWithCloneWarning}
             onBlur={handleBlur}
             onMouseDown={handleDivMouseDown}
+            onDoubleClick={handlePillDoubleClick}
             onPaste={handlePaste}
             // Seed the editable's DOM during render so text + pills paint
             // in the first frame. useBlockEditor's mount effect skips its

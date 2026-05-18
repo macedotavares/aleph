@@ -902,6 +902,56 @@ body.outliner-dnd-active * {
   background: #f3f4f6;
 }
 
+/* Pill mode — applied to any row whose underlying block has more than one
+   rendering (clones). The content cell renders as a compact, non-editable
+   pill (accent background, rounded corners) instead of an editable text
+   field. Single-click positions the caret for selection; double-click on
+   the content enters edit mode (the row owner toggles the contentEditable
+   attribute via local state). Same bullet, same children container, same
+   rowExtras — only the content shape changes.
+
+   When the content's `contentEditable` is true (edit mode), the styling
+   reverts to the regular .block-editor-input so the user sees an explicit
+   "I'm editing this" affordance. The `[contenteditable="true"]` override
+   below handles the transition without a class swap. */
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input,
+.outline-item-row.is-pill-mode > .block-editor-input {
+  background: var(--color-accent-bg);
+  color: var(--color-accent-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 6px;
+  min-height: 0;
+  align-self: flex-start;
+  flex: 0 1 auto;
+  cursor: default;
+}
+
+/* Inline-link pills nested inside a pill row's content lose their own
+   accent background — the outer pill already supplies it. Just keep
+   the text styling. */
+.outline-item-row.is-pill-mode .inline-link {
+  background: transparent;
+  padding: 0;
+}
+
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input[contenteditable="true"],
+.outline-item-row.is-pill-mode > .block-editor-input[contenteditable="true"] {
+  background: var(--color-bg);
+  color: inherit;
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  outline: 2px solid var(--color-accent-strong);
+  cursor: text;
+}
+
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input[contenteditable="true"] .inline-link,
+.outline-item-row.is-pill-mode > .block-editor-input[contenteditable="true"] .inline-link {
+  /* Restore the nested-pill background in edit mode so block-refs stay
+     visually distinct from the surrounding text. */
+  background: var(--color-accent-bg);
+  padding: 0 4px;
+}
+
 /* Auto-detected http(s) URLs in block content. Unlike .inline-link pills,
    these are editable plain text — only the styling differs. Cmd/Ctrl-click
    opens the URL in the default browser (handled in useAutoLinkClick).
