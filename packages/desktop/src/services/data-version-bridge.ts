@@ -1,0 +1,24 @@
+// Module-level bump bridge so the service layer can emit topic bumps
+// without depending on React context. Mirrors the historyStore pattern:
+// the DataVersionProvider calls `setBumpBridge(bump)` on mount; service
+// methods (createPlacement, removePlacement, etc.) call `bridgeBump(...)`
+// to notify the same subscribers a React-side `bump()` would notify.
+//
+// Without this, mutations performed inside service methods don't reach
+// subscribers that listen to topic-scoped versions (`block:<id>`,
+// `children:<id>`) — every caller would otherwise have to remember to
+// emit the bump itself, and the easy-to-miss cases (a new placement
+// created elsewhere should also notify the target block's renderingCount
+// subscribers) are exactly the ones that cause stale-view bugs.
+
+type BumpFn = (topics?: string[]) => void
+
+let bumpFn: BumpFn | null = null
+
+export function setBumpBridge(fn: BumpFn): void {
+  bumpFn = fn
+}
+
+export function bridgeBump(topics?: string[]): void {
+  bumpFn?.(topics)
+}

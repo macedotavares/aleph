@@ -21,6 +21,7 @@ import type * as tauri from '../../lib/tauri.js'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import type { Command } from './types.js'
+import { bridgeBump } from '../data-version-bridge.js'
 
 /**
  * Decorates a raw LocalDataService and pushes typed history commands for each
@@ -233,6 +234,12 @@ export class RecordedLocalDataService implements LocalDataService {
       ...(isReference !== undefined ? { isReference } : {}),
     }
     push(cmd, blockId)
+    // Bump the target block's topic so subscribers tracking its
+    // renderingCount (e.g. property-value cells deciding pill mode) see
+    // the new placement immediately. Without this, a value cell whose
+    // backing block just gained another rendering elsewhere stays in
+    // row mode until some unrelated view-change recomputes its count.
+    bridgeBump([`block:${blockId}`])
     return result
   }
 

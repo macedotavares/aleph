@@ -1,6 +1,7 @@
 import type { BlockWithPlacement } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
+import { bridgeBump } from '../data-version-bridge.js'
 
 /**
  * Helpers for mutations whose inverse needs pre-state that the data-service
@@ -55,6 +56,10 @@ export async function recordRemovePlacement(
     parentId,
     position,
   }, blockId)
+  // Bump the target block's topic — renderingCount just dropped by one.
+  // Subscribers (pill-mode value cells, clone-bullet bullets) need to
+  // re-fetch so a demoted clone returns to its singleton appearance.
+  bridgeBump([`block:${blockId}`])
 }
 
 /**
@@ -85,6 +90,7 @@ export async function recordDeletePlacementOrTrash(
     // delete of a Library row with no other references.
     await svc().trashBlock(blockId)
     historyStore.run({ kind: 'trashBlock', blockId }, blockId)
+    bridgeBump([`block:${blockId}`])
   }
 }
 
@@ -193,4 +199,8 @@ export async function recordConvertToClone(
     libraryPlacementWasCreated: false,
     libraryPosition,
   }, containerBlockId)
+  // The referenced block just gained a rendering — bump its topic so
+  // subscribers tracking its renderingCount (e.g. property-value cells
+  // deciding pill mode) update without waiting for a view change.
+  bridgeBump([`block:${referencedBlockId}`])
 }

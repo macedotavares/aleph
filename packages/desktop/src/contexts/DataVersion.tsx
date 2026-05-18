@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
+import { setBumpBridge } from '../services/data-version-bridge.js'
 
 type BumpFn = (topics?: string[]) => void
 
@@ -61,6 +62,12 @@ export function DataVersionProvider({ children }: { children: React.ReactNode })
       listeners.current.get(topic)?.forEach(cb => cb())
     }
   }, [])
+
+  // Expose the bump to the service-layer bridge so non-React code can
+  // emit topic bumps too. Runs once per Provider mount.
+  useEffect(() => {
+    setBumpBridge(bump)
+  }, [bump])
 
   const setChildrenOverride = useCallback(
     (parentKey: string, items: BlockWithPlacement[]) => {
