@@ -108,23 +108,50 @@ function TypedValueEditor({
       </label>
     )
   }
-  if (propertyType === 'number') {
-    return (
-      <input
-        type="number"
-        className="typed-editor typed-editor-number"
-        value={value}
-        placeholder="0"
-        // Stay locale-permissive: don't enforce step or min/max in the
-        // input. Filtering happens at the search compiler, which casts
-        // bpv.value to REAL — anything `Number(value)` can parse round-
-        // trips correctly. Empty string is a valid "unset" value.
-        onChange={e => handleChange(e.target.value)}
-      />
-    )
-  }
-  // text, image, location, file — fall through to regular contentEditable
+  // number / text / url / image / location / file — fall through to
+  // the regular contentEditable path so the user can type anything
+  // (or link a block via @-mention). Type-mismatch warning is
+  // surfaced as a chip on the row, not as a gating input. See
+  // `useTypeMismatchWarning` below.
   return null
+}
+
+// Stage 6 / "everything is a node" follow-up: instead of forcing
+// typed input via specialised editors, accept any value and surface
+// a warning chip when the entered value doesn't parse as the
+// declared property type. Returns null when the value matches the
+// type, when the value is empty, or when the type has no meaningful
+// parser (text / image / location / file).
+function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: string): string | null {
+  if (!propertyType) return null
+  const trimmed = content.trim()
+  if (trimmed.length === 0) return null
+  switch (propertyType) {
+    case 'number':
+      // Number() coerces empty strings to 0 — guard above. Anything
+      // Number() can parse to a finite value counts as a number;
+      // locale separators ("1,5") still register as NaN here, which
+      // is fine because the search compiler also casts via SQLite
+      // CAST(value AS REAL) — same parser semantics.
+      return Number.isFinite(Number(trimmed)) ? null : 'not a number'
+    case 'url':
+      try {
+        // Allow protocol-relative ("example.com") by prepending
+        // https:// — URL constructor otherwise rejects them.
+        new URL(/^[a-z][\w+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`)
+        return null
+      } catch {
+        return 'not a url'
+      }
+    case 'boolean':
+      return trimmed === 'true' || trimmed === 'false' ? null : 'not a boolean'
+    case 'date':
+    case 'text':
+    case 'image':
+    case 'location':
+    case 'file':
+      return null
+  }
 }
 
 function PropertyValueOutlineItemInner({
@@ -728,18 +755,17 @@ function PropertyValueOutlineItemInner({
   )
 
   // Date cells route to a dedicated picker → day-block-clone path (see
-  // DatePropertyValue). Other primitive types still use the inline typed
-  // editors. Plain text and the editors that need a workspace assets
-  // folder (image/file/location) fall through to contentEditable.
+  // DatePropertyValue). Boolean still uses an inline checkbox. Other
+  // primitive types (number / url / text / image / location / file)
+  // fall through to the regular contentEditable path so the user can
+  // freely type or @-mention; a type-mismatch warning is surfaced via
+  // a row chip when the entered value doesn't parse as the declared
+  // type. The previous specialised number input gated input (rejecting
+  // anything non-numeric in the field), which fought the rule §10
+  // intent that value fields behave like normal outline content.
   const isDate = propertyType === 'date'
-  const useTypedEditor =
-    !isDate &&
-    propertyType
-    && propertyType !== 'text'
-    && propertyType !== 'url'
-    && propertyType !== 'image'
-    && propertyType !== 'location'
-    && propertyType !== 'file'
+  const useTypedEditor = propertyType === 'boolean'
+  const mismatchLabel = typeMismatchLabel(propertyType, blockContent)
 
   return (
     <>
@@ -817,6 +843,14 @@ function PropertyValueOutlineItemInner({
       }
       rowExtras={
         <>
+          {mismatchLabel && (
+            <span
+              className="property-value-type-mismatch"
+              title={`Value doesn't match property type "${propertyType}"`}
+            >
+              {mismatchLabel}
+            </span>
+          )}
           {tags.length > 0 && (
             <div className="block-tags">
               {tags.map((tag) => (
