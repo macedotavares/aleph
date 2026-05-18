@@ -51,8 +51,13 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // [draggable="true"] is here so native HTML5 DnD on any handle
       // takes priority over starting a marquee — without it, the
       // marquee's preventDefault on mousedown cancels the drag init.
+      // `.block-editor-input[contenteditable="false"]` covers pill-mode
+      // content cells: they're not text editors, so marquee shouldn't
+      // start there, but they DO need their own mousedown / dblclick
+      // sequence (the pill's double-click-to-edit gesture). Without
+      // this, marquee's preventDefault would suppress the dblclick.
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"]'
       )
     }
 
