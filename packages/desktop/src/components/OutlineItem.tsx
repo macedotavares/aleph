@@ -1271,6 +1271,48 @@ export function OutlineItem({
     setIsEditingPill(true)
   }, [isPill])
 
+  // Click on the empty space of a pill row (outside the pill content,
+  // bullet, and rowExtras) → reify the placement into a standalone
+  // wrapper block. The wrapper's content is `[[id:UUID][label]]` (a
+  // mention pill) and typing extends it. This is the way to convert a
+  // pure clone reference into "a node that mentions X" — same primitive
+  // Shift+Enter and Tab already use for the same kind of conversion.
+  const handleRowClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!isPill || isEditingPill) return
+      if (informational) return
+      const target = e.target as HTMLElement
+      // Bail when the click already had a more specific home: the pill
+      // editor (it focuses itself), the bullet (its own handler), a
+      // chip / tag in rowExtras, a popup, etc.
+      if (target.closest('.block-editor-input')) return
+      if (target.closest('.outline-item-bullet')) return
+      if (target.closest('.outline-item-actions')) return
+      if (target.closest('.block-decoration-chips')) return
+      if (target.closest('.inline-link')) return
+      if (target.closest('.block-tag')) return
+      if (target.closest('button, a, input, textarea, select, label')) return
+      if (!item.placement.isReference) return
+      e.preventDefault()
+      void (async () => {
+        await historyStore.batch('reify-on-side-click', async () => {
+          const libPosition = generateKeyBetween(null, null)
+          const wrapper = await recordReifyPlacementToWrapper(
+            item.placement.id,
+            item.block.id,
+            libPosition,
+          )
+          // Focus the wrapper's editor so the user can type immediately.
+          // requestFocus seeds the focus through the OutlinerContext;
+          // useBlockEditor's mount effect then places the caret at end.
+          ctx.requestFocus(wrapper.block.id)
+          bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
+        }, item.block.id)
+      })()
+    },
+    [isPill, isEditingPill, informational, item.placement.id, item.placement.isReference, item.block.id, ctx, bump, parentBlockId],
+  )
+
   // In pill non-edit mode, the content div is contentEditable=false and
   // useBlockEditor's keystroke pipeline (which intercepts Cmd+Backspace,
   // arrow nav, etc.) doesn't run on input events because there is no
@@ -1506,6 +1548,7 @@ export function OutlineItem({
       dndDisabled={informational}
       pillMode={isPill}
       onRowContextMenu={handleRowContextMenu}
+      onRowClick={handleRowClick}
       layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
       bullet={
         <BlockBulletSmart

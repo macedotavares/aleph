@@ -59,6 +59,13 @@ interface BlockRowShellProps {
   // Callers must call e.preventDefault() to suppress the system menu.
   onRowContextMenu?: (e: MouseEvent<HTMLDivElement>) => void
 
+  // Click handler bound to the row element. Lets callers react when the
+  // user clicks anywhere on the row that isn't a more specific interactive
+  // child (bullet, content cell, chip in rowExtras). Used by pill rows to
+  // reify the placement into a wrapper block on a side-click — see
+  // OutlineItem's `handleRowClick`.
+  onRowClick?: (e: MouseEvent<HTMLDivElement>) => void
+
   // Stable id for motion's shared layout transitions. When the row
   // unmounts in one place and another row with the same id mounts
   // elsewhere (Tab indent / Shift+Tab dedent), motion captures the old
@@ -114,6 +121,7 @@ export function BlockRowShell({
   itemClassName,
   rowClassName,
   onRowContextMenu,
+  onRowClick,
   layoutId,
   asyncBelow = false,
   dndDisabled = false,
@@ -168,6 +176,7 @@ export function BlockRowShell({
         data-property-id={propertyId}
         data-dnd-disabled={dndDisabled ? 'true' : undefined}
         onContextMenu={onRowContextMenu}
+        onClick={onRowClick}
       >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>
