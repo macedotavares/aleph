@@ -1541,7 +1541,14 @@ export function OutlineItem({
             onInput={handleInputWithCloneWarning}
             onFocus={handleFocusWithCloneWarning}
             onBlur={handleBlur}
-            onMouseDown={handleDivMouseDown}
+            onMouseDown={(e) => {
+              handleDivMouseDown(e)
+              if (e.defaultPrevented) return
+              // Force focus on the pill so plain Backspace fires
+              // handlePillKeyDown. tabindex="-1" alone doesn't reliably
+              // move focus on mouse click in some WebKit builds.
+              if (pillModeActive) e.currentTarget.focus()
+            }}
             onDoubleClick={handlePillDoubleClick}
             onPaste={handlePaste}
             // Seed the editable's DOM during render so text + pills paint

@@ -924,6 +924,17 @@ body.outliner-dnd-active * {
   align-self: flex-start;
   flex: 0 1 auto;
   cursor: default;
+  outline: none;
+}
+
+/* Focus indicator on a clicked pill so the user knows it's selected and
+   ready to receive Backspace. Uses box-shadow instead of outline so the
+   ring doesn't disturb the row's height. */
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus-visible,
+.outline-item-row.is-pill-mode > .block-editor-input:focus-visible,
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus,
+.outline-item-row.is-pill-mode > .block-editor-input:focus {
+  box-shadow: 0 0 0 2px var(--color-accent-strong);
 }
 
 /* Inline-link pills nested inside a pill row's content lose their own
