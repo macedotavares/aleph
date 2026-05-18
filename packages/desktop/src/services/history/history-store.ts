@@ -1,5 +1,6 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
+import { setEditorContent } from '../../lib/editor-dom.js'
 
 const CAPACITY = 500
 
@@ -382,7 +383,13 @@ async function applyCommand(
 function setBlockDomContent(blockId: string, content: string): void {
   const el = document.querySelector<HTMLDivElement>(`[data-block-id="${cssEscape(blockId)}"]`)
   if (!el) return
-  el.textContent = content
+  // Rebuild the DOM via setEditorContent so `[[id:UUID][label]]` segments
+  // become atomic pill spans again. A plain `textContent = content` dump
+  // worked for trivial text-only blocks but exposed the raw link syntax
+  // inside any block whose content held a mention — most visible during
+  // undo in pill edit mode, where the freshly-undone content lost its
+  // pill structure.
+  setEditorContent(el, content)
   // Reset autosave timer with the new content. Don't focus here — the store
   // focuses the primary block once at the end of the batch.
   el.dispatchEvent(new Event('input', { bubbles: true }))
