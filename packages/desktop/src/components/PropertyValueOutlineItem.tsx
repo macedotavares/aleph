@@ -10,7 +10,7 @@ import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -454,6 +454,13 @@ function PropertyValueOutlineItemInner({
   // referenceCount adds inline mentions on top of renderings so the
   // badge matches the references section (renderings + mentions).
   const dataVersion = useDataVersion()
+  // Re-run renderingCount / referenceCount when the value's target block
+  // gets a new placement or a new mention elsewhere — those bumps are
+  // topic-scoped (`block:<id>`), not global, so `dataVersion.version`
+  // alone doesn't catch them. Without this, writing a bare-text value
+  // first and @-mentioning it elsewhere later wouldn't promote the value
+  // cell to a pill until the next view change.
+  const blockTopicVersion = useTopicVersion(`block:${blockId}`)
   const [renderingCount, setRenderingCount] = useState(0)
   const [referenceCount, setReferenceCount] = useState(0)
   useEffect(() => {
@@ -473,7 +480,7 @@ function PropertyValueOutlineItemInner({
         setReferenceCount(0)
       })
     return () => { cancelled = true }
-  }, [blockId, dataVersion.version])
+  }, [blockId, dataVersion.version, blockTopicVersion])
 
   const mentionResults = useSearchBlocks(mentionQuery)
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
