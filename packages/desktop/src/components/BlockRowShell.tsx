@@ -176,7 +176,17 @@ export function BlockRowShell({
         data-property-id={propertyId}
         data-dnd-disabled={dndDisabled ? 'true' : undefined}
         onContextMenu={onRowContextMenu}
-        onClick={onRowClick}
+        onClick={(e) => {
+          // TEMP DIAGNOSTIC: confirm the row's onClick fires at all.
+          // eslint-disable-next-line no-console
+          console.log('[row-onClick]', {
+            blockId,
+            pillMode,
+            hasHandler: !!onRowClick,
+            targetTag: (e.target as HTMLElement).tagName,
+          })
+          onRowClick?.(e)
+        }}
       >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>
