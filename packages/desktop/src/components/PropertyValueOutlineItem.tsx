@@ -386,6 +386,15 @@ function PropertyValueOutlineItemInner({
     }
   }, [blockId, value.id, propertyId, onRemoveValue, ctx, bump])
 
+  // Cmd/Ctrl+Backspace anywhere in the value editor → remove this value
+  // entry. Without this intercept, the browser's native line-delete clears
+  // the backing block's content. For a ref-valued property pointing to a
+  // block with other renderings (e.g. Album.artist → [[Bowie]]), that
+  // erasure would propagate to every rendering of Bowie. This collapses
+  // any cursor position to the same "remove the value" outcome as Backspace
+  // on an empty value, which is the correct intent.
+  const handleDeleteInstance = handleBackspaceEmpty
+
   // No-ops for property values
   const noop = useCallback(() => {}, [])
 
@@ -431,6 +440,7 @@ function PropertyValueOutlineItemInner({
     onShiftTab: noop,
     onMoveUp: handleMoveUp,
     onMoveDown: handleMoveDown,
+    onDeleteInstance: handleDeleteInstance,
   })
 
   useAutoRenamePills(divRef)

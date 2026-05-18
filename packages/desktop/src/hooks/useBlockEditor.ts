@@ -32,6 +32,13 @@ interface UseBlockEditorProps {
   onBackspaceEmpty: () => void
   onMergeWithPrev: (currentContent: string) => void
   onMergeWithNext: () => void
+  // Cmd/Ctrl+Backspace or Cmd/Ctrl+Delete — "delete this instance" gate.
+  // Without this, the browser's native line-delete runs against the
+  // contentEditable, which propagates the cleared content to every clone
+  // of this block. The row owner wires this to:
+  //   - OutlineItem: detach the placement (or smart-trash if singleton).
+  //   - PropertyValueOutlineItem: remove the property value entry.
+  onDeleteInstance?: (() => void | Promise<void>) | undefined
   onTab: () => void
   onShiftTab: () => void
   // Cmd/Ctrl+↑/↓ — move block among siblings.
@@ -68,6 +75,7 @@ export function useBlockEditor({
   onMoveDown,
   onSearchPrefix,
   onMultiLinePaste,
+  onDeleteInstance,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
@@ -126,6 +134,7 @@ export function useBlockEditor({
     onMoveUp,
     onMoveDown,
     onMultiLinePaste,
+    onDeleteInstance,
   })
   useEffect(() => {
     handlersRef.current = {
@@ -140,6 +149,7 @@ export function useBlockEditor({
       onMoveUp,
       onMoveDown,
       onMultiLinePaste,
+      onDeleteInstance,
     }
   })
 
@@ -367,6 +377,30 @@ export function useBlockEditor({
         setEditorContent(el, head)
         handlersRef.current.onEnter(head, tail)
         return
+      }
+
+      // Cmd/Ctrl+Backspace / Cmd/Ctrl+Delete — "delete this instance".
+      // macOS's native Cmd+Backspace deletes to start-of-line, which against
+      // a contentEditable mutates the block's content and propagates the
+      // erasure to every other rendering of the same block. We intercept
+      // before the browser sees the keystroke and call the row owner's
+      // onDeleteInstance, which detaches the placement (or removes the
+      // property value) without touching `blocks.content`. Falls through
+      // to plain Backspace handling when the row didn't supply a callback.
+      if ((e.key === 'Backspace' || e.key === 'Delete') && (e.metaKey || e.ctrlKey)) {
+        const cb = handlersRef.current.onDeleteInstance
+        if (cb) {
+          e.preventDefault()
+          // Flush any pending debounced save before the structural change so
+          // we don't race the placement detach with a stale-content write.
+          if (saveTimer.current) {
+            clearTimeout(saveTimer.current)
+            saveTimer.current = null
+            await saveContent(serializeEditorDOM(el))
+          }
+          await cb()
+          return
+        }
       }
 
       if (e.key === 'Backspace') {
