@@ -1,13 +1,16 @@
 import { useCallback } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { openUrl } from '../lib/tauri.js'
-
-const HTTP_RE = /^https?:\/\//i
+import { normalizeAutoLinkUrl } from '../lib/render-links.js'
 
 /** Returns a mouseDown handler that opens an `.auto-link` span's URL in
  * the OS default browser when the user holds Cmd (mac) / Ctrl (others).
  * Plain click without the modifier is ignored so the caret positions
  * normally for editing the URL text.
+ *
+ * URLs without a scheme (`www.foo.com`, `foo.com/bar`) are normalized to
+ * `https://…` before opening — the Rust `open_url` command only accepts
+ * http(s).
  *
  * The handler must run on mouseDown (same reason as useLinkClickHoist) so
  * focus + blur transitions don't tear down the span before the click
@@ -17,10 +20,10 @@ export function useAutoLinkClick() {
     if (!e.metaKey && !e.ctrlKey) return
     const span = (e.target as HTMLElement).closest('.auto-link') as HTMLElement | null
     if (!span) return
-    const url = (span.textContent ?? '').trim()
-    if (!HTTP_RE.test(url)) return
+    const raw = (span.textContent ?? '').trim()
+    if (!raw) return
     e.preventDefault()
     e.stopPropagation()
-    void openUrl(url)
+    void openUrl(normalizeAutoLinkUrl(raw))
   }, [])
 }

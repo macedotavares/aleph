@@ -12,17 +12,61 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-// http(s) URLs in plain text. Word-boundary on the left; on the right we
-// stop at whitespace and the brackets/quotes that would never legitimately
-// appear inside a URL. Trailing sentence punctuation (.,;:!?) is trimmed
-// after the match — `see https://example.com.` should not include the
-// period in the link.
-const URL_RE = /\bhttps?:\/\/[^\s<>"'`\[\]{}|\\^]+/g
+// URL detection works in three modes (tried in this order — leftmost branch
+// wins per regex semantics):
+//   1. Scheme URLs:   `https?://...`     — anything past the scheme up to
+//                                          whitespace or known delimiters.
+//   2. www-prefixed:  `www.foo.bar/...`  — bare prefix, no TLD allowlist
+//                                          (the `www.` is the signal).
+//   3. Bare domains:  `foo.com/...`      — only if the last segment is a
+//                                          known TLD; otherwise filenames
+//                                          (`config.json`, `app.py`) would
+//                                          false-positive.
+//
+// `(?<!@)` excludes the right-hand side of an email address (`user@foo.com`).
+// Trailing sentence punctuation `.,;:!?)]}'"\`` is stripped after the match
+// — `see foo.com.` should not include the period in the link.
+//
+// Bare-domain TLDs are a curated list — common gTLDs + popular new gTLDs +
+// ccTLDs that don't collide with common file extensions. `.md`, `.sh`, `.py`
+// are intentionally excluded (Markdown, shell, Python). `.io`/`.in` kept
+// despite minor collisions because they're widely used.
+const BARE_DOMAIN_TLDS = [
+  'com','org','net','edu','gov','mil','int',
+  'io','dev','app','co','ai','me','info','biz','tv','xyz','tech','news','blog',
+  'design','page','site','store','online','cloud','art','link','social','space',
+  'world','life','live','today','agency','studio','group','team','company',
+  'tools','works','fyi','run','build','systems',
+  'uk','us','de','jp','fr','es','it','pt','br','ru','cn','ca','au','nz','kr',
+  'mx','ar','cl','se','no','fi','dk','nl','be','at','ch','pl','cz','gr','tr',
+  'il','ae','za','hk','tw','sg','my','th','vn','ph','eu','in',
+]
+const BARE_TLD_ALT = BARE_DOMAIN_TLDS.join('|')
+const URL_TAIL = '(?::\\d+)?(?:[/?#][^\\s<>"\'`\\[\\]{}|\\\\^]*)?'
+const URL_RE = new RegExp(
+  // 1. https?://...
+  `\\bhttps?:\\/\\/[^\\s<>"'\`\\[\\]{}|\\\\^]+` +
+    '|' +
+    // 2. www.<host>...
+    `\\bwww\\.[\\w-]+(?:\\.[\\w-]+)+${URL_TAIL}` +
+    '|' +
+    // 3. <host>.<tld>... (bare domain, allowlisted TLD, not preceded by @)
+    `(?<!@)\\b(?:[\\w-]+\\.)+(?:${BARE_TLD_ALT})\\b${URL_TAIL}`,
+  'gi',
+)
 const TRAILING_PUNCT_RE = /[.,;:!?)\]}'"`]+$/
 
 /** Trim trailing sentence punctuation that the URL regex greedily captured. */
 function trimUrlTail(match: string): string {
   return match.replace(TRAILING_PUNCT_RE, '')
+}
+
+/** Normalize an auto-detected URL into something `open_url` (http(s)-only)
+ * can accept. Prepends `https://` when the match lacked a scheme. */
+export function normalizeAutoLinkUrl(raw: string): string {
+  const trimmed = raw.trim()
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  return `https://${trimmed}`
 }
 
 /** Return [{ kind: 'text', value } | { kind: 'url', value }] segments of a
