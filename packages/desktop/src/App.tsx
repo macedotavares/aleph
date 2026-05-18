@@ -60,6 +60,38 @@ function MainTitlebar({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [navigateBack, navigateForward])
 
+  // TEMP DIAGNOSTIC: trace clicks at the document level. If the user
+  // clicks an empty row area and only [doc-mousedown] fires (no
+  // [doc-click]), something between mousedown and mouseup is killing
+  // the click. If neither fires, the click isn't reaching JS at all.
+  useEffect(() => {
+    function onDocMouseDown(e: MouseEvent) {
+      const target = e.target as HTMLElement
+      // eslint-disable-next-line no-console
+      console.log('[doc-mousedown]', {
+        targetTag: target.tagName,
+        targetClass: target.className,
+        rowMatch: target.closest('.outline-item-row')?.getAttribute('data-row-block-id'),
+        button: e.button,
+      })
+    }
+    function onDocClick(e: MouseEvent) {
+      const target = e.target as HTMLElement
+      // eslint-disable-next-line no-console
+      console.log('[doc-click]', {
+        targetTag: target.tagName,
+        targetClass: target.className,
+        rowMatch: target.closest('.outline-item-row')?.getAttribute('data-row-block-id'),
+      })
+    }
+    document.addEventListener('mousedown', onDocMouseDown)
+    document.addEventListener('click', onDocClick)
+    return () => {
+      document.removeEventListener('mousedown', onDocMouseDown)
+      document.removeEventListener('click', onDocClick)
+    }
+  }, [])
+
   return (
     <div
       className="main-titlebar"

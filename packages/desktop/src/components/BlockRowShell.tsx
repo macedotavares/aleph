@@ -187,6 +187,20 @@ export function BlockRowShell({
           })
           onRowClick?.(e)
         }}
+        onMouseDown={(e) => {
+          // TEMP DIAGNOSTIC: see if mousedown reaches the row at all,
+          // and whether the target is the row itself or a descendant.
+          const target = e.target as HTMLElement
+          // eslint-disable-next-line no-console
+          console.log('[row-mousedown]', {
+            blockId,
+            pillMode,
+            targetTag: target.tagName,
+            targetClass: target.className,
+            currentTargetClass: (e.currentTarget as HTMLElement).className,
+            isRowItself: target === e.currentTarget,
+          })
+        }}
       >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>
