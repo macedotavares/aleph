@@ -912,32 +912,41 @@ body.outliner-dnd-active * {
 
    When the content's `contentEditable` is true (edit mode), the row
    behaves like any other editable row — outline gone, normal cursor. */
+/* The editor cell stays full-width in pill mode so the caret can land
+   in the empty space after the .clone-pill span. The pill's visual
+   treatment moves to the .clone-pill child below, NOT the editor cell,
+   so the cursor-at-end position is geometrically OUTSIDE the pill
+   outline. */
 .outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input,
 .outline-item-row.is-pill-mode > .block-editor-input {
-  min-height: 0;
-  align-self: flex-start;
-  flex: 0 1 auto;
   outline: none;
 }
 
-/* Focus indicator on a clicked pill so the user knows it's selected and
-   ready to receive Backspace. Uses box-shadow instead of outline so the
-   ring doesn't disturb the row's height. Plain black ring per design —
-   no accent color, no fill, no rounding to match a chip shape. */
-.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus-visible,
-.outline-item-row.is-pill-mode > .block-editor-input:focus-visible,
-.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus,
-.outline-item-row.is-pill-mode > .block-editor-input:focus {
-  box-shadow: 0 0 0 1.5px var(--color-text, #000);
-  border-radius: 2px;
+/* The .clone-pill span wraps the canonical content of a clone row.
+   contenteditable=false on the span makes it atomic — the caret can be
+   placed immediately before or immediately after it, but never inside.
+   Default appearance is just the text (no chrome) so an unfocused
+   clone is visually indistinguishable from any other row (per design).
+   The bullet shape is the only persistent clone indicator. */
+.clone-pill {
+  /* user-select: none here would prevent text selection of the pill,
+     which is overly restrictive — leave the default. */
 }
 
-/* True edit mode (after double-click on pill content): the row becomes a
-   regular editable cell. Drop the focus outline so the user knows their
-   inputs flow to the canonical block. Pill-focused-but-not-editing
-   keeps the outline above. */
-.outline-item-row.is-pill-mode.is-pill-editing > .block-title-cell > .block-editor-input:focus,
-.outline-item-row.is-pill-mode.is-pill-editing > .block-editor-input:focus {
+/* Black outline ring when the row's editor is focused. Lives on the
+   .clone-pill, not the editor cell, so the caret can sit outside the
+   outline visually. */
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus .clone-pill,
+.outline-item-row.is-pill-mode > .block-editor-input:focus .clone-pill {
+  box-shadow: 0 0 0 1.5px var(--color-text, #000);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* True edit mode (after double-click on pill content): drop the outline
+   so the user knows their inputs flow through to the canonical block. */
+.outline-item-row.is-pill-mode.is-pill-editing > .block-title-cell > .block-editor-input:focus .clone-pill,
+.outline-item-row.is-pill-mode.is-pill-editing > .block-editor-input:focus .clone-pill {
   box-shadow: none;
 }
 

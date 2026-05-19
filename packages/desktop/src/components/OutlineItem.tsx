@@ -194,11 +194,26 @@ export function OutlineItem({
   const tagInputRef = useRef<HTMLInputElement>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
+  // Initial isPill check for seed computation. The actual `isPill` used by
+  // the rest of the component is recomputed below (with the same formula)
+  // and stays reactive to placementCount changes; this captures the
+  // mount-time value so the initial DOM seed picks the right shape.
+  const initialIsPill =
+    (item.placementCount + (item.propValueRefCount ?? 0)) > 1 && !informational
   // Seed the contentEditable's HTML once on mount. The object identity must
   // stay stable across renders or React will re-apply dangerouslySetInnerHTML
   // every time content bumps back via autosave — that wipes the live DOM
   // mid-typing and resets the caret to the start.
-  const [initialEditorHtml] = useState(() => ({ __html: renderEditorHtml(item.block.content) }))
+  //
+  // Pill rows wrap the canonical content in a `.clone-pill` atomic span.
+  // The span is `contenteditable=false`, so the caret can never enter it;
+  // a trailing zero-width text node anchors the caret immediately after
+  // the pill so click + type land outside the pill outline.
+  const [initialEditorHtml] = useState(() => ({
+    __html: initialIsPill
+      ? `<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
+      : renderEditorHtml(item.block.content),
+  }))
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   const { navigateToTag, navigateToGraphFocused } = useNavigationContext()
@@ -1265,6 +1280,51 @@ export function OutlineItem({
   useEffect(() => {
     if (isEditingPill && divRef.current) divRef.current.focus()
   }, [isEditingPill, divRef])
+
+  // Re-seed the editor's DOM on pill-state transitions post-mount. Initial
+  // mount is handled by dangerouslySetInnerHTML (initialEditorHtml above);
+  // this effect catches later transitions:
+  //   - clone demoted to singleton (renderingCount drops to 1) → unwrap.
+  //   - singleton promoted to clone → wrap.
+  //   - edit mode entered (double-click on pill) → unwrap so the canonical
+  //     content is freely editable.
+  //   - edit mode exited (blur) → wrap again.
+  // Skip the initial render (the seed already populated the DOM) via a ref.
+  // Deliberately excludes `item.block.content` from deps: in edit mode the
+  // canonical content updates as the user types, and re-seeding mid-typing
+  // would wipe their in-progress edits. The clone-pill content sync
+  // effect below handles canonical-changed-elsewhere updates in pill
+  // non-edit mode.
+  const isFirstSeedRender = useRef(true)
+  useEffect(() => {
+    if (isFirstSeedRender.current) {
+      isFirstSeedRender.current = false
+      return
+    }
+    const el = divRef.current
+    if (!el) return
+    if (isPill && !isEditingPill) {
+      el.innerHTML = `<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
+    } else {
+      setEditorContent(el, item.block.content)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPill, isEditingPill])
+
+  // When the canonical's content changes elsewhere (auto-rename from
+  // another clone, user edited the canonical in its hoisted view, …),
+  // the clone-pill's inner HTML needs to refresh so this row reflects
+  // the new label. Skip in edit mode — typing in this row mutates
+  // block.content via the autosave path, and re-seeding mid-edit would
+  // wipe the user's in-progress edits.
+  useEffect(() => {
+    if (!isPill) return
+    if (isEditingPill) return
+    const pillSpan = divRef.current?.querySelector('.clone-pill') as HTMLSpanElement | null
+    if (!pillSpan) return
+    const desired = renderEditorHtml(item.block.content)
+    if (pillSpan.innerHTML !== desired) pillSpan.innerHTML = desired
+  }, [item.block.content, isPill, isEditingPill])
 
   const handlePillDoubleClick = useCallback(() => {
     if (!isPill) return
