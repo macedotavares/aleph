@@ -878,28 +878,35 @@ body.outliner-dnd-active * {
   background: var(--color-bg);
 }
 
+/* Block-reference pills — styled to match auto-detected URL links so a
+   user reading content sees a single consistent "link" treatment for
+   both. Plain accent-color text with a thin underline; the rounded
+   chip background is gone. The atomic contenteditable=false behavior
+   stays (typing around them is unchanged). */
 .inline-link {
   color: var(--color-accent-strong);
-  background: var(--color-accent-bg);
-  border-radius: var(--radius-sm);
-  padding: 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-accent-strong);
   cursor: pointer !important;
   user-select: none;
 }
 
 .inline-link:hover {
-  background: var(--color-accent-bg-hover);
+  /* Subtle hover so the link still feels actionable. */
+  text-decoration-thickness: 1.5px;
 }
 
 .inline-link[data-trashed="true"] {
   color: var(--color-text-subdued);
-  background: #f3f4f6;
   text-decoration: line-through;
+  text-decoration-color: var(--color-text-subdued);
   cursor: default !important;
 }
 
 .inline-link[data-trashed="true"]:hover {
-  background: #f3f4f6;
+  text-decoration-thickness: 1px;
 }
 
 /* Pill mode — applied to any row whose underlying block has more than one
@@ -937,12 +944,13 @@ body.outliner-dnd-active * {
   margin-right: 4px;
 }
 
-/* Black outline ring when the row's editor is focused. Lives on the
-   .clone-pill, not the editor cell, so the caret can sit outside the
-   outline visually. */
+/* Accent-color outline ring when the row's editor is focused. Lives on
+   the .clone-pill, not the editor cell, so the caret can sit outside
+   the outline visually. Color matches the link/auto-link accent so the
+   focused-clone "shell" reads as part of the link family. */
 .outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus .clone-pill,
 .outline-item-row.is-pill-mode > .block-editor-input:focus .clone-pill {
-  box-shadow: 0 0 0 1.5px var(--color-text, #000);
+  box-shadow: 0 0 0 1.5px var(--color-accent-strong);
   border-radius: 2px;
   padding: 0 2px;
 }
