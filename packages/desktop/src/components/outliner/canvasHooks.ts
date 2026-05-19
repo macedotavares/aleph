@@ -96,6 +96,20 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         clear()
       } else {
         // Started on whitespace. Start the marquee right away.
+        // `e.preventDefault()` below blocks the browser's default focus
+        // shift, which has the side-effect of pinning focus on whatever
+        // was focused before — including a pill row that's in edit
+        // mode. That kept blur from firing, so the row never exited
+        // edit mode. Force-blur first so handleBlur runs and edit-mode
+        // state (isEditingPill, the `is-pill-editing` class, the
+        // unwrapped clone-pill rendering) cleans up before marquee
+        // takes over.
+        if (
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement !== document.body
+        ) {
+          document.activeElement.blur()
+        }
         promoteToMarquee()
         e.preventDefault()
       }
