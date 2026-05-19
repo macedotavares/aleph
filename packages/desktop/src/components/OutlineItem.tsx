@@ -1272,11 +1272,11 @@ export function OutlineItem({
   }, [isPill])
 
   // Click on the empty space of a pill row (outside the pill content,
-  // bullet, and rowExtras) → focus the pill's editor cell so the user
-  // sees the black outline and Backspace / typing handlers fire. We
-  // deliberately do NOT reify here. A misclick on the row's whitespace
-  // shouldn't restructure the placement; reification only commits when
-  // the user actually types a character (see handlePillKeyDown).
+  // bullet, and rowExtras) → focus the pill's editor cell AND park the
+  // caret at the end of its content so the user sees a real caret. The
+  // editor is contentEditable=true even in pill mode (input is
+  // intercepted in JS), so focusing it shows a caret immediately.
+  // Reify is deferred until the user actually types (handlePillKeyDown).
   const handleRowClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!isPill || isEditingPill) return
@@ -1289,12 +1289,10 @@ export function OutlineItem({
       if (target.closest('.inline-link')) return
       if (target.closest('.block-tag')) return
       if (target.closest('button, a, input, textarea, select, label')) return
-      // Forward focus to the pill's editor cell. The row's div is not
-      // itself focusable; the pill is the only descendant that takes
-      // focus (tabindex=-1 on it). Without this, click on row side
-      // wouldn't show the focus outline.
       const editor = e.currentTarget.querySelector<HTMLDivElement>('.block-editor-input')
-      if (editor) editor.focus()
+      if (!editor) return
+      editor.focus()
+      setCursorAtEnd(editor)
     },
     [isPill, isEditingPill, informational],
   )
@@ -1575,6 +1573,7 @@ export function OutlineItem({
       parentBlockId={parentBlockId}
       dndDisabled={informational}
       pillMode={isPill}
+      {...(isPill && isEditingPill ? { rowClassName: 'is-pill-editing' } : {})}
       onRowContextMenu={handleRowContextMenu}
       onRowClick={handleRowClick}
       layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
@@ -1598,28 +1597,16 @@ export function OutlineItem({
             ref={divRef}
             data-block-id={item.block.id}
             className="block-editor-input"
-            contentEditable={!pillModeActive}
+            contentEditable
             suppressContentEditableWarning
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
-            // tabIndex={-1} on a non-editable pill makes click-to-focus
-            // work — needed so the row's keydown receives Backspace.
-            // Editable rows manage focus through contentEditable's own
-            // tab default; we don't add tabIndex there.
-            tabIndex={pillModeActive ? -1 : undefined}
             onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
             onInput={handleInputWithCloneWarning}
             onFocus={handleFocusWithCloneWarning}
             onBlur={handleBlur}
-            onMouseDown={(e) => {
-              handleDivMouseDown(e)
-              if (e.defaultPrevented) return
-              // Force focus on the pill so plain Backspace fires
-              // handlePillKeyDown. tabindex="-1" alone doesn't reliably
-              // move focus on mouse click in some WebKit builds.
-              if (pillModeActive) e.currentTarget.focus()
-            }}
+            onMouseDown={handleDivMouseDown}
             onDoubleClick={handlePillDoubleClick}
             onPaste={handlePaste}
             // Seed the editable's DOM during render so text + pills paint

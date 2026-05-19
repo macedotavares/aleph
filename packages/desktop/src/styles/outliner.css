@@ -917,7 +917,6 @@ body.outliner-dnd-active * {
   min-height: 0;
   align-self: flex-start;
   flex: 0 1 auto;
-  cursor: default;
   outline: none;
 }
 
@@ -933,13 +932,12 @@ body.outliner-dnd-active * {
   border-radius: 2px;
 }
 
-/* Edit mode: the row becomes a regular editable cell. No extra outline. */
-.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input[contenteditable="true"],
-.outline-item-row.is-pill-mode > .block-editor-input[contenteditable="true"] {
-  cursor: text;
-}
-.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input[contenteditable="true"]:focus,
-.outline-item-row.is-pill-mode > .block-editor-input[contenteditable="true"]:focus {
+/* True edit mode (after double-click on pill content): the row becomes a
+   regular editable cell. Drop the focus outline so the user knows their
+   inputs flow to the canonical block. Pill-focused-but-not-editing
+   keeps the outline above. */
+.outline-item-row.is-pill-mode.is-pill-editing > .block-title-cell > .block-editor-input:focus,
+.outline-item-row.is-pill-mode.is-pill-editing > .block-editor-input:focus {
   box-shadow: none;
 }
 
