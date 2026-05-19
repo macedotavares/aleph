@@ -1272,19 +1272,16 @@ export function OutlineItem({
   }, [isPill])
 
   // Click on the empty space of a pill row (outside the pill content,
-  // bullet, and rowExtras) → reify the placement into a standalone
-  // wrapper block. The wrapper's content is `[[id:UUID][label]]` (a
-  // mention pill) and typing extends it. This is the way to convert a
-  // pure clone reference into "a node that mentions X" — same primitive
-  // Shift+Enter and Tab already use for the same kind of conversion.
+  // bullet, and rowExtras) → focus the pill's editor cell so the user
+  // sees the black outline and Backspace / typing handlers fire. We
+  // deliberately do NOT reify here. A misclick on the row's whitespace
+  // shouldn't restructure the placement; reification only commits when
+  // the user actually types a character (see handlePillKeyDown).
   const handleRowClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!isPill || isEditingPill) return
       if (informational) return
       const target = e.target as HTMLElement
-      // Bail when the click already had a more specific home: the pill
-      // editor (it focuses itself), the bullet (its own handler), a
-      // chip / tag in rowExtras, a popup, etc.
       if (target.closest('.block-editor-input')) return
       if (target.closest('.outline-item-bullet')) return
       if (target.closest('.outline-item-actions')) return
@@ -1292,41 +1289,69 @@ export function OutlineItem({
       if (target.closest('.inline-link')) return
       if (target.closest('.block-tag')) return
       if (target.closest('button, a, input, textarea, select, label')) return
+      // Forward focus to the pill's editor cell. The row's div is not
+      // itself focusable; the pill is the only descendant that takes
+      // focus (tabindex=-1 on it). Without this, click on row side
+      // wouldn't show the focus outline.
+      const editor = e.currentTarget.querySelector<HTMLDivElement>('.block-editor-input')
+      if (editor) editor.focus()
+    },
+    [isPill, isEditingPill, informational],
+  )
+
+  // In pill non-edit mode, the content div is contentEditable=false and
+  // useBlockEditor's keystroke pipeline (which intercepts Cmd+Backspace,
+  // arrow nav, etc.) doesn't run on input events because there is no
+  // editor input to fire. The row-level handler covers two intents:
+  //
+  // - Backspace / Delete (with or without Cmd/Ctrl) → detach the
+  //   placement. Same intent as Cmd+Backspace in editable mode.
+  //
+  // - A printable character (length 1, no Cmd/Ctrl/Alt) → reify the
+  //   placement into a wrapper, then inject the typed character into
+  //   the wrapper's editor. This is the "commit" gesture for the
+  //   side-click focus state: the user clicked the row to focus it,
+  //   saw the black outline, then started typing — only NOW does the
+  //   structural change happen.
+  const handlePillKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault()
+        void handleDeleteBlock()
+        return
+      }
+      if (e.key.length !== 1) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      // Printable character → reify + inject.
       e.preventDefault()
+      const char = e.key
       void (async () => {
-        await historyStore.batch('reify-on-side-click', async () => {
+        await historyStore.batch('reify-on-type', async () => {
           const libPosition = generateKeyBetween(null, null)
           const wrapper = await recordReifyPlacementToWrapper(
             item.placement.id,
             item.block.id,
             libPosition,
           )
-          // Focus the wrapper's editor so the user can type immediately.
-          // requestFocus seeds the focus through the OutlinerContext;
-          // useBlockEditor's mount effect then places the caret at end.
-          ctx.requestFocus(wrapper.block.id)
           bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
+          // React mounts the wrapper's row on the next paint. Wait one
+          // frame, then focus its editor, park the caret at the end (so
+          // the typed character lands after the mention pill), and
+          // insert the character via execCommand so useBlockEditor's
+          // normal input pipeline picks it up and triggers autosave.
+          requestAnimationFrame(() => {
+            const newEl = document.querySelector<HTMLDivElement>(
+              `[data-block-id="${wrapper.block.id}"]`,
+            )
+            if (!newEl) return
+            newEl.focus()
+            setCursorAtEnd(newEl)
+            document.execCommand('insertText', false, char)
+          })
         }, item.block.id)
       })()
     },
-    [isPill, isEditingPill, informational, item.placement.id, item.block.id, ctx, bump, parentBlockId],
-  )
-
-  // In pill non-edit mode, the content div is contentEditable=false and
-  // useBlockEditor's keystroke pipeline (which intercepts Cmd+Backspace,
-  // arrow nav, etc.) doesn't run on input events because there is no
-  // editor input to fire. Plain Backspace / Delete on a focused pill
-  // should still detach the placement — same intent as Cmd+Backspace,
-  // same handler. Editing mode (isEditingPill=true) routes through the
-  // normal editor keydown wrapper instead.
-  const handlePillKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === 'Backspace' || e.key === 'Delete') {
-        e.preventDefault()
-        void handleDeleteBlock()
-      }
-    },
-    [handleDeleteBlock],
+    [handleDeleteBlock, item.placement.id, item.block.id, parentBlockId, bump],
   )
 
   const handleBlur = useCallback(async () => {
