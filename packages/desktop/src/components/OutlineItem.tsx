@@ -1351,20 +1351,19 @@ export function OutlineItem({
           const wrapperContent = wrapper.block.content + char
           await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
           bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
-          // Focus the wrapper's editor and park the caret at the end so
-          // subsequent typing appends after the typed character.
-          requestAnimationFrame(() => {
-            const newEl = document.querySelector<HTMLDivElement>(
-              `[data-block-id="${wrapper.block.id}"]`,
-            )
-            if (!newEl) return
-            newEl.focus()
-            setCursorAtEnd(newEl)
-          })
+          // The wrapper's row hasn't mounted yet — the bump just queued
+          // a React re-render. requestFocus stashes the target id so
+          // that when the new editor registers itself (via useBlockEditor's
+          // mount effect), the OutlinerContext fires the focus then. This
+          // is the same path Enter / Tab use to focus a freshly created
+          // block; doing it manually via RAF + querySelector races React's
+          // commit and lands focus on a momentarily-unmounted element,
+          // which then blurs as React tears it down.
+          ctx.requestFocus(wrapper.block.id)
         }, item.block.id)
       })()
     },
-    [handleDeleteBlock, item.placement.id, item.block.id, parentBlockId, bump],
+    [handleDeleteBlock, item.placement.id, item.block.id, parentBlockId, bump, ctx],
   )
 
   const handleBlur = useCallback(async () => {
