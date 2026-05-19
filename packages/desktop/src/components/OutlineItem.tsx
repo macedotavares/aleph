@@ -1269,12 +1269,30 @@ export function OutlineItem({
   const totalRenderingCount = item.placementCount + (item.propValueRefCount ?? 0)
   const isPill = totalRenderingCount > 1 && !informational
   const [isEditingPill, setIsEditingPill] = useState(false)
+  // The clone-pill behaves as a single atomic object the caret can step
+  // PAST, never INTO. Selection is the intermediate state between
+  // "caret-left-of-pill" and "caret-right-of-pill" reached via arrow
+  // keys (or by pressing Backspace/Delete adjacent to the pill, which
+  // are treated as arrow movements on first press). Second press of
+  // Backspace/Delete on a selected pill detaches the placement.
+  const [isPillSelected, setIsPillSelected] = useState(false)
   const pillModeActive = isPill && !isEditingPill
   // When a clone's renderingCount drops back to 1 (the other placement
   // was removed elsewhere), exit any open edit-mode silently.
   useEffect(() => {
     if (!isPill && isEditingPill) setIsEditingPill(false)
+    if (!isPill || isEditingPill) setIsPillSelected(false)
   }, [isPill, isEditingPill])
+
+  // Mirror isPillSelected onto the DOM as a data attribute so CSS can
+  // light up the selected state. Effect runs whenever isPillSelected
+  // changes or the pill span swap (re-seed) happens.
+  useEffect(() => {
+    const pill = divRef.current?.querySelector('.clone-pill') as HTMLSpanElement | null
+    if (!pill) return
+    if (isPillSelected) pill.dataset.selected = 'true'
+    else delete pill.dataset.selected
+  }, [isPillSelected, isPill, isEditingPill, item.block.content])
   // After the user double-clicks a pill, React swaps contentEditable=true
   // on next render — refocus so the editor receives subsequent keystrokes.
   useEffect(() => {
@@ -1357,30 +1375,100 @@ export function OutlineItem({
     [isPill, isEditingPill, informational],
   )
 
-  // In pill non-edit mode, the content div is contentEditable=false and
-  // useBlockEditor's keystroke pipeline (which intercepts Cmd+Backspace,
-  // arrow nav, etc.) doesn't run on input events because there is no
-  // editor input to fire. The row-level handler covers two intents:
+  // Pill keydown handler. The clone-pill is an atomic unit the caret
+  // can step around but never into. Five intercepts in order:
   //
-  // - Backspace / Delete (with or without Cmd/Ctrl) → detach the
-  //   placement. Same intent as Cmd+Backspace in editable mode.
+  // 1. Pill SELECTED + Backspace/Delete → detach (second-press delete).
+  // 2. Pill SELECTED + Arrow Left/Right/Escape → un-select, caret to
+  //    the corresponding side.
+  // 3. Cmd/Ctrl + Backspace/Delete → detach immediately (no two-step).
+  // 4. Plain Backspace at right of pill OR plain Delete at left of pill
+  //    OR Arrow Right at left of pill OR Arrow Left at right of pill →
+  //    select the pill (first-press select).
+  // 5. Printable character → reify + insert (existing behavior). If
+  //    the pill was selected, un-select first so subsequent typing
+  //    behaves like normal post-pill typing.
   //
-  // - A printable character (length 1, no Cmd/Ctrl/Alt) → reify the
-  //   placement into a wrapper, then inject the typed character into
-  //   the wrapper's editor. This is the "commit" gesture for the
-  //   side-click focus state: the user clicked the row to focus it,
-  //   saw the black outline, then started typing — only NOW does the
-  //   structural change happen.
+  // Helpers for caret-position checks below.
   const handlePillKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === 'Backspace' || e.key === 'Delete') {
+      const el = divRef.current
+      if (!el) return
+      const caretIsAtPillLeft = (): boolean => {
+        const sel = window.getSelection()
+        if (!sel || sel.rangeCount === 0) return false
+        const range = sel.getRangeAt(0)
+        if (!range.collapsed) return false
+        return range.startContainer === el && range.startOffset === 0
+      }
+      const setCaretAtEditorOffset = (offset: number): void => {
+        const sel = window.getSelection()
+        if (!sel) return
+        const range = document.createRange()
+        range.setStart(el, offset)
+        range.collapse(true)
+        sel.removeAllRanges()
+        sel.addRange(range)
+      }
+
+      // 1 + 2: pill currently selected.
+      if (isPillSelected) {
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          e.preventDefault()
+          void handleDeleteBlock()
+          return
+        }
+        if (e.key === 'ArrowRight' || e.key === 'Escape') {
+          e.preventDefault()
+          setIsPillSelected(false)
+          // Caret right of pill = editor offset 1 (between pill and ZWSP).
+          setCaretAtEditorOffset(1)
+          return
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          setIsPillSelected(false)
+          setCaretAtEditorOffset(0)
+          return
+        }
+        // Any other key (including printable): un-select and fall through.
+        setIsPillSelected(false)
+      }
+
+      // 3: Cmd/Ctrl + Backspace/Delete → immediate detach.
+      if ((e.key === 'Backspace' || e.key === 'Delete') && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         void handleDeleteBlock()
         return
       }
+
+      // 4: arrow / backspace / delete adjacent to pill → select.
+      if (e.key === 'Backspace' && !caretIsAtPillLeft()) {
+        e.preventDefault()
+        setIsPillSelected(true)
+        return
+      }
+      if (e.key === 'Delete' && caretIsAtPillLeft()) {
+        e.preventDefault()
+        setIsPillSelected(true)
+        return
+      }
+      if (e.key === 'ArrowRight' && caretIsAtPillLeft()) {
+        e.preventDefault()
+        setIsPillSelected(true)
+        return
+      }
+      if (e.key === 'ArrowLeft' && !caretIsAtPillLeft()) {
+        // Plain ArrowLeft at right of pill: select. (Not at left of pill —
+        // that would move to prev row, handled below.)
+        e.preventDefault()
+        setIsPillSelected(true)
+        return
+      }
+
       if (e.key.length !== 1) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      // Printable character → reify + inject.
+      // 5: Printable character → reify + inject.
       e.preventDefault()
       const char = e.key
       void (async () => {
@@ -1413,14 +1501,15 @@ export function OutlineItem({
         }, item.block.id)
       })()
     },
-    [handleDeleteBlock, item.placement.id, item.block.id, parentBlockId, bump, ctx],
+    [handleDeleteBlock, item.placement.id, item.block.id, parentBlockId, bump, ctx, isPillSelected],
   )
 
   const handleBlur = useCallback(async () => {
-    // Exit pill edit-mode on blur. The existing handleEditorBlur path
-    // below still runs (debounced save flush + auto-trash + sole-link
-    // → clone conversion).
+    // Exit pill edit-mode and any pill-selected state on blur. The
+    // existing handleEditorBlur path below still runs (debounced save
+    // flush + auto-trash + sole-link → clone conversion).
     setIsEditingPill(false)
+    setIsPillSelected(false)
     handleEditorBlur()
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
     if (ctx.isBlockMoving(item.block.id)) return  // guard: block is mid-move (context-level, survives remount)

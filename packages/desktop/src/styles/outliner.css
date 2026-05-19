@@ -955,6 +955,16 @@ body.outliner-dnd-active * {
   padding: 0 2px;
 }
 
+/* Pill-selected state — set via the keyboard navigation gestures
+   (ArrowLeft/Right from an adjacent caret, or first-press
+   Backspace/Delete from an adjacent caret). The pill body gets the
+   accent background to visually distinguish "pill selected as a unit"
+   from "pill focused with caret adjacent." Second-press Backspace or
+   Delete on this state detaches the placement. */
+.clone-pill[data-selected="true"] {
+  background: var(--color-accent-bg);
+}
+
 /* True edit mode (after double-click on pill content): drop the outline
    so the user knows their inputs flow through to the canonical block. */
 .outline-item-row.is-pill-mode.is-pill-editing > .block-title-cell > .block-editor-input:focus .clone-pill,
