@@ -1350,16 +1350,40 @@ export function OutlineItem({
           // for the whole "I typed a character on a clone" gesture.
           const wrapperContent = wrapper.block.content + char
           await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
+          // TEMP DIAGNOSTIC: log what Rust + our append produced.
+          // eslint-disable-next-line no-console
+          console.log('[reify-on-type] wrapper content set to:', JSON.stringify(wrapperContent))
           bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
-          // The wrapper's row hasn't mounted yet — the bump just queued
-          // a React re-render. requestFocus stashes the target id so
-          // that when the new editor registers itself (via useBlockEditor's
-          // mount effect), the OutlinerContext fires the focus then. This
-          // is the same path Enter / Tab use to focus a freshly created
-          // block; doing it manually via RAF + querySelector races React's
-          // commit and lands focus on a momentarily-unmounted element,
-          // which then blurs as React tears it down.
           ctx.requestFocus(wrapper.block.id)
+          // TEMP DIAGNOSTIC: inspect cursor + DOM after focus lands.
+          // setTimeout fires after registerBlock's own setTimeout(0).
+          setTimeout(() => {
+            const el = document.querySelector<HTMLDivElement>(
+              `[data-block-id="${wrapper.block.id}"]`,
+            )
+            if (!el) {
+              // eslint-disable-next-line no-console
+              console.log('[reify-on-type] no editor mounted for wrapper')
+              return
+            }
+            const sel = window.getSelection()
+            const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null
+            // eslint-disable-next-line no-console
+            console.log('[reify-on-type] post-focus state:', {
+              outerHtml: el.outerHTML,
+              activeIsEditor: document.activeElement === el,
+              activeTag: document.activeElement?.tagName,
+              activeBlockId: (document.activeElement as HTMLElement | null)?.getAttribute(
+                'data-block-id',
+              ),
+              rangeStartTag: range?.startContainer.nodeName,
+              rangeStartContainerText: range?.startContainer.textContent,
+              rangeStartOffset: range?.startOffset,
+              rangeCollapsed: range?.collapsed,
+              childNodeCount: el.childNodes.length,
+              childNodeNames: Array.from(el.childNodes).map((n) => n.nodeName),
+            })
+          }, 50)
         }, item.block.id)
       })()
     },
