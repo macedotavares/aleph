@@ -56,8 +56,12 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // start there, but they DO need their own mousedown / dblclick
       // sequence (the pill's double-click-to-edit gesture). Without
       // this, marquee's preventDefault would suppress the dblclick.
+      // `.outline-item-row.is-pill-mode` covers the row's whitespace
+      // around the pill content — clicks there reify the placement
+      // into a wrapper block, and we need the click event to fire
+      // (WebKit suppresses click after a preventDefault'd mousedown).
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"]'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode'
       )
     }
 

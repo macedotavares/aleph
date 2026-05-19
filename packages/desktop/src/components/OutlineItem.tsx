@@ -1279,26 +1279,9 @@ export function OutlineItem({
   // Shift+Enter and Tab already use for the same kind of conversion.
   const handleRowClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = e.target as HTMLElement
-      // TEMP DIAGNOSTIC: trace why side-click reify isn't firing.
-      // eslint-disable-next-line no-console
-      console.log('[pill-side-click]', {
-        blockId: item.block.id,
-        isPill,
-        isEditingPill,
-        informational,
-        targetTag: target.tagName,
-        targetClass: target.className,
-        hitEditor: !!target.closest('.block-editor-input'),
-        hitBullet: !!target.closest('.outline-item-bullet'),
-        hitActions: !!target.closest('.outline-item-actions'),
-        hitChips: !!target.closest('.block-decoration-chips'),
-        hitInlineLink: !!target.closest('.inline-link'),
-        hitTag: !!target.closest('.block-tag'),
-        hitInteractive: !!target.closest('button, a, input, textarea, select, label'),
-      })
       if (!isPill || isEditingPill) return
       if (informational) return
+      const target = e.target as HTMLElement
       // Bail when the click already had a more specific home: the pill
       // editor (it focuses itself), the bullet (its own handler), a
       // chip / tag in rowExtras, a popup, etc.
@@ -1309,8 +1292,6 @@ export function OutlineItem({
       if (target.closest('.inline-link')) return
       if (target.closest('.block-tag')) return
       if (target.closest('button, a, input, textarea, select, label')) return
-      // eslint-disable-next-line no-console
-      console.log('[pill-side-click] firing reify')
       e.preventDefault()
       void (async () => {
         await historyStore.batch('reify-on-side-click', async () => {

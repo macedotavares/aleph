@@ -176,31 +176,7 @@ export function BlockRowShell({
         data-property-id={propertyId}
         data-dnd-disabled={dndDisabled ? 'true' : undefined}
         onContextMenu={onRowContextMenu}
-        onClick={(e) => {
-          // TEMP DIAGNOSTIC: confirm the row's onClick fires at all.
-          // eslint-disable-next-line no-console
-          console.log('[row-onClick]', {
-            blockId,
-            pillMode,
-            hasHandler: !!onRowClick,
-            targetTag: (e.target as HTMLElement).tagName,
-          })
-          onRowClick?.(e)
-        }}
-        onMouseDown={(e) => {
-          // TEMP DIAGNOSTIC: see if mousedown reaches the row at all,
-          // and whether the target is the row itself or a descendant.
-          const target = e.target as HTMLElement
-          // eslint-disable-next-line no-console
-          console.log('[row-mousedown]', {
-            blockId,
-            pillMode,
-            targetTag: target.tagName,
-            targetClass: target.className,
-            currentTargetClass: (e.currentTarget as HTMLElement).className,
-            isRowItself: target === e.currentTarget,
-          })
-        }}
+        onClick={onRowClick}
       >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>
