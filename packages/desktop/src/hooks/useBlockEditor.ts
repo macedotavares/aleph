@@ -481,6 +481,19 @@ export function useBlockEditor({
   const handleInput = useCallback(() => {
     const el = divRef.current
     if (!el) return
+    // Ensure a trailing text node when the last child is an atomic
+    // (`contenteditable="false"`) pill span. Without it, browsers can't
+    // anchor the caret immediately after the pill and snap it to the
+    // editor's right edge — visible after the user backspaces the
+    // tail text off a reify-wrapper down to just the mention pill.
+    // setEditorContent already does this for its imperative writes;
+    // native browser edits bypass setEditorContent, so we patch after
+    // the fact here. ZWSPs are stripped by serializeEditorDOM, so the
+    // canonical content stays clean.
+    const last = el.lastChild
+    if (last && last.nodeType !== Node.TEXT_NODE) {
+      el.appendChild(document.createTextNode('​'))
+    }
     // Mention/tag trigger detection runs against visible text (what the user
     // sees and typed), not the canonical form with `[[id:uuid][...]]`.
     const visible = el.textContent ?? ''

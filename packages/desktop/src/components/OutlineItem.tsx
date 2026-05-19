@@ -1350,40 +1350,8 @@ export function OutlineItem({
           // for the whole "I typed a character on a clone" gesture.
           const wrapperContent = wrapper.block.content + char
           await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
-          // TEMP DIAGNOSTIC: log what Rust + our append produced.
-          // eslint-disable-next-line no-console
-          console.log('[reify-on-type] wrapper content set to:', JSON.stringify(wrapperContent))
           bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
           ctx.requestFocus(wrapper.block.id)
-          // TEMP DIAGNOSTIC: inspect cursor + DOM after focus lands.
-          // setTimeout fires after registerBlock's own setTimeout(0).
-          setTimeout(() => {
-            const el = document.querySelector<HTMLDivElement>(
-              `[data-block-id="${wrapper.block.id}"]`,
-            )
-            if (!el) {
-              // eslint-disable-next-line no-console
-              console.log('[reify-on-type] no editor mounted for wrapper')
-              return
-            }
-            const sel = window.getSelection()
-            const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null
-            // eslint-disable-next-line no-console
-            console.log('[reify-on-type] post-focus state:', {
-              outerHtml: el.outerHTML,
-              activeIsEditor: document.activeElement === el,
-              activeTag: document.activeElement?.tagName,
-              activeBlockId: (document.activeElement as HTMLElement | null)?.getAttribute(
-                'data-block-id',
-              ),
-              rangeStartTag: range?.startContainer.nodeName,
-              rangeStartContainerText: range?.startContainer.textContent,
-              rangeStartOffset: range?.startOffset,
-              rangeCollapsed: range?.collapsed,
-              childNodeCount: el.childNodes.length,
-              childNodeNames: Array.from(el.childNodes).map((n) => n.nodeName),
-            })
-          }, 50)
         }, item.block.id)
       })()
     },
