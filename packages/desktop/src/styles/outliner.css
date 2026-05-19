@@ -927,10 +927,14 @@ body.outliner-dnd-active * {
    placed immediately before or immediately after it, but never inside.
    Default appearance is just the text (no chrome) so an unfocused
    clone is visually indistinguishable from any other row (per design).
-   The bullet shape is the only persistent clone indicator. */
+   The bullet shape is the only persistent clone indicator.
+
+   margin-right gives the caret a visible gap from the pill's focus
+   outline so a blinking caret at offset-after-the-pill doesn't sit
+   on top of the box-shadow ring. The 4px is slightly wider than the
+   1.5px shadow so the user perceives a ~2px clear gap. */
 .clone-pill {
-  /* user-select: none here would prevent text selection of the pill,
-     which is overly restrictive — leave the default. */
+  margin-right: 4px;
 }
 
 /* Black outline ring when the row's editor is focused. Lives on the
