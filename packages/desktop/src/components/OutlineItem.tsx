@@ -1333,12 +1333,26 @@ export function OutlineItem({
             item.block.id,
             libPosition,
           )
+          // Append the typed character to the wrapper's canonical
+          // content BEFORE the bump so the new row mounts with the
+          // character already there. Two reasons we don't try to
+          // execCommand into the post-mount editor:
+          //   (a) the timing is brittle — the editor's seed effect
+          //       runs after React's commit, but execCommand wants
+          //       focus + a valid selection, which may not yet exist.
+          //   (b) without the character, the wrapper's content is
+          //       just `[[id:UUID][label]]` (a sole link), and
+          //       handleBlur's auto-convert-to-clone would collapse
+          //       the wrapper back into a placement of the original
+          //       block on the very next blur.
+          // localDataService (recorded) so the typed-char write enters
+          // the same history batch as the reify — single undo step
+          // for the whole "I typed a character on a clone" gesture.
+          const wrapperContent = wrapper.block.content + char
+          await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
           bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
-          // React mounts the wrapper's row on the next paint. Wait one
-          // frame, then focus its editor, park the caret at the end (so
-          // the typed character lands after the mention pill), and
-          // insert the character via execCommand so useBlockEditor's
-          // normal input pipeline picks it up and triggers autosave.
+          // Focus the wrapper's editor and park the caret at the end so
+          // subsequent typing appends after the typed character.
           requestAnimationFrame(() => {
             const newEl = document.querySelector<HTMLDivElement>(
               `[data-block-id="${wrapper.block.id}"]`,
@@ -1346,7 +1360,6 @@ export function OutlineItem({
             if (!newEl) return
             newEl.focus()
             setCursorAtEnd(newEl)
-            document.execCommand('insertText', false, char)
           })
         }, item.block.id)
       })()
