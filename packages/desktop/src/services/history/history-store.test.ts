@@ -115,6 +115,87 @@ describe('historyStore', () => {
     })
   })
 
+  describe('DOM mirroring on replay', () => {
+    // setBlockDomContent (private) is called from applyCommand for
+    // updateBlock so the live editor reflects undo/redo immediately,
+    // without waiting for a React refetch. Earlier it assigned
+    // `el.textContent = content` which dropped pill structure and
+    // exposed raw `[[id:UUID][label]]` text. Fixed to use
+    // setEditorContent so links rebuild as `.inline-link` atomic spans.
+
+    function mountEditor(blockId: string, initialText = ''): HTMLDivElement {
+      const el = document.createElement('div')
+      el.setAttribute('data-block-id', blockId)
+      el.setAttribute('contenteditable', 'true')
+      el.textContent = initialText
+      document.body.appendChild(el)
+      return el
+    }
+
+    function cleanupEditors() {
+      document.querySelectorAll('[data-block-id]').forEach((el) => el.remove())
+    }
+
+    it('rebuilds an inline-link pill on undo, not raw [[id:]] text', async () => {
+      const editor = mountEditor('b1', 'after-edit content')
+      try {
+        // Replay-apply (`undo`) restores `before` to both the service
+        // AND the DOM. `before` carries the canonical link syntax.
+        historyStore.run(
+          updateCommand('b1', 'see [[id:lg][lady gaga]] today', 'after-edit content'),
+        )
+        await historyStore.undo()
+
+        const pill = editor.querySelector('span.inline-link') as HTMLElement | null
+        expect(pill).not.toBeNull()
+        expect(pill!.dataset.linkId).toBe('lg')
+        expect(pill!.textContent).toBe('lady gaga')
+        // jsdom doesn't reflect the IDL property to the attribute, so
+        // check via the property (which is what makes the span atomic
+        // in real browsers).
+        expect(pill!.contentEditable).toBe('false')
+
+        // Crucially the canonical syntax must NOT appear as visible text.
+        // textContent collapses pill labels into the visible string, so
+        // this assertion fires precisely on the regression we fixed.
+        expect(editor.textContent).not.toContain('[[id:')
+      } finally {
+        cleanupEditors()
+      }
+    })
+
+    it('rebuilds multiple pills + interleaved text on redo', async () => {
+      const editor = mountEditor('b1', '')
+      try {
+        const after = 'a [[id:x][X]] mid [[id:y][Y]] z'
+        historyStore.run(updateCommand('b1', '', after))
+        await historyStore.undo()
+        await historyStore.redo()
+
+        const pills = editor.querySelectorAll('span.inline-link')
+        expect(pills).toHaveLength(2)
+        expect((pills[0] as HTMLElement).dataset.linkId).toBe('x')
+        expect((pills[1] as HTMLElement).dataset.linkId).toBe('y')
+        expect(editor.textContent?.replace(/​/g, '')).toBe('a X mid Y z')
+        expect(editor.textContent).not.toContain('[[id:')
+      } finally {
+        cleanupEditors()
+      }
+    })
+
+    it('is a no-op when no editor with the matching data-block-id is mounted', async () => {
+      // The history-store should never throw when the row owning a
+      // block is offscreen / unmounted. We just need replay to land
+      // the service call without touching the DOM.
+      historyStore.run(updateCommand('b1', 'see [[id:x][X]]', 'replaced'))
+      await expect(historyStore.undo()).resolves.toBeUndefined()
+      expect(recorder.calls).toContainEqual({
+        method: 'updateBlock',
+        args: ['b1', 'see [[id:x][X]]', null],
+      })
+    })
+  })
+
   describe('replay resilience', () => {
     it('continues past a stale command and still moves the batch between stacks', async () => {
       const calls: { method: string; ok: boolean }[] = []

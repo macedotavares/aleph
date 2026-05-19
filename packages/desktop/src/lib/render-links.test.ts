@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest'
+import {
+  linkifyTextToHtml,
+  normalizeAutoLinkUrl,
+  splitUrlSegments,
+} from './render-links.js'
+
+// Pull just the URL slices for compact assertions.
+function urls(text: string): string[] {
+  return splitUrlSegments(text).filter((s) => s.kind === 'url').map((s) => s.value)
+}
+
+describe('splitUrlSegments', () => {
+  describe('scheme URLs', () => {
+    it('detects http://', () => {
+      expect(urls('go to http://example.com here')).toEqual(['http://example.com'])
+    })
+
+    it('detects https://', () => {
+      expect(urls('https://example.org')).toEqual(['https://example.org'])
+    })
+
+    it('keeps query strings and fragments', () => {
+      expect(urls('see https://x.test/path?a=1&b=2#frag')).toEqual([
+        'https://x.test/path?a=1&b=2#frag',
+      ])
+    })
+
+    it('keeps port numbers', () => {
+      expect(urls('https://localhost:3000/api')).toEqual([
+        'https://localhost:3000/api',
+      ])
+    })
+  })
+
+  describe('www-prefixed URLs', () => {
+    it('detects bare www.host.tld', () => {
+      expect(urls('check www.foo.com today')).toEqual(['www.foo.com'])
+    })
+
+    it('detects www.host.tld with path', () => {
+      expect(urls('www.foo.com/bar/baz')).toEqual(['www.foo.com/bar/baz'])
+    })
+  })
+
+  describe('bare domains', () => {
+    it('detects host.tld for a popular TLD', () => {
+      expect(urls('visit example.com today')).toEqual(['example.com'])
+    })
+
+    it('detects github.io', () => {
+      expect(urls('on github.io page')).toEqual(['github.io'])
+    })
+
+    it('detects multi-segment hosts', () => {
+      expect(urls('look at docs.example.org/path')).toEqual([
+        'docs.example.org/path',
+      ])
+    })
+  })
+
+  describe('false-positive guards', () => {
+    it('rejects common file extensions that conflict with TLDs', () => {
+      // .md, .sh, .py are real TLDs but everyday writing means the
+      // file-extension reading.
+      expect(urls('README.md is markdown')).toEqual([])
+      expect(urls('script.sh runs')).toEqual([])
+      expect(urls('app.py is python')).toEqual([])
+    })
+
+    it('rejects non-TLD extensions', () => {
+      // Not in the IANA list at all.
+      expect(urls('config.json has data')).toEqual([])
+      expect(urls('style.css is fine')).toEqual([])
+      expect(urls('build.toml is empty')).toEqual([])
+    })
+
+    it('rejects decimal numbers', () => {
+      expect(urls('about 1.5 dollars')).toEqual([])
+    })
+
+    it('rejects time strings', () => {
+      expect(urls('at 12:30 sharp')).toEqual([])
+    })
+
+    it('rejects the host-half of an email address', () => {
+      expect(urls('email user@example.com please')).toEqual([])
+    })
+  })
+
+  describe('punctuation trimming', () => {
+    it('drops a trailing period', () => {
+      expect(urls('see https://example.com.')).toEqual(['https://example.com'])
+    })
+
+    it('drops a trailing closing paren', () => {
+      expect(urls('(see foo.com)')).toEqual(['foo.com'])
+    })
+
+    it('drops a trailing comma', () => {
+      expect(urls('foo.com, and more')).toEqual(['foo.com'])
+    })
+
+    it('drops a stack of trailing punctuation', () => {
+      expect(urls('really?? foo.com!?).')).toEqual(['foo.com'])
+    })
+  })
+
+  describe('multiple URLs in one string', () => {
+    it('returns each url as a separate segment', () => {
+      expect(urls('foo.com and bar.org')).toEqual(['foo.com', 'bar.org'])
+    })
+
+    it('preserves intervening text segments', () => {
+      const segs = splitUrlSegments('a foo.com b bar.org c')
+      expect(segs.map((s) => `${s.kind}:${s.value}`)).toEqual([
+        'text:a ',
+        'url:foo.com',
+        'text: b ',
+        'url:bar.org',
+        'text: c',
+      ])
+    })
+  })
+})
+
+describe('linkifyTextToHtml', () => {
+  it('wraps detected URLs in `.auto-link` spans', () => {
+    const html = linkifyTextToHtml('visit example.com today')
+    expect(html).toContain('<span class="auto-link">example.com</span>')
+  })
+
+  it('escapes HTML in non-URL text', () => {
+    const html = linkifyTextToHtml('1 < 2 see foo.com')
+    expect(html).toContain('1 &lt; 2 see')
+    expect(html).toContain('<span class="auto-link">foo.com</span>')
+  })
+
+  it('escapes HTML inside URL text too', () => {
+    // Realistically URLs don't contain `<`, but the escape should still
+    // run so a stray angle-bracket can't break out of attribute context.
+    const html = linkifyTextToHtml('see https://x.com/a&b')
+    expect(html).toContain('https://x.com/a&amp;b')
+  })
+
+  it('produces no link wrapping for plain text', () => {
+    expect(linkifyTextToHtml('just plain text')).toBe('just plain text')
+  })
+})
+
+describe('normalizeAutoLinkUrl', () => {
+  it('passes scheme URLs through unchanged', () => {
+    expect(normalizeAutoLinkUrl('https://x.com')).toBe('https://x.com')
+    expect(normalizeAutoLinkUrl('http://x.com/path')).toBe('http://x.com/path')
+  })
+
+  it('prepends https:// when the input lacks a scheme', () => {
+    expect(normalizeAutoLinkUrl('example.com')).toBe('https://example.com')
+    expect(normalizeAutoLinkUrl('www.example.com/x')).toBe(
+      'https://www.example.com/x',
+    )
+  })
+
+  it('treats scheme detection case-insensitively', () => {
+    expect(normalizeAutoLinkUrl('HTTPS://X.COM')).toBe('HTTPS://X.COM')
+  })
+
+  it('trims surrounding whitespace before deciding', () => {
+    expect(normalizeAutoLinkUrl('  example.com  ')).toBe('https://example.com')
+  })
+})
