@@ -206,12 +206,16 @@ export function OutlineItem({
   // mid-typing and resets the caret to the start.
   //
   // Pill rows wrap the canonical content in a `.clone-pill` atomic span.
-  // The span is `contenteditable=false`, so the caret can never enter it;
-  // a trailing zero-width text node anchors the caret immediately after
-  // the pill so click + type land outside the pill outline.
+  // The span is `contenteditable=false`, so the caret can never enter it.
+  // Zero-width text nodes flank the pill on BOTH sides so the caret can
+  // anchor on editable text immediately before or after the atomic span.
+  // Without the leading ZWSP, WebKit renders the "caret-left" cursor at
+  // the pill's first content character (visually inside the outline);
+  // the leading ZWSP gives it a real text-node anchor to land on.
+  // serializeEditorDOM strips ZWSPs, so canonical content stays clean.
   const [initialEditorHtml] = useState(() => ({
     __html: initialIsPill
-      ? `<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
+      ? `​<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
       : renderEditorHtml(item.block.content),
   }))
 
@@ -1322,7 +1326,7 @@ export function OutlineItem({
     const el = divRef.current
     if (!el) return
     if (isPill && !isEditingPill) {
-      el.innerHTML = `<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
+      el.innerHTML = `​<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
     } else {
       setEditorContent(el, item.block.content)
     }
@@ -1394,18 +1398,25 @@ export function OutlineItem({
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const el = divRef.current
       if (!el) return
+      const pill = el.querySelector('.clone-pill')
       const caretIsAtPillLeft = (): boolean => {
+        if (!pill) return false
         const sel = window.getSelection()
         if (!sel || sel.rangeCount === 0) return false
         const range = sel.getRangeAt(0)
         if (!range.collapsed) return false
-        return range.startContainer === el && range.startOffset === 0
+        const pillRange = document.createRange()
+        pillRange.selectNode(pill)
+        // cursor is left of pill iff its start position is ≤ pill's start.
+        return range.compareBoundaryPoints(Range.START_TO_START, pillRange) <= 0
       }
-      const setCaretAtEditorOffset = (offset: number): void => {
+      const setCaretAtPillSide = (side: 'left' | 'right'): void => {
+        if (!pill) return
         const sel = window.getSelection()
         if (!sel) return
         const range = document.createRange()
-        range.setStart(el, offset)
+        if (side === 'left') range.setStartBefore(pill)
+        else range.setStartAfter(pill)
         range.collapse(true)
         sel.removeAllRanges()
         sel.addRange(range)
@@ -1421,14 +1432,13 @@ export function OutlineItem({
         if (e.key === 'ArrowRight' || e.key === 'Escape') {
           e.preventDefault()
           setIsPillSelected(false)
-          // Caret right of pill = editor offset 1 (between pill and ZWSP).
-          setCaretAtEditorOffset(1)
+          setCaretAtPillSide('right')
           return
         }
         if (e.key === 'ArrowLeft') {
           e.preventDefault()
           setIsPillSelected(false)
-          setCaretAtEditorOffset(0)
+          setCaretAtPillSide('left')
           return
         }
         // Any other key (including printable): un-select and fall through.

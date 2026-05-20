@@ -936,24 +936,28 @@ body.outliner-dnd-active * {
    clone is visually indistinguishable from any other row (per design).
    The bullet shape is the only persistent clone indicator.
 
-   Symmetric margin on both sides gives the caret a visible gap from
-   the pill's focus outline so a blinking caret immediately
-   before/after the pill doesn't sit on top of the box-shadow ring.
-   4px is slightly wider than the 1.5px shadow → ~2px clear gap. */
+   The 1.5px transparent border is always present so the pill's box
+   never resizes when the focus outline appears (avoiding a layout
+   shift on focus). 4px margin on each side gives a clear caret gap:
+   the caret renders at the pill's box edge (margin doesn't move the
+   caret), so the margin pushes the box+border AWAY from the caret
+   position. With a real border (rather than a box-shadow ring), the
+   focused outline is part of the box and lives entirely within the
+   pill's own footprint — the caret cannot end up "inside the ring." */
 .clone-pill {
-  margin-left: 4px;
-  margin-right: 4px;
+  border: 1.5px solid transparent;
+  border-radius: 2px;
+  margin: 0 4px;
 }
 
-/* Accent-color outline ring when the row's editor is focused. Lives on
-   the .clone-pill, not the editor cell, so the caret can sit outside
-   the outline visually. Color matches the link/auto-link accent so the
-   focused-clone "shell" reads as part of the link family. */
+/* Accent-color outline when the row's editor is focused. The border
+   slot was reserved transparent at all times (above), so swapping the
+   color in here doesn't shift layout. Color matches the link/auto-link
+   accent so the focused-clone "shell" reads as part of the link
+   family. */
 .outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus .clone-pill,
 .outline-item-row.is-pill-mode > .block-editor-input:focus .clone-pill {
-  box-shadow: 0 0 0 1.5px var(--color-accent-strong);
-  border-radius: 2px;
-  padding: 0 2px;
+  border-color: var(--color-accent-strong);
 }
 
 /* Pill-selected state — set via the keyboard navigation gestures
