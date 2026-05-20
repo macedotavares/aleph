@@ -1468,7 +1468,11 @@ export function OutlineItem({
 
       if (e.key.length !== 1) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      // 5: Printable character → reify + inject.
+      // 5: Printable character → reify + inject. Insert BEFORE the
+      // pill when the caret was at the left side, AFTER otherwise.
+      // The caret-position check has to run before we go async; the
+      // async tail uses the captured value.
+      const insertBeforePill = caretIsAtPillLeft()
       e.preventDefault()
       const char = e.key
       void (async () => {
@@ -1479,10 +1483,10 @@ export function OutlineItem({
             item.block.id,
             libPosition,
           )
-          // Append the typed character to the wrapper's canonical
-          // content BEFORE the bump so the new row mounts with the
-          // character already there. Two reasons we don't try to
-          // execCommand into the post-mount editor:
+          // Write the wrapper's canonical content with the typed char
+          // in its correct position BEFORE the bump so the new row
+          // mounts with the character already there. Two reasons we
+          // don't try to execCommand into the post-mount editor:
           //   (a) the timing is brittle — the editor's seed effect
           //       runs after React's commit, but execCommand wants
           //       focus + a valid selection, which may not yet exist.
@@ -1494,10 +1498,34 @@ export function OutlineItem({
           // localDataService (recorded) so the typed-char write enters
           // the same history batch as the reify — single undo step
           // for the whole "I typed a character on a clone" gesture.
-          const wrapperContent = wrapper.block.content + char
+          const wrapperContent = insertBeforePill
+            ? char + wrapper.block.content
+            : wrapper.block.content + char
           await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
           bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
           ctx.requestFocus(wrapper.block.id)
+          // ctx.requestFocus places the caret at the END of the new
+          // editor by default. That's what we want for the append
+          // case (caret already after the typed char). For the prepend
+          // case, the typed char is at offset 0 of the visible content
+          // — we want the caret right after it, before the pill. Wait
+          // for the new row to mount + registerBlock's setTimeout(0)
+          // to fire its focusFn (places caret at end), then override
+          // with setCursorAt(1). Two rafs ensures we're past React's
+          // commit and the registerBlock-driven focus, regardless of
+          // microtask ordering.
+          if (insertBeforePill) {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                const newEl = document.querySelector<HTMLDivElement>(
+                  `[data-block-id="${wrapper.block.id}"]`,
+                )
+                if (!newEl) return
+                if (document.activeElement !== newEl) newEl.focus()
+                setCursorAt(newEl, 1)
+              })
+            })
+          }
         }, item.block.id)
       })()
     },
