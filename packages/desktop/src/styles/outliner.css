@@ -936,11 +936,12 @@ body.outliner-dnd-active * {
    clone is visually indistinguishable from any other row (per design).
    The bullet shape is the only persistent clone indicator.
 
-   margin-right gives the caret a visible gap from the pill's focus
-   outline so a blinking caret at offset-after-the-pill doesn't sit
-   on top of the box-shadow ring. The 4px is slightly wider than the
-   1.5px shadow so the user perceives a ~2px clear gap. */
+   Symmetric margin on both sides gives the caret a visible gap from
+   the pill's focus outline so a blinking caret immediately
+   before/after the pill doesn't sit on top of the box-shadow ring.
+   4px is slightly wider than the 1.5px shadow → ~2px clear gap. */
 .clone-pill {
+  margin-left: 4px;
   margin-right: 4px;
 }
 
