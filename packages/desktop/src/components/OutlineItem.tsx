@@ -1476,8 +1476,43 @@ export function OutlineItem({
         return
       }
 
-      if (e.key.length !== 1) return
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      // Enter on a pill row must NOT split the canonical content
+      // (which would propagate to every other rendering of the block).
+      // Route through OutlineItem's handleEnter directly with safe
+      // head/tail values so it creates a sibling instead. The cursor's
+      // side determines whether the sibling lands above or below.
+      if (
+        e.key === 'Enter' &&
+        !e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        e.preventDefault()
+        if (caretIsAtPillLeft()) {
+          // Empty sibling above; cursor stays on the pill row.
+          void handleEnter('', item.block.content)
+        } else {
+          // Empty sibling below; focus moves to it.
+          void handleEnter(item.block.content, '')
+        }
+        return
+      }
+
+      if (e.key.length !== 1) {
+        // Non-printable key we didn't intercept — delegate to the main
+        // editor keydown handler so Tab/Arrow up-down/Cmd-arrow/etc.
+        // still work. Without this, the browser's native handling kicks
+        // in for unhandled keys (Enter inserts a <br>, Tab inserts a
+        // tab character, …) and corrupts the pill row's DOM.
+        handleKeyDownWithMention(e)
+        return
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) {
+        // Printable char with modifier — also delegate (e.g. Cmd+B).
+        handleKeyDownWithMention(e)
+        return
+      }
       // 5: Printable character → reify + inject. Insert BEFORE the
       // pill when the caret was at the left side, AFTER otherwise.
       // The caret-position check has to run before we go async; the
@@ -1539,7 +1574,18 @@ export function OutlineItem({
         }, item.block.id)
       })()
     },
-    [handleDeleteBlock, item.placement.id, item.block.id, parentBlockId, bump, ctx, isPillSelected],
+    [
+      handleDeleteBlock,
+      item.placement.id,
+      item.block.id,
+      item.block.content,
+      parentBlockId,
+      bump,
+      ctx,
+      isPillSelected,
+      handleEnter,
+      handleKeyDownWithMention,
+    ],
   )
 
   const handleBlur = useCallback(async () => {
