@@ -486,6 +486,7 @@ pub fn execute_search_query(
                 prop_value_ref_count: prop_value_refs,
                 reference_count: placement_count + prop_value_refs,
                 tags,
+                ancestors: Vec::new(),
             })
         })?
         .filter_map(|r| r.ok())

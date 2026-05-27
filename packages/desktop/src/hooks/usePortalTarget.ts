@@ -46,7 +46,14 @@ export function usePortalTarget(linkId: string): PortalTargetState {
 
   useEffect(() => {
     let cancelled = false
-    setState({ status: 'loading' })
+    // Don't flip back to `loading` on refetch. The effect re-runs whenever
+    // `block:linkId` or the parent's children topic bumps — including the
+    // 300ms autosave cycle that fires while the user is editing the portal's
+    // row. Resetting `state` to `loading` mid-edit unmounts the editing
+    // OutlineItem (PortalView renders the loading branch instead) and
+    // steals focus the moment the new fetch resolves. Keep the current
+    // state until the next ready snapshot lands; the brief stale window
+    // is invisible because we're updating to the same block.
     ;(async () => {
       try {
         const [block, ancestors] = await Promise.all([

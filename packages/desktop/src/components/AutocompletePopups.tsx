@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { SuggestionRow } from './SuggestionRow.js'
 
 // Autocomplete popups inside a property cell (or anywhere a parent has
 // `overflow: hidden` for collapse-height animation, e.g. BlockRowShell's
@@ -193,7 +194,7 @@ export function SelectionMentionAutocomplete({
             className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
             onMouseDown={(e) => { e.preventDefault(); onSelect(r.block.id) }}
           >
-            {text || <em>(empty)</em>}
+            <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} />
           </button>
         )
       })}
@@ -254,7 +255,7 @@ export function MentionAutocomplete({
               onSelect(r.block.id, text || r.block.id.slice(0, 8))
             }}
           >
-            {text || <em>(empty)</em>}
+            <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} />
           </button>
         )
       })}

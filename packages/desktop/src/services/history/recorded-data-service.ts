@@ -75,6 +75,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getPropertyDefinitions(): Promise<PropertyDefinition[]> { return this.raw.getPropertyDefinitions() }
   getPropertyDefinition(id: string): Promise<PropertyDefinition> { return this.raw.getPropertyDefinition(id) }
   getOrCreateToday(): Promise<CalendarPath> { return this.raw.getOrCreateToday() }
+  peekToday(): Promise<CalendarPath | null> { return this.raw.peekToday() }
   getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath> {
     return this.raw.getOrCreateDate(year, month, day)
   }

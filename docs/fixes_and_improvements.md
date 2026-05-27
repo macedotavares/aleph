@@ -59,7 +59,7 @@
 - [x] Add a global search modal. Start with a basic search triggered by Cmd+F that has auto-suggestions and allows user to open a result.
 	- [x] disable auto-correct suggestions
 	- [ ] later: discuss fuzziness, weighing, prioritisation, and grouping of results. Allow link insertion from there.
-	- [ ] show breadcrumbs over results
+	- [x] show breadcrumbs over results
 - [x] Plan: make better use of main window’s app bar.
 	- [x] move sidebar show/hide button there
 	- [x] move navigation arrows there
@@ -167,10 +167,10 @@
 		- [x] reduce the height of property rows
 			- [x] center the property name vertically
 			- [x] no way to remove empty properties from untagged nodes.
-		- [ ] visual bug: when double-clicking the Calendar sidebar item, the label text gets selected.
+		- [x] visual bug: when double-clicking the Calendar sidebar item, the label text gets selected.
 		- [x] references panel overlay: replace with inline expansion panel like the one used for displaying the link pill content portal.
 		- [ ] auto-scroll when drag-selecting
-		- [ ] fix scrollbar so that layout doesn’t shift when content grows larger than a screenful
+		- [x] fix scrollbar so that layout doesn’t shift when content grows larger than a screenful
 		- [x] make ref counts the rightmost item in node blocks.
 		- [x] library takes a while to populate. the bullet icons appear first and then the node contents. (Phase A: contentEditable seeded via dangerouslySetInnerHTML so text + pills paint in the first frame. Phase B: batched FTS for mention counts in `get_children` — one query for the whole list instead of N.)
 		- [ ] virtualize the outliner when the library outgrows phase A/B (deferred — option D from the plan). Render only the visible window + buffer. Real work because variable row heights (tags wrap, expanded children), marquee selection, DnD across windows, keyboard nav, and the hoist-FLIP animation all assume the source row is mounted. Foundation work needed before introducing the windowing library: pull DnD state out of per-row hooks; ensure selection state survives unmount; verify motion `layoutId` keeps the hoist morph stable when the source row is virtualized away. Pick this up when (a) the library has thousands of items, or (b) initial paint feels slow even with phase A+B in place.
@@ -192,7 +192,7 @@
 		- [x] in tag page:
 			- [x] rename SCHEMA to PROPERTIES
 			- [x] replace “+ Add Property” button with a simple “+”, like the one at the end of every outliner block
-		- [ ] when the active view is the today node, don’t show the “go to today” secondary button in the Calendar sidebar item.
+		- [x] when the active view is the today node, don’t show the “go to today” secondary button in the Calendar sidebar item.
 		- [ ] Selection
 			- [ ] Allow selecting non-consecutive rows by pressing cmd while dragging
 			- [ ] allow cmd+click to select multiple nodes one by one
@@ -204,7 +204,7 @@
 			- [ ] brainstorm on how to deal with unintentional duplicates.
 				- [ ] auto-merge if no children?
 				- [ ] user-initiated cleanup routine?
-			- [ ] show breadcrumbs over suggestions in any panel that surfaces nodes (globally search, link completion, value nodes, etc.; I may be forgetting some; explore.). Make them as small as possible while keeping them accessible.
+			- [x] show breadcrumbs over suggestions in any panel that surfaces nodes (globally search, link completion, value nodes, etc.; I may be forgetting some; explore.). Make them as small as possible while keeping them accessible.
 			- [x] BUG: double clicking 2026-07-31 (and many other value nodes) in the graph opens an empty page with “Home” as the sole breadcrumb. There’s no “Home” anywhere else. The node with that particular name is actually in Library > Customer Insights Pipeline > Deadline [which is a property]. Double clicking on these value nodes in the graph should take us to the same type of view that we get when we click on them inside value fields.
 			- [x] graph pan, zoom, filtering (and all panel options) should persist across visits to the section.
 			- [x] when searching the graph, the automatic zoom to fit should take into account the presence or absence of the sidebar. Currently, some matching nodes appear behind it.

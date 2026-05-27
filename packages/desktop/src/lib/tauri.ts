@@ -402,6 +402,10 @@ export async function getOrCreateToday(): Promise<CalendarPath> {
   return invoke<CalendarPath>('get_or_create_today')
 }
 
+export async function peekToday(): Promise<CalendarPath | null> {
+  return invoke<CalendarPath | null>('peek_today')
+}
+
 export async function getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath> {
   return invoke<CalendarPath>('get_or_create_date', { year, month, day })
 }

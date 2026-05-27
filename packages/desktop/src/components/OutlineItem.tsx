@@ -11,11 +11,12 @@ import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
+import { useBlock } from '../hooks/useBlock.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
@@ -34,6 +35,7 @@ import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeleteP
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
+import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
@@ -194,30 +196,6 @@ export function OutlineItem({
   const tagInputRef = useRef<HTMLInputElement>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
-  // Initial isPill check for seed computation. The actual `isPill` used by
-  // the rest of the component is recomputed below (with the same formula)
-  // and stays reactive to placementCount changes; this captures the
-  // mount-time value so the initial DOM seed picks the right shape.
-  const initialIsPill =
-    (item.placementCount + (item.propValueRefCount ?? 0)) > 1 && !informational
-  // Seed the contentEditable's HTML once on mount. The object identity must
-  // stay stable across renders or React will re-apply dangerouslySetInnerHTML
-  // every time content bumps back via autosave — that wipes the live DOM
-  // mid-typing and resets the caret to the start.
-  //
-  // Pill rows wrap the canonical content in a `.clone-pill` atomic span.
-  // The span is `contenteditable=false`, so the caret can never enter it.
-  // Zero-width text nodes flank the pill on BOTH sides so the caret can
-  // anchor on editable text immediately before or after the atomic span.
-  // Without the leading ZWSP, WebKit renders the "caret-left" cursor at
-  // the pill's first content character (visually inside the outline);
-  // the leading ZWSP gives it a real text-node anchor to land on.
-  // serializeEditorDOM strips ZWSPs, so canonical content stays clean.
-  const [initialEditorHtml] = useState(() => ({
-    __html: initialIsPill
-      ? `​<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
-      : renderEditorHtml(item.block.content),
-  }))
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   const { navigateToTag, navigateToGraphFocused } = useNavigationContext()
@@ -390,6 +368,39 @@ export function OutlineItem({
     }
   }
 
+  // Rendering + reference counts subscribed to `block:<id>` so the row
+  // updates immediately when references/clones are added or removed
+  // elsewhere (e.g. a clone deleted from the references panel). The
+  // snapshot on `item` is only refreshed when this row's parent's
+  // children-fetch reruns — which doesn't happen when an action
+  // touches a placement under a DIFFERENT parent, leaving the row
+  // stale (pill stays a pill, reference badge keeps the old count)
+  // until something else triggers a refetch. Hoisted to this position
+  // so the auto-trash branches in `handleBackspaceEmpty` and
+  // `handleBlur` can read live values when they fire. Mirrors the
+  // pattern used in PropertyValueOutlineItem.
+  const blockTopicVersion = useTopicVersion(`block:${item.block.id}`)
+  const [liveRenderingCount, setLiveRenderingCount] = useState(
+    item.placementCount + (item.propValueRefCount ?? 0),
+  )
+  const [liveReferenceCount, setLiveReferenceCount] = useState(item.referenceCount)
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      localDataService.getRenderingCount(item.block.id),
+      localDataService.getReferenceCount(item.block.id),
+    ])
+      .then(([rendering, refs]) => {
+        if (cancelled) return
+        setLiveRenderingCount(rendering)
+        setLiveReferenceCount(refs)
+      })
+      .catch(() => {
+        // Block missing — leave snapshots as-is; the row is on its way out.
+      })
+    return () => { cancelled = true }
+  }, [item.block.id, blockTopicVersion])
+
   // A1 + normal Enter: create sibling above (cursor at start) or split block.
   const handleEnter = useCallback(
     async (head: string, tail: string) => {
@@ -397,16 +408,23 @@ export function OutlineItem({
       isProcessing.current = true
       try {
         await historyStore.batch('enter-split', async () => {
-          // A1: cursor was at position 0 — create empty sibling above; cursor stays here.
+          // A1: cursor was at position 0 — create empty sibling above and
+          // focus it. This is the same intent regardless of row kind: the
+          // user pressed Enter to start typing somewhere new, so the caret
+          // moves to the new (empty) row. On regular rows the prior
+          // "cursor stays" behavior left the caret stranded at position 0
+          // of the unchanged row with no visible indication that a new
+          // row appeared above.
           if (head === '') {
             const prevSibling = siblings[selfIndex - 1]
-            await localDataService.createBlock(
+            const created = await localDataService.createBlock(
               '',
               null,
               parentBlockId,
               generateKeyBetween(prevSibling?.placement.position ?? null, item.placement.position),
             )
             bump([`children:${parentBlockId}`])
+            ctx.requestFocus(created.block.id)
             return
           }
 
@@ -632,8 +650,11 @@ export function OutlineItem({
       // Clones and blocks with children survive a blank backspace — the row
       // stays put and only the cursor hops to the previous editable block.
       // Auto-deleting these would silently destroy meaningful structure
-      // (other clone placements, descendant subtrees).
-      if (item.placementCount === 1 && !hasChildren) {
+      // (other clone placements, descendant subtrees). Uses the live
+      // rendering count so a clone whose other instances were just
+      // deleted (references panel, marquee, …) is recognized as a
+      // singleton on the very next backspace.
+      if (liveRenderingCount === 1 && !hasChildren) {
         await historyStore.batch('backspace-trash', async () => {
           await recordDeletePlacementOrTrash(
             item.placement.id,
@@ -654,7 +675,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
+  }, [item.block.id, item.placement.id, item.placement.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -1056,38 +1077,6 @@ export function OutlineItem({
 
   useAutoRenamePills(divRef, item.block.id, parentBlockId)
 
-  // "Editing in N places" hint shown briefly when the user starts typing in
-  // a clone. Armed on focus, fires once on the first input event of that
-  // editing session, and self-clears after a short window.
-  const [showCloneEditWarning, setShowCloneEditWarning] = useState(false)
-  const cloneWarningTimerRef = useRef<number | null>(null)
-  const cloneWarningArmedRef = useRef(false)
-  useEffect(() => () => {
-    if (cloneWarningTimerRef.current !== null) {
-      window.clearTimeout(cloneWarningTimerRef.current)
-    }
-  }, [])
-
-  const handleFocusWithCloneWarning = useCallback(() => {
-    cloneWarningArmedRef.current = item.placementCount > 1
-    handleFocus()
-  }, [handleFocus, item.placementCount])
-
-  const handleInputWithCloneWarning = useCallback(() => {
-    if (cloneWarningArmedRef.current && item.placementCount > 1) {
-      cloneWarningArmedRef.current = false
-      setShowCloneEditWarning(true)
-      if (cloneWarningTimerRef.current !== null) {
-        window.clearTimeout(cloneWarningTimerRef.current)
-      }
-      cloneWarningTimerRef.current = window.setTimeout(() => {
-        setShowCloneEditWarning(false)
-        cloneWarningTimerRef.current = null
-      }, 2500)
-    }
-    handleInput()
-  }, [handleInput, item.placementCount])
-
   const mentionResults = useSearchBlocks(mentionQuery)
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
@@ -1265,93 +1254,164 @@ export function OutlineItem({
   // (useBlockEditor mounted them and they survive focus/blur), so there's no
   // re-rendering to do here.
   // Pill mode: blocks with multiple renderings (other placements or
+  // Pill mode: blocks with multiple renderings (other placements or
   // property-value refs) render their content as a non-editable pill
   // instead of an editable text field. Edits to a clone's content
   // propagate to every rendering, so we require an explicit double-click
   // gesture to enter edit mode. Informational rows already render in a
   // decoration-cleared mode (e.g. references panel) — no extra chrome.
-  const totalRenderingCount = item.placementCount + (item.propValueRefCount ?? 0)
-  const isPill = totalRenderingCount > 1 && !informational
-  const [isEditingPill, setIsEditingPill] = useState(false)
-  // The clone-pill behaves as a single atomic object the caret can step
-  // PAST, never INTO. Selection is the intermediate state between
-  // "caret-left-of-pill" and "caret-right-of-pill" reached via arrow
-  // keys (or by pressing Backspace/Delete adjacent to the pill, which
-  // are treated as arrow movements on first press). Second press of
-  // Backspace/Delete on a selected pill detaches the placement.
-  const [isPillSelected, setIsPillSelected] = useState(false)
-  const pillModeActive = isPill && !isEditingPill
-  // When a clone's renderingCount drops back to 1 (the other placement
-  // was removed elsewhere), exit any open edit-mode silently.
-  useEffect(() => {
-    if (!isPill && isEditingPill) setIsEditingPill(false)
-    if (!isPill || isEditingPill) setIsPillSelected(false)
-  }, [isPill, isEditingPill])
+  const isPill = liveRenderingCount > 1 && !informational
 
-  // Mirror isPillSelected onto the DOM as a data attribute so CSS can
-  // light up the selected state. Effect runs whenever isPillSelected
-  // changes or the pill span swap (re-seed) happens.
-  useEffect(() => {
-    const pill = divRef.current?.querySelector('.clone-pill') as HTMLSpanElement | null
-    if (!pill) return
-    if (isPillSelected) pill.dataset.selected = 'true'
-    else delete pill.dataset.selected
-  }, [isPillSelected, isPill, isEditingPill, item.block.content])
-  // After the user double-clicks a pill, React swaps contentEditable=true
-  // on next render — refocus so the editor receives subsequent keystrokes.
-  useEffect(() => {
-    if (isEditingPill && divRef.current) divRef.current.focus()
-  }, [isEditingPill, divRef])
+  // Reify-on-type: outline-row-specific implementation of the gesture the
+  // pill hook delegates to us. Creates a wrapper block via
+  // `reify_placement_to_wrapper`, seeds it with the typed character at
+  // the correct side, then bumps the data version so the new wrapper row
+  // mounts in this slot. Single history batch so undo reverses both the
+  // reify and the character write in one step.
+  const handleReifyOnType = useCallback(
+    async (char: string, side: 'left' | 'right') => {
+      const insertBeforePill = side === 'left'
+      await historyStore.batch('reify-on-type', async () => {
+        const libPosition = generateKeyBetween(null, null)
+        const wrapper = await recordReifyPlacementToWrapper(
+          item.placement.id,
+          item.block.id,
+          libPosition,
+        )
+        // Write the wrapper's canonical content with the typed char in
+        // its correct position BEFORE the bump so the new row mounts
+        // with the character already there. Two reasons we don't try
+        // to execCommand into the post-mount editor:
+        //   (a) the timing is brittle — the editor's seed effect runs
+        //       after React's commit, but execCommand wants focus + a
+        //       valid selection, which may not yet exist.
+        //   (b) without the character, the wrapper's content is just
+        //       `[[id:UUID][label]]` (a sole link), and handleBlur's
+        //       auto-convert-to-clone would collapse the wrapper back
+        //       into a placement of the original block on the very
+        //       next blur.
+        // localDataService (recorded) so the typed-char write enters
+        // the same history batch as the reify — single undo step for
+        // the whole "I typed a character on a clone" gesture.
+        const wrapperContent = insertBeforePill
+          ? char + wrapper.block.content
+          : wrapper.block.content + char
+        await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
+        bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
+        ctx.requestFocus(wrapper.block.id)
+        // ctx.requestFocus places the caret at the END of the new
+        // editor by default. That's what we want for the append case
+        // (caret already after the typed char). For the prepend case,
+        // the typed char is at offset 0 of the visible content — we
+        // want the caret right after it, before the pill. Wait for
+        // the new row to mount + registerBlock's setTimeout(0) to fire
+        // its focusFn (places caret at end), then override with
+        // setCursorAt(1). Two rafs ensures we're past React's commit
+        // and the registerBlock-driven focus, regardless of microtask
+        // ordering.
+        if (insertBeforePill) {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const newEl = document.querySelector<HTMLDivElement>(
+                `[data-block-id="${wrapper.block.id}"]`,
+              )
+              if (!newEl) return
+              if (document.activeElement !== newEl) newEl.focus()
+              setCursorAt(newEl, 1)
+            })
+          })
+        }
+      }, item.block.id)
+    },
+    [item.placement.id, item.block.id, parentBlockId, bump, ctx],
+  )
 
-  // Re-seed the editor's DOM on pill-state transitions post-mount. Initial
-  // mount is handled by dangerouslySetInnerHTML (initialEditorHtml above);
-  // this effect catches later transitions:
-  //   - clone demoted to singleton (renderingCount drops to 1) → unwrap.
-  //   - singleton promoted to clone → wrap.
-  //   - edit mode entered (double-click on pill) → unwrap so the canonical
-  //     content is freely editable.
-  //   - edit mode exited (blur) → wrap again.
-  // Skip the initial render (the seed already populated the DOM) via a ref.
-  // Deliberately excludes `item.block.content` from deps: in edit mode the
-  // canonical content updates as the user types, and re-seeding mid-typing
-  // would wipe their in-progress edits. The clone-pill content sync
-  // effect below handles canonical-changed-elsewhere updates in pill
-  // non-edit mode.
-  const isFirstSeedRender = useRef(true)
+  // Subscribe to the canonical block's content directly so a clone-pill
+  // row stays in sync with edits made via OTHER clone rows (or edits
+  // made by anyone else). `useChildren` only refetches on
+  // `children:<parent>` bumps, so a sibling-clone-elsewhere editing the
+  // canonical bumps `block:X` but never re-triggers this row's children
+  // fetch — without this subscription the pill label would stay stale
+  // until the parent's children list happens to refetch for some other
+  // reason. The cost is one extra `getBlock` per row on bumps; cheap.
+  const { block: liveBlock } = useBlock(item.block.id)
+  const liveBlockContent = liveBlock?.content ?? item.block.content
+
+  // Virtual pill: the row's content is a sole link to ANOTHER block
+  // (e.g. `[[id:X][label]]` only, nothing else). Data-wise this row is
+  // a singleton wrapper (placementCount=1, so `isPill` is false), but
+  // VISUALLY it represents the link target — same shape as a clone
+  // pill. We flip a state on/off as the content crosses the sole-link
+  // boundary so the row gets dressed up immediately, without waiting
+  // for the blur-time `convert_to_clone` data migration. The `useState`
+  // initializer captures the mount-time value from `item.block.content`;
+  // later content changes flow through the effect below (external
+  // updates) and `refreshVirtualPill` (live DOM updates during typing).
+  const [isVirtualPill, setIsVirtualPill] = useState(() => {
+    if (informational) return false
+    const link = parseSoleLink(item.block.content)
+    return link != null && link.id !== item.block.id
+  })
   useEffect(() => {
-    if (isFirstSeedRender.current) {
-      isFirstSeedRender.current = false
+    if (informational || hasChildren) {
+      setIsVirtualPill(false)
+      return
+    }
+    const link = parseSoleLink(liveBlockContent)
+    setIsVirtualPill(link != null && link.id !== item.block.id)
+  }, [liveBlockContent, informational, hasChildren, item.block.id])
+  const refreshVirtualPill = useCallback(() => {
+    if (informational || hasChildren) {
+      setIsVirtualPill(false)
       return
     }
     const el = divRef.current
     if (!el) return
-    if (isPill && !isEditingPill) {
-      el.innerHTML = `​<span class="clone-pill" contenteditable="false">${renderEditorHtml(item.block.content)}</span>​`
-    } else {
-      setEditorContent(el, item.block.content)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPill, isEditingPill])
+    const live = serializeEditorDOM(el)
+    const link = parseSoleLink(live)
+    setIsVirtualPill(link != null && link.id !== item.block.id)
+  }, [informational, hasChildren, item.block.id])
 
-  // When the canonical's content changes elsewhere (auto-rename from
-  // another clone, user edited the canonical in its hoisted view, …),
-  // the clone-pill's inner HTML needs to refresh so this row reflects
-  // the new label. Skip in edit mode — typing in this row mutates
-  // block.content via the autosave path, and re-seeding mid-edit would
-  // wipe the user's in-progress edits.
-  useEffect(() => {
-    if (!isPill) return
-    if (isEditingPill) return
-    const pillSpan = divRef.current?.querySelector('.clone-pill') as HTMLSpanElement | null
-    if (!pillSpan) return
-    const desired = renderEditorHtml(item.block.content)
-    if (pillSpan.innerHTML !== desired) pillSpan.innerHTML = desired
-  }, [item.block.content, isPill, isEditingPill])
+  // The pill hook owns the editor's pill-mode state and all the keyboard
+  // gestures that flow through it. We give it the data-derived `isPill`,
+  // the live-driven `isVirtualPill`, the canonical content (for seed +
+  // sync), and the per-surface implementations of detach / reify /
+  // Enter / non-pill key delegation.
+  const {
+    pillModeActive,
+    isEditingPill,
+    initialEditorHtml,
+    handlePillKeyDown,
+    handlePillDoubleClick,
+    armCloneWarning,
+    tickCloneWarning,
+    showCloneEditWarning,
+    resetOnBlur: resetPillOnBlur,
+  } = usePillModeEditor({
+    divRef,
+    isPill,
+    isVirtualPill,
+    blockContent: liveBlockContent,
+    warningCount: liveRenderingCount,
+    onDetach: handleDeleteBlock,
+    onReifyOnType: handleReifyOnType,
+    onEnter: handleEnter,
+    delegateKeyDown: handleKeyDownWithMention,
+  })
 
-  const handlePillDoubleClick = useCallback(() => {
-    if (!isPill) return
-    setIsEditingPill(true)
-  }, [isPill])
+  const handleFocusWithCloneWarning = useCallback(() => {
+    armCloneWarning()
+    handleFocus()
+  }, [armCloneWarning, handleFocus])
+
+  const handleInputWithCloneWarning = useCallback(() => {
+    tickCloneWarning()
+    handleInput()
+    // Re-evaluate the sole-link state from live DOM so the row flips
+    // into / out of the virtual-pill visual on the same input tick
+    // — no waiting for the 300ms autosave roundtrip.
+    refreshVirtualPill()
+  }, [tickCloneWarning, handleInput, refreshVirtualPill])
 
   // Click on the empty space of a pill row (outside the pill content,
   // bullet, and rowExtras) → focus the pill's editor cell AND park the
@@ -1379,221 +1439,11 @@ export function OutlineItem({
     [isPill, isEditingPill, informational],
   )
 
-  // Pill keydown handler. The clone-pill is an atomic unit the caret
-  // can step around but never into. Five intercepts in order:
-  //
-  // 1. Pill SELECTED + Backspace/Delete → detach (second-press delete).
-  // 2. Pill SELECTED + Arrow Left/Right/Escape → un-select, caret to
-  //    the corresponding side.
-  // 3. Cmd/Ctrl + Backspace/Delete → detach immediately (no two-step).
-  // 4. Plain Backspace at right of pill OR plain Delete at left of pill
-  //    OR Arrow Right at left of pill OR Arrow Left at right of pill →
-  //    select the pill (first-press select).
-  // 5. Printable character → reify + insert (existing behavior). If
-  //    the pill was selected, un-select first so subsequent typing
-  //    behaves like normal post-pill typing.
-  //
-  // Helpers for caret-position checks below.
-  const handlePillKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      const el = divRef.current
-      if (!el) return
-      const pill = el.querySelector('.clone-pill')
-      const caretIsAtPillLeft = (): boolean => {
-        if (!pill) return false
-        const sel = window.getSelection()
-        if (!sel || sel.rangeCount === 0) return false
-        const range = sel.getRangeAt(0)
-        if (!range.collapsed) return false
-        const pillRange = document.createRange()
-        pillRange.selectNode(pill)
-        // cursor is left of pill iff its start position is ≤ pill's start.
-        return range.compareBoundaryPoints(Range.START_TO_START, pillRange) <= 0
-      }
-      const setCaretAtPillSide = (side: 'left' | 'right'): void => {
-        if (!pill) return
-        const sel = window.getSelection()
-        if (!sel) return
-        const range = document.createRange()
-        if (side === 'left') range.setStartBefore(pill)
-        else range.setStartAfter(pill)
-        range.collapse(true)
-        sel.removeAllRanges()
-        sel.addRange(range)
-      }
-
-      // 1 + 2: pill currently selected.
-      if (isPillSelected) {
-        if (e.key === 'Backspace' || e.key === 'Delete') {
-          e.preventDefault()
-          void handleDeleteBlock()
-          return
-        }
-        if (e.key === 'ArrowRight' || e.key === 'Escape') {
-          e.preventDefault()
-          setIsPillSelected(false)
-          setCaretAtPillSide('right')
-          return
-        }
-        if (e.key === 'ArrowLeft') {
-          e.preventDefault()
-          setIsPillSelected(false)
-          setCaretAtPillSide('left')
-          return
-        }
-        // Any other key (including printable): un-select and fall through.
-        setIsPillSelected(false)
-      }
-
-      // 3: Cmd/Ctrl + Backspace/Delete → immediate detach.
-      if ((e.key === 'Backspace' || e.key === 'Delete') && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        void handleDeleteBlock()
-        return
-      }
-
-      // 4: arrow / backspace / delete adjacent to pill → select.
-      if (e.key === 'Backspace' && !caretIsAtPillLeft()) {
-        e.preventDefault()
-        setIsPillSelected(true)
-        return
-      }
-      if (e.key === 'Delete' && caretIsAtPillLeft()) {
-        e.preventDefault()
-        setIsPillSelected(true)
-        return
-      }
-      if (e.key === 'ArrowRight' && caretIsAtPillLeft()) {
-        e.preventDefault()
-        setIsPillSelected(true)
-        return
-      }
-      if (e.key === 'ArrowLeft' && !caretIsAtPillLeft()) {
-        // Plain ArrowLeft at right of pill: select. (Not at left of pill —
-        // that would move to prev row, handled below.)
-        e.preventDefault()
-        setIsPillSelected(true)
-        return
-      }
-
-      // Enter on a pill row must NOT split the canonical content
-      // (which would propagate to every other rendering of the block).
-      // Route through OutlineItem's handleEnter directly with safe
-      // head/tail values so it creates a sibling instead. The cursor's
-      // side determines whether the sibling lands above or below.
-      if (
-        e.key === 'Enter' &&
-        !e.shiftKey &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey
-      ) {
-        e.preventDefault()
-        if (caretIsAtPillLeft()) {
-          // Empty sibling above; cursor stays on the pill row.
-          void handleEnter('', item.block.content)
-        } else {
-          // Empty sibling below; focus moves to it.
-          void handleEnter(item.block.content, '')
-        }
-        return
-      }
-
-      if (e.key.length !== 1) {
-        // Non-printable key we didn't intercept — delegate to the main
-        // editor keydown handler so Tab/Arrow up-down/Cmd-arrow/etc.
-        // still work. Without this, the browser's native handling kicks
-        // in for unhandled keys (Enter inserts a <br>, Tab inserts a
-        // tab character, …) and corrupts the pill row's DOM.
-        handleKeyDownWithMention(e)
-        return
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey) {
-        // Printable char with modifier — also delegate (e.g. Cmd+B).
-        handleKeyDownWithMention(e)
-        return
-      }
-      // 5: Printable character → reify + inject. Insert BEFORE the
-      // pill when the caret was at the left side, AFTER otherwise.
-      // The caret-position check has to run before we go async; the
-      // async tail uses the captured value.
-      const insertBeforePill = caretIsAtPillLeft()
-      e.preventDefault()
-      const char = e.key
-      void (async () => {
-        await historyStore.batch('reify-on-type', async () => {
-          const libPosition = generateKeyBetween(null, null)
-          const wrapper = await recordReifyPlacementToWrapper(
-            item.placement.id,
-            item.block.id,
-            libPosition,
-          )
-          // Write the wrapper's canonical content with the typed char
-          // in its correct position BEFORE the bump so the new row
-          // mounts with the character already there. Two reasons we
-          // don't try to execCommand into the post-mount editor:
-          //   (a) the timing is brittle — the editor's seed effect
-          //       runs after React's commit, but execCommand wants
-          //       focus + a valid selection, which may not yet exist.
-          //   (b) without the character, the wrapper's content is
-          //       just `[[id:UUID][label]]` (a sole link), and
-          //       handleBlur's auto-convert-to-clone would collapse
-          //       the wrapper back into a placement of the original
-          //       block on the very next blur.
-          // localDataService (recorded) so the typed-char write enters
-          // the same history batch as the reify — single undo step
-          // for the whole "I typed a character on a clone" gesture.
-          const wrapperContent = insertBeforePill
-            ? char + wrapper.block.content
-            : wrapper.block.content + char
-          await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
-          bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
-          ctx.requestFocus(wrapper.block.id)
-          // ctx.requestFocus places the caret at the END of the new
-          // editor by default. That's what we want for the append
-          // case (caret already after the typed char). For the prepend
-          // case, the typed char is at offset 0 of the visible content
-          // — we want the caret right after it, before the pill. Wait
-          // for the new row to mount + registerBlock's setTimeout(0)
-          // to fire its focusFn (places caret at end), then override
-          // with setCursorAt(1). Two rafs ensures we're past React's
-          // commit and the registerBlock-driven focus, regardless of
-          // microtask ordering.
-          if (insertBeforePill) {
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                const newEl = document.querySelector<HTMLDivElement>(
-                  `[data-block-id="${wrapper.block.id}"]`,
-                )
-                if (!newEl) return
-                if (document.activeElement !== newEl) newEl.focus()
-                setCursorAt(newEl, 1)
-              })
-            })
-          }
-        }, item.block.id)
-      })()
-    },
-    [
-      handleDeleteBlock,
-      item.placement.id,
-      item.block.id,
-      item.block.content,
-      parentBlockId,
-      bump,
-      ctx,
-      isPillSelected,
-      handleEnter,
-      handleKeyDownWithMention,
-    ],
-  )
-
   const handleBlur = useCallback(async () => {
     // Exit pill edit-mode and any pill-selected state on blur. The
     // existing handleEditorBlur path below still runs (debounced save
     // flush + auto-trash + sole-link → clone conversion).
-    setIsEditingPill(false)
-    setIsPillSelected(false)
+    resetPillOnBlur()
     handleEditorBlur()
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
     if (ctx.isBlockMoving(item.block.id)) return  // guard: block is mid-move (context-level, survives remount)
@@ -1609,8 +1459,10 @@ export function OutlineItem({
       // and the user can remove it explicitly via the contextual menu.
       // "Clone" here means any block with multiple renderings: another
       // outline placement OR a property-value field referencing it.
-      const renderingCount = item.placementCount + (item.propValueRefCount ?? 0)
-      if (renderingCount > 1 || hasChildren) return
+      // Uses the live rendering count so a clone whose other instances
+      // were just deleted (in the references panel, marquee, …) is
+      // correctly recognized as a singleton on the very next blur.
+      if (liveRenderingCount > 1 || hasChildren) return
       // Batch the auto-trash with the wrapper-collapse check so single Cmd+Z
       // reverses both, and so the collapse fires immediately when this child
       // was the last one inside a sole-link wrapper. Without the collapse
@@ -1642,7 +1494,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, item.block.id, item.placement.id, item.placementCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
+  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.placement.id, item.placement.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
@@ -1662,9 +1514,17 @@ export function OutlineItem({
     (e: React.MouseEvent<HTMLElement>) => {
       handleAutoLinkClick(e)
       if (e.defaultPrevented) return
+      // Virtual pills are dressed-up inline-links representing the row
+      // itself (the row's content is a sole link to the link's target).
+      // Clicks should position the caret around the atomic pill — same as
+      // a real clone-pill — NOT navigate to the link's target. Without
+      // this guard the row looks like a styled pill but clicking its text
+      // silently hoists, which surprises users who don't realize the row
+      // is a sole-link wrapper.
+      if (isVirtualPill) return
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled
@@ -1805,8 +1665,15 @@ export function OutlineItem({
       placementCount={item.placementCount}
       parentBlockId={parentBlockId}
       dndDisabled={informational}
-      pillMode={isPill}
-      {...(isPill && isEditingPill ? { rowClassName: 'is-pill-editing' } : {})}
+      pillMode={isPill || isVirtualPill}
+      {...((isPill && isEditingPill) || isVirtualPill
+        ? {
+            rowClassName: [
+              isPill && isEditingPill ? 'is-pill-editing' : null,
+              isVirtualPill ? 'is-virtual-pill' : null,
+            ].filter(Boolean).join(' '),
+          }
+        : {})}
       onRowContextMenu={handleRowContextMenu}
       onRowClick={handleRowClick}
       layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
@@ -1815,7 +1682,7 @@ export function OutlineItem({
           blockId={item.block.id}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
-          isClone={item.placementCount + (item.propValueRefCount ?? 0) > 1}
+          isClone={liveRenderingCount > 1 || isVirtualPill}
           onHoist={onHoist}
           tinted={tags.length > 0}
           templated={!!item.block.templateTag}
@@ -1856,9 +1723,9 @@ export function OutlineItem({
               {decoration.trailingChips}
             </div>
           )}
-          {showCloneEditWarning && item.placementCount > 1 && (
+          {showCloneEditWarning && liveRenderingCount > 1 && (
             <div className="clone-edit-warning" aria-hidden>
-              editing in {item.placementCount} places
+              editing in {liveRenderingCount} places
             </div>
           )}
           {tags.length > 0 && (
@@ -1972,10 +1839,10 @@ export function OutlineItem({
               onClose={closeSelectionMention}
             />
           )}
-          {item.referenceCount > 1 && (
+          {liveReferenceCount > 1 && (
             <BlockReferenceBadge
               placementId={item.placement.id}
-              referenceCount={item.referenceCount}
+              referenceCount={liveReferenceCount}
             />
           )}
           {rowExtrasAppend}

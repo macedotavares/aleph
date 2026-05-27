@@ -85,6 +85,11 @@ export interface BlockWithPlacement {
   // shims, in-memory builds in tests) keep compiling — useTags falls
   // back to an async fetch when this is absent.
   tags?: string[]
+  // Ancestor chain (root → parent) for breadcrumb display in search /
+  // mention surfaces. Populated only by callers that need it
+  // (e.g. searchBlocks); omitted elsewhere to avoid the breadcrumb
+  // walk on hot paths like getRoots/getChildren.
+  ancestors?: AncestorEntry[]
 }
 
 export interface BlockTag {

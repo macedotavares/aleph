@@ -24,10 +24,11 @@ import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { historyStore } from '../services/history/index.js'
-import { serializeEditorDOM, setCursorAtEnd, renderEditorHtml } from '../lib/editor-dom.js'
-import { parseSoleLink } from '../lib/render-links.js'
+import { historyStore, recordRebindPropertyValueRef } from '../services/history/index.js'
+import { serializeEditorDOM, setCursorAt, setCursorAtEnd, renderEditorHtml } from '../lib/editor-dom.js'
+import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
+import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { MentionAutocomplete, PropertyValueSuggestAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
 import { DatePropertyValue } from './DatePropertyValue.js'
@@ -181,11 +182,6 @@ function PropertyValueOutlineItemInner({
 }: PropertyValueOutlineItemProps & { blockContent: string }) {
   const blockId = value.refBlockId!
   const divRef = useRef<HTMLDivElement>(null)
-  // Stable identity so React doesn't re-apply dangerouslySetInnerHTML on
-  // every re-render — without this, autosave bumps that round-trip the
-  // edited content back into `blockContent` rewrite the live DOM mid-edit
-  // and reset the caret to the start.
-  const [initialEditorHtml] = useState(() => ({ __html: renderEditorHtml(blockContent) }))
   const isProcessing = useRef(false)
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
@@ -712,6 +708,144 @@ function PropertyValueOutlineItemInner({
     [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock, suggestActive, suggestResults, selectedSuggestIndex, suggestNavigated, applySuggestion],
   )
 
+  // Pill mode applies only to the regular contentEditable path
+  // (`!isDate && !useTypedEditor`). Computed here so the pill hook
+  // and the JSX-side branching agree on the gate.
+  const isDate = propertyType === 'date'
+  const useTypedEditor = propertyType === 'boolean'
+  // Pill mode for value fields whose backing block has multiple
+  // renderings (e.g. `Album.artist → [[Bowie]]` where Bowie is also
+  // placed in Library). Editing the value's text would mutate Bowie's
+  // content workspace-wide; the pill makes that explicit (double-click
+  // to enter edit mode). Pill mode doesn't apply to the typed-editor
+  // path (date picker, boolean toggle) — those aren't text inputs.
+  const isPill = renderingCount > 1 && !isDate && !useTypedEditor
+
+  // Property-value analog of OutlineItem's reify-on-type. The reify
+  // gesture here is "rebind to a new wrapper" rather than "retarget
+  // the placement": we create a Library-placed wrapper block W whose
+  // content is `<char> [[id:X][label]]` (or `[[id:X][label]] <char>`),
+  // then point the property value at W instead of the canonical X.
+  // Single history batch — undo reverses both the create AND the
+  // rebind, so Cmd+Z after "type a char on a clone-value" feels like
+  // one operation.
+  const handleReifyOnType = useCallback(
+    async (char: string, side: 'left' | 'right') => {
+      await historyStore.batch('reify-property-value-on-type', async () => {
+        const label = contentToPlainText(blockContent)
+        const link = `[[id:${blockId}][${label}]]`
+        // Auto-space mirrors the outline-row path so the typed char
+        // visually detaches from the pill on the side it landed on.
+        // The user can delete the space manually in the rare cases
+        // it isn't wanted.
+        const wrapperContent = side === 'left' ? `${char} ${link}` : `${link} ${char}`
+        const libPosition = generateKeyBetween(null, null)
+        // Library-placed wrapper so the block survives blur (handleBlur's
+        // sole-link → clone collapse only fires when content is just a
+        // sole link; this content has the typed char so it won't
+        // collapse, but the Library placement also makes it discoverable
+        // workspace-wide, matching the canonical model).
+        const wrapper = await localDataService.createBlock(
+          wrapperContent,
+          null,
+          LIBRARY_BLOCK_ID,
+          libPosition,
+        )
+        const wrapperLabel = contentToPlainText(wrapperContent)
+        await recordRebindPropertyValueRef(
+          value.id,
+          blockId,           // old ref — the canonical
+          label,             // old visible label
+          wrapper.block.id,  // new ref — the wrapper
+          wrapperLabel,      // new visible label (includes the typed char)
+        )
+        bump([
+          `block:${wrapper.block.id}`,
+          `block-property-values:${propertyId}`,
+        ])
+        // Focus the new wrapper row. For the prepend case (caret was
+        // at left of pill), the requestFocus places caret at the end
+        // of the wrapper's editable content; we override to land
+        // right after the typed char (offset 1 within the wrapper's
+        // visible text). Two RAFs to wait past React commit + the
+        // newly-mounted row's registerBlock-driven focusFn.
+        ctx.requestFocus(wrapper.block.id)
+        if (side === 'left') {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const newEl = document.querySelector<HTMLDivElement>(
+                `[data-block-id="${wrapper.block.id}"]`,
+              )
+              if (!newEl) return
+              if (document.activeElement !== newEl) newEl.focus()
+              setCursorAt(newEl, 1)
+            })
+          })
+        }
+      }, value.id)
+    },
+    [value.id, blockId, blockContent, propertyId, bump, ctx],
+  )
+
+  // Virtual pill: same idea as in OutlineItem — when the value cell's
+  // content is a sole link to another block, treat the row as a pill
+  // visually even though data-wise the underlying block has only one
+  // rendering. Data migration to a real clone happens on blur via
+  // `handleBlur`'s existing sole-link → `rebindPropertyValueRef` path.
+  const [isVirtualPill, setIsVirtualPill] = useState(() => {
+    if (isDate || useTypedEditor) return false
+    const link = parseSoleLink(blockContent)
+    return link != null && link.id !== blockId
+  })
+  useEffect(() => {
+    if (isDate || useTypedEditor || hasChildren) {
+      setIsVirtualPill(false)
+      return
+    }
+    const link = parseSoleLink(blockContent)
+    setIsVirtualPill(link != null && link.id !== blockId)
+  }, [blockContent, isDate, useTypedEditor, hasChildren, blockId])
+  const refreshVirtualPill = useCallback(() => {
+    if (isDate || useTypedEditor || hasChildren) {
+      setIsVirtualPill(false)
+      return
+    }
+    const el = divRef.current
+    if (!el) return
+    const live = serializeEditorDOM(el)
+    const link = parseSoleLink(live)
+    setIsVirtualPill(link != null && link.id !== blockId)
+  }, [isDate, useTypedEditor, hasChildren, blockId])
+
+  // Delegated to the shared hook so this surface gets the same full
+  // contract as OutlineItem rows: atomic `.clone-pill` span (caret
+  // can't enter), two-step Backspace/Delete (first press selects,
+  // second detaches via `handleDeleteInstance`), arrow-key pill
+  // selection, reify-on-type via `handleReifyOnType`, "editing in N
+  // places" badge, canonical-content sync, plus virtual-pill visuals
+  // when the value's content is a sole link.
+  const {
+    pillModeActive,
+    isEditingPill,
+    initialEditorHtml,
+    handlePillKeyDown,
+    handlePillDoubleClick,
+    armCloneWarning,
+    tickCloneWarning,
+    showCloneEditWarning,
+    resetOnBlur: resetPillOnBlur,
+  } = usePillModeEditor({
+    divRef,
+    isPill,
+    isVirtualPill,
+    blockContent,
+    warningCount: renderingCount,
+    onDetach: handleDeleteInstance,
+    onReifyOnType: handleReifyOnType,
+    onEnter: handleEnter,
+    delegateKeyDown: handleKeyDownWithMention,
+  })
+
   // Sole-link → clone conversion (the value-field analog of the same
   // behavior in OutlineItem.handleBlur). When the user types or pastes
   // content that reduces to a single `[[id:UUID][label]]` and the value
@@ -719,9 +853,10 @@ function PropertyValueOutlineItemInner({
   // block instead of leaving an orphan whose content happens to be a
   // pill. The orphan is trashed if nothing else references it.
   const handleBlur = useCallback(async () => {
-    // Exit pill edit-mode on blur. handleEditorBlur below still commits
-    // any pending text edits via the existing debounced save path.
-    setIsEditingPill(false)
+    // Exit pill edit-mode + selection on blur. handleEditorBlur below
+    // still commits any pending text edits via the existing debounced
+    // save path.
+    resetPillOnBlur()
     handleEditorBlur()
     setIsFocused(false)
     if (isProcessing.current) return
@@ -752,20 +887,23 @@ function PropertyValueOutlineItemInner({
         // Target may be missing or trashed — leave the value as-is.
       }
     }
-  }, [handleEditorBlur, hasChildren, tags.length, blockId, value.id, propertyId, onRemoveValue, bump])
+  }, [handleEditorBlur, resetPillOnBlur, hasChildren, tags.length, blockId, value.id, propertyId, onRemoveValue, bump])
 
   const handleFocusWithSuggest = useCallback(() => {
+    armCloneWarning()
     handleFocus()
     setIsFocused(true)
     const el = divRef.current
     setCurrentText(el ? serializeEditorDOM(el) : blockContent)
-  }, [handleFocus, blockContent])
+  }, [armCloneWarning, handleFocus, blockContent])
 
   const handleInputWithSuggest = useCallback(() => {
+    tickCloneWarning()
     handleInput()
+    refreshVirtualPill()
     const el = divRef.current
     if (el) setCurrentText(serializeEditorDOM(el))
-  }, [handleInput])
+  }, [tickCloneWarning, handleInput, refreshVirtualPill])
 
   const handleLinkHoist = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
@@ -775,9 +913,14 @@ function PropertyValueOutlineItemInner({
     (e: React.MouseEvent<HTMLElement>) => {
       handleAutoLinkClick(e)
       if (e.defaultPrevented) return
+      // Virtual pills represent the value cell itself — the row's content
+      // is a sole link to another block. Clicks should land the caret
+      // around the atomic pill, NOT hoist into the link target (same
+      // policy as `OutlineItem`). The bullet still navigates as usual.
+      if (isVirtualPill) return
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill],
   )
 
   // Bullet click on a property-value block must hoist via the *canonical*
@@ -802,38 +945,7 @@ function PropertyValueOutlineItemInner({
   // type. The previous specialised number input gated input (rejecting
   // anything non-numeric in the field), which fought the rule §10
   // intent that value fields behave like normal outline content.
-  const isDate = propertyType === 'date'
-  const useTypedEditor = propertyType === 'boolean'
   const mismatchLabel = typeMismatchLabel(propertyType, blockContent)
-
-  // Pill mode for value fields whose backing block has multiple
-  // renderings (e.g. `Album.artist → [[Bowie]]` where Bowie is also
-  // placed in Library). Editing the value's text would mutate Bowie's
-  // content workspace-wide; the pill makes that explicit (double-click
-  // to enter edit mode). Pill mode doesn't apply to the typed-editor
-  // path (date picker, boolean toggle) — those aren't text inputs.
-  const isPill = renderingCount > 1 && !isDate && !useTypedEditor
-  const [isEditingPill, setIsEditingPill] = useState(false)
-  const pillModeActive = isPill && !isEditingPill
-  useEffect(() => {
-    if (!isPill && isEditingPill) setIsEditingPill(false)
-  }, [isPill, isEditingPill])
-  useEffect(() => {
-    if (isEditingPill && divRef.current) divRef.current.focus()
-  }, [isEditingPill])
-  const handlePillDoubleClick = useCallback(() => {
-    if (!isPill) return
-    setIsEditingPill(true)
-  }, [isPill])
-  const handlePillKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === 'Backspace' || e.key === 'Delete') {
-        e.preventDefault()
-        handleDeleteInstance()
-      }
-    },
-    [handleDeleteInstance],
-  )
   // URL opening is handled by the inline auto-link mechanism (Cmd-click on
   // any http(s) URL in any block's content — see useAutoLinkClick). No
   // URL-specific row button here; the mismatch chip still flags malformed
@@ -845,7 +957,8 @@ function PropertyValueOutlineItemInner({
       blockId={blockId}
       propertyValueId={value.id}
       propertyId={propertyId}
-      pillMode={isPill}
+      pillMode={isPill || isVirtualPill}
+      {...(isVirtualPill ? { rowClassName: 'is-virtual-pill' } : {})}
       onRowContextMenu={handleRowContextMenu}
       bullet={
         <BlockBulletSmart
@@ -889,24 +1002,21 @@ function PropertyValueOutlineItemInner({
             ref={divRef}
             data-block-id={blockId}
             className="block-editor-input"
-            contentEditable={!pillModeActive}
+            // Always editable: when the row is in pill mode the inner
+            // `.clone-pill` span is the atomic, contentEditable=false
+            // element — the outer div needs to stay editable so the
+            // caret can anchor in the flanking ZWSPs and so pill
+            // keystrokes (Backspace/Delete, arrow-key selection) fire.
+            contentEditable
             suppressContentEditableWarning
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
-            tabIndex={pillModeActive ? -1 : undefined}
             onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
             onInput={handleInputWithSuggest}
             onFocus={handleFocusWithSuggest}
             onBlur={handleBlur}
-            onMouseDown={(e) => {
-              handleDivMouseDown(e)
-              if (e.defaultPrevented) return
-              // Force focus on the pill so plain Backspace fires
-              // handlePillKeyDown. tabindex="-1" alone doesn't reliably
-              // move focus on mouse click in some WebKit builds.
-              if (pillModeActive) e.currentTarget.focus()
-            }}
+            onMouseDown={handleDivMouseDown}
             onDoubleClick={handlePillDoubleClick}
             onPaste={(e) => {
               // Property values are single-cell — strip formatting AND
@@ -925,6 +1035,11 @@ function PropertyValueOutlineItemInner({
       }
       rowExtras={
         <>
+          {showCloneEditWarning && renderingCount > 1 && (
+            <div className="clone-edit-warning" aria-hidden>
+              editing in {renderingCount} places
+            </div>
+          )}
           {mismatchLabel && (
             <span
               className="property-value-type-mismatch row-inline-chip"

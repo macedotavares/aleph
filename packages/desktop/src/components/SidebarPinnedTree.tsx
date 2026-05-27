@@ -99,7 +99,12 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
         <BlockBullet
           hasHiddenContent={hasChildren}
           collapsed={collapsed}
-          isClone={false}
+          // Diamond bullet whenever the block has more than one rendering
+          // anywhere in the workspace (other placements OR property-value
+          // references). Pinned-tree rows are read-only, so we don't ship
+          // the full pill chrome here — but the user still needs to see
+          // at a glance that a pinned item is a clone.
+          isClone={block.placementCount + (block.propValueRefCount ?? 0) > 1}
           onToggleCollapse={() => toggleCollapsed(key)}
           onHoist={() => { void navigate() }}
         />

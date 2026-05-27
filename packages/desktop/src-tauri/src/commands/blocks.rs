@@ -1,6 +1,7 @@
 use crate::db::DbState;
 use crate::error::AppError;
 use crate::OrgSyncTx;
+use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
@@ -142,6 +143,11 @@ pub struct BlockWithPlacement {
     /// (visible as a stretch on tagged rows during expand/hoist).
     #[serde(default)]
     pub tags: Vec<String>,
+    /// Ancestor chain (root → parent) for breadcrumb display in
+    /// mention / global-search rows. Populated only by `search_blocks`;
+    /// other callers leave it empty.
+    #[serde(default, skip_deserializing)]
+    pub ancestors: Vec<crate::commands::placements::AncestorEntry>,
 }
 
 fn now_ms() -> i64 {
@@ -980,6 +986,7 @@ pub fn search_blocks(
             prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags: Vec::new(),
+            ancestors: Vec::new(),
         })
     })?;
     let mut items = Vec::new();
@@ -988,9 +995,53 @@ pub fn search_blocks(
     }
     let ids: Vec<&str> = items.iter().map(|i| i.block.id.as_str()).collect();
     let mention_counts = crate::commands::placements::batch_count_block_mentions(&conn, &ids);
+
+    // Batch-load tags so mention / global-search rows can render the
+    // block's #tags inline without a per-row fetch. One IN-list query
+    // for the whole result set.
+    let mut tag_map: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    if !ids.is_empty() {
+        let placeholders = vec!["?"; ids.len()].join(",");
+        let sql = format!(
+            "SELECT block_id, tag FROM block_tags
+             WHERE block_id IN ({})
+             ORDER BY tag ASC",
+            placeholders
+        );
+        if let Ok(mut stmt) = conn.prepare(&sql) {
+            let params: Vec<&dyn rusqlite::ToSql> =
+                ids.iter().map(|s| s as &dyn rusqlite::ToSql).collect();
+            if let Ok(rows) = stmt.query_map(rusqlite::params_from_iter(params), |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            }) {
+                for row in rows.flatten() {
+                    tag_map.entry(row.0).or_default().push(row.1);
+                }
+            }
+        }
+    }
+
+    // Batch-walk ancestor chains for breadcrumb display. Reuses the same
+    // helper that powers the references panel breadcrumbs.
+    let parent_ids: Vec<Option<String>> = items
+        .iter()
+        .map(|i| i.placement.parent_id.clone())
+        .collect();
+    let ancestor_map =
+        crate::commands::placements::build_ancestor_paths(&conn, &parent_ids);
+
     for item in items.iter_mut() {
         if let Some(c) = mention_counts.get(&item.block.id) {
             item.reference_count += c;
+        }
+        if let Some(tags) = tag_map.remove(&item.block.id) {
+            item.tags = tags;
+        }
+        if let Some(pid) = item.placement.parent_id.as_ref() {
+            if let Some(entries) = ancestor_map.get(pid) {
+                item.ancestors = entries.clone();
+            }
         }
     }
     Ok(items)
@@ -1218,6 +1269,7 @@ pub fn create_block(
         prop_value_ref_count: 0,
         reference_count: placement_count,
         tags: Vec::new(),
+        ancestors: Vec::new(),
     };
 
     let _ = sync_tx.0.try_send(());
@@ -1352,11 +1404,85 @@ pub fn update_block(
     // would make the serializer wrap it again — `[[id:VALUE_BLOCK][text
     // [[id:Y][m]]]]` — and the parser would chop at the inner `]`,
     // splitting a single value into multiple corrupted entries.
-    let value_label = crate::commands::placements::strip_org_links(&content);
-    conn.execute(
-        "UPDATE block_property_values SET value = ?1, updated_at = ?2 WHERE ref_block_id = ?3",
-        rusqlite::params![value_label, now, id],
-    )?;
+    //
+    // Restrict the update to values whose current label still matches the
+    // OLD canonical's label — those are default-labeled mentions that
+    // should follow the canonical. Custom labels (where value.value
+    // doesn't match the prior label) are preserved by the WHERE clause,
+    // so a user-customized property-value label survives canonical
+    // renames.
+    let value_new_label = crate::commands::placements::strip_org_links(&content);
+    let value_old_label = crate::commands::placements::strip_org_links(
+        prior_content.as_deref().unwrap_or(""),
+    );
+    if !value_old_label.is_empty() && value_old_label != value_new_label {
+        conn.execute(
+            "UPDATE block_property_values SET value = ?1, updated_at = ?2
+             WHERE ref_block_id = ?3 AND value = ?4",
+            rusqlite::params![value_new_label, now, id, value_old_label],
+        )?;
+    }
+
+    // Label propagation across mentioning blocks. When the canonical's
+    // content changes, every block that contains `[[id:<id>][oldLabel]]`
+    // — i.e. a *default-labeled* mention — needs its saved content
+    // rewritten so the link's label catches up to the new canonical.
+    // Custom-labeled mentions (`[[id:<id>][somethingElse]]`) are
+    // left alone by the substring match: the old pattern simply doesn't
+    // appear in their content.
+    //
+    // Why this lives in the data layer rather than the runtime:
+    //   - `useAutoRenamePills` only updates pills in *mounted* rows. If
+    //     the user renames a canonical while a mentioning block is
+    //     unmounted (closed reference panel, hoisted elsewhere,
+    //     pinned-tree-only), the saved content drifts. When the row
+    //     eventually mounts, the runtime classification sees a
+    //     mismatch and treats the (now-stale) default label as custom
+    //     — auto-rename never catches up.
+    //   - Doing this server-side keeps the saved content the
+    //     source-of-truth invariant: default mentions ALWAYS match the
+    //     canonical's current label in storage. The classification
+    //     heuristic at mount time then works reliably.
+    //   - Custom labels (selection-mention with kept selected text;
+    //     future explicit aliases) are preserved by definition — the
+    //     substring match misses them.
+    if let Some(prior) = prior_content.as_deref() {
+        if !prior.is_empty() && prior != content {
+            let old_label = crate::org::flatten_org_label(prior);
+            let new_label = crate::org::flatten_org_label(&content);
+            if !old_label.is_empty() && old_label != new_label {
+                let old_pattern = format!("[[id:{}][{}]]", id, old_label);
+                let new_pattern = format!("[[id:{}][{}]]", id, new_label);
+                // FTS-prefilter to candidate blocks containing the id literal.
+                // Saves a full table scan; final `contains` check below
+                // narrows to actual matches.
+                let fts_query = format!("\"{}\"", id);
+                let mut stmt = conn.prepare(
+                    "SELECT b.id, b.content FROM blocks b
+                     WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?1)
+                       AND b.id NOT IN (SELECT block_id FROM trash)
+                       AND b.id != ?2",
+                )?;
+                let candidates: Vec<(String, String)> = stmt
+                    .query_map(rusqlite::params![fts_query, id], |row| {
+                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                    })?
+                    .filter_map(|r| r.ok())
+                    .collect();
+                drop(stmt);
+                for (other_id, other_content) in candidates {
+                    if !other_content.contains(&old_pattern) {
+                        continue;
+                    }
+                    let updated = other_content.replace(&old_pattern, &new_pattern);
+                    conn.execute(
+                        "UPDATE blocks SET content = ?1, updated_at = ?2 WHERE id = ?3",
+                        rusqlite::params![updated, now, other_id],
+                    )?;
+                }
+            }
+        }
+    }
 
     // If this block is a property definition, update block_properties.key
     // for all properties referencing this definition.
@@ -2786,6 +2912,49 @@ pub fn get_or_create_today(
     let _ = sync_tx.0.try_send(());
 
     Ok(CalendarPath { day_id, month_id, year_id })
+}
+
+/// Resolve today's day block id WITHOUT creating any calendar blocks.
+/// Returns `Ok(None)` whenever any of the year/month/day blocks doesn't
+/// already exist — callers that just want to check "are we on today?"
+/// (e.g. the sidebar's Today button) shouldn't trigger lazy creation
+/// as a side effect.
+#[tauri::command]
+pub fn peek_today(state: State<DbState>) -> Result<Option<CalendarPath>, AppError> {
+    let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
+    let today = chrono_today();
+    let year_str = today.0.to_string();
+    let month_str = MONTH_NAMES[(today.1 - 1) as usize].to_string();
+    let day_str = today.2.to_string();
+
+    let Some(year_id) = find_calendar_child(&conn, DAYS_BLOCK_ID, &year_str)? else {
+        return Ok(None);
+    };
+    let Some(month_id) = find_calendar_child(&conn, &year_id, &month_str)? else {
+        return Ok(None);
+    };
+    let Some(day_id) = find_calendar_child(&conn, &month_id, &day_str)? else {
+        return Ok(None);
+    };
+    Ok(Some(CalendarPath { day_id, month_id, year_id }))
+}
+
+fn find_calendar_child(
+    conn: &rusqlite::Connection,
+    parent_id: &str,
+    content: &str,
+) -> Result<Option<String>, AppError> {
+    let existing: Option<String> = conn
+        .query_row(
+            "SELECT b.id FROM blocks b \
+             JOIN placements p ON p.block_id = b.id \
+             WHERE p.parent_id = ?1 AND b.content = ?2 \
+             AND b.id NOT IN (SELECT block_id FROM trash)",
+            [parent_id, content],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(existing)
 }
 
 #[tauri::command]

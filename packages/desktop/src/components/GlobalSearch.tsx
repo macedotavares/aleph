@@ -5,6 +5,7 @@ import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { SuggestionRow } from './SuggestionRow.js'
 
 interface GlobalSearchProps {
   onClose: () => void
@@ -131,7 +132,7 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
                       void openResult(r)
                     }}
                   >
-                    {text || <em className="global-search-empty-content">(empty)</em>}
+                    <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} />
                   </button>
                 )
               })

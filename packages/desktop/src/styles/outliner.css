@@ -660,6 +660,36 @@ body.outliner-dnd-active * {
   color: var(--color-accent-strong);
 }
 
+/* Read-only variant: used inside suggestion rows, where the chip is a
+   label, not an editable affordance. Drop the hover-swap to the close
+   icon, shrink the chip slightly so two or three fit on the meta line. */
+.block-tag.block-tag--readonly {
+  height: 16px;
+  padding: 0 5px;
+  gap: 1px;
+  cursor: inherit;
+}
+
+.block-tag.block-tag--readonly .block-tag-icon {
+  width: 11px;
+  height: 11px;
+  font-size: 11px !important;
+}
+
+.block-tag.block-tag--readonly .block-tag-name {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: inherit;
+}
+
+.block-tag.block-tag--readonly:hover .block-tag-icon {
+  /* No icon swap on the read-only variant — no remove button to reveal. */
+  display: inline-flex;
+}
+
 /* Wrapper around the input + autocomplete — sibling of .block-tags in the
    row, so it needs to mirror that wrapper's spacing relative to the
    reference-count badge AND to the editor first-line center. */
@@ -929,6 +959,20 @@ body.outliner-dnd-active * {
   outline: none;
 }
 
+/* Pill-row text alignment. The pill carries a symmetric `0 4px` margin
+   (+1.5px border) so the caret gets an equal gap on both sides. That
+   pushes the pill's CONTENT 5.5px (margin 4 + border 1.5) right of the
+   editor's start — which would misalign clone text vs. plain rows.
+   Shift the whole editor left by exactly 5.5px on pill rows so the
+   content re-lands at the plain-row text-start. The caret (anchored at
+   the editor's leading edge) moves left with the editor, preserving its
+   4px gap to the pill border; plain text in non-pill rows is untouched
+   (rule scoped to `.is-pill-mode`). */
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input,
+.outline-item-row.is-pill-mode > .block-editor-input {
+  margin-left: -5.5px;
+}
+
 /* The .clone-pill span wraps the canonical content of a clone row.
    contenteditable=false on the span makes it atomic — the caret can be
    placed immediately before or immediately after it, but never inside.
@@ -938,12 +982,15 @@ body.outliner-dnd-active * {
 
    The 1.5px transparent border is always present so the pill's box
    never resizes when the focus outline appears (avoiding a layout
-   shift on focus). 4px margin on each side gives a clear caret gap:
-   the caret renders at the pill's box edge (margin doesn't move the
-   caret), so the margin pushes the box+border AWAY from the caret
-   position. With a real border (rather than a box-shadow ring), the
-   focused outline is part of the box and lives entirely within the
-   pill's own footprint — the caret cannot end up "inside the ring." */
+   shift on focus).
+
+   Symmetric 4px margin gives the caret an equal gap on both sides of
+   the pill. Text ALIGNMENT with plain rows is handled separately by
+   shifting the whole editor left by `margin + border` (5.5px) on
+   pill rows — see the `.is-pill-mode … .block-editor-input` rule
+   below. That shift cancels this margin+border so the pill's content
+   re-lands at the plain-row text-start, while the caret keeps its
+   symmetric gaps. */
 .clone-pill {
   border: 1.5px solid transparent;
   border-radius: 2px;
@@ -967,7 +1014,18 @@ body.outliner-dnd-active * {
    from "pill focused with caret adjacent." Second-press Backspace or
    Delete on this state detaches the placement. */
 .clone-pill[data-selected="true"] {
-  background: var(--color-accent-bg);
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* Hide the native caret while the pill is selected as a unit. The
+   accent background already shows the selection state; a blinking
+   caret beside it is redundant and visually noisy. The `:has` lets
+   us scope the caret-color change to the editor only when one of its
+   descendants is the selected pill — no JS coordination needed. */
+.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:has(.clone-pill[data-selected="true"]),
+.outline-item-row.is-pill-mode > .block-editor-input:has(.clone-pill[data-selected="true"]) {
+  caret-color: transparent;
 }
 
 /* True edit mode (after double-click on pill content): drop the outline
@@ -975,6 +1033,52 @@ body.outliner-dnd-active * {
 .outline-item-row.is-pill-mode.is-pill-editing > .block-title-cell > .block-editor-input:focus .clone-pill,
 .outline-item-row.is-pill-mode.is-pill-editing > .block-editor-input:focus .clone-pill {
   box-shadow: none;
+}
+
+/* Virtual pill: a sole-link wrapper row that the data layer hasn't yet
+   migrated to a real placement (the `convert_to_clone` runs on blur).
+   The row's DOM is still an `.inline-link` span — atomic, contenteditable
+   false, the same shape as a real `.clone-pill`. We dress it to LOOK
+   like a clone pill so the visual transition from "wrapper with extra
+   text" to "virtual pill" happens the instant the sole-link state is
+   reached, without rewriting the editor DOM (no DOM swap = no focus
+   loss, no caret jump). */
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link,
+.outline-item-row.is-virtual-pill > .block-editor-input > .inline-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: text !important;
+  user-select: none;
+  border: 1.5px solid transparent;
+  border-radius: 2px;
+  /* Symmetric — matches `.clone-pill`. Alignment is handled by the
+     editor-shift rule below, not by this margin. */
+  margin: 0 4px;
+}
+
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link,
+.outline-item-row.is-virtual-pill > .block-editor-input:focus > .inline-link {
+  border-color: var(--color-accent-strong);
+}
+
+/* Pill-selected state for virtual pills — same accent fill as the
+   real `.clone-pill[data-selected]` rule above. Saturated to read as
+   a proper "this is selected" cue, mirroring native text-selection
+   backgrounds. The selector mirrors the base dressing rule's structure
+   (+ the attribute) so its specificity (0-5-1) beats the dressing
+   rule's `color: inherit` (0-5-0) — otherwise the selected text stays
+   black instead of going white. */
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link[data-selected="true"],
+.outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-selected="true"] {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* Hide the native caret while the virtual pill is selected, mirroring
+   the real-pill rule above. */
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:has(.inline-link[data-selected="true"]),
+.outline-item-row.is-virtual-pill > .block-editor-input:has(.inline-link[data-selected="true"]) {
+  caret-color: transparent;
 }
 
 /* Auto-detected http(s) URLs in block content. Unlike .inline-link pills,
@@ -1245,6 +1349,56 @@ body.outliner-dnd-active * {
 
 .global-search-empty-content {
   color: var(--color-text-faint);
+}
+
+/* Suggestion row: two-line layout used by mention / global-search lists.
+   Title on top, optional meta line (tag chips + breadcrumb) below. The
+   outer button still owns hover/selected backgrounds — the row only
+   handles its inner stacking. */
+.mention-autocomplete-item:has(.suggestion-row),
+.global-search-item:has(.suggestion-row) {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.suggestion-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.suggestion-row-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+}
+
+.suggestion-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.suggestion-row-tags {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.suggestion-row-crumbs {
+  font-size: var(--text-xs);
+  color: var(--color-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
 }
 
 /* Inline block properties — shown below block text, above children */
@@ -1723,6 +1877,14 @@ body.outliner-dnd-active * {
   color: #2a2a30;
   border-radius: var(--radius-lg);
   transition: background 0.1s, color 0.1s;
+  /* The Calendar item is a <div role="button"> (it nests a real button
+     inside), and divs don't carry the native "labels aren't selectable"
+     behavior that real <button>s do — double-clicking the label would
+     highlight the text. Disable selection on all sidebar items for
+     consistency; clicks still register. WebKit needs the prefixed
+     form to honor this on double-click word selection. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .sidebar-item-icon {
@@ -1862,6 +2024,11 @@ body.outliner-dnd-active * {
   height: calc(100vh - 12px - var(--titlebar-height) - 8px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Reserve scrollbar gutter at all times so the centered inner content
+     doesn't shift horizontally when the outline grows past a screenful
+     and a scrollbar appears. Without this, the first overflow event
+     visibly nudges the column to the left. */
+  scrollbar-gutter: stable;
   /* Transition lives on the base rule so it applies in both directions
      (open → hidden AND hidden → open), staying in sync with the sidebar
      and main-titlebar transitions. */

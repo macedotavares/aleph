@@ -68,6 +68,15 @@ export function useAutoRenamePills(
         const prev = lastSeen.get(id)
         lastSeen.set(id, newContent)
         // Classify any not-yet-classified pills against the live content.
+        // A pill whose text matches the canonical at first sight is a
+        // default mention (will auto-rename on future canonical edits);
+        // a pill whose text differs is a custom label (e.g. selection-
+        // mention with deliberately-kept selected text). Server-side
+        // label propagation (`update_block` in commands/blocks.rs) keeps
+        // default-labeled pills' saved content in sync with the canonical,
+        // so this classification is reliable across remounts — pills that
+        // *should* be default will have matching saved labels by the
+        // time we see them.
         pills.forEach(pill => {
           if (pill.dataset.labelTracksTarget !== undefined) return
           pill.dataset.labelTracksTarget = pill.textContent === newContent ? 'true' : 'false'

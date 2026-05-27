@@ -189,6 +189,7 @@ pub fn get_children(
             prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags,
+            ancestors: Vec::new(),
         })
     })?;
 
@@ -376,6 +377,7 @@ pub fn get_backlinks(
             prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags: Vec::new(),
+            ancestors: Vec::new(),
         })
     })?;
 
@@ -548,6 +550,7 @@ pub fn convert_to_clone(
         prop_value_ref_count: prop_value_refs,
         reference_count: placement_count + prop_value_refs + mentions_count,
         tags: Vec::new(),
+        ancestors: Vec::new(),
     })
 }
 
@@ -657,6 +660,7 @@ pub fn reify_placement_to_wrapper(
         // backlink to W.
         reference_count: 1,
         tags: Vec::new(),
+        ancestors: Vec::new(),
     })
 }
 
@@ -1771,6 +1775,7 @@ pub fn get_pinned_blocks(
             prop_value_ref_count: prop_value_refs,
             reference_count: placement_count + prop_value_refs,
             tags,
+            ancestors: Vec::new(),
         })
     })?;
 

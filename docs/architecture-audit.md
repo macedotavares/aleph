@@ -12,8 +12,12 @@
 > status-tracked. Update it as items ship — never delete shipped items;
 > mark them `(✅ shipped <date> <commit>)`.
 
-Last full audit: 2026-05-08. Slice agents: row primitives, references
-surfaces, edge surfaces.
+Last full audit: 2026-05-08. Targeted re-audit + remediation
+2026-05-21 (V10 / R11: clone-pill rendering cascade) — pill logic
+extracted to `usePillModeEditor`, both `OutlineItem` and
+`PropertyValueOutlineItem` consume it, sidebar pinned tree fixed,
+non-editable surfaces (`BreadcrumbBar`, `GraphView`,
+references-section listings) recorded as acceptable deviations.
 
 ---
 
@@ -303,6 +307,84 @@ flag and watch.
 
 ---
 
+### V10 — Clone-pill rendering doesn't cascade beyond `OutlineItem` *(critical; user-facing inconsistency)*
+
+**Status:** ✅ shipped 2026-05-21 (R11 — `usePillModeEditor` extracted,
+both `OutlineItem` and `PropertyValueOutlineItem` consume it; sidebar
+pinned tree now derives `isClone` from the block's rendering count).
+Reference-section rows (`ListedBlockEntry`, `ClonedBlockEntry`,
+`TagView` schema rows) keep `informational: true` suppression as an
+accepted deviation — see the "Acceptable deviations" section below.
+Original problem statement and contract preserved for context.
+
+**The contract.** When a block has `placementCount + propValueRefCount
+> 1`, `OutlineItem` (the canonical row) decorates it with the full
+clone-pill behavior:
+
+1. Visual atomic pill — content wrapped in
+   `<span class="clone-pill" contenteditable="false">…</span>` (caret
+   can't enter).
+2. `is-pill-mode` class on the row (via `BlockRowShell`'s `pillMode`).
+3. Double-click on pill → `isEditingPill=true` swaps into edit mode.
+4. **Reify-on-type:** caret-adjacent printable char triggers
+   `recordReifyPlacementToWrapper` so the typed char lands in a new
+   wrapper instead of mutating the canonical.
+5. Pill-selected state via ArrowLeft / ArrowRight when caret-adjacent,
+   mirrored as `data-selected="true"` for CSS.
+6. **Two-step Backspace / Delete:** first press selects, second press
+   detaches via `handleDeleteBlock`. Cmd/Ctrl+Backspace detaches
+   immediately.
+7. Arrow Left/Right on a selected pill un-selects + places caret on
+   the corresponding side.
+8. **"Editing in N places" badge** (`.clone-edit-warning`,
+   `OutlineItem.tsx:1860`) appears briefly when the user starts
+   editing a clone.
+9. Clone-shaped bullet via `BlockBulletSmart isClone={count > 1}`
+   (diamond instead of round).
+10. Reference count badge to the right of the content.
+11. Content sync — when the canonical's content changes elsewhere,
+    the pill's inner HTML refreshes (`OutlineItem.tsx:1342–1349`).
+12. Auto-exit of edit mode when `renderingCount` drops back to 1
+    (`OutlineItem.tsx:1286–1289`).
+
+**Per-surface compliance:**
+
+| Surface | Bullet | Pill chrome | Reify-on-type | Two-step Delete | Arrow selection | "Editing in N" badge | Ref badge | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `OutlineItem` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Canonical implementation. |
+| `PropertyValueOutlineItem` (`packages/desktop/src/components/PropertyValueOutlineItem.tsx:815–836,848,859,1046`) | ✅ | ⚠️ partial — `pillMode` class on row + `contentEditable={!pillModeActive}` gate, but **no `.clone-pill` atomic span** and content stays as regular inline text | ❌ | ❌ — `handlePillKeyDown` immediately calls `handleDeleteInstance` on first Backspace/Delete (no select-then-detach) | ❌ — no `isPillSelected` state, no `setCaretAtPillSide` | ❌ | ✅ | The user-visible complaint that triggered this audit entry. Value fields ARE editable, so the missing pill semantics matter here — they're not a "read-only context" excuse. |
+| `SidebarPinnedTree.PinnedNode` (`SidebarPinnedTree.tsx:99–102`) | ❌ — `isClone={false}` hardcoded | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | Read-only navigation tree, but should still surface clone status visually (diamond bullet, optional badge). |
+| `ListedBlockEntry` (`ListedBlockEntry.tsx:108–129`) | ✅ via nested `OutlineItem` | ❌ (suppressed by `informational: true` in `OutlineItem.tsx:202`) | ❌ | ❌ | ❌ | ❌ | ✅ | Referenced-from-elsewhere row in a reference section. `informational` mode is a deliberate suppression because the row isn't the primary content; the diamond bullet still surfaces clone status. |
+| `ClonedBlockEntry` (`ClonedBlockEntry.tsx:111–122`) | ✅ via nested `OutlineItem` | ❌ (informational) | ❌ | ❌ | ❌ | ❌ | ✅ | Same shape as `ListedBlockEntry`. |
+| `TagView` schema row (`TagView.tsx:206–238`) | ✅ via nested `OutlineItem` | ❌ (informational) | ❌ | ❌ | ❌ | ❌ | ✅ | Property defs under a tag — same `informational` suppression. |
+| `GlobalSearch` result row (`GlobalSearch.tsx:121–138`) | ❌ — no bullet | ❌ | n/a | n/a | n/a | n/a | n/a | Now renders the `SuggestionRow` with title + tag chips + breadcrumb path. Acceptable popover (no inline editing), but no clone signal at all today. |
+| `MentionAutocomplete` / `SelectionMentionAutocomplete` (`AutocompletePopups.tsx:91–263`) | ❌ | ❌ | n/a | n/a | n/a | n/a | n/a | Same `SuggestionRow` shape. Linking a clone gives the user no warning that the target is a clone. |
+| `BreadcrumbBar` crumbs (`BreadcrumbBar.tsx`) | ❌ | ❌ | n/a | n/a | n/a | n/a | n/a | Pure navigation chrome. Acceptable deviation — clones up the hoist stack are still clones, but flagging each crumb would clutter. |
+| `GraphView` node labels (`GraphView.tsx:450–455,907–926`) | ❌ — d3-style SVG label, no bullet | ❌ | n/a | n/a | n/a | n/a | n/a | Force-directed visualization. Acceptable deviation; clone status could surface via a small SVG glyph if desired but that's design scope, not a primitive issue. |
+
+**Why this is critical.** The atomic pill plus "editing in N places"
+warning exists precisely because editing a clone's text propagates to
+every rendering of that block. In `OutlineItem` the protection is in
+place; in `PropertyValueOutlineItem` it isn't, despite value fields
+being one of the most common places a clone appears (every tagged
+block, every property reference). A user can type into a
+property-value clone without the visual gate that exists everywhere
+else, and silently mutate the canonical content. The reify-on-type
+path doesn't fire here either, so even when intent is "just append a
+character," the canonical changes.
+
+**Structural cause.** `PropertyValueOutlineItem` was built as a
+sibling of `OutlineItem` (not a wrapper or decoration of it). When
+clone-pill behavior shipped in `OutlineItem`, the same logic didn't
+get ported because the two row components live in different files
+with no shared "pill-mode editor" primitive. This is the same general
+pattern as V8 (`TagView` reimplementing the outliner shell) — sibling
+implementations stay in sync only by manual policing.
+
+**Remediation.** See R11.
+
+---
+
 ### V9 — `'Home'` fallback label in `BreadcrumbBar` is a tell *(minor; correctness smell)*
 
 **Status:** open. Surfaced 2026-05-12 by a global-search routing bug
@@ -352,6 +434,22 @@ the underlying constraint changes.
 - **`BlockContextMenu`** — not a block renderer; it's an action panel.
 - **`CalendarDatePicker`** — UI for picking a date. Renders day
   density dots, not block rows. Acceptable.
+- **References-section rows** (`ListedBlockEntry`, `ClonedBlockEntry`,
+  `TagView` schema rows) — pass `informational: true` to `OutlineItem`
+  which suppresses pill chrome. The rows aren't directly editable in
+  place — the user has to hoist or click into the listed block to
+  modify it — so the atomic pill / "editing in N places" warning
+  /reify-on-type aren't load-bearing here. Clone status remains
+  visually communicated via the diamond bullet + reference badge. If
+  inline editing ever lands for these surfaces, revisit. *(V10
+  resolution, 2026-05-21.)*
+- **`BreadcrumbBar` crumbs** — pure navigation chrome. Adding clone
+  signaling to each crumb would clutter the bar. *(V10 resolution.)*
+- **`GraphView` node labels / tooltips** — force-directed SVG
+  visualization. Atomic-pill markup inside SVG would be expensive and
+  non-standard. Clone status could surface via a small node glyph if
+  desired, but that's design-level scope, not a rendering primitives
+  issue. *(V10 resolution.)*
 
 ---
 
@@ -393,6 +491,7 @@ the principle. Don't accidentally regress these.
 | **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | ✅ shipped 2026-05-09 | New `components/outliner/OutlinerShell.tsx` owns Collapse/Portal/References/Selection/Outliner providers, marquee + selection-actions + outliner-shortcuts hooks, and (opt-in via `hoistedBlockId`) the row-drag DnD hook + overlay. Canvas hooks moved to sibling `canvasHooks.ts`. `Outliner` and `TagView` both wrap with it; TagView gains marquee, selection actions, references, portal, and keyboard shortcuts that were previously missing. DnD opt-out for TagView until tag-scoped drop semantics are designed. |
 | **R9**. Fix V9: remove or replace `BreadcrumbBar`'s `'Home'` fallback | minor | not started | Decide between asserting on unknown root (surfaces upstream routing bugs immediately) and deriving the label from block content (forgiving, but hides bugs). Either way the literal `'Home'` should not ship. Tag-anchor case already routed away in `GlobalSearch.tsx` (2026-05-12); this is the residual latent path. |
 | **R10**. Tag schema bindings should be child placements of the tag block | moderate | not started | Today `tag_properties.position` drives schema order, but TagSchemaList rows render OutlineItems whose canonical placement is under `PROPERTIES_BLOCK_ID`. The canvas-level reorder hooks (Cmd+↑/↓, DnD) move the *Properties* placement, not the tag's schema order, so a shim handler in `TagView.tsx` (2026-05-13) wires Cmd+↑/↓ to a new `reorder_tag_properties` command. Proper fix: represent each schema binding as an `is_reference=1` placement under the tag block — the existing reorder mechanism then "just works" and `tag_properties` becomes a derived index (or drops entirely). Same pattern as Stage 3's options-as-children redesign. Ship-ready follow-up to retire the shim. |
+| **R11**. Fix V10: extract a "pill-mode editor" decoration that any editable block surface can opt into | critical | ✅ shipped 2026-05-21 | `packages/desktop/src/hooks/usePillModeEditor.ts` owns the full contract (atomic-pill seed, `isPill` / `isEditingPill` / `isPillSelected` state, data-selected DOM mirror, double-click to edit, two-step Backspace/Delete + arrow-key pill selection, reify-on-type via consumer-supplied `onReifyOnType` callback, "editing in N places" badge state, canonical-content sync, auto-exit edit mode when count drops). Both `OutlineItem` and `PropertyValueOutlineItem` consume it; the surface-specific bits (placement-detach vs property-value-unbind, reify via `recordReifyPlacementToWrapper` vs library-placed-wrapper + `recordRebindPropertyValueRef`) live in the consumer and pass in as callbacks. Sidebar pinned tree now derives `isClone` from `placementCount + propValueRefCount > 1` instead of hardcoding false. Reference-section rows (`ListedBlockEntry`, `ClonedBlockEntry`, `TagView` schema rows) still pass `informational: true` to `OutlineItem`, which suppresses pill mode — recorded as an acceptable deviation. The pending instant pill ⇄ link transition rework (`project_pill_caret_revisit.md`) now has a clear extraction point: the hook is the natural home for both the focus-preservation and the auto-space refinements when that work lands. |
 
 **Recommended sequencing:**
 - **R0 → R1 → R2** is the critical path. R0 is foundational; R1 closes
@@ -415,6 +514,12 @@ the principle. Don't accidentally regress these.
   (tag inheritance) — that stage adds more `tag_properties` semantics,
   which would all need migrating once schema bindings become real
   placements.
+- **R11** shipped 2026-05-21. `usePillModeEditor` is now the canonical
+  home for pill behavior. Future surfaces that need pill semantics
+  (e.g. future editable contexts that today fall back to the simpler
+  "informational" listing path) should consume this hook rather than
+  reimplement. The pending instant pill ⇄ link transition rework
+  (`project_pill_caret_revisit.md`) targets this hook directly.
 
 ---
 
