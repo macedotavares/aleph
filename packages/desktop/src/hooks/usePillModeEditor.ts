@@ -281,45 +281,11 @@ export function usePillModeEditor({
       }
       const setCaretAtPillSide = (side: 'left' | 'right'): void => {
         if (!pill) return
-        const parent = pill.parentNode
-        if (!parent) return
         const sel = window.getSelection()
         if (!sel) return
-        // Caret-position rendering around an atomic inline element is
-        // asymmetric in WebKit:
-        //   - A caret "immediately AFTER" the pill renders past its right
-        //     margin (in the gap) — fine.
-        //   - A caret "immediately BEFORE" the pill (offset-after the
-        //     leading text node, OR a child-boundary range) gets SNAPPED
-        //     to the pill's content-start — visually INSIDE the outline.
-        // So for the LEFT side we anchor at offset 0 of a ZWSP that sits
-        // immediately before the pill: "before the ZWSP" is NOT
-        // "immediately before the pill", so WebKit renders it at the
-        // ZWSP's position (the left gap) instead of snapping inside.
-        // ZWSPs are stripped by serializeEditorDOM, so canonical content
-        // stays clean.
-        const isZwspNode = (n: ChildNode | null): boolean =>
-          n != null
-          && n.nodeType === Node.TEXT_NODE
-          && (n as Text).data.replace(/​/g, '').length === 0
-          && (n as Text).data.length > 0
         const range = document.createRange()
-        if (side === 'left') {
-          let zwsp = pill.previousSibling
-          if (!isZwspNode(zwsp)) {
-            zwsp = document.createTextNode('​')
-            parent.insertBefore(zwsp, pill)
-          }
-          range.setStart(zwsp as Text, 0)
-        } else {
-          let next = pill.nextSibling
-          if (!next || next.nodeType !== Node.TEXT_NODE) {
-            next = document.createTextNode('​')
-            if (pill.nextSibling) parent.insertBefore(next, pill.nextSibling)
-            else parent.appendChild(next)
-          }
-          range.setStart(next, 0)
-        }
+        if (side === 'left') range.setStartBefore(pill)
+        else range.setStartAfter(pill)
         range.collapse(true)
         sel.removeAllRanges()
         sel.addRange(range)
@@ -436,39 +402,12 @@ export function usePillModeEditor({
       //   typing doesn't silently mutate canonical content. The user
       //   must double-click to enter edit mode first.
       if (isVirtualPill && !isPill) {
-        // Controlled insertion with auto-space, mirroring the real-clone
-        // reify path: the typed char detaches from the pill by a single
-        // space, and the caret lands right after the char. The wrapper
-        // already exists, so no reify — just splice a text node beside
-        // the inline-link and re-run the input path so autosave +
-        // virtual-pill recompute fire (content stops being a sole link
-        // → row reverts to regular link+text on this keystroke).
-        if (!pill || !pill.parentNode) {
-          delegateKeyDown(e)
-          return
-        }
-        e.preventDefault()
-        const side: 'left' | 'right' = caretIsAtPillLeft() ? 'left' : 'right'
-        const inserted = side === 'left' ? e.key + ' ' : ' ' + e.key
-        const textNode = document.createTextNode(inserted)
-        if (side === 'left') {
-          pill.parentNode.insertBefore(textNode, pill)
-        } else if (pill.nextSibling) {
-          pill.parentNode.insertBefore(textNode, pill.nextSibling)
-        } else {
-          pill.parentNode.appendChild(textNode)
-        }
-        const sel = window.getSelection()
-        if (sel) {
-          const range = document.createRange()
-          // left "x ": caret after the char (offset 1, before the space)
-          // right " x": caret at the end (offset 2, after the char)
-          range.setStart(textNode, side === 'left' ? 1 : 2)
-          range.collapse(true)
-          sel.removeAllRanges()
-          sel.addRange(range)
-        }
-        el.dispatchEvent(new Event('input', { bubbles: true }))
+        // Virtual pill = a sole-link wrapper dressed to look like a pill.
+        // The wrapper already exists, so there's nothing to reify — let
+        // the keystroke fall through to native insertion. As soon as the
+        // content stops being a sole link the caller flips
+        // `isVirtualPill` off and the row reverts to regular link+text.
+        delegateKeyDown(e)
         return
       }
       if (!onReifyOnType) {
