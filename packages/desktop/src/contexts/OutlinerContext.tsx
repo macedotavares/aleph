@@ -52,9 +52,14 @@ export function useOutlinerContext() {
   return useContext(OutlinerContext)
 }
 
-function getEditors(container: HTMLDivElement): HTMLDivElement[] {
+// Focusable rows for keyboard navigation: contentEditable editors AND
+// non-editable pill widgets (resting clone / sole-link rows). Both carry
+// `data-block-id`; the widget additionally carries `data-pill-widget`.
+function getFocusables(container: HTMLDivElement): HTMLDivElement[] {
   return Array.from(
-    container.querySelectorAll<HTMLDivElement>('[contenteditable="true"][data-block-id]'),
+    container.querySelectorAll<HTMLDivElement>(
+      '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]',
+    ),
   )
 }
 
@@ -124,18 +129,32 @@ export function OutlinerProvider({
     }
   }, [])
 
+  // Focus a navigation target. Editors get the caret positioned via
+  // setCursorAt; pill widgets get a `data-enter-slot` hint (set BEFORE
+  // focus so their onFocus reads it) telling them which side we arrived
+  // from, then land in the matching caret slot.
+  const focusTarget = (target: HTMLDivElement, col: number | undefined, enterSlot: 'left' | 'right') => {
+    if (target.isContentEditable) {
+      target.focus()
+      if (col !== undefined) requestAnimationFrame(() => setCursorAt(target, col))
+    } else {
+      target.dataset.enterSlot = enterSlot
+      target.focus()
+    }
+  }
+
   const focusPrev = useCallback(
     (col?: number) => {
       if (!containerRef.current) return
-      const editors = getEditors(containerRef.current)
-      const current = editors.findIndex(
+      const focusables = getFocusables(containerRef.current)
+      const current = focusables.findIndex(
         (el) => el === document.activeElement || el.contains(document.activeElement),
       )
       if (current > 0) {
-        const target = editors[current - 1]
+        const target = focusables[current - 1]
         if (!target) return
-        target.focus()
-        if (col !== undefined) requestAnimationFrame(() => setCursorAt(target, col))
+        // Moving UP — we enter the target from below → its right edge.
+        focusTarget(target, col, 'right')
       }
     },
     [containerRef],
@@ -144,28 +163,32 @@ export function OutlinerProvider({
   const focusNext = useCallback(
     (col?: number) => {
       if (!containerRef.current) return
-      const editors = getEditors(containerRef.current)
-      const current = editors.findIndex(
+      const focusables = getFocusables(containerRef.current)
+      const current = focusables.findIndex(
         (el) => el === document.activeElement || el.contains(document.activeElement),
       )
-      if (current >= 0 && current < editors.length - 1) {
-        const target = editors[current + 1]
+      if (current >= 0 && current < focusables.length - 1) {
+        const target = focusables[current + 1]
         if (!target) return
-        target.focus()
-        if (col !== undefined) requestAnimationFrame(() => setCursorAt(target, col))
+        // Moving DOWN — we enter the target from above → its left edge.
+        focusTarget(target, col, 'left')
       }
     },
     [containerRef],
   )
 
+  // Adjacent editor for text-merge. We walk the full focusables list so a
+  // pill widget between two editors is the true neighbor — and merging text
+  // INTO a clone would mutate canonical content for every rendering, so a
+  // widget neighbor returns null (the merge no-ops at the pill boundary).
   const getPrevEditorInfo = useCallback(
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
-      const editors = getEditors(containerRef.current)
-      const idx = editors.findIndex((el) => el.dataset.blockId === blockId)
+      const focusables = getFocusables(containerRef.current)
+      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId)
       if (idx <= 0) return null
-      const el = editors[idx - 1]
-      if (!el) return null
+      const el = focusables[idx - 1]
+      if (!el || !el.isContentEditable) return null
       return { el, blockId: el.dataset.blockId! }
     },
     [containerRef],
@@ -174,11 +197,11 @@ export function OutlinerProvider({
   const getNextEditorInfo = useCallback(
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
-      const editors = getEditors(containerRef.current)
-      const idx = editors.findIndex((el) => el.dataset.blockId === blockId)
-      if (idx < 0 || idx >= editors.length - 1) return null
-      const el = editors[idx + 1]
-      if (!el) return null
+      const focusables = getFocusables(containerRef.current)
+      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId)
+      if (idx < 0 || idx >= focusables.length - 1) return null
+      const el = focusables[idx + 1]
+      if (!el || !el.isContentEditable) return null
       return { el, blockId: el.dataset.blockId! }
     },
     [containerRef],

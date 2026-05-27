@@ -39,6 +39,7 @@ import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
@@ -1693,27 +1694,41 @@ export function OutlineItem({
       }
       content={
         <BlockTitleText morphId={disableMorph ? null : item.placement.id} className="block-title-cell">
-          <div
-            ref={divRef}
-            data-block-id={item.block.id}
-            className="block-editor-input"
-            contentEditable
-            suppressContentEditableWarning
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
-            onInput={handleInputWithCloneWarning}
-            onFocus={handleFocusWithCloneWarning}
-            onBlur={handleBlur}
-            onMouseDown={handleDivMouseDown}
-            onDoubleClick={handlePillDoubleClick}
-            onPaste={handlePaste}
-            // Seed the editable's DOM during render so text + pills paint
-            // in the first frame. useBlockEditor's mount effect skips its
-            // own write when the DOM is already populated.
-            dangerouslySetInnerHTML={initialEditorHtml}
-          />
+          {isPill && !isEditingPill ? (
+            <PillWidget
+              content={liveBlockContent}
+              blockId={item.block.id}
+              onAddText={handleReifyOnType}
+              onEditCanonical={handlePillDoubleClick}
+              onDetach={handleDeleteBlock}
+              onEnterSibling={(side) =>
+                side === 'left' ? handleEnter('', liveBlockContent) : handleEnter(liveBlockContent, '')
+              }
+              onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
+            />
+          ) : (
+            <div
+              ref={divRef}
+              data-block-id={item.block.id}
+              className="block-editor-input"
+              contentEditable
+              suppressContentEditableWarning
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+              onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
+              onInput={handleInputWithCloneWarning}
+              onFocus={handleFocusWithCloneWarning}
+              onBlur={handleBlur}
+              onMouseDown={handleDivMouseDown}
+              onDoubleClick={handlePillDoubleClick}
+              onPaste={handlePaste}
+              // Seed the editable's DOM during render so text + pills paint
+              // in the first frame. useBlockEditor's mount effect skips its
+              // own write when the DOM is already populated.
+              dangerouslySetInnerHTML={initialEditorHtml}
+            />
+          )}
         </BlockTitleText>
       }
       rowExtras={
