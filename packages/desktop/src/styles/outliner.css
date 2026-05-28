@@ -1009,11 +1009,20 @@ body.outliner-dnd-active * {
    row. A focusable, non-editable container around the `.clone-pill` chrome
    (reused above), with a custom-drawn caret at the active slot. Replaces
    the contentEditable + native-caret approach for the discrete pill states
-   (caretLeft | selected | caretRight). */
+   (caretLeft | selected | caretRight).
+
+   Mirror `.block-editor-input`'s vertical metrics exactly (flex slot,
+   line-height, top/bottom padding, min-height) so a row that swaps between
+   widget and editor — and a column of mixed widget/editor rows — keeps a
+   stable text baseline. Without the padding-top the pill text floats 2px
+   higher than an adjacent editor row. */
 .pill-widget {
-  display: inline;
+  flex: 1;
   outline: none;
   cursor: text;
+  line-height: 1.5;
+  padding: 2px 0;
+  min-height: 1.5em;
 }
 
 /* Accent outline when the widget itself is focused, mirroring the
