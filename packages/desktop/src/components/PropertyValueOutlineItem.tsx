@@ -414,6 +414,7 @@ function PropertyValueOutlineItemInner({
   const {
     handleKeyDown,
     handleInput,
+    handleBeforeInput,
     handleFocus,
     handleEditorBlur,
     mentionQuery,
@@ -1012,6 +1013,7 @@ function PropertyValueOutlineItemInner({
             autoCorrect="off"
             autoCapitalize="off"
             onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
+            onBeforeInput={handleBeforeInput}
             onInput={handleInputWithSuggest}
             onFocus={handleFocusWithSuggest}
             onBlur={handleBlur}

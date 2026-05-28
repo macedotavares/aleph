@@ -599,9 +599,24 @@ export function useBlockEditor({
     [blockId, divRef],
   )
 
+  // contentEditable's spec-defined editing operations (insertParagraph,
+  // insertLineBreak) are cancelled via `beforeinput`, not `keydown`. WebKit
+  // can intermittently bypass `keydown.preventDefault()` for Enter — most
+  // often after IME composition — and still emit the default insertion,
+  // landing a literal <br> inside the block's content. This safety net
+  // blocks those inputs unconditionally; the keydown path still owns the
+  // normal Enter → split logic on the same keystroke.
+  const handleBeforeInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
+    const inputType = (e.nativeEvent as InputEvent).inputType
+    if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+      e.preventDefault()
+    }
+  }, [])
+
   return {
     handleKeyDown,
     handleInput,
+    handleBeforeInput,
     handleFocus,
     handleEditorBlur,
     handlePaste,

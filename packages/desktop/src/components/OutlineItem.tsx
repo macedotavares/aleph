@@ -1018,6 +1018,7 @@ export function OutlineItem({
   const {
     handleKeyDown,
     handleInput,
+    handleBeforeInput,
     handleFocus,
     handleEditorBlur,
     handlePaste,
@@ -1706,6 +1707,7 @@ export function OutlineItem({
               autoCorrect="off"
               autoCapitalize="off"
               onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
+              onBeforeInput={handleBeforeInput}
               onInput={handleInputWithCloneWarning}
               onFocus={handleFocusWithCloneWarning}
               onBlur={handleBlur}
