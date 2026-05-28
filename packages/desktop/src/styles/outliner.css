@@ -983,22 +983,10 @@ body.outliner-dnd-active * {
   margin: 0 4px 0 -1.5px;
 }
 
-/* Accent-color outline when the row's editor is focused. The border
-   slot was reserved transparent at all times (above), so swapping the
-   color in here doesn't shift layout. Color matches the link/auto-link
-   accent so the focused-clone "shell" reads as part of the link
-   family. */
-.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:focus .clone-pill,
-.outline-item-row.is-pill-mode > .block-editor-input:focus .clone-pill {
-  border-color: var(--color-accent-strong);
-}
-
-/* Pill-selected state — set via the keyboard navigation gestures
-   (ArrowLeft/Right from an adjacent caret, or first-press
-   Backspace/Delete from an adjacent caret). The pill body gets the
-   accent background to visually distinguish "pill selected as a unit"
-   from "pill focused with caret adjacent." Second-press Backspace or
-   Delete on this state detaches the placement. */
+/* Pill-selected state — set by PillWidget when the pill is selected
+   as a unit. Accent background distinguishes "selected" from the other
+   slots (caretLeft, caretRight). The focus-scoped override below clears
+   it when the widget loses focus. */
 .clone-pill[data-selected="true"] {
   background: var(--color-accent);
   color: #fff;
@@ -1068,23 +1056,6 @@ body.outliner-dnd-active * {
 }
 .pill-widget:focus[data-slot="caretRight"] .clone-pill {
   margin-right: 0.35em;
-}
-
-/* Hide the native caret while the pill is selected as a unit. The
-   accent background already shows the selection state; a blinking
-   caret beside it is redundant and visually noisy. The `:has` lets
-   us scope the caret-color change to the editor only when one of its
-   descendants is the selected pill — no JS coordination needed. */
-.outline-item-row.is-pill-mode > .block-title-cell > .block-editor-input:has(.clone-pill[data-selected="true"]),
-.outline-item-row.is-pill-mode > .block-editor-input:has(.clone-pill[data-selected="true"]) {
-  caret-color: transparent;
-}
-
-/* True edit mode (after double-click on pill content): drop the outline
-   so the user knows their inputs flow through to the canonical block. */
-.outline-item-row.is-pill-mode.is-pill-editing > .block-title-cell > .block-editor-input:focus .clone-pill,
-.outline-item-row.is-pill-mode.is-pill-editing > .block-editor-input:focus .clone-pill {
-  box-shadow: none;
 }
 
 /* Virtual pill: a sole-link wrapper row that the data layer hasn't yet

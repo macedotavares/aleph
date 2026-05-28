@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
-import { renderEditorHtml, setEditorContent } from '../lib/editor-dom.js'
+import { renderEditorHtml } from '../lib/editor-dom.js'
 
 // Window between focus and the first input event during which we'll fire
 // the "editing in N places" warning. Keeps it transient — the badge
@@ -154,19 +154,12 @@ export function usePillModeEditor({
   // dangerouslySetInnerHTML on every render — that wipes the live DOM
   // mid-typing and resets the caret to the start.
   //
-  // Pill rows wrap the canonical content in a `.clone-pill` atomic span.
-  // The span is `contenteditable=false`, so the caret can never enter
-  // it. Zero-width text nodes flank the pill on BOTH sides so the caret
-  // can anchor on editable text immediately before or after the atomic
-  // span. Without the leading ZWSP, WebKit renders the "caret-left"
-  // cursor at the pill's first content character (visually inside the
-  // outline); the leading ZWSP gives it a real text-node anchor to
-  // land on. `serializeEditorDOM` strips ZWSPs, so canonical content
-  // stays clean.
+  // Always seed as plain renderEditorHtml. Real clones in their resting
+  // state are rendered by PillWidget (not the editor), and clones in
+  // edit mode want unwrapped canonical content — so the editor never
+  // needs the .clone-pill wrap.
   const [initialEditorHtml] = useState(() => ({
-    __html: isPill
-      ? `​<span class="clone-pill" contenteditable="false">${renderEditorHtml(blockContent)}</span>​`
-      : renderEditorHtml(blockContent),
+    __html: renderEditorHtml(blockContent),
   }))
 
   // When the row stops being any kind of pill (rendering count dropped
@@ -200,52 +193,18 @@ export function usePillModeEditor({
     if (isEditingPill && divRef.current) divRef.current.focus()
   }, [isEditingPill, divRef])
 
-  // Re-seed the editor's DOM on pill-state transitions post-mount. Initial
-  // mount is handled by dangerouslySetInnerHTML (initialEditorHtml above);
-  // this effect catches later transitions:
-  //   - clone demoted to singleton (renderingCount drops to 1) → unwrap.
-  //   - singleton promoted to clone → wrap.
-  //   - edit mode entered (double-click on pill) → unwrap so the canonical
-  //     content is freely editable.
-  //   - edit mode exited (blur) → wrap again.
-  // Skip the initial render (the seed already populated the DOM) via a ref.
-  // Deliberately excludes `blockContent` from deps: in edit mode the
-  // canonical content updates as the user types, and re-seeding mid-typing
-  // would wipe their in-progress edits. The clone-pill content sync
-  // effect below handles canonical-changed-elsewhere updates in pill
-  // non-edit mode.
-  const isFirstSeedRender = useRef(true)
-  useEffect(() => {
-    if (isFirstSeedRender.current) {
-      isFirstSeedRender.current = false
-      return
-    }
-    const el = divRef.current
-    if (!el) return
-    if (isPill && !isEditingPill) {
-      el.innerHTML = `​<span class="clone-pill" contenteditable="false">${renderEditorHtml(blockContent)}</span>​`
-    } else {
-      setEditorContent(el, blockContent)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPill, isEditingPill])
+  // (Removed in phase 5) Two effects used to re-seed the editor DOM on
+  // pill-state transitions and sync the .clone-pill span's innerHTML
+  // when canonical content changed elsewhere. Both were tied to the
+  // editor owning the resting-clone look (.clone-pill span inside the
+  // contentEditable). PillWidget owns that now, so the editor only ever
+  // mounts for: (a) non-pill rows, or (b) clones in edit mode — neither
+  // of which wants a wrapped .clone-pill span. The dangerouslySetInnerHTML
+  // seed (always plain renderEditorHtml) handles the mount; canonical
+  // updates while the editor is open go through the autosave / typing
+  // path, not a separate DOM sync.
 
-  // When the canonical's content changes elsewhere (auto-rename from
-  // another clone, user edited the canonical in its hoisted view, …),
-  // the clone-pill's inner HTML needs to refresh so this row reflects
-  // the new label. Skip in edit mode — typing in this row mutates
-  // block.content via the autosave path, and re-seeding mid-edit would
-  // wipe the user's in-progress edits.
-  useEffect(() => {
-    if (!isPill) return
-    if (isEditingPill) return
-    const pillSpan = divRef.current?.querySelector('.clone-pill') as HTMLSpanElement | null
-    if (!pillSpan) return
-    const desired = renderEditorHtml(blockContent)
-    if (pillSpan.innerHTML !== desired) pillSpan.innerHTML = desired
-  }, [blockContent, isPill, isEditingPill, divRef])
-
-  // Stable handler identity: stash callbacks in a ref so handlePillKeyDown's
+// Stable handler identity: stash callbacks in a ref so handlePillKeyDown's
   // identity stays stable across re-renders even when the consumer's
   // callbacks change. Same pattern useBlockEditor uses.
   const callbacksRef = useRef({ onDetach, onReifyOnType, onEnter, delegateKeyDown })
