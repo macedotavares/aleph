@@ -171,12 +171,19 @@ export function useBlockEditor({
   }, [])
 
   // Register with OutlinerContext so requestFocus / forcePendingFocus work.
+  // When col is provided (e.g. reify-on-type prepend wants caret at offset 1),
+  // honor it via setCursorAt so the caret lands at the same moment focus
+  // arrives — no rAF retry to lose the race against subsequent keystrokes.
   useEffect(() => {
-    const focusFn = () => {
+    const focusFn = (col?: number) => {
       const el = divRef.current
       if (!el) return
       el.focus()
-      // Place cursor at end.
+      if (col !== undefined) {
+        setCursorAt(el, col)
+        return
+      }
+      // Default: caret at end.
       const range = document.createRange()
       const sel = window.getSelection()
       range.selectNodeContents(el)

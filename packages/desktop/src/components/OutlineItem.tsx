@@ -1294,34 +1294,23 @@ export function OutlineItem({
         // localDataService (recorded) so the typed-char write enters
         // the same history batch as the reify — single undo step for
         // the whole "I typed a character on a clone" gesture.
+        //
+        // A separating space detaches the typed char from the pill —
+        // matching the property-value reify and the user's spec ("typed
+        // text keeps that space"). Prepend: `x [link]` (caret after the
+        // char, offset 1). Append: `[link] x` (caret at end).
         const wrapperContent = insertBeforePill
-          ? char + wrapper.block.content
-          : wrapper.block.content + char
+          ? `${char} ${wrapper.block.content}`
+          : `${wrapper.block.content} ${char}`
         await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
         bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
-        ctx.requestFocus(wrapper.block.id)
-        // ctx.requestFocus places the caret at the END of the new
-        // editor by default. That's what we want for the append case
-        // (caret already after the typed char). For the prepend case,
-        // the typed char is at offset 0 of the visible content — we
-        // want the caret right after it, before the pill. Wait for
-        // the new row to mount + registerBlock's setTimeout(0) to fire
-        // its focusFn (places caret at end), then override with
-        // setCursorAt(1). Two rafs ensures we're past React's commit
-        // and the registerBlock-driven focus, regardless of microtask
-        // ordering.
-        if (insertBeforePill) {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              const newEl = document.querySelector<HTMLDivElement>(
-                `[data-block-id="${wrapper.block.id}"]`,
-              )
-              if (!newEl) return
-              if (document.activeElement !== newEl) newEl.focus()
-              setCursorAt(newEl, 1)
-            })
-          })
-        }
+        // Append: caret at end (after the typed char). Prepend: caret at
+        // offset 1, right after the typed char and before the space.
+        // Passing col through requestFocus folds the caret placement into
+        // the registered focusFn that fires at mount time — eliminates the
+        // race where typing the next character lands at end because the
+        // editor isn't queryable yet via the old double-rAF + querySelector.
+        ctx.requestFocus(wrapper.block.id, insertBeforePill ? 1 : undefined)
       }, item.block.id)
     },
     [item.placement.id, item.block.id, parentBlockId, bump, ctx],

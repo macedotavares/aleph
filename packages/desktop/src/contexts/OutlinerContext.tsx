@@ -7,9 +7,15 @@ export interface EditorInfo {
 }
 
 interface OutlinerContextValue {
-  registerBlock: (blockId: string, focusFn: () => void) => void
+  // focusFn receives an optional caret column. When provided (and the
+  // target is an editor) the caret lands at that visible offset; otherwise
+  // it falls back to the existing caret-at-end behavior.
+  registerBlock: (blockId: string, focusFn: (col?: number) => void) => void
   unregisterBlock: (blockId: string) => void
-  requestFocus: (blockId: string) => void
+  // col: if the target is mounted, fires the focusFn immediately with col.
+  // If not yet mounted, the col is stashed and applied when registerBlock
+  // matches the pending request (during the wrapper's first mount post-reify).
+  requestFocus: (blockId: string, col?: number) => void
   // For structural moves (Tab/Shift+Tab): the block unmounts from one parent and
   // remounts under another, so the current focusMap entry is stale. This bypasses
   // the focusMap check and sets pendingFocus unconditionally so the newly-mounted
@@ -70,23 +76,30 @@ export function OutlinerProvider({
   children: React.ReactNode
   containerRef: React.RefObject<HTMLDivElement | null>
 }) {
-  const focusMap = useRef<Map<string, () => void>>(new Map())
+  const focusMap = useRef<Map<string, (col?: number) => void>>(new Map())
   const pendingFocus = useRef<string | null>(null)
+  // Paired with pendingFocus: a caret column to apply when the pending
+  // block finally registers. Used by reify-on-type to land the caret at a
+  // known offset (e.g. right after the typed prepend char) atomically with
+  // the focusFn invocation — replacing the brittle double-rAF dance.
+  const pendingFocusCol = useRef<number | null>(null)
   // Tracks blocks currently in a structural move (Tab/Shift+Tab). Persists
   // across instance unmount/remount so handleBlur on either old or new instance
   // can suppress auto-trash.
   const movingBlocks = useRef<Set<string>>(new Set())
 
-  const registerBlock = useCallback((blockId: string, focusFn: () => void) => {
+  const registerBlock = useCallback((blockId: string, focusFn: (col?: number) => void) => {
     focusMap.current.set(blockId, focusFn)
     if (pendingFocus.current === blockId) {
       pendingFocus.current = null
+      const col = pendingFocusCol.current ?? undefined
+      pendingFocusCol.current = null
       // Use the closure directly rather than a focusMap lookup so that a
       // subsequent unregisterBlock call (from the old instance's cleanup
       // running after this registration) cannot delete this entry and
       // prevent focus from being set on the newly-mounted instance.
       setTimeout(() => {
-        focusFn()
+        focusFn(col)
         // Clear the moving flag after focus is restored — the block has
         // successfully remounted and received focus.
         movingBlocks.current.delete(blockId)
@@ -98,12 +111,13 @@ export function OutlinerProvider({
     focusMap.current.delete(blockId)
   }, [])
 
-  const requestFocus = useCallback((blockId: string) => {
+  const requestFocus = useCallback((blockId: string, col?: number) => {
     const fn = focusMap.current.get(blockId)
     if (fn) {
-      requestAnimationFrame(() => fn())
+      requestAnimationFrame(() => fn(col))
     } else {
       pendingFocus.current = blockId
+      pendingFocusCol.current = col ?? null
     }
   }, [])
 
