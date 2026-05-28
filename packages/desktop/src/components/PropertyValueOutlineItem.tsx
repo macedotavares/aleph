@@ -32,6 +32,7 @@ import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { MentionAutocomplete, PropertyValueSuggestAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
 import { DatePropertyValue } from './DatePropertyValue.js'
+import { PillWidget } from './PillWidget.js'
 
 interface PropertyValueOutlineItemProps {
   value: PropertyValue
@@ -763,25 +764,11 @@ function PropertyValueOutlineItemInner({
           `block:${wrapper.block.id}`,
           `block-property-values:${propertyId}`,
         ])
-        // Focus the new wrapper row. For the prepend case (caret was
-        // at left of pill), the requestFocus places caret at the end
-        // of the wrapper's editable content; we override to land
-        // right after the typed char (offset 1 within the wrapper's
-        // visible text). Two RAFs to wait past React commit + the
-        // newly-mounted row's registerBlock-driven focusFn.
-        ctx.requestFocus(wrapper.block.id)
-        if (side === 'left') {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              const newEl = document.querySelector<HTMLDivElement>(
-                `[data-block-id="${wrapper.block.id}"]`,
-              )
-              if (!newEl) return
-              if (document.activeElement !== newEl) newEl.focus()
-              setCursorAt(newEl, 1)
-            })
-          })
-        }
+        // Focus the new wrapper row. Append: caret at end (default).
+        // Prepend: caret at offset 1, right after the typed char. The
+        // col is folded into the registered focusFn at mount time, so
+        // the caret lands atomically with focus — no rAF retry.
+        ctx.requestFocus(wrapper.block.id, side === 'left' ? 1 : undefined)
       }, value.id)
     },
     [value.id, blockId, blockContent, propertyId, bump, ctx],
@@ -997,6 +984,18 @@ function PropertyValueOutlineItemInner({
             {/* Hidden div to keep useBlockEditor hooks working */}
             <div ref={divRef} data-block-id={blockId} style={{ display: 'none' }} />
           </>
+        ) : isPill && !isEditingPill ? (
+          <PillWidget
+            content={blockContent}
+            blockId={blockId}
+            onAddText={handleReifyOnType}
+            onEditCanonical={handlePillDoubleClick}
+            onDetach={handleDeleteValue}
+            onEnterSibling={(side) =>
+              side === 'left' ? handleEnter('', blockContent) : handleEnter(blockContent, '')
+            }
+            onIndent={() => {}}
+          />
         ) : (
           <div
             ref={divRef}
