@@ -26,7 +26,21 @@ function Crumb({ blockId, rootId, yearLabel, monthLabel, onClick }: CrumbProps) 
 
   let label: string
   if (blockId === rootId) {
-    label = ROOT_LABELS[rootId] ?? 'Home'
+    const known = ROOT_LABELS[rootId]
+    if (known) {
+      label = known
+    } else {
+      // Unknown anchor at the root position. This shouldn't happen — every
+      // navigable anchor is a real block somewhere in the tree, and the
+      // intentional roots (Calendar, Library, Properties) are listed
+      // above. Fall back to the block's own content so the UI degrades
+      // gracefully, and warn unconditionally so any future routing bug
+      // shows up loudly instead of rendering the meaningless 'Home' string.
+      // The condition itself shouldn't fire in normal operation; a warn in
+      // prod is acceptable because it signals a real upstream bug.
+      console.warn('[BreadcrumbBar] Unknown root anchor:', rootId)
+      label = contentToPlainText(raw)
+    }
   } else {
     const dayNum = /^\d+$/.test(raw) ? parseInt(raw, 10) : null
     const year = yearLabel ? parseInt(yearLabel, 10) : null

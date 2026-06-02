@@ -114,7 +114,17 @@ slot and the search-clause value slot. One component, one CSS.
 
 ### V3 — Day-block label formatting drift across surfaces *(cross-cutting, moderate)*
 
-**Status:** open.
+**Status:** mostly shipped (2026-06-02). `formatBlockLabel(content, ancestors)`
+added in `lib/calendar.ts`; wired into `MentionAutocomplete`,
+`SelectionMentionAutocomplete`, and `GlobalSearch` (all already had
+`r.ancestors` from the enriched search). **Follow-up:** `SidebarPinnedTree`
+still renders day blocks as raw `"8"` — `getBlockBreadcrumbs` returns
+ancestor IDs only (`string[]`), and `formatBlockLabel` needs
+`AncestorEntry[]` (id + content) to detect the Calendar > year > month
+chain. Needs either a new Tauri command returning ancestor entries with
+content, or an N+1 frontend fetch. The TODO is in
+`SidebarPinnedTree.tsx` at the `label` derivation; flipping the line
+will be one change once the upstream data lands.
 
 **Symptom:** A day block's `content` is just the day number (`"8"`).
 The human-readable form (`"Friday, 8 May"`) is computed from ancestors
@@ -386,6 +396,15 @@ implementations stay in sync only by manual policing.
 ---
 
 ### V9 — `'Home'` fallback label in `BreadcrumbBar` is a tell *(minor; correctness smell)*
+
+**Status:** shipped (2026-06-02). Replaced with a derive-from-content
+fallback plus an unconditional `console.warn('[BreadcrumbBar] Unknown
+root anchor:', rootId)` so any future routing bug shows up loudly
+instead of rendering the meaningless `'Home'` string. The condition
+shouldn't fire in normal operation; if it does, the warn signals a real
+upstream bug and the UI degrades gracefully to the block's own content.
+
+### Original report
 
 **Status:** open. Surfaced 2026-05-12 by a global-search routing bug
 where searching the tag name `task` landed the user on a block view

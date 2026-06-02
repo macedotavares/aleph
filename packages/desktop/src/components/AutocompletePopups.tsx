@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 
 // Autocomplete popups inside a property cell (or anywhere a parent has
@@ -186,7 +187,7 @@ export function SelectionMentionAutocomplete({
         <div className="mention-autocomplete-empty">No matching nodes</div>
       )}
       {results.map((r, i) => {
-        const text = contentToPlainText(r.block.content)
+        const text = formatBlockLabel(r.block.content, r.ancestors)
         return (
           <button
             key={r.block.id}
@@ -244,7 +245,13 @@ export function MentionAutocomplete({
         <div className="mention-autocomplete-empty">No results</div>
       )}
       {results.map((r, i) => {
-        const text = contentToPlainText(r.block.content)
+        // Display the formatted day-block label ("Friday, 8 May") in the
+        // suggestion row; insert the raw canonical content as the link
+        // label so the inserted link's text-content matches what
+        // useAutoRenamePills considers a "default-labeled" pill (label
+        // matches canonical → tracks future renames).
+        const display = formatBlockLabel(r.block.content, r.ancestors)
+        const inserted = contentToPlainText(r.block.content)
         return (
           <button
             key={r.block.id}
@@ -252,10 +259,10 @@ export function MentionAutocomplete({
             className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
             onMouseDown={(e) => {
               e.preventDefault()
-              onSelect(r.block.id, text || r.block.id.slice(0, 8))
+              onSelect(r.block.id, inserted || r.block.id.slice(0, 8))
             }}
           >
-            <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} />
+            <SuggestionRow title={display} tags={r.tags} ancestors={r.ancestors} />
           </button>
         )
       })}

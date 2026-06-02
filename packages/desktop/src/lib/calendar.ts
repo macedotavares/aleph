@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import { DAYS_BLOCK_ID, type AncestorEntry } from '@aleph/shared'
+import { contentToPlainText } from './render-links.js'
 
 export interface CalendarMeta {
   year?: number
@@ -93,4 +94,15 @@ export function formatDayNodeLabel(content: string, ancestors: AncestorEntry[]):
   const ctx = dayContextFromAncestors(ancestors)
   if (!ctx) return null
   return formatDayLabel(parseInt(trimmed, 10), ctx.monthName, ctx.year)
+}
+
+// Unified label formatter: day blocks render in their human form
+// ("Friday, 8 May") when the ancestor chain provides calendar context;
+// everything else falls back to the canonical plain-text content. This
+// is the helper to reach for from surfaces that today still show raw
+// content (autocomplete results, search results, sidebar pinned tree)
+// instead of the formatted form. Returns "" only for empty content —
+// callers can decide how to render the empty case (e.g. "(untitled)").
+export function formatBlockLabel(content: string, ancestors: AncestorEntry[] = []): string {
+  return formatDayNodeLabel(content, ancestors) ?? contentToPlainText(content)
 }

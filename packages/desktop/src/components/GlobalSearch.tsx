@@ -5,6 +5,7 @@ import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 
 interface GlobalSearchProps {
@@ -120,7 +121,7 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
               <div className="global-search-empty">No results</div>
             ) : (
               results.map((r, i) => {
-                const text = contentToPlainText(r.block.content || '').trim()
+                const text = formatBlockLabel(r.block.content || '', r.ancestors).trim()
                 return (
                   <button
                     key={r.block.id}

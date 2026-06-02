@@ -11,7 +11,7 @@ import { usePinnedBlocks, PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { contentToPlainText } from '../lib/render-links.js'
+import { formatBlockLabel } from '../lib/calendar.js'
 
 const SIDEBAR_COLLAPSE_KEY = 'aleph:sidebar-pinned-expanded'
 
@@ -63,6 +63,15 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
     return () => { cancelled = true }
   }, [blockVersion, block.block.id])
 
+  // TODO (audit R3 follow-up): day blocks still render as raw "8" in the
+  // sidebar because `getBlockBreadcrumbs` returns ancestor IDs only —
+  // formatBlockLabel needs AncestorEntry[] (id + content) to detect the
+  // Calendar > year > month chain. Needs either a new Tauri command that
+  // returns ancestor entries with content, or an N+1 frontend fetch.
+  // Calling formatBlockLabel with `[]` is identical to contentToPlainText
+  // today; the change-line is local when the upstream data lands.
+  const label = formatBlockLabel(content, [])
+
   const navigate = useCallback(async () => {
     try {
       const crumbs = await localDataService.getBlockBreadcrumbs(block.block.id)
@@ -111,9 +120,9 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
         <button
           className="sidebar-pinned-title"
           onClick={() => { void navigate() }}
-          title={contentToPlainText(content)}
+          title={label}
         >
-          {contentToPlainText(content) || '(untitled)'}
+          {label || '(untitled)'}
         </button>
       </div>
       {!collapsed && hasChildren && childItems.map((child) => (
