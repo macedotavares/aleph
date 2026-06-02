@@ -981,6 +981,11 @@ body.outliner-dnd-active * {
   border: 1.5px solid transparent;
   border-radius: 2px;
   margin: 0 4px 0 -1.5px;
+  /* The pill is a selectable atomic unit, not a text region — show the
+     default arrow so it reads as a discrete object. The widget's
+     surrounding gaps keep `cursor: text` because those ARE caret
+     positions. */
+  cursor: default;
 }
 
 /* Pill-selected state — set by PillWidget when the pill is selected
@@ -1070,7 +1075,10 @@ body.outliner-dnd-active * {
 .outline-item-row.is-virtual-pill > .block-editor-input > .inline-link {
   color: inherit;
   text-decoration: none;
-  cursor: text !important;
+  /* Same as .clone-pill: a virtual pill is a selectable atom, not a text
+     region. Override .inline-link's `cursor: pointer !important` with
+     `default !important` so it reads consistently with the widget's pill. */
+  cursor: default !important;
   user-select: none;
   border: 1.5px solid transparent;
   border-radius: 2px;
