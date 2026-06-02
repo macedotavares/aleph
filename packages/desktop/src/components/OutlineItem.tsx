@@ -1639,6 +1639,18 @@ export function OutlineItem({
             onClose={closeMenu}
             canDelete={canDelete}
             onDelete={handleDeleteBlock}
+            onPin={canPin && !isPinned
+              ? async () => {
+                  await localDataService.pinBlock(item.block.id)
+                  bump([PINNED_BUMP_TOPIC])
+                }
+              : undefined}
+            onUnpin={canPin && isPinned
+              ? async () => {
+                  await localDataService.unpinBlock(item.block.id)
+                  bump([PINNED_BUMP_TOPIC])
+                }
+              : undefined}
             onShowInGraph={!PROTECTED_IDS.has(item.block.id)
               ? () => navigateToGraphFocused(item.block.id)
               : undefined}
