@@ -12,6 +12,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { formatBlockLabel } from '../lib/calendar.js'
+import type { AncestorEntry } from '@aleph/shared'
 
 const SIDEBAR_COLLAPSE_KEY = 'aleph:sidebar-pinned-expanded'
 
@@ -63,14 +64,20 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
     return () => { cancelled = true }
   }, [blockVersion, block.block.id])
 
-  // TODO (audit R3 follow-up): day blocks still render as raw "8" in the
-  // sidebar because `getBlockBreadcrumbs` returns ancestor IDs only —
-  // formatBlockLabel needs AncestorEntry[] (id + content) to detect the
-  // Calendar > year > month chain. Needs either a new Tauri command that
-  // returns ancestor entries with content, or an N+1 frontend fetch.
-  // Calling formatBlockLabel with `[]` is identical to contentToPlainText
-  // today; the change-line is local when the upstream data lands.
-  const label = formatBlockLabel(content, [])
+  // Fetch ancestor entries (id + content) so formatBlockLabel can detect
+  // calendar day blocks via their Calendar > year > month chain. The
+  // backend now returns content alongside IDs (`ancestorEntries` on
+  // BlockBreadcrumbs), so this is a single round-trip per pinned row.
+  const [ancestors, setAncestors] = useState<AncestorEntry[]>([])
+  useEffect(() => {
+    let cancelled = false
+    localDataService.getBlockBreadcrumbs(block.block.id).then((c) => {
+      if (cancelled) return
+      setAncestors(c.ancestorEntries)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [block.block.id, blockVersion])
+  const label = formatBlockLabel(content, ancestors)
 
   const navigate = useCallback(async () => {
     try {

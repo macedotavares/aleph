@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type {
+  AncestorEntry,
   Block,
   BlockKind,
   BlockProperty,
@@ -428,6 +429,11 @@ export async function getBlockAncestors(blockId: string): Promise<string[]> {
 
 export interface BlockBreadcrumbs {
   ancestors: string[]
+  // Same chain as `ancestors`, but each entry carries the block's content.
+  // Surfaces that detect roles by ancestor content (e.g. format a day block
+  // as "Friday, 8 May" from its Calendar > year > month chain via
+  // `formatBlockLabel`) read this instead of doing N+1 follow-up fetches.
+  ancestorEntries: AncestorEntry[]
   // Set only when the block has no placement of its own and is reached via
   // a property value. The property key is shown as a non-clickable suffix
   // in the breadcrumb bar so the user can see *where* the orphan value lives.

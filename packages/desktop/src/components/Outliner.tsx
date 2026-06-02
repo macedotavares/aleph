@@ -311,11 +311,18 @@ interface OutlinerProps {
 
 interface OutlinerInnerProps {
   hoistedBlockId: string
+  // Full ancestor chain above the hoisted block, root → parent order. Used
+  // to derive each top-level child's `ancestorIds` so `getBlockRole` can
+  // detect calendar / anchor roles by ancestor membership — without this,
+  // hoisting to e.g. a month leaves DAYS_BLOCK_ID off the children's
+  // ancestor chain and day blocks render with their raw `"1"` content
+  // instead of the formatted `"Friday, 1 June"` label.
+  hoistStack: string[]
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   calendarMeta: CalendarMeta | null
 }
 
-function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerProps) {
+function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: OutlinerInnerProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
   const isSearchKind = hoistedBlock?.kind === 'search'
   const { items: storedItems, loading: storedLoading } = useChildren(hoistedBlockId)
@@ -362,7 +369,7 @@ function OutlinerInner({ hoistedBlockId, onHoist, calendarMeta }: OutlinerInnerP
           grandparentBlockId={null}
           siblings={items}
           selfIndex={index}
-          ancestorIds={[hoistedBlockId]}
+          ancestorIds={[...hoistStack, hoistedBlockId]}
           onHoist={onHoist}
           calendarMeta={calendarMeta}
         />
@@ -804,6 +811,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
       )}
       <OutlinerInner
         hoistedBlockId={hoistedBlockId}
+        hoistStack={hoistStack}
         onHoist={hoist}
         calendarMeta={calendarMeta}
       />

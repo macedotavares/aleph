@@ -1536,6 +1536,13 @@ pub fn get_block_ancestors(
 #[derive(Debug, Serialize)]
 pub struct BlockBreadcrumbs {
     pub ancestors: Vec<String>,
+    /// Same chain as `ancestors`, but each entry carries the block's content.
+    /// Surfaces that need to detect roles by ancestor content (e.g. format
+    /// a day block as "Friday, 8 May" from its Calendar > year > month
+    /// chain via `formatBlockLabel`) read this instead of doing N+1
+    /// follow-up fetches.
+    #[serde(rename = "ancestorEntries")]
+    pub ancestor_entries: Vec<AncestorEntry>,
     #[serde(rename = "propertyContext")]
     pub property_context: Option<String>,
 }
@@ -1586,9 +1593,29 @@ pub fn get_block_breadcrumbs(
         path
     }
 
+    fn fetch_ancestor_entries(conn: &Connection, ids: &[String]) -> Vec<AncestorEntry> {
+        ids.iter()
+            .map(|id| {
+                let content: String = conn
+                    .query_row(
+                        "SELECT content FROM blocks WHERE id = ?1",
+                        [id],
+                        |row| row.get(0),
+                    )
+                    .unwrap_or_default();
+                AncestorEntry { block_id: id.clone(), content }
+            })
+            .collect()
+    }
+
     let ancestors = walk_ancestors(&conn, &block_id);
     if !ancestors.is_empty() {
-        return Ok(BlockBreadcrumbs { ancestors, property_context: None });
+        let ancestor_entries = fetch_ancestor_entries(&conn, &ancestors);
+        return Ok(BlockBreadcrumbs {
+            ancestors,
+            ancestor_entries,
+            property_context: None,
+        });
     }
 
     // Orphan block — fall back to the owner of the property field
@@ -1618,14 +1645,20 @@ pub fn get_block_breadcrumbs(
         if !owner_trashed {
             let mut breadcrumbs = walk_ancestors(&conn, &owner_id);
             breadcrumbs.push(owner_id);
+            let ancestor_entries = fetch_ancestor_entries(&conn, &breadcrumbs);
             return Ok(BlockBreadcrumbs {
                 ancestors: breadcrumbs,
+                ancestor_entries,
                 property_context: Some(property_key),
             });
         }
     }
 
-    Ok(BlockBreadcrumbs { ancestors: Vec::new(), property_context: None })
+    Ok(BlockBreadcrumbs {
+        ancestors: Vec::new(),
+        ancestor_entries: Vec::new(),
+        property_context: None,
+    })
 }
 
 // ---------------------------------------------------------------------------

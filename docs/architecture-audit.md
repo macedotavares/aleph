@@ -114,17 +114,16 @@ slot and the search-clause value slot. One component, one CSS.
 
 ### V3 — Day-block label formatting drift across surfaces *(cross-cutting, moderate)*
 
-**Status:** mostly shipped (2026-06-02). `formatBlockLabel(content, ancestors)`
+**Status:** shipped (2026-06-02). `formatBlockLabel(content, ancestors)`
 added in `lib/calendar.ts`; wired into `MentionAutocomplete`,
-`SelectionMentionAutocomplete`, and `GlobalSearch` (all already had
-`r.ancestors` from the enriched search). **Follow-up:** `SidebarPinnedTree`
-still renders day blocks as raw `"8"` — `getBlockBreadcrumbs` returns
-ancestor IDs only (`string[]`), and `formatBlockLabel` needs
-`AncestorEntry[]` (id + content) to detect the Calendar > year > month
-chain. Needs either a new Tauri command returning ancestor entries with
-content, or an N+1 frontend fetch. The TODO is in
-`SidebarPinnedTree.tsx` at the `label` derivation; flipping the line
-will be one change once the upstream data lands.
+`SelectionMentionAutocomplete`, `GlobalSearch`, and `SidebarPinnedTree`.
+Backend enriched `BlockBreadcrumbs` with `ancestorEntries` (id + content)
+so the sidebar can detect day blocks without an N+1 fetch. Also fixed a
+related bug in `OutlinerInner` where top-level children received
+`ancestorIds={[hoistedBlockId]}` (the hoisted block only) — hoisting to a
+month meant day children lost `DAYS_BLOCK_ID` from their ancestor chain
+and `getBlockRole` failed to detect them as calendar nodes, so they
+rendered with raw `"1"` content. Now plumbs the full `hoistStack` through.
 
 **Symptom:** A day block's `content` is just the day number (`"8"`).
 The human-readable form (`"Friday, 8 May"`) is computed from ancestors
