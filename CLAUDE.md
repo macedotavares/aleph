@@ -10,6 +10,23 @@ sequencing. It's the durable companion to this file: `CLAUDE.md` is *how*
 to build, `docs/spec.md` is *what* to build, `docs/roadmap.md` is *what's
 next and in what order*.
 
+**Part 3 of the roadmap ("Outliner Fundamentals") is an ordered queue:
+O1 → O6.** When the user asks what to work on next and hasn't named
+something specific, take the lowest-numbered stage in Part 3 that isn't
+marked shipped, and say which one you're picking up before you start.
+Work the queue in order — the sequencing has explicit reasons written
+next to it, so if a stage looks skippable, check its rationale before
+skipping rather than reordering silently. Some stages carry a
+"decide first" or "decision required" note: raise that question and get
+an answer before writing code for that stage.
+
+Per the roadmap's own conventions: **one stage per PR, don't batch
+stages**, and plan the stage in `docs/plans/<stage-name>.md` before
+coding. Mark stages `(✅ shipped <date>)` in `docs/roadmap.md` as they
+land, in the same commit as the implementation, and flip the matching
+`[ ]` boxes in `docs/fixes_and_improvements.md` — Part 3 stages cite
+their source line numbers in brackets.
+
 The structural-debt ledger for the view layer lives at
 `docs/architecture-audit.md`. Read this **before** adding any feature that
 touches block rendering, and consult its remediation backlog whenever the

@@ -4,7 +4,7 @@ This document is the durable, forward-looking work plan for Aleph. It
 complements `SPEC.md` (which is the *what*) by laying out *what's next*
 and *in what order*. Update it as work lands.
 
-**Four workstreams live here**, runnable in parallel:
+**Five workstreams live here**, runnable in parallel:
 
 1. **Tag & Property Layer** — most leveraged surface. Active. Stage 1
    shipped 2026-05-07.
@@ -19,7 +19,11 @@ and *in what order*. Update it as work lands.
    components, ad-hoc CSS, magic numbers. D0 (token extraction)
    planned at `plans/extract-design-tokens.md`.
 
-When the user asks "what's next?", check **all four** — every one is a
+5. **Outliner fundamentals** — Part 3 below. The open items from
+   `fixes_and_improvements.md` that affect basic outline features and
+   behaviour, grouped into an ordered queue (O1 → O6). Not started.
+
+When the user asks "what's next?", check **all five** — every one is a
 live agenda. The forward roadmaps below add features; the audits
 consolidate what already exists.
 
@@ -540,6 +544,199 @@ Per CLAUDE rule "Critical Paths That Must Have Tests" / SPEC §3.x:
 
 Net: a focused multi-week push in Claude-Code time. Nothing
 requires undoing what's built — the architecture is on rails.
+
+---
+
+## Part 3 — Outliner Fundamentals
+
+Sourced from `fixes_and_improvements.md` (line numbers in brackets
+refer to that file). These are the open items that affect **basic
+outline features and behaviour** — the interactions a user touches
+every session. Grouped so each stage is one coherent pass over a
+shared surface rather than repeated visits to the same files.
+
+Everything not listed here is either cosmetic, already deferred with
+explicit trigger conditions (virtualization), or belongs to another
+part. See "Deliberately out of scope" at the end of this part.
+
+### Suggested order
+
+```
+O1 → O2 → O3 → O4 → O5 → O6
+```
+
+Rationale:
+- **O1 first** — the only open item that's a *lost* capability rather
+  than a missing one, and it lands in files touched by the read-only
+  key-pill work (2026-08-27).
+- **O2 next** — builds the node picker that O3's batch-move reuses,
+  on the popover primitive rewritten 2026-08-27.
+- **O3 → O4** — one continuous pass over selection, focus and
+  keyboard. Splitting them means touching `SelectionContext` and the
+  DnD hooks three separate times.
+- **O5 whenever Part 1 Stage 3 is picked up** — it is a hard prereq
+  for that stage (cross-cutting #2). Jump it up the queue if the
+  tag/property workstream moves first.
+- **O6 last** — foundational but standalone, and it wants the row
+  primitive to have settled after O3/O4.
+
+### Stage O1 — Value-field text semantics restored (S)
+
+**Regression.** Adding preset options to the `text` property type
+removed the ability to enter free content in value fields [215].
+
+**Goal**: `text` behaves as it did before — create or link nodes
+exactly like a normal outline row [216]. Selecting from a fixed list
+is a *separate* type, which is Part 1 Stage 3, not this stage [217].
+
+**Also here**: properties panel expanded by default when a node
+expands, persisting the user-set state afterwards [218].
+
+**Files**: `PropertyField.tsx`, `PropertyValueOutlineItem.tsx`,
+`BlockPropertiesSection.tsx`, `useBlockCollapse`.
+
+**Verification**: type free text into a value field on an untagged
+node and on a tagged one; reload and confirm both survive. Expand a
+node with properties — panel open; collapse the panel, expand another
+node, confirm the choice persisted.
+
+### Stage O2 — Popover & picker consolidation (M)
+
+**Goal**: one searchable node/tag picker component, used everywhere
+one is needed. Rule §10 consolidation.
+
+- Search-clause tag selector becomes the same component used for
+  properties: a `+ tag` pill button opening the searchable list of
+  all tags on file, with `is one of` / `is all of` / `is not set`
+  rather than a bare is/is-not toggle [190]
+- New search criteria: `matches text` (with an "exactly" option) and
+  `links to`, the latter using the node picker [161–163]
+- `move to…` in the context menu — pop-over with search plus a few
+  default destinations (today, library) [126]
+- Editable link labels [151]
+
+**Foundation already in place**: `PortaledAutocomplete`
+(`AutocompletePopups.tsx`) was rewritten 2026-08-27 — portaled to
+`<body>`, viewport-aware (flips above the anchor, clamps, scrolls),
+and placement writes straight to the DOM rather than through React
+state. New pickers should build on it, not beside it.
+
+**Decide first**: item [130] — whether search queries must be stored
+as JSON at all, or whether org-mode's own query syntax can back them.
+The answer changes the shape of the two new criteria, so it is worth
+settling *before* this stage rather than migrating afterwards.
+
+**Verification**: every picker in the app (search clause tag, search
+clause value, `move to…`, link label) is the same component; a long
+result list near the window bottom flips above its anchor and scrolls.
+
+### Stage O3 — Selection model & batch operations (M)
+
+**Goal**: discrete selection, not just marquee. The most-used
+interaction in the app is currently half-built.
+
+- Cmd+click to select nodes one by one [198]
+- Click, then Shift+click, to select everything between [199]
+- Cmd+drag to marquee-select non-consecutive rows [197]
+- Auto-scroll while drag-selecting [172]
+- Batch operations on a multi-selection: delete, move, indent,
+  outdent [127–128] — `move` reuses O2's picker
+
+**Files**: `SelectionContext.tsx`, the marquee/DnD hooks,
+`OutlinerShell.tsx`, `OutlineItem.tsx`.
+
+**Note**: batch tagging already shipped, so the batch-op plumbing has
+a working precedent to follow rather than invent.
+
+**Verification**: build a mixed selection with cmd+click and
+shift+click across nesting levels, then indent, outdent, move and
+delete it; confirm undo restores the whole batch as one step.
+
+### Stage O4 — Focus continuity & titles as rows (S)
+
+**Goal**: keyboard navigation never dead-ends, and the hoisted title
+is a first-class row.
+
+- Something is always focused when viewing an outline — after
+  deletion, hoisting, or any structural change [214]
+- Hoisted node titles reachable by arrow up/down [212]
+- Titles get the same right-click context menu component as any row,
+  so changes propagate to both (except main sections) [213]
+
+**Rule §10**: [213] is view-layer debt — the title currently can't
+surface row affordances. Cross-check `architecture-audit.md` when
+planning; this may close an existing audit item.
+
+**Verification**: delete the last row in a view, hoist from a
+keyboard-only flow, and confirm focus lands somewhere sensible every
+time. Right-click a hoisted title and a normal row — same menu.
+
+### Stage O5 — Org value serialization & round-trip fidelity (M)
+
+**Two problems in the same region of `org/mod.rs` (≈808–831).**
+Plan them together; they are distinct fixes but one pass over the
+serializer.
+
+1. **Multi-value serialization** — values currently join with single
+   spaces, which is lossy for any value containing a space and
+   ambiguous for free text. Switch to one `:KEY:` line per value
+   (org-mode supports repeated drawer keys). This is cross-cutting
+   concern #2 in Part 1 and a **hard prereq for Stage 3**.
+2. **Orphan value blocks lose pills across restart** [81] — the org
+   file encodes only `[[id:VALUE][label]]`, and an orphan value block
+   has no heading of its own to carry mixed text+pill content, so the
+   resurrect pass rebuilds it as plain text.
+
+**Decision required before work starts** on (2). The backlog offers
+three options, and "accept it" is a legitimate answer — most value
+pills are sole-link, which the rebind logic already handles. The
+alternative is auto-promoting any value block containing a pill to a
+Library placement so its content survives serialization.
+
+**Migration**: forward-only, existing files keep parsing (CLAUDE §6).
+
+**Verification**: round-trip a value containing spaces, a multi-value
+property, and a mixed text+pill value through a full app restart.
+
+### Stage O6 — Block notes / descriptions (M)
+
+**Goal**: Workflowy-style notes / Tana-style descriptions [20–21].
+
+- Org representation is plain body text under the node heading
+- Rendered under the node's main text at a smaller size (~12px) in a
+  subdued colour, always visible regardless of collapsed state
+- Added via shortcut (e.g. Shift+Enter) or the context menu
+
+Particularly useful for adding instructions and context to
+configuration nodes.
+
+**Why last**: it touches org serialization *and* the row primitive
+together, so it wants O3/O4 to have settled the row's focus and
+selection behaviour first.
+
+### Open questions to settle (cheap, and they gate work)
+
+- **[130]** Must search queries be stored as JSON? Gates part of O2.
+- **[159]** Tagging auto-clones into the Library, but deleting the
+  tagged instances everywhere *else* doesn't remove the Library copy.
+  An asymmetry that will surprise users. Auto-delete when no clones
+  remain, with confirmation? Needs a product decision, then it's
+  small.
+
+### Deliberately out of scope for Part 3
+
+Not outline-fundamental; revisit independently: dark mode [99], tag
+tint customisation [104], tooltip styling [158], transition
+animations and the hoist FLIP [39–41] (third attempt, deferred),
+workspace picker [122], random node [202], duplicate-merge
+brainstorm [204–206], link portals in references [184], Tier 3 editor
+tests [179], natural-language date handling [70].
+
+**Virtualization [176]** stays deferred on its own stated triggers
+(thousands of library items, or slow initial paint despite phase
+A+B). Note that O3 and O4 both assume mounted rows, so its listed
+foundation work would need redoing after them — another reason not to
+pull it forward.
 
 ---
 
