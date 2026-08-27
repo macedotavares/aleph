@@ -79,6 +79,7 @@
 - [x] fix: nodes in Value fields have clone bullet icons. I understand that this is because everything we enter in there is going to be automatically cloned in the Library. I don’t want that anymore. Nodes in value fields are to be treated like in a regular outline. Users can still create clones or mentions if they want to. It’s just not default. This is yet another instance of bringing the outliner UI components closer in their behaviour. Push back or ask for clarification if needed.
 - [x] Selection doesn’t work inside value fields.
 - [ ] orphan value blocks with pill-content (mixed text + pill) won't preserve the pill across an app restart. The org file only encodes the [[id:VALUE][label]] reference — the orphan block has no separate heading to carry the pill source — so on reload the resurrect pass rebuilds the value with content = label (plain text), and the pill is gone. Three options:
+	- **Decided 2026-08-27**: promote mixed text+pill content only; sole-link values unchanged. Scheduled as roadmap Stage O5.
 	1. Accept it — most uses of pills in values will be sole-link, which my rebind logic already handles correctly.
 	2. Auto-promote: when a value block's content contains a pill, give it a Library placement so its content survives serialization.
 	3. Pretend it doesn't matter for now and revisit if it bites you.
@@ -128,6 +129,7 @@
 	- [ ] delete, move, indent, outdent, etc.
 - [x] allow batch tagging via shortcut or context menu.
 - [ ] must we store search queries as json? Doesn’t org-mode have its own search capabilities and syntax? What’s keeping us from leveraging that?
+	- **Decided 2026-08-27**: keep JSON, but store the property key instead of the propertyId UUID. Org-native match syntax can't express `matches text` / `links to`. Scheduled as roadmap Stage O2.
 - [ ] 
 - [x] search: when match mode is “All”, available filtering criteria should always be consistent with filters already in place. For instance, if I select “IS tag album”, it doesn’t make much sense to then be able to add “IS Serves 24”.
 - [x] bug: when opening the references panel for “Cinematic Portuguesa” in the library, the “bookmarks” node travels from its original place at the root of the library and into the references list (inside the panel)
@@ -157,6 +159,7 @@
 		- [x] popup calendar isn’t using the same font as the rest of the app.
 		- [ ] style tooltips
 		- [ ] Tagging automatically clones to the library, but deleting tagged instances from everywhere *but* the library doesn’t automatically remove it from there. This is an asymmetry that may surprise, confuse and frustrate users.
+			- **Decided 2026-08-27**: keep the Library copy (deletion stays explicit, per the tag precedent); surface it as orphaned instead. Scheduled as roadmap Stage O7.
 			- Discuss and plan: consider auto-deleting nodes from the library when there are no clones left. Ask for confirmation?
 		- [ ] add new search node criteria
 			- [ ] matches text (“exactly” as an option)

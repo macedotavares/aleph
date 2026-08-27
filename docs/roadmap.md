@@ -21,7 +21,7 @@ and *in what order*. Update it as work lands.
 
 5. **Outliner fundamentals** — Part 3 below. The open items from
    `fixes_and_improvements.md` that affect basic outline features and
-   behaviour, grouped into an ordered queue (O1 → O6). Not started.
+   behaviour, grouped into an ordered queue (O1 → O7). Not started.
 
 When the user asks "what's next?", check **all five** — every one is a
 live agenda. The forward roadmaps below add features; the audits
@@ -562,7 +562,7 @@ part. See "Deliberately out of scope" at the end of this part.
 ### Suggested order
 
 ```
-O1 → O2 → O3 → O4 → O5 → O6
+O1 → O2 → O3 → O4 → O5 → O6 → O7
 ```
 
 Rationale:
@@ -577,8 +577,11 @@ Rationale:
 - **O5 whenever Part 1 Stage 3 is picked up** — it is a hard prereq
   for that stage (cross-cutting #2). Jump it up the queue if the
   tag/property workstream moves first.
-- **O6 last** — foundational but standalone, and it wants the row
+- **O6 late** — foundational but standalone, and it wants the row
   primitive to have settled after O3/O4.
+- **O7 last** — smallest of the set, and its "what does visible mean"
+  question is easier to answer once the Library has been lived with
+  through the earlier stages.
 
 ### Stage O1 — Value-field text semantics restored (S)
 
@@ -621,10 +624,22 @@ one is needed. Rule §10 consolidation.
 and placement writes straight to the DOM rather than through React
 state. New pickers should build on it, not beside it.
 
-**Decide first**: item [130] — whether search queries must be stored
-as JSON at all, or whether org-mode's own query syntax can back them.
-The answer changes the shape of the two new criteria, so it is worth
-settling *before* this stage rather than migrating afterwards.
+**[130] decided 2026-08-27 — keep JSON, drop the UUIDs.** Queries stay
+JSON in the `:QUERY:` drawer, but store the property *key* rather than
+`propertyId`. Org's native match syntax (`+album+RATING>=4`) was the
+readable alternative but cannot express `matches text` or `links to`,
+which is exactly what this stage adds.
+
+Implementation notes for the plan:
+- Forward-only. The parser must keep accepting UUID-keyed queries;
+  existing files must not break (CLAUDE §6).
+- **Rename hazard**: property keys are mutable, `propertyId` was not.
+  Renaming a property silently breaks every stored query referencing
+  the old key. Renaming already rewrites pill labels
+  (`useAutoRenamePills`) — extend the same pass to rewrite stored
+  queries, and treat it as part of this stage rather than a follow-up.
+  If that proves messy, the fallback is storing both (`key` for
+  humans, `propertyId` for resolution) — raise it before coding.
 
 **Verification**: every picker in the app (search clause tag, search
 clause value, `move to…`, link label) is the same component; a long
@@ -687,11 +702,18 @@ serializer.
    has no heading of its own to carry mixed text+pill content, so the
    resurrect pass rebuilds it as plain text.
 
-**Decision required before work starts** on (2). The backlog offers
-three options, and "accept it" is a legitimate answer — most value
-pills are sole-link, which the rebind logic already handles. The
-alternative is auto-promoting any value block containing a pill to a
-Library placement so its content survives serialization.
+**[81] decided 2026-08-27 — promote mixed content only.** A value
+block whose content is *mixed* text+pill gets a Library placement so
+its content survives serialization. Sole-link values are left exactly
+as they are — the rebind logic already round-trips those correctly, so
+promoting them would add Library noise for no fidelity gain.
+
+    "Directed by @Chen Ka-wing"  -> promoted (mixed)
+    "@Chen Ka-wing"              -> unchanged (sole link)
+
+The detection lives wherever the value block's content is parsed for
+pills; plan where the promotion fires (on write, not on read) so a
+reload can't create placements as a side effect.
 
 **Migration**: forward-only, existing files keep parsing (CLAUDE §6).
 
@@ -714,14 +736,33 @@ configuration nodes.
 together, so it wants O3/O4 to have settled the row's focus and
 selection behaviour first.
 
-### Open questions to settle (cheap, and they gate work)
+### Stage O7 — Orphaned Library copies made visible (S)
 
-- **[130]** Must search queries be stored as JSON? Gates part of O2.
-- **[159]** Tagging auto-clones into the Library, but deleting the
-  tagged instances everywhere *else* doesn't remove the Library copy.
-  An asymmetry that will surprise users. Auto-delete when no clones
-  remain, with confirmation? Needs a product decision, then it's
-  small.
+**[159] decided 2026-08-27 — keep the copy, surface it.** Tagging
+auto-clones a node into the Library; deleting every tagged instance
+*outside* the Library leaves that copy behind. The copy stays —
+deletion remains explicit, consistent with the precedent already set
+for tags ("tags should only be explicitly deleted by the user").
+
+**Goal**: remove the *surprise*, not the node. The Library copy should
+read as orphaned rather than looking identical to a live clone, so the
+user can find and delete it deliberately.
+
+**Open for the planning pass**: what "visible" is — a decoration on
+the row, a filter or section in the Library, or a count surfaced
+somewhere. Decide when planning; don't invent a new visual primitive
+without checking `design-system.md` first.
+
+### Decisions log
+
+Settled questions, kept here so they aren't relitigated:
+
+- **[130]** Search query storage → keep JSON, store property key
+  instead of `propertyId` UUID. See O2. *(2026-08-27)*
+- **[81]** Orphan value pills → promote mixed text+pill content only.
+  See O5. *(2026-08-27)*
+- **[159]** Orphaned Library copies → keep, make visible. See O7.
+  *(2026-08-27)*
 
 ### Deliberately out of scope for Part 3
 
