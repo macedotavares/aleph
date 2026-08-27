@@ -1,10 +1,78 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
+
+// Gap between the anchor and the popup, and the minimum breathing room kept
+// between the popup and the window edges.
+const POPUP_GAP = 4
+const VIEWPORT_MARGIN = 8
+
+// Position the popup against its anchor by writing straight to the node's
+// style. This deliberately does NOT go through React state: the placement is
+// derived from measurements, and measurements shift by fractions of a pixel as
+// the popup itself resizes, so feeding them back into setState from a layout
+// effect can re-enter forever ("Maximum update depth exceeded"). Writing to the
+// DOM makes that loop structurally impossible — the popup simply lands where
+// the last measurement says it should.
+//
+// Runs inside useLayoutEffect, so none of the intermediate states paint.
+function applyPlacement(popup: HTMLElement, anchor: DOMRect): void {
+  const style = popup.style
+
+  // Measure at the height the popup's own CSS wants: drop any clamp from a
+  // previous pass first, or we'd be measuring our own last answer instead of
+  // the popup's natural box. Width is left alone — the popup carries an
+  // intrinsic width, so moving it horizontally to measure would only make the
+  // measurement depend on where it happened to be sitting.
+  //
+  // Dropping the clamp makes the popup briefly tall enough to hold all its
+  // content, which leaves it non-scrollable — and the browser resets scrollTop
+  // to 0 on the way through. Save it and put it back, or every measurement
+  // would yank a scrolled list back to the top.
+  const scrolled = popup.scrollTop
+  style.maxHeight = ''
+  const natural = popup.getBoundingClientRect()
+  const wanted = natural.height
+  const width = natural.width
+
+  const spaceBelow =
+    window.innerHeight - anchor.bottom - POPUP_GAP - VIEWPORT_MARGIN
+  const spaceAbove = anchor.top - POPUP_GAP - VIEWPORT_MARGIN
+
+  // Flip up only when the list doesn't fit below *and* there's genuinely more
+  // room above — a popup that fits stays where the user expects it.
+  const above = wanted > spaceBelow && spaceAbove > spaceBelow
+  const available = Math.max(above ? spaceAbove : spaceBelow, 0)
+
+  style.left = `${Math.max(
+    VIEWPORT_MARGIN,
+    Math.min(anchor.left, window.innerWidth - width - VIEWPORT_MARGIN),
+  )}px`
+
+  if (above) {
+    style.top = ''
+    style.bottom = `${window.innerHeight - anchor.top + POPUP_GAP}px`
+  } else {
+    style.bottom = ''
+    style.top = `${anchor.bottom + POPUP_GAP}px`
+  }
+
+  // Clamp only when the popup genuinely overflows the space it has; otherwise
+  // the class's own max-height stays in charge.
+  if (wanted > available) {
+    style.maxHeight = `${available}px`
+    style.overflowY = 'auto'
+  } else {
+    style.overflowY = ''
+  }
+
+  popup.scrollTop = scrolled
+  style.visibility = 'visible'
+}
 
 // Autocomplete popups inside a property cell (or anywhere a parent has
 // `overflow: hidden` for collapse-height animation, e.g. BlockRowShell's
@@ -18,18 +86,26 @@ import { SuggestionRow } from './SuggestionRow.js'
 // `.outline-item-row` (the row's positioning context). The popup
 // renders at that element's left edge / just below its bottom — the
 // same visual anchor the inline CSS used to provide via
-// `top: 100%; left: 56px`.
+// `top: 100%; left: 56px`. Placement then runs through applyPlacement so a
+// popup opened near the bottom of the window flips above its anchor (or, when
+// neither side fits, clamps and scrolls) instead of being cut off.
 export function PortaledAutocomplete({
   children,
   className = 'mention-autocomplete',
   onBlur,
+  anchorEl,
 }: {
   children: ReactNode
   className?: string
   onBlur?: (e: React.FocusEvent<HTMLDivElement>) => void
+  // Explicit anchor. Callers outside the outline row structure (e.g. the
+  // search-setup panel, which lives in the row's `below` slot) have none
+  // of the classes the closest() walk below looks for, so they hand the
+  // element to align under directly.
+  anchorEl?: HTMLElement | null
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
 
   // Recompute on every render so the popup tracks layout shifts caused
   // by sibling rows appearing or disappearing — e.g. committing a
@@ -40,6 +116,7 @@ export function PortaledAutocomplete({
   // per render, which is cheap and only runs while the popup is open.
   useLayoutEffect(() => {
     const findTarget = (): Element | null => {
+      if (anchorEl) return anchorEl
       const el = anchorRef.current
       if (!el) return null
       // Prefer the active editor (contentEditable or named class) for
@@ -52,23 +129,26 @@ export function PortaledAutocomplete({
       )
     }
     const updatePos = () => {
+      const popup = popupRef.current
       const target = findTarget()
-      if (!target) return
-      const rect = target.getBoundingClientRect()
-      setPos((prev) => {
-        const next = { left: rect.left, top: rect.bottom + 4 }
-        // Avoid an infinite render loop: bail out when the position
-        // hasn't actually changed (state setter would otherwise still
-        // fire a render even if the value is shallow-equal).
-        if (prev && prev.left === next.left && prev.top === next.top) return prev
-        return next
-      })
+      // No anchor yet — leave the popup in its hidden initial state rather
+      // than flashing it at the top-left corner.
+      if (!popup || !target) return
+      applyPlacement(popup, target.getBoundingClientRect())
+    }
+    // Scrolling the page moves the anchor, so the popup has to follow. But
+    // scrolling *inside* the popup moves nothing — re-placing on that would be
+    // pure interference with the user's own scrolling.
+    const onScroll = (e: Event) => {
+      const popup = popupRef.current
+      if (popup && e.target instanceof Node && popup.contains(e.target)) return
+      updatePos()
     }
     updatePos()
-    window.addEventListener('scroll', updatePos, true)
+    window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', updatePos)
     return () => {
-      window.removeEventListener('scroll', updatePos, true)
+      window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', updatePos)
     }
   })
@@ -76,10 +156,21 @@ export function PortaledAutocomplete({
   return (
     <>
       <span ref={anchorRef} style={{ display: 'none' }} aria-hidden />
-      {pos && createPortal(
+      {createPortal(
         <div
+          ref={popupRef}
           className={className}
-          style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 1000 }}
+          // Starts hidden: applyPlacement reveals it once it has measured the
+          // anchor, which happens in a layout effect before the browser paints.
+          // The object is structurally identical on every render, so React's
+          // style diff is a no-op and never clobbers those imperative writes.
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            zIndex: 1000,
+            visibility: 'hidden',
+          }}
           onBlur={onBlur}
         >
           {children}

@@ -773,6 +773,14 @@ body.outliner-dnd-active * {
   border-radius: var(--radius-lg);
   padding: 4px;
   min-width: 220px;
+  /* The rows inside are `width: 100%`. Percentages resolve against this box's
+     containing block, which is the viewport once PortaledAutocomplete pins the
+     popup with `position: fixed` — so without an intrinsic width the popup
+     stretches to the full window. `max-content` makes it size to its widest
+     row instead (intrinsic sizing ignores the children's percentages), and the
+     max-width keeps a long breadcrumb from running away. */
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
   max-height: 200px;
   overflow-y: auto;
   z-index: 200;

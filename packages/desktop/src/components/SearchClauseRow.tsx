@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Block, PrimitiveType, PropertyDefinition, PropertyOp, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
+import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
@@ -215,6 +216,18 @@ export function SearchClauseRow({
   )
 }
 
+// Suggestion popovers are portaled to <body> (see PortaledAutocomplete) so the
+// collapse-animation wrapper around OutlineItem's `below` slot — which sets
+// `overflow: hidden` — can't clip them. That puts them outside the editors'
+// own wrapper refs, so outside-click handlers have to exempt them explicitly
+// or the first click on a suggestion would close the popover.
+function isInsideSuggestions(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('.search-clause-suggestions') !== null
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Tag clause: free-text input with debounced suggestions.
 // ---------------------------------------------------------------------------
@@ -237,6 +250,7 @@ function TagClauseEditor({
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setDraft(tag)
@@ -263,6 +277,7 @@ function TagClauseEditor({
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
+      if (isInsideSuggestions(e.target)) return
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false)
       }
@@ -298,6 +313,7 @@ function TagClauseEditor({
       <span className="search-clause-subject">Tag</span>
       {verb}
       <input
+        ref={inputRef}
         type="text"
         className="search-clause-input"
         value={draft}
@@ -321,7 +337,10 @@ function TagClauseEditor({
         }}
       />
       {open && suggestions.length > 0 && (
-        <div className="search-clause-suggestions">
+        <PortaledAutocomplete
+          className="search-clause-suggestions"
+          anchorEl={inputRef.current}
+        >
           {suggestions.slice(0, 8).map((s) => (
             <button
               key={s}
@@ -338,7 +357,7 @@ function TagClauseEditor({
               {s}
             </button>
           ))}
-        </div>
+        </PortaledAutocomplete>
       )}
       {error && <div className="search-clause-error">{error}</div>}
     </div>
@@ -475,6 +494,7 @@ function MultiValuePicker({
     query: string
   }>({ candidates: [], open: false, query: '' })
   const wrapRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!picker.open || !propertyId) return
@@ -492,6 +512,7 @@ function MultiValuePicker({
   useEffect(() => {
     if (!picker.open) return
     const onDown = (e: MouseEvent) => {
+      if (isInsideSuggestions(e.target)) return
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setPicker((p) => ({ ...p, open: false }))
       }
@@ -532,13 +553,17 @@ function MultiValuePicker({
         </span>
       ))}
       <button
+        ref={triggerRef}
         className="search-clause-add-value"
         onClick={() => setPicker((p) => ({ ...p, open: !p.open, query: '' }))}
       >
         + value
       </button>
       {picker.open && (
-        <div className="search-clause-suggestions">
+        <PortaledAutocomplete
+          className="search-clause-suggestions"
+          anchorEl={triggerRef.current}
+        >
           <input
             type="text"
             className="search-clause-input search-clause-suggestion-search"
@@ -571,7 +596,7 @@ function MultiValuePicker({
               </button>
             )
           })}
-        </div>
+        </PortaledAutocomplete>
       )}
     </div>
   )
