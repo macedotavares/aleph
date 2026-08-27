@@ -159,6 +159,19 @@ interface OutlineItemProps {
   // contentLabel) into this shape and merges callers' explicit
   // overrides last.
   decorationOverrides?: Partial<import('../lib/decoration.js').Decoration> | undefined
+  // Force this rendering to display as a non-editable clone pill (with
+  // the diamond bullet), regardless of the block's actual rendering
+  // count. Use for surfaces that mirror a canonical block but where
+  // editing the canonical content would be the wrong gesture in
+  // context — e.g. property-table key cells that show the property
+  // def. Pair with `onDetachOverride` to define what "remove this
+  // rendering" means here. Implies `informational` semantics (no
+  // chips, no recursive panels, no DnD/indent) — pass both.
+  asClonePill?: boolean
+  // When `asClonePill` is true, this fires from the pill's Backspace/
+  // Delete-on-selected gesture instead of the default placement-
+  // detach path. Required when `asClonePill` is set.
+  onDetachOverride?: () => void
 }
 
 export function OutlineItem({
@@ -178,6 +191,8 @@ export function OutlineItem({
   rowExtrasAppend,
   informational,
   decorationOverrides,
+  asClonePill,
+  onDetachOverride,
 }: OutlineItemProps) {
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
@@ -1262,7 +1277,11 @@ export function OutlineItem({
   // propagate to every rendering, so we require an explicit double-click
   // gesture to enter edit mode. Informational rows already render in a
   // decoration-cleared mode (e.g. references panel) — no extra chrome.
-  const isPill = liveRenderingCount > 1 && !informational
+  // `asClonePill` forces pill rendering for contexts where the host
+  // semantically treats this rendering as a clone (property-table key
+  // cells), independent of the actual rendering count. Bullet shape
+  // and detach routing are forced to match below.
+  const isPill = asClonePill || (liveRenderingCount > 1 && !informational)
 
   // Reify-on-type: outline-row-specific implementation of the gesture the
   // pill hook delegates to us. Creates a wrapper block via
@@ -1599,7 +1618,7 @@ export function OutlineItem({
           parentBlockId={parentBlockId}
           dndDisabled={informational}
           onRowContextMenu={handleRowContextMenu}
-          layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
+          layoutId={decoration.motion ? `row:${item.placement.id}` : undefined}
           bullet={
             <BlockBulletSmart
               blockId={item.block.id}
@@ -1679,13 +1698,13 @@ export function OutlineItem({
         : {})}
       onRowContextMenu={handleRowContextMenu}
       onRowClick={handleRowClick}
-      layoutId={disableMorph ? undefined : `row:${item.placement.id}`}
+      layoutId={decoration.motion ? `row:${item.placement.id}` : undefined}
       bullet={
         <BlockBulletSmart
           blockId={item.block.id}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
-          isClone={liveRenderingCount > 1 || isVirtualPill}
+          isClone={liveRenderingCount > 1 || isVirtualPill || !!asClonePill}
           onHoist={onHoist}
           tinted={tags.length > 0}
           templated={!!item.block.templateTag}
@@ -1695,19 +1714,36 @@ export function OutlineItem({
         />
       }
       content={
-        <BlockTitleText morphId={disableMorph ? null : item.placement.id} className="block-title-cell">
+        <BlockTitleText morphId={decoration.motion ? item.placement.id : null} className="block-title-cell">
           {isPill && !isEditingPill ? (
-            <PillWidget
-              content={liveBlockContent}
-              blockId={item.block.id}
-              onAddText={handleReifyOnType}
-              onEditCanonical={handlePillDoubleClick}
-              onDetach={handleDeleteBlock}
-              onEnterSibling={(side) =>
-                side === 'left' ? handleEnter('', liveBlockContent) : handleEnter(liveBlockContent, '')
-              }
-              onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
-            />
+            asClonePill ? (
+              // Read-only-at-rest clone pill: single-key typing
+              // (reify-on-type) and Enter-sibling/indent are
+              // suppressed so the rendering can't be mutated by
+              // accident. Double-click still drops into canonical
+              // edit mode — same gesture as every other clone in
+              // the app — so the property def's name remains
+              // editable from its property-table renderings. Detach
+              // removes the rendering via the host's override.
+              <PillWidget
+                content={liveBlockContent}
+                blockId={item.block.id}
+                onEditCanonical={handlePillDoubleClick}
+                onDetach={onDetachOverride ?? handleDeleteBlock}
+              />
+            ) : (
+              <PillWidget
+                content={liveBlockContent}
+                blockId={item.block.id}
+                onAddText={handleReifyOnType}
+                onEditCanonical={handlePillDoubleClick}
+                onDetach={handleDeleteBlock}
+                onEnterSibling={(side) =>
+                  side === 'left' ? handleEnter('', liveBlockContent) : handleEnter(liveBlockContent, '')
+                }
+                onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
+              />
+            )
           ) : (
             <div
               ref={divRef}

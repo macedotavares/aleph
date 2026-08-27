@@ -10,7 +10,6 @@ import { DisclosureToggle } from './DisclosureToggle.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertyField } from './PropertyField.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
-import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
 export interface BlockPropertiesSectionProps {
@@ -30,11 +29,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   const collapseKey = placementId ? `${blockId}:${placementId}:props` : `${blockId}:props`
   const { collapsed, toggle } = useBlockCollapse(collapseKey)
   // Property defs as real blocks under the Properties anchor — used to
-  // render each property *name* as an OutlineItem in the key cell, so
-  // right-click → context menu, hoist via bullet, decorations
-  // (TypeChip / MultiFlag / OptionsCount), etc. all work without
-  // bespoke UI. Falls back to a plain label if the def block can't be
-  // resolved (e.g. trashed-but-not-yet-filtered orphan).
+  // render each property *name* as a read-only clone pill in the key
+  // cell that points at the def. Falls back to a plain label if the
+  // def block can't be resolved (e.g. trashed-but-not-yet-filtered
+  // orphan).
   const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
   const defBlocksById = useMemo(
     () => new Map(propertyDefBlocks.map(b => [b.block.id, b])),
@@ -60,7 +58,11 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [properties, tagSchemas, definitions])
 
-  const visible = properties.filter(p => p.source === 'tag' || p.values.length > 0)
+  // Keep every attached row visible — even when its last value is cleared.
+  // The property only leaves the table when the user explicitly detaches
+  // its key pill (which calls `removeProperty`). Trashed (orphaned-from-
+  // schema) rows still vanish once empty since they have no def to drive.
+  const visible = properties.filter(p => p.source !== 'trashed' || p.values.length > 0)
   if (visible.length === 0 && trayDefs.length === 0) return null
   return (
     <div className="outline-item block-properties-item">
@@ -96,6 +98,16 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       </span>
                     )}
                     {defBlock ? (
+                      // Property name renders as the property-def block in
+                      // read-only clone-pill mode — same bullet + chip + row
+                      // chrome as any other clone elsewhere in the app
+                      // (rule §10). `asClonePill` forces the pill visual
+                      // regardless of the def's actual rendering count, and
+                      // routes Backspace/Delete-on-selected to remove the
+                      // property from this block. For tag-bound props the
+                      // detached def re-surfaces in the dashed-pill tray
+                      // above. `informational` keeps the row from recursing
+                      // into its own panels and suppresses inline chips.
                       <OutlineItem
                         item={defBlock}
                         parentBlockId={PROPERTIES_BLOCK_ID}
@@ -106,6 +118,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         onHoist={onHoist}
                         calendarMeta={null}
                         informational
+                        asClonePill
+                        onDetachOverride={() => { void removeProperty(p.propertyId) }}
                       />
                     ) : (
                       <span className="property-table-key-name">{formatPropertyName(p.key)}</span>
@@ -121,10 +135,6 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       ancestorIds={ancestorIds}
                     />
                   </div>
-                  <RemoveButton
-                    onClick={() => { void removeProperty(p.propertyId) }}
-                    title={`Remove ${formatPropertyName(p.key)} from block`}
-                  />
                 </div>
               )
             })}

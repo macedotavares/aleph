@@ -1018,6 +1018,15 @@ body.outliner-dnd-active * {
   min-height: 1.5em;
 }
 
+/* Read-only pill (e.g. property-table key cell): no typable slot, so the
+   text cursor and the drawn blinking caret would both be misleading. */
+.pill-widget[data-readonly="true"] {
+  cursor: default;
+}
+.pill-widget[data-readonly="true"] .pill-caret {
+  display: none;
+}
+
 /* Accent outline when the widget itself is focused, mirroring the
    editor-focused clone rule so a focused widget reads the same. */
 .pill-widget:focus .clone-pill {
@@ -2371,40 +2380,33 @@ body.outliner-dnd-active * {
      pixels above/below the grey label background. */
   align-items: stretch;
   border-bottom: 1px solid var(--color-surface-2);
-  position: relative;
 }
 
 .property-table-row:last-child {
   border-bottom: none;
 }
 
-/* Hover-only row removes — property rows + search clause rows. Kept
-   visually quiet when not needed; surface the × on cursor entry.
-   `visibility` (not just opacity) so an invisible button doesn't
-   intercept clicks, and no transition so reflows during drag /
-   delete don't leave the button half-faded.
-   property-table-row also gets a right-margin so the × keeps a gap
-   from the table outline. */
-.property-table-row .remove-button {
-  margin-right: 8px;
-}
-.property-table-row .remove-button,
+/* Hover-only row removes — search clause rows only now. Property rows
+   no longer carry a row-level × (the property is removed by detaching
+   the key pill). Kept visually quiet when not needed; surface the × on
+   cursor entry. `visibility` (not just opacity) so an invisible button
+   doesn't intercept clicks, and no transition so reflows during drag /
+   delete don't leave the button half-faded. */
 .search-clause-row .remove-button {
   visibility: hidden;
   opacity: 0;
 }
-.property-table-row:hover .remove-button,
 .search-clause-row:hover .remove-button {
   visibility: visible;
   opacity: 1;
 }
 
 .property-table-key {
-  /* Holds the property def rendered as an OutlineItem. No chrome of
-     its own — the row inside looks identical to a regular outline
-     row, per the user's "everything is a node" rule. Width is a
-     flex-basis so very long property names can grow into more space
-     rather than truncating; trashed-icon + name flow inline. */
+  /* Holds the property def rendered as an OutlineItem in read-only
+     clone-pill mode (asClonePill) — same bullet + chip chrome as any
+     other clone in the app. Width is a flex-basis so very long
+     property names can grow into more space rather than truncating;
+     trashed-icon + row flow inline. */
   flex: 0 0 240px;
   display: flex;
   align-items: center;

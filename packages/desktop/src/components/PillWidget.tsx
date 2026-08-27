@@ -28,17 +28,20 @@ export interface PillWidgetProps {
   blockId: string
   // Type a printable char at a caret slot (left/right of the pill). While
   // selected we treat it as caretRight. The consumer reifies + hands off to
-  // the editor; the visual gap becomes a real separating space.
-  onAddText: (char: string, side: 'left' | 'right') => void
+  // the editor; the visual gap becomes a real separating space. Omit on
+  // read-only pills (e.g. property-key pills) where typing must be inert.
+  onAddText?: (char: string, side: 'left' | 'right') => void
   // Enter (while selected) or double-click → edit the pill's OWN canonical
   // content. Propagates to every clone (the consumer shows the warning).
-  onEditCanonical: () => void
+  // Omit on read-only pills.
+  onEditCanonical?: () => void
   // Two-step Backspace/Delete on a selected pill → detach this rendering.
   onDetach: () => void
   // Enter at a caret slot → create a sibling. side 'right' → below, 'left' → above.
-  onEnterSibling: (side: 'left' | 'right') => void
-  // Tab / Shift+Tab → indent / outdent.
-  onIndent: (outdent: boolean) => void
+  // Omit to let Enter fall through to the surrounding context.
+  onEnterSibling?: (side: 'left' | 'right') => void
+  // Tab / Shift+Tab → indent / outdent. Omit to let Tab move focus naturally.
+  onIndent?: (outdent: boolean) => void
 }
 
 function isPrintable(e: ReactKeyboardEvent): boolean {
@@ -58,6 +61,12 @@ export function PillWidget({
   const rootRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLSpanElement>(null)
   const [slot, setSlot] = useState<Slot>('selected')
+  // Read-only pills (no `onAddText`) have no typable slot — the caret
+  // gaps before/after the pill would falsely advertise an insertion
+  // point. Clicks always land on `selected`, the drawn caret never
+  // renders, and arrow keys move focus to neighboring rows instead
+  // of cycling through caret slots.
+  const readOnly = !onAddText
 
   // When focused programmatically by row navigation, OutlinerContext stamps
   // `data-enter-slot` on the root before calling focus() to say which side we
@@ -66,30 +75,36 @@ export function PillWidget({
     const el = rootRef.current
     if (!el) return
     const enter = el.dataset.enterSlot
-    if (enter === 'left') setSlot('caretLeft')
+    if (readOnly) setSlot('selected')
+    else if (enter === 'left') setSlot('caretLeft')
     else if (enter === 'right') setSlot('caretRight')
     else if (enter === 'select') setSlot('selected')
     if (enter) delete el.dataset.enterSlot
-  }, [])
+  }, [readOnly])
 
   // Click maps to a slot by comparing the click x to the pill's box.
   const handleMouseDown = useCallback((e: ReactMouseEvent) => {
+    if (readOnly) { setSlot('selected'); return }
     const pill = pillRef.current
     if (!pill) return
     const rect = pill.getBoundingClientRect()
     if (e.clientX < rect.left) setSlot('caretLeft')
     else if (e.clientX > rect.right) setSlot('caretRight')
     else setSlot('selected')
-  }, [])
+  }, [readOnly])
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
       const k = e.key
 
-      // Structural keys available from any slot.
+      // Structural keys available from any slot. Tab is intercepted only if
+      // the host opted in to indent semantics — read-only pills (property
+      // keys) let Tab move focus to the next tab stop.
       if (k === 'Tab') {
-        e.preventDefault()
-        onIndent(e.shiftKey)
+        if (onIndent) {
+          e.preventDefault()
+          onIndent(e.shiftKey)
+        }
         return
       }
       if (k === 'ArrowUp' && !(e.metaKey || e.ctrlKey)) {
@@ -104,12 +119,31 @@ export function PillWidget({
       }
 
       if (slot === 'selected') {
-        if (k === 'ArrowLeft') { e.preventDefault(); setSlot('caretLeft'); return }
-        if (k === 'ArrowRight') { e.preventDefault(); setSlot('caretRight'); return }
+        if (k === 'ArrowLeft') {
+          e.preventDefault()
+          if (readOnly) ctx.focusPrev()
+          else setSlot('caretLeft')
+          return
+        }
+        if (k === 'ArrowRight') {
+          e.preventDefault()
+          if (readOnly) ctx.focusNext()
+          else setSlot('caretRight')
+          return
+        }
         if (k === 'Backspace' || k === 'Delete') { e.preventDefault(); onDetach(); return }
-        if (k === 'Enter') { e.preventDefault(); onEditCanonical(); return }
+        if (k === 'Enter') {
+          if (onEditCanonical) { e.preventDefault(); onEditCanonical() }
+          return
+        }
         // Typing while selected inserts after the pill (never destroys it).
-        if (isPrintable(e)) { e.preventDefault(); onAddText(e.key, 'right'); return }
+        if (isPrintable(e)) {
+          // Swallow on read-only pills so the keystroke can't reach a parent
+          // editor and so nothing visibly happens.
+          e.preventDefault()
+          if (onAddText) onAddText(e.key, 'right')
+          return
+        }
         return
       }
 
@@ -117,8 +151,15 @@ export function PillWidget({
         if (k === 'ArrowLeft') { e.preventDefault(); setSlot('selected'); return }
         if (k === 'ArrowRight') { e.preventDefault(); ctx.focusNext(); return }
         if (k === 'Backspace') { e.preventDefault(); setSlot('selected'); return }
-        if (k === 'Enter') { e.preventDefault(); onEnterSibling('right'); return }
-        if (isPrintable(e)) { e.preventDefault(); onAddText(e.key, 'right'); return }
+        if (k === 'Enter') {
+          if (onEnterSibling) { e.preventDefault(); onEnterSibling('right') }
+          return
+        }
+        if (isPrintable(e)) {
+          e.preventDefault()
+          if (onAddText) onAddText(e.key, 'right')
+          return
+        }
         return
       }
 
@@ -126,10 +167,16 @@ export function PillWidget({
       if (k === 'ArrowRight') { e.preventDefault(); setSlot('selected'); return }
       if (k === 'ArrowLeft') { e.preventDefault(); ctx.focusPrev(); return }
       if (k === 'Delete') { e.preventDefault(); setSlot('selected'); return }
-      if (k === 'Enter') { e.preventDefault(); onEnterSibling('left'); return }
-      if (isPrintable(e)) { e.preventDefault(); onAddText(e.key, 'left'); return }
+      if (k === 'Enter') {
+        if (onEnterSibling) { e.preventDefault(); onEnterSibling('left') }
+        return
+      }
+      if (isPrintable(e)) {
+        e.preventDefault()
+        if (onAddText) onAddText(e.key, 'left')
+      }
     },
-    [slot, ctx, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent],
+    [slot, ctx, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, readOnly],
   )
 
   return (
@@ -144,6 +191,7 @@ export function PillWidget({
       onKeyDown={handleKeyDown}
       onFocus={handleFocus}
       onDoubleClick={onEditCanonical}
+      data-readonly={readOnly ? 'true' : undefined}
     >
       {slot === 'caretLeft' && <span className="pill-caret" aria-hidden />}
       <span
