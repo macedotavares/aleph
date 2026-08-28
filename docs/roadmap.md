@@ -21,7 +21,7 @@ and *in what order*. Update it as work lands.
 
 5. **Outliner fundamentals** — Part 3 below. The open items from
    `fixes_and_improvements.md` that affect basic outline features and
-   behaviour, grouped into an ordered queue (O1 → O7). Not started.
+   behaviour, grouped into an ordered queue (O1 → O8). Not started.
 
 When the user asks "what's next?", check **all five** — every one is a
 live agenda. The forward roadmaps below add features; the audits
@@ -329,10 +329,38 @@ rendering (SPEC §3.7). The list renderer is the only one today.
 **Verification**: create a search node `tag = #task`, switch view
 mode to table, edit `priority` inline, sort by `due-date`.
 
+### Stage 9 — Tag-driven tasks + status field mapping (M)
+
+**Prereqs**: Part 3 Stage O8 (the checkbox and its persistence must
+exist first) and Stage 3 (select/multi-select, for the field values a
+checkbox maps onto).
+
+**Goal**: the tag half of the task feature — the part that belongs to
+the schema layer rather than to outline behaviour.
+
+- A tag can mark every node carrying it as a task automatically, so
+  `#task` turns a plain block into a checkbox block
+- Checkbox state maps onto one or more values of one of the tag's
+  fields (see how Tana does it): ticking the box sets
+  `status = Done`, unticking restores the prior value
+
+**Type changes**: follows cross-cutting #1 — add optional fields to the
+tag definition (`makesTask?: boolean`, `taskStatusProperty?: string`,
+`taskDoneValue?: TypedValue`) rather than forking an enum.
+
+**Open for the planning pass**: what unticking restores when the field
+had no prior value, and whether a tag-driven task can be un-tasked on a
+single node without removing the tag.
+
+**Verification**: define `#task` with `status` options
+`Todo/Doing/Done`, mark it task-making, tick a node's box and confirm
+`status` becomes `Done` and the org file agrees; untick and confirm the
+prior value returns.
+
 ### Suggested order
 
 ```
-1 (done) → 2 → 3 → 4 → 6 → 5 → 8 → 7
+1 (done) → 2 → 3 → 4 → 6 → 5 → 8 → 7 → 9
 ```
 
 Rationale:
@@ -350,6 +378,9 @@ Rationale:
 - **8 before 7** — table view is more visible than inheritance and
   lands faster. Inheritance is polish once tag definitions feel
   rich enough to deserve hierarchy.
+- **9 last** — it is gated on Part 3 O8 regardless, and it wants 3's
+  select type to already exist so the status mapping has real option
+  values to point at.
 
 ### Files most touched (reference)
 
@@ -562,7 +593,7 @@ part. See "Deliberately out of scope" at the end of this part.
 ### Suggested order
 
 ```
-O1 → O2 → O3 → O4 → O5 → O6 → O7
+O1 → O2 → O3 → O4 → O5 → O6 → O7 → O8
 ```
 
 Rationale:
@@ -579,11 +610,17 @@ Rationale:
   tag/property workstream moves first.
 - **O6 late** — foundational but standalone, and it wants the row
   primitive to have settled after O3/O4.
-- **O7 last** — smallest of the set, and its "what does visible mean"
+- **O7** — smallest of the set, and its "what does visible mean"
   question is easier to answer once the Library has been lived with
   through the earlier stages.
+- **O8 last by number, not by value** — it's the only *new feature* in
+  Part 3 and it's gated on O5's serializer work. Everything before it
+  repairs or completes behaviour that already exists, which is why they
+  sort ahead.
 
 ### Stage O1 — Value-field text semantics restored (S)
+
+**Plan**: [`plans/o1-value-field-text-semantics.md`](./plans/o1-value-field-text-semantics.md)
 
 **Regression.** Adding preset options to the `text` property type
 removed the ability to enter free content in value fields [215].
@@ -752,6 +789,36 @@ user can find and delete it deliberately.
 the row, a filter or section in the Library, or a count surfaced
 somewhere. Decide when planning; don't invent a new visual primitive
 without checking `design-system.md` first.
+
+### Stage O8 — Task blocks: checkbox + completion rollup (M)
+
+**Goal**: any block can be a task with persisted state. The half of the
+task feature that is outline behaviour rather than tag behaviour.
+
+- A checkbox on the block, state persisted across restarts
+- Parents display aggregate child completion (e.g. `3/7`)
+- Toggle by click and by keyboard
+
+**Org representation**: use org's own TODO keywords on the heading
+(`** TODO Buy milk` / `** DONE Buy milk`), not a bespoke property.
+Blocks already serialize as headings, so this is the idiomatic mapping
+and keeps the file meaningful in Emacs — the same "leverage org where
+org already has an answer" reasoning that settled [130] the other way.
+Note `KIND`/`TYPE` are already reserved drawer keys; a TODO keyword sits
+outside the drawer entirely.
+
+**Rule §10**: the checkbox is a *decoration on the existing row*, keyed
+off task-ness — not a parallel `TaskRow` component. It must surface
+automatically wherever a block appears (outline, references, search
+results, value fields).
+
+**Depends on O5** for serializer discipline; pull it forward directly
+after O5 if tasks become urgent, since O6/O7 don't block it.
+
+**Verification**: check a task, restart, confirm state survives in the
+org file as a TODO keyword; nest tasks and confirm the parent rollup
+counts only direct children; confirm the checkbox appears on the same
+block rendered in a references panel.
 
 ### Decisions log
 

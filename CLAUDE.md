@@ -11,7 +11,7 @@ to build, `docs/spec.md` is *what* to build, `docs/roadmap.md` is *what's
 next and in what order*.
 
 **Part 3 of the roadmap ("Outliner Fundamentals") is an ordered queue:
-O1 → O7.** When the user asks what to work on next and hasn't named
+O1 → O8.** When the user asks what to work on next and hasn't named
 something specific, take the lowest-numbered stage in Part 3 that isn't
 marked shipped, and say which one you're picking up before you start.
 Work the queue in order — the sequencing has explicit reasons written
