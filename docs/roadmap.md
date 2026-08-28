@@ -676,6 +676,8 @@ node, confirm the choice persisted.
 
 ### Stage O2 — Popover & picker consolidation (M)
 
+**Plan**: [`plans/o2-popover-picker-consolidation.md`](./plans/o2-popover-picker-consolidation.md)
+
 **Goal**: one searchable node/tag picker component, used everywhere
 one is needed. Rule §10 consolidation.
 
