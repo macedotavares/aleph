@@ -190,6 +190,21 @@ picked from a chip dropdown.
 editor switches to a chip picker. `multi: true` + `options` =
 multi-select.
 
+**Must also fix the inferred-options trap** (moved here from O1,
+2026-08-28). Today `PropertyValueOutlineItem` derives the constraint
+from data rather than from a declaration:
+
+    const optionsConstrained = resolvedOptions.length > 0
+
+`resolveOptions` treats a def's *child placements* as its option set, so
+any `text` property whose def happens to gain a child silently becomes a
+constrained picker, with no way to declare the opposite. This is what
+[215]/[216] were reporting. It doesn't reproduce today only because no
+def in the workspace currently has children — the symptom vanished with
+the data, it was never fixed. Whatever Stage 3 lands, the constraint has
+to come from an explicit declaration on the definition, and `text` must
+stay free-form regardless of what children its def has.
+
 **Schema**: add `options TEXT` column to `property_definitions`
 storing a JSON array. Forward-only migration.
 
@@ -618,19 +633,38 @@ Rationale:
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
 
-### Stage O1 — Value-field text semantics restored (S)
+### Stage O1 — Properties panel default state (S) ✅ (shipped 2026-08-28)
 
 **Plan**: [`plans/o1-value-field-text-semantics.md`](./plans/o1-value-field-text-semantics.md)
 
-**Regression.** Adding preset options to the `text` property type
-removed the ability to enter free content in value fields [215].
+**Re-scoped 2026-08-28 after verification.** This stage was going to
+restore free-text entry in value fields [215]/[216]. Checked against the
+running app first: free text already works, and the suggestion list is
+advisory — those entries are prior values for the same property
+(`get_property_value_suggestions`), not a configured option set. The
+reported regression does not reproduce.
 
-**Goal**: `text` behaves as it did before — create or link nodes
-exactly like a normal outline row [216]. Selecting from a fixed list
-is a *separate* type, which is Part 1 Stage 3, not this stage [217].
+Two real defects came out of that check and both moved elsewhere:
+- A value can hold a pill *or* text, never both — picking a suggestion
+  binds the value to the target so it has no content of its own. That's
+  the genuine content of [215]/[216], and it went to **O5**, since mixed
+  content can't persist until O5's serializer work lands.
+- The options constraint is inferred from a def's children rather than
+  declared, so any `text` property can silently become a picker. That
+  went to **Part 1 Stage 3**, where the declaration belongs.
 
-**Also here**: properties panel expanded by default when a node
-expands, persisting the user-set state afterwards [218].
+**What remains**: properties panel expanded by default when a node
+expands, persisting the user-set state afterwards [218]. ✅
+
+**Shipped**: the main outliner runs `defaultCollapsed`, so the
+`${blockId}:props` key fell through to the generic branch and inherited
+*block* collapse semantics. `searchpanel:` already had the opposite
+default, so the fix was to give `:props` the same treatment — but the
+set-semantics mapping was written out separately in `isCollapsed`,
+`ensureExpanded` and `setManyCollapsed`, so it moved into one
+`tracksExpandedKeys()` helper first. That also fixed a latent bug where
+`ensureExpanded` collapsed a `searchpanel:` key it was asked to expand,
+under a defaultCollapsed view.
 
 **Files**: `PropertyField.tsx`, `PropertyValueOutlineItem.tsx`,
 `BlockPropertiesSection.tsx`, `useBlockCollapse`.
@@ -723,11 +757,11 @@ planning; this may close an existing audit item.
 keyboard-only flow, and confirm focus lands somewhere sensible every
 time. Right-click a hoisted title and a normal row — same menu.
 
-### Stage O5 — Org value serialization & round-trip fidelity (M)
+### Stage O5 — Value serialization & mixed-content values (M)
 
-**Two problems in the same region of `org/mod.rs` (≈808–831).**
-Plan them together; they are distinct fixes but one pass over the
-serializer.
+**Three related problems, one concern: values that are more than a bare
+reference.** (1) and (2) share a region of `org/mod.rs` (≈808–831); (3)
+is the UI half of the same story and can't ship correctly without (2).
 
 1. **Multi-value serialization** — values currently join with single
    spaces, which is lossy for any value containing a space and
@@ -738,6 +772,26 @@ serializer.
    file encodes only `[[id:VALUE][label]]`, and an orphan value block
    has no heading of its own to carry mixed text+pill content, so the
    resurrect pass rebuilds it as plain text.
+3. **A value can't hold a pill *and* text** [215]/[216], moved here
+   from O1 on 2026-08-28. Picking a suggestion calls
+   `rebindPropertyValueRef`, which points the value's `ref_block_id` at
+   the target — the value *becomes* the reference and has no content of
+   its own, so nothing can be typed alongside the resulting clone pill.
+   A normal outline row has no such limit ("Directed by @Chen Ka-wing"),
+   and [216] asks for exactly that parity.
+
+   Likely shape: picking a suggestion inserts a *pill into the value's
+   own orphan content* (as `insertPillAtCursor` does in a normal row)
+   rather than hard-rebinding. A sole-link value still collapses to a
+   clone via the existing `handleBlur` ladder, so the common case is
+   unchanged; a value with text alongside stays an orphan with mixed
+   content — which is why this belongs with (2) rather than in O1: mixed
+   content doesn't survive a restart until (2) lands.
+
+   **Open for the planning pass**: the current hard rebind is what makes
+   a value count as a clone of its target (reference counts, "cloned in"
+   listings). Establish whether routing through pill-content preserves
+   those counts before changing the pick behaviour.
 
 **[81] decided 2026-08-27 — promote mixed content only.** A value
 block whose content is *mixed* text+pill gets a Library placement so

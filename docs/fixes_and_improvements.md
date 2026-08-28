@@ -216,9 +216,11 @@
 				- [ ] add contextual right-click menu (except on main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
 			- [ ] make sure something always has focus when viewing an outline, even after deletion, hoisting, etc. so as not to interrupt keyboard navigation.
 			- [ ] when we added preset options to properties, we did that on the “text” type, and now we’re left with no a way to enter free content in value fields.
+				- **Narrowed 2026-08-28**: typing free text into an *empty* value field works, and the popup list is advisory (prior values for the same property, not a configured option set). The actual defect: once a value has been bound to an existing block by picking a suggestion, it becomes a clone pill and nothing can be typed alongside it — a value can hold a pill *or* text, never both. Unlike a normal outline row.
+				- The separate inferred-options trap (a def gaining children silently constrains its `text` property) moved to roadmap Part 1 Stage 3.
 				- [ ] let’s keep “text” as it was before — allow the creation or linking of nodes as in normal outline.
 				- [ ] create a new property type for selecting from a list (both single and multi)
-			- [ ] show properties panel expanded by default when expanding a node. Persist user-set state after that.
+			- [x] show properties panel expanded by default when expanding a node. Persist user-set state after that.
 - [ ] plan for tasks. Starting with a simple checkbox whose state is persisted. Later on:
 	- **Scheduled 2026-08-28**: split across the roadmap — checkbox + completion rollup is Part 3 Stage O8 (outline behaviour); tag-driven task conversion + field mapping is Part 1 Stage 9 (schema layer).
 	- [ ] parents should be able to display aggregate child completion.

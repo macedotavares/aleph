@@ -27,6 +27,40 @@ function saveCollapsed(set: Set<string>, storageKey: string) {
   localStorage.setItem(storageKey, JSON.stringify([...set]))
 }
 
+// Which way the stored set reads for a given key:
+//   true  → the set holds *expanded* keys, so the key defaults to collapsed
+//   false → the set holds *collapsed* keys, so the key defaults to expanded
+//
+// Three functions below need this mapping and used to each spell it out,
+// which is how `ensureExpanded` came to disagree with `isCollapsed` about
+// `searchpanel:` keys under a defaultCollapsed view. One definition now.
+function tracksExpandedKeys(key: string, defaultCollapsed: boolean): boolean {
+  // Always default collapsed, whatever the view's default.
+  //
+  // propvalue: — the children of a referenced block aren't expanded into
+  // the property pane unless the user opens them. Bounds rendering depth
+  // (a value whose subtree mentions back into the holder would otherwise
+  // recurse) and matches Tana-style UX where the pill is the primary
+  // affordance and the inline subtree the exception.
+  //
+  // cycle: — a block reachable through one of its own ancestors. Same
+  // reason, plus a hard guarantee that rendering can't recurse forever.
+  // Each occurrence gets a distinct key so individual instances can be
+  // drilled into.
+  if (key.startsWith('propvalue:') || key.startsWith('cycle:')) return true
+  // Always default expanded, whatever the view's default.
+  //
+  // searchpanel: — a freshly created search node should land with its
+  // filter UI visible.
+  //
+  // :props — a node's properties are part of reading the node, not a
+  // separate thing to go find. The main outliner runs defaultCollapsed,
+  // and without this the properties panel inherited that and started life
+  // collapsed on every node.
+  if (key.startsWith('searchpanel:') || key.endsWith(':props')) return false
+  return defaultCollapsed
+}
+
 interface CollapseContextValue {
   isCollapsed: (key: string) => boolean
   toggleCollapsed: (key: string) => void
@@ -50,9 +84,10 @@ interface CollapseProviderProps {
   // state that doesn't survive a refresh (useful for contextual panels
   // like References).
   storageKey?: string | null
-  // When true, blocks and their `${blockId}:props` heading default to
-  // collapsed; the stored set tracks *expanded* keys instead. Special
-  // prefixes (`propvalue:`, `cycle:`) always default collapsed regardless.
+  // When true, blocks default to collapsed and the stored set tracks
+  // *expanded* keys instead. Keys with their own fixed default —
+  // `propvalue:`, `cycle:`, `searchpanel:`, `:props` — ignore this; see
+  // tracksExpandedKeys.
   defaultCollapsed?: boolean
 }
 
@@ -67,24 +102,7 @@ export function CollapseProvider({
 
   const isCollapsed = useCallback((key: string) => {
     const inSet = setRef.current.has(key)
-    // Property-value renderings default to collapsed: the children of the
-    // referenced block aren't expanded into the property pane unless the
-    // user explicitly opens them. This bounds rendering depth (a value
-    // block whose subtree happens to mention back into the holding block
-    // would otherwise recursively expand) and matches Tana-style UX where
-    // the value pill is the primary affordance, the inline subtree the
-    // exception. The set tracks user-opened renderings instead.
-    if (key.startsWith('propvalue:')) return !inSet
-    // Cycle occurrences (a block reachable through one of its own ancestors)
-    // also default to collapsed — same reason, plus a hard guarantee that
-    // rendering can't recurse infinitely. Each occurrence gets a distinct
-    // key so the user can drill into individual instances.
-    if (key.startsWith('cycle:')) return !inSet
-    // Search-node setup panels default to expanded so a freshly-created
-    // search node lands with its filter UI visible. The set tracks the
-    // *collapsed* keys for this prefix.
-    if (key.startsWith('searchpanel:')) return inSet
-    return defaultCollapsed ? !inSet : inSet
+    return tracksExpandedKeys(key, defaultCollapsed) ? !inSet : inSet
   }, [defaultCollapsed])
 
   const toggleCollapsed = useCallback((key: string) => {
@@ -97,14 +115,9 @@ export function CollapseProvider({
 
   const ensureExpanded = useCallback((key: string) => {
     const s = setRef.current
-    // The set's meaning flips with defaultCollapsed:
-    //   defaultCollapsed=true  → set tracks *expanded* keys, so add.
-    //   defaultCollapsed=false → set tracks *collapsed* keys, so remove.
-    // Prefixes with hardcoded defaults (`propvalue:`, `cycle:`) follow the
-    // same set-as-expanded semantics — adding the key always means
-    // "expanded" for those.
-    const prefixed = key.startsWith('propvalue:') || key.startsWith('cycle:')
-    const wantsAdd = defaultCollapsed || prefixed
+    // Expanding means adding to the set when it tracks expanded keys, and
+    // removing from it when it tracks collapsed ones.
+    const wantsAdd = tracksExpandedKeys(key, defaultCollapsed)
     let changed = false
     if (wantsAdd) {
       if (!s.has(key)) { s.add(key); changed = true }
@@ -118,21 +131,13 @@ export function CollapseProvider({
   }, [defaultCollapsed, persistenceKey])
 
   // Batch setter — applies many (key, collapsed) updates with a single
-  // localStorage write and rerender. Mirrors `isCollapsed`'s prefix-aware
-  // mapping between the public collapsed-boolean and the underlying
-  // set-tracks-expanded-or-collapsed semantics.
+  // localStorage write and rerender.
   const setManyCollapsed = useCallback(
     (updates: Array<{ key: string; collapsed: boolean }>) => {
       const s = setRef.current
       let changed = false
       for (const { key, collapsed } of updates) {
-        // searchpanel: → set tracks collapsed (in set ⇒ collapsed)
-        // propvalue:, cycle: → set tracks expanded (in set ⇒ expanded)
-        // default:           tracks expanded if defaultCollapsed, else collapsed
-        const tracksExpanded = key.startsWith('propvalue:')
-          || key.startsWith('cycle:')
-          || (!key.startsWith('searchpanel:') && defaultCollapsed)
-        const wantInSet = tracksExpanded ? !collapsed : collapsed
+        const wantInSet = tracksExpandedKeys(key, defaultCollapsed) ? !collapsed : collapsed
         const isInSet = s.has(key)
         if (wantInSet !== isInSet) {
           if (wantInSet) s.add(key)
