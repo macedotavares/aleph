@@ -1038,8 +1038,10 @@ export function OutlineItem({
     handleEditorBlur,
     handlePaste,
     mentionQuery,
+    mentionAnchor,
     insertMention,
     tagQuery,
+    tagAnchor,
     applyTag,
     selectionMention,
     insertSelectionMention,
@@ -1869,6 +1871,7 @@ export function OutlineItem({
               query={tagQuery}
               onSelect={applyTagAndAdd}
               onCreate={createTagFromQuery}
+              anchorOffset={tagAnchor}
             />
           )}
           {mentionQuery !== null && (
@@ -1878,6 +1881,7 @@ export function OutlineItem({
               query={mentionQuery}
               onSelect={insertMention}
               onCreateBlock={createAndMentionBlock}
+              anchorOffset={mentionAnchor}
             />
           )}
           {selectionMention !== null && (

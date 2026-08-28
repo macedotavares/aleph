@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 
@@ -10,68 +12,61 @@ import { SuggestionRow } from './SuggestionRow.js'
 // between the popup and the window edges.
 const POPUP_GAP = 4
 const VIEWPORT_MARGIN = 8
+// Never clamp a popup below this — a 20px sliver is worse than one that
+// slightly overhangs, and floating-ui's shift() will have done its best.
+const MIN_POPUP_HEIGHT = 80
 
-// Position the popup against its anchor by writing straight to the node's
-// style. This deliberately does NOT go through React state: the placement is
-// derived from measurements, and measurements shift by fractions of a pixel as
-// the popup itself resizes, so feeding them back into setState from a layout
-// effect can re-enter forever ("Maximum update depth exceeded"). Writing to the
-// DOM makes that loop structurally impossible — the popup simply lands where
-// the last measurement says it should.
+// The design cap comes from the popup's own class (`.mention-autocomplete`
+// is 200px, `.search-clause-suggestions` 240px). size() reports how much
+// room is actually available, which is often far more — so read the class's
+// cap once, before anything inline is written, and clamp to the smaller of
+// the two. Cached per element: after the first write, computed style would
+// report our own inline value back at us.
+function cssMaxHeight(el: HTMLElement, cache: { current: number | null }): number {
+  if (cache.current === null) {
+    const declared = parseFloat(getComputedStyle(el).maxHeight)
+    cache.current = Number.isNaN(declared) ? Infinity : declared
+  }
+  return cache.current
+}
+
+// Anchor to the trigger character (the `@` or `#` that opened the popup)
+// rather than to the editor's left edge. floating-ui accepts a "virtual
+// element" — anything exposing getBoundingClientRect — so a caret-derived
+// rect can stand in for a real DOM node.
 //
-// Runs inside useLayoutEffect, so none of the intermediate states paint.
-function applyPlacement(popup: HTMLElement, anchor: DOMRect): void {
-  const style = popup.style
-
-  // Measure at the height the popup's own CSS wants: drop any clamp from a
-  // previous pass first, or we'd be measuring our own last answer instead of
-  // the popup's natural box. Width is left alone — the popup carries an
-  // intrinsic width, so moving it horizontally to measure would only make the
-  // measurement depend on where it happened to be sitting.
-  //
-  // Dropping the clamp makes the popup briefly tall enough to hold all its
-  // content, which leaves it non-scrollable — and the browser resets scrollTop
-  // to 0 on the way through. Save it and put it back, or every measurement
-  // would yank a scrolled list back to the top.
-  const scrolled = popup.scrollTop
-  style.maxHeight = ''
-  const natural = popup.getBoundingClientRect()
-  const wanted = natural.height
-  const width = natural.width
-
-  const spaceBelow =
-    window.innerHeight - anchor.bottom - POPUP_GAP - VIEWPORT_MARGIN
-  const spaceAbove = anchor.top - POPUP_GAP - VIEWPORT_MARGIN
-
-  // Flip up only when the list doesn't fit below *and* there's genuinely more
-  // room above — a popup that fits stays where the user expects it.
-  const above = wanted > spaceBelow && spaceAbove > spaceBelow
-  const available = Math.max(above ? spaceAbove : spaceBelow, 0)
-
-  style.left = `${Math.max(
-    VIEWPORT_MARGIN,
-    Math.min(anchor.left, window.innerWidth - width - VIEWPORT_MARGIN),
-  )}px`
-
-  if (above) {
-    style.top = ''
-    style.bottom = `${window.innerHeight - anchor.top + POPUP_GAP}px`
-  } else {
-    style.bottom = ''
-    style.top = `${anchor.bottom + POPUP_GAP}px`
+// Anchoring at the trigger, not at the live caret, is what Notion, Google
+// Docs, Linear and VS Code all do: the popup belongs to the token being
+// edited, so it holds still while the query narrows instead of drifting a
+// character to the right on every keystroke.
+//
+// `anchorOffset` is the editor's own recorded trigger index, in the same
+// coordinate space as setCursorAt / deleteVisibleRange. Falls back to the
+// live selection, then to the row itself, so a stale offset after a
+// concurrent edit degrades rather than pinning the popup to 0,0.
+//
+// Only used for contentEditable surfaces. Callers that pass an explicit
+// `anchorEl` (the search-clause inputs) keep anchoring to that element:
+// `<input>` selections don't participate in the document selection, so a
+// caret rect would be meaningless there.
+function editorReference(target: Element, anchorOffset?: number | null) {
+  return {
+    getBoundingClientRect: (): DOMRect => {
+      if (anchorOffset != null && target instanceof HTMLElement) {
+        const rect = getVisibleOffsetRect(target, anchorOffset)
+        if (rect) return rect
+      }
+      const selection = window.getSelection()
+      if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0)
+        if (target.contains(range.startContainer)) {
+          const rect = range.getBoundingClientRect()
+          if (rect.width || rect.height) return rect
+        }
+      }
+      return target.getBoundingClientRect()
+    },
   }
-
-  // Clamp only when the popup genuinely overflows the space it has; otherwise
-  // the class's own max-height stays in charge.
-  if (wanted > available) {
-    style.maxHeight = `${available}px`
-    style.overflowY = 'auto'
-  } else {
-    style.overflowY = ''
-  }
-
-  popup.scrollTop = scrolled
-  style.visibility = 'visible'
 }
 
 // Autocomplete popups inside a property cell (or anywhere a parent has
@@ -86,14 +81,21 @@ function applyPlacement(popup: HTMLElement, anchor: DOMRect): void {
 // `.outline-item-row` (the row's positioning context). The popup
 // renders at that element's left edge / just below its bottom — the
 // same visual anchor the inline CSS used to provide via
-// `top: 100%; left: 56px`. Placement then runs through applyPlacement so a
-// popup opened near the bottom of the window flips above its anchor (or, when
-// neither side fits, clamps and scrolls) instead of being cut off.
+// `top: 100%; left: 56px`.
+//
+// Positioning is delegated to floating-ui rather than hand-rolled. This was
+// four iterations of subtly wrong arithmetic before: the last failure was
+// measuring the popup while its async results were still empty, so it decided
+// it fit below, then overflowed the window once content arrived. `autoUpdate`
+// observes both elements with a ResizeObserver, so a popup that changes size
+// after placement re-places itself; `flip` handles the bottom edge, `shift`
+// the side edges, and `size` clamps the height to what is actually available.
 export function PortaledAutocomplete({
   children,
   className = 'mention-autocomplete',
   onBlur,
   anchorEl,
+  anchorOffset,
 }: {
   children: ReactNode
   className?: string
@@ -103,18 +105,20 @@ export function PortaledAutocomplete({
   // of the classes the closest() walk below looks for, so they hand the
   // element to align under directly.
   anchorEl?: HTMLElement | null
+  // Visible-text offset of the trigger character that opened this popup, as
+  // recorded by the editor. Anchors the popup to the `@` / `#` rather than
+  // to the moving caret.
+  anchorOffset?: number | null | undefined
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  const capRef = useRef<number | null>(null)
+  const updateRef = useRef<(() => void) | null>(null)
 
-  // Recompute on every render so the popup tracks layout shifts caused
-  // by sibling rows appearing or disappearing — e.g. committing a
-  // suggestion in the schema panel inserts a new property above the
-  // draft, pushing the draft down. Without re-measuring the anchor on
-  // each render, the popup would stay at its mount-time bbox and end
-  // up overlapping the new row. The cost is one getBoundingClientRect
-  // per render, which is cheap and only runs while the popup is open.
   useLayoutEffect(() => {
+    const popup = popupRef.current
+    if (!popup) return
+
     const findTarget = (): Element | null => {
       if (anchorEl) return anchorEl
       const el = anchorRef.current
@@ -128,29 +132,57 @@ export function PortaledAutocomplete({
         el.closest('.block-tag-input-wrapper')
       )
     }
-    const updatePos = () => {
-      const popup = popupRef.current
-      const target = findTarget()
-      // No anchor yet — leave the popup in its hidden initial state rather
-      // than flashing it at the top-left corner.
-      if (!popup || !target) return
-      applyPlacement(popup, target.getBoundingClientRect())
+    const target = findTarget()
+    if (!target) return
+    // Explicit anchors position against the element itself; contentEditable
+    // surfaces position against the caret inside them.
+    const reference = anchorEl ? anchorEl : editorReference(target, anchorOffset)
+
+    const update = () => {
+      void computePosition(reference, popup, {
+        strategy: 'fixed',
+        placement: 'bottom-start',
+        middleware: [
+          offset(POPUP_GAP),
+          flip({ padding: VIEWPORT_MARGIN }),
+          shift({ padding: VIEWPORT_MARGIN }),
+          size({
+            padding: VIEWPORT_MARGIN,
+            apply({ availableHeight, elements }) {
+              const cap = cssMaxHeight(elements.floating as HTMLElement, capRef)
+              const height = Math.max(
+                Math.min(availableHeight, cap),
+                MIN_POPUP_HEIGHT,
+              )
+              elements.floating.style.maxHeight = `${height}px`
+            },
+          }),
+        ],
+      }).then(({ x, y }) => {
+        popup.style.left = `${x}px`
+        popup.style.top = `${y}px`
+        // Revealed only once positioned, so it never paints at 0,0 first.
+        popup.style.visibility = 'visible'
+      })
     }
-    // Scrolling the page moves the anchor, so the popup has to follow. But
-    // scrolling *inside* the popup moves nothing — re-placing on that would be
-    // pure interference with the user's own scrolling.
-    const onScroll = (e: Event) => {
-      const popup = popupRef.current
-      if (popup && e.target instanceof Node && popup.contains(e.target)) return
-      updatePos()
-    }
-    updatePos()
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', updatePos)
+
+    updateRef.current = update
+    // Watches scroll ancestors, resizes of *both* elements, and layout
+    // shifts — which is what makes the async-results case correct without
+    // any measurement of our own.
+    const stop = autoUpdate(reference, popup, update)
     return () => {
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', updatePos)
+      updateRef.current = null
+      stop()
     }
+  }, [anchorEl, anchorOffset])
+
+  // The caret moves on every keystroke, but that's a parent re-render rather
+  // than a scroll or a resize, so autoUpdate never hears about it. Re-position
+  // on each render to follow it. Writes styles directly and sets no state, so
+  // this can't feed back into rendering.
+  useLayoutEffect(() => {
+    updateRef.current?.()
   })
 
   return (
@@ -160,10 +192,10 @@ export function PortaledAutocomplete({
         <div
           ref={popupRef}
           className={className}
-          // Starts hidden: applyPlacement reveals it once it has measured the
-          // anchor, which happens in a layout effect before the browser paints.
-          // The object is structurally identical on every render, so React's
-          // style diff is a no-op and never clobbers those imperative writes.
+          // Starts hidden; floating-ui reveals it once positioned, so it never
+          // paints at 0,0 first. The object is structurally identical on every
+          // render, so React's style diff is a no-op and never clobbers the
+          // left/top/maxHeight that floating-ui writes to the node.
           style={{
             position: 'fixed',
             top: 0,
@@ -300,12 +332,14 @@ export function MentionAutocomplete({
   query,
   onSelect,
   onCreateBlock,
+  anchorOffset,
 }: {
   results: BlockWithPlacement[]
   selectedIndex: number
   query: string
   onSelect: (id: string, label: string) => void
   onCreateBlock: () => void
+  anchorOffset?: number | null
 }) {
   const createRef = useRef<HTMLButtonElement | null>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -321,7 +355,7 @@ export function MentionAutocomplete({
   const createLabel = query ? `Create "${query}"` : 'Create new block'
 
   return (
-    <PortaledAutocomplete>
+    <PortaledAutocomplete anchorOffset={anchorOffset}>
       <button
         ref={createRef}
         className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
@@ -367,12 +401,14 @@ export function TagAutocomplete({
   query,
   onSelect,
   onCreate,
+  anchorOffset,
 }: {
   results: string[]
   selectedIndex: number
   query: string
   onSelect: (tag: string) => void
   onCreate: () => void
+  anchorOffset?: number | null
 }) {
   const createRef = useRef<HTMLButtonElement | null>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -390,7 +426,7 @@ export function TagAutocomplete({
   const showCreate = sanitized.length > 0 && !results.includes(sanitized)
 
   return (
-    <PortaledAutocomplete>
+    <PortaledAutocomplete anchorOffset={anchorOffset}>
       {showCreate && (
         <button
           ref={createRef}

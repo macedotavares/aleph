@@ -100,6 +100,11 @@ export function useBlockEditor({
 
   // Mention state: non-null while the user is typing an @mention query.
   const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  // Mirrors mentionAnchorRef / tagAnchorRef as state so the popups can
+  // anchor to the trigger character. The refs stay authoritative for
+  // insertion; these exist purely for rendering.
+  const [mentionAnchor, setMentionAnchor] = useState<number | null>(null)
+  const [tagAnchor, setTagAnchor] = useState<number | null>(null)
   // Character offset of the `@` that triggered mention mode.
   const mentionAnchorRef = useRef<number>(-1)
   // Synchronous ref so handleKeyDown can check without depending on state.
@@ -204,11 +209,13 @@ export function useBlockEditor({
 
   const closeMention = useCallback(() => {
     setMentionQuery(null)
+    setMentionAnchor(null)
     mentionAnchorRef.current = -1
   }, [])
 
   const closeTag = useCallback(() => {
     setTagQuery(null)
+    setTagAnchor(null)
     tagAnchorRef.current = -1
   }, [])
 
@@ -526,10 +533,12 @@ export function useBlockEditor({
     if (hashIdx !== -1 && hashIdx > atIdx) {
       setTagQuery(beforeCursor.slice(hashIdx + 1))
       tagAnchorRef.current = hashIdx
+      setTagAnchor(hashIdx)
       if (isMentionOpenRef.current) closeMention()
     } else if (atIdx !== -1) {
       setMentionQuery(beforeCursor.slice(atIdx + 1))
       mentionAnchorRef.current = atIdx
+      setMentionAnchor(atIdx)
       if (isTagOpenRef.current) closeTag()
     } else {
       if (isMentionOpenRef.current) closeMention()
@@ -621,9 +630,11 @@ export function useBlockEditor({
     handleEditorBlur,
     handlePaste,
     mentionQuery,
+    mentionAnchor,
     insertMention,
     closeMention,
     tagQuery,
+    tagAnchor,
     applyTag,
     closeTag,
     selectionMention,

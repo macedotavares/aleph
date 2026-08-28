@@ -418,8 +418,10 @@ function PropertyValueOutlineItemInner({
     handleFocus,
     handleEditorBlur,
     mentionQuery,
+    mentionAnchor,
     insertMention,
     tagQuery,
+    tagAnchor,
     applyTag,
     selectionMention,
     insertSelectionMention,
@@ -1127,6 +1129,7 @@ function PropertyValueOutlineItemInner({
               query={tagQuery}
               onSelect={applyTagAndAdd}
               onCreate={createTagFromQuery}
+              anchorOffset={tagAnchor}
             />
           )}
           {mentionQuery !== null && (
@@ -1136,6 +1139,7 @@ function PropertyValueOutlineItemInner({
               query={mentionQuery}
               onSelect={insertMention}
               onCreateBlock={createAndMentionBlock}
+              anchorOffset={mentionAnchor}
             />
           )}
           {selectionMention !== null && (

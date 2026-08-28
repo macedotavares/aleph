@@ -183,6 +183,25 @@ export function getCursorOffset(el: HTMLElement): number {
   return preRange.toString().length
 }
 
+/** Client rect of the character position at `offset` in `el`'s visible
+ * text. Offsets are the same ones `setCursorAt` / `deleteVisibleRange` take,
+ * so a trigger index recorded by the editor (e.g. where an `@` was typed)
+ * maps straight to a rect an autocomplete popup can anchor itself to.
+ * Returns null when the offset can't be located or reports an empty box. */
+export function getVisibleOffsetRect(el: HTMLElement, offset: number): DOMRect | null {
+  try {
+    const pos = locateVisibleOffset(el, offset)
+    const range = document.createRange()
+    range.setStart(pos.node, pos.offset)
+    range.collapse(true)
+    const rect = range.getBoundingClientRect()
+    return rect.width || rect.height ? rect : null
+  } catch {
+    // Offset out of range after a concurrent edit — caller falls back.
+    return null
+  }
+}
+
 /** Place the cursor at `offset` characters into `el`'s visible text.
  * When the offset lands inside a pill (atomic), snaps to just after it. */
 export function setCursorAt(el: HTMLElement, offset: number): void {
