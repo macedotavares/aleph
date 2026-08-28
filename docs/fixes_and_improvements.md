@@ -219,7 +219,10 @@
 				- [ ] let’s keep “text” as it was before — allow the creation or linking of nodes as in normal outline.
 				- [ ] create a new property type for selecting from a list (both single and multi)
 			- [ ] show properties panel expanded by default when expanding a node. Persist user-set state after that.
-
+- [ ] plan for tasks. Starting with a simple checkbox whose state is persisted. Later on:
+	- [ ] parents should be able to display aggregate child completion.
+	- [ ] a tag should be able to automatically turn the node into a task
+	- [ ] users should be able to map checkbox state to one or more values of one of the tag’s fields. (See how tana does it)
 ---
 
 ## Future work captured before deleting old experimental branches.
