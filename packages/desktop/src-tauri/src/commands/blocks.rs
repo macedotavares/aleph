@@ -777,8 +777,88 @@ pub fn rename_tag(
         rusqlite::params![new_name, old_name],
     )?;
 
-    // Search-node queries: walk every saved JSON and rewrite tag-kind
-    // filter nodes whose `tag` field matches the old name.
+    // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
+    rewrite_saved_queries(&conn, "tag", "tag", &old_name, &new_name, now)?;
+
+    // Bump every block now carrying the renamed tag so the org rewriter
+    // emits the new heading-tag string.
+    conn.execute(
+        "UPDATE blocks SET updated_at = ?1 \
+         WHERE id IN (SELECT block_id FROM block_tags WHERE tag = ?2)",
+        rusqlite::params![now, new_name],
+    )?;
+
+    let _ = sync_tx.0.try_send(());
+    Ok(())
+}
+
+/// Recursively walk a saved filter's JSON, rewriting any node of the given
+/// `kind` whose `field` equals `old` so that it becomes `new`. Returns true
+/// if at least one node was rewritten.
+///
+/// Used for both identities a query can name by string:
+///   - `{"kind":"tag","tag":"<name>"}` — tag rename
+///   - `{"kind":"property","key":"<name>"}` — property rename, since stored
+///     queries name properties by key rather than UUID (decision [130])
+///
+/// Walks the JSON generically rather than round-tripping through the typed
+/// filter enum, so a field this code doesn't know about can't be dropped on
+/// the way through.
+fn rewrite_filter_field(
+    v: &mut serde_json::Value,
+    kind: &str,
+    field: &str,
+    old: &str,
+    new: &str,
+) -> bool {
+    match v {
+        serde_json::Value::Object(map) => {
+            let mut changed = false;
+            let is_target_node = map
+                .get("kind")
+                .and_then(|k| k.as_str())
+                .map(|k| k == kind)
+                .unwrap_or(false);
+            if is_target_node {
+                if let Some(found) = map.get_mut(field) {
+                    if found.as_str() == Some(old) {
+                        *found = serde_json::Value::String(new.to_string());
+                        changed = true;
+                    }
+                }
+            }
+            for (_, val) in map.iter_mut() {
+                if rewrite_filter_field(val, kind, field, old, new) {
+                    changed = true;
+                }
+            }
+            changed
+        }
+        serde_json::Value::Array(arr) => {
+            let mut changed = false;
+            for val in arr.iter_mut() {
+                if rewrite_filter_field(val, kind, field, old, new) {
+                    changed = true;
+                }
+            }
+            changed
+        }
+        _ => false,
+    }
+}
+
+/// Rewrite every saved search query that names `old` via `kind`/`field`.
+/// Shared by the tag and property rename paths — both have to keep saved
+/// searches pointing at the thing the user renamed, or the search silently
+/// stops matching.
+fn rewrite_saved_queries(
+    conn: &rusqlite::Connection,
+    kind: &str,
+    field: &str,
+    old: &str,
+    new: &str,
+    now: i64,
+) -> Result<(), AppError> {
     let rows: Vec<(String, String)> = {
         let mut stmt = conn.prepare("SELECT block_id, query_json FROM block_search_queries")?;
         let iter = stmt.query_map([], |row| {
@@ -790,13 +870,13 @@ pub fn rename_tag(
         }
         out
     };
-
     for (block_id, json_text) in rows {
         let mut value: serde_json::Value = match serde_json::from_str(&json_text) {
             Ok(v) => v,
-            Err(_) => continue, // malformed JSON: leave it; set_block_kind clears such rows on its own.
+            // Malformed JSON: leave it. set_block_kind clears such rows itself.
+            Err(_) => continue,
         };
-        if rewrite_tag_in_filter_value(&mut value, &old_name, &new_name) {
+        if rewrite_filter_field(&mut value, kind, field, old, new) {
             let updated = serde_json::to_string(&value).map_err(|e| {
                 AppError::InvalidInput(format!("re-serialize search query: {e}"))
             })?;
@@ -811,72 +891,54 @@ pub fn rename_tag(
             )?;
         }
     }
-
-    // Bump every block now carrying the renamed tag so the org rewriter
-    // emits the new heading-tag string.
-    conn.execute(
-        "UPDATE blocks SET updated_at = ?1 \
-         WHERE id IN (SELECT block_id FROM block_tags WHERE tag = ?2)",
-        rusqlite::params![now, new_name],
-    )?;
-
-    let _ = sync_tx.0.try_send(());
     Ok(())
 }
 
-/// Recursively walk a JSON value, rewriting any object of the form
-/// `{"kind":"tag","tag":"<old>"}` so its tag becomes `<new>`. Returns
-/// true if at least one node was rewritten.
-fn rewrite_tag_in_filter_value(
-    v: &mut serde_json::Value,
-    old: &str,
-    new: &str,
-) -> bool {
-    match v {
-        serde_json::Value::Object(map) => {
-            let mut changed = false;
-            let is_tag_node = map
-                .get("kind")
-                .and_then(|k| k.as_str())
-                .map(|k| k == "tag")
-                .unwrap_or(false);
-            if is_tag_node {
-                if let Some(tag) = map.get_mut("tag") {
-                    if tag.as_str() == Some(old) {
-                        *tag = serde_json::Value::String(new.to_string());
-                        changed = true;
-                    }
-                }
-            }
-            for (_, val) in map.iter_mut() {
-                if rewrite_tag_in_filter_value(val, old, new) {
-                    changed = true;
-                }
-            }
-            changed
-        }
-        serde_json::Value::Array(arr) => {
-            let mut changed = false;
-            for val in arr.iter_mut() {
-                if rewrite_tag_in_filter_value(val, old, new) {
-                    changed = true;
-                }
-            }
-            changed
-        }
-        _ => false,
-    }
-}
-
 #[cfg(test)]
-mod rewrite_tag_in_filter_value_tests {
+mod rewrite_filter_field_tests {
     use super::*;
+
+    #[test]
+    fn rewrites_property_key_node() {
+        let mut v: serde_json::Value = serde_json::from_str(
+            r#"{"kind":"property","key":"RATING","op":"gte","values":[]}"#,
+        )
+        .unwrap();
+        assert!(rewrite_filter_field(&mut v, "property", "key", "RATING", "Score"));
+        assert_eq!(v["key"], serde_json::Value::String("Score".into()));
+    }
+
+    #[test]
+    fn leaves_legacy_uuid_property_nodes_untouched() {
+        // Queries written before the key migration name the definition by
+        // UUID. A rename must not disturb them — they resolve by id.
+        let json = r#"{"kind":"property","propertyId":"a1000000-0000-4000-a000-000000000005","op":"gte","values":[]}"#;
+        let mut v: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert!(!rewrite_filter_field(&mut v, "property", "key", "RATING", "Score"));
+        assert_eq!(
+            v["propertyId"],
+            serde_json::Value::String("a1000000-0000-4000-a000-000000000005".into())
+        );
+    }
+
+    #[test]
+    fn property_rename_does_not_touch_same_named_tag() {
+        // A tag and a property can share a name; renaming one must not
+        // rewrite the other.
+        let mut v: serde_json::Value = serde_json::from_str(
+            r#"{"kind":"all","children":[{"kind":"tag","tag":"status"},{"kind":"property","key":"status","op":"exists","values":[]}]}"#,
+        )
+        .unwrap();
+        assert!(rewrite_filter_field(&mut v, "property", "key", "status", "state"));
+        assert_eq!(v["children"][0]["tag"], serde_json::Value::String("status".into()));
+        assert_eq!(v["children"][1]["key"], serde_json::Value::String("state".into()));
+    }
 
     #[test]
     fn rewrites_top_level_tag_node() {
         let mut v: serde_json::Value =
             serde_json::from_str(r#"{"kind":"tag","tag":"old"}"#).unwrap();
-        assert!(rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert!(rewrite_filter_field(&mut v, "tag", "tag", "old", "new"));
         assert_eq!(v["tag"], serde_json::Value::String("new".into()));
     }
 
@@ -884,7 +946,7 @@ mod rewrite_tag_in_filter_value_tests {
     fn leaves_unrelated_tag_nodes_untouched() {
         let mut v: serde_json::Value =
             serde_json::from_str(r#"{"kind":"tag","tag":"other"}"#).unwrap();
-        assert!(!rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert!(!rewrite_filter_field(&mut v, "tag", "tag", "old", "new"));
         assert_eq!(v["tag"], serde_json::Value::String("other".into()));
     }
 
@@ -894,7 +956,7 @@ mod rewrite_tag_in_filter_value_tests {
             r#"{"kind":"all","children":[{"kind":"tag","tag":"old"},{"kind":"tag","tag":"keep"}]}"#,
         )
         .unwrap();
-        assert!(rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert!(rewrite_filter_field(&mut v, "tag", "tag", "old", "new"));
         assert_eq!(v["children"][0]["tag"], serde_json::Value::String("new".into()));
         assert_eq!(v["children"][1]["tag"], serde_json::Value::String("keep".into()));
     }
@@ -908,7 +970,7 @@ mod rewrite_tag_in_filter_value_tests {
             r#"{"kind":"property","propertyId":"x","tag":"old","values":[]}"#,
         )
         .unwrap();
-        assert!(!rewrite_tag_in_filter_value(&mut v, "old", "new"));
+        assert!(!rewrite_filter_field(&mut v, "tag", "tag", "old", "new"));
         assert_eq!(v["tag"], serde_json::Value::String("old".into()));
     }
 }
@@ -2792,6 +2854,11 @@ pub fn update_property_definition(
 ) -> Result<PropertyDefinition, AppError> {
     let conn = state.0.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_ms();
+    // Capture the old key before overwriting it — saved searches name
+    // properties by key, so a rename has to carry them along.
+    let old_name: Option<String> = conn
+        .query_row("SELECT content FROM blocks WHERE id = ?1", [&id], |r| r.get(0))
+        .ok();
     conn.execute(
         "UPDATE blocks SET content = ?1, updated_at = ?2 WHERE id = ?3",
         rusqlite::params![name, now, id],
@@ -2805,6 +2872,16 @@ pub fn update_property_definition(
         "UPDATE block_properties SET key = ?1, updated_at = ?2 WHERE property_id = ?3",
         rusqlite::params![name, now, id],
     )?;
+    // Saved searches store the property *key* rather than its UUID
+    // (decision [130]), which buys a readable `:QUERY:` line at the cost of
+    // an identity that moves when the user renames. Carry them along, the
+    // same way the tag rename path does — otherwise every saved search
+    // naming this property silently stops matching.
+    if let Some(old_name) = old_name.as_deref() {
+        if old_name != name {
+            rewrite_saved_queries(&conn, "property", "key", old_name, &name, now)?;
+        }
+    }
     let created_at: i64 = conn
         .query_row("SELECT created_at FROM blocks WHERE id = ?1", [&id], |r| r.get(0))
         .unwrap_or(now);

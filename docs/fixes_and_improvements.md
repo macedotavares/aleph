@@ -221,6 +221,7 @@
 				- [ ] let’s keep “text” as it was before — allow the creation or linking of nodes as in normal outline.
 				- [ ] create a new property type for selecting from a list (both single and multi)
 			- [x] show properties panel expanded by default when expanding a node. Persist user-set state after that.
+- [ ] bug: anchor blocks get a fresh `:CREATED:` timestamp on every app start, so simply launching the app dirties the org file with no user edit. Observed 2026-08-28: five anchors (Root, Library, Days, Tags, Properties) re-stamped from 14:06 to 14:52 across two launches, with nothing else changed. Suggests the anchors are being recreated on load rather than matched to the existing blocks. Noise in git and in the source of truth.
 - [ ] plan for tasks. Starting with a simple checkbox whose state is persisted. Later on:
 	- **Scheduled 2026-08-28**: split across the roadmap — checkbox + completion rollup is Part 3 Stage O8 (outline behaviour); tag-driven task conversion + field mapping is Part 1 Stage 9 (schema layer).
 	- [ ] parents should be able to display aggregate child completion.

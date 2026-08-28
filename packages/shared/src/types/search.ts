@@ -38,7 +38,20 @@ export type FilterNode =
   | { kind: 'tag'; tag: string }
   | {
       kind: 'property'
-      propertyId: string
+      // The property's key — the definition block's content, i.e.
+      // `PropertyDefinition.name`. Stored instead of the definition's UUID
+      // so a `:QUERY:` line in the org file stays readable by a human:
+      //   {"kind":"property","key":"RATING","op":"gte",...}
+      // rather than a1000000-0000-4000-a000-000000000005.
+      //
+      // Keys are unique in practice — property definitions are looked up by
+      // content when created (`find_or_create_property_definition`).
+      key?: string
+      // Legacy identity: queries written before the key migration named the
+      // definition by UUID. Still parsed so existing org files keep working
+      // (CLAUDE §6, forward-only), never written for new queries. Exactly
+      // one of `key` / `propertyId` is present.
+      propertyId?: string
       op: PropertyOp
       values: TypedValue[]
     }

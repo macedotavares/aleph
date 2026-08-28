@@ -37,7 +37,15 @@ interface PanelDraft {
 let draftIdSeq = 0
 const nextDraftId = () => `c-${Date.now()}-${draftIdSeq++}`
 
-function clauseToFilter(c: ClauseDraft): FilterNode | null {
+// Stored queries name a property by its key rather than its UUID, so a
+// `:QUERY:` line in the org file is readable (decision [130], 2026-08-27).
+// The draft keeps working in UUIDs — the definitions list is keyed that way
+// and ids are stable across renames — so the conversion happens here, at the
+// persistence boundary, and nowhere else.
+function clauseToFilter(
+  c: ClauseDraft,
+  keyById: (id: string) => string | undefined,
+): FilterNode | null {
   let inner: FilterNode | null = null
   if (c.kind === 'tag') {
     if (!c.tag) return null
@@ -48,9 +56,13 @@ function clauseToFilter(c: ClauseDraft): FilterNode | null {
     // least one value to be a meaningful filter.
     const valuelessOp = c.op === 'exists' || c.op === 'not-exists'
     if (!valuelessOp && c.values.length === 0) return null
+    const key = keyById(c.propertyId)
     inner = {
       kind: 'property',
-      propertyId: c.propertyId,
+      // Fall back to the UUID when the definition can't be resolved (a
+      // trashed property, say) rather than dropping the clause: the legacy
+      // shape still parses, so the filter survives.
+      ...(key ? { key } : { propertyId: c.propertyId }),
       op: c.op,
       values: c.values,
     }
@@ -58,9 +70,12 @@ function clauseToFilter(c: ClauseDraft): FilterNode | null {
   return c.not ? { kind: 'not', child: inner } : inner
 }
 
-function draftToQuery(d: PanelDraft): SearchQuery {
+function draftToQuery(
+  d: PanelDraft,
+  keyById: (id: string) => string | undefined,
+): SearchQuery {
   const childFilters = d.clauses
-    .map(clauseToFilter)
+    .map(c => clauseToFilter(c, keyById))
     .filter((f): f is FilterNode => f !== null)
   if (childFilters.length === 0) return { filter: null }
   if (childFilters.length === 1) {
@@ -77,32 +92,44 @@ function unwrap(node: FilterNode): { not: boolean; inner: FilterNode } {
   return { not: false, inner: node }
 }
 
-function queryToDraft(q: SearchQuery | null): PanelDraft {
+function queryToDraft(
+  q: SearchQuery | null,
+  idByKey: (key: string) => string | undefined,
+): PanelDraft {
   if (!q || !q.filter) return { combinator: 'all', clauses: [] }
   const f = q.filter
   if (f.kind === 'all' || f.kind === 'any') {
     const clauses: ClauseDraft[] = []
     for (const child of f.children) {
-      const c = filterToClause(child)
+      const c = filterToClause(child, idByKey)
       if (c) clauses.push(c)
     }
     return { combinator: f.kind, clauses }
   }
   // Single non-group filter at the root → wrap into AND group with one clause.
-  const c = filterToClause(f)
+  const c = filterToClause(f, idByKey)
   return { combinator: 'all', clauses: c ? [c] : [] }
 }
 
-function filterToClause(node: FilterNode): ClauseDraft | null {
+function filterToClause(
+  node: FilterNode,
+  idByKey: (key: string) => string | undefined,
+): ClauseDraft | null {
   const { not, inner } = unwrap(node)
   if (inner.kind === 'tag') {
     return { id: nextDraftId(), kind: 'tag', tag: inner.tag, not }
   }
   if (inner.kind === 'property') {
+    // `key` for queries written since the migration, `propertyId` for
+    // those written before it. Unresolvable keys yield an empty id, which
+    // renders as an unset property picker rather than a silently wrong one.
+    const propertyId = inner.key !== undefined
+      ? idByKey(inner.key) ?? ''
+      : inner.propertyId ?? ''
     return {
       id: nextDraftId(),
       kind: 'property',
-      propertyId: inner.propertyId,
+      propertyId,
       op: inner.op ?? 'has-any',
       values: inner.values ?? [],
       not,
@@ -145,12 +172,22 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     setCombinatorError(null)
   }, [draft.clauses])
 
-  // Hydrate from persisted query once on mount (and refetch if blockId changes).
+  // Hydrate from persisted query once on mount (and refetch if blockId
+  // changes). Definitions are fetched here rather than read from
+  // `usePropertyDefinitions`: stored queries name properties by key, and the
+  // hook's list starts empty and fills asynchronously, so resolving against
+  // it would race and silently blank every property clause. Re-hydrating
+  // once the hook settled would instead clobber edits made in between, so
+  // hydration owns its own fetch and stays order-independent.
   useEffect(() => {
     let cancelled = false
-    localDataService.getSearchQuery(blockId).then((q) => {
+    void Promise.all([
+      localDataService.getSearchQuery(blockId),
+      localDataService.getPropertyDefinitions(),
+    ]).then(([q, defs]) => {
       if (cancelled) return
-      setDraft(queryToDraft(q))
+      const idByKey = new Map(defs.map(d => [d.name, d.id]))
+      setDraft(queryToDraft(q, key => idByKey.get(key)))
       setHydrated(true)
     })
     return () => {
@@ -166,7 +203,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
       window.clearTimeout(saveTimer.current)
     }
     saveTimer.current = window.setTimeout(() => {
-      const query = draftToQuery(draft)
+      const query = draftToQuery(draft, id => propertyById.get(id)?.name)
       localDataService.setSearchQuery(blockId, query).then(() => {
         bump([`search:${blockId}`])
       })

@@ -83,8 +83,17 @@ pub enum FilterNode {
     Not { child: Box<FilterNode> },
     Tag { tag: String },
     Property {
-        #[serde(rename = "propertyId")]
-        property_id: String,
+        /// The property's key — the definition block's content. What new
+        /// queries store, so a `:QUERY:` line stays readable (decision
+        /// [130]). Resolved to a definition id by `resolve_property_keys`
+        /// before translation, so the SQL below only ever sees an id.
+        #[serde(default)]
+        key: Option<String>,
+        /// Legacy identity: queries written before the key migration named
+        /// the definition by UUID. Still parsed so existing org files keep
+        /// working (CLAUDE §6); never written for new queries.
+        #[serde(default, rename = "propertyId")]
+        property_id: Option<String>,
         op: PropertyOp,
         #[serde(default)]
         values: Vec<TypedValue>,
@@ -96,6 +105,51 @@ pub struct SearchQuery {
     pub filter: Option<FilterNode>,
     #[serde(default)]
     pub limit: Option<i64>,
+}
+
+// ---------------------------------------------------------------------------
+// Key resolution
+// ---------------------------------------------------------------------------
+
+/// Resolve every `key` in the tree to a property-definition id, in place.
+///
+/// Stored queries name properties by key; the SQL compiler works in ids. A
+/// pre-pass keeps that translation in one place instead of threading a
+/// connection through `translate` and repeating a subquery per clause.
+///
+/// An unresolvable key leaves `property_id` as None, which translates to a
+/// clause that matches nothing — a query naming a deleted property returns
+/// no rows rather than silently dropping the constraint and returning
+/// everything.
+fn resolve_property_keys(
+    conn: &rusqlite::Connection,
+    node: &mut FilterNode,
+) -> Result<(), AppError> {
+    match node {
+        FilterNode::All { children } | FilterNode::Any { children } => {
+            for c in children.iter_mut() {
+                resolve_property_keys(conn, c)?;
+            }
+        }
+        FilterNode::Not { child } => resolve_property_keys(conn, child)?,
+        FilterNode::Tag { .. } => {}
+        FilterNode::Property { key, property_id, .. } => {
+            if property_id.is_none() {
+                if let Some(k) = key.as_deref() {
+                    *property_id = conn
+                        .query_row(
+                            "SELECT pd.id FROM property_definitions pd \
+                             JOIN blocks b ON b.id = pd.id \
+                             WHERE b.content = ?1",
+                            rusqlite::params![k],
+                            |row| row.get::<_, String>(0),
+                        )
+                        .ok();
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -130,7 +184,12 @@ fn translate(node: &FilterNode, params: &mut Vec<Box<dyn ToSql>>) -> String {
             params.push(Box::new(tag.clone()));
             "EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag = ?)".to_string()
         }
-        FilterNode::Property { property_id, op, values } => {
+        FilterNode::Property { property_id, op, values, .. } => {
+            // Unresolvable property (deleted definition, or a key with no
+            // match) — match nothing rather than dropping the constraint.
+            let Some(property_id) = property_id.as_ref() else {
+                return "1=0".to_string();
+            };
             match op {
                 PropertyOp::Exists => {
                     params.push(Box::new(property_id.clone()));
@@ -398,6 +457,13 @@ pub fn execute_search_query(
     };
     if !has_clauses {
         return Ok(Vec::new());
+    }
+
+    // Stored queries name properties by key; the compiler works in ids.
+    // Resolve once here so `translate` stays a pure AST → SQL function.
+    let mut query = query;
+    if let Some(f) = query.filter.as_mut() {
+        resolve_property_keys(&conn, f)?;
     }
 
     let mut params: Vec<Box<dyn ToSql>> = Vec::new();
