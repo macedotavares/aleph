@@ -1,6 +1,7 @@
 {
   "name": "aleph",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",

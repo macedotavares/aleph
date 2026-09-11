@@ -4,8 +4,20 @@ This document is the durable, forward-looking work plan for Aleph. It
 complements `SPEC.md` (which is the *what*) by laying out *what's next*
 and *in what order*. Update it as work lands.
 
-**Five workstreams live here**, runnable in parallel:
+> ⚠️ **The Electron port is in progress (started 2026-09-11).** It is
+> **Part 0** below and it takes precedence: Part 3's O-queue is frozen
+> for the duration of Part A, and no stage anywhere should add renderer
+> features until parity is signed off. Plan:
+> [`plans/electron-port.md`](./plans/electron-port.md).
 
+**Six workstreams live here.** Five are runnable in parallel; the sixth
+(the port) gates one of them.
+
+0. **Electron port** — Part 0 below. Replaces the Tauri shell and its
+   11,290-line Rust backend with an Electron main process in
+   TypeScript. Two phases: **Part A** ports to parity against a frozen
+   UI, **Part B** is the visual overhaul. In progress; A0 shipped
+   2026-09-11. See [`plans/electron-port.md`](./plans/electron-port.md).
 1. **Tag & Property Layer** — most leveraged surface. Active. Stage 1
    shipped 2026-05-07.
 2. **Publishing & MVP** — single largest remaining body of work to
@@ -23,12 +35,65 @@ and *in what order*. Update it as work lands.
    `fixes_and_improvements.md` that affect basic outline features and
    behaviour, grouped into an ordered queue (O1 → O8). Not started.
 
-When the user asks "what's next?", check **all five** — every one is a
-live agenda. The forward roadmaps below add features; the audits
+When the user asks "what's next?", check **all six** — every one is a
+live agenda, but while the port's Part A is open it is the answer
+unless the user says otherwise. The forward roadmaps below add features; the audits
 consolidate what already exists.
 
 Each roadmap stage, audit item, and design-system item ships as its own
 PR with a focused planning pass before each. **Don't batch stages.**
+
+---
+
+## Part 0 — Electron port *(in progress)*
+
+The full plan, decisions log and risk register live in
+[`plans/electron-port.md`](./plans/electron-port.md). This is the index
+only; don't duplicate detail here.
+
+**Why**: accumulated WKWebView-specific defects (six structural
+workarounds, including an entire parallel rendering path built around a
+WebKit caret behaviour), plus ecosystem alignment — every reference
+implementation in this category runs on Chromium — and collapsing two
+languages into one.
+
+**Part A — parity on a frozen UI.** No intentional visual or feature
+change, so the result can be diffed against the Tauri build and the org
+file byte-compared.
+
+| Stage | What | Status |
+|---|---|---|
+| A0 | Scaffold + licensing | ✅ shipped 2026-09-11 |
+| A1 | `packages/org` — parser + serializer, differential harness | |
+| A2 | Database layer — 16 migrations, seed | |
+| A3 | Main-process services (~6,800 lines) | |
+| A4 | IPC bridge + preload; renderer repointed | |
+| A5 | Shell, window, dialogs, menus, icon font, CSP | |
+| A6 | Build and packaging | |
+| A7 | Parity verification; Rust removal | |
+| A8 | Reclaim the WebKit workarounds | |
+
+**Part B — the visual overhaul.** Gated on A7 sign-off. Executes the
+existing `design-system.md` (D1–D5) and `architecture-audit.md`
+ledgers rather than running beside them. Includes dark mode
+(`fixes_and_improvements.md:100`) and motion (`:39`).
+
+**Key decisions already locked** (full log in the plan): `better-sqlite3`;
+uniorg for the org read path with a hand-ported serializer; **Aleph is
+GPL-3.0-or-later**; org bugs ported faithfully and fixed after parity;
+CSS drag regions on inert spacers only; self-hosted 21 KB icon-font
+subset; auto-update deferred.
+
+### Deferred out of the port
+
+- **Distribution and auto-update** — deferred at D6. macOS auto-update
+  is hard-gated on a $99/yr Apple signed identity, and there is no
+  second user yet. Revisit when someone other than the author needs a
+  build; do notify-only first. Keep the zip bundle target so nothing is
+  foreclosed.
+- **Vite 6/7 + Vitest upgrade** — electron-vite 5 imports a Vite 6+
+  type that Vite 5.4 doesn't export, so its build options type as
+  unknown. Scheduled into A4, where the renderer retargets anyway.
 
 ---
 
@@ -594,6 +659,12 @@ requires undoing what's built — the architecture is on rails.
 ---
 
 ## Part 3 — Outliner Fundamentals
+
+> ⚠️ **Frozen for the duration of the Electron port's Part A** (see Part
+> 0). O1 shipped; O2 is planned at
+> `plans/o2-popover-picker-consolidation.md` but not started. When the
+> queue resumes, check whether O2 should fold into Part B's primitive
+> pass — they touch the same surface.
 
 Sourced from `fixes_and_improvements.md` (line numbers in brackets
 refer to that file). These are the open items that affect **basic

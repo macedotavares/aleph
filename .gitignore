@@ -12,6 +12,10 @@ build/
 target/
 packages/desktop/src-tauri/target/
 
+# Electron
+out/
+release/
+
 # Databases
 *.db
 *.sqlite
