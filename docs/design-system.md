@@ -238,12 +238,42 @@ during inventory:
 
 | Item | Status | Sketch |
 |---|---|---|
-| **D0**. Extract design tokens | ✅ shipped 2026-05-08 | Color (load-bearing), typography, radius tokens extracted; spacing tokens defined but replacements deferred (context-dependent). 335 token references in `outliner.css`. Long-tail one-off colors and inline-style spacing literals tracked under Duplicates inventory. |
-| **D1**. `<Chip>` primitive (= audit R6) | 🟡 partial 2026-05-08 | First variant shipped: `<DashedAddButton>` consolidates `.search-setup-add-button` + `.property-tray-button` into one component + one `.dashed-add-button` class. Other chip variants (tag pills, ref-count badge, search-clause value chips, date pill) still parallel — fold them in incrementally. |
-| **D2**. `<EmptyState>` primitive | open | Replaces 5 hand-styled placeholders. Subdued text, optional CTA, never italics. |
-| **D3**. `<Button>` primitive | open | Primary / secondary / ghost / icon-only. |
-| **D4**. `<TextInput>` primitive | open | Plain inputs only; contentEditable stays as the editor primitive. |
-| **D5**. `<Select>` primitive | open | Native `<select>` wrapper with consistent styling. |
+| **D0**. Extract design tokens | ✅ shipped 2026-05-08, **rebuilt 2026-09-11** | Rebuilt as a SEMANTIC layer with the old literal names kept as aliases. That is what made dark mode possible without rewriting 3,145 lines: every `var(--color-text)` already in the codebase now resolves through the theme. Zero raw colour literals remain outside the token definitions — the long tail of `#999`/`#888`/`#1a1a1a`/`rgba()` blends is gone. |
+| **D1**. `<Chip>` primitive (= audit R6) | ✅ shipped 2026-09-11 (CSS layer) | One definition with `muted` / `warning` / `outline` tones; the seven parallel rule sets alias onto it. Component consolidation can follow with no further visual change. |
+| **D2**. `<EmptyState>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Subdued, never italic, optional CTA. |
+| **D3**. `<Button>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Default / primary / ghost / danger / icon. Every control presses half a pixel and darkens when held. |
+| **D4**. `<TextInput>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Sunken at rest, raised on focus, with an accent ring. contentEditable stays the editor primitive. |
+| **D5**. `<Select>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Native `<select>` with a hand-drawn arrow in `currentColor`, since the platform one cannot be themed. |
+| **D6**. Dark mode | ✅ shipped 2026-09-11 | `fixes_and_improvements.md:100`. Follows the OS, overridable per `[data-theme]`. |
+| **D7**. Typeface | ✅ shipped 2026-09-11 | Instrument Sans, self-hosted, 84 KB across four faces with Latin Extended — the workspace is bilingual and "Reunião" needs it. |
+| **D8**. Component extraction | open | The CSS layer above establishes the system; the React primitives can now be extracted one at a time with no visual delta. |
+
+### The direction
+
+Recorded in full at the top of `src/styles/tokens.css`. In short: Aleph's
+substance is plain text in a file the user owns, so the interface is set like
+a page — the user's own words carry the only real contrast and everything else
+recedes until asked for.
+
+Three rules fell out of that and are worth restating, because each one
+overturned something the app was doing:
+
+1. **Ink, not grey.** The neutral ramp is tinted toward the accent rather than
+   pure grey, so the accent reads as native to the surface instead of applied
+   on top of it.
+2. **The accent is rare.** The Properties view had two accent chips on every
+   row — fifty-odd lavender objects with nowhere for the eye to rest. Those
+   are information, not actions, so they sit quiet and only the *notable*
+   state (multi-valued) keeps the accent.
+3. **Motion answers an action.** Expanding, opening and pressing animate,
+   because they show what changed. Nothing animates on hover in the outline:
+   at that density a transition reads as lag, not polish.
+
+Two defaults were deliberately not taken. The accent is a deep lapis rather
+than the framework indigo it replaces, which was bright enough to pull the eye
+off the text on every tagged row. And the all-caps tracked-out section labels
+are gone — `PINNED` is now `Pinned` — because that treatment is harder to read
+than the sentence case it replaces and appears in every generated interface.
 
 **Sequencing:**
 - D0 first — small, contained, high leverage. Single PR.

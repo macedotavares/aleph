@@ -1,0 +1,466 @@
+/* Visual primitives.
+   Loaded after outliner.css so these win on equal specificity.
+
+   The design-system backlog (docs/design-system.md, D1–D5) records that this
+   app grew a separate treatment per call site: seven chip variants, a
+   different button at every button, inputs that drift. Rather than refactor
+   40 components at once, each primitive is defined once here and the existing
+   class names are aliased onto it. The visual result is a single system now;
+   the component consolidation can follow without another visual change.
+
+   Two rules hold throughout:
+
+   MOTION ANSWERS AN ACTION. Controls respond to press and focus, and surfaces
+   animate when they appear, because both show the person what changed.
+   Nothing animates on hover in the outline — at that density a transition
+   reads as lag rather than polish.
+
+   PRESS IS PHYSICAL. Every control moves half a pixel down and darkens when
+   held. It is the cheapest way to make an interface feel built rather than
+   drawn, and it costs one line. */
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Button
+   ────────────────────────────────────────────────────────────────────────── */
+
+.btn,
+.calendar-nav-btn,
+.workspace-setup-btn,
+.references-entry-link-button,
+.titlebar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: 28px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-base);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+
+.btn:hover:not(:disabled),
+.calendar-nav-btn:hover:not(:disabled),
+.workspace-setup-btn:hover:not(:disabled),
+.references-entry-link-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--rule-strong);
+}
+
+.btn:active:not(:disabled),
+.calendar-nav-btn:active:not(:disabled),
+.workspace-setup-btn:active:not(:disabled) {
+  background: var(--surface-active);
+  transform: translateY(0.5px);
+}
+
+.btn:disabled,
+.calendar-nav-btn:disabled,
+.workspace-setup-btn:disabled {
+  color: var(--ink-ghost);
+  background: var(--surface);
+  border-color: var(--rule);
+  cursor: default;
+}
+
+/* Primary. One per surface at most — if two things are primary, neither is. */
+.btn--primary,
+.workspace-setup-btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+
+.btn--primary:hover:not(:disabled),
+.workspace-setup-btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-on);
+}
+
+.btn--primary:active:not(:disabled),
+.workspace-setup-btn--primary:active:not(:disabled) {
+  background: var(--accent-pressed);
+  border-color: var(--accent-pressed);
+}
+
+/* Ghost. For icon controls in chrome, where a border would add a box to
+   something that is really just a target. */
+.btn--ghost,
+.titlebar-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  padding: 0 var(--space-3);
+}
+
+.btn--ghost:hover:not(:disabled),
+.titlebar-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.btn--ghost:active:not(:disabled),
+.titlebar-btn:active:not(:disabled) {
+  background: var(--surface-active);
+  transform: translateY(0.5px);
+}
+
+.btn--danger {
+  color: var(--danger);
+  border-color: var(--rule);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--danger-wash);
+  border-color: var(--danger);
+}
+
+/* Icon-only: square, so the glyph sits on the centre rather than off it. */
+.btn--icon {
+  width: 28px;
+  padding: 0;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Text input and select
+   ────────────────────────────────────────────────────────────────────────── */
+
+.input,
+.global-search-input,
+.search-clause-input,
+.search-clause-input-number,
+.block-tag-input {
+  height: 28px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-base);
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background var(--motion-quick) var(--ease-out),
+    box-shadow var(--motion-quick) var(--ease-out);
+}
+
+.input::placeholder,
+.global-search-input::placeholder,
+.search-clause-input::placeholder,
+.block-tag-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.input:hover:not(:focus),
+.global-search-input:hover:not(:focus),
+.search-clause-input:hover:not(:focus),
+.block-tag-input:hover:not(:focus) {
+  border-color: var(--rule-strong);
+}
+
+/* Focus lifts the field to the raised surface as well as ringing it, so the
+   active field reads as the thing in front even in a dense panel. */
+.input:focus,
+.global-search-input:focus,
+.search-clause-input:focus,
+.search-clause-input-number:focus,
+.block-tag-input:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.select,
+.search-clause-op-select,
+.search-clause-property-select,
+.tag-schema-type-select {
+  height: 28px;
+  padding: 0 var(--space-7) 0 var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-base);
+  cursor: pointer;
+  /* The platform arrow cannot be recoloured, so it is replaced with one drawn
+     in `currentColor` that follows the theme. */
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 12px center, right 7px center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background-color var(--motion-quick) var(--ease-out);
+}
+
+.select:hover,
+.search-clause-op-select:hover,
+.search-clause-property-select:hover {
+  border-color: var(--rule-strong);
+  background-color: var(--surface-hover);
+}
+
+.select:focus,
+.search-clause-op-select:focus,
+.search-clause-property-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Chip  (design-system D1)
+   ────────────────────────────────────────────────────────────────────────── */
+
+.chip,
+.block-tag,
+.search-clause-chip,
+.property-decoration-chip,
+.row-inline-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 19px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-base);
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.chip--muted {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+}
+
+.chip--warning,
+.search-clause-chip-constant {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+/* Outline tone: for a chip that adds something rather than describing it. */
+.chip--outline,
+.search-clause-quick-chip {
+  background: transparent;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink-muted);
+}
+
+.chip--outline:hover,
+.search-clause-quick-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Empty state  (design-system D2)
+   ────────────────────────────────────────────────────────────────────────── */
+
+.empty-state,
+.outliner-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+  color: var(--ink-faint);
+  font-size: var(--text-base);
+  /* Never italic. It was used once for a placeholder here and reads as an
+     apology rather than an invitation. */
+  font-style: normal;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Surfaces that appear
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* Popovers, menus and autocompletes scale up a hair from where they were
+   summoned. The movement is small on purpose: it says "this came from there"
+   without making the person wait for it. */
+@keyframes aleph-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.context-menu,
+.mention-autocomplete,
+.tag-autocomplete,
+.global-search-panel,
+.calendar-date-picker,
+.property-tray {
+  animation: aleph-pop var(--motion-base) var(--ease-out);
+  transform-origin: top left;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .context-menu,
+  .mention-autocomplete,
+  .tag-autocomplete,
+  .global-search-panel,
+  .calendar-date-picker,
+  .property-tray {
+    animation: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Outline row rhythm
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* Reference counts sit in a column at the right of the measure, which makes
+   them scannable down the page. They stay quiet until the row is under the
+   cursor, so the column reads as texture rather than as a list of badges. */
+.outline-item-row .block-reference-count {
+  opacity: 0.55;
+}
+
+.outline-item-row:hover .block-reference-count,
+.block-reference-count:hover,
+.block-reference-count.is-active {
+  opacity: 1;
+}
+
+/* Collapsing and expanding is the one place in the outline where motion is
+   doing real work: it shows where the children went. */
+@keyframes aleph-expand {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.outline-item-children {
+  animation: aleph-expand var(--motion-base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outline-item-children {
+    animation: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Property-definition decorations
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* These chips appear twice on every row of the Properties view — a type and a
+   cardinality flag — so with an accent on both, a screen of fifty properties
+   became a wall of lavender and the eye had nowhere to rest. They are
+   information, not actions, so they sit quiet by default and take the accent
+   only on hover, or when the flag is in its notable state. */
+.property-decoration-chip {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  padding: 0 var(--space-3);
+  height: 19px;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out);
+}
+
+.property-decoration-chip:hover,
+.property-decoration-chip:focus-visible {
+  background: var(--accent-wash);
+  color: var(--accent);
+  border-color: transparent;
+  outline: none;
+}
+
+/* Single-valued is the common case and says nothing; multi-valued is the one
+   worth spotting down the column, so only it carries the accent. */
+.property-decoration-multi {
+  width: 22px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  background: transparent;
+  color: var(--ink-ghost);
+}
+
+.property-decoration-multi.is-multi {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* The decoration column holds its own width so rows with a reference count
+   do not shunt their chips left out of alignment with the rows above. */
+.block-decoration-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.outline-item-row .block-decoration-chips + .block-reference-count {
+  margin-left: var(--space-4);
+  min-width: 18px;
+}
+
+/* The reference count gets a reserved column at the row's right edge rather
+   than sitting in the flex flow. In the flow its width pushes everything
+   before it leftwards, so a row that happens to have references no longer
+   lined up with the rows above — visible as one property row out of step with
+   fifty others. Absolute placement means the column is there whether or not
+   the row uses it. */
+.outline-item-row {
+  padding-right: var(--space-8);
+}
+
+.outline-item-row > .block-reference-count {
+  position: absolute;
+  right: var(--space-2);
+  top: 4px;
+  margin-left: 0;
+}

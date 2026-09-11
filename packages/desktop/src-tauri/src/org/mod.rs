@@ -140,8 +140,22 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
             _ => None,
         })
         .collect();
+    // An anchor the file never mentions — Favorites, in a workspace written
+    // before it existed — has no timestamp to recover. Falling back to the
+    // clock would restamp it on every launch, which is the same churn this
+    // whole change removes, just narrowed to one block. Inherit Root's
+    // instead: the workspace's own creation moment is both meaningful and
+    // deterministic. `now` applies only to a genuinely new workspace, where
+    // there is no Root either.
+    let anchor_fallback = parsed_anchor_created
+        .get(ROOT_BLOCK_ID)
+        .copied()
+        .unwrap_or(now);
     for &anchor_id in ANCHOR_IDS {
-        let created = parsed_anchor_created.get(anchor_id).copied().unwrap_or(now);
+        let created = parsed_anchor_created
+            .get(anchor_id)
+            .copied()
+            .unwrap_or(anchor_fallback);
         conn.execute(
             "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) \
              VALUES (?1, '', NULL, ?2, ?3)",

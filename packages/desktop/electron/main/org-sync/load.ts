@@ -122,10 +122,20 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
         parsedAnchorCreated.set(b.id, b.createdAt)
       }
     }
+    // An anchor the file never mentions — Favorites, in a workspace written
+    // before it existed — has no timestamp to recover. Falling back to the
+    // clock would restamp it on every launch, which is the same churn this
+    // whole change removes, just narrowed to one block. Inherit Root's
+    // instead: the workspace's own creation moment is both meaningful and
+    // deterministic. `now` applies only to a genuinely new workspace, where
+    // there is no Root either.
+    const anchorFallback = parsedAnchorCreated.get(ROOT_BLOCK_ID) ?? now
     const insertAnchor = db.prepare(
       "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '', NULL, ?, ?)",
     )
-    for (const id of ANCHOR_IDS) insertAnchor.run(id, parsedAnchorCreated.get(id) ?? now, now)
+    for (const id of ANCHOR_IDS) {
+      insertAnchor.run(id, parsedAnchorCreated.get(id) ?? anchorFallback, now)
+    }
 
     if (tableExists(db, 'tag_schemas')) db.prepare('DELETE FROM tag_schemas').run()
 

@@ -16,6 +16,9 @@ import { useDataVersion } from './contexts/DataVersion.js'
 import { workspaceService } from './services/workspace-service.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import './styles/outliner.css'
+// Loaded last on purpose: the primitives layer overrides the per-call-site
+// treatments in outliner.css on equal specificity. See styles/primitives.css.
+import './styles/primitives.css'
 
 // Window dragging is CSS `-webkit-app-region` on the titlebar's inert spacer
 // elements (see outliner.css). Electron has no programmatic drag API, and

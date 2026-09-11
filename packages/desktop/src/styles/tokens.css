@@ -1,70 +1,142 @@
-/* Aleph design tokens — D0 (extract design tokens) from
-   docs/design-system.md. The de facto visual system named, so primitive
-   consolidation (D1 Chip, D2 EmptyState, …) and audit cleanups
-   (R2 date-pill unification, R6 shared chip) have shared building
-   blocks instead of magic numbers.
+/* Aleph design tokens.
+   See docs/design-system.md for the inventory and the remediation backlog.
 
-   Naming: semantic over literal. Prefer `--color-accent` over
-   `--color-indigo`; prefer `--space-3` over `--space-tight`. When a
-   value drifts away from its semantic name, rename rather than
-   spawn a new token.
+   ── The direction ──────────────────────────────────────────────────────────
+   Aleph's substance is plain text in a file the user owns. The interface is
+   set like a page: the user's own words are the only thing with real
+   contrast, and everything else recedes until asked for. Reference points are
+   fine book typography and drafting instruments, not dashboards.
 
-   Coverage: the most-used, semantically-clear values across
-   outliner.css / global.css / graph.css. Long-tail one-offs (rare
-   shadows, niche text colors, component-specific sizes) stay as
-   literal values for now and get a follow-up sweep. See
-   docs/design-system.md for the inventory and remediation backlog. */
+   Three consequences that shape every value below:
+
+   1. INK, NOT GREY. Body text is a blue-black, and the neutral ramp is tinted
+      toward the accent hue rather than pure grey. A page set in true grey on
+      true white reads as a wireframe; a faint shared cast makes the accent
+      feel native to the surface instead of applied on top of it.
+
+   2. THE ACCENT IS RARE. It marks links, focus, and the single active thing.
+      An accent on every row is noise, and it competes with the content, which
+      is the only thing here worth looking at.
+
+   3. TWO LAYERS, NOT FIVE. Ground and surface. Depth is carried by a hairline
+      and a restrained shadow, never by stacking tints, so the outline stays
+      flat and scannable at a glance.
+
+   ── How this file is organised ─────────────────────────────────────────────
+   SEMANTIC tokens come first and are what new code should use: they say what
+   a value is FOR, so a theme can change it. Below them, the older literal
+   names are kept as ALIASES pointing at the semantic ones. That is what lets
+   dark mode work across 3,145 lines of existing CSS without rewriting it —
+   every `var(--color-text)` already in the codebase resolves through the
+   theme. New rules should prefer the semantic names.
+
+   Theming: `:root` carries light. `[data-theme='dark']` and the system
+   preference both switch the semantic layer only; nothing below it changes. */
 
 :root {
-  /* -------------------------------------------------------------------
-     Brand / accent — Aleph's indigo. The accent is the primary
-     interactive color (links, active chips, focus outlines).
-     ------------------------------------------------------------------- */
-  --color-accent:           #6366f1;
-  --color-accent-strong:    #4f46e5;
-  --color-accent-deep:      #4338ca;
-  --color-accent-bg:        #eef2ff;
-  --color-accent-bg-hover:  #e0e7ff;
-  --color-accent-bg-strong: #ddd6fe;
-  --color-accent-bg-faint:  #f5f3ff;
-  --color-accent-border-focus: #c7d2fe;
+  color-scheme: light;
 
-  /* -------------------------------------------------------------------
-     Text — primary, then graded muted/subdued/faint variants.
-     ------------------------------------------------------------------- */
-  --color-text-strong:  #111;
-  --color-text:         #333;
-  --color-text-muted:   #6b7280;
-  --color-text-subdued: #9ca3af;
-  --color-text-faint:   #aaa;
+  /* ── Surfaces ──────────────────────────────────────────────────────────
+     `ground` is the app behind everything; `surface` is anything raised off
+     it (sidebar, popovers, menus); `sunken` is anything you type into. */
+  --ground: #f7f7fa;
+  --surface: #ffffff;
+  --surface-sunken: #f1f1f6;
+  --surface-hover: #f0f0f6;
+  --surface-active: #e8e8f2;
 
-  /* -------------------------------------------------------------------
-     Surfaces — page background plus tinted secondary surfaces.
-     ------------------------------------------------------------------- */
-  --color-bg:         #fff;
-  --color-surface-2:  #f0f0f0;
-  --color-surface-3:  #fafafa;
+  /* ── Ink ───────────────────────────────────────────────────────────────
+     Blue-black rather than near-black. `ink` is the user's content and has
+     the strongest contrast on the page by a clear margin. */
+  --ink: #15161e;
+  --ink-muted: #55576a;
+  --ink-faint: #8b8da2;
+  --ink-ghost: #b4b6c6;
 
-  /* -------------------------------------------------------------------
-     Borders — default + softer / stronger variants.
-     ------------------------------------------------------------------- */
-  --color-border:        #e5e7eb;
-  --color-border-soft:   #e0e0e0;
-  --color-border-strong: #d1d5db;
+  /* ── Rules ─────────────────────────────────────────────────────────────
+     Hairlines carry structure. They should be felt, not read. */
+  --rule: #e5e5ee;
+  --rule-strong: #d2d3e0;
 
-  /* -------------------------------------------------------------------
-     Status — errors, warnings.
-     ------------------------------------------------------------------- */
-  --color-error:        #b91c1c;
-  --color-error-text:   #c0392b;
-  --color-warning-bg:   #fef3c7;
-  --color-warning-text: #92400e;
+  /* ── Accent ────────────────────────────────────────────────────────────
+     A deep lapis. Deliberately not the framework indigo it replaces, which
+     is bright enough to pull the eye off the text on every tagged row. */
+  --accent: #3b4ac4;
+  --accent-hover: #2f3ca6;
+  --accent-pressed: #27338c;
+  --accent-on: #ffffff;
+  --accent-wash: #eceefb;
+  --accent-wash-hover: #e0e4f8;
+  --accent-edge: #c3c9f2;
 
-  /* -------------------------------------------------------------------
-     Spacing — discrete scale. Use semantic step names; introduce new
-     steps only when an existing one is genuinely wrong, not just to
-     avoid one off-grid value.
-     ------------------------------------------------------------------- */
+  /* ── Status ────────────────────────────────────────────────────────────
+     Muted enough to sit in a dense list without shouting. */
+  --danger: #b4283c;
+  --danger-hover: #96182b;
+  --danger-wash: #fbeaec;
+  --warn: #8a5a00;
+  --warn-wash: #fbf0dc;
+  --ok: #1f6b4a;
+
+  /* ── Elevation ─────────────────────────────────────────────────────────
+     Three steps, tinted with the ink hue so shadows never look like soot. */
+  --shadow-sm: 0 1px 2px rgb(21 22 30 / 0.06), 0 0 0 1px rgb(21 22 30 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(21 22 30 / 0.10), 0 0 0 1px rgb(21 22 30 / 0.05);
+  --shadow-lg: 0 16px 40px -8px rgb(21 22 30 / 0.18), 0 0 0 1px rgb(21 22 30 / 0.06);
+
+  /* Frosted chrome sits over scrolling content, so it is translucent and
+     blurred. A fixed white alpha would be opaque white on a dark ground, so
+     these follow the surface. */
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 94%, transparent);
+
+  /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
+  --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);
+
+  /* ── Type ──────────────────────────────────────────────────────────────
+     Instrument Sans: a contemporary grotesque drawn for interfaces. Chosen
+     over Inter, which has become the default rather than a decision, and over
+     a geometric face, whose narrow apertures blur at the 13px this outline
+     runs at. The stack falls back through the system UI face so a failed font
+     load degrades to what the app used to be, not to Times. */
+  --font-ui: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+
+  --text-micro: 11px;   /* counts, badges */
+  --text-small: 12px;   /* metadata, chips */
+  --text-base: 13px;    /* outline rows, all UI */
+  --text-read: 15px;    /* emphasis, notes */
+  --text-section: 19px; /* section headings */
+  --text-title: 26px;   /* the one page title */
+
+  --leading-tight: 1.3;
+  --leading-base: 1.5;
+  --leading-relaxed: 1.65;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Optical tracking. Large type needs negative tracking to stop looking
+     loose; small type needs a little positive to stay legible. */
+  --tracking-title: -0.021em;
+  --tracking-section: -0.013em;
+  --tracking-base: -0.004em;
+  --tracking-micro: 0.006em;
+
+  /* ── Radii ─────────────────────────────────────────────────────────────
+     Rationalised from five ad-hoc values. Bigger surfaces get bigger radii,
+     so the curve reads as consistent rather than arbitrary. */
+  --radius-xs: 4px;   /* chips, inline pills */
+  --radius-sm: 6px;   /* buttons, inputs, rows */
+  --radius-md: 10px;  /* popovers, menus */
+  --radius-lg: 14px;  /* panels, sidebar */
+  --radius-full: 999px;
+
+  /* ── Space ─────────────────────────────────────────────────────────────
+     A 2px-based scale. `gutter` is the outline's indentation step and is the
+     one measure the whole layout is tuned around. */
   --space-1: 2px;
   --space-2: 4px;
   --space-3: 6px;
@@ -73,29 +145,165 @@
   --space-6: 16px;
   --space-7: 24px;
   --space-8: 32px;
-  --space-gutter: 28px;  /* outliner indentation step */
+  --space-gutter: 28px;
 
-  /* -------------------------------------------------------------------
-     Radii — chip / input / pill / fully-round.
-     ------------------------------------------------------------------- */
-  --radius-sm:    3px;   /* chips, inline-link pills */
-  --radius-md:    4px;   /* inputs, default rounded surfaces */
-  --radius-lg:    6px;   /* larger panels, popovers */
-  --radius-pill:  12px;  /* fully rounded chip / pill */
-  --radius-round: 999px; /* circular avatars / dots */
+  /* ── Motion ────────────────────────────────────────────────────────────
+     Motion here answers an action and shows what changed. Nothing animates
+     on its own, and nothing animates on hover in the outline — at this
+     density a hover transition reads as lag, not polish.
 
-  /* -------------------------------------------------------------------
-     Typography — sizes (xs → 2xl) and weights.
-     ------------------------------------------------------------------- */
-  --text-xs:   11px;
-  --text-sm:   12px;
-  --text-base: 13px;
-  --text-md:   16px;
-  --text-lg:   18px;
-  --text-xl:   22px;
-  --text-2xl:  28px;
+     `ease-out` is the workhorse: fast at the start so the response feels
+     immediate, settling slowly so it does not snap. */
+  --motion-instant: 0ms;
+  --motion-quick: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 280ms;
+  --ease-out: cubic-bezier(0.16, 0.84, 0.28, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
-  --weight-normal: 400;
-  --weight-medium: 500;
-  --weight-bold:   600;
+  /* ══════════════════════════════════════════════════════════════════════
+     ALIASES — the earlier literal names, mapped onto the semantic layer.
+
+     These exist so the existing stylesheet themes for free. Prefer the
+     semantic names above in anything new; these thin out as surfaces are
+     reworked.
+     ══════════════════════════════════════════════════════════════════════ */
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-hover);
+  --color-accent-deep: var(--accent-pressed);
+  --color-accent-bg: var(--accent-wash);
+  --color-accent-bg-hover: var(--accent-wash-hover);
+  --color-accent-bg-strong: var(--accent-edge);
+  --color-accent-bg-faint: var(--surface-hover);
+  --color-accent-border-focus: var(--accent-edge);
+
+  --color-text-strong: var(--ink);
+  --color-text: var(--ink);
+  --color-text-muted: var(--ink-muted);
+  --color-text-subdued: var(--ink-faint);
+  --color-text-faint: var(--ink-ghost);
+
+  --color-bg: var(--surface);
+  --color-surface-2: var(--surface-active);
+  --color-surface-3: var(--surface-sunken);
+
+  --color-border: var(--rule);
+  --color-border-soft: var(--rule);
+  --color-border-strong: var(--rule-strong);
+
+  --color-error: var(--danger);
+  --color-error-text: var(--danger);
+  --color-warning-bg: var(--warn-wash);
+  --color-warning-text: var(--warn);
+
+  --text-xs: var(--text-micro);
+  --text-sm: var(--text-small);
+  --text-md: var(--text-read);
+  --text-lg: 17px;
+  --text-xl: var(--text-section);
+  --text-2xl: var(--text-title);
+
+  /* `--radius-pill` was 12px and is used on PANELS as well as chips, so it
+     maps to the panel radius. Mapping it to the full round turned the
+     sidebar into a stadium. */
+  --radius-pill: var(--radius-lg);
+  --radius-round: var(--radius-full);
+
+  --weight-bold: var(--weight-semibold);
+
+  --motion-flow: var(--motion-slow);
+  --motion-ease: var(--ease-out);
+}
+
+/* ── Dark ────────────────────────────────────────────────────────────────
+   Not black. A deep blue-slate, so the accent stays in the same family as
+   the surface rather than floating on a void. The accent itself lifts —
+   the light-mode lapis fails contrast against a dark ground, and a link the
+   user cannot read is not a stylistic matter.
+
+   Shadows do almost nothing on dark surfaces, so elevation is carried by the
+   surface stepping lighter and by a slightly stronger hairline. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ground: #131419;
+  --surface: #1b1c23;
+  --surface-sunken: #0f1015;
+  --surface-hover: #23242d;
+  --surface-active: #2b2c37;
+
+  --ink: #e9e9f2;
+  --ink-muted: #9ea0b4;
+  --ink-faint: #6b6d80;
+  --ink-ghost: #4e5061;
+
+  --rule: #2a2b35;
+  --rule-strong: #3a3b48;
+
+  --accent: #8b94f5;
+  --accent-hover: #a2a9f8;
+  --accent-pressed: #b4bafa;
+  --accent-on: #14151c;
+  --accent-wash: #22243a;
+  --accent-wash-hover: #2a2d45;
+  --accent-edge: #454a8f;
+
+  --danger: #f2788a;
+  --danger-hover: #f79aa8;
+  --danger-wash: #3a1f26;
+  --warn: #e0b268;
+  --warn-wash: #33280f;
+  --ok: #62c39b;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+/* Follow the OS unless the user has chosen explicitly. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --ground: #131419;
+    --surface: #1b1c23;
+    --surface-sunken: #0f1015;
+    --surface-hover: #23242d;
+    --surface-active: #2b2c37;
+
+    --ink: #e9e9f2;
+    --ink-muted: #9ea0b4;
+    --ink-faint: #6b6d80;
+    --ink-ghost: #4e5061;
+
+    --rule: #2a2b35;
+    --rule-strong: #3a3b48;
+
+    --accent: #8b94f5;
+    --accent-hover: #a2a9f8;
+    --accent-pressed: #b4bafa;
+    --accent-on: #14151c;
+    --accent-wash: #22243a;
+    --accent-wash-hover: #2a2d45;
+    --accent-edge: #454a8f;
+
+    --danger: #f2788a;
+    --danger-hover: #f79aa8;
+    --danger-wash: #3a1f26;
+    --warn: #e0b268;
+    --warn-wash: #33280f;
+    --ok: #62c39b;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
+    --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
+    --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-quick: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
 }

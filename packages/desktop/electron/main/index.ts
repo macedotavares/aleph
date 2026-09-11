@@ -87,6 +87,39 @@ function createWindow(): BrowserWindow {
 
   win.once('ready-to-show', () => win.show())
 
+  // Development affordance: capture the window's own pixels to a file and
+  // quit. Uses the renderer's compositor rather than a screen grab, so it
+  // works with the display asleep or the machine locked, which is the only
+  // way to review visual work on a headless session.
+  //   ALEPH_SHOT=/path/out.png [ALEPH_SHOT_THEME=dark] [ALEPH_SHOT_DELAY=2500]
+  const shotPath = process.env['ALEPH_SHOT']
+  if (shotPath !== undefined && shotPath !== '') {
+    const theme = process.env['ALEPH_SHOT_THEME']
+    const delay = Number(process.env['ALEPH_SHOT_DELAY'] ?? 2500)
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        void (async () => {
+          if (theme === 'dark' || theme === 'light') {
+            await win.webContents.executeJavaScript(
+              `document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)})`,
+            )
+            await new Promise(r => setTimeout(r, 250))
+          }
+          // Optional setup script, so a capture can land on a view with real
+          // content rather than whatever the app opens on.
+          const setup = process.env['ALEPH_SHOT_JS']
+          if (setup !== undefined && setup !== '') {
+            await win.webContents.executeJavaScript(setup)
+            await new Promise(r => setTimeout(r, Number(process.env['ALEPH_SHOT_SETTLE'] ?? 1200)))
+          }
+          const image = await win.webContents.capturePage()
+          writeFileSync(shotPath, image.toPNG())
+          app.exit(0)
+        })()
+      }, delay)
+    })
+  }
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
