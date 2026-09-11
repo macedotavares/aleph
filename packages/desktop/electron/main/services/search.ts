@@ -1,0 +1,475 @@
+// Search-node services. Implements the kind discriminator for blocks,
+// storage of the per-block filter AST, and the AST→SQL translator that
+// turns a filter into a list of `BlockWithPlacement` rows for the
+// outliner to render as children of the search node.
+
+import type { BlockWithPlacement, FilterNode, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
+import { DEFAULT_SEARCH_LIMIT } from '@aleph/shared'
+import type { Database } from 'better-sqlite3'
+import { LIBRARY_BLOCK_ID } from '@aleph/org'
+import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
+
+// ---------------------------------------------------------------------------
+// Value resolution
+// ---------------------------------------------------------------------------
+
+/** Local-timezone `YYYY-MM-DD`. */
+function formatLocalDate(d: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/**
+ * The string the SQL compiler should bind for this value. If `dateConstant`
+ * is set, the constant resolves at compile time — `today` to `YYYY-MM-DD` in
+ * the user's local timezone (matching how dates are entered via
+ * `<input type="date">`, so a stored value and a resolved `today` agree on
+ * which day it is); `now` to UTC RFC3339.
+ */
+function resolvedValue(value: TypedValue): string {
+  switch (value.dateConstant) {
+    case 'today':
+      return formatLocalDate(new Date())
+    case 'now':
+      // PORT NOTE: chrono's `to_rfc3339` renders nanosecond precision; JS
+      // only carries milliseconds. Both are UTC and both sort the same way
+      // under the string comparison this feeds, so the difference is in the
+      // sub-second digits only.
+      return new Date().toISOString().replace('Z', '+00:00')
+    default:
+      return value.raw
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Key resolution
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve every `key` in the tree to a property-definition id, in place.
+ *
+ * Stored queries name properties by key; the SQL compiler works in ids. A
+ * pre-pass keeps that translation in one place instead of threading a
+ * connection through `translate` and repeating a subquery per clause.
+ *
+ * An unresolvable key leaves `propertyId` as undefined, which translates to a
+ * clause that matches nothing — a query naming a deleted property returns
+ * no rows rather than silently dropping the constraint and returning
+ * everything.
+ */
+export function resolvePropertyKeys(db: Database, node: FilterNode): void {
+  switch (node.kind) {
+    case 'all':
+    case 'any':
+      for (const c of node.children) {
+        resolvePropertyKeys(db, c)
+      }
+      break
+    case 'not':
+      resolvePropertyKeys(db, node.child)
+      break
+    case 'tag':
+      break
+    case 'property': {
+      if (node.propertyId === undefined || node.propertyId === null) {
+        const key = node.key
+        if (key !== undefined && key !== null) {
+          const id = db
+            .prepare(
+              'SELECT pd.id FROM property_definitions pd ' +
+                'JOIN blocks b ON b.id = pd.id ' +
+                'WHERE b.content = ?',
+            )
+            .pluck()
+            .get(key) as string | undefined
+          if (id !== undefined) {
+            node.propertyId = id
+          }
+        }
+      }
+      break
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// AST → SQL
+// ---------------------------------------------------------------------------
+
+/**
+ * Render a filter node into a SQL fragment that evaluates to true/false for
+ * the outer `blocks b` row, appending the positional bindings to feed into
+ * it. Bindings are pushed in the order the `?` placeholders appear in the
+ * returned fragment — the caller splices that fragment into a larger
+ * statement and must preserve the order.
+ */
+export function translate(node: FilterNode, params: string[]): string {
+  switch (node.kind) {
+    case 'all': {
+      if (node.children.length === 0) {
+        return '1=1'
+      }
+      const parts = node.children.map((c) => translate(c, params))
+      return `(${parts.join(' AND ')})`
+    }
+    case 'any': {
+      if (node.children.length === 0) {
+        return '1=0'
+      }
+      const parts = node.children.map((c) => translate(c, params))
+      return `(${parts.join(' OR ')})`
+    }
+    case 'not': {
+      const inner = translate(node.child, params)
+      return `NOT (${inner})`
+    }
+    case 'tag': {
+      params.push(node.tag)
+      return 'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag = ?)'
+    }
+    case 'property': {
+      // Unresolvable property (deleted definition, or a key with no
+      // match) — match nothing rather than dropping the constraint.
+      const propertyId = node.propertyId
+      if (propertyId === undefined || propertyId === null) {
+        return '1=0'
+      }
+      const values = node.values ?? []
+      switch (node.op) {
+        case 'exists':
+          params.push(propertyId)
+          return 'EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id AND bp.property_id = ?)'
+        case 'not-exists':
+          params.push(propertyId)
+          return 'NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id AND bp.property_id = ?)'
+        case 'has-any':
+          return hasValuesSql(propertyId, values, params, false)
+        case 'has-all':
+          return hasValuesSql(propertyId, values, params, true)
+        case 'eq':
+        case 'neq':
+        case 'lt':
+        case 'lte':
+        case 'gt':
+        case 'gte':
+          return compareValuesSql(propertyId, node.op, values, params)
+      }
+    }
+  }
+}
+
+/**
+ * Build `EXISTS (...)` clauses that test whether a block's value list for a
+ * given property contains at least one (`requireAll = false`) or every
+ * (`requireAll = true`) of `values`. Each TypedValue with a non-null
+ * `refBlockId` matches against `bpv.ref_block_id`; otherwise against the
+ * rendered string in `bpv.value`. An empty value list collapses to `1=0`
+ * (has-any) / `1=1` (has-all) — consistent with set semantics.
+ */
+export function hasValuesSql(
+  propertyId: string,
+  values: TypedValue[],
+  params: string[],
+  requireAll: boolean,
+): string {
+  if (values.length === 0) {
+    return requireAll ? '1=1' : '1=0'
+  }
+
+  if (!requireAll) {
+    // EXISTS (... AND (v1 OR v2 OR ...))
+    params.push(propertyId)
+    const conds = values.map((v) => {
+      // PORT NOTE: set membership binds `raw` directly, so a date constant
+      // (`today` / `now`) is NOT resolved here — unlike the comparison ops.
+      // Ported unchanged.
+      if (v.refBlockId !== undefined && v.refBlockId !== null) {
+        params.push(v.refBlockId)
+        return 'bpv.ref_block_id = ?'
+      }
+      params.push(v.raw)
+      return 'bpv.value = ?'
+    })
+    return (
+      'EXISTS (SELECT 1 FROM block_properties bp ' +
+      'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
+      `WHERE bp.block_id = b.id AND bp.property_id = ? AND (${conds.join(' OR ')}))`
+    )
+  }
+
+  // AND-chain of single-value EXISTS clauses.
+  const parts = values.map((v) => {
+    params.push(propertyId)
+    if (v.refBlockId !== undefined && v.refBlockId !== null) {
+      params.push(v.refBlockId)
+      return (
+        'EXISTS (SELECT 1 FROM block_properties bp ' +
+        'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
+        'WHERE bp.block_id = b.id AND bp.property_id = ? AND bpv.ref_block_id = ?)'
+      )
+    }
+    params.push(v.raw)
+    return (
+      'EXISTS (SELECT 1 FROM block_properties bp ' +
+      'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
+      'WHERE bp.block_id = b.id AND bp.property_id = ? AND bpv.value = ?)'
+    )
+  })
+  return `(${parts.join(' AND ')})`
+}
+
+/**
+ * Build `EXISTS (...)` for binary comparison ops (`eq`, `neq`, `lt`,
+ * `lte`, `gt`, `gte`). Multi-value semantics: ANY value satisfies — the
+ * inner clauses are OR-joined. Type coercion is per-value:
+ *   - `number` → `CAST(bpv.value AS REAL) <op> CAST(? AS REAL)`
+ *   - reference (any non-null `refBlockId`) → compare `bpv.ref_block_id`
+ *     directly; only meaningful for `eq`/`neq`. Lt/gt against a ref id
+ *     compares the UUID string, which is harmless but not useful.
+ *   - everything else → string comparison on `bpv.value`. Dates stored
+ *     in ISO `YYYY-MM-DD` form sort correctly under string compare.
+ * An empty values list collapses to `1=0` — no value to compare against
+ * means the predicate cannot be satisfied.
+ */
+export function compareValuesSql(
+  propertyId: string,
+  op: PropertyOp,
+  values: TypedValue[],
+  params: string[],
+): string {
+  let sqlOp: string
+  switch (op) {
+    case 'eq':
+      sqlOp = '='
+      break
+    case 'neq':
+      sqlOp = '!='
+      break
+    case 'lt':
+      sqlOp = '<'
+      break
+    case 'lte':
+      sqlOp = '<='
+      break
+    case 'gt':
+      sqlOp = '>'
+      break
+    case 'gte':
+      sqlOp = '>='
+      break
+    default:
+      throw new Error('compareValuesSql called with non-comparison op')
+  }
+  if (values.length === 0) {
+    return '1=0'
+  }
+  params.push(propertyId)
+  const conds = values.map((v) => {
+    if (v.refBlockId !== undefined && v.refBlockId !== null) {
+      params.push(v.refBlockId)
+      return `bpv.ref_block_id ${sqlOp} ?`
+    }
+    if (v.type === 'number') {
+      params.push(resolvedValue(v))
+      return `CAST(bpv.value AS REAL) ${sqlOp} CAST(? AS REAL)`
+    }
+    params.push(resolvedValue(v))
+    return `bpv.value ${sqlOp} ?`
+  })
+  return (
+    'EXISTS (SELECT 1 FROM block_properties bp ' +
+    'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
+    `WHERE bp.block_id = b.id AND bp.property_id = ? AND (${conds.join(' OR ')}))`
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Service functions
+// ---------------------------------------------------------------------------
+
+export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): void {
+  const now = nowMs()
+
+  // Normalize: empty string means "clear".
+  const normalized = kind !== null && kind !== '' ? kind : null
+
+  const info = ctx.db
+    .prepare('UPDATE blocks SET kind = ?, updated_at = ? WHERE id = ?')
+    .run(normalized, now, blockId)
+  if (info.changes === 0) {
+    throw AppError.notFound(blockId)
+  }
+
+  if (normalized === null) {
+    ctx.db.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(blockId)
+  }
+
+  ctx.requestOrgSync()
+}
+
+export function getSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
+  const json = ctx.db
+    .prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?')
+    .pluck()
+    .get(blockId) as string | undefined
+  if (json === undefined) {
+    return null
+  }
+  try {
+    // PORT NOTE: the Rust deserializes into a typed struct, so JSON that
+    // parses but does not match the SearchQuery shape yields None there and
+    // a loosely-shaped object here. Ported as-is.
+    return JSON.parse(json) as SearchQuery
+  } catch {
+    // Treat unparseable JSON as no query rather than failing — a
+    // future schema change shouldn't soft-brick existing search nodes.
+    return null
+  }
+}
+
+export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): void {
+  const now = nowMs()
+  let json: string
+  try {
+    json = JSON.stringify(query)
+  } catch (e) {
+    throw AppError.invalidInput(`invalid search query: ${String(e)}`)
+  }
+  ctx.db
+    .prepare(
+      'INSERT INTO block_search_queries (block_id, query_json, updated_at) ' +
+        'VALUES (?, ?, ?) ' +
+        'ON CONFLICT(block_id) DO UPDATE SET query_json = excluded.query_json, updated_at = excluded.updated_at',
+    )
+    .run(blockId, json, now)
+  // Also bump the block's updated_at so the org flush picks it up.
+  ctx.db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
+  ctx.requestOrgSync()
+}
+
+export function executeSearchQuery(
+  ctx: Ctx,
+  blockId: string,
+  query: SearchQuery,
+): BlockWithPlacement[] {
+  // Collect the search node and its ancestors so they're excluded from the
+  // result set — otherwise a search node living under Library could list
+  // itself, creating visual recursion.
+  const excluded = new Set<string>()
+  excluded.add(blockId)
+  {
+    const frontier: string[] = [blockId]
+    const stmt = ctx.db
+      .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL')
+      .pluck()
+    for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {
+      const parents = stmt.all(current) as string[]
+      for (const pid of parents) {
+        if (!excluded.has(pid)) {
+          excluded.add(pid)
+          frontier.push(pid)
+        }
+      }
+    }
+  }
+
+  // No filter or an empty filter group → no results. Without this, an
+  // empty AST translates to `1=1` and the search node would surface every
+  // block in the workspace, which made newly-created search nodes look
+  // like they were sucking in their siblings.
+  const filter = query.filter
+  let hasClauses: boolean
+  if (filter === null || filter === undefined) {
+    hasClauses = false
+  } else if (filter.kind === 'all' || filter.kind === 'any') {
+    hasClauses = filter.children.length > 0
+  } else {
+    hasClauses = true
+  }
+  if (!hasClauses || filter === null || filter === undefined) {
+    return []
+  }
+
+  // Stored queries name properties by key; the compiler works in ids.
+  // Resolve once here so `translate` stays a pure AST → SQL function.
+  resolvePropertyKeys(ctx.db, filter)
+
+  const params: string[] = []
+  const whereSql = translate(filter, params)
+
+  const limit = Math.min(Math.max(query.limit ?? DEFAULT_SEARCH_LIMIT, 1), 1000)
+
+  // Trailing positional params: LIBRARY_BLOCK_ID for canonical-placement
+  // ordering, then the limit. Excluded IDs use `IN (?, ?, ...)`.
+  const exclusionPlaceholders =
+    excluded.size === 0 ? "''" : new Array(excluded.size).fill('?').join(', ')
+
+  const sql = `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
+         FROM blocks b
+         JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?) DESC, created_at ASC
+             LIMIT 1
+         )
+         WHERE b.id NOT IN (${exclusionPlaceholders})
+           AND b.id NOT IN (SELECT block_id FROM trash)
+           AND (${whereSql})
+         ORDER BY b.updated_at DESC
+         LIMIT ?`
+
+  // Final binding order: LIBRARY id (anchors canonical-placement ordering
+  // — the `(parent_id = ?) DESC` sort is what makes a block's Library
+  // placement win over any other, so the result row's placement is the
+  // canonical one), then excluded ids, then the filter params, then the
+  // limit. The wrapper places `?` at the start (LIBRARY) and at the end
+  // (limit), with the IN list and filter expression in between — the
+  // binding list has to mirror that ordering exactly.
+  const bound: (string | number)[] = []
+  bound.push(LIBRARY_BLOCK_ID) // first ? in JOIN ordering clause
+  for (const id of excluded) {
+    bound.push(id)
+  }
+  bound.push(...params)
+  bound.push(limit)
+
+  // Raw mode: the SELECT list repeats column names across `b` and `p`
+  // (`id`, `created_at`), which an object-keyed row would collapse.
+  const rows = ctx.db.prepare(sql).raw().all(...bound) as unknown[][]
+
+  return rows.map((row) => {
+    const placementCount = row[11] as number
+    const propValueRefs = row[12] as number
+    const tagsCsv = row[13] as string | null
+    const tags = tagsCsv === null ? [] : tagsCsv.split('\u001F')
+    return {
+      block: toBlock({
+        id: row[0] as string,
+        content: row[1] as string,
+        type: row[2] as string | null,
+        created_at: row[3] as number,
+        updated_at: row[4] as number,
+        kind: row[5] as string | null,
+      }),
+      placement: toPlacement({
+        id: row[6] as string,
+        block_id: row[7] as string,
+        parent_id: row[8] as string | null,
+        position: row[9] as string,
+        created_at: row[10] as number,
+        // Search results — not editable in-place; reify rule
+        // doesn't fire here.
+        is_reference: 0,
+      }),
+      placementCount,
+      propValueRefCount: propValueRefs,
+      referenceCount: placementCount + propValueRefs,
+      tags,
+      ancestors: [],
+    }
+  })
+}

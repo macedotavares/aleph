@@ -1,0 +1,2677 @@
+// Blocks service — tags, block CRUD, search, tag schemas, block properties,
+// property definitions and the calendar.
+//
+// Port of src-tauri/src/commands/blocks.rs. The SQL is carried over verbatim;
+// only the parameter-binding idiom changes (rusqlite `?1`/`params![]` becomes
+// better-sqlite3 `?` with positional arguments). Ordering clauses are
+// load-bearing — sibling order and the canonical-placement choice both depend
+// on them — so none of them were touched.
+//
+// Every exported function takes `ctx` first (rule §1/§2: services hold the
+// logic, the IPC layer is routing only).
+
+import { randomUUID } from 'node:crypto'
+import type { Database } from 'better-sqlite3'
+import type {
+  AncestorEntry,
+  Block,
+  BlockProperty,
+  BlockTag,
+  BlockWithPlacement,
+  CalendarMonth,
+  CalendarPath,
+  CalendarYear,
+  MissingRequiredProp,
+  Placement,
+  PrimitiveType,
+  PropertyDefinition,
+  PropertySource,
+  PropertyValue,
+  ReferenceEntry,
+  TagSchemaProperty,
+} from '@aleph/shared'
+import {
+  DAYS_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  TAGS_BLOCK_ID,
+  flattenOrgLabel,
+  indexToKey,
+} from '@aleph/org'
+import { AppError, nowMs, type Ctx } from './context.js'
+import {
+  batchCountBlockMentions,
+  buildAncestorPaths,
+  countBlockMentions,
+  stripOrgLinks,
+} from './placements.js'
+
+const MONTH_NAMES: readonly string[] = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+// --- binding helpers --------------------------------------------------------
+//
+// rusqlite's `query_row(..., |row| row.get(0))` is a one-column fetch that
+// yields `Option`/`Result`; these two wrappers give the same shape without
+// repeating the prepare/pluck dance at every call site.
+
+/** First column of the first row, or `undefined` when there is no row. */
+function scalar<T>(db: Database, sql: string, params: unknown[]): T | undefined {
+  return db.prepare<unknown[], T>(sql).pluck().get(...params)
+}
+
+/**
+ * Rows as positional arrays. Needed wherever a SELECT repeats a column name
+ * across joined tables (`b.id` next to `p.id`) — object mode would silently
+ * collapse the duplicate and lose one of them.
+ */
+function rawRows(db: Database, sql: string, params: unknown[]): unknown[][] {
+  return db.prepare<unknown[], unknown[]>(sql).raw().all(...params)
+}
+
+/**
+ * Ensure `blockId` has a placement directly under Library. Idempotent —
+ * no-op when one already exists. The new placement is appended at the end
+ * of Library using a fractional-indexing key derived from the current
+ * child count, matching the format used elsewhere (`indexToKey`). Used to
+ * keep "any tagged block / any block referenced as a property value lives
+ * in the Library" as a hard invariant — see `convertToClone` for the same
+ * rule applied at clone time.
+ */
+export function ensureLibraryPlacement(ctx: Ctx, blockId: string): void {
+  const { db } = ctx
+  const exists =
+    scalar<number>(
+      db,
+      'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?',
+      [blockId, LIBRARY_BLOCK_ID],
+    ) ?? 0
+  if (exists > 0) {
+    return
+  }
+  // Anchor blocks (Root, Library itself, Days, Tags, Properties) must
+  // never be placed under Library — they live at the workspace root.
+  if (
+    blockId === LIBRARY_BLOCK_ID ||
+    blockId === DAYS_BLOCK_ID ||
+    blockId === PROPERTIES_BLOCK_ID ||
+    blockId === ROOT_BLOCK_ID ||
+    blockId === TAGS_BLOCK_ID
+  ) {
+    return
+  }
+  // Calendar descendants (year/month/day blocks) live under Days and
+  // shouldn't be cloned into Library — promoting a day block via a
+  // property-value rebind would create a misleading second "home" for
+  // it under the Library tree.
+  const inCalendar =
+    scalar<number>(
+      db,
+      'WITH RECURSIVE chain(id) AS ( ' +
+        'SELECT parent_id FROM placements WHERE block_id = ? ' +
+        'UNION ' +
+        'SELECT p.parent_id FROM placements p JOIN chain c ON p.block_id = c.id ' +
+        ') ' +
+        'SELECT EXISTS(SELECT 1 FROM chain WHERE id = ?)',
+      [blockId, DAYS_BLOCK_ID],
+    ) ?? 0
+  if (inCalendar > 0) {
+    return
+  }
+  const childCount =
+    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', [
+      LIBRARY_BLOCK_ID,
+    ]) ?? 0
+  const position = indexToKey(childCount)
+  const placementId = randomUUID()
+  const now = nowMs()
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(placementId, blockId, LIBRARY_BLOCK_ID, position, now)
+}
+
+// ---------------------------------------------------------------------------
+// Block CRUD
+// ---------------------------------------------------------------------------
+
+export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
+  const rows = rawRows(
+    ctx.db,
+    'SELECT block_id, tag, created_at FROM block_tags WHERE block_id = ? ORDER BY tag ASC',
+    [blockId],
+  )
+  return rows.map((row) => ({
+    blockId: row[0] as string,
+    tag: row[1] as string,
+    createdAt: row[2] as number,
+  }))
+}
+
+/**
+ * Find the canonical block under the Tags anchor whose content matches
+ * `tag`, creating one if it doesn't exist. Tags are first-class blocks
+ * from this point on — their children form the tag's default-content
+ * template. Each tag block is uniquely identified by name (canonical
+ * lowercase-kebab form, set by the caller). The block lives directly
+ * under `TAGS_BLOCK_ID`; its children are the template tree.
+ */
+export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string {
+  const { db } = ctx
+  const existing = scalar<string>(
+    db,
+    'SELECT b.id FROM blocks b ' +
+      'JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? AND b.content = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    [TAGS_BLOCK_ID, tag],
+  )
+  if (existing !== undefined && existing !== null) {
+    return existing
+  }
+  const blockId = randomUUID()
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  ).run(blockId, tag, now, now)
+  const maxPos =
+    scalar<number>(
+      db,
+      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
+      [TAGS_BLOCK_ID],
+    ) ?? -1
+  const placementId = randomUUID()
+  const pos = `a${maxPos + 1}`
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(placementId, blockId, TAGS_BLOCK_ID, pos, now)
+  return blockId
+}
+
+/**
+ * Recursively copy every descendant of `sourceBlockId` under
+ * `targetBlockId`, generating fresh UUIDs for both blocks and placements.
+ * Source positions are preserved (different parent → no collision). Used by
+ * `addTag` to seed the tag's template tree onto a freshly-tagged block.
+ * When `templateTag` is non-null, every freshly-created block gets
+ * `blocks.template_tag` set to that tag — this drives the colored-bullet UI
+ * affordance and the always-on-top ordering. The marker propagates down the
+ * recursive copy so a template tree two levels deep stays fully marked.
+ */
+export function deepCopySubtree(
+  ctx: Ctx,
+  sourceBlockId: string,
+  targetBlockId: string,
+  now: number,
+  templateTag: string | null,
+): void {
+  const { db } = ctx
+  const children = rawRows(
+    db,
+    'SELECT b.id, b.content, p.position ' +
+      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'AND b.id NOT IN (SELECT id FROM property_definitions) ' +
+      'ORDER BY p.position ASC',
+    [sourceBlockId],
+  )
+  for (const child of children) {
+    const srcChildId = child[0] as string
+    const content = child[1] as string
+    const position = child[2] as string
+    const newBlockId = randomUUID()
+    db.prepare(
+      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
+        'VALUES (?, ?, NULL, ?, ?, ?, ?)',
+    ).run(newBlockId, content, templateTag, srcChildId, now, now)
+    const newPlacementId = randomUUID()
+    db.prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).run(newPlacementId, newBlockId, targetBlockId, position, now)
+    deepCopySubtree(ctx, srcChildId, newBlockId, now, templateTag)
+  }
+}
+
+/**
+ * If `blockId` lives inside the Tags anchor's subtree, return
+ * `[tagBlockId, tagName]`. Used by mutations that change template content —
+ * they need to know which tag to broadcast the change to. Returns null for
+ * blocks outside the Tags subtree (the common case).
+ */
+export function resolveTagForTemplateBlock(
+  ctx: Ctx,
+  blockId: string,
+): [string, string] | null {
+  const { db } = ctx
+  // Walk up the placement chain until we hit either TAGS_BLOCK_ID
+  // (template territory) or a non-tag root (regular content). The
+  // tag block is the descendant of TAGS_BLOCK_ID along this path —
+  // i.e. the block whose parent_id == TAGS_BLOCK_ID.
+  let cur = blockId
+  for (;;) {
+    const parent = scalar<string | null>(
+      db,
+      'SELECT parent_id FROM placements WHERE block_id = ? LIMIT 1',
+      [cur],
+    )
+    if (parent === undefined || parent === null) {
+      return null
+    }
+    if (parent === TAGS_BLOCK_ID) {
+      const name = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [cur])
+      if (name === undefined) {
+        throw AppError.notFound(cur)
+      }
+      return [cur, name]
+    }
+    cur = parent
+  }
+}
+
+/**
+ * Make every block tagged with `tag` carry a copy of the current
+ * template subtree under the tag block. Existing copies are preserved
+ * (matched by `template_source_id`); only missing pieces are added.
+ * This is the broadcast counterpart to `cascadeTrashTemplateCopies`:
+ * when the user authors new template content, every existing tagged
+ * block picks it up automatically.
+ */
+export function syncTagTemplate(ctx: Ctx, tag: string, now: number): void {
+  const { db } = ctx
+  const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
+  const taggedBlocks = rawRows(db, 'SELECT block_id FROM block_tags WHERE tag = ?', [
+    tag,
+  ]).map((row) => row[0] as string)
+  for (const tagged of taggedBlocks) {
+    ensureTemplateSeeded(ctx, tagBlockId, tagged, tag, now)
+    promoteTemplateChildrenToTop(ctx, tagged)
+  }
+}
+
+/**
+ * Recursive worker for `syncTagTemplate`. Walks the source subtree rooted at
+ * `sourceParent` and ensures the structure is mirrored under `targetParent`.
+ * For every source child, either reuses an existing copy (matched by
+ * `template_source_id`) or creates a new copy at the matching position.
+ * Recurses so nested template additions also seed.
+ */
+function ensureTemplateSeeded(
+  ctx: Ctx,
+  sourceParent: string,
+  targetParent: string,
+  tag: string,
+  now: number,
+): void {
+  const { db } = ctx
+  // Skip empty-content sources: they're typically abandoned
+  // drafts (user clicked + in the template outliner, didn't
+  // follow through with typing). Cloning them onto every tagged
+  // block produces blank rows the user can't easily attribute
+  // back to the tag config. A genuinely-empty intentional
+  // template item is rare — when it appears, the user can use
+  // a single space or a placeholder character to re-enable
+  // seeding.
+  const sourceChildren = rawRows(
+    db,
+    'SELECT b.id, b.content, p.position ' +
+      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'AND b.id NOT IN (SELECT id FROM property_definitions) ' +
+      "AND b.content != '' " +
+      'ORDER BY p.position ASC',
+    [sourceParent],
+  )
+  for (const child of sourceChildren) {
+    const srcChildId = child[0] as string
+    const content = child[1] as string
+    const position = child[2] as string
+    // Existing copy under targetParent? Match by template_source_id.
+    const existingCopy = scalar<string>(
+      db,
+      'SELECT b.id FROM blocks b ' +
+        'JOIN placements p ON p.block_id = b.id ' +
+        'WHERE p.parent_id = ? AND b.template_source_id = ? ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+        'LIMIT 1',
+      [targetParent, srcChildId],
+    )
+    let targetChildId: string
+    if (existingCopy !== undefined && existingCopy !== null) {
+      // Repair: copies left empty by an earlier seeding pass
+      // (when the source was created with empty content and
+      // the user typed the name afterwards) get backfilled
+      // here. Bounded to "copy is empty AND source is not"
+      // so user-authored content is never overwritten.
+      if (content !== '') {
+        db.prepare(
+          'UPDATE blocks SET content = ?, updated_at = ? ' +
+            "WHERE id = ? AND content = ''",
+        ).run(content, now, existingCopy)
+      }
+      targetChildId = existingCopy
+    } else {
+      const newId = randomUUID()
+      db.prepare(
+        'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
+          'VALUES (?, ?, NULL, ?, ?, ?, ?)',
+      ).run(newId, content, tag, srcChildId, now, now)
+      const newPlacementId = randomUUID()
+      db.prepare(
+        'INSERT INTO placements (id, block_id, parent_id, position, created_at) ' +
+          'VALUES (?, ?, ?, ?, ?)',
+      ).run(newPlacementId, newId, targetParent, position, now)
+      targetChildId = newId
+    }
+    ensureTemplateSeeded(ctx, srcChildId, targetChildId, tag, now)
+  }
+}
+
+/**
+ * Resequence every direct child of `targetBlockId` so that all blocks
+ * carrying a `template_tag` come first (in their existing relative order),
+ * followed by everything else (also in existing relative order). Positions
+ * are reassigned with `indexToKey(0), indexToKey(1), …` so the resulting
+ * keys stay valid for the fractional-indexing library the renderer uses.
+ * Called from `addTag` after seeding the template so the freshly-copied
+ * children appear at the top regardless of the target's pre-existing
+ * children.
+ */
+function promoteTemplateChildrenToTop(ctx: Ctx, targetBlockId: string): void {
+  const { db } = ctx
+  const rows = rawRows(
+    db,
+    'SELECT p.id, p.position, b.template_tag ' +
+      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY p.position ASC',
+    [targetBlockId],
+  )
+  const templated: string[] = []
+  const normal: string[] = []
+  for (const row of rows) {
+    const placementId = row[0] as string
+    const templateTag = row[2] as string | null
+    if (templateTag !== null) {
+      templated.push(placementId)
+    } else {
+      normal.push(placementId)
+    }
+  }
+  const ordered = [...templated, ...normal]
+  const update = db.prepare('UPDATE placements SET position = ? WHERE id = ?')
+  ordered.forEach((placementId, idx) => {
+    update.run(indexToKey(idx), placementId)
+  })
+}
+
+/**
+ * Wrapper around `findOrCreateTagBlock`. Used by TagView to know which block
+ * to render the template-authoring outliner against. Idempotent — callers
+ * can mount/unmount freely.
+ */
+export function getOrCreateTagBlock(ctx: Ctx, tag: string): string {
+  const now = nowMs()
+  const id = findOrCreateTagBlock(ctx, tag, now)
+  ctx.requestOrgSync()
+  return id
+}
+
+export function addTag(ctx: Ctx, blockId: string, tag: string): void {
+  const { db } = ctx
+  const now = nowMs()
+  db.prepare(
+    'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
+  ).run(blockId, tag, now)
+  // Seed schema properties onto the newly tagged block using tag_properties
+  const tagProps = rawRows(
+    db,
+    'SELECT tp.property_id, b.content FROM tag_properties tp ' +
+      'JOIN blocks b ON b.id = tp.property_id ' +
+      'WHERE tp.tag = ?',
+    [tag],
+  )
+  for (const row of tagProps) {
+    const propertyId = row[0] as string
+    const keyName = row[1] as string
+    const exists =
+      (scalar<number>(
+        db,
+        'SELECT COUNT(*) FROM block_properties WHERE block_id = ? AND property_id = ?',
+        [blockId, propertyId],
+      ) ?? 0) > 0
+    if (!exists) {
+      const propId = randomUUID()
+      db.prepare(
+        'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+          "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
+      ).run(propId, blockId, keyName, propertyId, now, now)
+    }
+  }
+  // Ensure the tag block exists under the Tags anchor (lazy registry —
+  // first time this tag is used, the block springs into existence).
+  const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
+  // Seed the template (tag block's children) onto the target. Template
+  // content gets prepended even when the user has their own notes
+  // underneath. Template-sourced blocks are marked via
+  // `blocks.template_tag` so the UI can render their bullets in a
+  // distinct color and the renumber step can float them to the top.
+  //
+  // Idempotency: if any direct child of the target already carries
+  // `template_tag = <this tag>`, the template was already seeded for
+  // this (block, tag) pair and we skip — re-applying a tag must not
+  // duplicate template children.
+  const alreadySeeded =
+    scalar<number>(
+      db,
+      'SELECT COUNT(*) FROM placements p ' +
+        'JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND b.template_tag = ? ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash)',
+      [blockId, tag],
+    ) ?? 0
+  if (alreadySeeded === 0) {
+    deepCopySubtree(ctx, tagBlockId, blockId, now, tag)
+    promoteTemplateChildrenToTop(ctx, blockId)
+  }
+  // Tagged blocks are canonically Library citizens — ensure a Library
+  // placement exists so breadcrumbs, references, and the bullet's
+  // clone indicator all agree on where the block lives.
+  ensureLibraryPlacement(ctx, blockId)
+  ctx.requestOrgSync()
+}
+
+export function removeTag(ctx: Ctx, blockId: string, tag: string): void {
+  const { db } = ctx
+  db.prepare('DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(blockId, tag)
+  // Remove tag-sourced properties that have no values
+  db.prepare(
+    `DELETE FROM block_properties
+         WHERE block_id = ? AND source = 'tag'
+         AND property_id IN (SELECT property_id FROM tag_properties WHERE tag = ?)
+         AND id NOT IN (SELECT property_id FROM block_property_values)`,
+  ).run(blockId, tag)
+  ctx.requestOrgSync()
+}
+
+/**
+ * Rename `oldName` to `newName` everywhere a tag string appears: on
+ * `block_tags`, on `tag_properties` (preserving the schema binding), and
+ * inside any `block_search_queries.query_json` that references the tag in a
+ * `kind: "tag"` filter node. Bumps `updated_at` on every block touched so
+ * the org-sync watcher rewrites the file with the new tag names. Rejects
+ * empty names, no-ops on identical names, and refuses to rename onto an
+ * existing tag (caller can manually re-tag if a merge is desired).
+ */
+export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
+  if (newName.trim() === '') {
+    throw AppError.invalidInput('tag name cannot be empty')
+  }
+  if (oldName === newName) {
+    return
+  }
+
+  const { db } = ctx
+  const now = nowMs()
+
+  // Collision guard: refuse if anything already uses newName.
+  const collision =
+    scalar<number>(
+      db,
+      'SELECT EXISTS(SELECT 1 FROM block_tags WHERE tag = ?) ' +
+        '+ EXISTS(SELECT 1 FROM tag_properties WHERE tag = ?)',
+      [newName, newName],
+    ) ?? 0
+  if (collision > 0) {
+    throw AppError.invalidInput(`tag '${newName}' already exists`)
+  }
+
+  // Block-tag membership.
+  db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(newName, oldName)
+
+  // Schema binding.
+  db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(newName, oldName)
+
+  // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
+  rewriteSavedQueries(db, 'tag', 'tag', oldName, newName, now)
+
+  // Bump every block now carrying the renamed tag so the org rewriter
+  // emits the new heading-tag string.
+  db.prepare(
+    'UPDATE blocks SET updated_at = ? ' +
+      'WHERE id IN (SELECT block_id FROM block_tags WHERE tag = ?)',
+  ).run(now, newName)
+
+  ctx.requestOrgSync()
+}
+
+/**
+ * Recursively walk a saved filter's JSON, rewriting any node of the given
+ * `kind` whose `field` equals `old` so that it becomes `next`. Returns true
+ * if at least one node was rewritten.
+ *
+ * Used for both identities a query can name by string:
+ *   - `{"kind":"tag","tag":"<name>"}` — tag rename
+ *   - `{"kind":"property","key":"<name>"}` — property rename, since stored
+ *     queries name properties by key rather than UUID (decision [130])
+ *
+ * Walks the JSON generically rather than round-tripping through the typed
+ * filter shape, so a field this code doesn't know about can't be dropped on
+ * the way through.
+ */
+export function rewriteFilterField(
+  value: unknown,
+  kind: string,
+  field: string,
+  old: string,
+  next: string,
+): boolean {
+  if (Array.isArray(value)) {
+    let changed = false
+    for (const entry of value) {
+      if (rewriteFilterField(entry, kind, field, old, next)) {
+        changed = true
+      }
+    }
+    return changed
+  }
+  if (typeof value === 'object' && value !== null) {
+    const map = value as Record<string, unknown>
+    let changed = false
+    const isTargetNode = typeof map['kind'] === 'string' && map['kind'] === kind
+    if (isTargetNode) {
+      if (Object.prototype.hasOwnProperty.call(map, field)) {
+        if (map[field] === old) {
+          map[field] = next
+          changed = true
+        }
+      }
+    }
+    for (const key of Object.keys(map)) {
+      if (rewriteFilterField(map[key], kind, field, old, next)) {
+        changed = true
+      }
+    }
+    return changed
+  }
+  return false
+}
+
+/**
+ * Serialize a parsed JSON value the way `serde_json::to_string` does: keys
+ * sorted (serde_json's default `Value` map is a BTreeMap) and no whitespace.
+ * The saved query text is re-parsed on read, so ordering is not semantically
+ * load-bearing — but the org file carries this string verbatim on its
+ * `:QUERY:` line, and matching the Rust byte-for-byte keeps the differential
+ * harness comparing like with like.
+ */
+function stringifyStable(value: unknown): string {
+  if (value === null || value === undefined) return 'null'
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return JSON.stringify(value) ?? 'null'
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stringifyStable).join(',')}]`
+  }
+  if (typeof value === 'object') {
+    const map = value as Record<string, unknown>
+    const keys = Object.keys(map).sort()
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${stringifyStable(map[k])}`).join(',')}}`
+  }
+  return 'null'
+}
+
+/**
+ * Rewrite every saved search query that names `old` via `kind`/`field`.
+ * Shared by the tag and property rename paths — both have to keep saved
+ * searches pointing at the thing the user renamed, or the search silently
+ * stops matching.
+ */
+function rewriteSavedQueries(
+  db: Database,
+  kind: string,
+  field: string,
+  old: string,
+  next: string,
+  now: number,
+): void {
+  const rows = rawRows(db, 'SELECT block_id, query_json FROM block_search_queries', [])
+  for (const row of rows) {
+    const blockId = row[0] as string
+    const jsonText = row[1] as string
+    let value: unknown
+    try {
+      value = JSON.parse(jsonText)
+    } catch {
+      // Malformed JSON: leave it. setBlockKind clears such rows itself.
+      continue
+    }
+    if (rewriteFilterField(value, kind, field, old, next)) {
+      const updated = stringifyStable(value)
+      db.prepare(
+        'UPDATE block_search_queries SET query_json = ?, updated_at = ? WHERE block_id = ?',
+      ).run(updated, now, blockId)
+      // Bump the search-node block so org-sync picks up the JSON.
+      db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
+    }
+  }
+}
+
+export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
+  const { db } = ctx
+
+  // Escape FTS5 special characters and add prefix matching
+  const ftsQuery = `"${query.replace(/"/g, '""')}"*`
+  const tagPattern = `%${query}%`
+
+  // LEFT JOIN against the canonical placement (Library wins, else
+  // oldest) so orphan blocks — most importantly property-value blocks
+  // that intentionally have no placement — still surface in mention
+  // search. NULL placement fields are coerced to safe defaults; the
+  // mention-insertion path only reads `block.id`, so synthetic
+  // placement metadata is harmless.
+  const rows = rawRows(
+    db,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                COALESCE(p.id, '') AS p_id,
+                b.id AS p_block_id,
+                p.parent_id,
+                COALESCE(p.position, '') AS p_position,
+                COALESCE(p.created_at, b.created_at) AS p_created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
+         FROM blocks b
+         LEFT JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?) DESC, created_at ASC
+             LIMIT 1
+         )
+         WHERE (
+             b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+             OR EXISTS (
+                 SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag LIKE ?
+             )
+         )
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY b.updated_at DESC
+         LIMIT 20`,
+    // The Rust bound ?1 = fts, ?2 = tag pattern, ?3 = Library; the ordering
+    // clause's `?` comes first in the statement text, so the positional
+    // arguments are re-ordered to match — the SQL itself is unchanged.
+    [LIBRARY_BLOCK_ID, ftsQuery, tagPattern],
+  )
+
+  const items: BlockWithPlacement[] = rows.map((row) => {
+    const placementCount = row[10] as number
+    const propValueRefs = row[11] as number
+    return {
+      block: {
+        id: row[0] as string,
+        content: row[1] as string,
+        type: row[2] as PrimitiveType | null,
+        kind: row[12] as Block['kind'],
+        createdAt: row[3] as number,
+        updatedAt: row[4] as number,
+      },
+      placement: {
+        id: row[5] as string,
+        blockId: row[6] as string,
+        parentId: row[7] as string | null,
+        position: row[8] as string,
+        createdAt: row[9] as number,
+        // Search results — reify rule isn't reachable here.
+        isReference: false,
+      },
+      placementCount,
+      propValueRefCount: propValueRefs,
+      referenceCount: placementCount + propValueRefs,
+      tags: [],
+      ancestors: [],
+    }
+  })
+
+  const ids = items.map((i) => i.block.id)
+  const mentionCounts = batchCountBlockMentions(ctx, ids)
+
+  // Batch-load tags so mention / global-search rows can render the
+  // block's #tags inline without a per-row fetch. One IN-list query
+  // for the whole result set.
+  const tagMap = new Map<string, string[]>()
+  if (ids.length > 0) {
+    const placeholders = ids.map(() => '?').join(',')
+    const sql = `SELECT block_id, tag FROM block_tags
+             WHERE block_id IN (${placeholders})
+             ORDER BY tag ASC`
+    for (const row of rawRows(db, sql, ids)) {
+      const blockId = row[0] as string
+      const tag = row[1] as string
+      const list = tagMap.get(blockId)
+      if (list === undefined) {
+        tagMap.set(blockId, [tag])
+      } else {
+        list.push(tag)
+      }
+    }
+  }
+
+  // Batch-walk ancestor chains for breadcrumb display. Reuses the same
+  // helper that powers the references panel breadcrumbs.
+  const parentIds = items.map((i) => i.placement.parentId)
+  const ancestorMap = buildAncestorPaths(ctx, parentIds)
+
+  for (const item of items) {
+    const c = mentionCounts.get(item.block.id)
+    if (c !== undefined) {
+      item.referenceCount += c
+    }
+    const tags = tagMap.get(item.block.id)
+    if (tags !== undefined) {
+      item.tags = tags
+      tagMap.delete(item.block.id)
+    }
+    const pid = item.placement.parentId
+    if (pid !== null && pid !== undefined) {
+      const entries = ancestorMap.get(pid)
+      if (entries !== undefined) {
+        item.ancestors = [...entries]
+      }
+    }
+  }
+  return items
+}
+
+/**
+ * Count visible "renderings" of this block: outline placements +
+ * property-value references. Drives the clone-bullet decision in both
+ * outline rows and property-value rows: a block with `> 1` rendering is
+ * rendered as a diamond (one of multiple); `<= 1` rendering stays round
+ * (this is the only rendering, or an unplaced/private orphan). Mentions
+ * are excluded — they're inline links that don't render the block's
+ * structure, so they don't make the block a clone in the bullet sense.
+ */
+export function getRenderingCount(ctx: Ctx, id: string): number {
+  const { db } = ctx
+  const placements =
+    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+  const propRefs =
+    scalar<number>(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', [
+      id,
+    ]) ?? 0
+  return placements + propRefs
+}
+
+/**
+ * Count placements that anchor this block somewhere in the tree. Used to
+ * drive the property-value clone-bullet decision: a value pointing to a
+ * block with `>= 1` placement is shared with the rest of the workspace
+ * (a clone-display); orphan targets stay round.
+ */
+export function getPlacementCount(ctx: Ctx, id: string): number {
+  return (
+    scalar<number>(ctx.db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+  )
+}
+
+/**
+ * Total references to a block: outline placements + appearances as a
+ * property value + inline mentions in other blocks. Used by property-value
+ * rows (which don't get the count from a listing query) to render the
+ * reference badge.
+ */
+export function getReferenceCount(ctx: Ctx, id: string): number {
+  const { db } = ctx
+  const placements =
+    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+  const propRefs =
+    scalar<number>(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', [
+      id,
+    ]) ?? 0
+  const mentions = countBlockMentions(ctx, id)
+  return placements + propRefs + mentions
+}
+
+/**
+ * For a block that has no placement (e.g. an orphan property-value block),
+ * return the id of the block that owns the property field referencing it,
+ * so the UI can navigate "to where this block is visible". Returns null if
+ * no such reference exists.
+ */
+export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
+  const owner = scalar<string>(
+    ctx.db,
+    `SELECT bp.block_id
+             FROM block_property_values bpv
+             JOIN block_properties bp ON bp.id = bpv.property_id
+             WHERE bpv.ref_block_id = ?
+             LIMIT 1`,
+    [blockId],
+  )
+  return owner ?? null
+}
+
+export function getBlock(ctx: Ctx, id: string): Block {
+  const row = rawRows(
+    ctx.db,
+    'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
+    [id],
+  )[0]
+  if (row === undefined) {
+    throw AppError.notFound(id)
+  }
+  return {
+    id: row[0] as string,
+    content: row[1] as string,
+    type: row[2] as PrimitiveType | null,
+    kind: row[5] as Block['kind'],
+    createdAt: row[3] as number,
+    updatedAt: row[4] as number,
+  }
+}
+
+export function createBlock(
+  ctx: Ctx,
+  content: string,
+  blockType: string | null,
+  parentId: string | null,
+  position: string,
+): BlockWithPlacement {
+  const { db } = ctx
+
+  // Reject direct children under calendar-managed blocks.
+  // Only calendar commands (getOrCreateToday) may create year/month/day blocks.
+  // Users may only create children under day blocks.
+  if (parentId !== null) {
+    if (parentId === DAYS_BLOCK_ID) {
+      throw AppError.invalidInput(
+        'Cannot create blocks directly under Calendar. Use the calendar to navigate to a day.',
+      )
+    }
+    // Check if parent is a year or month block (child or grandchild of Calendar)
+    const isYear =
+      (scalar<number>(
+        db,
+        'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?',
+        [parentId, DAYS_BLOCK_ID],
+      ) ?? 0) > 0
+    if (isYear) {
+      throw AppError.invalidInput(
+        'Cannot create blocks directly under a calendar year. Navigate to a specific day.',
+      )
+    }
+    // Check if parent is a month block (grandchild of Calendar)
+    const isMonth =
+      (scalar<number>(
+        db,
+        'SELECT COUNT(*) FROM placements p1 ' +
+          'JOIN placements p2 ON p2.block_id = p1.parent_id ' +
+          'WHERE p1.block_id = ? AND p2.parent_id = ?',
+        [parentId, DAYS_BLOCK_ID],
+      ) ?? 0) > 0
+    if (isMonth) {
+      throw AppError.invalidInput(
+        'Cannot create blocks directly under a calendar month. Navigate to a specific day.',
+      )
+    }
+  }
+
+  const now = nowMs()
+  const blockId = randomUUID()
+  const placementId = randomUUID()
+
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(blockId, content, blockType, now, now)
+
+  // `parentId = null` means "orphan block, not placed in the tree" —
+  // used for property-value blocks whose only existence is the prop@
+  // reference in another block's drawer. Skip the placements insert in
+  // that case; callers that want a tree node must pass a real parent.
+  let placementCount = 0
+  if (parentId !== null) {
+    db.prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).run(placementId, blockId, parentId, position, now)
+    placementCount = 1
+  }
+
+  // Template-content authoring: if this block was created inside a tag
+  // block's subtree, broadcast the current template to every block
+  // tagged with that tag. This is what makes "default content" feel
+  // alive — adding a new line to a tag's template instantly seeds it
+  // on every existing tagged node.
+  if (parentId !== null) {
+    let resolved: [string, string] | null = null
+    try {
+      resolved = resolveTagForTemplateBlock(ctx, parentId)
+    } catch {
+      // The Rust matched only on `Ok(Some(_))`; an error walking the
+      // chain leaves the template untouched rather than failing the
+      // create.
+      resolved = null
+    }
+    if (resolved !== null) {
+      syncTagTemplate(ctx, resolved[1], now)
+    }
+  }
+
+  const result: BlockWithPlacement = {
+    block: {
+      id: blockId,
+      content,
+      type: blockType as PrimitiveType | null,
+      kind: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+    placement: {
+      id: placementId,
+      blockId,
+      parentId,
+      position,
+      createdAt: now,
+      // Fresh block = its own home, not a reference to anything.
+      isReference: false,
+    },
+    placementCount,
+    // Newly-created blocks have no property-value references yet.
+    propValueRefCount: 0,
+    referenceCount: placementCount,
+    tags: [],
+    ancestors: [],
+  }
+
+  ctx.requestOrgSync()
+
+  return result
+}
+
+export function updateBlock(
+  ctx: Ctx,
+  id: string,
+  content: string,
+  blockType: string | null,
+): Block {
+  const { db } = ctx
+  const now = nowMs()
+
+  // Property-definition rename collision check. Property defs are
+  // matched by name via `findOrCreatePropertyDefinition`; two defs
+  // sharing a name produces undefined lookup behavior. When this block
+  // is a property def and the new name (trimmed) is already owned by a
+  // different def, reject the rename. Caller surfaces the error inline.
+  const isPropertyDef =
+    scalar<number>(db, 'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)', [
+      id,
+    ]) ?? 0
+  if (isPropertyDef > 0) {
+    const trimmed = content.trim()
+    if (trimmed !== '') {
+      const collision =
+        scalar<number>(
+          db,
+          'SELECT EXISTS( ' +
+            'SELECT 1 FROM property_definitions pd ' +
+            'JOIN blocks b ON b.id = pd.id ' +
+            'WHERE b.content = ? AND pd.id != ? ' +
+            'AND b.id NOT IN (SELECT block_id FROM trash))',
+          [trimmed, id],
+        ) ?? 0
+      if (collision > 0) {
+        throw AppError.invalidInput(`Property "${trimmed}" already exists.`)
+      }
+    }
+  }
+
+  // Capture the pre-update content so we can decide which template
+  // copies are still "unedited" (i.e., match the source) and should
+  // therefore receive the new content. Copies that have diverged from
+  // the source's old content are user-edited and stay put.
+  const priorContent = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [id])
+
+  const rows = db
+    .prepare('UPDATE blocks SET content = ?, type = ?, updated_at = ? WHERE id = ?')
+    .run(content, blockType, now, id).changes
+
+  if (rows === 0) {
+    throw AppError.notFound(id)
+  }
+
+  // If this block is a template source (has copies elsewhere via
+  // `template_source_id`), propagate the content change to copies
+  // that haven't been edited by the user. The "unedited" gate is
+  // `copy.content == priorContent` — copies that already diverged
+  // from the source represent user authorship and must not be
+  // overwritten. Without this, users would have to type their template
+  // names twice (once at the source, once on every existing copy),
+  // and the bullet-but-no-content rendering bug returns.
+  if (priorContent !== undefined && priorContent !== null) {
+    if (priorContent !== content) {
+      db.prepare(
+        'UPDATE blocks SET content = ?, updated_at = ? ' +
+          'WHERE template_source_id = ? AND content = ? ' +
+          'AND id NOT IN (SELECT block_id FROM trash)',
+      ).run(content, now, id, priorContent)
+    }
+  }
+
+  // When the edit is on a tag-template node (descendant of a tag
+  // block under the Tags anchor), re-run the tag-wide sync. The
+  // createBlock hook above only seeds non-empty sources, so a
+  // brand-new template item is born blank → unseeded; the user's
+  // first keystroke into it lands here, which is when the sync
+  // should propagate. Idempotent for non-template blocks (resolves
+  // to null and does nothing).
+  let resolvedTag: [string, string] | null = null
+  try {
+    resolvedTag = resolveTagForTemplateBlock(ctx, id)
+  } catch {
+    resolvedTag = null
+  }
+  if (resolvedTag !== null) {
+    // Skip when the source is still empty — same rule as
+    // ensureTemplateSeeded — and when priorContent was already
+    // non-empty (in which case the in-place propagation above
+    // covered it; running sync would be redundant).
+    if (content !== '' && (priorContent ?? '') === '') {
+      syncTagTemplate(ctx, resolvedTag[1], now)
+    }
+  }
+
+  const blockRow = rawRows(
+    db,
+    'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
+    [id],
+  )[0]
+  if (blockRow === undefined) {
+    throw AppError.notFound(id)
+  }
+  const block: Block = {
+    id: blockRow[0] as string,
+    content: blockRow[1] as string,
+    type: blockRow[2] as PrimitiveType | null,
+    kind: blockRow[5] as Block['kind'],
+    createdAt: blockRow[3] as number,
+    updatedAt: blockRow[4] as number,
+  }
+
+  // Keep block_property_values.value in sync when this block is referenced.
+  // Strip inline-link pills out of the content first: the value field is
+  // the rendered LABEL of `[[id:VALUE_BLOCK][label]]` in the holder's
+  // drawer, not a verbatim copy of the block. Storing pill source here
+  // would make the serializer wrap it again — `[[id:VALUE_BLOCK][text
+  // [[id:Y][m]]]]` — and the parser would chop at the inner `]`,
+  // splitting a single value into multiple corrupted entries.
+  //
+  // Restrict the update to values whose current label still matches the
+  // OLD canonical's label — those are default-labeled mentions that
+  // should follow the canonical. Custom labels (where value.value
+  // doesn't match the prior label) are preserved by the WHERE clause,
+  // so a user-customized property-value label survives canonical
+  // renames.
+  const valueNewLabel = stripOrgLinks(content)
+  const valueOldLabel = stripOrgLinks(priorContent ?? '')
+  if (valueOldLabel !== '' && valueOldLabel !== valueNewLabel) {
+    db.prepare(
+      `UPDATE block_property_values SET value = ?, updated_at = ?
+             WHERE ref_block_id = ? AND value = ?`,
+    ).run(valueNewLabel, now, id, valueOldLabel)
+  }
+
+  // Label propagation across mentioning blocks. When the canonical's
+  // content changes, every block that contains `[[id:<id>][oldLabel]]`
+  // — i.e. a *default-labeled* mention — needs its saved content
+  // rewritten so the link's label catches up to the new canonical.
+  // Custom-labeled mentions (`[[id:<id>][somethingElse]]`) are
+  // left alone by the substring match: the old pattern simply doesn't
+  // appear in their content.
+  //
+  // Why this lives in the data layer rather than the runtime:
+  //   - `useAutoRenamePills` only updates pills in *mounted* rows. If
+  //     the user renames a canonical while a mentioning block is
+  //     unmounted (closed reference panel, hoisted elsewhere,
+  //     pinned-tree-only), the saved content drifts. When the row
+  //     eventually mounts, the runtime classification sees a
+  //     mismatch and treats the (now-stale) default label as custom
+  //     — auto-rename never catches up.
+  //   - Doing this in the data layer keeps the saved content the
+  //     source-of-truth invariant: default mentions ALWAYS match the
+  //     canonical's current label in storage. The classification
+  //     heuristic at mount time then works reliably.
+  //   - Custom labels (selection-mention with kept selected text;
+  //     future explicit aliases) are preserved by definition — the
+  //     substring match misses them.
+  if (priorContent !== undefined && priorContent !== null) {
+    if (priorContent !== '' && priorContent !== content) {
+      const oldLabel = flattenOrgLabel(priorContent)
+      const newLabel = flattenOrgLabel(content)
+      if (oldLabel !== '' && oldLabel !== newLabel) {
+        const oldPattern = `[[id:${id}][${oldLabel}]]`
+        const newPattern = `[[id:${id}][${newLabel}]]`
+        // FTS-prefilter to candidate blocks containing the id literal.
+        // Saves a full table scan; the final `includes` check below
+        // narrows to actual matches.
+        const ftsQuery = `"${id}"`
+        const candidates = rawRows(
+          db,
+          `SELECT b.id, b.content FROM blocks b
+                     WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+                       AND b.id NOT IN (SELECT block_id FROM trash)
+                       AND b.id != ?`,
+          [ftsQuery, id],
+        )
+        for (const candidate of candidates) {
+          const otherId = candidate[0] as string
+          const otherContent = candidate[1] as string
+          if (!otherContent.includes(oldPattern)) {
+            continue
+          }
+          const updated = otherContent.split(oldPattern).join(newPattern)
+          db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(
+            updated,
+            now,
+            otherId,
+          )
+        }
+      }
+    }
+  }
+
+  // If this block is a property definition, update block_properties.key
+  // for all properties referencing this definition.
+  db.prepare(
+    'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?',
+  ).run(content, now, id)
+
+  ctx.requestOrgSync()
+
+  return block
+}
+
+/**
+ * Convert the first whole-word case-insensitive occurrence of
+ * `targetLabel` in `sourceBlockId`'s content into an org link
+ * `[[id:<targetBlockId>][<matched text>]]`. Spans already inside an
+ * existing `[[id:...]]` link are skipped, so the operation is idempotent
+ * against repeat clicks. Returns the updated block.
+ */
+export function linkUnlinkedMention(
+  ctx: Ctx,
+  sourceBlockId: string,
+  targetBlockId: string,
+  targetLabel: string,
+): Block {
+  const { db } = ctx
+  const now = nowMs()
+
+  const content = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [
+    sourceBlockId,
+  ])
+  if (content === undefined) {
+    throw AppError.notFound(sourceBlockId)
+  }
+
+  const newContent = spliceFirstWholeWord(content, targetLabel, targetBlockId)
+  if (newContent === null) {
+    throw AppError.invalidInput('no unlinked mention found in source block')
+  }
+
+  db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(
+    newContent,
+    now,
+    sourceBlockId,
+  )
+
+  const row = rawRows(
+    db,
+    'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
+    [sourceBlockId],
+  )[0]
+  if (row === undefined) {
+    throw AppError.notFound(sourceBlockId)
+  }
+  const block: Block = {
+    id: row[0] as string,
+    content: row[1] as string,
+    type: row[2] as PrimitiveType | null,
+    kind: row[5] as Block['kind'],
+    createdAt: row[3] as number,
+    updatedAt: row[4] as number,
+  }
+
+  ctx.requestOrgSync()
+  return block
+}
+
+// Rust's `char::is_alphanumeric` is `is_alphabetic() || is_numeric()`, i.e.
+// the Alphabetic derived property plus the numeric general categories.
+const ALPHANUMERIC = /[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}]/u
+
+/** The code point starting at `idx`, or null when `idx` is past the end. */
+function charAt(s: string, idx: number): string | null {
+  if (idx >= s.length) return null
+  const cp = s.codePointAt(idx)
+  return cp === undefined ? null : String.fromCodePoint(cp)
+}
+
+/** The code point ending just before `idx`, or null at the start of the string. */
+function charBefore(s: string, idx: number): string | null {
+  if (idx === 0) return null
+  const prev = s.charCodeAt(idx - 1)
+  // A trailing surrogate means the character actually starts one unit earlier.
+  if (prev >= 0xdc00 && prev <= 0xdfff && idx >= 2) {
+    const lead = s.charCodeAt(idx - 2)
+    if (lead >= 0xd800 && lead <= 0xdbff) {
+      return s.slice(idx - 2, idx)
+    }
+  }
+  return s[idx - 1] ?? null
+}
+
+/**
+ * Is `idx` a character boundary? The Rust asked this of byte offsets; the
+ * JS analogue is "not the trailing half of a surrogate pair".
+ */
+function isCharBoundary(s: string, idx: number): boolean {
+  if (idx <= 0 || idx >= s.length) return true
+  const unit = s.charCodeAt(idx)
+  return !(unit >= 0xdc00 && unit <= 0xdfff)
+}
+
+/**
+ * Find the first whole-word, case-insensitive occurrence of `label` in
+ * `content` that is not already inside an `[[id:...]]` link, and replace
+ * it with `[[id:<targetId>][<matched>]]`. The matched casing from the
+ * source is preserved as the link label so the visible text doesn't
+ * shift. Returns null if no unlinked occurrence exists.
+ *
+ * Scanning walks code points (not code units) for the same reason the Rust
+ * walked `char_indices` rather than raw bytes: a candidate must never start
+ * or end inside a character, or "não" and friends would match spuriously.
+ */
+export function spliceFirstWholeWord(
+  content: string,
+  label: string,
+  targetId: string,
+): string | null {
+  if (label === '') {
+    return null
+  }
+  const labelLower = label.toLowerCase()
+  const lower = content.toLowerCase()
+  const n = labelLower.length
+  const total = lower.length
+
+  let skipUntil: number | null = null
+
+  // Iterate at character boundaries only.
+  for (let i = 0; i < content.length; ) {
+    const cp = content.codePointAt(i)
+    const step = cp !== undefined && cp > 0xffff ? 2 : 1
+    const advance = (): void => {
+      i += step
+    }
+
+    if (i + n > total) {
+      break
+    }
+    // If we're inside an existing org link span, skip past it.
+    if (skipUntil !== null) {
+      if (i < skipUntil) {
+        advance()
+        continue
+      }
+      skipUntil = null
+    }
+    if (content.startsWith('[[id:', i)) {
+      const close = content.indexOf(']]', i)
+      if (close !== -1) {
+        skipUntil = close + 2
+        advance()
+        continue
+      }
+    }
+    // Whole-word boundary check + case-insensitive match.
+    const end = i + n
+    // `end` must land on a character boundary in `lower` before we can
+    // slice or compare. `lower` and `content` share offsets only when
+    // lowercasing preserves length, so slice from `lower` and inspect
+    // word boundaries in `content` (whose boundaries match `i`).
+    if (!isCharBoundary(lower, end)) {
+      advance()
+      continue
+    }
+    if (lower.slice(i, end) !== labelLower) {
+      advance()
+      continue
+    }
+    const before = charBefore(content, i)
+    const beforeOk = before === null ? true : !ALPHANUMERIC.test(before)
+    const after = charAt(content, end)
+    const afterOk = after === null ? true : !ALPHANUMERIC.test(after)
+    if (!beforeOk || !afterOk) {
+      advance()
+      continue
+    }
+    const matched = content.slice(i, end)
+    return `${content.slice(0, i)}[[id:${targetId}][${matched}]]${content.slice(end)}`
+  }
+  return null
+}
+
+export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
+  const { db } = ctx
+  // One row per tagged block, at its canonical placement (Library wins;
+  // otherwise oldest). Same rule as `pickCanonicalPlacement` in
+  // placements.ts — applied here in bulk so the Tagged blocks listing
+  // isn't multiplied by clones.
+  const rawResults = rawRows(
+    db,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
+         FROM blocks b
+         JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?) DESC, created_at ASC
+             LIMIT 1
+         )
+         JOIN block_tags bt ON bt.block_id = b.id
+         WHERE bt.tag = ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY b.updated_at DESC
+         LIMIT 200`,
+    // The ordering clause's placeholder comes first in the statement text,
+    // so Library binds before the tag — the SQL is unchanged.
+    [LIBRARY_BLOCK_ID, tag],
+  )
+
+  const rows = rawResults.map((row) => {
+    const placementCount = row[10] as number
+    const propValueRefs = row[11] as number
+    const block: Block = {
+      id: row[0] as string,
+      content: row[1] as string,
+      type: row[2] as PrimitiveType | null,
+      kind: row[12] as Block['kind'],
+      createdAt: row[3] as number,
+      updatedAt: row[4] as number,
+    }
+    const placement: Placement = {
+      id: row[5] as string,
+      blockId: row[6] as string,
+      parentId: row[7] as string | null,
+      position: row[8] as string,
+      createdAt: row[9] as number,
+      // getBlocksByTag listing — reify rule isn't reachable here.
+      isReference: false,
+    }
+    return {
+      block,
+      placement,
+      placementCount,
+      referenceCount: placementCount + propValueRefs,
+    }
+  })
+
+  const parentIds = rows.map((r) => r.placement.parentId)
+  const ancestorMap = buildAncestorPaths(ctx, parentIds)
+
+  return rows.map(({ block, placement, placementCount, referenceCount }) => {
+    const total = referenceCount + countBlockMentions(ctx, block.id)
+    const pid = placement.parentId
+    const ancestors: AncestorEntry[] =
+      pid !== null && pid !== undefined ? [...(ancestorMap.get(pid) ?? [])] : []
+    return {
+      block,
+      placement,
+      placementCount,
+      referenceCount: total,
+      ancestors,
+    }
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Tag-property linking (replaces tag_schemas)
+// ---------------------------------------------------------------------------
+
+export function getTagSchema(ctx: Ctx, tag: string): TagSchemaProperty[] {
+  return getTagSchemaInner(ctx.db, tag)
+}
+
+export function addTagProperty(
+  ctx: Ctx,
+  tag: string,
+  propertyId: string,
+): TagSchemaProperty[] {
+  const { db } = ctx
+  const now = nowMs()
+  // Get next position
+  const maxPos =
+    scalar<number>(
+      db,
+      'SELECT COALESCE(MAX(position), -1) FROM tag_properties WHERE tag = ?',
+      [tag],
+    ) ?? -1
+  db.prepare(
+    'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
+  ).run(tag, propertyId, maxPos + 1, now)
+  // Re-home the property def under the Properties anchor if its placement
+  // there has gone missing (def was created earlier, then removed from
+  // the Properties listing). Without this, binding the def to a tag
+  // schema leaves it invisible — `useChildren(PROPERTIES_BLOCK_ID)` won't
+  // surface it and the schema row renders as a blank placeholder.
+  const hasPlacement =
+    db
+      .prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ? LIMIT 1')
+      .get(propertyId, PROPERTIES_BLOCK_ID) !== undefined
+  if (!hasPlacement) {
+    const maxPropsPos =
+      scalar<number>(
+        db,
+        'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
+        [PROPERTIES_BLOCK_ID],
+      ) ?? -1
+    const placementId = randomUUID()
+    const pos = `a${maxPropsPos + 1}`
+    db.prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).run(placementId, propertyId, PROPERTIES_BLOCK_ID, pos, now)
+  }
+  // Get property name for the key column
+  const keyName =
+    scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [propertyId]) ?? ''
+  // Seed empty property on all existing blocks with this tag (in a single transaction)
+  db.transaction(() => {
+    const blockIds = rawRows(db, 'SELECT block_id FROM block_tags WHERE tag = ?', [tag]).map(
+      (row) => row[0] as string,
+    )
+    for (const blockId of blockIds) {
+      // Existing 'trashed' rows (preserved from a previous removal) get
+      // revived back to 'tag' so the user's old values reappear under the
+      // restored schema entry. Fresh blocks get a new empty 'tag' row.
+      const existingSource = scalar<string>(
+        db,
+        'SELECT source FROM block_properties WHERE block_id = ? AND property_id = ?',
+        [blockId, propertyId],
+      )
+      if (existingSource === undefined) {
+        const propId = randomUUID()
+        db.prepare(
+          'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+            "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
+        ).run(propId, blockId, keyName, propertyId, now, now)
+      } else if (existingSource === 'trashed') {
+        db.prepare(
+          "UPDATE block_properties SET source = 'tag', updated_at = ? " +
+            'WHERE block_id = ? AND property_id = ?',
+        ).run(now, blockId, propertyId)
+      }
+    }
+  })()
+  ctx.requestOrgSync()
+  // Return updated schema
+  return getTagSchemaInner(db, tag)
+}
+
+export function removeTagProperty(
+  ctx: Ctx,
+  tag: string,
+  propertyId: string,
+): TagSchemaProperty[] {
+  const { db } = ctx
+  const now = nowMs()
+  db.prepare('DELETE FROM tag_properties WHERE tag = ? AND property_id = ?').run(
+    tag,
+    propertyId,
+  )
+  // Properties with no values are removed entirely; properties that hold a
+  // user-set value are kept but flipped to 'trashed' so the UI can flag
+  // them as orphaned-from-schema.
+  db.prepare(
+    `DELETE FROM block_properties
+         WHERE property_id = ? AND source = 'tag'
+         AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)
+         AND id NOT IN (SELECT property_id FROM block_property_values)`,
+  ).run(propertyId, tag)
+  db.prepare(
+    `UPDATE block_properties SET source = 'trashed', updated_at = ?
+         WHERE property_id = ? AND source = 'tag'
+         AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)`,
+  ).run(now, propertyId, tag)
+  ctx.requestOrgSync()
+  return getTagSchemaInner(db, tag)
+}
+
+/**
+ * Kept as a wrapper for backward compat. `propType` is honored only when a
+ * fresh property definition is created — for an existing definition (matched
+ * by name), the type stays put. Edit the type explicitly via
+ * `updatePropertyDefinition`.
+ */
+export function addSchemaProperty(
+  ctx: Ctx,
+  tag: string,
+  key: string,
+  propType: string | null,
+): TagSchemaProperty[] {
+  const now = nowMs()
+  const defId = findOrCreatePropertyDefinition(ctx.db, key, now, propType)
+  return addTagProperty(ctx, tag, defId)
+}
+
+export function removeSchemaProperty(
+  ctx: Ctx,
+  tag: string,
+  key: string,
+): TagSchemaProperty[] {
+  const { db } = ctx
+  // Find property definition by name
+  const defId = scalar<string>(
+    db,
+    'SELECT pd.id FROM property_definitions pd ' +
+      'JOIN blocks b ON b.id = pd.id ' +
+      'WHERE b.content = ?',
+    [key],
+  )
+  if (defId !== undefined && defId !== null) {
+    return removeTagProperty(ctx, tag, defId)
+  }
+  return getTagSchemaInner(db, tag)
+}
+
+function getTagSchemaInner(db: Database, tag: string): TagSchemaProperty[] {
+  const rows = rawRows(
+    db,
+    'SELECT tp.tag, tp.property_id, tp.position, tp.required, tp.created_at ' +
+      'FROM tag_properties tp ' +
+      'WHERE tp.tag = ? ' +
+      'ORDER BY tp.position ASC',
+    [tag],
+  )
+  return rows.map((row) => ({
+    tag: row[0] as string,
+    propertyId: row[1] as string,
+    position: row[2] as number,
+    required: (row[3] as number) !== 0,
+    createdAt: row[4] as number,
+  }))
+}
+
+export function updateTagPropertyRequired(
+  ctx: Ctx,
+  tag: string,
+  propertyId: string,
+  required: boolean,
+): void {
+  ctx.db
+    .prepare('UPDATE tag_properties SET required = ? WHERE tag = ? AND property_id = ?')
+    .run(required ? 1 : 0, tag, propertyId)
+  ctx.requestOrgSync()
+}
+
+/**
+ * Reorder a tag's schema rows. `orderedPropertyIds` is the full new ordering
+ * — every property id currently bound to the tag must appear exactly once.
+ * Positions are assigned 0..N matching the supplied order. The user invokes
+ * this from TagSchemaList via Cmd+↑/↓ on a focused schema row. See
+ * architecture-audit R10 for the larger refactor (schema bindings as
+ * `is_reference=1` placements under the tag block) that would let the
+ * canvas-level reorder hooks just work, retiring this command.
+ */
+export function reorderTagProperties(
+  ctx: Ctx,
+  tag: string,
+  orderedPropertyIds: string[],
+): void {
+  const { db } = ctx
+  db.transaction(() => {
+    const update = db.prepare(
+      'UPDATE tag_properties SET position = ? WHERE tag = ? AND property_id = ?',
+    )
+    orderedPropertyIds.forEach((pid, idx) => {
+      update.run(idx, tag, pid)
+    })
+  })()
+  ctx.requestOrgSync()
+}
+
+/**
+ * Return the set of required property definitions on `tag` that `blockId`
+ * has not yet filled. A property counts as filled when at least one
+ * `block_property_values` row carries a non-empty `value` (post-trim) OR a
+ * non-null `ref_block_id`. The frontend uses this to drive the inline
+ * apply-tag prompt. Boolean properties are excluded — they're always
+ * "filled" by definition (true / false).
+ */
+export function getMissingRequiredProps(
+  ctx: Ctx,
+  blockId: string,
+  tag: string,
+): MissingRequiredProp[] {
+  const rows = rawRows(
+    ctx.db,
+    'SELECT tp.property_id, b.content, pd.type, pd.multi ' +
+      'FROM tag_properties tp ' +
+      'JOIN blocks b ON b.id = tp.property_id ' +
+      'JOIN property_definitions pd ON pd.id = tp.property_id ' +
+      'WHERE tp.tag = ? ' +
+      'AND tp.required = 1 ' +
+      "AND pd.type != 'boolean' " +
+      'AND NOT EXISTS ( ' +
+      'SELECT 1 FROM block_property_values bpv ' +
+      'JOIN block_properties bp ON bp.id = bpv.property_id ' +
+      'WHERE bp.block_id = ? ' +
+      'AND bp.property_id = tp.property_id ' +
+      "AND (TRIM(bpv.value) != '' OR bpv.ref_block_id IS NOT NULL) " +
+      ') ' +
+      'ORDER BY tp.position ASC',
+    [tag, blockId],
+  )
+  return rows.map((row) => ({
+    propertyId: row[0] as string,
+    name: row[1] as string,
+    propertyType: row[2] as PrimitiveType,
+    propertyMulti: (row[3] as number) !== 0,
+  }))
+}
+
+export function searchTags(ctx: Ctx, query: string): string[] {
+  const pattern = query === '' ? '%' : `%${query.toLowerCase()}%`
+  // Tags are first-class blocks under the Tags anchor (their schema
+  // and template content live there). The canonical roster is that
+  // set of children, not `block_tags` — which only records *usage*
+  // and would erase a tag the moment the user removes it from every
+  // block. Union with `block_tags` covers any legacy tags that never
+  // got a tag block (pre-Stage 2 data) and won't be re-created until
+  // someone re-applies them.
+  const rows = rawRows(
+    ctx.db,
+    'SELECT DISTINCT tag FROM ( ' +
+      'SELECT b.content AS tag FROM placements p ' +
+      'JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'UNION ' +
+      'SELECT tag FROM block_tags ' +
+      ') WHERE LOWER(tag) LIKE ? ' +
+      'ORDER BY tag LIMIT 30',
+    [TAGS_BLOCK_ID, pattern],
+  )
+  return rows.map((row) => row[0] as string)
+}
+
+/**
+ * Tags whose schema contains *every* property in `propertyIds`. Used by the
+ * search setup panel to constrain tag suggestions to those compatible with
+ * already-selected property filters under match-all mode.
+ */
+export function getTagsWithProperties(ctx: Ctx, propertyIds: string[]): string[] {
+  if (propertyIds.length === 0) {
+    return []
+  }
+  const placeholders = propertyIds.map(() => '?').join(',')
+  const sql =
+    'SELECT tag FROM tag_properties ' +
+    `WHERE property_id IN (${placeholders}) ` +
+    'GROUP BY tag ' +
+    `HAVING COUNT(DISTINCT property_id) = ?${propertyIds.length + 1} ` +
+    'ORDER BY tag'
+  // The trailing `?N` is a numbered placeholder; better-sqlite3 treats it as
+  // a named parameter, so the count is bound by name alongside the
+  // positional IN-list.
+  const stmt = ctx.db.prepare<unknown[], unknown[]>(sql).raw()
+  const rows = stmt.all(propertyIds, { [propertyIds.length + 1]: propertyIds.length })
+  return rows.map((row) => row[0] as string)
+}
+
+// ---------------------------------------------------------------------------
+// Property values
+// ---------------------------------------------------------------------------
+
+function loadPropertyValues(db: Database, propertyId: string): PropertyValue[] {
+  const rows = rawRows(
+    db,
+    `SELECT id, property_id, value, ref_block_id, position, created_at, updated_at
+         FROM block_property_values WHERE property_id = ? ORDER BY position ASC`,
+    [propertyId],
+  )
+  return rows.map((row) => ({
+    id: row[0] as string,
+    propertyId: row[1] as string,
+    value: row[2] as string,
+    refBlockId: row[3] as string | null,
+    position: row[4] as number,
+    createdAt: row[5] as number,
+    updatedAt: row[6] as number,
+  }))
+}
+
+export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
+  const { db } = ctx
+
+  // Single query: properties + definition type/multi + per-tag
+  // required-flag via LEFT JOIN. `is_required` is true when this block
+  // carries at least one tag that marks this property as required on its
+  // tag_properties row. Trashed property defs are excluded so the property
+  // row disappears from the block's table as soon as the user trashes the
+  // def under the Properties anchor (same effect as clicking the row's ×
+  // button — the binding goes away, the values stay on disk if the def is
+  // restored later).
+  const rows = rawRows(
+    db,
+    `SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
+                bp.created_at, bp.updated_at,
+                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
+                EXISTS(
+                  SELECT 1 FROM tag_properties tp
+                  WHERE tp.property_id = bp.property_id
+                    AND tp.required = 1
+                    AND tp.tag IN (SELECT tag FROM block_tags WHERE block_id = bp.block_id)
+                ) AS is_required
+         FROM block_properties bp
+         LEFT JOIN property_definitions pd ON pd.id = bp.property_id
+         WHERE bp.block_id = ?
+           AND (bp.property_id IS NULL
+                OR bp.property_id NOT IN (SELECT block_id FROM trash))
+         ORDER BY bp.created_at ASC`,
+    [blockId],
+  )
+
+  if (rows.length === 0) {
+    return []
+  }
+
+  // Bulk-load all values for this block's properties in one query
+  const valuesMap = new Map<string, PropertyValue[]>()
+  const valueRows = rawRows(
+    db,
+    `SELECT bpv.property_id, bpv.id, bpv.value, bpv.ref_block_id,
+                bpv.position, bpv.created_at, bpv.updated_at
+         FROM block_property_values bpv
+         WHERE bpv.property_id IN (SELECT id FROM block_properties WHERE block_id = ?)
+         ORDER BY bpv.property_id, bpv.position ASC`,
+    [blockId],
+  )
+  for (const row of valueRows) {
+    const propId = row[0] as string
+    const pv: PropertyValue = {
+      id: row[1] as string,
+      propertyId: propId,
+      value: row[2] as string,
+      refBlockId: row[3] as string | null,
+      position: row[4] as number,
+      createdAt: row[5] as number,
+      updatedAt: row[6] as number,
+    }
+    const list = valuesMap.get(propId)
+    if (list === undefined) {
+      valuesMap.set(propId, [pv])
+    } else {
+      list.push(pv)
+    }
+  }
+
+  return rows.map((row) => {
+    const id = row[0] as string
+    const values = valuesMap.get(id) ?? []
+    valuesMap.delete(id)
+    return {
+      id,
+      blockId: row[1] as string,
+      // PORT NOTE: `block_properties.property_id` is nullable in the schema
+      // and the Rust modelled it as `Option<String>`; the shared type
+      // declares it non-null. Ported unchanged — an adhoc property with no
+      // definition still surfaces a null here.
+      propertyId: row[4] as string,
+      key: row[2] as string,
+      propertyType: row[7] as PrimitiveType,
+      propertyMulti: (row[8] as number) !== 0,
+      isRequired: (row[9] as number) !== 0,
+      source: row[3] as PropertySource,
+      values,
+      createdAt: row[5] as number,
+      updatedAt: row[6] as number,
+    }
+  })
+}
+
+export function setBlockProperty(
+  ctx: Ctx,
+  blockId: string,
+  key: string,
+  value: string,
+  source: string,
+): BlockProperty {
+  const { db } = ctx
+  const now = nowMs()
+  // Find property definition by name
+  const propDefId =
+    scalar<string>(
+      db,
+      'SELECT pd.id FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE b.content = ?',
+      [key],
+    ) ?? null
+  // Upsert the block_properties row.
+  const existing = rawRows(
+    db,
+    'SELECT id, created_at FROM block_properties WHERE block_id = ? AND key = ?',
+    [blockId, key],
+  )[0]
+  let propId: string
+  let propCreatedAt: number
+  if (existing !== undefined) {
+    propId = existing[0] as string
+    propCreatedAt = existing[1] as number
+    db.prepare(
+      'UPDATE block_properties SET value = ?, updated_at = ?, property_id = ? WHERE id = ?',
+    ).run(value, now, propDefId, propId)
+  } else {
+    propId = randomUUID()
+    propCreatedAt = now
+    db.prepare(
+      'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(propId, blockId, key, value, source, propDefId, now, now)
+  }
+  // Upsert a single value row (position 0).
+  const existingValId = scalar<string>(
+    db,
+    'SELECT id FROM block_property_values WHERE property_id = ? AND position = 0',
+    [propId],
+  )
+  if (existingValId !== undefined && existingValId !== null) {
+    db.prepare(
+      'UPDATE block_property_values SET value = ?, ref_block_id = NULL, updated_at = ? WHERE id = ?',
+    ).run(value, now, existingValId)
+  } else {
+    const vid = randomUUID()
+    db.prepare(
+      'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
+        'VALUES (?, ?, ?, NULL, 0, ?, ?)',
+    ).run(vid, propId, value, now, now)
+  }
+  const values = loadPropertyValues(db, propId)
+  let propertyType = 'text'
+  let propertyMulti = true
+  if (propDefId !== null) {
+    const defRow = rawRows(
+      db,
+      'SELECT type, multi FROM property_definitions WHERE id = ?',
+      [propDefId],
+    )[0]
+    if (defRow !== undefined) {
+      propertyType = defRow[0] as string
+      propertyMulti = (defRow[1] as number) !== 0
+    }
+  }
+  const prop: BlockProperty = {
+    id: propId,
+    blockId,
+    propertyId: propDefId as string,
+    key,
+    propertyType: propertyType as PrimitiveType,
+    propertyMulti,
+    // setBlockProperty is rarely on a hot path that needs this flag (the
+    // user just edited a value, so it's not empty). Read it lazily via the
+    // getBlockProperties path on next render rather than re-joining here.
+    isRequired: false,
+    source: source as PropertySource,
+    values,
+    createdAt: propCreatedAt,
+    updatedAt: now,
+  }
+  ctx.requestOrgSync()
+  return prop
+}
+
+export function addPropertyValue(
+  ctx: Ctx,
+  propertyId: string,
+  value: string,
+  refBlockId: string | null,
+): PropertyValue {
+  const { db } = ctx
+  const now = nowMs()
+  const maxPos =
+    scalar<number>(
+      db,
+      'SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?',
+      [propertyId],
+    ) ?? -1
+  const position = maxPos + 1
+  const valId = randomUUID()
+  // Defensive: callers pass plain text in `value`, but if pill source
+  // ever leaks in we'd round-trip into the same nested-link corruption
+  // that updateBlock guards against. Strip pills here too.
+  const stripped = stripOrgLinks(value)
+  db.prepare(
+    'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(valId, propertyId, stripped, refBlockId, position, now, now)
+  db.prepare('UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(
+    stripped,
+    now,
+    propertyId,
+  )
+  // Property-value blocks are *not* automatically promoted to Library
+  // citizens. They live only as `[[id:…][label]]` references in the
+  // holder block's drawer, so they render as regular outline rows in
+  // the field rather than clones of a Library entry. Users opt in to a
+  // Library placement (and thus clone semantics) explicitly via
+  // convertToClone or by mentioning an existing Library block.
+  ctx.requestOrgSync()
+  return {
+    id: valId,
+    propertyId,
+    value: stripped,
+    refBlockId,
+    position,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+/**
+ * Repoint a property value to an existing block — the value-field analog of
+ * "convert to clone" for outline rows. Used when a value's content reduces
+ * to a single `[[id:UUID][label]]` link: instead of leaving the value as an
+ * orphan block whose content happens to be a pill, we swap the value's
+ * `ref_block_id` to the linked block (promoting it to a Library citizen so
+ * it has a stable home), trash the abandoned orphan, and let the row
+ * re-render against the canonical target.
+ */
+export function rebindPropertyValueRef(
+  ctx: Ctx,
+  valueId: string,
+  newRefBlockId: string,
+  label: string,
+): void {
+  const { db } = ctx
+  const now = nowMs()
+
+  const oldRef =
+    scalar<string | null>(
+      db,
+      'SELECT ref_block_id FROM block_property_values WHERE id = ?',
+      [valueId],
+    ) ?? null
+
+  const targetExists =
+    (scalar<number>(
+      db,
+      'SELECT COUNT(*) FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
+      [newRefBlockId],
+    ) ?? 0) > 0
+  if (!targetExists) {
+    throw AppError.notFound(newRefBlockId)
+  }
+
+  ensureLibraryPlacement(ctx, newRefBlockId)
+
+  db.prepare(
+    'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?',
+  ).run(newRefBlockId, label, now, valueId)
+
+  if (oldRef !== null && oldRef !== newRefBlockId) {
+    // Trash the abandoned ref only if it was a private orphan with no
+    // placements, no children, no remaining property-value users —
+    // otherwise it's still legitimately reachable somewhere.
+    const placements =
+      scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [oldRef]) ?? 0
+    const children =
+      scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', [oldRef]) ?? 0
+    const otherRefs =
+      scalar<number>(
+        db,
+        'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
+        [oldRef],
+      ) ?? 0
+    if (placements === 0 && children === 0 && otherRefs === 0) {
+      db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(
+        oldRef,
+        now,
+      )
+    }
+  }
+
+  ctx.requestOrgSync()
+}
+
+/**
+ * Re-attach a schema property to a block — the inverse of
+ * `removeBlockProperty` for tag-bound properties. Inserts an empty
+ * `block_properties` row with source='tag', mirroring what `addTag` does at
+ * the schema-binding level. Used by the properties section's "tray" of
+ * removed-but-schema-defined properties: when the user clicks
+ * `+ <Property>`, this reseeds the row.
+ *
+ * Idempotent: if the row already exists for this (block, property) the call
+ * is a no-op. The caller is responsible for ensuring the property is
+ * genuinely schema-defined on this block (i.e. one of the block's tags binds
+ * it). This doesn't enforce that — it'll happily attach any property to any
+ * block, which is acceptable because adhoc properties are also allowed.
+ */
+export function addBlockProperty(ctx: Ctx, blockId: string, propertyId: string): void {
+  const { db } = ctx
+  const now = nowMs()
+  const exists =
+    scalar<number>(
+      db,
+      'SELECT EXISTS(SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?)',
+      [blockId, propertyId],
+    ) ?? 0
+  if (exists > 0) {
+    return
+  }
+  const keyName = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [propertyId])
+  if (keyName === undefined) {
+    throw AppError.notFound(propertyId)
+  }
+  const bpId = randomUUID()
+  db.prepare(
+    'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+      "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
+  ).run(bpId, blockId, keyName, propertyId, now, now)
+  ctx.requestOrgSync()
+}
+
+/**
+ * Delete a property entirely from a block, regardless of source. Removes
+ * every `block_property_values` row for the property on this block, then the
+ * `block_properties` row itself. Used by the block's properties section "×"
+ * affordance, so a user can clean up orphaned properties left behind by tag
+ * changes (or just clear an adhoc property in one click rather than removing
+ * values one at a time).
+ *
+ * Idempotent: if the property doesn't exist on the block the call is a no-op.
+ */
+export function removeBlockProperty(ctx: Ctx, blockId: string, propertyId: string): void {
+  const { db } = ctx
+  // Collect bp.id for this (block, property_def) pair so we can
+  // cascade delete the value rows by FK.
+  const bpId = scalar<string>(
+    db,
+    'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?',
+    [blockId, propertyId],
+  )
+  if (bpId !== undefined && bpId !== null) {
+    db.prepare('DELETE FROM block_property_values WHERE property_id = ?').run(bpId)
+    db.prepare('DELETE FROM block_properties WHERE id = ?').run(bpId)
+  }
+  ctx.requestOrgSync()
+}
+
+export function removePropertyValue(ctx: Ctx, valueId: string): void {
+  const { db } = ctx
+  const now = nowMs()
+  const propertyId =
+    scalar<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', [
+      valueId,
+    ]) ?? null
+  db.prepare('DELETE FROM block_property_values WHERE id = ?').run(valueId)
+  if (propertyId !== null) {
+    const firstValue =
+      scalar<string>(
+        db,
+        'SELECT value FROM block_property_values WHERE property_id = ? ORDER BY position ASC LIMIT 1',
+        [propertyId],
+      ) ?? ''
+    db.prepare('UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(
+      firstValue,
+      now,
+      propertyId,
+    )
+  }
+  ctx.requestOrgSync()
+}
+
+export function reorderPropertyValues(
+  ctx: Ctx,
+  propertyId: string,
+  valueIds: string[],
+): void {
+  const { db } = ctx
+  const now = nowMs()
+  const update = db.prepare(
+    'UPDATE block_property_values SET position = ?, updated_at = ? WHERE id = ? AND property_id = ?',
+  )
+  valueIds.forEach((vid, i) => {
+    update.run(i, now, vid, propertyId)
+  })
+  ctx.requestOrgSync()
+}
+
+const PROPERTY_VALUE_SUGGESTIONS_SQL = `SELECT DISTINCT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind
+     FROM blocks b
+     JOIN block_property_values bpv ON bpv.ref_block_id = b.id
+     JOIN block_properties bp ON bp.id = bpv.property_id
+     WHERE bp.property_id = ?
+       AND (? IS NULL OR b.id != ?)
+       AND b.id NOT IN (SELECT block_id FROM trash)
+       AND TRIM(b.content) != ''
+       AND (? = '' OR b.content LIKE '%' || ? || '%' COLLATE NOCASE)
+     ORDER BY b.updated_at DESC
+     LIMIT 8`
+
+export function propertyValueSuggestions(
+  ctx: Ctx,
+  propertyDefId: string,
+  query: string,
+  excludeBlockId: string | null,
+): Block[] {
+  // The Rust reused ?2 and ?3 for the exclude id and the query substring;
+  // better-sqlite3 binds positionally, so each repeat is supplied again.
+  const rows = rawRows(ctx.db, PROPERTY_VALUE_SUGGESTIONS_SQL, [
+    propertyDefId,
+    excludeBlockId,
+    excludeBlockId,
+    query,
+    query,
+  ])
+  return rows.map((row) => ({
+    id: row[0] as string,
+    content: row[1] as string,
+    type: row[2] as PrimitiveType | null,
+    kind: row[5] as Block['kind'],
+    createdAt: row[3] as number,
+    updatedAt: row[4] as number,
+  }))
+}
+
+/**
+ * Suggestions for a property value field — returns blocks already used as
+ * values for the same property definition anywhere in the workspace,
+ * optionally filtered by a substring of the block's content. Drives the
+ * "pick from prior values" picker; selecting a result rebinds this value's
+ * ref_block_id to the chosen block via `rebindPropertyValueRef` (which
+ * promotes the chosen block to Library and trashes the abandoned orphan).
+ */
+export function getPropertyValueSuggestions(
+  ctx: Ctx,
+  propertyDefId: string,
+  query: string,
+  excludeBlockId: string | null,
+): Block[] {
+  return propertyValueSuggestions(ctx, propertyDefId, query, excludeBlockId)
+}
+
+// ---------------------------------------------------------------------------
+// Property definitions CRUD
+// ---------------------------------------------------------------------------
+
+function findOrCreatePropertyDefinition(
+  db: Database,
+  name: string,
+  now: number,
+  propType: string | null,
+): string {
+  // Try to find existing
+  const existing = scalar<string>(
+    db,
+    'SELECT pd.id FROM property_definitions pd ' +
+      'JOIN blocks b ON b.id = pd.id ' +
+      'WHERE b.content = ?',
+    [name],
+  )
+  if (existing !== undefined && existing !== null) {
+    return existing
+  }
+  // Create new
+  const defId = randomUUID()
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  ).run(defId, name, now, now)
+  // Get next position under Properties
+  const maxPos =
+    scalar<number>(
+      db,
+      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
+      [PROPERTIES_BLOCK_ID],
+    ) ?? -1
+  const placementId = randomUUID()
+  const pos = `a${maxPos + 1}`
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(placementId, defId, PROPERTIES_BLOCK_ID, pos, now)
+  const resolvedType = propType ?? 'text'
+  db.prepare(
+    'INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, ?, 1, ?, ?)',
+  ).run(defId, resolvedType, now, now)
+  return defId
+}
+
+export function createPropertyDefinition(
+  ctx: Ctx,
+  name: string,
+  propType: string,
+  multi: boolean,
+): PropertyDefinition {
+  const { db } = ctx
+  const now = nowMs()
+  const defId = randomUUID()
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  ).run(defId, name, now, now)
+  const maxPos =
+    scalar<number>(
+      db,
+      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
+      [PROPERTIES_BLOCK_ID],
+    ) ?? -1
+  const placementId = randomUUID()
+  const pos = `a${maxPos + 1}`
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(placementId, defId, PROPERTIES_BLOCK_ID, pos, now)
+  db.prepare(
+    'INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(defId, propType, multi ? 1 : 0, now, now)
+  ctx.requestOrgSync()
+  return {
+    id: defId,
+    name,
+    type: propType as PrimitiveType,
+    multi,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function updatePropertyDefinition(
+  ctx: Ctx,
+  id: string,
+  name: string,
+  propType: string,
+  multi: boolean,
+): PropertyDefinition {
+  const { db } = ctx
+  const now = nowMs()
+  // Capture the old key before overwriting it — saved searches name
+  // properties by key, so a rename has to carry them along.
+  const oldName = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [id])
+  db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
+  db.prepare(
+    'UPDATE property_definitions SET type = ?, multi = ?, updated_at = ? WHERE id = ?',
+  ).run(propType, multi ? 1 : 0, now, id)
+  // Update block_properties.key for all properties referencing this definition
+  db.prepare(
+    'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?',
+  ).run(name, now, id)
+  // Saved searches store the property *key* rather than its UUID
+  // (decision [130]), which buys a readable `:QUERY:` line at the cost of
+  // an identity that moves when the user renames. Carry them along, the
+  // same way the tag rename path does — otherwise every saved search
+  // naming this property silently stops matching.
+  if (oldName !== undefined && oldName !== null && oldName !== name) {
+    rewriteSavedQueries(db, 'property', 'key', oldName, name, now)
+  }
+  const createdAt =
+    scalar<number>(db, 'SELECT created_at FROM blocks WHERE id = ?', [id]) ?? now
+  ctx.requestOrgSync()
+  return { id, name, type: propType as PrimitiveType, multi, createdAt, updatedAt: now }
+}
+
+export function deletePropertyDefinition(ctx: Ctx, id: string): void {
+  const now = nowMs()
+  // Trash the block (cascades to property_definitions and tag_properties via FK)
+  ctx.db
+    .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+    .run(id, now)
+  ctx.requestOrgSync()
+}
+
+export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
+  const rows = rawRows(
+    ctx.db,
+    'SELECT pd.id, b.content, pd.type, pd.multi, pd.created_at, pd.updated_at ' +
+      'FROM property_definitions pd ' +
+      'JOIN blocks b ON b.id = pd.id ' +
+      'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY pd.created_at ASC',
+    [],
+  )
+  return rows.map((row) => ({
+    id: row[0] as string,
+    name: row[1] as string,
+    type: row[2] as PrimitiveType,
+    multi: (row[3] as number) !== 0,
+    createdAt: row[4] as number,
+    updatedAt: row[5] as number,
+  }))
+}
+
+export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition {
+  const row = rawRows(
+    ctx.db,
+    'SELECT pd.id, b.content, pd.type, pd.multi, pd.created_at, pd.updated_at ' +
+      'FROM property_definitions pd ' +
+      'JOIN blocks b ON b.id = pd.id ' +
+      'WHERE pd.id = ?',
+    [id],
+  )[0]
+  if (row === undefined) {
+    throw AppError.notFound(id)
+  }
+  return {
+    id: row[0] as string,
+    name: row[1] as string,
+    type: row[2] as PrimitiveType,
+    multi: (row[3] as number) !== 0,
+    createdAt: row[4] as number,
+    updatedAt: row[5] as number,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Calendar
+// ---------------------------------------------------------------------------
+
+/**
+ * `MONTH_NAMES` is indexed directly in the Rust, which would panic on an
+ * out-of-range month. Same contract — this must never happen — surfaced as a
+ * typed error instead of taking down the main process.
+ */
+function monthName(month: number): string {
+  const name = MONTH_NAMES[month - 1]
+  if (name === undefined) {
+    throw AppError.invalidInput(`month out of range: ${month}`)
+  }
+  return name
+}
+
+export function getOrCreateToday(ctx: Ctx): CalendarPath {
+  const now = nowMs()
+
+  // Get current date
+  const today = chronoToday()
+  const yearStr = String(today[0])
+  const monthStr = monthName(today[1])
+  const dayStr = String(today[2])
+
+  // Find or create year block
+  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, yearStr, now)
+  // Find or create month block
+  const monthId = findOrCreateCalendarChild(ctx.db, yearId, monthStr, now)
+  // Find or create day block
+  const dayId = findOrCreateCalendarChild(ctx.db, monthId, dayStr, now)
+
+  ctx.requestOrgSync()
+
+  return { dayId, monthId, yearId }
+}
+
+/**
+ * Resolve today's day block id WITHOUT creating any calendar blocks.
+ * Returns null whenever any of the year/month/day blocks doesn't already
+ * exist — callers that just want to check "are we on today?" (e.g. the
+ * sidebar's Today button) shouldn't trigger lazy creation as a side effect.
+ */
+export function peekToday(ctx: Ctx): CalendarPath | null {
+  const { db } = ctx
+  const today = chronoToday()
+  const yearStr = String(today[0])
+  const monthStr = monthName(today[1])
+  const dayStr = String(today[2])
+
+  const yearId = findCalendarChild(db, DAYS_BLOCK_ID, yearStr)
+  if (yearId === null) {
+    return null
+  }
+  const monthId = findCalendarChild(db, yearId, monthStr)
+  if (monthId === null) {
+    return null
+  }
+  const dayId = findCalendarChild(db, monthId, dayStr)
+  if (dayId === null) {
+    return null
+  }
+  return { dayId, monthId, yearId }
+}
+
+function findCalendarChild(db: Database, parentId: string, content: string): string | null {
+  const existing = scalar<string>(
+    db,
+    'SELECT b.id FROM blocks b ' +
+      'JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? AND b.content = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    [parentId, content],
+  )
+  return existing ?? null
+}
+
+export function getOrCreateDate(
+  ctx: Ctx,
+  year: number,
+  month: number,
+  day: number,
+): CalendarPath {
+  const now = nowMs()
+
+  const yearStr = String(year)
+  const monthStr = monthName(month)
+  const dayStr = String(day)
+
+  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, yearStr, now)
+  const monthId = findOrCreateCalendarChild(ctx.db, yearId, monthStr, now)
+  const dayId = findOrCreateCalendarChild(ctx.db, monthId, dayStr, now)
+
+  ctx.requestOrgSync()
+
+  return { dayId, monthId, yearId }
+}
+
+/**
+ * Today as `[year, month, day]`, derived from the Unix timestamp — i.e. in
+ * **UTC**, not local time. Keep it that way: switching to local time would
+ * move the day block a user lands on near midnight, and every day block
+ * already on disk was created against this basis.
+ *
+ * The conversion is Howard Hinnant's `civil_from_days`.
+ */
+function chronoToday(): [number, number, number] {
+  // Use system time to get today's date
+  const now = Math.trunc(Date.now() / 1000)
+  // Simple date calculation from Unix timestamp
+  const daysSinceEpoch = Math.trunc(now / 86400)
+  const z = daysSinceEpoch + 719468
+  const era = Math.trunc((z >= 0 ? z : z - 146096) / 146097)
+  const doe = z - era * 146097
+  const yoe = Math.trunc(
+    (doe - Math.trunc(doe / 1460) + Math.trunc(doe / 36524) - Math.trunc(doe / 146096)) / 365,
+  )
+  const y = yoe + era * 400
+  const doy = doe - (365 * yoe + Math.trunc(yoe / 4) - Math.trunc(yoe / 100))
+  const mp = Math.trunc((5 * doy + 2) / 153)
+  const d = doy - Math.trunc((153 * mp + 2) / 5) + 1
+  const m = mp < 10 ? mp + 3 : mp - 9
+  return [m <= 2 ? y + 1 : y, m, d]
+}
+
+function findOrCreateCalendarChild(
+  db: Database,
+  parentId: string,
+  content: string,
+  now: number,
+): string {
+  // Try to find existing child with this content
+  const existing = scalar<string>(
+    db,
+    'SELECT b.id FROM blocks b ' +
+      'JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? AND b.content = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    [parentId, content],
+  )
+  if (existing !== undefined && existing !== null) {
+    return existing
+  }
+  // Create new
+  const blockId = randomUUID()
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  ).run(blockId, content, now, now)
+  // Get next position. The seed when the parent has no children yet is 'a0',
+  // which is then incremented — so the first calendar child lands at 'a1'.
+  const maxPos =
+    scalar<string>(
+      db,
+      "SELECT COALESCE(MAX(position), 'a0') FROM placements WHERE parent_id = ?",
+      [parentId],
+    ) ?? 'a0'
+  // Simple next position
+  const nextPos = incrementPosition(maxPos)
+  const placementId = randomUUID()
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(placementId, blockId, parentId, nextPos, now)
+  return blockId
+}
+
+/**
+ * Simple position increment: a0 → a1 → a2 → … → a9 → b0 …
+ *
+ * Calendar positions are ASCII by construction, so working in code units is
+ * the same as the byte arithmetic this replaces.
+ */
+function incrementPosition(pos: string): string {
+  if (pos.length < 2) {
+    return 'a1'
+  }
+  const letter = pos.charCodeAt(0)
+  const digit = pos.charCodeAt(pos.length - 1)
+  if (digit < 0x39 /* '9' */) {
+    return pos.slice(0, pos.length - 1) + String.fromCharCode(digit + 1)
+  }
+  return String.fromCharCode(letter + 1) + '0'
+}
+
+export function getCalendarTree(ctx: Ctx): CalendarYear[] {
+  const { db } = ctx
+  // Get years (children of DAYS_BLOCK_ID)
+  const years = rawRows(
+    db,
+    'SELECT b.id, b.content FROM blocks b ' +
+      'JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY b.content ASC',
+    [DAYS_BLOCK_ID],
+  )
+
+  const result: CalendarYear[] = []
+  for (const yearRow of years) {
+    const yearId = yearRow[0] as string
+    const yearContent = yearRow[1] as string
+    // Strict integer parse — a year block whose content isn't a bare number
+    // falls back to 0 rather than to a prefix of it.
+    const yearNum = /^-?\d+$/.test(yearContent) ? Number.parseInt(yearContent, 10) : 0
+    // Get months
+    const monthRows = rawRows(
+      db,
+      'SELECT b.id, b.content FROM blocks b ' +
+        'JOIN placements p ON p.block_id = b.id ' +
+        'WHERE p.parent_id = ? ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+        'ORDER BY p.position ASC',
+      [yearId],
+    )
+    const months: CalendarMonth[] = monthRows.map((row) => {
+      const id = row[0] as string
+      const name = row[1] as string
+      // Unknown month names fall back to 0 rather than being dropped.
+      const monthNum = MONTH_NAMES.indexOf(name) + 1
+      return { id, month: monthNum, name }
+    })
+
+    result.push({ id: yearId, year: yearNum, months })
+  }
+  return result
+}
+
+/**
+ * Direct-child counts for the day nodes of a given (year, month). Days that
+ * don't yet exist as blocks (lazy-creation) are simply absent from the
+ * returned list. The picker uses these counts to render a density indicator
+ * under each day cell.
+ */
+export function getDayChildCounts(
+  ctx: Ctx,
+  year: number,
+  month: number,
+): Array<[number, number]> {
+  const { db } = ctx
+
+  if (month < 1 || month > 12) {
+    return []
+  }
+  const yearStr = String(year)
+  const monthStr = monthName(month)
+
+  // Resolve year and month blocks; missing → no counts.
+  const yearId = scalar<string>(
+    db,
+    'SELECT b.id FROM blocks b ' +
+      'JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? AND b.content = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    [DAYS_BLOCK_ID, yearStr],
+  )
+  if (yearId === undefined || yearId === null) {
+    return []
+  }
+
+  const monthId = scalar<string>(
+    db,
+    'SELECT b.id FROM blocks b ' +
+      'JOIN placements p ON p.block_id = b.id ' +
+      'WHERE p.parent_id = ? AND b.content = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    [yearId, monthStr],
+  )
+  if (monthId === undefined || monthId === null) {
+    return []
+  }
+
+  // For each day block under this month, count its direct children
+  // (placements whose parent_id is the day block, excluding trashed
+  // children). Days without children still surface with count=0; the
+  // frontend skips zeros when rendering the density dot.
+  const rows = rawRows(
+    db,
+    `SELECT b.content,
+                (SELECT COUNT(*) FROM placements cp
+                 JOIN blocks cb ON cb.id = cp.block_id
+                 WHERE cp.parent_id = b.id
+                 AND cb.id NOT IN (SELECT block_id FROM trash)) AS child_count
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE p.parent_id = ?
+         AND b.id NOT IN (SELECT block_id FROM trash)`,
+    [monthId],
+  )
+
+  const out: Array<[number, number]> = []
+  for (const row of rows) {
+    const content = row[0] as string
+    const count = row[1] as number
+    // Only a bare integer is a day block; anything else the user parked
+    // under the month is skipped rather than mis-parsed.
+    if (!/^\d+$/.test(content)) {
+      continue
+    }
+    const day = Number.parseInt(content, 10)
+    if (day >= 1 && day <= 31 && count > 0) {
+      out.push([day, count])
+    }
+  }
+  return out
+}

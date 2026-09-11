@@ -1,0 +1,113 @@
+// Shared service context and row mappers.
+//
+// Services hold ALL local business logic (rule §1/§2). The IPC layer is
+// routing only — it destructures arguments and calls a service function,
+// exactly as the Tauri command wrappers did.
+
+import type { Database } from 'better-sqlite3'
+import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
+
+/**
+ * What every service function needs: the database, and a way to tell the
+ * background flusher the org file is stale.
+ *
+ * `requestOrgSync` is the port of `OrgSyncTx.try_send(())`. It must stay
+ * non-blocking — the whole point of the debounced flusher is that a write
+ * command returns as soon as SQLite is updated, keeping file I/O off the
+ * keystroke path.
+ */
+export interface Ctx {
+  db: Database
+  requestOrgSync: () => void
+}
+
+/** Milliseconds since the epoch. Matches the Rust `now_ms`. */
+export function nowMs(): number {
+  return Date.now()
+}
+
+// --- row shapes as SQLite returns them -------------------------------------
+
+export interface BlockRow {
+  id: string
+  content: string
+  type: string | null
+  kind: string | null
+  created_at: number
+  updated_at: number
+  template_tag?: string | null
+  template_source_id?: string | null
+}
+
+export interface PlacementRow {
+  id: string
+  block_id: string
+  parent_id: string | null
+  position: string
+  created_at: number
+  is_reference?: number
+}
+
+// --- mappers ---------------------------------------------------------------
+
+/**
+ * SQLite gives snake_case columns; the shared types are camelCase and are the
+ * contract the renderer already programs against. Mapping in one place keeps
+ * every service honest about that boundary.
+ */
+export function toBlock(row: BlockRow): Block {
+  const block: Block = {
+    id: row.id,
+    content: row.content,
+    type: (row.type as PrimitiveType | null) ?? null,
+    kind: (row.kind as BlockKind | null) ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+  // The Rust skips serializing this when absent, so an undefined stays
+  // undefined rather than becoming an explicit null.
+  if (row.template_tag !== undefined && row.template_tag !== null) {
+    block.templateTag = row.template_tag
+  }
+  return block
+}
+
+export function toPlacement(row: PlacementRow): Placement {
+  return {
+    id: row.id,
+    blockId: row.block_id,
+    parentId: row.parent_id,
+    position: row.position,
+    createdAt: row.created_at,
+    isReference: (row.is_reference ?? 0) !== 0,
+  }
+}
+
+/** The column list every `toBlock` caller must select, in order. */
+export const BLOCK_COLUMNS =
+  'id, content, type, kind, created_at, updated_at, template_tag, template_source_id'
+
+/** The column list every `toPlacement` caller must select. */
+export const PLACEMENT_COLUMNS = 'id, block_id, parent_id, position, created_at, is_reference'
+
+/**
+ * Errors thrown by services. The renderer already handles the Rust's
+ * stringified `AppError`, so the shape it sees must not change.
+ */
+export class AppError extends Error {
+  constructor(
+    readonly kind: 'Database' | 'NotFound' | 'InvalidInput' | 'Io',
+    message: string,
+  ) {
+    super(`${kind === 'Database' ? 'Database error' : kind === 'Io' ? 'I/O error' : kind}: ${message}`)
+    this.name = 'AppError'
+  }
+
+  static notFound(what: string): AppError {
+    return new AppError('NotFound', what)
+  }
+
+  static invalidInput(what: string): AppError {
+    return new AppError('InvalidInput', what)
+  }
+}

@@ -1,0 +1,72 @@
+// Port of the `compare_values_sql_tests` module in
+// src-tauri/src/commands/search.rs. The bound parameters are plain strings
+// here, so the Rust's `collect_params` ToSql unwrapping has no counterpart —
+// the params array is compared directly.
+
+import { describe, it, expect } from 'vitest'
+import type { TypedValue } from '@aleph/shared'
+import { compareValuesSql } from './search.js'
+
+describe('compareValuesSql', () => {
+  it('empty values collapses to false', () => {
+    const params: string[] = []
+    const sql = compareValuesSql('p1', 'lt', [], params)
+    expect(sql).toBe('1=0')
+    expect(params).toHaveLength(0)
+  })
+
+  it('number compare casts to real', () => {
+    const params: string[] = []
+    const values: TypedValue[] = [
+      { type: 'number', raw: '2', refBlockId: null },
+    ]
+    const sql = compareValuesSql('p1', 'gte', values, params)
+    expect(sql).toContain('CAST(bpv.value AS REAL) >= CAST(? AS REAL)')
+    expect(params).toEqual(['p1', '2'])
+  })
+
+  it('date compare uses string op', () => {
+    const params: string[] = []
+    const values: TypedValue[] = [
+      { type: 'date', raw: '2026-05-07', refBlockId: null },
+    ]
+    const sql = compareValuesSql('p1', 'lt', values, params)
+    expect(sql).toContain('bpv.value < ?')
+    expect(params).toEqual(['p1', '2026-05-07'])
+  })
+
+  it('date constant today resolves at compile time', () => {
+    const params: string[] = []
+    const values: TypedValue[] = [
+      { type: 'date', raw: '', refBlockId: null, dateConstant: 'today' },
+    ]
+    compareValuesSql('p1', 'lt', values, params)
+    expect(params[0]).toBe('p1')
+    // YYYY-MM-DD shape is what we bind for today.
+    const today = params[1] ?? ''
+    expect(today).toHaveLength(10)
+    expect(today.slice(4, 5)).toBe('-')
+    expect(today.slice(7, 8)).toBe('-')
+  })
+
+  it('ref value compares ref_block_id', () => {
+    const params: string[] = []
+    const values: TypedValue[] = [
+      { type: 'text', raw: 'label', refBlockId: 'abc-123' },
+    ]
+    const sql = compareValuesSql('p1', 'eq', values, params)
+    expect(sql).toContain('bpv.ref_block_id = ?')
+    expect(params).toEqual(['p1', 'abc-123'])
+  })
+
+  it('multiple values or join', () => {
+    const params: string[] = []
+    const values: TypedValue[] = [
+      { type: 'number', raw: '1', refBlockId: null },
+      { type: 'number', raw: '2', refBlockId: null },
+    ]
+    const sql = compareValuesSql('p1', 'eq', values, params)
+    // Two clauses joined by OR (multi-value comparison = ANY satisfies).
+    expect(sql.split(' OR ').length - 1).toBe(1)
+  })
+})

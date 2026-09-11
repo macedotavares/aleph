@@ -1,0 +1,1727 @@
+// Placement, reference/backlink and breadcrumb services.
+//
+// Placements are the outline: a block can sit in many places at once, and
+// every row the user sees is a (block, placement) pair. Everything in this
+// file is synchronous — better-sqlite3 has no async API, and the IPC layer
+// above is routing only (rule §1/§2).
+
+import { randomUUID } from 'node:crypto'
+import { Buffer } from 'node:buffer'
+import {
+  ANCHOR_BLOCK_IDS,
+  FAVORITES_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  ROOT_BLOCK_ID,
+} from '@aleph/shared'
+import type {
+  AncestorEntry,
+  Block,
+  BlockReferences,
+  BlockWithPlacement,
+  ClonedInEntry,
+  Placement,
+  PropertyReferenceGroup,
+  ReferenceEntry,
+  UnlinkedMentions,
+} from '@aleph/shared'
+import { flattenOrgLabel, indexToKey } from '@aleph/org'
+import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
+import { resolveTagForTemplateBlock, syncTagTemplate } from './blocks.js'
+
+/**
+ * Path used to render the breadcrumb bar above a hoisted block.
+ *
+ * `ancestors` is the same list `getBlockAncestors` returns (root → parent,
+ * ROOT trimmed). `propertyContext` is set when the block has no placement
+ * of its own and is reached via a property value: in that case the
+ * breadcrumbs walk to the *owner* of the property field, and the property
+ * key is shown as a non-clickable suffix so the user can see where the
+ * value lives.
+ *
+ * Not in `@aleph/shared` — the renderer declares its own copy in
+ * `src/lib/tauri.ts`. Field names match it exactly.
+ */
+export interface BlockBreadcrumbs {
+  ancestors: string[]
+  /**
+   * Same chain as `ancestors`, but each entry carries the block's content.
+   * Surfaces that detect roles by ancestor content (formatting a day block
+   * as "Friday, 8 May" from its Calendar > year > month chain) read this
+   * instead of doing N+1 follow-up fetches.
+   */
+  ancestorEntries: AncestorEntry[]
+  propertyContext: string | null
+}
+
+function isAnchorId(id: string): boolean {
+  return ANCHOR_BLOCK_IDS.has(id)
+}
+
+// --- query plumbing --------------------------------------------------------
+//
+// The SELECTs below are carried over verbatim, which means several of them
+// project two columns that share a name (`b.id` and `p.id`, `b.created_at`
+// and `p.created_at`). An object-mode row would silently collapse those into
+// one key, so every multi-column read runs in better-sqlite3's raw mode and
+// is indexed positionally, exactly as the original `row.get(n)` calls were.
+
+function rawAll(ctx: Ctx, sql: string, ...params: unknown[]): unknown[][] {
+  return ctx.db.prepare(sql).raw().all(...params) as unknown[][]
+}
+
+function rawGet(ctx: Ctx, sql: string, ...params: unknown[]): unknown[] | undefined {
+  return ctx.db.prepare(sql).raw().get(...params) as unknown[] | undefined
+}
+
+function pluckGet<T>(ctx: Ctx, sql: string, ...params: unknown[]): T | undefined {
+  return ctx.db.prepare(sql).pluck().get(...params) as T | undefined
+}
+
+function pluckAll<T>(ctx: Ctx, sql: string, ...params: unknown[]): T[] {
+  return ctx.db.prepare(sql).pluck().all(...params) as T[]
+}
+
+/** A count query that swallows failures, standing in for `.unwrap_or(0)`. */
+function countOr(ctx: Ctx, fallback: number, sql: string, ...params: unknown[]): number {
+  try {
+    return pluckGet<number>(ctx, sql, ...params) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+/** Stands in for rusqlite's `?` on a `query_row` that found nothing. */
+function requireRow<T>(row: T | undefined): T {
+  if (row === undefined) {
+    throw new AppError('Database', 'Query returned no rows')
+  }
+  return row
+}
+
+/** `.skip(offset).take(limit)` over an already-materialised vector. */
+function paginate<T>(items: T[], offset: number, limit: number): T[] {
+  return items.slice(offset, offset + limit)
+}
+
+// GROUP_CONCAT(tag, char(31)) — unit separator, chosen because it can't
+// occur inside a tag name.
+const TAG_SEPARATOR = '\u001f'
+
+function splitTags(csv: string | null): string[] {
+  return csv === null ? [] : csv.split(TAG_SEPARATOR)
+}
+
+/** FTS5 phrase-quotes a value so it matches literally rather than as a query. */
+function ftsPhrase(value: string): string {
+  return `"${value.replaceAll('"', '""')}"`
+}
+
+// --- mention counting ------------------------------------------------------
+
+/**
+ * Count placements of other (non-trashed) blocks whose content links to
+ * `blockId` via `[[id:…]]`. Each placement contributes one — a clone of
+ * a mentioning block counts as a separate occurrence, matching what the
+ * "Mentioned in" panel displays.
+ */
+export function countBlockMentions(ctx: Ctx, blockId: string): number {
+  const ftsQuery = ftsPhrase(blockId)
+  return countOr(
+    ctx,
+    0,
+    `SELECT COUNT(*) FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         AND b.id != ?
+         AND b.id NOT IN (SELECT block_id FROM trash)`,
+    ftsQuery,
+    blockId,
+  )
+}
+
+/**
+ * Batched version of `countBlockMentions`. Issues a single FTS query
+ * matching any of the target ids, then attributes mentions by parsing
+ * each matching block's content for `[[id:…]]` references. For a list
+ * of N target ids this replaces N FTS queries — a measurable win for
+ * the Library load path, where N is the number of direct children, and
+ * the reason the per-row version must not creep back into these loops.
+ *
+ * Semantics match the per-id helper: each *placement* of a mentioning
+ * block contributes one to the target's count, regardless of how many
+ * times the target id appears in that block's content (so a mention
+ * repeated three times in the same content still counts as one — what
+ * the original COUNT(*) over an FTS-matched JOIN computed).
+ */
+export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const id of blockIds) counts.set(id, 0)
+  if (blockIds.length === 0) {
+    return counts
+  }
+  // Block ids are uuids — alphanumerics + dashes — so no FTS escaping
+  // beyond the surrounding double quotes is needed.
+  const idTerms = blockIds.map((id) => `"${id}"`).join(' OR ')
+  const targetSet = new Set(blockIds)
+
+  let rows: unknown[][]
+  try {
+    rows = rawAll(
+      ctx,
+      `SELECT b.id, b.content, COUNT(p.id) AS placement_count
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         GROUP BY b.id`,
+      idTerms,
+    )
+  } catch {
+    // A malformed FTS expression yields zeroed counts rather than an error;
+    // reference badges are decoration, never a reason to fail a listing.
+    return counts
+  }
+
+  for (const raw of rows) {
+    const [mentioningId, content, placementCount] = raw as [string, string, number]
+    const alreadyCounted = new Set<string>()
+    let pos = 0
+    for (;;) {
+      const idx = content.indexOf('[[id:', pos)
+      if (idx === -1) break
+      const start = idx + 5
+      const end = content.indexOf(']', start)
+      if (end === -1) break
+      const referenced = content.slice(start, end)
+      if (
+        referenced !== mentioningId &&
+        targetSet.has(referenced) &&
+        !alreadyCounted.has(referenced)
+      ) {
+        alreadyCounted.add(referenced)
+        const current = counts.get(referenced)
+        if (current !== undefined) counts.set(referenced, current + placementCount)
+      }
+      pos = end + 1
+    }
+  }
+  return counts
+}
+
+// --- children --------------------------------------------------------------
+
+// b.id, b.content, b.type, b.created_at, b.updated_at,
+// p.id, p.block_id, p.parent_id, p.position, p.created_at,
+// placement_count, prop_value_refs, b.kind, tags_csv, p.is_reference,
+// b.template_tag
+type ChildRow = [
+  string,
+  string,
+  string | null,
+  number,
+  number,
+  string,
+  string,
+  string | null,
+  string,
+  number,
+  number,
+  number,
+  string | null,
+  string | null,
+  number,
+  string | null,
+]
+
+export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlacement[] {
+  // Property-value blocks (those used as values in property pills) live
+  // under Library and are first-class browseable nodes — show them in
+  // the listing alongside everything else.
+  //
+  // Tags are pulled in via GROUP_CONCAT so the row arrives with its
+  // tags already populated. Without this, useTags fetches async after
+  // mount and the row reflows once tags arrive — the layout animations
+  // then visibly auto-animate the width change.
+  const rows = rawAll(
+    ctx,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind,
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
+                p.is_reference,
+                b.template_tag
+         FROM placements p
+         JOIN blocks b ON b.id = p.block_id
+         WHERE p.parent_id IS ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY p.position ASC`,
+    parentId,
+  ) as ChildRow[]
+
+  const items: BlockWithPlacement[] = rows.map((row) => {
+    const placementCount = row[10]
+    const propValueRefs = row[11]
+    return {
+      block: toBlock({
+        id: row[0],
+        content: row[1],
+        type: row[2],
+        kind: row[12],
+        created_at: row[3],
+        updated_at: row[4],
+        template_tag: row[15],
+      }),
+      placement: toPlacement({
+        id: row[5],
+        block_id: row[6],
+        parent_id: row[7],
+        position: row[8],
+        created_at: row[9],
+        is_reference: row[14],
+      }),
+      placementCount,
+      propValueRefCount: propValueRefs,
+      referenceCount: placementCount + propValueRefs,
+      tags: splitTags(row[13]),
+      ancestors: [],
+    }
+  })
+
+  // One FTS query for the whole set instead of N. This is the Library hot
+  // path; with hundreds of children the saving is the user-visible
+  // difference between row data appearing progressively and landing in one
+  // frame.
+  const mentionCounts = batchCountBlockMentions(
+    ctx,
+    items.map((i) => i.block.id),
+  )
+  for (const item of items) {
+    const c = mentionCounts.get(item.block.id)
+    if (c !== undefined) item.referenceCount += c
+  }
+  return items
+}
+
+// --- placement CRUD --------------------------------------------------------
+
+export function createPlacement(
+  ctx: Ctx,
+  blockId: string,
+  parentId: string | null,
+  position: string,
+  isReference?: boolean,
+): Placement {
+  const now = nowMs()
+  const placementId = randomUUID()
+  const reference = isReference ?? false
+
+  ctx.db
+    .prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .run(placementId, blockId, parentId, position, now, reference ? 1 : 0)
+
+  const result: Placement = {
+    id: placementId,
+    blockId,
+    parentId,
+    position,
+    createdAt: now,
+    isReference: reference,
+  }
+
+  ctx.requestOrgSync()
+
+  return result
+}
+
+/**
+ * Detach a single placement of a block. Used to delete *this rendering* of
+ * a clone without trashing the underlying block (which would wipe every
+ * other rendering too). Frontends should call this on multi-placement
+ * rows; trashBlock remains the right call when only one placement exists.
+ */
+export function removePlacement(ctx: Ctx, placementId: string): void {
+  const rows = ctx.db.prepare('DELETE FROM placements WHERE id = ?').run(placementId).changes
+  if (rows === 0) {
+    throw AppError.notFound(placementId)
+  }
+
+  ctx.requestOrgSync()
+}
+
+export function movePlacement(
+  ctx: Ctx,
+  placementId: string,
+  newParentId: string | null,
+  newPosition: string,
+): Placement {
+  const rows = ctx.db
+    .prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
+    .run(newParentId, newPosition, placementId).changes
+
+  if (rows === 0) {
+    throw AppError.notFound(placementId)
+  }
+
+  const row = requireRow(
+    rawGet(
+      ctx,
+      'SELECT id, block_id, parent_id, position, created_at, is_reference FROM placements WHERE id = ?',
+      placementId,
+    ),
+  ) as [string, string, string | null, string, number, number]
+
+  const placement = toPlacement({
+    id: row[0],
+    block_id: row[1],
+    parent_id: row[2],
+    position: row[3],
+    created_at: row[4],
+    is_reference: row[5],
+  })
+
+  // Template broadcast: if the move puts the block inside a tag block's
+  // subtree, push the resulting template state out to every existing tagged
+  // block. Same hook as createBlock — keeps tagged nodes in sync with the
+  // canonical template. A failure to resolve the tag is not fatal: the move
+  // itself already succeeded.
+  if (newParentId !== null) {
+    let resolved: [string, string] | null = null
+    try {
+      resolved = resolveTagForTemplateBlock(ctx, newParentId)
+    } catch {
+      resolved = null
+    }
+    if (resolved !== null) {
+      const tag = resolved[1]
+      const now = nowMs()
+      syncTagTemplate(ctx, tag, now)
+    }
+  }
+
+  ctx.requestOrgSync()
+
+  return placement
+}
+
+// --- backlinks -------------------------------------------------------------
+
+// b.id, b.content, b.type, b.created_at, b.updated_at,
+// p.id, p.block_id, p.parent_id, p.position, p.created_at,
+// placement_count, prop_value_refs, b.kind
+type JoinedRow = [
+  string,
+  string,
+  string | null,
+  number,
+  number,
+  string,
+  string,
+  string | null,
+  string,
+  number,
+  number,
+  number,
+  string | null,
+]
+
+export function getBacklinks(ctx: Ctx, blockId: string): BlockWithPlacement[] {
+  // FTS5 finds blocks whose content contains this block's UUID. The UUID is
+  // quoted so FTS5 treats it as a literal phrase.
+  const ftsQuery = ftsPhrase(blockId)
+  const rows = rawAll(
+    ctx,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         AND b.id != ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY p.position ASC`,
+    ftsQuery,
+    blockId,
+  ) as JoinedRow[]
+
+  const items: BlockWithPlacement[] = rows.map((row) => {
+    const placementCount = row[10]
+    const propValueRefs = row[11]
+    return {
+      block: toBlock({
+        id: row[0],
+        content: row[1],
+        type: row[2],
+        kind: row[12],
+        created_at: row[3],
+        updated_at: row[4],
+        template_tag: null,
+      }),
+      placement: toPlacement({
+        id: row[5],
+        block_id: row[6],
+        parent_id: row[7],
+        position: row[8],
+        created_at: row[9],
+        // Backlinks listing — is_reference isn't used by the reify rule
+        // (no child-add path here); default false is safe.
+        is_reference: 0,
+      }),
+      placementCount,
+      propValueRefCount: propValueRefs,
+      referenceCount: placementCount + propValueRefs,
+      tags: [],
+      ancestors: [],
+    }
+  })
+
+  const mentionCounts = batchCountBlockMentions(
+    ctx,
+    items.map((i) => i.block.id),
+  )
+  for (const item of items) {
+    const c = mentionCounts.get(item.block.id)
+    if (c !== undefined) item.referenceCount += c
+  }
+  return items
+}
+
+// --- clone conversion ------------------------------------------------------
+
+export function convertToClone(
+  ctx: Ctx,
+  containerPlacementId: string,
+  referencedBlockId: string,
+  libraryPosition: string,
+): BlockWithPlacement {
+  const now = nowMs()
+
+  // 1. Read the container placement to get parent_id, position, and container block_id.
+  const containerRow = rawGet(
+    ctx,
+    'SELECT parent_id, position, block_id FROM placements WHERE id = ?',
+    containerPlacementId,
+  ) as [string | null, string, string] | undefined
+  if (containerRow === undefined) {
+    throw AppError.notFound(containerPlacementId)
+  }
+  const parentId = containerRow[0]
+  const position = containerRow[1]
+  const containerBlockId = containerRow[2]
+
+  // 2. Check referenced block exists and is not trashed.
+  const refExists =
+    countOr(
+      ctx,
+      0,
+      'SELECT COUNT(*) FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
+      referencedBlockId,
+    ) > 0
+  if (!refExists) {
+    throw AppError.notFound(referencedBlockId)
+  }
+
+  // 3. Pre-compute facts about the referenced block's existing placements
+  // so we can satisfy `UNIQUE(block_id, parent_id)` without two competing
+  // inserts. Two collisions historically caused the conversion to fail
+  // silently and leave the linking block looking like a regular link:
+  //   (a) container's parent IS Library and the ref had no Library
+  //       placement — "ensure Library" and "INSERT new placement" would
+  //       both target (ref, Library);
+  //   (b) container's parent IS the same parent that already holds an
+  //       existing placement of the ref (e.g. linking to a search node
+  //       that already lives in Today from another block in Today).
+  const hasLibraryPlacement =
+    countOr(
+      ctx,
+      0,
+      'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?',
+      referencedBlockId,
+      LIBRARY_BLOCK_ID,
+    ) > 0
+
+  // SQLite's `IS` matches NULL = NULL, mirroring the unique index's
+  // semantics over a nullable parent_id. Null for orphan/root parents.
+  const existingAtParent = rawGet(
+    ctx,
+    'SELECT id, position, created_at FROM placements WHERE block_id = ? AND parent_id IS ?',
+    referencedBlockId,
+    parentId,
+  ) as [string, string, number] | undefined
+
+  const parentIsLibrary = parentId === LIBRARY_BLOCK_ID
+
+  // Skip the explicit Library ensure when the container itself lives in
+  // Library — the new-placement insert below covers the invariant in one
+  // step and avoids the double-insert collision. The Library placement is
+  // a "filed under" entry, not a reference — keeps is_reference=0.
+  if (!hasLibraryPlacement && !parentIsLibrary) {
+    const libPlacementId = randomUUID()
+    ctx.db
+      .prepare(
+        'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)',
+      )
+      .run(libPlacementId, referencedBlockId, LIBRARY_BLOCK_ID, libraryPosition, now)
+  }
+
+  // 4. Either re-use the existing placement at this parent (dedupe) or
+  // insert a new one at the container's slot. New placements created here
+  // are *references* (is_reference=1) — the user @-mentioned the canonical
+  // somewhere it didn't already live, and adding children at this
+  // location should reify it locally rather than propagating to the
+  // canonical's children list. Reused placements keep their existing flag.
+  let newPlacementId: string
+  let resolvedPosition: string
+  let resolvedCreatedAt: number
+  let resolvedIsReference: boolean
+  if (existingAtParent !== undefined) {
+    const isRef = countOr(ctx, 0, 'SELECT is_reference FROM placements WHERE id = ?', existingAtParent[0])
+    newPlacementId = existingAtParent[0]
+    resolvedPosition = existingAtParent[1]
+    resolvedCreatedAt = existingAtParent[2]
+    resolvedIsReference = isRef !== 0
+  } else {
+    const newId = randomUUID()
+    ctx.db
+      .prepare(
+        'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 1)',
+      )
+      .run(newId, referencedBlockId, parentId, position, now)
+    newPlacementId = newId
+    resolvedPosition = position
+    resolvedCreatedAt = now
+    resolvedIsReference = true
+  }
+
+  // 5. Trash the container block.
+  ctx.db
+    .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+    .run(containerBlockId, now)
+
+  // 6. Org sync.
+  ctx.requestOrgSync()
+
+  // 7. Return new BlockWithPlacement.
+  const placementCount = countOr(
+    ctx,
+    1,
+    'SELECT COUNT(*) FROM placements WHERE block_id = ?',
+    referencedBlockId,
+  )
+  const propValueRefs = countOr(
+    ctx,
+    0,
+    'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
+    referencedBlockId,
+  )
+
+  const blockRow = requireRow(
+    rawGet(
+      ctx,
+      'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
+      referencedBlockId,
+    ),
+  ) as [string, string, string | null, number, number, string | null]
+
+  const block: Block = toBlock({
+    id: blockRow[0],
+    content: blockRow[1],
+    type: blockRow[2],
+    kind: blockRow[5],
+    created_at: blockRow[3],
+    updated_at: blockRow[4],
+    template_tag: null,
+  })
+
+  const mentionsCount = countBlockMentions(ctx, referencedBlockId)
+  return {
+    block,
+    placement: {
+      id: newPlacementId,
+      blockId: referencedBlockId,
+      parentId,
+      position: resolvedPosition,
+      createdAt: resolvedCreatedAt,
+      isReference: resolvedIsReference,
+    },
+    placementCount,
+    propValueRefCount: propValueRefs,
+    referenceCount: placementCount + propValueRefs + mentionsCount,
+    tags: [],
+    ancestors: [],
+  }
+}
+
+/**
+ * Reify a placement of canonical X into a local wrapper block W with content
+ * `[[id:X][label]]`. The placement row is updated in place (block_id swaps
+ * from X to W), so React `placement.id`-keyed children stay mounted and the
+ * move target for any concurrent operation remains valid.
+ *
+ * Use case: the user is about to add a child under what is currently a
+ * placement of X. Without reification, the new child would attach to canonical
+ * X and propagate to every placement. With reification, the local row becomes
+ * an independent block W whose only content is a link to X; the child becomes
+ * W's local child.
+ *
+ * Inverse: `convertToClone(W.placement, X, libPos)` — collapses the empty
+ * wrapper back into a placement of X. The history layer uses this for undo.
+ */
+export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWithPlacement {
+  const now = nowMs()
+
+  // 1. Read placement coords and the canonical block it currently points at.
+  // Preserve is_reference across the swap — the row is still semantically a
+  // reference placement, just pointing at a wrapper now instead of canonical.
+  const placementRow = rawGet(
+    ctx,
+    'SELECT parent_id, position, block_id, is_reference FROM placements WHERE id = ?',
+    placementId,
+  ) as [string | null, string, string, number] | undefined
+  if (placementRow === undefined) {
+    throw AppError.notFound(placementId)
+  }
+  const parentId = placementRow[0]
+  const position = placementRow[1]
+  const canonicalId = placementRow[2]
+  const isReference = placementRow[3] !== 0
+
+  // 2. Read canonical content so we can derive the wrapper's label
+  // server-side. Deriving here (not from the client) avoids label drift
+  // when the canonical was renamed in a different render pass.
+  const canonicalContent = pluckGet<string>(
+    ctx,
+    'SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
+    canonicalId,
+  )
+  if (canonicalContent === undefined) {
+    throw AppError.notFound(canonicalId)
+  }
+
+  const label = flattenOrgLabel(canonicalContent)
+  const wrapperContent = `[[id:${canonicalId}][${label}]]`
+
+  // 3. Insert the wrapper block W. created_at and updated_at are the same
+  // instant, so `now` is bound twice.
+  const wrapperId = randomUUID()
+  ctx.db
+    .prepare(
+      'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) ' +
+        'VALUES (?, ?, NULL, NULL, ?, ?)',
+    )
+    .run(wrapperId, wrapperContent, now, now)
+
+  // 4. Swap the placement to point at W. UPDATE (not delete+insert) preserves
+  // the placement id so any in-flight UI keyed on `placement.id` is stable.
+  // No UNIQUE(block_id, parent_id) collision risk: W is brand new with no
+  // other placements.
+  ctx.db.prepare('UPDATE placements SET block_id = ? WHERE id = ?').run(wrapperId, placementId)
+
+  // 5. Org sync.
+  ctx.requestOrgSync()
+
+  // 6. Return the wrapper as a BlockWithPlacement so the caller can drop it
+  // straight into its children-override cache without a re-query.
+  const blockRow = requireRow(
+    rawGet(
+      ctx,
+      'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
+      wrapperId,
+    ),
+  ) as [string, string, string | null, number, number, string | null]
+
+  return {
+    block: toBlock({
+      id: blockRow[0],
+      content: blockRow[1],
+      type: blockRow[2],
+      kind: blockRow[5],
+      created_at: blockRow[3],
+      updated_at: blockRow[4],
+      template_tag: null,
+    }),
+    placement: {
+      id: placementId,
+      blockId: wrapperId,
+      parentId,
+      position,
+      createdAt: now,
+      isReference,
+    },
+    placementCount: 1,
+    propValueRefCount: 0,
+    // The wrapper itself isn't referenced from anywhere yet; it just
+    // contains a link to X. Reference count therefore matches a fresh
+    // single-placement block — the link inside it does not count as a
+    // backlink to W.
+    referenceCount: 1,
+    tags: [],
+    ancestors: [],
+  }
+}
+
+// --- references — helpers --------------------------------------------------
+
+/**
+ * Strip org links `[[id:uuid][label]]` → `label`. Non-link text is kept as-is.
+ *
+ * PORT NOTE: the malformed-link branch emits the text before the `[[` twice —
+ * once when the prefix is copied, then again as part of `remaining[..start+1]`.
+ * Content containing an unterminated `[[id:` therefore comes back with a
+ * duplicated prefix. Ported unchanged so the differential harness stays valid.
+ */
+export function stripOrgLinks(content: string): string {
+  let result = ''
+  let remaining = content
+  while (remaining.length > 0) {
+    const start = remaining.indexOf('[[id:')
+    if (start !== -1) {
+      // Copy text before the link
+      result += remaining.slice(0, start)
+      const afterPrefix = remaining.slice(start)
+      // Find the ][
+      const mid = afterPrefix.indexOf('][')
+      if (mid !== -1) {
+        const labelPart = afterPrefix.slice(mid + 2)
+        // Find closing ]]
+        const end = labelPart.indexOf(']]')
+        if (end !== -1) {
+          result += labelPart.slice(0, end)
+          remaining = labelPart.slice(end + 2)
+          continue
+        }
+      }
+      // Malformed link — copy the [[ and advance past it
+      result += remaining.slice(0, start + 1)
+      remaining = remaining.slice(start + 1)
+    } else {
+      result += remaining
+      break
+    }
+  }
+  return result
+}
+
+/**
+ * Pick the canonical placement for a block. Library is canonical: any
+ * placement whose `parent_id == LIBRARY_BLOCK_ID` wins. Otherwise the
+ * oldest placement is canonical so the result is deterministic; among
+ * placements sharing a `created_at` the sort falls back to scan order,
+ * i.e. the lowest rowid — the first one inserted.
+ *
+ * The ORDER BY is load-bearing beyond this function: the canonical
+ * placement is the copy that receives the block's full content when the
+ * org file is written, every other placement being emitted as a link. Sort
+ * by position, or by created_at DESC, and a save rewrites which copy holds
+ * the body — a large structural diff for no semantic change.
+ *
+ * Returns null if the block has no placements.
+ */
+export function pickCanonicalPlacement(ctx: Ctx, blockId: string): Placement | null {
+  let row: unknown[] | undefined
+  try {
+    row = rawGet(
+      ctx,
+      `SELECT id, block_id, parent_id, position, created_at, is_reference
+         FROM placements
+         WHERE block_id = ?
+         ORDER BY (parent_id = ?) DESC, created_at ASC
+         LIMIT 1`,
+      blockId,
+      LIBRARY_BLOCK_ID,
+    )
+  } catch {
+    return null
+  }
+  if (row === undefined) return null
+  const r = row as [string, string, string | null, string, number, number]
+  return toPlacement({
+    id: r[0],
+    block_id: r[1],
+    parent_id: r[2],
+    position: r[3],
+    created_at: r[4],
+    is_reference: r[5],
+  })
+}
+
+function isAsciiAlphanumeric(code: number): boolean {
+  return (
+    (code >= 0x30 && code <= 0x39) ||
+    (code >= 0x41 && code <= 0x5a) ||
+    (code >= 0x61 && code <= 0x7a)
+  )
+}
+
+/**
+ * Case-insensitive whole-word match. Returns true if `needle` appears in
+ * `haystack` bounded by non-alphanumeric characters (or string edges).
+ *
+ * The boundary test asks only whether the adjacent code unit is ASCII
+ * alphanumeric. Every character outside ASCII fails that test and therefore
+ * counts as a boundary, which is what makes "café" match inside "un café."
+ * and what keeps CJK text — where there are no spaces to rely on — matching
+ * at all.
+ */
+export function isWholeWordMatch(haystack: string, needle: string): boolean {
+  const h = haystack.toLowerCase()
+  const n = needle.toLowerCase()
+  if (n.length === 0) {
+    return false
+  }
+  let start = 0
+  for (;;) {
+    const abs = h.indexOf(n, start)
+    if (abs === -1) return false
+    const end = abs + n.length
+    const beforeOk = abs === 0 || !isAsciiAlphanumeric(h.charCodeAt(abs - 1))
+    const afterOk = end >= h.length || !isAsciiAlphanumeric(h.charCodeAt(end))
+    if (beforeOk && afterOk) {
+      return true
+    }
+    start = abs + 1
+  }
+}
+
+/**
+ * Build ancestor breadcrumb paths for a set of placement parent ids.
+ * Returns a map from parent_id → AncestorEntry[] (root → parent order).
+ */
+export function buildAncestorPaths(
+  ctx: Ctx,
+  parentIds: (string | null)[],
+): Map<string, AncestorEntry[]> {
+  // Build block_id → parent_id map from all placements. For blocks with
+  // multiple placements, prefer the Library placement (canonical) so the
+  // breadcrumb walks the same trail regardless of which clone the entry
+  // points to. Same rule as `pickCanonicalPlacement`, applied in bulk so we
+  // avoid one query per ancestor.
+  const parentMap = new Map<string, string>()
+  try {
+    const rows = rawAll(
+      ctx,
+      `SELECT block_id, parent_id FROM placements
+         WHERE parent_id IS NOT NULL
+         ORDER BY (parent_id = ?) DESC, created_at ASC`,
+      LIBRARY_BLOCK_ID,
+    ) as [string, string][]
+    for (const [blockId, parentId] of rows) {
+      // First row per block wins — the ORDER BY already put the canonical
+      // placement first.
+      if (!parentMap.has(blockId)) parentMap.set(blockId, parentId)
+    }
+  } catch {
+    // Leave the map empty; callers degrade to breadcrumb-less entries.
+  }
+
+  // Collect all unique starting parent ids
+  const starting = new Set<string>()
+  for (const p of parentIds) {
+    if (p !== null) starting.add(p)
+  }
+
+  // Walk chains and collect all ancestor block ids we need content for
+  const allAncestors = new Set<string>()
+  const pathsRaw = new Map<string, string[]>()
+
+  for (const pid of starting) {
+    const path: string[] = []
+    let current = pid
+    // Hard depth cap: a cycle in the placement graph would otherwise spin
+    // forever, and no real outline is fifteen levels of breadcrumb deep.
+    for (let i = 0; i < 15; i += 1) {
+      path.push(current)
+      allAncestors.add(current)
+      const next = parentMap.get(current)
+      if (next !== undefined) {
+        current = next
+      } else {
+        break
+      }
+    }
+    path.reverse() // root → parent order
+    pathsRaw.set(pid, path)
+  }
+
+  // Bulk-load content for all ancestor blocks
+  const contentMap = new Map<string, string>()
+  for (const id of allAncestors) {
+    const content = pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', id)
+    if (content !== undefined) contentMap.set(id, content)
+  }
+
+  // Convert to AncestorEntry lists. Drop ROOT — it's an internal anchor
+  // that should never be exposed in breadcrumbs (matches the behavior of
+  // getBlockAncestors).
+  const result = new Map<string, AncestorEntry[]>()
+  for (const [pid, ids] of pathsRaw) {
+    const entries: AncestorEntry[] = ids
+      .filter((id) => id !== ROOT_BLOCK_ID)
+      .map((id) => ({ blockId: id, content: contentMap.get(id) ?? '' }))
+    result.set(pid, entries)
+  }
+  return result
+}
+
+// --- references — commands -------------------------------------------------
+
+interface FtsRow {
+  block: Block
+  placement: Placement
+  placementCount: number
+  referenceCount: number
+}
+
+interface ParentRow {
+  parentBlock: Block
+  parentPlacement: Placement
+  parentPlacementCount: number
+  parentReferenceCount: number
+  grandparentId: string | null
+}
+
+interface PropRow {
+  propertyName: string
+  propertyId: string
+  block: Block
+  placement: Placement
+  placementCount: number
+  referenceCount: number
+}
+
+export function getBlockReferences(
+  ctx: Ctx,
+  blockId: string,
+  mentionsLimit: number,
+  mentionsOffset: number,
+  clonesLimit: number,
+  clonesOffset: number,
+  propertyLimit: number,
+  propertyOffset: number,
+  currentParentId: string | null,
+): BlockReferences {
+  // --- 1. Mentions: FTS5 search for any block whose content references
+  // this UUID. Different blocks only — clones (which share block_id and
+  // resolve through the placements table) are handled below. ---
+  const ftsQuery = ftsPhrase(blockId)
+  // Exclude placements under Favorites: pinning a block adds a clone-link
+  // placement there, but the pin is a sidebar affordance, not a semantic
+  // reference — it shouldn't pad the references panel.
+  const mentionsRows = rawAll(
+    ctx,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         AND b.id != ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         AND (p.parent_id IS NULL OR p.parent_id != ?)
+         ORDER BY b.updated_at DESC`,
+    ftsQuery,
+    blockId,
+    FAVORITES_BLOCK_ID,
+  ) as JoinedRow[]
+
+  const mentions: FtsRow[] = mentionsRows.map((row) => {
+    const placementCount = row[10]
+    const propValueRefs = row[11]
+    return {
+      block: toBlock({
+        id: row[0],
+        content: row[1],
+        type: row[2],
+        kind: row[12],
+        created_at: row[3],
+        updated_at: row[4],
+        template_tag: null,
+      }),
+      placement: toPlacement({
+        id: row[5],
+        block_id: row[6],
+        parent_id: row[7],
+        position: row[8],
+        created_at: row[9],
+        // Mentions/references panel — reify rule doesn't fire here.
+        is_reference: 0,
+      }),
+      placementCount,
+      referenceCount: placementCount + propValueRefs,
+    }
+  })
+  {
+    const mentionCounts = batchCountBlockMentions(
+      ctx,
+      mentions.map((r) => r.block.id),
+    )
+    for (const row of mentions) {
+      const c = mentionCounts.get(row.block.id)
+      if (c !== undefined) row.referenceCount += c
+    }
+  }
+
+  // --- 2. Clones: every other placement of this same block, surfaced
+  // as the *parent* it lives under (not the clone itself, which the
+  // hoisted view already shows). Two clones sharing a parent collapse
+  // to one entry; the breadcrumb stops at the grandparent so the parent
+  // can render as an OutlineItem. Skip when the cloned block itself is
+  // trashed — its placements are orphan rows the org file no longer
+  // carries, and surfacing them produces phantom "Cloned in" entries.
+  const blockTrashed = countOr(ctx, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', blockId)
+
+  const cloneParentIds: (string | null)[] =
+    blockTrashed > 0
+      ? []
+      : pluckAll<string | null>(
+          ctx,
+          `SELECT parent_id FROM placements
+         WHERE block_id = ?
+         ORDER BY created_at ASC`,
+          blockId,
+        )
+          // Exclude the placement the user is currently viewing through —
+          // otherwise the hoisted location would appear in its own list.
+          .filter((pid) => pid !== currentParentId)
+          // Pinning the block adds a placement under Favorites, but pins
+          // are a sidebar affordance — never surface them as a clone.
+          .filter((pid) => pid !== FAVORITES_BLOCK_ID)
+
+  // Dedup parent ids while preserving order.
+  const seenParents = new Set<string>()
+  const uniqueParentIds: string[] = cloneParentIds
+    .filter((pid): pid is string => pid !== null)
+    .filter((pid) => {
+      if (seenParents.has(pid)) return false
+      seenParents.add(pid)
+      return true
+    })
+    // Skip placements directly under root — they have no parent block
+    // to render as an outline item.
+    .filter((pid) => pid !== ROOT_BLOCK_ID)
+
+  // Batch the mention-count FTS for every unique parent id once,
+  // instead of issuing one FTS query per loop iteration.
+  const parentMentionCounts = batchCountBlockMentions(ctx, uniqueParentIds)
+
+  const parents: ParentRow[] = []
+  for (const pid of uniqueParentIds) {
+    // Skip if the parent block is trashed.
+    const trashed = countOr(ctx, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', pid)
+    if (trashed > 0) {
+      continue
+    }
+    const parentBlockRow = rawGet(
+      ctx,
+      'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
+      pid,
+    ) as [string, string, string | null, number, number, string | null] | undefined
+    if (parentBlockRow === undefined) {
+      continue
+    }
+    const parentBlock = toBlock({
+      id: parentBlockRow[0],
+      content: parentBlockRow[1],
+      type: parentBlockRow[2],
+      kind: parentBlockRow[5],
+      created_at: parentBlockRow[3],
+      updated_at: parentBlockRow[4],
+      template_tag: null,
+    })
+    const canonical = pickCanonicalPlacement(ctx, pid)
+    if (canonical === null) {
+      continue
+    }
+    const placementCount = countOr(
+      ctx,
+      1,
+      'SELECT COUNT(*) FROM placements WHERE block_id = ?',
+      pid,
+    )
+    const propValueRefs = countOr(
+      ctx,
+      0,
+      'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
+      pid,
+    )
+    const grandparentId = canonical.parentId
+    const mentionsCount = parentMentionCounts.get(pid) ?? 0
+    parents.push({
+      parentBlock,
+      parentPlacement: canonical,
+      parentPlacementCount: placementCount,
+      parentReferenceCount: placementCount + propValueRefs + mentionsCount,
+      grandparentId,
+    })
+  }
+
+  const mentionedInTotal = mentions.length
+  const clonedInTotal = parents.length
+
+  // --- 3. Apply pagination ---
+  const mentionsPage = paginate(mentions, mentionsOffset, mentionsLimit)
+  const parentsPage = paginate(parents, clonesOffset, clonesLimit)
+
+  // --- 4. Property references. Anchor each property-holding block to
+  // its canonical placement (Library if present, else oldest) so a
+  // block with multiple clones produces one entry, not one per clone.
+  //
+  // Binding order follows the SQL text, not the original argument order:
+  // the Library id appears first (inside the canonical-placement
+  // subquery), the target block id second.
+  const propRows = rawAll(
+    ctx,
+    `SELECT bp.key, bp.property_id,
+                b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
+         FROM block_property_values bpv
+         JOIN block_properties bp ON bp.id = bpv.property_id
+         JOIN blocks b ON b.id = bp.block_id
+         JOIN placements p ON p.id = (
+             SELECT id FROM placements
+             WHERE block_id = b.id
+             ORDER BY (parent_id = ?) DESC, created_at ASC
+             LIMIT 1
+         )
+         WHERE bpv.ref_block_id = ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY bp.key, b.updated_at DESC`,
+    LIBRARY_BLOCK_ID,
+    blockId,
+  ) as [
+    string,
+    string,
+    string,
+    string,
+    string | null,
+    number,
+    number,
+    string,
+    string,
+    string | null,
+    string,
+    number,
+    number,
+    number,
+    string | null,
+  ][]
+
+  const allProps: PropRow[] = propRows.map((row) => {
+    const placementCount = row[12]
+    const propValueRefs = row[13]
+    return {
+      propertyName: row[0],
+      propertyId: row[1],
+      block: toBlock({
+        id: row[2],
+        content: row[3],
+        type: row[4],
+        kind: row[14],
+        created_at: row[5],
+        updated_at: row[6],
+        template_tag: null,
+      }),
+      placement: toPlacement({
+        id: row[7],
+        block_id: row[8],
+        parent_id: row[9],
+        position: row[10],
+        created_at: row[11],
+        // Property-value references panel — reify rule doesn't fire here.
+        is_reference: 0,
+      }),
+      placementCount,
+      referenceCount: placementCount + propValueRefs,
+    }
+  })
+  {
+    const mentionCounts = batchCountBlockMentions(
+      ctx,
+      allProps.map((r) => r.block.id),
+    )
+    for (const row of allProps) {
+      const c = mentionCounts.get(row.block.id)
+      if (c !== undefined) row.referenceCount += c
+    }
+  }
+
+  // Group by property name
+  const propGroups: [string, string, PropRow[]][] = []
+  for (const row of allProps) {
+    const group = propGroups.find((g) => g[0] === row.propertyName)
+    if (group !== undefined) {
+      group[2].push(row)
+    } else {
+      propGroups.push([row.propertyName, row.propertyId, [row]])
+    }
+  }
+
+  // --- 5. Build ancestor paths for all paginated results.
+  // Mentions and property entries breadcrumb to their placement.parentId.
+  // Cloned-in entries breadcrumb to the *grandparent* — the parent's own
+  // canonical placement parent — since the parent itself is rendered as
+  // an OutlineItem below the breadcrumb.
+  const allParentIds: (string | null)[] = [
+    ...mentionsPage.map((r) => r.placement.parentId),
+    ...parentsPage.map((p) => p.grandparentId),
+    ...propGroups.flatMap(([, , rows]) =>
+      paginate(rows, propertyOffset, propertyLimit).map((r) => r.placement.parentId),
+    ),
+  ]
+
+  const ancestorMap = buildAncestorPaths(ctx, allParentIds)
+
+  // --- 6. Assemble result ---
+  const toRefEntry = (fts: FtsRow, ancestors: Map<string, AncestorEntry[]>): ReferenceEntry => {
+    const pid = fts.placement.parentId
+    const anc = (pid !== null ? ancestors.get(pid) : undefined) ?? []
+    return {
+      block: fts.block,
+      placement: fts.placement,
+      placementCount: fts.placementCount,
+      referenceCount: fts.referenceCount,
+      ancestors: anc,
+    }
+  }
+
+  const mentionedIn: ReferenceEntry[] = mentionsPage.map((r) => toRefEntry(r, ancestorMap))
+
+  const clonedIn: ClonedInEntry[] = parentsPage.map((p) => {
+    const gid = p.grandparentId
+    const anc = (gid !== null ? ancestorMap.get(gid) : undefined) ?? []
+    return {
+      parentBlock: p.parentBlock,
+      parentPlacement: p.parentPlacement,
+      parentPlacementCount: p.parentPlacementCount,
+      parentReferenceCount: p.parentReferenceCount,
+      clonedBlockId: blockId,
+      ancestors: anc,
+    }
+  })
+
+  const appearsAsProperty: PropertyReferenceGroup[] = propGroups.map(([name, pid, rows]) => {
+    const total = rows.length
+    const entries: ReferenceEntry[] = paginate(rows, propertyOffset, propertyLimit).map((pr) => {
+      const parentId = pr.placement.parentId
+      const anc = (parentId !== null ? ancestorMap.get(parentId) : undefined) ?? []
+      return {
+        block: pr.block,
+        placement: pr.placement,
+        placementCount: pr.placementCount,
+        referenceCount: pr.referenceCount,
+        ancestors: anc,
+      }
+    })
+    return { propertyName: name, propertyId: pid, entries, total }
+  })
+
+  // --- 7. Tags whose schema includes this block as a property ---
+  const usedByTags = pluckAll<string>(
+    ctx,
+    'SELECT DISTINCT tag FROM tag_properties WHERE property_id = ? ORDER BY tag',
+    blockId,
+  )
+
+  return {
+    mentionedIn,
+    mentionedInTotal,
+    clonedIn,
+    clonedInTotal,
+    appearsAsProperty,
+    usedByTags,
+  }
+}
+
+export function getUnlinkedMentions(
+  ctx: Ctx,
+  blockId: string,
+  limit: number,
+  offset: number,
+): UnlinkedMentions {
+  // 1. Get block content and strip org links
+  const content = requireRow(
+    pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', blockId),
+  )
+
+  const plain = stripOrgLinks(content).trim()
+
+  // Must be >= 4 bytes. Measured in UTF-8 bytes, not characters, so a
+  // two-character CJK title clears the bar exactly as it did before.
+  if (Buffer.byteLength(plain, 'utf8') < 4) {
+    return { entries: [], total: 0 }
+  }
+
+  // 2. FTS5 search for the plain text
+  const ftsQuery = ftsPhrase(plain)
+  const linkedMarker = `[[id:${blockId}]`
+
+  const rows = rawAll(
+    ctx,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         AND b.id != ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY b.updated_at DESC`,
+    ftsQuery,
+    blockId,
+  ) as JoinedRow[]
+
+  interface Candidate {
+    block: Block
+    placement: Placement
+    placementCount: number
+    referenceCount: number
+  }
+
+  // 3. Post-filter: exclude already-linked blocks, verify whole-word match
+  const filtered: Candidate[] = []
+  for (const row of rows) {
+    const placementCount = row[10]
+    const propValueRefs = row[11]
+    const rowContent = row[1]
+    // Skip blocks that already have a formal link to this block
+    if (rowContent.includes(linkedMarker)) {
+      continue
+    }
+    // Verify whole-word match against the block's plain text content
+    const rowPlain = stripOrgLinks(rowContent)
+    if (!isWholeWordMatch(rowPlain, plain)) {
+      continue
+    }
+    filtered.push({
+      block: toBlock({
+        id: row[0],
+        content: rowContent,
+        type: row[2],
+        kind: row[12],
+        created_at: row[3],
+        updated_at: row[4],
+        template_tag: null,
+      }),
+      placement: toPlacement({
+        id: row[5],
+        block_id: row[6],
+        parent_id: row[7],
+        position: row[8],
+        created_at: row[9],
+        // Unlinked-mentions search — reify rule doesn't fire here.
+        is_reference: 0,
+      }),
+      placementCount,
+      referenceCount: placementCount + propValueRefs,
+    })
+  }
+
+  const total = filtered.length
+
+  // 4. Paginate
+  const page = paginate(filtered, offset, limit)
+
+  // 5. Build ancestor paths
+  const ancestorMap = buildAncestorPaths(
+    ctx,
+    page.map((r) => r.placement.parentId),
+  )
+
+  // One FTS query for the whole page instead of one per entry.
+  const pageMentionCounts = batchCountBlockMentions(
+    ctx,
+    page.map((r) => r.block.id),
+  )
+
+  const entries: ReferenceEntry[] = page.map((candidate) => {
+    const referenceCount =
+      candidate.referenceCount + (pageMentionCounts.get(candidate.block.id) ?? 0)
+    const pid = candidate.placement.parentId
+    const anc = (pid !== null ? ancestorMap.get(pid) : undefined) ?? []
+    return {
+      block: candidate.block,
+      placement: candidate.placement,
+      placementCount: candidate.placementCount,
+      referenceCount,
+      ancestors: anc,
+    }
+  })
+
+  return { entries, total }
+}
+
+// --- ancestor path for a single block --------------------------------------
+
+export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
+  // Refuse to walk into a trashed block — the block may still satisfy
+  // FK constraints in the placements table, so navigation would yield a
+  // visible page for content the user has already deleted.
+  const isTrashed =
+    (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', blockId) ?? 0) !==
+    0
+  if (isTrashed) {
+    throw AppError.notFound(blockId)
+  }
+
+  const path: string[] = []
+  let currentId = blockId
+
+  for (let i = 0; i < 15; i += 1) {
+    // Prefer the Library placement when the block has more than one,
+    // so hoisting from a non-canonical context (e.g. a property field)
+    // still yields the same breadcrumb trail as hoisting from Library.
+    const parentId =
+      pluckGet<string | null>(
+        ctx,
+        `SELECT parent_id FROM placements
+                 WHERE block_id = ?
+                 ORDER BY (parent_id = ?) DESC, created_at ASC
+                 LIMIT 1`,
+        currentId,
+        LIBRARY_BLOCK_ID,
+      ) ?? null
+
+    if (parentId !== null) {
+      path.push(parentId)
+      currentId = parentId
+    } else {
+      break
+    }
+  }
+
+  path.reverse()
+  // ROOT is not exposed in navigation — trim it from breadcrumb paths.
+  return path.filter((id) => id !== ROOT_BLOCK_ID)
+}
+
+// --- hoist breadcrumbs (ancestors + optional property-field suffix) --------
+
+function walkAncestors(ctx: Ctx, startId: string): string[] {
+  const path: string[] = []
+  let current = startId
+  for (let i = 0; i < 15; i += 1) {
+    const parent =
+      pluckGet<string | null>(
+        ctx,
+        `SELECT parent_id FROM placements
+                     WHERE block_id = ?
+                     ORDER BY (parent_id = ?) DESC, created_at ASC
+                     LIMIT 1`,
+        current,
+        LIBRARY_BLOCK_ID,
+      ) ?? null
+    if (parent !== null) {
+      path.push(parent)
+      current = parent
+    } else {
+      break
+    }
+  }
+  path.reverse()
+  return path.filter((id) => id !== ROOT_BLOCK_ID)
+}
+
+function fetchAncestorEntries(ctx: Ctx, ids: string[]): AncestorEntry[] {
+  return ids.map((id) => ({
+    blockId: id,
+    content: pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', id) ?? '',
+  }))
+}
+
+export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs {
+  const isTrashed =
+    (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', blockId) ?? 0) !==
+    0
+  if (isTrashed) {
+    throw AppError.notFound(blockId)
+  }
+
+  const ancestors = walkAncestors(ctx, blockId)
+  if (ancestors.length > 0) {
+    return {
+      ancestors,
+      ancestorEntries: fetchAncestorEntries(ctx, ancestors),
+      propertyContext: null,
+    }
+  }
+
+  // Orphan block — fall back to the owner of the property field
+  // referencing it. This is the case the user sees when hoisting a value
+  // that was created inline in a property field (no Library placement).
+  const ownerRow = rawGet(
+    ctx,
+    `SELECT bp.block_id, bp.key
+             FROM block_property_values bpv
+             JOIN block_properties bp ON bp.id = bpv.property_id
+             WHERE bpv.ref_block_id = ?
+             LIMIT 1`,
+    blockId,
+  ) as [string, string] | undefined
+
+  if (ownerRow !== undefined) {
+    const ownerId = ownerRow[0]
+    const propertyKey = ownerRow[1]
+    const ownerTrashed =
+      (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', ownerId) ??
+        0) !== 0
+    if (!ownerTrashed) {
+      const breadcrumbs = walkAncestors(ctx, ownerId)
+      breadcrumbs.push(ownerId)
+      return {
+        ancestors: breadcrumbs,
+        ancestorEntries: fetchAncestorEntries(ctx, breadcrumbs),
+        propertyContext: propertyKey,
+      }
+    }
+  }
+
+  return { ancestors: [], ancestorEntries: [], propertyContext: null }
+}
+
+// --- pinned (Favorites) — sidebar quick-access -----------------------------
+
+export function pinBlock(ctx: Ctx, blockId: string): Placement {
+  const now = nowMs()
+
+  if (isAnchorId(blockId)) {
+    throw AppError.invalidInput('anchor blocks cannot be pinned')
+  }
+
+  const exists =
+    (pluckGet<number>(
+      ctx,
+      'SELECT EXISTS(SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash))',
+      blockId,
+    ) ?? 0) !== 0
+  if (!exists) {
+    throw AppError.notFound(blockId)
+  }
+
+  const existing = rawGet(
+    ctx,
+    'SELECT id, block_id, parent_id, position, created_at, is_reference ' +
+      'FROM placements WHERE block_id = ? AND parent_id = ?',
+    blockId,
+    FAVORITES_BLOCK_ID,
+  ) as [string, string, string | null, string, number, number] | undefined
+  if (existing !== undefined) {
+    return toPlacement({
+      id: existing[0],
+      block_id: existing[1],
+      parent_id: existing[2],
+      position: existing[3],
+      created_at: existing[4],
+      is_reference: existing[5],
+    })
+  }
+
+  const childCount = countOr(
+    ctx,
+    0,
+    'SELECT COUNT(*) FROM placements WHERE parent_id = ?',
+    FAVORITES_BLOCK_ID,
+  )
+  const position = indexToKey(childCount)
+  const placementId = randomUUID()
+
+  ctx.db
+    .prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    .run(placementId, blockId, FAVORITES_BLOCK_ID, position, now)
+
+  ctx.requestOrgSync()
+
+  return {
+    id: placementId,
+    blockId,
+    parentId: FAVORITES_BLOCK_ID,
+    position,
+    createdAt: now,
+    // Pin is a categorization/sidebar entry, not a reference.
+    isReference: false,
+  }
+}
+
+export function unpinBlock(ctx: Ctx, blockId: string): void {
+  ctx.db
+    .prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?')
+    .run(blockId, FAVORITES_BLOCK_ID)
+
+  ctx.requestOrgSync()
+}
+
+// b.id, b.content, b.type, b.created_at, b.updated_at,
+// p.id, p.block_id, p.parent_id, p.position, p.created_at,
+// placement_count, prop_value_refs, b.kind, tags_csv
+type PinnedRow = [...JoinedRow, string | null]
+
+export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
+  const rows = rawAll(
+    ctx,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+                p.id, p.block_id, p.parent_id, p.position, p.created_at,
+                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
+                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                b.kind,
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
+         FROM placements p
+         JOIN blocks b ON b.id = p.block_id
+         WHERE p.parent_id = ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         ORDER BY p.position ASC`,
+    FAVORITES_BLOCK_ID,
+  ) as PinnedRow[]
+
+  const items: BlockWithPlacement[] = rows.map((row) => {
+    const placementCount = row[10]
+    const propValueRefs = row[11]
+    return {
+      block: toBlock({
+        id: row[0],
+        content: row[1],
+        type: row[2],
+        kind: row[12],
+        created_at: row[3],
+        updated_at: row[4],
+        template_tag: null,
+      }),
+      placement: toPlacement({
+        id: row[5],
+        block_id: row[6],
+        parent_id: row[7],
+        position: row[8],
+        created_at: row[9],
+        // Pinned-blocks listing — reify rule isn't reachable from sidebar.
+        is_reference: 0,
+      }),
+      placementCount,
+      propValueRefCount: propValueRefs,
+      referenceCount: placementCount + propValueRefs,
+      tags: splitTags(row[13]),
+      ancestors: [],
+    }
+  })
+
+  const mentionCounts = batchCountBlockMentions(
+    ctx,
+    items.map((i) => i.block.id),
+  )
+  for (const item of items) {
+    const c = mentionCounts.get(item.block.id)
+    if (c !== undefined) item.referenceCount += c
+  }
+  return items
+}

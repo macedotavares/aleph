@@ -1,0 +1,156 @@
+// The placements module carries no Rust tests. These two cover the paths
+// where a wrong answer is silent rather than loud:
+//
+//  - `pickCanonicalPlacement` decides which copy of a multi-placed block
+//    receives the full body when the org file is written. Get the ordering
+//    wrong and every save rewrites the file structure with no user-visible
+//    cause.
+//  - `isWholeWordMatch` gates the unlinked-mentions scan. Its boundary rule
+//    is byte/code-unit level, so non-ASCII content is exactly where a
+//    plausible-looking rewrite would start reporting the wrong answer.
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import type { Ctx } from './context.js'
+import { isWholeWordMatch, pickCanonicalPlacement, stripOrgLinks } from './placements.js'
+
+let dir: string
+let db: Database
+let ctx: Ctx
+
+function insertBlock(id: string, content: string): void {
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, NULL, 0, 0)',
+  ).run(id, content)
+}
+
+function insertPlacement(
+  id: string,
+  blockId: string,
+  parentId: string | null,
+  position: string,
+  createdAt: number,
+): void {
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)',
+  ).run(id, blockId, parentId, position, createdAt)
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-placements-'))
+  db = openDatabase(dir)
+  ctx = { db, requestOrgSync: () => {} }
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('pickCanonicalPlacement', () => {
+  it('returns null for a block with no placements', () => {
+    insertBlock('b1', 'lonely')
+    expect(pickCanonicalPlacement(ctx, 'b1')).toBeNull()
+  })
+
+  it('prefers the Library placement over an older one elsewhere', () => {
+    insertBlock('home', 'somewhere else')
+    insertBlock('b1', 'target')
+    insertPlacement('p-home', 'home', LIBRARY_BLOCK_ID, 'a0', 1)
+    // The non-Library placement is older and inserted first, so only the
+    // `(parent_id = library) DESC` leg can put the Library one on top.
+    insertPlacement('p-old', 'b1', 'home', 'a0', 10)
+    insertPlacement('p-lib', 'b1', LIBRARY_BLOCK_ID, 'a1', 20)
+
+    expect(pickCanonicalPlacement(ctx, 'b1')?.id).toBe('p-lib')
+  })
+
+  it('falls back to the oldest placement when none is under Library', () => {
+    insertBlock('h1', 'first home')
+    insertBlock('h2', 'second home')
+    insertBlock('b1', 'target')
+    insertPlacement('p-h1', 'h1', LIBRARY_BLOCK_ID, 'a0', 1)
+    insertPlacement('p-h2', 'h2', LIBRARY_BLOCK_ID, 'a1', 1)
+    // Inserted newest-first, so insertion order can't accidentally pass.
+    insertPlacement('p-new', 'b1', 'h2', 'a0', 99)
+    insertPlacement('p-old', 'b1', 'h1', 'a0', 5)
+
+    expect(pickCanonicalPlacement(ctx, 'b1')?.id).toBe('p-old')
+  })
+
+  it('breaks a created_at tie by rowid — the first row inserted wins', () => {
+    // Every placement written in one org load shares a timestamp, so this
+    // tie is the common case, not an edge case. Lowest rowid keeps the
+    // choice stable across saves; anything else reshuffles the org file.
+    insertBlock('h1', 'first home')
+    insertBlock('h2', 'second home')
+    insertBlock('b1', 'target')
+    insertPlacement('p-h1', 'h1', LIBRARY_BLOCK_ID, 'a0', 1)
+    insertPlacement('p-h2', 'h2', LIBRARY_BLOCK_ID, 'a1', 1)
+    insertPlacement('p-first', 'b1', 'h1', 'z9', 42)
+    insertPlacement('p-second', 'b1', 'h2', 'a0', 42)
+
+    expect(pickCanonicalPlacement(ctx, 'b1')?.id).toBe('p-first')
+  })
+})
+
+describe('isWholeWordMatch', () => {
+  it('matches a standalone word and rejects a substring', () => {
+    expect(isWholeWordMatch('the cat sat', 'cat')).toBe(true)
+    expect(isWholeWordMatch('concatenate', 'cat')).toBe(false)
+  })
+
+  it('is case-insensitive', () => {
+    expect(isWholeWordMatch('The CAT sat', 'cat')).toBe(true)
+  })
+
+  it('treats string edges as boundaries', () => {
+    expect(isWholeWordMatch('cat', 'cat')).toBe(true)
+    expect(isWholeWordMatch('cat sat', 'cat')).toBe(true)
+    expect(isWholeWordMatch('sat cat', 'cat')).toBe(true)
+  })
+
+  it('never matches an empty needle', () => {
+    expect(isWholeWordMatch('anything', '')).toBe(false)
+  })
+
+  it('keeps scanning past a rejected occurrence', () => {
+    // First hit is inside "concatenated"; the second is a real word.
+    expect(isWholeWordMatch('concatenated cat', 'cat')).toBe(true)
+  })
+
+  it('counts punctuation and whitespace as boundaries', () => {
+    expect(isWholeWordMatch('a "cat", really', 'cat')).toBe(true)
+    expect(isWholeWordMatch('cat-like', 'cat')).toBe(true)
+    expect(isWholeWordMatch('cat9', 'cat')).toBe(false)
+    expect(isWholeWordMatch('9cat', 'cat')).toBe(false)
+  })
+
+  it('counts non-ASCII characters as boundaries', () => {
+    // Only ASCII alphanumerics block a match, so an accented neighbour or
+    // an adjacent CJK character reads as a word edge.
+    expect(isWholeWordMatch('un café noir', 'café')).toBe(true)
+    expect(isWholeWordMatch('прогулка кот дом', 'кот')).toBe(true)
+    expect(isWholeWordMatch('設計は本日締切', '本日')).toBe(true)
+  })
+
+  it('matches a multi-word needle', () => {
+    expect(isWholeWordMatch('read the Design Review notes', 'design review')).toBe(true)
+    expect(isWholeWordMatch('predesign reviewer', 'design review')).toBe(false)
+  })
+})
+
+describe('stripOrgLinks', () => {
+  it('reduces a link to its label and leaves surrounding text alone', () => {
+    expect(stripOrgLinks('see [[id:abc][Design Review]] today')).toBe('see Design Review today')
+  })
+
+  it('leaves link-free content untouched', () => {
+    expect(stripOrgLinks('plain text')).toBe('plain text')
+  })
+})

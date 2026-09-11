@@ -1,0 +1,472 @@
+// Graph view service: the node/edge projection of the workspace, plus the
+// saved layout positions.
+//
+// Port of src-tauri/src/commands/graph.rs.
+
+import {
+  DAYS_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  TAGS_BLOCK_ID,
+} from '@aleph/org'
+import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
+import { nowMs, type Ctx } from './context.js'
+
+const NODE_LABEL_MAX_CHARS = 80
+
+/**
+ * The five structural anchors. Note this deliberately excludes Favorites:
+ * the graph's anchor filter predates that anchor and still lists only these
+ * five, so a Favorites node would be drawn like any other block.
+ */
+export function isAnchor(id: string): boolean {
+  return (
+    id === ROOT_BLOCK_ID ||
+    id === LIBRARY_BLOCK_ID ||
+    id === DAYS_BLOCK_ID ||
+    id === TAGS_BLOCK_ID ||
+    id === PROPERTIES_BLOCK_ID
+  )
+}
+
+/**
+ * Truncate to `max` **characters** (Unicode code points), appending an
+ * ellipsis when anything was dropped. Labels routinely carry non-ASCII text,
+ * so this must not count UTF-16 units: `for…of` iterates code points, unlike
+ * `String.prototype.slice`, which would cut a surrogate pair in half and let a
+ * two-unit emoji consume two of the 80 slots.
+ */
+export function truncateChars(s: string, max: number): string {
+  let out = ''
+  let i = 0
+  for (const ch of s) {
+    if (i >= max) {
+      out += '…'
+      break
+    }
+    out += ch
+    i += 1
+  }
+  return out
+}
+
+const NEEDLE = '[[id:'
+const UUID_LEN = 36
+
+/**
+ * Extract every `[[id:UUID][...]]` target referenced inside a block's content.
+ * Aleph's inline links are stored as raw text in `blocks.content` rather than
+ * in a normalized links table, so the graph has to scan content directly to
+ * find them. Same convention as the org parser uses.
+ */
+export function extractInlineLinkTargets(content: string): string[] {
+  const out: string[] = []
+  let from = 0
+  for (;;) {
+    const rel = content.indexOf(NEEDLE, from)
+    if (rel === -1) return out
+    const abs = rel + NEEDLE.length
+    const slice = content.slice(abs, abs + UUID_LEN)
+    // A short tail means the content ended mid-UUID; nothing to match.
+    if (slice.length === UUID_LEN) {
+      // Quick UUID-shape check: dashes at fixed positions. We don't
+      // validate hex digits — bad UUIDs just won't match any block.
+      if (slice[8] === '-' && slice[13] === '-' && slice[18] === '-' && slice[23] === '-') {
+        out.push(slice)
+      }
+    }
+    from = abs
+  }
+}
+
+/**
+ * True when `content` is exactly one inline `[[id:…]]` reference and
+ * nothing else (whitespace around it is allowed). These "mention pill"
+ * blocks have no identity of their own — they're a labelled pointer at
+ * the link target — so the graph view treats them as the target rather
+ * than rendering a duplicate node.
+ *
+ * Example: a block whose only content is `[[id:UUID][Marta]]` would
+ * otherwise show up as a second "Marta" node connected to the canonical
+ * Marta, which reads as "Marta connected to itself."
+ */
+export function isPureMentionBlock(content: string): boolean {
+  const trimmed = content.trim()
+  if (!trimmed.startsWith(NEEDLE) || trimmed.length < NEEDLE.length + UUID_LEN + 2) {
+    return false
+  }
+  const afterUuidIdx = NEEDLE.length + UUID_LEN
+  const afterUuid = trimmed.slice(afterUuidIdx)
+  let linkEndIdx: number
+  if (afterUuid.startsWith(']]')) {
+    linkEndIdx = afterUuidIdx + 2
+  } else if (afterUuid.startsWith('][')) {
+    const labelPart = afterUuid.slice(2)
+    const close = labelPart.indexOf(']]')
+    if (close === -1) return false
+    linkEndIdx = afterUuidIdx + 2 + close + 2
+  } else {
+    return false
+  }
+  return /^\s*$/.test(trimmed.slice(linkEndIdx))
+}
+
+/**
+ * Replace every `[[id:UUID][LABEL]]` with just `LABEL` for human-readable
+ * node labels and tooltips. Link-less variants (`[[id:UUID]]`) collapse to
+ * empty string. Anything that doesn't parse cleanly is passed through
+ * verbatim — labels are best-effort, never load-bearing.
+ */
+export function renderInlineLinks(content: string): string {
+  let out = ''
+  let rest = content
+  for (;;) {
+    const start = rest.indexOf(NEEDLE)
+    if (start === -1) {
+      out += rest
+      return out
+    }
+    out += rest.slice(0, start)
+    const after = rest.slice(start + NEEDLE.length)
+    if (after.length < UUID_LEN) {
+      out += NEEDLE
+      rest = after
+      continue
+    }
+    // PORT NOTE: the original sliced the 36 UUID bytes with a byte index and
+    // would panic when a multibyte character straddled that offset (a
+    // malformed link such as `[[id:` + 35 ASCII chars + `é`). Slicing by
+    // string index here simply yields the split halves instead, so the
+    // malformed-link path below handles it rather than crashing. Kept as a
+    // divergence because the original behaviour is unreproducible.
+    const afterUuid = after.slice(UUID_LEN)
+    if (afterUuid.startsWith('][')) {
+      const labelPart = afterUuid.slice(2)
+      const end = labelPart.indexOf(']]')
+      if (end !== -1) {
+        out += labelPart.slice(0, end)
+        rest = labelPart.slice(end + 2)
+        continue
+      }
+    } else if (afterUuid.startsWith(']]')) {
+      rest = afterUuid.slice(2)
+      continue
+    }
+    // Malformed link — emit literally and step past the needle.
+    out += NEEDLE
+    rest = after
+  }
+}
+
+/**
+ * The pseudo-node id a tag gets in the graph. `graph_node_positions` rows for
+ * tags key on exactly this string, so the prefix is a storage format, not a
+ * display detail — changing it orphans every saved tag position.
+ */
+export function tagNodeId(tag: string): string {
+  return `tag:${tag}`
+}
+
+/**
+ * Node ids sort by code point, not by UTF-16 code unit. String comparison in
+ * the original was over UTF-8 bytes, which is code-point order; JavaScript's
+ * `<` reorders astral characters ahead of U+E000–U+FFFF. Tag pseudo-nodes
+ * carry user-authored text, so the difference is reachable, and the order is
+ * what makes the force simulation's first render reproducible.
+ */
+function compareByCodePoint(a: string, b: string): number {
+  const ac = Array.from(a)
+  const bc = Array.from(b)
+  const n = Math.min(ac.length, bc.length)
+  for (let i = 0; i < n; i += 1) {
+    const x = ac[i]!.codePointAt(0)!
+    const y = bc[i]!.codePointAt(0)!
+    if (x !== y) return x < y ? -1 : 1
+  }
+  return ac.length === bc.length ? 0 : ac.length < bc.length ? -1 : 1
+}
+
+// Edge pairs are deduplicated in a Set, which needs a scalar key. NUL cannot
+// occur in a block id, so it is a safe joiner.
+const PAIR_SEP = '\u0000'
+
+function pairKey(a: string, b: string): string {
+  return `${a}${PAIR_SEP}${b}`
+}
+
+function splitPair(key: string): [string, string] {
+  const at = key.indexOf(PAIR_SEP)
+  return [key.slice(0, at), key.slice(at + 1)]
+}
+
+interface TrashRow {
+  block_id: string
+}
+interface BlockTagRow {
+  block_id: string
+  tag: string
+}
+interface BlockContentRow {
+  id: string
+  content: string
+}
+interface RefEdgeRow {
+  block_id: string
+  ref_block_id: string
+}
+interface PlacementEdgeRow {
+  parent_id: string
+  block_id: string
+}
+interface PositionRow {
+  node_id: string
+  x: number
+  y: number
+}
+
+export function getGraphData(ctx: Ctx): GraphData {
+  const conn = ctx.db
+
+  // Trash IDs once — referenced repeatedly below as a set membership
+  // check, which is cheaper than NOT IN subqueries in SQLite.
+  const trashed = new Set<string>()
+  for (const row of conn.prepare('SELECT block_id FROM trash').all() as TrashRow[]) {
+    trashed.add(row.block_id)
+  }
+
+  // Collect tagged block_ids and the tags they wear.
+  const blockFirstTag = new Map<string, string>()
+  const tagSet = new Set<string>()
+  const supertagEdges: Array<[string, string]> = []
+  {
+    // ORDER BY is load-bearing: "first tag" is the block's earliest-created
+    // tag, and that tag decides the node's colour.
+    const rows = conn
+      .prepare('SELECT block_id, tag FROM block_tags ORDER BY block_id ASC, created_at ASC')
+      .all() as BlockTagRow[]
+    for (const { block_id: blockId, tag } of rows) {
+      if (isAnchor(blockId) || trashed.has(blockId)) {
+        continue
+      }
+      if (!blockFirstTag.has(blockId)) {
+        blockFirstTag.set(blockId, tag)
+      }
+      tagSet.add(tag)
+      supertagEdges.push([blockId, tagNodeId(tag)])
+    }
+  }
+
+  // Single-shot block-content fetch. Used for labels later. Reading every
+  // block once, rather than per candidate edge, is what keeps this off the
+  // N+1 path that once held the connection for minutes on a 1k-block
+  // workspace.
+  const blockContent = new Map<string, string>()
+  {
+    const rows = conn.prepare('SELECT id, content FROM blocks').all() as BlockContentRow[]
+    for (const { id, content } of rows) {
+      blockContent.set(id, content)
+    }
+  }
+
+  // Mention-pill blocks: content is just `[[id:…]]` (with optional label).
+  // These are not standalone concepts — they label a reference to another
+  // block and otherwise have no content of their own. We hide them from
+  // the graph (unless tagged) so they don't render as a duplicate of the
+  // link target. See `isPureMentionBlock` for the precise rule.
+  const pureMentionBlocks = new Set<string>()
+  for (const [id, content] of blockContent) {
+    if (isPureMentionBlock(content)) {
+      pureMentionBlocks.add(id)
+    }
+  }
+  const isHiddenPill = (id: string): boolean =>
+    pureMentionBlocks.has(id) && !blockFirstTag.has(id)
+
+  // First pass: collect all candidate link edges from three sources:
+  //   1. Property-value references (block_property_values.ref_block_id)
+  //   2. Inline `[[id:UUID]]` links in block content
+  //   3. Reference clones (placements.is_reference = 1) — parent → block
+  // All are flattened into one (source, target) list, deduplicated. Mentions
+  // and clones are merged: the graph view doesn't distinguish them.
+  const rawEdgeSet = new Set<string>()
+  {
+    const rows = conn
+      .prepare(
+        `SELECT bp.block_id, bpv.ref_block_id
+             FROM block_property_values bpv
+             JOIN block_properties bp ON bp.id = bpv.property_id
+             WHERE bpv.ref_block_id IS NOT NULL`,
+      )
+      .all() as RefEdgeRow[]
+    for (const { block_id: owner, ref_block_id: target } of rows) {
+      rawEdgeSet.add(pairKey(owner, target))
+    }
+  }
+  // Inline links live only in block content text. Scan once, build edges
+  // wherever a `[[id:UUID]]` reference points at a block we know about.
+  for (const [owner, content] of blockContent) {
+    if (content.length === 0) continue
+    for (const target of extractInlineLinkTargets(content)) {
+      if (blockContent.has(target)) {
+        rawEdgeSet.add(pairKey(owner, target))
+      }
+    }
+  }
+  // Reference clones: a placement with is_reference=1 means the parent block
+  // points at the child as a reference (drag-clone or @mention auto-promote).
+  {
+    const rows = conn
+      .prepare(
+        'SELECT parent_id, block_id FROM placements WHERE is_reference = 1 AND parent_id IS NOT NULL',
+      )
+      .all() as PlacementEdgeRow[]
+    for (const { parent_id: parent, block_id: child } of rows) {
+      rawEdgeSet.add(pairKey(parent, child))
+    }
+  }
+  const linkEdges: Array<[string, string]> = []
+  for (const key of rawEdgeSet) {
+    const [owner, target] = splitPair(key)
+    if (
+      !isAnchor(owner) &&
+      !isAnchor(target) &&
+      owner !== target &&
+      !trashed.has(owner) &&
+      !trashed.has(target) &&
+      // Both endpoints must reference real blocks we have content for.
+      // (Targets of inline `[[id:…]]` to non-existent blocks are
+      // already filtered above; this also drops clone edges to
+      // already-deleted blocks not yet in trash.)
+      blockContent.has(owner) &&
+      blockContent.has(target) &&
+      // Mention-pill blocks aren't real graph entities — drop any
+      // edge that touches one. Also keeps them out of blockNodeIds
+      // since the only way an untagged block enters that set is by
+      // being an edge endpoint.
+      !isHiddenPill(owner) &&
+      !isHiddenPill(target)
+    ) {
+      linkEdges.push([owner, target])
+    }
+  }
+
+  // Final block node set: tagged blocks + every endpoint of a kept link edge.
+  const blockNodeIds = new Set<string>(blockFirstTag.keys())
+  for (const [a, b] of linkEdges) {
+    blockNodeIds.add(a)
+    blockNodeIds.add(b)
+  }
+
+  const blockLabels = new Map<string, string>()
+  for (const id of blockNodeIds) {
+    const raw = blockContent.get(id) ?? ''
+    const rendered = renderInlineLinks(raw)
+    const trimmed = rendered.trim()
+    const label = trimmed.length === 0 ? '(empty)' : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)
+    blockLabels.set(id, label)
+  }
+
+  // Hydrate saved positions (ignore orphans for unknown nodes).
+  const positions = new Map<string, [number, number]>()
+  {
+    const rows = conn
+      .prepare('SELECT node_id, x, y FROM graph_node_positions')
+      .all() as PositionRow[]
+    for (const { node_id: id, x, y } of rows) {
+      positions.set(id, [x, y])
+    }
+  }
+
+  // Compute degree across all edges before building the node list.
+  const degree = new Map<string, number>()
+  const bump = (k: string): void => {
+    degree.set(k, (degree.get(k) ?? 0) + 1)
+  }
+  for (const [a, b] of linkEdges) {
+    bump(a)
+    bump(b)
+  }
+  for (const [a, b] of supertagEdges) {
+    bump(a)
+    bump(b)
+  }
+
+  // Build nodes.
+  const nodes: GraphNode[] = []
+  for (const id of blockNodeIds) {
+    const label = blockLabels.get(id) ?? '(missing)'
+    const pos = positions.get(id)
+    nodes.push({
+      id,
+      kind: 'block',
+      label,
+      tag: blockFirstTag.get(id) ?? null,
+      degree: degree.get(id) ?? 0,
+      x: pos ? pos[0] : null,
+      y: pos ? pos[1] : null,
+    })
+  }
+  for (const tag of tagSet) {
+    const id = tagNodeId(tag)
+    const pos = positions.get(id)
+    nodes.push({
+      id,
+      kind: 'tag',
+      label: `#${tag}`,
+      tag,
+      degree: degree.get(id) ?? 0,
+      x: pos ? pos[0] : null,
+      y: pos ? pos[1] : null,
+    })
+  }
+
+  // Stable ordering helps the simulation produce reproducible layouts on
+  // first render — d3-force will iterate in insertion order.
+  nodes.sort((a, b) => compareByCodePoint(a.id, b.id))
+
+  const edges: GraphEdge[] = []
+  for (const [source, target] of linkEdges) {
+    edges.push({ source, target, kind: 'link' })
+  }
+  for (const [source, target] of supertagEdges) {
+    edges.push({ source, target, kind: 'supertag' })
+  }
+
+  return { nodes, edges }
+}
+
+export function getGraphPositions(ctx: Ctx): GraphPosition[] {
+  const rows = ctx.db
+    .prepare('SELECT node_id, x, y FROM graph_node_positions')
+    .all() as PositionRow[]
+  return rows.map((row) => ({ nodeId: row.node_id, x: row.x, y: row.y }))
+}
+
+export function saveGraphPositions(ctx: Ctx, positions: GraphPosition[]): void {
+  if (positions.length === 0) {
+    return
+  }
+  const now = nowMs()
+  const stmt = ctx.db.prepare(
+    `INSERT INTO graph_node_positions (node_id, x, y, updated_at)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(node_id) DO UPDATE SET
+               x = excluded.x,
+               y = excluded.y,
+               updated_at = excluded.updated_at`,
+  )
+  // One transaction for the whole drag-release batch: a partially written
+  // layout is worse than none, and this is also what keeps the per-row
+  // INSERT cost off the fsync path.
+  const write = ctx.db.transaction((items: GraphPosition[]) => {
+    for (const p of items) {
+      stmt.run(p.nodeId, p.x, p.y, now)
+    }
+  })
+  write(positions)
+}
+
+export function clearGraphPositions(ctx: Ctx): void {
+  ctx.db.prepare('DELETE FROM graph_node_positions').run()
+}
