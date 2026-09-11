@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import { openUrl } from '../lib/tauri.js'
+import { openUrl } from '../lib/ipc.js'
 import { normalizeAutoLinkUrl } from '../lib/render-links.js'
 
 /** Returns a mouseDown handler that opens an `.auto-link` span's URL in

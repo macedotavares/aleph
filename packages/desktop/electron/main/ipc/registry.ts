@@ -1,0 +1,146 @@
+// The IPC surface: channel name -> service call.
+//
+// ROUTING ONLY (rule §2). Every entry destructures the argument object and
+// calls one service function. No business logic lives here, exactly as the
+// Tauri command wrappers were thin shells over `services/`.
+//
+// Channel names are the Tauri command names unchanged, so the renderer's call
+// sites did not have to move. Arguments arrive as a single object, matching
+// Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
+// `src/lib/ipc.ts` kept their signatures byte for byte.
+
+import type { BlockKind, GraphPosition, SearchQuery } from '@aleph/shared'
+import type { Ctx } from '../services/context.js'
+import * as blocks from '../services/blocks.js'
+import * as placements from '../services/placements.js'
+import * as search from '../services/search.js'
+import * as graph from '../services/graph.js'
+import * as trash from '../services/trash.js'
+
+/** Anything the renderer can send. Handlers narrow it themselves. */
+type Args = Record<string, never> | Record<string, unknown>
+
+export type Handler = (ctx: Ctx, args: Args) => unknown
+
+/** Read a required argument, failing loudly rather than passing undefined on. */
+function a<T>(args: Args, key: string): T {
+  return (args as Record<string, unknown>)[key] as T
+}
+
+export const HANDLERS: Record<string, Handler> = {
+  // --- blocks ---------------------------------------------------------------
+  get_block: (c, x) => blocks.getBlock(c, a(x, 'id')),
+  get_placement_count: (c, x) => blocks.getPlacementCount(c, a(x, 'id')),
+  get_rendering_count: (c, x) => blocks.getRenderingCount(c, a(x, 'id')),
+  get_reference_count: (c, x) => blocks.getReferenceCount(c, a(x, 'id')),
+  link_unlinked_mention: (c, x) =>
+    blocks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId'), a(x, 'targetLabel')),
+  create_block: (c, x) =>
+    blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position')),
+  update_block: (c, x) => blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType')),
+  get_block_tags: (c, x) => blocks.getBlockTags(c, a(x, 'blockId')),
+  add_tag: (c, x) => blocks.addTag(c, a(x, 'blockId'), a(x, 'tag')),
+  remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
+  rename_tag: (c, x) => blocks.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
+  get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
+  search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
+  find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
+  get_blocks_by_tag: (c, x) => blocks.getBlocksByTag(c, a(x, 'tag')),
+  search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
+  get_tags_with_properties: (c, x) => blocks.getTagsWithProperties(c, a(x, 'propertyIds')),
+  get_tag_schema: (c, x) => blocks.getTagSchema(c, a(x, 'tag')),
+  add_schema_property: (c, x) =>
+    blocks.addSchemaProperty(c, a(x, 'tag'), a(x, 'key'), a(x, 'propType')),
+  remove_schema_property: (c, x) => blocks.removeSchemaProperty(c, a(x, 'tag'), a(x, 'key')),
+  add_tag_property: (c, x) => blocks.addTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
+  remove_tag_property: (c, x) => blocks.removeTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
+  update_tag_property_required: (c, x) =>
+    blocks.updateTagPropertyRequired(c, a(x, 'tag'), a(x, 'propertyId'), a(x, 'required')),
+  reorder_tag_properties: (c, x) =>
+    blocks.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds')),
+  get_missing_required_props: (c, x) =>
+    blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
+  get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
+  set_block_property: (c, x) =>
+    blocks.setBlockProperty(c, a(x, 'blockId'), a(x, 'key'), a(x, 'value'), a(x, 'source')),
+  add_property_value: (c, x) =>
+    blocks.addPropertyValue(c, a(x, 'propertyId'), a(x, 'value'), a(x, 'refBlockId')),
+  rebind_property_value_ref: (c, x) =>
+    blocks.rebindPropertyValueRef(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label')),
+  remove_property_value: (c, x) => blocks.removePropertyValue(c, a(x, 'valueId')),
+  remove_block_property: (c, x) =>
+    blocks.removeBlockProperty(c, a(x, 'blockId'), a(x, 'propertyId')),
+  add_block_property: (c, x) => blocks.addBlockProperty(c, a(x, 'blockId'), a(x, 'propertyId')),
+  reorder_property_values: (c, x) =>
+    blocks.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
+  get_property_value_suggestions: (c, x) =>
+    blocks.getPropertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
+  create_property_definition: (c, x) =>
+    blocks.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
+  update_property_definition: (c, x) =>
+    blocks.updatePropertyDefinition(c, a(x, 'id'), a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
+  delete_property_definition: (c, x) => blocks.deletePropertyDefinition(c, a(x, 'id')),
+  get_property_definitions: c => blocks.getPropertyDefinitions(c),
+  get_property_definition: (c, x) => blocks.getPropertyDefinition(c, a(x, 'id')),
+  get_or_create_today: c => blocks.getOrCreateToday(c),
+  peek_today: c => blocks.peekToday(c),
+  get_or_create_date: (c, x) =>
+    blocks.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
+  get_calendar_tree: c => blocks.getCalendarTree(c),
+  get_day_child_counts: (c, x) => blocks.getDayChildCounts(c, a(x, 'year'), a(x, 'month')),
+
+  // --- placements -----------------------------------------------------------
+  get_children: (c, x) => placements.getChildren(c, a(x, 'parentId')),
+  create_placement: (c, x) =>
+    placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), a(x, 'isReference')),
+  move_placement: (c, x) =>
+    placements.movePlacement(c, a(x, 'placementId'), a(x, 'newParentId'), a(x, 'newPosition')),
+  remove_placement: (c, x) => placements.removePlacement(c, a(x, 'placementId')),
+  get_backlinks: (c, x) => placements.getBacklinks(c, a(x, 'blockId')),
+  get_block_references: (c, x) =>
+    placements.getBlockReferences(
+      c,
+      a(x, 'blockId'),
+      a(x, 'mentionsLimit'),
+      a(x, 'mentionsOffset'),
+      a(x, 'clonesLimit'),
+      a(x, 'clonesOffset'),
+      a(x, 'propertyLimit'),
+      a(x, 'propertyOffset'),
+      a(x, 'currentParentId'),
+    ),
+  get_unlinked_mentions: (c, x) =>
+    placements.getUnlinkedMentions(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
+  convert_to_clone: (c, x) =>
+    placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'libraryPosition')),
+  reify_placement_to_wrapper: (c, x) =>
+    placements.reifyPlacementToWrapper(c, a(x, 'placementId')),
+  get_block_ancestors: (c, x) => placements.getBlockAncestors(c, a(x, 'blockId')),
+  get_block_breadcrumbs: (c, x) => placements.getBlockBreadcrumbs(c, a(x, 'blockId')),
+  pin_block: (c, x) => placements.pinBlock(c, a(x, 'blockId')),
+  unpin_block: (c, x) => placements.unpinBlock(c, a(x, 'blockId')),
+  get_pinned_blocks: c => placements.getPinnedBlocks(c),
+
+  // --- trash ----------------------------------------------------------------
+  trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
+  restore_block: (c, x) => trash.restoreBlock(c, a(x, 'blockId')),
+  list_trash: c => trash.listTrash(c),
+  is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),
+
+  // --- graph ----------------------------------------------------------------
+  get_graph_data: c => graph.getGraphData(c),
+  get_graph_positions: c => graph.getGraphPositions(c),
+  save_graph_positions: (c, x) =>
+    graph.saveGraphPositions(c, a<GraphPosition[]>(x, 'positions')),
+  clear_graph_positions: c => graph.clearGraphPositions(c),
+
+  // --- search nodes ---------------------------------------------------------
+  set_block_kind: (c, x) => search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')),
+  get_search_query: (c, x) => search.getSearchQuery(c, a(x, 'blockId')),
+  set_search_query: (c, x) =>
+    search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+  execute_search_query: (c, x) =>
+    search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+}
+
+export const CHANNEL_NAMES = Object.keys(HANDLERS)

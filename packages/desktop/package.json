@@ -1,6 +1,7 @@
 {
   "name": "@aleph/desktop",
   "version": "0.1.0",
+  "productName": "Aleph",
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -22,8 +23,6 @@
     "@aleph/org": "workspace:*",
     "@aleph/shared": "workspace:*",
     "@floating-ui/dom": "^1.8.0",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-dialog": "^2.7.0",
     "better-sqlite3": "13.0.3",
     "d3-drag": "^3.0.0",
     "d3-force": "^3.0.0",

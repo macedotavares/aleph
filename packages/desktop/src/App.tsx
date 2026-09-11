@@ -14,7 +14,7 @@ import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
 import { useDataVersion } from './contexts/DataVersion.js'
 import { workspaceService } from './services/workspace-service.js'
-import { startWindowDrag, toggleWindowMaximize } from './lib/tauri.js'
+import { startWindowDrag, toggleWindowMaximize } from './lib/ipc.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import './styles/outliner.css'
 

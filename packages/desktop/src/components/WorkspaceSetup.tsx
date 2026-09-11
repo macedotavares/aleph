@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { workspaceService } from '../services/workspace-service.js'
-import { startWindowDrag } from '../lib/tauri.js'
+import { startWindowDrag } from '../lib/ipc.js'
 
 interface WorkspaceSetupProps {
   status: WorkspaceStatus

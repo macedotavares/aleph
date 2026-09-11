@@ -1,15 +1,41 @@
-// Preload — the only bridge between the renderer and the main process.
+// Preload — the ONLY bridge between the renderer and the main process.
 //
-// A0 scaffold. The full surface (75 channels mirroring the Tauri commands)
-// is built in A4; for now this exposes a single ping so the contextBridge
-// wiring itself is proven end to end.
-// See docs/plans/electron-port.md.
+// The window runs with contextIsolation on, nodeIntegration off and sandbox
+// on, so this is the entire surface the renderer can reach. It is deliberately
+// thin: one generic invoke plus the app-level calls, with no logic of its own.
+// Everything typed lives in `src/lib/ipc.ts` on the renderer side.
 
 import { contextBridge, ipcRenderer } from 'electron'
 
 const api = {
-  /** A0 smoke test only — removed in A4. */
-  ping: (): Promise<string> => ipcRenderer.invoke('aleph:ping'),
+  /**
+   * Call a data-layer channel. `channel` is validated against the handler
+   * registry in the main process; an unknown one rejects rather than
+   * silently resolving.
+   */
+  invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
+    return ipcRenderer.invoke('aleph:invoke', channel, args ?? {}) as Promise<T>
+  },
+
+  getOrgPath: (): Promise<string> => ipcRenderer.invoke('aleph:get_org_path'),
+  getWorkspaceStatus: (): Promise<{ path: string | null; status: string }> =>
+    ipcRenderer.invoke('aleph:get_workspace_status'),
+  setWorkspacePath: (path: string): Promise<void> =>
+    ipcRenderer.invoke('aleph:set_workspace_path', path),
+  createWorkspace: (dir: string, filename: string | null): Promise<void> =>
+    ipcRenderer.invoke('aleph:create_workspace', dir, filename),
+  openUrl: (url: string): Promise<void> => ipcRenderer.invoke('aleph:open_url', url),
+  pickExistingWorkspace: (): Promise<string | null> =>
+    ipcRenderer.invoke('aleph:pick_existing_workspace'),
+  pickWorkspaceFolder: (): Promise<string | null> =>
+    ipcRenderer.invoke('aleph:pick_workspace_folder'),
+
+  /**
+   * Zoom the window. There is no matching start-drag call: Electron has no
+   * programmatic window-drag API, so dragging is CSS `-webkit-app-region` on
+   * the titlebar's inert spacer elements (decision D4).
+   */
+  toggleMaximize: (): Promise<void> => ipcRenderer.invoke('aleph:toggle_maximize'),
 }
 
 contextBridge.exposeInMainWorld('aleph', api)

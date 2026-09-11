@@ -1,5 +1,3 @@
-import { invoke } from '@tauri-apps/api/core'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import type {
   AncestorEntry,
   Block,
@@ -23,43 +21,68 @@ import type {
   WorkspaceStatus,
 } from '@aleph/shared'
 
-// Typed invoke wrappers matching Tauri commands.
-// Components and hooks never call invoke directly — only this module does.
+// Typed wrappers over the preload bridge.
+//
+// Components and hooks never call `invoke` directly — only this module does,
+// and they reach it through `LocalDataService` (rule §1). Every signature here
+// is unchanged from the Tauri build on purpose: that is what let all 40
+// components and 26 hooks come across untouched.
 
-export async function getOrgPath(): Promise<string> {
-  return invoke<string>('get_org_path')
-}
-
-export async function startWindowDrag(): Promise<void> {
-  await getCurrentWindow().startDragging()
-}
-
-export async function toggleWindowMaximize(): Promise<void> {
-  const w = getCurrentWindow()
-  if (await w.isMaximized()) {
-    await w.unmaximize()
-  } else {
-    await w.maximize()
+declare global {
+  interface Window {
+    aleph: {
+      invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
+      getOrgPath(): Promise<string>
+      getWorkspaceStatus(): Promise<{ path: string | null; status: string }>
+      setWorkspacePath(path: string): Promise<void>
+      createWorkspace(dir: string, filename: string | null): Promise<void>
+      openUrl(url: string): Promise<void>
+      pickExistingWorkspace(): Promise<string | null>
+      pickWorkspaceFolder(): Promise<string | null>
+      toggleMaximize(): Promise<void>
+    }
   }
 }
 
+function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
+  return window.aleph.invoke<T>(channel, args)
+}
+
+export async function getOrgPath(): Promise<string> {
+  return window.aleph.getOrgPath()
+}
+
+/**
+ * No-op. Electron has no programmatic window-drag API at all, so dragging is
+ * CSS `-webkit-app-region` on the titlebar's inert spacer elements (decision
+ * D4). Kept as a stub only so the renderer compiles unchanged through this
+ * stage; it and its call sites are deleted in A5.
+ */
+export async function startWindowDrag(): Promise<void> {
+  // intentionally empty
+}
+
+export async function toggleWindowMaximize(): Promise<void> {
+  await window.aleph.toggleMaximize()
+}
+
 export async function getWorkspaceStatus(): Promise<WorkspaceStatus> {
-  return invoke<WorkspaceStatus>('get_workspace_status')
+  return (await window.aleph.getWorkspaceStatus()) as WorkspaceStatus
 }
 
 export async function setWorkspacePath(path: string): Promise<void> {
-  await invoke<void>('set_workspace_path', { path })
+  await window.aleph.setWorkspacePath(path)
 }
 
 export async function createWorkspace(dir: string, filename?: string): Promise<void> {
-  await invoke<void>('create_workspace', { dir, filename: filename ?? null })
+  await window.aleph.createWorkspace(dir, filename ?? null)
 }
 
 // Open `url` in the OS default browser via the platform opener
 // (`open` / `xdg-open` / `start`). Rejects anything that isn't
 // http(s) on the Rust side. Callers should validate URL shape too.
 export async function openUrl(url: string): Promise<void> {
-  await invoke<void>('open_url', { url })
+  await window.aleph.openUrl(url)
 }
 
 export async function getPlacementCount(id: string): Promise<number> {

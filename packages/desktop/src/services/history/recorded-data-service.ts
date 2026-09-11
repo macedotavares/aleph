@@ -17,7 +17,7 @@ import type {
   TagSchemaProperty,
   UnlinkedMentions,
 } from '@aleph/shared'
-import type * as tauri from '../../lib/tauri.js'
+import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import type { Command } from './types.js'

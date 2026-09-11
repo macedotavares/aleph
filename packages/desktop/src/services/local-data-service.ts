@@ -18,9 +18,9 @@ import type {
   MissingRequiredProp,
   UnlinkedMentions,
 } from '@aleph/shared'
-import * as tauri from '../lib/tauri.js'
+import * as ipc from '../lib/ipc.js'
 
-// Interface — hooks program against this, never against tauri.ts directly.
+// Interface — hooks program against this, never against ipc.ts directly.
 export interface LocalDataService {
   getBlock(id: string): Promise<Block>
   linkUnlinkedMention(
@@ -115,7 +115,7 @@ export interface LocalDataService {
   getCalendarTree(): Promise<CalendarYear[]>
   getDayChildCounts(year: number, month: number): Promise<Array<[number, number]>>
   getBlockAncestors(blockId: string): Promise<string[]>
-  getBlockBreadcrumbs(blockId: string): Promise<tauri.BlockBreadcrumbs>
+  getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs>
   getGraphData(): Promise<GraphData>
   getGraphPositions(): Promise<GraphPosition[]>
   saveGraphPositions(positions: GraphPosition[]): Promise<void>
@@ -126,25 +126,25 @@ export interface LocalDataService {
   executeSearchQuery(blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]>
 }
 
-class TauriLocalDataService implements LocalDataService {
-  getBlock(id: string) { return tauri.getBlock(id) }
+class ElectronLocalDataService implements LocalDataService {
+  getBlock(id: string) { return ipc.getBlock(id) }
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string, targetLabel: string) {
-    return tauri.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
+    return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
   }
   createBlock(content: string, blockType: string | null, parentId: string | null, position: string) {
-    return tauri.createBlock(content, blockType, parentId, position)
+    return ipc.createBlock(content, blockType, parentId, position)
   }
   updateBlock(id: string, content: string, blockType: string | null) {
-    return tauri.updateBlock(id, content, blockType)
+    return ipc.updateBlock(id, content, blockType)
   }
-  getChildren(parentId: string | null) { return tauri.getChildren(parentId) }
+  getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
-    return tauri.createPlacement(blockId, parentId, position, isReference)
+    return ipc.createPlacement(blockId, parentId, position, isReference)
   }
   movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
-    return tauri.movePlacement(placementId, newParentId, newPosition)
+    return ipc.movePlacement(placementId, newParentId, newPosition)
   }
-  getBacklinks(blockId: string) { return tauri.getBacklinks(blockId) }
+  getBacklinks(blockId: string) { return ipc.getBacklinks(blockId) }
   getBlockReferences(
     blockId: string,
     mentionsLimit: number, mentionsOffset: number,
@@ -152,103 +152,103 @@ class TauriLocalDataService implements LocalDataService {
     propertyLimit: number, propertyOffset: number,
     currentParentId: string | null,
   ) {
-    return tauri.getBlockReferences(blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset, currentParentId)
+    return ipc.getBlockReferences(blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset, currentParentId)
   }
   getUnlinkedMentions(blockId: string, limit: number, offset: number) {
-    return tauri.getUnlinkedMentions(blockId, limit, offset)
+    return ipc.getUnlinkedMentions(blockId, limit, offset)
   }
   convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
-    return tauri.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
+    return ipc.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
   }
   reifyPlacementToWrapper(placementId: string) {
-    return tauri.reifyPlacementToWrapper(placementId)
+    return ipc.reifyPlacementToWrapper(placementId)
   }
-  getBlockTags(blockId: string) { return tauri.getBlockTags(blockId) }
-  addTag(blockId: string, tag: string) { return tauri.addTag(blockId, tag) }
-  removeTag(blockId: string, tag: string) { return tauri.removeTag(blockId, tag) }
-  renameTag(oldName: string, newName: string) { return tauri.renameTag(oldName, newName) }
-  getOrCreateTagBlock(tag: string) { return tauri.getOrCreateTagBlock(tag) }
-  searchBlocks(query: string) { return tauri.searchBlocks(query) }
-  findPropertyOwner(blockId: string) { return tauri.findPropertyOwner(blockId) }
-  trashBlock(blockId: string) { return tauri.trashBlock(blockId) }
-  removePlacement(placementId: string) { return tauri.removePlacement(placementId) }
-  pinBlock(blockId: string) { return tauri.pinBlock(blockId) }
-  unpinBlock(blockId: string) { return tauri.unpinBlock(blockId) }
-  getPinnedBlocks() { return tauri.getPinnedBlocks() }
-  restoreBlock(blockId: string) { return tauri.restoreBlock(blockId) }
-  listTrash() { return tauri.listTrash() }
-  isBlockTrashed(blockId: string) { return tauri.isBlockTrashed(blockId) }
-  getBlocksByTag(tag: string) { return tauri.getBlocksByTag(tag) }
-  searchTags(query: string) { return tauri.searchTags(query) }
-  getTagsWithProperties(propertyIds: string[]) { return tauri.getTagsWithProperties(propertyIds) }
-  getTagSchema(tag: string) { return tauri.getTagSchema(tag) }
-  addSchemaProperty(tag: string, key: string, propType?: string) { return tauri.addSchemaProperty(tag, key, propType) }
-  removeSchemaProperty(tag: string, key: string) { return tauri.removeSchemaProperty(tag, key) }
-  addTagProperty(tag: string, propertyId: string) { return tauri.addTagProperty(tag, propertyId) }
-  removeTagProperty(tag: string, propertyId: string) { return tauri.removeTagProperty(tag, propertyId) }
+  getBlockTags(blockId: string) { return ipc.getBlockTags(blockId) }
+  addTag(blockId: string, tag: string) { return ipc.addTag(blockId, tag) }
+  removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
+  renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
+  getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
+  searchBlocks(query: string) { return ipc.searchBlocks(query) }
+  findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }
+  trashBlock(blockId: string) { return ipc.trashBlock(blockId) }
+  removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
+  pinBlock(blockId: string) { return ipc.pinBlock(blockId) }
+  unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }
+  getPinnedBlocks() { return ipc.getPinnedBlocks() }
+  restoreBlock(blockId: string) { return ipc.restoreBlock(blockId) }
+  listTrash() { return ipc.listTrash() }
+  isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
+  getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
+  searchTags(query: string) { return ipc.searchTags(query) }
+  getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }
+  getTagSchema(tag: string) { return ipc.getTagSchema(tag) }
+  addSchemaProperty(tag: string, key: string, propType?: string) { return ipc.addSchemaProperty(tag, key, propType) }
+  removeSchemaProperty(tag: string, key: string) { return ipc.removeSchemaProperty(tag, key) }
+  addTagProperty(tag: string, propertyId: string) { return ipc.addTagProperty(tag, propertyId) }
+  removeTagProperty(tag: string, propertyId: string) { return ipc.removeTagProperty(tag, propertyId) }
   updateTagPropertyRequired(tag: string, propertyId: string, required: boolean) {
-    return tauri.updateTagPropertyRequired(tag, propertyId, required)
+    return ipc.updateTagPropertyRequired(tag, propertyId, required)
   }
   reorderTagProperties(tag: string, orderedPropertyIds: string[]) {
-    return tauri.reorderTagProperties(tag, orderedPropertyIds)
+    return ipc.reorderTagProperties(tag, orderedPropertyIds)
   }
   getMissingRequiredProps(blockId: string, tag: string) {
-    return tauri.getMissingRequiredProps(blockId, tag)
+    return ipc.getMissingRequiredProps(blockId, tag)
   }
-  getBlockProperties(blockId: string) { return tauri.getBlockProperties(blockId) }
+  getBlockProperties(blockId: string) { return ipc.getBlockProperties(blockId) }
   setBlockProperty(blockId: string, key: string, value: string, source: string) {
-    return tauri.setBlockProperty(blockId, key, value, source)
+    return ipc.setBlockProperty(blockId, key, value, source)
   }
-  getPlacementCount(blockId: string) { return tauri.getPlacementCount(blockId) }
-  getRenderingCount(blockId: string) { return tauri.getRenderingCount(blockId) }
-  getReferenceCount(blockId: string) { return tauri.getReferenceCount(blockId) }
+  getPlacementCount(blockId: string) { return ipc.getPlacementCount(blockId) }
+  getRenderingCount(blockId: string) { return ipc.getRenderingCount(blockId) }
+  getReferenceCount(blockId: string) { return ipc.getReferenceCount(blockId) }
   addPropertyValue(propertyId: string, value: string, refBlockId: string | null) {
-    return tauri.addPropertyValue(propertyId, value, refBlockId)
+    return ipc.addPropertyValue(propertyId, value, refBlockId)
   }
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
-    return tauri.rebindPropertyValueRef(valueId, newRefBlockId, label)
+    return ipc.rebindPropertyValueRef(valueId, newRefBlockId, label)
   }
-  removePropertyValue(valueId: string) { return tauri.removePropertyValue(valueId) }
-  removeBlockProperty(blockId: string, propertyId: string) { return tauri.removeBlockProperty(blockId, propertyId) }
-  addBlockProperty(blockId: string, propertyId: string) { return tauri.addBlockProperty(blockId, propertyId) }
+  removePropertyValue(valueId: string) { return ipc.removePropertyValue(valueId) }
+  removeBlockProperty(blockId: string, propertyId: string) { return ipc.removeBlockProperty(blockId, propertyId) }
+  addBlockProperty(blockId: string, propertyId: string) { return ipc.addBlockProperty(blockId, propertyId) }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
-    return tauri.reorderPropertyValues(propertyId, valueIds)
+    return ipc.reorderPropertyValues(propertyId, valueIds)
   }
   getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null) {
-    return tauri.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
+    return ipc.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }
   createPropertyDefinition(name: string, propType: string, multi: boolean) {
-    return tauri.createPropertyDefinition(name, propType, multi)
+    return ipc.createPropertyDefinition(name, propType, multi)
   }
   updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean) {
-    return tauri.updatePropertyDefinition(id, name, propType, multi)
+    return ipc.updatePropertyDefinition(id, name, propType, multi)
   }
-  deletePropertyDefinition(id: string) { return tauri.deletePropertyDefinition(id) }
-  getPropertyDefinitions() { return tauri.getPropertyDefinitions() }
-  getPropertyDefinition(id: string) { return tauri.getPropertyDefinition(id) }
-  getOrCreateToday() { return tauri.getOrCreateToday() }
-  peekToday() { return tauri.peekToday() }
-  getOrCreateDate(year: number, month: number, day: number) { return tauri.getOrCreateDate(year, month, day) }
-  getCalendarTree() { return tauri.getCalendarTree() }
-  getDayChildCounts(year: number, month: number) { return tauri.getDayChildCounts(year, month) }
-  getBlockAncestors(blockId: string) { return tauri.getBlockAncestors(blockId) }
-  getBlockBreadcrumbs(blockId: string) { return tauri.getBlockBreadcrumbs(blockId) }
-  getGraphData() { return tauri.getGraphData() }
-  getGraphPositions() { return tauri.getGraphPositions() }
-  saveGraphPositions(positions: GraphPosition[]) { return tauri.saveGraphPositions(positions) }
-  clearGraphPositions() { return tauri.clearGraphPositions() }
-  setBlockKind(blockId: string, kind: BlockKind | null) { return tauri.setBlockKind(blockId, kind) }
-  getSearchQuery(blockId: string) { return tauri.getSearchQuery(blockId) }
-  setSearchQuery(blockId: string, query: SearchQuery) { return tauri.setSearchQuery(blockId, query) }
+  deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
+  getPropertyDefinitions() { return ipc.getPropertyDefinitions() }
+  getPropertyDefinition(id: string) { return ipc.getPropertyDefinition(id) }
+  getOrCreateToday() { return ipc.getOrCreateToday() }
+  peekToday() { return ipc.peekToday() }
+  getOrCreateDate(year: number, month: number, day: number) { return ipc.getOrCreateDate(year, month, day) }
+  getCalendarTree() { return ipc.getCalendarTree() }
+  getDayChildCounts(year: number, month: number) { return ipc.getDayChildCounts(year, month) }
+  getBlockAncestors(blockId: string) { return ipc.getBlockAncestors(blockId) }
+  getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }
+  getGraphData() { return ipc.getGraphData() }
+  getGraphPositions() { return ipc.getGraphPositions() }
+  saveGraphPositions(positions: GraphPosition[]) { return ipc.saveGraphPositions(positions) }
+  clearGraphPositions() { return ipc.clearGraphPositions() }
+  setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
+  getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
+  setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
   executeSearchQuery(blockId: string, query: SearchQuery) {
-    return tauri.executeSearchQuery(blockId, query)
+    return ipc.executeSearchQuery(blockId, query)
   }
 }
 
-// Raw service: speaks directly to the Rust backend. Used by the history
+// Raw service: speaks directly to the main process. Used by the history
 // replay path, by the typing autosave (so each keystroke isn't recorded), and
 // by callers that need to bypass history.
-export const rawLocalDataService: LocalDataService = new TauriLocalDataService()
+export const rawLocalDataService: LocalDataService = new ElectronLocalDataService()
 
 // Recorded service: every mutating call auto-records a typed history command
 // for the methods whose inverse is derivable from input + a single read. The
