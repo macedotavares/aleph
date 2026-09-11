@@ -1,0 +1,136 @@
+// Ported verbatim from the Rust `parser_format_tests` module, plus guards for
+// the four places uniorg-parse diverges from the Rust scanner.
+// See docs/plans/a1-org-spec/read-path.md.
+
+import { describe, it, expect } from 'vitest'
+import { parse } from './parse.js'
+
+describe('parser formats (ported from Rust)', () => {
+  it('parses_v4_named_keys_and_org_timestamp', () => {
+    const content =
+      '* Root\n' +
+      ':PROPERTIES:\n' +
+      ':ID: 00000000-0000-0000-0000-000000000001\n' +
+      ':CREATED: [2025-06-01 Sun 12:00]\n' +
+      ':END:\n' +
+      '** Library\n' +
+      ':PROPERTIES:\n' +
+      ':ID: 00000000-0000-0000-0000-000000000002\n' +
+      ':CREATED: [2025-06-01 Sun 12:00]\n' +
+      ':END:\n' +
+      '*** Marta Chen  :person:\n' +
+      ':PROPERTIES:\n' +
+      ':ID: b1000000-0000-4000-a000-000100000001\n' +
+      ':CREATED: [2025-06-01 Sun 12:00]\n' +
+      ':role: [[id:9a000000-0000-4000-a000-100000000101][Software Engineer]]\n' +
+      ':company: [[id:c2000000-0000-4000-a000-000000000001][Acme Corp]]\n' +
+      ':END:\n'
+
+    const blocks = parse(content)
+    const marta = blocks.find(b => b.content === 'Marta Chen')
+    expect(marta).toBeDefined()
+    expect(marta!.tags).toEqual(['person'])
+    // Keys are parsed verbatim; resolution to property definitions happens
+    // later, in the SQLite fold.
+    expect(marta!.properties.map(([k]) => k)).toEqual(['role', 'company'])
+    expect(marta!.createdAt).toBe(1748779200000)
+  })
+
+  it('parses_legacy_v3_format', () => {
+    const content =
+      '* Root\n' +
+      ':PROPERTIES:\n' +
+      ':ID: 00000000-0000-0000-0000-000000000001\n' +
+      ':CREATED: 1748736000000\n' +
+      ':END:\n' +
+      '*** Old block\n' +
+      ':PROPERTIES:\n' +
+      ':ID: deadbeef-dead-beef-dead-beefdeadbeef\n' +
+      ':CREATED: 1748736000000\n' +
+      ':prop@aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee: [[id:9a000000-0000-4000-a000-100000000101][Old Value]]\n' +
+      ':END:\n'
+
+    const blocks = parse(content)
+    const old = blocks.find(b => b.content === 'Old block')
+    expect(old).toBeDefined()
+    expect(old!.createdAt).toBe(1748736000000)
+    expect(old!.properties.map(([k]) => k)).toEqual(['prop@aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'])
+  })
+
+  it('ignores_reserved_keys_in_user_properties', () => {
+    const content =
+      '* X\n:PROPERTIES:\n:ID: aaa\n:CREATED: 1\n:TYPE: text\n:MULTI: true\n:role: bar\n:END:\n'
+    const blocks = parse(content)
+    expect(blocks[0]!.properties.map(([k]) => k)).toEqual(['role'])
+  })
+})
+
+describe('scanner semantics that uniorg does not share', () => {
+  it('an indented drawer is not a drawer', () => {
+    const blocks = parse('* A\n  :PROPERTIES:\n  :ID: x\n  :END:\n')
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]!.id).toBeNull()
+  })
+
+  it('a drawer before the first heading is discarded, not adopted', () => {
+    const blocks = parse(':PROPERTIES:\n:ID: zz\n:END:\n* A\n')
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]!.content).toBe('A')
+    // Adopting it would give A an :ID: that is not its own.
+    expect(blocks[0]!.id).toBeNull()
+  })
+
+  it('a stars-only heading is a real, empty heading', () => {
+    const blocks = parse('* A\n***\n** B\n')
+    expect(blocks.map(b => [b.level, b.content])).toEqual([[1, 'A'], [3, ''], [2, 'B']])
+  })
+
+  it('stars plus a trailing space is also an empty heading', () => {
+    const blocks = parse('* A\n*** \n')
+    expect(blocks.map(b => [b.level, b.content])).toEqual([[1, 'A'], [3, '']])
+  })
+
+  it('an unterminated drawer stays open until the next heading', () => {
+    const blocks = parse('* A\n:PROPERTIES:\n:ID: x\n* B\n')
+    expect(blocks.map(b => [b.content, b.id])).toEqual([['A', 'x'], ['B', null]])
+  })
+
+  it('a line with no space after the stars is not a heading', () => {
+    const blocks = parse('* A\n*bold*\n** B\n')
+    expect(blocks.map(b => b.content)).toEqual(['A', 'B'])
+  })
+
+  it('body text is discarded entirely', () => {
+    const blocks = parse('* A\nsome body text\n** B\n')
+    expect(blocks.map(b => b.content)).toEqual(['A', 'B'])
+  })
+})
+
+describe('scanner details', () => {
+  it('repeated drawer keys are preserved in order, not collapsed', () => {
+    const blocks = parse('* X\n:PROPERTIES:\n:role: a\n:role: b\n:role: c\n:END:\n')
+    // Repeated keys are the multi-value encoding; a Record would keep only "c".
+    expect(blocks[0]!.properties).toEqual([['role', 'a'], ['role', 'b'], ['role', 'c']])
+  })
+
+  it('a key with no closing colon is dropped', () => {
+    const blocks = parse('* X\n:PROPERTIES:\n:broken\n:ok: 1\n:END:\n')
+    expect(blocks[0]!.properties).toEqual([['ok', '1']])
+  })
+
+  it('a CRLF file parses the same as LF', () => {
+    const lf = parse('* A\n:PROPERTIES:\n:ID: x\n:END:\n')
+    const crlf = parse('* A\r\n:PROPERTIES:\r\n:ID: x\r\n:END:\r\n')
+    expect(crlf).toEqual(lf)
+  })
+
+  it('no trailing empty block is produced for a file ending in a newline', () => {
+    expect(parse('* A\n')).toHaveLength(1)
+    expect(parse('* A')).toHaveLength(1)
+  })
+
+  it('an empty file yields no blocks', () => {
+    expect(parse('')).toEqual([])
+    expect(parse('\n\n')).toEqual([])
+  })
+})

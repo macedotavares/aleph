@@ -163,16 +163,16 @@ importers:
       '@aleph/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.4.0
+        version: 5.9.3
       unified:
         specifier: 11.0.5
         version: 11.0.5
       uniorg-parse:
         specifier: 3.2.2
         version: 3.2.2
-    devDependencies:
-      typescript:
-        specifier: ^5.4.0
-        version: 5.9.3
       vitest:
         specifier: ^2.1.0
         version: 2.1.9(@types/node@20.19.37)(jsdom@25.0.1)
