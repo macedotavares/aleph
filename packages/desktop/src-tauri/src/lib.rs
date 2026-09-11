@@ -1,8 +1,13 @@
 mod commands;
 mod config;
-mod db;
 mod error;
-mod org;
+
+// `db` and `org` are public so the differential-test oracle binary
+// (src/bin/org-oracle.rs) can drive the round-trip the TypeScript port in
+// `packages/org` is checked against. Test-only scaffolding; both this
+// visibility change and the binary go away with src-tauri at stage A7.
+pub mod db;
+pub mod org;
 
 use db::DbState;
 use std::path::{Path, PathBuf};

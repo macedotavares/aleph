@@ -329,7 +329,18 @@ The serializer is roughly 1,000 of the 3,234 Rust lines (`serialize`,
 `property_drawer_key`). The other ~2,200 lines of read path are where
 the library earns its place.
 
-### D8 — Licensing *(answered: GPL-3.0 + uniorg)*
+### D8 — Licensing *(answered: GPL-3.0, twice)*
+
+> **Re-affirmed 2026-09-11, after its original premise collapsed.** D8 first
+> adopted GPL-3.0 because uniorg is GPL-3 and was to be the org read path.
+> A1 then found uniorg unusable in production (four divergences from
+> Aleph's scanner, two of them data-corrupting, and no source positions to
+> guard them with), so it is now a **test-only** cross-check. A dev
+> dependency is not distributed, so nothing forced the licence any more.
+> Put back to the user as a live choice with the constraint removed, the
+> answer was to **keep GPL-3.0 on the merits** — a deliberate decision
+> about Aleph, no longer a consequence of a dependency. The original
+> reasoning below still describes the obligations correctly.
 
 Surfaced by the D2 probe, which found the whole uniorg family is
 **GPL-3.0-or-later**. Aleph had no LICENSE file and `license = ""` in
@@ -608,34 +619,95 @@ This is the stage that carries the data risk. It gets the most care and
 is deliberately isolated. Per D2 the two directions are built
 differently, so they are listed separately.
 
-**A1.0 — spike (half a day).** Confirm `uniorg-parse` against
-the full `ACME.org`: every drawer key recovered with correct case, every
-heading tag, every id-link, every legacy-format heading. Abort to a
-hand-port if anything in the corpus fails to parse. Cheap insurance
-before committing to the library.
+**A1.0 — spike ✅ (done 2026-09-11).** Confirmed `uniorg-parse` against
+all four real workspace files (9,631 lines, 4,022 headings): headings,
+levels, heading tags and drawer key/value pairs all recovered exactly,
+with key case preserved. Script at `packages/org/scripts/spike-parse.mjs`.
 
-**A1.1 — read path, on `uniorg-parse`.**
-1. Create `packages/org` as pure TypeScript, no Node or Electron imports.
-2. Map the library's AST onto Aleph's model: blocks, placements, tags,
-   properties, property definitions, tag-property links.
-3. Preserve every backward-compat branch the Rust loader has: v3 format,
-   ISO-8601 and epoch-ms `:CREATED:` values, legacy `prop@uuid` keys,
-   old top-level `* Properties` / `* Tags` sections, old `SCHEMA_KEYS`.
-   These are the branches that silently eat data when missed.
-4. Verified by **row-by-row database comparison** against Rust, not by
-   text comparison — so a third-party parser does not weaken the check.
+It also fixed the division of labour, which the reader must follow:
 
-**A1.2 — write path, hand-ported.**
-1. Port `serialize`, `write_block_mem`, `load_serialize_data`,
-   `format_org_timestamp`, `slugify_property_name`,
-   `build_property_slug_index`, `property_drawer_key`, `resolve_drawer_key`
-   literally. Same decomposition, same names, same edge cases. Resist
-   improving anything.
-2. Byte-identity is the acceptance criterion, down to the two-space gap
-   before heading tags that `uniorg-stringify` was measured collapsing.
+| Concern | Owner |
+|---|---|
+| Heading levels, tags, drawer key/value pairs, links in content | `uniorg-parse` |
+| `[[id:…][label]]` **inside a drawer value** | Aleph's own parse |
 
-**A1.3 — port the 48 Rust tests to vitest.** Write them red first, before
-implementation, split across read and write paths. Names are already
+A drawer value is a raw string per the org spec, so links inside one are
+never AST link nodes. The Rust reader already parses these itself. The
+counts split exactly 572 in-drawer / 375 in-heading on `ACME.org`, which
+is what made this unambiguous.
+
+**The differential oracle is built** (`src-tauri/src/bin/org-oracle.rs`,
+deleted with the rest of src-tauri at A7). It drives the Rust round-trip
+and emits `serialized.org` for byte comparison plus `tables.json` for
+structural comparison. `db` and `org` were made `pub` in `lib.rs` so a
+binary can reach them; that is the only production-code change.
+
+**First oracle run reproduced a known bug deterministically.** Round-tripping
+`ACME.org` through Rust is byte-identical on **4,092 of 4,098 lines**. The
+six differences are all `:CREATED:` on the six anchor blocks — Root,
+Library, Calendar, Tags, Properties, Favorites. This is
+`fixes_and_improvements.md:224`, now with a reproducible case.
+
+*Root cause*: `load_into_sqlite` pre-creates the anchors with `now` to
+satisfy foreign keys from property definitions, then the real insert uses
+`ON CONFLICT(id) DO UPDATE SET …` whose update list **omits
+`created_at`**. The pre-created timestamp therefore wins and the file's
+parsed `:CREATED:` is discarded. Non-anchors never hit it, having no
+pre-create. The fix is one line in the conflict clause.
+
+*Not fixed now*, per D3. Fixing it in TypeScript but not Rust would make
+the two outputs diverge and forfeit byte-identity; fixing both would mean
+editing the implementation being ported from. So the harness **normalises
+the six anchor `:CREATED:` lines** before comparing, and everything else
+must be byte-identical. Queue the one-line fix immediately after A7.
+
+**A1.0b — specification ✅ (done 2026-09-11).** The Rust module was read
+exhaustively and specified in
+[`plans/a1-org-spec/`](./a1-org-spec/README.md): 149 rules, 79 traps, and
+all 48 tests with verbatim fixtures, across four documents. The port is
+written against those, not against the Rust.
+
+**This moved the package boundary.** `load_into_sqlite` turned out not to
+be a pure parse: after the parsing passes it runs **eleven repair passes**
+that mutate the database — trashing empty template ghosts, resurrecting
+stubs for dangling links, backfilling Library placements, collapsing
+duplicate placements — and calls out into `commands::blocks::sync_tag_template`.
+
+So A1 splits along purity, mirroring the Rust rather than the file layout:
+
+| Layer | Package | Stage |
+|---|---|---|
+| `parse(text) → OrgBlock[]` | `packages/org`, pure | **A1** |
+| `serialize(data) → text` | `packages/org`, pure | **A1** |
+| `OrgBlock[]` → SQLite rows | desktop main process | A2/A3 |
+| the eleven repair passes | desktop main process | A2/A3 |
+
+`packages/org` therefore stays free of Node, Electron and SQLite, which
+is what makes the riskiest logic unit-testable in isolation. A1's own
+acceptance test is byte-identical serialization plus the pure-function
+tests; the row-level database comparison moves to A3.
+
+**A1.1 — `parse` ✅ (done 2026-09-11).** Hand-ported line scanner, not
+uniorg. See the D2 note: uniorg is correct on the real corpus but
+diverges on four constructs and offers no source positions to guard them,
+so a raw line scan is needed regardless. uniorg is retained as a
+test-only cross-check and agrees with the scanner across all 9,631
+corpus lines.
+
+**A1.2 — `serialize` ✅ (done 2026-09-11).** Byte-identical to the Rust
+writer on all four real files — 384,416 bytes of serialized org.
+
+The oracle dumps the exact `SerializeData` struct the Rust writer
+consumed, so both writers run on identical input and the SQLite query
+layer (A3) is out of the comparison. The harness was confirmed
+non-vacuous by injecting one character into a fixture, which it reports
+precisely. Only the six anchor `:CREATED:` lines are masked, for the
+reason in A1.0.
+
+**A1.3 — tests 🟡 (58 of the pure ones done).** Every pure-function test
+from the Rust is ported with its fixture verbatim, plus guards for the
+JavaScript-specific traps. The remainder are SQLite round-trip tests,
+which belong with the database fold in A3. Names are already
 enumerated (`round_trip_org_timestamp`,
 `plain_block_gets_no_property_drawer`,
 `linked_block_keeps_id_so_inline_link_resolves`, `roundtrip_is_idempotent`,
@@ -1078,10 +1150,10 @@ Recorded as answered.
 | ID | Decision | Answer | Date |
 |---|---|---|---|
 | D1 | SQLite driver | **`better-sqlite3`** | 2026-09-11 |
-| D2 | Org parser approach | **JS parser library for the read path; serializer hand-ported.** Probe showed uniorg parses Aleph's format correctly but no JS stringifier round-trips byte-identically | 2026-09-11 |
+| D2 | Org parser approach | **Hand-ported, both directions.** uniorg parses the real corpus correctly but diverges from Aleph's scanner on four constructs (two data-corrupting) and exposes no source positions to guard them. Retained as a test-only cross-check | 2026-09-11 |
 | D3 | Fix org bugs during port | **No — port faithfully, fix after parity** | 2026-09-11 |
 | D4 | Window chrome | **CSS drag regions, inert spacer divs only.** Electron has no programmatic window-drag API; verified against 44.3.0 typings | 2026-09-11 |
 | D5 | Icon font | **Self-host a 21 KB local subset, generated by script, guarded by a drift test** | 2026-09-11 |
 | D6 | Auto-update | **Defer entirely.** macOS auto-update is hard-gated on a $99/yr signed identity and there is no second user | 2026-09-11 |
 | D7 | Parity-then-redesign split | **Yes — Part A frozen UI, then Part B** | 2026-09-11 |
-| D8 | Licensing | **GPL-3.0-or-later; uniorg adopted.** Deliberate commitment, not dependency drift. `packages/api` unaffected as a hosted service | 2026-09-11 |
+| D8 | Licensing | **GPL-3.0-or-later.** Chosen twice: first because uniorg required it, then re-affirmed on the merits after uniorg became test-only and the constraint disappeared | 2026-09-11 |
