@@ -735,24 +735,28 @@ green across the four real corpus files:
 | Fold vs oracle, structurally identical | path-keyed, so regenerated uuids do not matter |
 | Full round trip, byte-identical | org in, org out, first AND second pass |
 
-**A second real bug surfaced, of the same family as the anchor churn.**
-The round trip is **not idempotent across an app relaunch**. Reloading a
-serialized file into the same database — which is what every launch does,
-since the database file persists and `trash` is deliberately never wiped
-— produces different output: 113 diff lines on `workspace.org`, where
-blocks that were clone links become full content and vice versa.
+**The anchor-`:CREATED:` bug is fixed** (2026-09-11), in both the Rust and
+the TypeScript so the harness stays valid. The pre-create now seeds each
+anchor from the value the file actually carries. `ACME.org` round-trips
+byte-identically, down from 24 diff lines per launch, and the tests no
+longer mask anything — the comparison is raw bytes end to end.
 
-This is not a port defect. The Rust oracle run twice against its own
-output produces exactly the same divergence, so the TypeScript matches it
-precisely. The second-pass fixture is captured separately and the test
-asserts the two implementations agree, rather than asserting an
-idempotence neither has.
+**A second suspected bug turned out not to be one, and this corrects the
+earlier claim.** The round trip looked non-idempotent across a relaunch:
+113 diff lines on `workspace.org`. Measured across repeated passes it
+converges, and a file already in the current format never moves at all:
 
-Root cause is the interaction between `trash` surviving the wipe and the
-repair passes that write to it — pass 3 trashes empty template ghosts on
-the first load, and those rows then change what the second load sees.
-Queue it behind the anchor-`:CREATED:` fix, after A7. Both are in the
-same class: the org file churns on launch with no user edit.
+| File | pass 1 | pass 2 | pass 3 |
+|---|---:|---:|---:|
+| `ACME.org` (current format) | 0 | 0 | 0 |
+| `workspace.org` | 476 | 113 | 0 |
+| `ACME.org.bak.org` (old format) | 2,316 | 400 | 0 |
+
+The second-pass change is the canonical placement of a multi-placed block
+migrating to document order. It settles once and stays settled. That is
+format migration, not churn. Avoiding it would mean changing the
+canonical-selection rule, which moves where content lives in the file for
+no real gain, so it is deliberately left alone.
 
 ### A2 — Database layer ✅ *(shipped 2026-09-11)*
 

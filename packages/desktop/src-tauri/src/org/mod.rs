@@ -125,11 +125,27 @@ pub fn load_into_sqlite(conn: &Connection, content: &str) -> Result<(), rusqlite
 
     // Pre-create anchor blocks so that FK references from property definitions
     // and tag_properties (which are loaded before the main block tree) succeed.
+    //
+    // Seed each one with the :CREATED: value the org file actually carries.
+    // The main loop upserts anchors with `ON CONFLICT DO UPDATE` whose SET list
+    // omits created_at, so whatever is written here is final — and using `now`
+    // meant every anchor's timestamp was rewritten on every launch, dirtying
+    // the source of truth with no user edit.
+    let parsed_anchor_created: HashMap<&str, i64> = blocks
+        .iter()
+        .filter_map(|b| match (b.id.as_deref(), b.created_at) {
+            (Some(id), Some(ts)) if ANCHOR_IDS.contains(&id) => {
+                ANCHOR_IDS.iter().find(|a| **a == id).map(|a| (*a, ts))
+            }
+            _ => None,
+        })
+        .collect();
     for &anchor_id in ANCHOR_IDS {
+        let created = parsed_anchor_created.get(anchor_id).copied().unwrap_or(now);
         conn.execute(
             "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) \
-             VALUES (?1, '', NULL, ?2, ?2)",
-            rusqlite::params![anchor_id, now],
+             VALUES (?1, '', NULL, ?2, ?3)",
+            rusqlite::params![anchor_id, created, now],
         )?;
     }
 

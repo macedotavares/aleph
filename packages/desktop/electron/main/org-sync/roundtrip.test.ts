@@ -5,9 +5,9 @@
 // its eleven repair passes, the eight serializer queries, and the writer — and
 // its acceptance criterion is byte identity, not "looks right".
 //
-// KNOWN NORMALISATION: the six anchor `:CREATED:` lines are masked, because
-// the Rust regenerates them on every load (fixes_and_improvements.md:224,
-// ported faithfully per decision D3). Nothing else is normalised.
+// NOTHING IS NORMALISED. The six anchor `:CREATED:` lines used to be masked,
+// because both implementations regenerated them on every load; that bug is
+// fixed, so the comparison is now raw bytes end to end.
 //
 // Fixtures come from packages/org/scripts/run-oracle.sh and are gitignored.
 
@@ -15,31 +15,12 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { ANCHOR_IDS } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 
 const FIXTURES = resolve(import.meta.dirname, '../../../../org/fixtures/oracle')
 const REPO = resolve(import.meta.dirname, '../../../../..')
-
-function maskAnchorCreated(org: string): string {
-  const lines = org.split('\n')
-  const anchors = new Set<string>(ANCHOR_IDS)
-  let pendingAnchor = false
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!
-    if (line.startsWith(':ID: ')) {
-      pendingAnchor = anchors.has(line.slice(5).trim())
-      continue
-    }
-    if (pendingAnchor && line.startsWith(':CREATED: ')) {
-      lines[i] = ':CREATED: <masked-anchor-timestamp>'
-      pendingAnchor = false
-    }
-  }
-  return lines.join('\n')
-}
 
 function firstDivergence(a: string, b: string, label: string): string | null {
   if (a === b) return null
@@ -87,8 +68,8 @@ describe.skipIf(cases.length === 0)('org round trip vs the Rust oracle', () => {
       }
 
       expect(actual.length).toBeGreaterThan(1000)
-      const a = maskAnchorCreated(actual)
-      const b = maskAnchorCreated(expected)
+      const a = actual
+      const b = expected
       const diff = firstDivergence(a, b, name)
       if (diff !== null) throw new Error(diff)
       expect(a).toBe(b)
@@ -114,12 +95,12 @@ describe.skipIf(cases.length === 0)('org round trip vs the Rust oracle', () => {
         db.close()
 
         const diff = firstDivergence(
-          maskAnchorCreated(twice),
-          maskAnchorCreated(expected2),
+          twice,
+          expected2,
           `${name} (second pass)`,
         )
         if (diff !== null) throw new Error(diff)
-        expect(maskAnchorCreated(twice)).toBe(maskAnchorCreated(expected2))
+        expect(twice).toBe(expected2)
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

@@ -7,14 +7,9 @@
 // `serialize()` isolates the writer from the SQLite query layer, which is
 // ported separately in A3.
 //
-// KNOWN NORMALISATION: the six anchor blocks' `:CREATED:` values are masked
-// before comparing. The Rust pre-creates anchors with the load-time clock to
-// satisfy foreign keys, then upserts them with a clause that omits
-// `created_at`, so the file's real value is discarded and the timestamp
-// changes on every load. That is fixes_and_improvements.md:224, reproduced
-// deterministically by this harness. Per decision D3 it is ported faithfully
-// and fixed after parity, so the harness masks it rather than hiding a real
-// divergence. Nothing else is normalised.
+// NOTHING IS NORMALISED. The six anchor `:CREATED:` values used to be masked,
+// because both implementations rewrote them on every load; that bug is fixed,
+// so this is a raw byte comparison.
 //
 // Fixtures are produced by scripts/run-oracle.sh and are gitignored (they
 // derive from the user's real notes), so this suite skips cleanly without them.
@@ -23,7 +18,6 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { serialize } from './serialize.js'
-import { ANCHOR_IDS } from './types.js'
 import type { PropertyDef, SerializeData } from './serialize-types.js'
 
 const FIXTURES = resolve(import.meta.dirname, '../fixtures/oracle')
@@ -66,29 +60,6 @@ function hydrate(raw: RawSerializeData): SerializeData {
   }
 }
 
-/**
- * Blank the `:CREATED:` line of the six anchor drawers. See the note above:
- * the Rust value is load-time nondeterministic, so comparing it would fail for
- * a reason unrelated to the port.
- */
-function maskAnchorCreated(org: string): string {
-  const lines = org.split('\n')
-  const anchors = new Set<string>(ANCHOR_IDS)
-  let pendingAnchor = false
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!
-    if (line.startsWith(':ID: ')) {
-      pendingAnchor = anchors.has(line.slice(5).trim())
-      continue
-    }
-    if (pendingAnchor && line.startsWith(':CREATED: ')) {
-      lines[i] = ':CREATED: <masked-anchor-timestamp>'
-      pendingAnchor = false
-    }
-  }
-  return lines.join('\n')
-}
-
 const cases = existsSync(FIXTURES)
   ? readdirSync(FIXTURES, { withFileTypes: true })
       .filter(e => e.isDirectory())
@@ -108,10 +79,8 @@ describe.skipIf(cases.length === 0)('serializer vs the Rust oracle', () => {
       ) as RawSerializeData
       const expected = readFileSync(resolve(FIXTURES, name, 'serialized.org'), 'utf8')
 
-      const actual = serialize(hydrate(raw))
-
-      const a = maskAnchorCreated(actual)
-      const b = maskAnchorCreated(expected)
+      const a = serialize(hydrate(raw))
+      const b = expected
 
       if (a !== b) {
         // Report the first divergence with context, rather than dumping

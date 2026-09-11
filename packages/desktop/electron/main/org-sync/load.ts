@@ -111,15 +111,21 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // Pre-create the anchors so foreign keys from property definitions and
     // tag_properties resolve — those load before the main tree.
     //
-    // PORT NOTE: this is the cause of fixes_and_improvements.md:224. The real
-    // heading is upserted below with a clause that omits created_at, so this
-    // load-time value wins and the file's own :CREATED: is discarded, making
-    // the anchors' timestamps churn on every launch. Ported faithfully per
-    // decision D3; the fix belongs in its own change after parity.
+    // Seed each one with the :CREATED: the org file actually carries. The main
+    // loop upserts anchors with a conflict clause whose SET list omits
+    // created_at, so whatever is written here is final — and using the load
+    // clock meant every anchor's timestamp was rewritten on every launch,
+    // dirtying the source of truth with no user edit.
+    const parsedAnchorCreated = new Map<string, number>()
+    for (const b of blocks) {
+      if (b.id !== null && b.createdAt !== null && (ANCHOR_IDS as readonly string[]).includes(b.id)) {
+        parsedAnchorCreated.set(b.id, b.createdAt)
+      }
+    }
     const insertAnchor = db.prepare(
       "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '', NULL, ?, ?)",
     )
-    for (const id of ANCHOR_IDS) insertAnchor.run(id, now, now)
+    for (const id of ANCHOR_IDS) insertAnchor.run(id, parsedAnchorCreated.get(id) ?? now, now)
 
     if (tableExists(db, 'tag_schemas')) db.prepare('DELETE FROM tag_schemas').run()
 
