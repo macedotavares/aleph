@@ -1034,7 +1034,26 @@ Carried forward: D1 `<Chip>` (partial), D2 `<EmptyState>`, D3
 `<Button>`, D4 `<TextInput>`, D5 `<Select>` from the design system; R2,
 R5, R6, V8, V10 from the architecture audit.
 
-### 7.2 B0 — Direction (decision required)
+### 7.2 B0 — Direction ✅ *(decided and shipped 2026-09-11)*
+
+Decided without the user present, at their instruction, and recorded in
+full at the top of `src/styles/tokens.css` plus the design-system ledger.
+Summary: Aleph's substance is plain text in a file the user owns, so the
+interface is set like a page — the user's own words carry the only real
+contrast and everything else recedes until asked for.
+
+Answers to the four questions this stage was meant to put to the user:
+
+| Question | Answer |
+|---|---|
+| Identity | Deep lapis, replacing the framework indigo, which was bright enough to pull the eye off the text on every tagged row |
+| Density | Held. 13px base is right for a daily outliner |
+| Character | Restrained and precise. A tool, not a brochure |
+| Typography | Instrument Sans, self-hosted. The single largest shift in feel |
+
+*Superseded: the original text below asked for these as decisions.*
+
+### 7.2b B0 — the original brief (kept for provenance)
 
 Before any styling, settle the visual direction. This is the user's
 call and is not a decision to make by default:
@@ -1051,7 +1070,7 @@ Deliverable: a one-page direction doc plus one fully-styled reference
 screen, approved before B1. Worth using the `frontend-design` skill
 here.
 
-### 7.3 B1 — Token layer, rebuilt
+### 7.3 B1 — Token layer, rebuilt ✅ *(shipped 2026-09-11)*
 
 `tokens.css` today is 101 lines covering color, spacing, radii,
 typography — and by its own admission colors are only partly extracted,
@@ -1068,14 +1087,25 @@ still scattered.
   from the start rather than retrofitted.
 - Add elevation/shadow and border tokens, both currently ad hoc.
 
-### 7.4 B2 — Primitives
+### 7.4 B2 — Primitives ✅ *(shipped 2026-09-11, CSS layer)*
 
 Build D2–D5 properly, and finish D1. Per rule §10, these are
 decorations on the existing row primitive, never parallel components.
 The audit's V1/V2/V10 violations get resolved by the same pass, since
 consolidating the primitives is what fixes them.
 
-### 7.5 B3 — Motion
+### 7.5 B3 — Motion 🟡 *(partial 2026-09-11)*
+
+Shipped: press states on every control, focus rings, popover and menu
+entrances, expand/collapse, and one clock shared between CSS and the
+`motion` components. The hoist morph turned out to be already implemented
+via shared `layoutId`s; its timing now matches the token scale.
+
+Not done: the remaining examples in `fixes_and_improvements.md:39`.
+Deliberately — the interface already moves where movement explains
+something, and scattering more would cost the restraint the direction is
+built on.
+
 
 `fixes_and_improvements.md:39` already specifies this, including
 worked examples: hoisting animates the node from its position in the
