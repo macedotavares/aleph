@@ -64,14 +64,20 @@ file byte-compared.
 | Stage | What | Status |
 |---|---|---|
 | A0 | Scaffold + licensing | ✅ shipped 2026-09-11 |
-| A1 | `packages/org` — parser + serializer, differential harness | |
-| A2 | Database layer — 16 migrations, seed | |
-| A3 | Main-process services (~6,800 lines) | |
-| A4 | IPC bridge + preload; renderer repointed | |
-| A5 | Shell, window, dialogs, menus, icon font, CSP | |
-| A6 | Build and packaging | |
-| A7 | Parity verification; Rust removal | |
-| A8 | Reclaim the WebKit workarounds | |
+| A1 | `packages/org` — parser + serializer, differential harness | ✅ shipped 2026-09-11 |
+| A2 | Database layer — 18 migrations, seed | ✅ shipped 2026-09-11 |
+| A3 | Main-process services + the org fold | ✅ shipped 2026-09-11 |
+| A4 | IPC bridge + preload; renderer repointed | ✅ shipped 2026-09-11 |
+| A5 | Shell, window, dialogs, icon font, CSP | ✅ shipped 2026-09-11 |
+| A6 | Build and packaging | ✅ shipped 2026-09-11 |
+| A7 | Parity verification; Rust removal | ⏸ needs a manual pass — [checklist](./plans/a7-parity-checklist.md) |
+| A8 | Reclaim the WebKit workarounds | ⏸ same pass |
+
+**Where it stands.** The app runs on Electron against a real workspace,
+packaged and unpackaged, and writes the org file byte-identically to the
+Rust apart from six known anchor timestamps. 220 TypeScript tests and 78
+Rust tests pass. What is left in Part A is interaction verification,
+which needs hands on the keyboard.
 
 **Part B — the visual overhaul.** Gated on A7 sign-off. Executes the
 existing `design-system.md` (D1–D5) and `architecture-audit.md`
