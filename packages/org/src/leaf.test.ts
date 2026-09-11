@@ -1,0 +1,229 @@
+// Ported verbatim from the Rust `#[cfg(test)]` modules in
+// packages/desktop/src-tauri/src/org/mod.rs — timestamp_tests,
+// drawer_key_tests, slugify_tests, parse_org_link tests, flatten tests and
+// index_to_key_tests. Fixtures are reproduced exactly; see
+// docs/plans/a1-org-spec/test-inventory.md.
+
+import { describe, it, expect } from 'vitest'
+import { formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
+import {
+  slugifyPropertyName,
+  buildPropertySlugIndex,
+  propertyDrawerKey,
+  resolveDrawerKey,
+} from './slugify.js'
+import { parseOrgLink, flattenOrgLabel, parseSolePlacementHeading } from './links.js'
+import { indexToKey } from './position.js'
+import { parseHeadingTags } from './heading-tags.js'
+
+describe('timestamp', () => {
+  it('round_trip_org_timestamp', () => {
+    const ms = 1748736000000 // 2025-06-01 00:00:00 UTC
+    const formatted = formatOrgTimestamp(ms)
+    expect(formatted).toBe('[2025-06-01 Sun 00:00]')
+    expect(parseCreatedValue(formatted)).toBe(ms)
+  })
+
+  it('parses_legacy_epoch_ms', () => {
+    expect(parseCreatedValue('1748736000000')).toBe(1748736000000)
+    expect(parseCreatedValue('  1748736000000 ')).toBe(1748736000000)
+  })
+
+  it('parses_iso_8601', () => {
+    expect(parseCreatedValue('2025-06-01T00:00:00Z')).toBe(1748736000000)
+  })
+
+  it('parses_org_timestamp_without_time', () => {
+    expect(parseCreatedValue('[2025-06-01 Sun]')).toBe(1748736000000)
+  })
+
+  it('rejects_garbage', () => {
+    expect(parseCreatedValue('not a date')).toBeNull()
+    expect(parseCreatedValue('[]')).toBeNull()
+  })
+})
+
+describe('slugify', () => {
+  it('simple_lowercase_names_pass_through', () => {
+    expect(slugifyPropertyName('role')).toBe('role')
+    expect(slugifyPropertyName('org')).toBe('org')
+  })
+
+  it('spaces_become_underscores', () => {
+    expect(slugifyPropertyName('Date of Birth')).toBe('date_of_birth')
+  })
+
+  it('punctuation_collapses', () => {
+    expect(slugifyPropertyName('Phone #')).toBe('phone')
+    expect(slugifyPropertyName('foo / bar')).toBe('foo_bar')
+  })
+
+  it('empty_or_unmappable_returns_none', () => {
+    expect(slugifyPropertyName('')).toBeNull()
+    expect(slugifyPropertyName('   ')).toBeNull()
+    expect(slugifyPropertyName('日付')).toBeNull()
+  })
+
+  it('hyphens_preserved', () => {
+    expect(slugifyPropertyName('end-date')).toBe('end-date')
+  })
+})
+
+describe('drawer keys', () => {
+  const def = (id: string, name: string) => ({ id, name })
+
+  it('unique_name_writes_plain_slug', () => {
+    const defs = [def('aaaaaaaa-...', 'Role')]
+    const idx = buildPropertySlugIndex(defs)
+    expect(propertyDrawerKey('aaaaaaaa-...', 'Role', idx)).toBe('role')
+  })
+
+  it('colliding_names_get_shortid_suffix', () => {
+    const defs = [
+      def('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'role'),
+      def('11111111-2222-3333-4444-555555555555', 'Role'),
+    ]
+    const idx = buildPropertySlugIndex(defs)
+    expect(propertyDrawerKey('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'role', idx)).toBe('role@aaaaaaaa')
+    expect(propertyDrawerKey('11111111-2222-3333-4444-555555555555', 'Role', idx)).toBe('role@11111111')
+  })
+
+  it('unmappable_name_falls_back_to_legacy_form', () => {
+    const defs = [def('aaaaaaaa-...', '日付')]
+    const idx = buildPropertySlugIndex(defs)
+    expect(propertyDrawerKey('aaaaaaaa-...', '日付', idx)).toBe('prop@aaaaaaaa-...')
+  })
+
+  it('resolve_handles_all_three_forms', () => {
+    const defs = [
+      def('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'role'),
+      def('11111111-2222-3333-4444-555555555555', 'Role'),
+      def('99999999-0000-0000-0000-000000000000', 'country'),
+    ]
+    const idx = buildPropertySlugIndex(defs)
+    const ids = new Set(defs.map(d => d.id))
+
+    // Plain slug, unique -> resolves
+    expect(resolveDrawerKey('country', ids, idx)).toBe('99999999-0000-0000-0000-000000000000')
+    // Plain slug, ambiguous -> null
+    expect(resolveDrawerKey('role', ids, idx)).toBeNull()
+    // Disambiguated form -> the specific id
+    expect(resolveDrawerKey('role@aaaaaaaa', ids, idx)).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+    // Legacy prop@uuid form
+    expect(resolveDrawerKey('prop@99999999-0000-0000-0000-000000000000', ids, idx))
+      .toBe('99999999-0000-0000-0000-000000000000')
+    // Unknown
+    expect(resolveDrawerKey('nonexistent', ids, idx)).toBeNull()
+    expect(resolveDrawerKey('prop@deadbeef-...', ids, idx)).toBeNull()
+  })
+})
+
+describe('parse_org_link', () => {
+  it('pure_link_is_accepted', () => {
+    const r = parseOrgLink('[[id:abc-123][Tomás Ribeiro]]')
+    expect(r).not.toBeNull()
+    expect(r!.uuid).toBe('abc-123')
+    expect(r!.label).toBe('Tomás Ribeiro')
+  })
+
+  it('surrounding_whitespace_is_trimmed', () => {
+    const r = parseOrgLink('  [[id:abc-123][L]]  ')
+    expect(r).not.toBeNull()
+    expect(r!.uuid).toBe('abc-123')
+  })
+
+  it('trailing_prose_is_rejected', () => {
+    // A heading like "***** [[id:UUID][Name]] sent me a recording" must NOT be
+    // treated as a clone-link placement. Accepting it deletes the heading and
+    // every child it has.
+    expect(parseOrgLink('[[id:abc-123][Name]] sent me a recording')).toBeNull()
+  })
+
+  it('missing_outer_close_is_rejected', () => {
+    expect(parseOrgLink('[[id:abc-123][Name]')).toBeNull()
+  })
+
+  it('non_link_returns_none', () => {
+    expect(parseOrgLink('plain heading')).toBeNull()
+    expect(parseOrgLink('')).toBeNull()
+  })
+
+  it('nested_label_is_flattened', () => {
+    const r = parseOrgLink('[[id:outer-1][1:1 with [[id:inner-2][Bruno Dutra]]]]')
+    expect(r).not.toBeNull()
+    expect(r!.uuid).toBe('outer-1')
+    expect(r!.label).toBe('1:1 with Bruno Dutra')
+  })
+})
+
+describe('flatten_org_label', () => {
+  it('plain_text_is_unchanged', () => {
+    expect(flattenOrgLabel('hello world')).toBe('hello world')
+  })
+
+  it('single_link_collapses_to_label', () => {
+    expect(flattenOrgLabel('[[id:abc][Bruno]]')).toBe('Bruno')
+  })
+
+  it('nested_links_recurse', () => {
+    expect(flattenOrgLabel('[[id:outer][1:1 with [[id:inner][Bruno]]]]')).toBe('1:1 with Bruno')
+  })
+
+  it('surrounding_text_is_preserved', () => {
+    expect(flattenOrgLabel('before [[id:abc][mid]] after')).toBe('before mid after')
+  })
+
+  it('unbalanced_input_is_returned_verbatim', () => {
+    const s = '[[id:abc][unclosed'
+    expect(flattenOrgLabel(s)).toBe(s)
+  })
+})
+
+describe('index_to_key', () => {
+  it('boundaries', () => {
+    expect(indexToKey(0)).toBe('a0')
+    expect(indexToKey(9)).toBe('a9')
+    expect(indexToKey(10)).toBe('b00')
+    expect(indexToKey(15)).toBe('b05')
+    expect(indexToKey(109)).toBe('b99')
+    expect(indexToKey(110)).toBe('c000')
+    expect(indexToKey(1109)).toBe('c999')
+    expect(indexToKey(1110)).toBe('d0000')
+  })
+
+  it('strictly_sorted', () => {
+    let prev = indexToKey(0)
+    for (let n = 1; n < 1500; n++) {
+      const k = indexToKey(n)
+      expect(prev < k).toBe(true)
+      prev = k
+    }
+  })
+})
+
+// Not a ported Rust test — these guard the byte-vs-UTF-16 trap and the
+// two-space tag rule, both of which are silent-corruption paths in a JS port.
+describe('port-specific guards', () => {
+  it('multibyte labels survive link walking', () => {
+    const r = parseOrgLink('[[id:x][Reunião sobre coisas]]')
+    expect(r!.label).toBe('Reunião sobre coisas')
+    expect(flattenOrgLabel('antes [[id:y][Reflexão]] depois')).toBe('antes Reflexão depois')
+  })
+
+  it('one space before a colon run is content, not tags', () => {
+    expect(parseHeadingTags('Note :see this:')).toEqual({ content: 'Note :see this:', tags: [] })
+    expect(parseHeadingTags('Note  :see this:')).toEqual({ content: 'Note  :see this:', tags: [] })
+    expect(parseHeadingTags('Marta Chen  :person:')).toEqual({ content: 'Marta Chen', tags: ['person'] })
+    expect(parseHeadingTags('X  :person:vip:')).toEqual({ content: 'X', tags: ['person', 'vip'] })
+  })
+
+  it('unicode tags are valid, matching Rust char::is_alphanumeric', () => {
+    expect(parseHeadingTags('Ideia  :reunião:')).toEqual({ content: 'Ideia', tags: ['reunião'] })
+  })
+
+  it('ref: placement headings are detected separately from id:', () => {
+    expect(parseSolePlacementHeading('[[id:a][L]]')).toEqual({ uuid: 'a', label: 'L', isReference: false })
+    expect(parseSolePlacementHeading('[[ref:a][L]]')).toEqual({ uuid: 'a', label: 'L', isReference: true })
+    expect(parseSolePlacementHeading('[[ref:a][L]] trailing')).toBeNull()
+  })
+})
