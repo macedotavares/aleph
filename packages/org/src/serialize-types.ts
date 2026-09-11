@@ -1,0 +1,65 @@
+/**
+ * Everything the writer needs, already gathered.
+ *
+ * `packages/org` is pure, so assembling this from SQLite is the main
+ * process's job (stage A3). Keeping the writer a pure function of this
+ * struct is what makes byte-identity testable without a database.
+ */
+
+/** [id, name, type, multi, createdAt] — ordered by createdAt ASC. */
+export type PropertyDef = readonly [string, string, string, boolean, number]
+
+export interface SerializeData {
+  /** blockId -> [content, createdAtMs]. Trashed blocks are absent. */
+  blocks: Map<string, readonly [string, number]>
+  /** blockId -> tags, already sorted ascending by byte order. */
+  tags: Map<string, string[]>
+  /** parentId -> child block ids, already in `position ASC` byte order. */
+  children: Map<string, string[]>
+  /** Every id reachable from an inline `[[id:` link or a property ref value. */
+  linkedIds: Set<string>
+  /** blockId -> canonical parentId. Only blocks with MORE than one placement. */
+  clonedCanonical: Map<string, string>
+  /** Placements with is_reference = 1, keyed by {@link placementKey}. */
+  referencePlacements: Set<string>
+  /** blockId -> [serializedKey, renderedValue] pairs, one entry per VALUE. */
+  blockProps: Map<string, Array<readonly [string, string]>>
+  /** Synthesised children of the Properties anchor. */
+  propDefs: PropertyDef[]
+  /** [tag, [propertyId, propertyName][]] ordered by tag ASC then position ASC. */
+  tagProps: Array<readonly [string, Array<readonly [string, string]>]>
+  blockKinds: Map<string, string>
+  blockSearchQueries: Map<string, string>
+  templateTags: Map<string, string>
+  templateSources: Map<string, string>
+  /** Blocks that are some other block's template_source_id. */
+  isTemplateSource: Set<string>
+}
+
+export function emptySerializeData(): SerializeData {
+  return {
+    blocks: new Map(),
+    tags: new Map(),
+    children: new Map(),
+    linkedIds: new Set(),
+    clonedCanonical: new Map(),
+    referencePlacements: new Set(),
+    blockProps: new Map(),
+    propDefs: [],
+    tagProps: [],
+    blockKinds: new Map(),
+    blockSearchQueries: new Map(),
+    templateTags: new Map(),
+    templateSources: new Map(),
+    isTemplateSource: new Set(),
+  }
+}
+
+/**
+ * Key for `referencePlacements`. The Rust uses a `HashSet<(String, String)>`;
+ * a JS `Set` of objects would compare by identity, so the pair is flattened
+ * with a separator that cannot occur inside a UUID.
+ */
+export function placementKey(blockId: string, parentId: string): string {
+  return `${blockId}|${parentId}`
+}

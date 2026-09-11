@@ -1079,6 +1079,38 @@ fn load_serialize_data(conn: &Connection) -> Result<SerializeData, rusqlite::Err
     })
 }
 
+/// Dump the writer's input struct as JSON, for the A1 differential test.
+///
+/// The TypeScript serializer in `packages/org` is a pure function of this
+/// struct, so emitting it lets the two writers be compared on identical input
+/// — isolating the serializer from the SQLite query layer, which is ported
+/// separately in A3. Test-only scaffolding; removed with src-tauri at A7.
+pub fn dump_serialize_data_json(conn: &Connection) -> Result<String, rusqlite::Error> {
+    let d = load_serialize_data(conn)?;
+    let refs: Vec<String> = d
+        .reference_placements
+        .iter()
+        .map(|(b, p)| format!("{}|{}", b, p))
+        .collect();
+    let v = serde_json::json!({
+        "blocks": d.blocks.iter().map(|(k, (c, t))| (k.clone(), serde_json::json!([c, t]))).collect::<HashMap<_, _>>(),
+        "tags": d.tags,
+        "children": d.children,
+        "linkedIds": d.linked_ids.iter().collect::<Vec<_>>(),
+        "clonedCanonical": d.cloned_canonical,
+        "referencePlacements": refs,
+        "blockProps": d.block_props.iter().map(|(k, v)| (k.clone(), v.iter().map(|(a, b)| serde_json::json!([a, b])).collect::<Vec<_>>())).collect::<HashMap<_, _>>(),
+        "propDefs": d.prop_defs.iter().map(|(i, n, t, m, c)| serde_json::json!([i, n, t, *m != 0, c])).collect::<Vec<_>>(),
+        "tagProps": d.tag_props.iter().map(|(t, v)| serde_json::json!([t, v.iter().map(|(a, b)| serde_json::json!([a, b])).collect::<Vec<_>>()])).collect::<Vec<_>>(),
+        "blockKinds": d.block_kinds,
+        "blockSearchQueries": d.block_search_queries,
+        "templateTags": d.template_tags,
+        "templateSources": d.template_sources,
+        "isTemplateSource": d.is_template_source.iter().collect::<Vec<_>>(),
+    });
+    Ok(serde_json::to_string(&v).unwrap_or_else(|_| "{}".to_string()))
+}
+
 fn serialize(conn: &Connection) -> Result<String, rusqlite::Error> {
     let data = load_serialize_data(conn)?;
     let mut out = String::new();

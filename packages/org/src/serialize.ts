@@ -1,0 +1,204 @@
+// SerializeData -> org text.
+//
+// A faithful port of the Rust `serialize` / `write_block_mem`
+// (src-tauri/src/org/mod.rs:1082, :1120). Byte-identity is the acceptance
+// criterion, so this file follows docs/plans/a1-org-spec/write-path.md rule by
+// rule. Every deviation is a whole-file diff on the user's source of truth.
+//
+// Shape of the output: no preamble, no footer, no blank lines, no indentation.
+// The first byte is the `*` of the Root heading; the last is the newline of
+// the final line.
+
+import { flattenOrgLabel, parseOrgLink } from './links.js'
+import { formatOrgTimestamp } from './timestamp.js'
+import {
+  ANCHOR_IDS,
+  DAYS_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  TAGS_BLOCK_ID,
+} from './types.js'
+import { placementKey, type SerializeData } from './serialize-types.js'
+
+const ANCHORS = new Set(ANCHOR_IDS)
+
+/**
+ * Calendar pruning. Returns true when the subtree carries nothing worth
+ * keeping, in which case the writer emits nothing at all — not even a heading.
+ *
+ * Without this, merely browsing the calendar writes a year/month/day skeleton
+ * into the file forever. The linked/cloned/tag/prop escapes run at EVERY
+ * depth, before the depth branch: a day that a pill points at must survive, or
+ * the resurrect pass rebuilds it in the Library and the day silently migrates
+ * out of the calendar.
+ */
+function isEmptyCalendarSubtree(
+  blockId: string,
+  depth: number,
+  data: SerializeData,
+): boolean {
+  if (data.linkedIds.has(blockId)) return false
+  if (data.clonedCanonical.has(blockId)) return false
+  if ((data.tags.get(blockId)?.length ?? 0) > 0) return false
+  if ((data.blockProps.get(blockId)?.length ?? 0) > 0) return false
+
+  const kids = data.children.get(blockId)
+  if (kids === undefined) return true
+  if (depth >= 3) return kids.length === 0
+  return kids.every(c => isEmptyCalendarSubtree(c, depth + 1, data))
+}
+
+function writeBlock(
+  blockId: string,
+  level: number,
+  out: string[],
+  data: SerializeData,
+  parentId: string,
+  calendarDepth: number | null,
+): void {
+  if (calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3) {
+    if (isEmptyCalendarSubtree(blockId, calendarDepth, data)) return
+  }
+
+  const isAnchor = ANCHORS.has(blockId)
+  // A missing block degrades to empty content and epoch 0 rather than
+  // throwing. The Rust does the same, and a save that fails outright is worse
+  // than a save that writes one odd line.
+  const entry = data.blocks.get(blockId)
+  const content = entry?.[0] ?? ''
+  const createdAt = entry?.[1] ?? 0
+
+  // A non-canonical placement of a multi-placed block emits ONE link line and
+  // stops. Rendering full content at every placement is the bloat regression
+  // this logic exists to prevent: each save duplicates the subtree, and the
+  // next load turns the copies into independent blocks.
+  const canonical = data.clonedCanonical.get(blockId)
+  if (canonical !== undefined && canonical !== parentId && !isAnchor) {
+    const scheme = data.referencePlacements.has(placementKey(blockId, parentId)) ? 'ref' : 'id'
+    out.push(`${'*'.repeat(level)} [[${scheme}:${blockId}][${flattenOrgLabel(content)}]]\n`)
+    return
+  }
+
+  const tags = data.tags.get(blockId)
+  // EXACTLY two spaces. The reader locates the tag run with a two-space
+  // search, so one space would turn the tags back into content.
+  const tagSuffix = tags && tags.length > 0 ? `  :${tags.join(':')}:` : ''
+  // Note the unconditional single space: empty content emits a trailing
+  // space. Stripping it breaks byte identity on every empty block, and Aleph
+  // creates empty blocks routinely (a fresh bullet has empty content).
+  out.push(`${'*'.repeat(level)} ${content}${tagSuffix}\n`)
+
+  const kind = data.blockKinds.get(blockId)
+  const templateTag = data.templateTags.get(blockId)
+  const templateSource = data.templateSources.get(blockId)
+  const props = data.blockProps.get(blockId)
+  const kids = data.children.get(blockId)
+
+  // Ten-way disjunction. CLAUDE.md documents four of these; the other six are
+  // load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
+  // search blocks, template copies, template sources and clones — each of
+  // which then loses data on the very next load.
+  const needsDrawer =
+    isAnchor ||
+    data.linkedIds.has(blockId) ||
+    data.clonedCanonical.has(blockId) ||
+    (tags?.length ?? 0) > 0 ||
+    (props?.length ?? 0) > 0 ||
+    (kind !== undefined && kind !== '') ||
+    ((kids?.length ?? 0) > 0 && parseOrgLink(content) !== null) || // is_wrapper
+    (templateTag !== undefined && templateTag !== '') ||
+    (templateSource !== undefined && templateSource !== '') ||
+    data.isTemplateSource.has(blockId)
+
+  if (needsDrawer) {
+    // Fixed key order. Alphabetising is invisible to the parser but fails
+    // byte comparison on every drawer in the file.
+    out.push(':PROPERTIES:\n')
+    out.push(`:ID: ${blockId}\n`)
+    out.push(`:CREATED: ${formatOrgTimestamp(createdAt)}\n`)
+    if (kind !== undefined && kind !== '') {
+      out.push(`:KIND: ${kind}\n`)
+      if (kind === 'search') {
+        const q = data.blockSearchQueries.get(blockId)
+        if (q !== undefined) out.push(`:QUERY: ${q}\n`)
+      }
+    }
+    if (templateTag !== undefined && templateTag !== '') {
+      out.push(`:TEMPLATE_TAG: ${templateTag}\n`)
+    }
+    if (templateSource !== undefined && templateSource !== '') {
+      out.push(`:TEMPLATE_SOURCE: ${templateSource}\n`)
+    }
+    // One line per VALUE: a multi-value property repeats its key. Joining
+    // them onto one line is lossy for free text containing whitespace.
+    for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
+    out.push(':END:\n')
+  }
+
+  if (blockId === PROPERTIES_BLOCK_ID) {
+    // Synthesised from property_definitions; the anchor's real placements are
+    // ignored. Walking them instead loses :TYPE: and :MULTI: on every save.
+    const childStars = '*'.repeat(level + 1)
+    for (const [id, name, ptype, multi, defCreatedAt] of data.propDefs) {
+      out.push(`${childStars} ${name}\n`)
+      out.push(':PROPERTIES:\n')
+      out.push(`:ID: ${id}\n`)
+      out.push(`:CREATED: ${formatOrgTimestamp(defCreatedAt)}\n`)
+      out.push(`:TYPE: ${ptype}\n`)
+      out.push(`:MULTI: ${multi ? 'true' : 'false'}\n`)
+      out.push(':END:\n')
+    }
+    return
+  }
+
+  if (blockId === TAGS_BLOCK_ID) {
+    const childStars = '*'.repeat(level + 1)
+    const schemaByTag = new Map(data.tagProps.map(([tag, bindings]) => [tag, bindings]))
+    const propDefIds = new Set(data.propDefs.map(d => d[0]))
+    for (const tagBlockId of data.children.get(TAGS_BLOCK_ID) ?? []) {
+      const tagName = data.blocks.get(tagBlockId)?.[0] ?? ''
+      // An unnamed tag block drops itself AND its entire subtree.
+      if (tagName === '') continue
+      // Tag blocks deliberately get no :ID: and no :CREATED: — their identity
+      // is their name. Writing one produces a permanent diff.
+      out.push(`${childStars} ${tagName}\n`)
+      const bindings = schemaByTag.get(tagName)
+      if (bindings && bindings.length > 0) {
+        out.push(':PROPERTIES:\n')
+        // Space-separated, ids only. Comma-separating makes the reader's
+        // split-on-whitespace see one malformed id, and the tag loses its
+        // whole schema.
+        out.push(`:SCHEMA: ${bindings.map(([id]) => id).join(' ')}\n`)
+        out.push(':END:\n')
+      }
+      for (const child of data.children.get(tagBlockId) ?? []) {
+        // Skip legacy sole-link schema clones; the :SCHEMA: drawer carries
+        // those now. Template children still recurse.
+        if (propDefIds.has(child)) continue
+        writeBlock(child, level + 2, out, data, tagBlockId, null)
+      }
+    }
+    return
+  }
+
+  // Calendar depth accounting: children of the Days anchor are years (1),
+  // then months (2), then days (3). A day's own children are ordinary content.
+  let childDepth: number | null
+  if (blockId === DAYS_BLOCK_ID) childDepth = 1
+  else if (calendarDepth !== null && calendarDepth < 3) childDepth = calendarDepth + 1
+  else childDepth = null
+
+  for (const child of kids ?? []) {
+    writeBlock(child, level + 1, out, data, blockId, childDepth)
+  }
+}
+
+/**
+ * Render the whole tree, reachable from Root only. A placement subtree not
+ * reachable from Root is silently dropped, matching the Rust.
+ */
+export function serialize(data: SerializeData): string {
+  const out: string[] = []
+  writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null)
+  return out.join('')
+}
