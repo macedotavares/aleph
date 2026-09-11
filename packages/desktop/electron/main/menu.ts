@@ -1,0 +1,102 @@
+// The application menu.
+//
+// Electron installs a default menu when none is set. That default is wrong for
+// a shipped app in two ways, and the second one is a real bug rather than
+// cosmetics:
+//
+//   1. Its Help menu links to Electron's own website, documentation and issue
+//      tracker, and the app menu is titled "Electron".
+//   2. Its Edit menu claims Cmd+Z and Cmd+Shift+Z with the native `undo` and
+//      `redo` roles. On macOS a menu accelerator is handled by the OS BEFORE
+//      the web contents sees the key event, so those keystrokes never reach
+//      the renderer. Aleph implements undo itself, over a block-level history
+//      store, so the default menu silently replaces document-level undo with
+//      the browser's own text-field undo inside whatever field has focus.
+//
+// This menu therefore deliberately does NOT include undo/redo. Aleph's
+// capture-phase keydown handler owns Cmd+Z, Cmd+Shift+Z and Cmd+Y, and it can
+// only do that if nothing above it claims them.
+
+import { app, Menu, shell, type MenuItemConstructorOptions } from 'electron'
+
+const isMac = process.platform === 'darwin'
+
+export function buildAppMenu(): void {
+  const template: MenuItemConstructorOptions[] = []
+
+  if (isMac) {
+    template.push({
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    })
+  }
+
+  template.push({
+    label: 'File',
+    submenu: isMac ? [{ role: 'close' }] : [{ role: 'quit' }],
+  })
+
+  template.push({
+    label: 'Edit',
+    submenu: [
+      // No undo/redo here on purpose — see the note at the top of this file.
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      { role: 'pasteAndMatchStyle' },
+      { role: 'delete' },
+      { role: 'selectAll' },
+    ],
+  })
+
+  template.push({
+    label: 'View',
+    submenu: [
+      { role: 'reload' },
+      { role: 'forceReload' },
+      { role: 'toggleDevTools' },
+      { type: 'separator' },
+      { role: 'resetZoom' },
+      { role: 'zoomIn' },
+      { role: 'zoomOut' },
+      { type: 'separator' },
+      { role: 'togglefullscreen' },
+    ],
+  })
+
+  template.push({
+    label: 'Window',
+    submenu: isMac
+      ? [
+          { role: 'minimize' },
+          { role: 'zoom' },
+          { type: 'separator' },
+          { role: 'front' },
+        ]
+      : [{ role: 'minimize' }, { role: 'zoom' }, { role: 'close' }],
+  })
+
+  template.push({
+    role: 'help',
+    submenu: [
+      {
+        label: 'Aleph on GitHub',
+        click: () => {
+          void shell.openExternal('https://github.com/macedotavares/aleph')
+        },
+      },
+    ],
+  })
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}

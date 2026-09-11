@@ -15,7 +15,14 @@ import { syncWorkspace } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
 import { registerIpc } from './ipc/index.js'
+import { buildAppMenu } from './menu.js'
 import { resolveWorkspace, type WorkspaceStatus } from './workspace.js'
+
+// Must run before anything reads the app name, including the default menu and
+// `app.getPath('userData')`. In a packaged build the name comes from the
+// bundle; in development Electron falls back to its own, which is why the menu
+// bar and the About box would otherwise say "Electron".
+app.setName('Aleph')
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
@@ -164,6 +171,7 @@ try {
 }
 
 void app.whenReady().then(() => {
+  buildAppMenu()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
