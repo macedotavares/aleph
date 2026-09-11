@@ -349,3 +349,5 @@ that loop dramatically.
 standalone Cargo crate to host the tests. That's not necessary — Rust's
 `#[cfg(test)]` lives in the same crate. Skip the crate split unless there's
 an independent reason (e.g. wanting to publish the parser).
+
+- [ ] bug: the org round trip is not idempotent across an app relaunch. Reloading a serialized file into the same database (which every launch does, since the db file persists and `trash` is never wiped) changes the output — 113 diff lines on workspace.org, with blocks flipping between clone-link and full-content form. Reproduced deterministically in both the Rust and the TypeScript port via `packages/org/scripts/run-oracle.sh`'s two-pass mode. Root cause is repair pass 3 (trashing empty template ghosts) writing rows that survive into the next load and change what it sees. Same family as the anchor `:CREATED:` churn at line 224: the file churns on launch with no user edit.

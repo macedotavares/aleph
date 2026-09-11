@@ -1,0 +1,247 @@
+// SQLite -> SerializeData.
+//
+// Port of the Rust `load_serialize_data`. Eight bulk queries assemble
+// everything the writer needs, so the recursive walk in `packages/org` runs
+// entirely in memory. An earlier per-block version issued roughly three
+// queries per block, which is what made saving a large workspace slow.
+//
+// See docs/plans/a1-org-spec/write-path.md.
+
+import type { Database } from 'better-sqlite3'
+import {
+  buildPropertySlugIndex,
+  flattenOrgLabel,
+  placementKey,
+  propertyDrawerKey,
+  type PropertyDef,
+  type SerializeData,
+} from '@aleph/org'
+
+/**
+ * Collect every `[[id:…` target in `content`.
+ *
+ * The scan resumes at the closing bracket rather than past it, so a nested
+ * link is found too. Under-collecting is the dangerous direction: a target
+ * that loses its `:ID:` leaves every pill pointing at it dangling, and the
+ * resurrection pass then rebuilds it as a duplicate Library stub.
+ */
+function collectLinkedIds(content: string, into: Set<string>): void {
+  const needle = '[[id:'
+  let search = content
+  for (;;) {
+    const start = search.indexOf(needle)
+    if (start === -1) break
+    const rest = search.slice(start + needle.length)
+    const end = rest.indexOf(']')
+    if (end === -1) break
+    into.add(rest.slice(0, end))
+    search = rest.slice(end)
+  }
+}
+
+export function loadSerializeData(db: Database): SerializeData {
+  // 1. Non-trashed blocks, plus the system-level discriminators.
+  const blocks = new Map<string, readonly [string, number]>()
+  const blockKinds = new Map<string, string>()
+  const templateTags = new Map<string, string>()
+  const templateSources = new Map<string, string>()
+  const isTemplateSource = new Set<string>()
+
+  for (const r of db
+    .prepare(
+      'SELECT id, content, created_at, kind, template_tag, template_source_id FROM blocks ' +
+        'WHERE id NOT IN (SELECT block_id FROM trash)',
+    )
+    .all() as Array<{
+    id: string
+    content: string
+    created_at: number
+    kind: string | null
+    template_tag: string | null
+    template_source_id: string | null
+  }>) {
+    if (r.kind !== null && r.kind !== '') blockKinds.set(r.id, r.kind)
+    if (r.template_tag !== null && r.template_tag !== '') templateTags.set(r.id, r.template_tag)
+    if (r.template_source_id !== null && r.template_source_id !== '') {
+      templateSources.set(r.id, r.template_source_id)
+      // A source must keep a stable :ID: or the cascade-on-delete lookup
+      // breaks when the lazy-ID rule regenerates it.
+      isTemplateSource.add(r.template_source_id)
+    }
+    blocks.set(r.id, [r.content, r.created_at] as const)
+  }
+
+  const blockSearchQueries = new Map<string, string>(
+    (
+      db.prepare('SELECT block_id, query_json FROM block_search_queries').all() as Array<{
+        block_id: string
+        query_json: string
+      }>
+    ).map(r => [r.block_id, r.query_json]),
+  )
+
+  // 2. Tags, already ascending so the writer's suffix order is fixed.
+  const tags = new Map<string, string[]>()
+  for (const r of db
+    .prepare('SELECT block_id, tag FROM block_tags ORDER BY block_id, tag ASC')
+    .all() as Array<{ block_id: string; tag: string }>) {
+    const list = tags.get(r.block_id)
+    if (list) list.push(r.tag)
+    else tags.set(r.block_id, [r.tag])
+  }
+
+  // 3. Children in position order. `position` is a fractional-index TEXT key
+  //    compared BYTE-wise by SQLite, which is what makes a9 sort before b00.
+  const children = new Map<string, string[]>()
+  for (const r of db
+    .prepare(
+      'SELECT p.parent_id, p.block_id FROM placements p ' +
+        'WHERE p.block_id NOT IN (SELECT block_id FROM trash) ' +
+        'ORDER BY p.parent_id, p.position ASC',
+    )
+    .all() as Array<{ parent_id: string | null; block_id: string }>) {
+    if (r.parent_id === null) continue
+    const list = children.get(r.parent_id)
+    if (list) list.push(r.block_id)
+    else children.set(r.parent_id, [r.block_id])
+  }
+
+  // 4. Linked ids, scanned from content in memory — no extra query.
+  const linkedIds = new Set<string>()
+  for (const [content] of blocks.values()) collectLinkedIds(content, linkedIds)
+
+  // 5. Property values, bulk. Every ref target also counts as linked, with no
+  //    trash filter: a value on a trashed block still keeps its target alive.
+  const propValues = new Map<string, Array<[string, string | null]>>()
+  for (const r of db
+    .prepare(
+      'SELECT property_id, value, ref_block_id FROM block_property_values ORDER BY property_id, position ASC',
+    )
+    .all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>) {
+    if (r.ref_block_id !== null) linkedIds.add(r.ref_block_id)
+    const list = propValues.get(r.property_id)
+    const entry: [string, string | null] = [r.value, r.ref_block_id]
+    if (list) list.push(entry)
+    else propValues.set(r.property_id, [entry])
+  }
+
+  // 6a. Property definitions. Ordered by created_at, which fixes the order of
+  //     the Properties anchor's synthesised children in the output file.
+  const propDefs: PropertyDef[] = (
+    db
+      .prepare(
+        'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, b.created_at AS created_at ' +
+          'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ORDER BY b.created_at ASC',
+      )
+      .all() as Array<{ id: string; name: string; type: string; multi: number; created_at: number }>
+  ).map(r => [r.id, r.name, r.type, r.multi !== 0, r.created_at] as const)
+
+  const propDefNames = new Map(propDefs.map(d => [d[0], d[1]]))
+  const slugIndex = buildPropertySlugIndex(propDefs.map(d => ({ id: d[0], name: d[1] })))
+
+  // 6b. One drawer entry per VALUE. A property row with no values contributes
+  //     nothing at all — not even an empty key line.
+  const blockProps = new Map<string, Array<readonly [string, string]>>()
+  for (const r of db
+    .prepare(
+      'SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp ' +
+        'ORDER BY bp.block_id, bp.created_at ASC',
+    )
+    .all() as Array<{ block_id: string; id: string; key: string; property_id: string | null }>) {
+    const vals = propValues.get(r.id)
+    if (vals === undefined || vals.length === 0) continue
+
+    // A null property_id means an ad-hoc key, written back VERBATIM — not
+    // slugified, not validated.
+    const serializedKey =
+      r.property_id !== null
+        ? propertyDrawerKey(r.property_id, propDefNames.get(r.property_id) ?? r.key, slugIndex)
+        : r.key
+
+    const entries = blockProps.get(r.block_id) ?? []
+    for (const [value, refId] of vals) {
+      entries.push(
+        refId !== null
+          ? ([serializedKey, `[[id:${refId}][${flattenOrgLabel(value)}]]`] as const)
+          : ([serializedKey, value] as const),
+      )
+    }
+    blockProps.set(r.block_id, entries)
+  }
+
+  // 7. Canonical placement: for a block with more than one placement, the
+  //    EARLIEST-inserted one (lowest rowid) renders full content; the rest
+  //    emit a one-line link. Ordering by created_at or position instead moves
+  //    which copy is canonical, relocating whole subtrees on every save.
+  const clonedCanonical = new Map<string, string>()
+  {
+    const byBlock = new Map<string, string[]>()
+    for (const r of db
+      .prepare(
+        'SELECT block_id, parent_id FROM placements ' +
+          'WHERE block_id NOT IN (SELECT block_id FROM trash) AND parent_id IS NOT NULL ' +
+          'ORDER BY rowid ASC',
+      )
+      .all() as Array<{ block_id: string; parent_id: string }>) {
+      const list = byBlock.get(r.block_id)
+      if (list) list.push(r.parent_id)
+      else byBlock.set(r.block_id, [r.parent_id])
+    }
+    for (const [blockId, parents] of byBlock) {
+      // Only multi-placed blocks are clones; a single-placement block renders
+      // in full where it sits.
+      if (parents.length > 1) clonedCanonical.set(blockId, parents[0]!)
+    }
+  }
+
+  // 7b. Which placements are references, so a non-canonical one picks `ref:`
+  //     rather than `id:`. Losing this collapses the
+  //     categorization-vs-reference distinction on the next load.
+  const referencePlacements = new Set(
+    (
+      db
+        .prepare(
+          'SELECT block_id, parent_id FROM placements ' +
+            'WHERE is_reference = 1 AND parent_id IS NOT NULL ' +
+            'AND block_id NOT IN (SELECT block_id FROM trash)',
+        )
+        .all() as Array<{ block_id: string; parent_id: string }>
+    ).map(r => placementKey(r.block_id, r.parent_id)),
+  )
+
+  // 8. Tag bindings, grouped into runs by change-of-tag. `position ASC` is the
+  //    schema's column order as the user arranged it.
+  const tagProps: Array<readonly [string, Array<readonly [string, string]>]> = []
+  let currentTag: string | null = null
+  for (const r of db
+    .prepare(
+      'SELECT tp.tag AS tag, tp.property_id AS property_id, b.content AS name ' +
+        'FROM tag_properties tp JOIN blocks b ON b.id = tp.property_id ' +
+        'ORDER BY tp.tag ASC, tp.position ASC',
+    )
+    .all() as Array<{ tag: string; property_id: string; name: string }>) {
+    if (currentTag !== r.tag) {
+      currentTag = r.tag
+      tagProps.push([r.tag, [[r.property_id, r.name] as const]] as const)
+    } else {
+      tagProps[tagProps.length - 1]![1].push([r.property_id, r.name] as const)
+    }
+  }
+
+  return {
+    blocks,
+    tags,
+    children,
+    linkedIds,
+    clonedCanonical,
+    referencePlacements,
+    blockProps,
+    propDefs,
+    tagProps,
+    blockKinds,
+    blockSearchQueries,
+    templateTags,
+    templateSources,
+    isTemplateSource,
+  }
+}

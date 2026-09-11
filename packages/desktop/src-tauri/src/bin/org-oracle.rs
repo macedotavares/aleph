@@ -128,6 +128,18 @@ fn main() {
     )
     .expect("write tables.json");
 
+    // Optional second pass into the SAME connection, mirroring how the app
+    // behaves across launches: the database file persists (notably `trash`,
+    // which the loader deliberately does not wipe) while every other
+    // org-derived table is rebuilt. Used to check idempotence like-for-like.
+    if let Some(second) = args.get(3) {
+        let content2 = std::fs::read_to_string(second).expect("read second input");
+        org::load_into_sqlite(&conn, &content2).expect("load_into_sqlite pass 2");
+        db::seed::seed_if_needed(&conn).expect("seed pass 2");
+        let path2 = out_dir.join("serialized2.org");
+        org::sync(&conn, &path2).expect("org::sync pass 2");
+    }
+
     let _ = std::fs::remove_dir_all(&db_dir);
     eprintln!("oracle: wrote {}, tables.json and serialize-data.json", serialized_path.display());
 }

@@ -726,6 +726,34 @@ or has non-empty property values. Never add `:ID:` "for safety".
 **Exit**: 48/48 ported tests green; database comparison clean on the read
 path; byte-identical serializer output across the full local corpus.
 
+**A1.4 — differential harness ✅ (done 2026-09-11).** Three layers, all
+green across the four real corpus files:
+
+| Check | Scope |
+|---|---|
+| Serializer vs oracle, byte-identical | given the same `SerializeData` |
+| Fold vs oracle, structurally identical | path-keyed, so regenerated uuids do not matter |
+| Full round trip, byte-identical | org in, org out, first AND second pass |
+
+**A second real bug surfaced, of the same family as the anchor churn.**
+The round trip is **not idempotent across an app relaunch**. Reloading a
+serialized file into the same database — which is what every launch does,
+since the database file persists and `trash` is deliberately never wiped
+— produces different output: 113 diff lines on `workspace.org`, where
+blocks that were clone links become full content and vice versa.
+
+This is not a port defect. The Rust oracle run twice against its own
+output produces exactly the same divergence, so the TypeScript matches it
+precisely. The second-pass fixture is captured separately and the test
+asserts the two implementations agree, rather than asserting an
+idempotence neither has.
+
+Root cause is the interaction between `trash` surviving the wipe and the
+repair passes that write to it — pass 3 trashes empty template ghosts on
+the first load, and those rows then change what the second load sees.
+Queue it behind the anchor-`:CREATED:` fix, after A7. Both are in the
+same class: the org file churns on launch with no user edit.
+
 ### A2 — Database layer
 
 - Port `schema.rs` constants verbatim. All 16 migrations, same

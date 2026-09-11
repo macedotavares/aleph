@@ -15,6 +15,7 @@ import {
 import { parseOrgLink, flattenOrgLabel, parseSolePlacementHeading } from './links.js'
 import { indexToKey } from './position.js'
 import { parseHeadingTags } from './heading-tags.js'
+import { extractInlineLinks, parsePropertyValues } from './property-values.js'
 
 describe('timestamp', () => {
   it('round_trip_org_timestamp', () => {
@@ -225,5 +226,49 @@ describe('port-specific guards', () => {
     expect(parseSolePlacementHeading('[[id:a][L]]')).toEqual({ uuid: 'a', label: 'L', isReference: false })
     expect(parseSolePlacementHeading('[[ref:a][L]]')).toEqual({ uuid: 'a', label: 'L', isReference: true })
     expect(parseSolePlacementHeading('[[ref:a][L]] trailing')).toBeNull()
+  })
+})
+
+describe('drawer-value scanners', () => {
+  it('multi_ref_property_roundtrip_preserves_position_and_labels', () => {
+    // Current shape: one value per drawer line. Each parses to one pair.
+    expect(parsePropertyValues('[[id:a][Alpha]]')).toEqual([['Alpha', 'a']])
+    expect(parsePropertyValues('[[id:b][Beta]]')).toEqual([['Beta', 'b']])
+  })
+
+  it('legacy_space_joined_refs_still_parse', () => {
+    // Pre-2026-05-11 shape: every value on one line, joined by spaces.
+    // Parsing only the first would drop the rest permanently on next save.
+    expect(parsePropertyValues('[[id:a][Alpha]] [[id:b][Beta]] [[id:c][Gamma]]')).toEqual([
+      ['Alpha', 'a'],
+      ['Beta', 'b'],
+      ['Gamma', 'c'],
+    ])
+  })
+
+  it('multi_text_property_with_spaces_roundtrip', () => {
+    // Free text is taken whole — splitting on whitespace would turn
+    // "In Progress" into two values.
+    expect(parsePropertyValues('In Progress')).toEqual([['In Progress', null]])
+  })
+
+  it('empty labels are preserved', () => {
+    expect(parsePropertyValues('[[id:a][]]')).toEqual([['', 'a']])
+  })
+
+  it('a malformed link keeps the remainder as free text', () => {
+    expect(parsePropertyValues('[[id:a][unclosed')).toEqual([['[[id:a][unclosed', null]])
+  })
+
+  it('extractInlineLinks finds every link in content', () => {
+    expect(extractInlineLinks('see [[id:x][One]] and [[id:y][Two]] ok')).toEqual([
+      ['x', 'One'],
+      ['y', 'Two'],
+    ])
+    expect(extractInlineLinks('none here')).toEqual([])
+  })
+
+  it('extractInlineLinks survives multibyte labels', () => {
+    expect(extractInlineLinks('a [[id:x][Reunião]] b')).toEqual([['x', 'Reunião']])
   })
 })

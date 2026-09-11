@@ -18,6 +18,7 @@ export {
   type OrgBlock,
 } from './types.js'
 export { parseHeadingTags } from './heading-tags.js'
+export { extractInlineLinks, parsePropertyValues } from './property-values.js'
 export { formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
 export { indexToKey } from './position.js'
 export {

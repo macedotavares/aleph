@@ -63,6 +63,9 @@ importers:
 
   packages/desktop:
     dependencies:
+      '@aleph/org':
+        specifier: workspace:*
+        version: link:../org
       '@aleph/shared':
         specifier: workspace:*
         version: link:../shared

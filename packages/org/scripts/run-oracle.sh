@@ -26,6 +26,11 @@ for f in "$REPO"/*.org "$REPO"/*.org.bak "$REPO"/*.bak.org "$REPO"/*.bak2.org; d
   name="$(basename "$f")"
   echo "  $name"
   "$ORACLE" "$f" "$OUT/$name" >/dev/null 2>&1 || { echo "    FAILED"; continue; }
+  # Second pass into the SAME database, mirroring an app relaunch: the file
+  # persists (notably `trash`) while every org-derived table is rebuilt. The
+  # round trip is NOT idempotent across that boundary, so the second pass is
+  # captured as its own fixture rather than assumed equal to the first.
+  "$ORACLE" "$f" "$OUT/$name" "$OUT/$name/serialized.org" >/dev/null 2>&1 || true
   found=$((found + 1))
 done
 

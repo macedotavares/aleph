@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {
+    "@aleph/org": "workspace:*",
     "@aleph/shared": "workspace:*",
     "@floating-ui/dom": "^1.8.0",
     "@tauri-apps/api": "^2",

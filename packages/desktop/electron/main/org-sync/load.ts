@@ -1,0 +1,735 @@
+// org text -> SQLite.
+//
+// Port of the Rust `load_into_sqlite`. This is deliberately NOT in
+// `packages/org`: it is not a pure parse. After folding the flat block list
+// into rows it runs eleven repair passes that mutate the database, several
+// destructively, and it broadcasts tag templates. `packages/org` holds only
+// the two pure halves, parse and serialize.
+//
+// See docs/plans/a1-org-spec/read-path.md for the rule-by-rule specification.
+
+import type { Database } from 'better-sqlite3'
+import { randomUUID } from 'node:crypto'
+import { seedIfNeeded } from '../db/seed.js'
+import {
+  extractInlineLinks,
+  indexToKey,
+  parse,
+  parseOrgLink,
+  parsePropertyValues,
+  parseSolePlacementHeading,
+  resolveDrawerKey,
+  slugifyPropertyName,
+  type OrgBlock,
+} from '@aleph/org'
+
+const ROOT_BLOCK_ID = '00000000-0000-0000-0000-000000000001'
+const LIBRARY_BLOCK_ID = '00000000-0000-0000-0000-000000000002'
+const DAYS_BLOCK_ID = '00000000-0000-0000-0000-000000000003'
+const TAGS_BLOCK_ID = '00000000-0000-0000-0000-000000000004'
+const PROPERTIES_BLOCK_ID = '00000000-0000-0000-0000-000000000005'
+const FAVORITES_BLOCK_ID = '00000000-0000-0000-0000-000000000006'
+
+const ANCHOR_IDS = [
+  ROOT_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  DAYS_BLOCK_ID,
+  TAGS_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
+] as const
+
+export interface LoadOptions {
+  /**
+   * Broadcast a tag's template subtree onto every block carrying that tag.
+   *
+   * Injected rather than imported. The Rust has the org module reach into the
+   * commands module here, which is a circular dependency; passing it in
+   * expresses the same call, in the same place, without one. Behaviour is
+   * unchanged — it is still invoked once per distinct tag, after the tree
+   * loads and before the resurrection pass.
+   */
+  syncTagTemplate?: (db: Database, tag: string, now: number) => void
+  /** Overridable for tests. Defaults to the wall clock. */
+  now?: number
+}
+
+/**
+ * Load an org file and restore the anchors — the sequence the app must always
+ * use.
+ *
+ * The order is load-then-seed, and it is not interchangeable: the fold wipes
+ * `placements`, so an anchor the org file does not mention (Favorites, in a
+ * file written before it existed) loses its placement and disappears from the
+ * outline. Seeding afterwards puts it back. Callers should use this rather
+ * than calling the two directly.
+ */
+export function loadWorkspace(db: Database, content: string, opts: LoadOptions = {}): void {
+  loadIntoSqlite(db, content, opts)
+  seedIfNeeded(db)
+}
+
+/**
+ * Wipe and rebuild every org-derived table from `content`.
+ *
+ * `trash`, `graph_node_positions` and `schema_version` deliberately survive.
+ * Wiping trash would un-delete every soft-deleted block on each reload, which
+ * is the historic pill-resurrection bug.
+ */
+export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
+  const now = opts.now ?? Date.now()
+  const blocks = parse(content)
+
+  // Foreign keys are off for the whole load: property values and
+  // tag_properties reference rows that are inserted later.
+  db.pragma('foreign_keys = OFF')
+
+  const run = db.transaction(() => {
+    // Snapshot BEFORE the trash table is touched. The resurrection pass reads
+    // this to decide whether a referenced-but-missing block gets a Library
+    // placement; without the snapshot, resurrecting a pill would un-delete
+    // the block it points at.
+    const trashedSet = new Set(
+      (db.prepare('SELECT block_id FROM trash').all() as Array<{ block_id: string }>).map(
+        r => r.block_id,
+      ),
+    )
+
+    for (const table of [
+      'block_tags',
+      'block_property_values',
+      'block_properties',
+      'tag_properties',
+      'property_definitions',
+      'block_search_queries',
+      'placements',
+      'blocks',
+    ]) {
+      db.prepare(`DELETE FROM ${table}`).run()
+    }
+
+    // Pre-create the anchors so foreign keys from property definitions and
+    // tag_properties resolve — those load before the main tree.
+    //
+    // PORT NOTE: this is the cause of fixes_and_improvements.md:224. The real
+    // heading is upserted below with a clause that omits created_at, so this
+    // load-time value wins and the file's own :CREATED: is discarded, making
+    // the anchors' timestamps churn on every launch. Ported faithfully per
+    // decision D3; the fix belongs in its own change after parity.
+    const insertAnchor = db.prepare(
+      "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '', NULL, ?, ?)",
+    )
+    for (const id of ANCHOR_IDS) insertAnchor.run(id, now, now)
+
+    if (tableExists(db, 'tag_schemas')) db.prepare('DELETE FROM tag_schemas').run()
+
+    loadPropertyDefinitions(db, blocks, now)
+    loadTagProperties(db, blocks, now)
+
+    // Preload for the property-restoration loop, which would otherwise be N+1.
+    const propDefIds = new Set(
+      (db.prepare('SELECT id FROM property_definitions').all() as Array<{ id: string }>).map(
+        r => r.id,
+      ),
+    )
+    const propDefNames = new Map<string, string>(
+      (
+        db
+          .prepare(
+            'SELECT pd.id AS id, b.content AS content FROM property_definitions pd JOIN blocks b ON b.id = pd.id',
+          )
+          .all() as Array<{ id: string; content: string }>
+      ).map(r => [r.id, r.content]),
+    )
+    const propSlugToIds = new Map<string, string[]>()
+    for (const [id, name] of propDefNames) {
+      const slug = slugifyPropertyName(name)
+      if (slug === null) continue
+      const list = propSlugToIds.get(slug)
+      if (list) list.push(id)
+      else propSlugToIds.set(slug, [id])
+    }
+    const tagPropSet = new Set(
+      (
+        db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{
+          tag: string
+          property_id: string
+        }>
+      ).map(r => `${r.tag}|${r.property_id}`),
+    )
+
+    loadBlockTree(db, blocks, now, { propDefIds, propDefNames, propSlugToIds, tagPropSet })
+
+    runRepairPasses(db, now, trashedSet, opts)
+  })
+
+  run()
+
+  // The FTS triggers do not fire reliably through the transactional
+  // delete-and-reinsert cycle with foreign keys off, so rebuild explicitly.
+  if (tableExists(db, 'blocks_fts')) {
+    db.exec("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")
+  }
+
+  db.pragma('foreign_keys = ON')
+}
+
+function tableExists(db: Database, name: string): boolean {
+  const row = db
+    .prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name = ?")
+    .get(name) as { n: number }
+  return row.n > 0
+}
+
+// ---------------------------------------------------------------------------
+// Pass 1 — property definitions, from the Properties anchor's direct children
+// ---------------------------------------------------------------------------
+
+function loadPropertyDefinitions(db: Database, blocks: OrgBlock[], now: number): void {
+  const insertBlock = db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?) ' +
+      'ON CONFLICT(id) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at',
+  )
+  const insertPlacement = db.prepare(
+    'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+  const insertDef = db.prepare(
+    'INSERT OR REPLACE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+  )
+
+  let propertiesLevel: number | null = null
+  // Counts across the WHOLE file, and is not reset by a second Properties
+  // section — matching the original.
+  let positionCounter = 0
+
+  for (const block of blocks) {
+    const opensSection =
+      block.id === PROPERTIES_BLOCK_ID ||
+      (block.level === 1 && block.content === 'Properties' && block.id === null)
+
+    if (opensSection) {
+      propertiesLevel = block.level
+      continue
+    }
+    if (propertiesLevel === null) continue
+    if (block.level <= propertiesLevel) {
+      propertiesLevel = null
+      continue
+    }
+    // Deeper descendants are skipped but do NOT close the section.
+    if (block.level !== propertiesLevel + 1) continue
+
+    const defId = block.id ?? randomUUID()
+    const createdAt = block.createdAt ?? now
+    // Absent :TYPE: means text; absent :MULTI: means TRUE. Note the asymmetry:
+    // a present :MULTI: is true only for the literal string "true".
+    const ptype = block.propType ?? 'text'
+    const multi = block.propMulti ?? true
+
+    insertBlock.run(defId, block.content, createdAt, now)
+    insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
+    insertDef.run(defId, ptype, multi ? 1 : 0, createdAt, now)
+    positionCounter += 1
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pass 2 — tag -> property bindings, in three accepted encodings
+// ---------------------------------------------------------------------------
+
+function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void {
+  const insertTagProp = db.prepare(
+    'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
+  )
+  const findDefByName = db.prepare(
+    'SELECT pd.id AS id FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE b.content = ?',
+  )
+  const insertBlock = db.prepare(
+    'INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  )
+  const insertPlacement = db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+  const insertDef = db.prepare(
+    "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'text', 1, ?, ?)",
+  )
+  const hasTagSchemas = tableExists(db, 'tag_schemas')
+  const insertTagSchema = hasTagSchemas
+    ? db.prepare('INSERT OR IGNORE INTO tag_schemas (tag, key, created_at) VALUES (?, ?, ?)')
+    : null
+
+  let tagsLevel: number | null = null
+  let currentTag: string | null = null
+  let position = 0
+
+  for (const block of blocks) {
+    const opensSection =
+      block.id === TAGS_BLOCK_ID ||
+      (block.level === 1 && block.content === 'Tags' && block.id === null)
+
+    if (opensSection) {
+      tagsLevel = block.level
+      currentTag = null
+      continue
+    }
+    if (tagsLevel === null) continue
+    if (block.level <= tagsLevel) {
+      tagsLevel = null
+      currentTag = null
+      continue
+    }
+
+    if (block.level === tagsLevel + 1) {
+      // Tag blocks: content is already tag-stripped by the parser.
+      currentTag = block.content
+      position = 0
+
+      // (A) current encoding — a :SCHEMA: drawer listing definition ids.
+      if (block.schemaIds.length > 0) {
+        block.schemaIds.forEach((id, i) => insertTagProp.run(currentTag, id, i, now))
+        continue
+      }
+
+      // (B) legacy :SCHEMA_KEYS: — property NAMES, minted if unknown. This is
+      // the only path that can create a definition without it appearing under
+      // the Properties anchor.
+      if (block.schemaKeys.length > 0) {
+        for (const key of block.schemaKeys) {
+          const found = findDefByName.get(key) as { id: string } | undefined
+          let defId = found?.id
+          if (defId === undefined) {
+            defId = randomUUID()
+            insertBlock.run(defId, key, now, now)
+            // PORT NOTE: `a${position}` is not a valid fractional-index key
+            // for position >= 10 — a10 sorts before a2. Carried over as-is.
+            insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, `a${position}`, now)
+            insertDef.run(defId, now, now)
+          }
+          insertTagProp.run(currentTag, defId, position, now)
+          insertTagSchema?.run(currentTag, key, now)
+          position += 1
+        }
+      }
+      continue
+    }
+
+    // (C) pre-Stage-2 encoding — a grandchild whose whole content is a sole
+    // id-link. Live in workspace.org and both backups. Note this uses the
+    // id-only form, never `ref:`.
+    if (block.level === tagsLevel + 2 && currentTag !== null) {
+      const link = parseOrgLink(block.content)
+      if (link !== null) {
+        insertTagProp.run(currentTag, link.uuid, position, now)
+        position += 1
+      }
+    }
+    // Deeper levels are ignored.
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pass 3 — the block tree
+// ---------------------------------------------------------------------------
+
+interface PropLookups {
+  propDefIds: Set<string>
+  propDefNames: Map<string, string>
+  propSlugToIds: Map<string, string[]>
+  tagPropSet: Set<string>
+}
+
+function loadBlockTree(
+  db: Database,
+  blocks: OrgBlock[],
+  now: number,
+  lookups: PropLookups,
+): void {
+  const insertBlock = db.prepare(
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(id) DO UPDATE SET ' +
+      'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
+      'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
+      'updated_at = excluded.updated_at',
+  )
+  const insertSearchQuery = db.prepare(
+    'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
+  )
+  const insertTag = db.prepare(
+    'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
+  )
+  const insertPlacement = db.prepare(
+    'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+  const insertClonePlacement = db.prepare(
+    'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+  const insertProp = db.prepare(
+    'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+  const findProp = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
+  const insertValueBlock = db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  )
+  const insertValue = db.prepare(
+    'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+  )
+
+  const parentStack: Array<[number, string]> = []
+  const siblingIndex = new Map<string, number>()
+  let skipChildrenLevel: number | null = null
+  let tagsSubtreeLevel: number | null = null
+
+  const nextPosition = (parentId: string): string => {
+    const idx = siblingIndex.get(parentId) ?? 0
+    siblingIndex.set(parentId, idx + 1)
+    return indexToKey(idx)
+  }
+
+  for (const block of blocks) {
+    if (skipChildrenLevel !== null) {
+      if (block.level <= skipChildrenLevel) skipChildrenLevel = null
+      else continue
+    }
+    if (tagsSubtreeLevel !== null && block.level <= tagsSubtreeLevel) {
+      tagsSubtreeLevel = null
+    }
+
+    // Legacy top-level `* Tags` / `* Properties` sections have dedicated
+    // loaders; skip them and their children here.
+    if (
+      block.level === 1 &&
+      (block.content === 'Tags' || block.content === 'Properties') &&
+      block.id === null
+    ) {
+      skipChildrenLevel = block.level
+      continue
+    }
+
+    const isSpecialAnchor = block.id === PROPERTIES_BLOCK_ID
+    if (block.id === TAGS_BLOCK_ID) tagsSubtreeLevel = block.level
+
+    while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
+      parentStack.pop()
+    }
+    const parentId: string | null =
+      block.level === 1 ? null : (parentStack[parentStack.length - 1]?.[1] ?? null)
+
+    // Inside the Tags subtree, a sole-link heading is a legacy schema binding,
+    // already folded into tag_properties by pass 2. Dropping it here keeps the
+    // tag block's template children clean.
+    if (
+      tagsSubtreeLevel !== null &&
+      block.id === null &&
+      parseSolePlacementHeading(block.content) !== null
+    ) {
+      continue
+    }
+
+    // A heading with no drawer whose whole content is a sole link is a
+    // PLACEMENT of an existing block, not a block of its own. `ref:` persists
+    // is_reference across reloads; without it the categorization-vs-reference
+    // distinction collapses on the next load.
+    if (block.id === null) {
+      const sole = parseSolePlacementHeading(block.content)
+      if (sole !== null) {
+        if (parentId !== null) {
+          insertClonePlacement.run(
+            randomUUID(),
+            sole.uuid,
+            parentId,
+            nextPosition(parentId),
+            now,
+            sole.isReference ? 1 : 0,
+          )
+        }
+        // Not pushed onto the parent stack: a clone link has no children.
+        // At level 1 there is no parent, so the heading produces nothing.
+        continue
+      }
+    }
+
+    // A plain block gets a fresh uuid every load. That is the lazy-ID design,
+    // not an oversight: only anchors, linked, tagged and propertied blocks
+    // earn a persistent :ID:.
+    const blockId = block.id ?? randomUUID()
+    const blockCreatedAt = block.createdAt ?? now
+
+    insertBlock.run(
+      blockId,
+      block.content,
+      block.kind,
+      block.templateTag,
+      block.templateSourceId,
+      blockCreatedAt,
+      now,
+    )
+
+    if (block.kind === 'search' && block.queryJson !== null) {
+      insertSearchQuery.run(blockId, block.queryJson, now)
+    }
+
+    for (const tag of block.tags) insertTag.run(blockId, tag, now)
+
+    if (parentId !== null) {
+      insertPlacement.run(randomUUID(), blockId, parentId, nextPosition(parentId), now)
+    }
+
+    // Group drawer values by key. Two shapes feed in: the legacy one line
+    // holding every value space-joined, and the current one line per value.
+    // Merging across lines is what stops a UNIQUE(property_id, position)
+    // violation from silently dropping everything after the first.
+    const grouped: Array<[string, Array<[string, string | null]>]> = []
+    const keyIndex = new Map<string, number>()
+    for (const [key, rawValue] of block.properties) {
+      const parsed = parsePropertyValues(rawValue)
+      const at = keyIndex.get(key)
+      if (at !== undefined) grouped[at]![1].push(...parsed)
+      else {
+        keyIndex.set(key, grouped.length)
+        grouped.push([key, parsed])
+      }
+    }
+
+    for (const [key, parsedRaw] of grouped) {
+      const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
+      const source =
+        propertyId !== null &&
+        block.tags.some(tag => lookups.tagPropSet.has(`${tag}|${propertyId}`))
+          ? 'tag'
+          : 'adhoc'
+
+      // Collapse identical (label, ref) pairs. Older builds could write
+      // `:prop@X: [[id:Y][L]] [[id:Y][L]]`, and listing one value twice for a
+      // property is meaningless anyway.
+      const seen = new Set<string>()
+      const parsedValues = parsedRaw.filter(([v, r]) => {
+        const k = `${v} ${r ?? ''}`
+        if (seen.has(k)) return false
+        seen.add(k)
+        return true
+      })
+
+      const legacyValue = parsedValues.map(([v]) => v).join(', ')
+      const displayKey =
+        propertyId !== null ? (lookups.propDefNames.get(propertyId) ?? key) : key
+
+      const propId = randomUUID()
+      insertProp.run(propId, blockId, displayKey, legacyValue, source, propertyId, now, now)
+      // The INSERT may have been ignored because a row already existed, so
+      // read back the id that actually owns this (block, key).
+      const existing = findProp.get(blockId, displayKey) as { id: string } | undefined
+      const actualPropId = existing?.id ?? propId
+
+      parsedValues.forEach(([val, refId], pos) => {
+        // Every value needs a backing block, so the UI always has an outline
+        // item to render rather than a bare pill.
+        let actualRefId = refId
+        if (actualRefId === null) {
+          actualRefId = randomUUID()
+          insertValueBlock.run(actualRefId, val, now, now)
+          // PORT NOTE: `z<4 hex>` is not a valid fractional-index key either.
+          insertPlacement.run(
+            randomUUID(),
+            actualRefId,
+            LIBRARY_BLOCK_ID,
+            `z${actualRefId.slice(0, 4)}`,
+            now,
+          )
+        }
+        insertValue.run(randomUUID(), actualPropId, val, actualRefId, pos, now, now)
+      })
+    }
+
+    parentStack.push([block.level, blockId])
+
+    // The Properties anchor's children are owned by pass 1.
+    if (isSpecialAnchor) skipChildrenLevel = block.level
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The eleven repair passes
+// ---------------------------------------------------------------------------
+
+function runRepairPasses(
+  db: Database,
+  now: number,
+  trashedSet: Set<string>,
+  opts: LoadOptions,
+): void {
+  // 1. The org file is the source of truth: a heading that came back overrides
+  //    its trash record, e.g. the user re-added it by editing the file.
+  db.prepare('DELETE FROM trash WHERE block_id IN (SELECT id FROM blocks)').run()
+
+  // 2. Self-heal orphan template copies. A block with a template_tag but no
+  //    source is a leftover; clearing the tag makes it ordinary content again
+  //    and unblocks re-seeding if the user re-applies the tag.
+  db.prepare(
+    'UPDATE blocks SET template_tag = NULL WHERE template_tag IS NOT NULL AND template_source_id IS NULL',
+  ).run()
+
+  // 3. Trash empty template ghosts. DESTRUCTIVE, so the gates matter: the copy
+  //    must have no children, exactly one placement, and no inbound property
+  //    value. Those preserve anything the user actually built on.
+  db.prepare(
+    'INSERT OR REPLACE INTO trash (block_id, trashed_at) ' +
+      'SELECT b.id, ? FROM blocks b ' +
+      "WHERE b.template_tag IS NOT NULL AND b.content = '' " +
+      '  AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      '  AND (SELECT COUNT(*) FROM placements WHERE block_id = b.id) = 1 ' +
+      '  AND NOT EXISTS (' +
+      '    SELECT 1 FROM placements cp JOIN blocks cb ON cb.id = cp.block_id ' +
+      '    WHERE cp.parent_id = b.id AND cb.id NOT IN (SELECT block_id FROM trash)) ' +
+      '  AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)',
+  ).run(now)
+
+  // 4. Broadcast each tag's template. Catches drift from direct org edits and
+  //    brings blocks tagged before the template existed up to date.
+  if (opts.syncTagTemplate) {
+    const tags = (
+      db.prepare('SELECT DISTINCT tag FROM block_tags').all() as Array<{ tag: string }>
+    ).map(r => r.tag)
+    for (const tag of tags) opts.syncTagTemplate(db, tag, now)
+  }
+
+  // 5. Resurrect referenced-but-unheaded blocks. A pill or a property value
+  //    can point at a uuid with no heading; without a backing row the pill
+  //    clicks through to nothing.
+  //
+  //    Inline-link targets become Library citizens — they were first-class
+  //    blocks the user mentioned. Property-value-only targets get a row but no
+  //    placement: a value block lives solely as that reference and should not
+  //    acquire a Library home implicitly. A target in `trashedSet` gets a row
+  //    so existing pills still render their label, but never a placement, so
+  //    every "NOT IN trash" filter keeps hiding it.
+  {
+    const contentLinked = new Map<string, string>()
+    for (const row of db
+      .prepare('SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash)')
+      .all() as Array<{ content: string }>) {
+      for (const [uuid, label] of extractInlineLinks(row.content)) {
+        if (!contentLinked.has(uuid)) contentLinked.set(uuid, label)
+      }
+    }
+    const propLinked = new Map<string, string>()
+    for (const row of db
+      .prepare(
+        'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL',
+      )
+      .all() as Array<{ ref_block_id: string; value: string }>) {
+      if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
+    }
+
+    const exists = db.prepare('SELECT COUNT(*) AS n FROM blocks WHERE id = ?')
+    const insertStub = db.prepare(
+      'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+    )
+    const insertPlacement = db.prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    const createStub = (uuid: string, label: string, withLibrary: boolean): void => {
+      if ((exists.get(uuid) as { n: number }).n > 0) return
+      insertStub.run(uuid, label, now, now)
+      if (withLibrary) {
+        insertPlacement.run(
+          randomUUID(),
+          uuid,
+          LIBRARY_BLOCK_ID,
+          `z${uuid.slice(0, Math.min(4, uuid.length))}`,
+          now,
+        )
+      }
+    }
+
+    for (const [uuid, label] of contentLinked) createStub(uuid, label, !trashedSet.has(uuid))
+    for (const [uuid, label] of propLinked) {
+      if (contentLinked.has(uuid)) continue
+      createStub(uuid, label, false)
+    }
+  }
+
+  // 6. A live property-value reference contradicts "trashed", so untrash.
+  db.prepare(
+    'DELETE FROM trash WHERE block_id IN (' +
+      'SELECT DISTINCT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL)',
+  ).run()
+
+  // 7. Drop trash rows with no matching block — whatever kept the uuid alive
+  //    has gone.
+  db.prepare('DELETE FROM trash WHERE block_id NOT IN (SELECT id FROM blocks)').run()
+
+  // 8. Seed empty property slots for every tagged block, in bulk.
+  {
+    const missing = db
+      .prepare(
+        'SELECT bt.block_id AS block_id, tp.property_id AS property_id, b.content AS key_name ' +
+          'FROM block_tags bt ' +
+          'JOIN tag_properties tp ON tp.tag = bt.tag ' +
+          'JOIN blocks b ON b.id = tp.property_id ' +
+          'WHERE NOT EXISTS (' +
+          '  SELECT 1 FROM block_properties bp ' +
+          '  WHERE bp.block_id = bt.block_id AND bp.property_id = tp.property_id)',
+      )
+      .all() as Array<{ block_id: string; property_id: string; key_name: string }>
+    const insert = db.prepare(
+      'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+        "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
+    )
+    for (const m of missing) {
+      insert.run(randomUUID(), m.block_id, m.key_name, m.property_id, now, now)
+    }
+  }
+
+  // 9. Backfill Library citizenship for tagged blocks. Placements otherwise
+  //    come only from explicit org parents, so a heading tagged by hand in
+  //    Emacs would never reach the Library. Property-value-only references are
+  //    deliberately left as private orphans — only a tag grants citizenship.
+  {
+    const anchors = [
+      ROOT_BLOCK_ID,
+      LIBRARY_BLOCK_ID,
+      DAYS_BLOCK_ID,
+      TAGS_BLOCK_ID,
+      PROPERTIES_BLOCK_ID,
+    ]
+    const placeholders = anchors.map(() => '?').join(',')
+    const needsLibrary = (
+      db
+        .prepare(
+          'SELECT DISTINCT bt.block_id AS block_id FROM block_tags bt ' +
+            'WHERE bt.block_id NOT IN (SELECT block_id FROM trash) ' +
+            `  AND bt.block_id NOT IN (${placeholders}) ` +
+            '  AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = bt.block_id AND p.parent_id = ?)',
+        )
+        .all(...anchors, LIBRARY_BLOCK_ID) as Array<{ block_id: string }>
+    ).map(r => r.block_id)
+
+    if (needsLibrary.length > 0) {
+      const countRow = db
+        .prepare('SELECT COUNT(*) AS n FROM placements WHERE parent_id = ?')
+        .get(LIBRARY_BLOCK_ID) as { n: number }
+      let childCount = countRow.n
+      const insert = db.prepare(
+        'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      for (const blockId of needsLibrary) {
+        insert.run(randomUUID(), blockId, LIBRARY_BLOCK_ID, indexToKey(childCount), now)
+        childCount += 1
+      }
+    }
+  }
+
+  // 10. Collapse duplicate (block_id, parent_id) placements. A block cannot be
+  //     a child of the same parent twice; duplicates make it render twice and
+  //     trip React's duplicate-key warning. Keep the earliest row.
+  db.prepare(
+    'DELETE FROM placements WHERE id IN (' +
+      'SELECT id FROM placements WHERE rowid NOT IN (' +
+      'SELECT MIN(rowid) FROM placements GROUP BY block_id, parent_id))',
+  ).run()
+
+  // 11. The FTS rebuild happens after COMMIT, in the caller.
+}
