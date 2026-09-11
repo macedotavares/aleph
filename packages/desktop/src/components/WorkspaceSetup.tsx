@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { workspaceService } from '../services/workspace-service.js'
-import { startWindowDrag } from '../lib/ipc.js'
 
 interface WorkspaceSetupProps {
   status: WorkspaceStatus
@@ -40,15 +39,8 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
     }
   }
 
-  function onBgMouseDown(e: React.MouseEvent) {
-    if (e.button !== 0) return
-    if (e.target !== e.currentTarget) return
-    e.preventDefault()
-    void startWindowDrag()
-  }
-
   return (
-    <div className="workspace-setup" onMouseDown={onBgMouseDown}>
+    <div className="workspace-setup">
       <div className="workspace-setup-card">
         <h1 className="workspace-setup-title">
           {isMissing ? 'Workspace not found' : 'Welcome to Aleph'}

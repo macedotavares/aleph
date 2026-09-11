@@ -4,11 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/aleph.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+    <!-- Content-Security-Policy, introduced with the Electron port. Tauri ran
+         with CSP disabled entirely, so this is new surface rather than a
+         relaxation. Now that the icon font is self-hosted there is no
+         third-party origin at all. `style-src` needs 'unsafe-inline' because
+         Vite injects <style> tags for hot reload in development, and the app
+         uses inline styles for computed positioning and transforms. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Aleph</title>
   </head>

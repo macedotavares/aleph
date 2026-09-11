@@ -52,20 +52,6 @@ export async function getOrgPath(): Promise<string> {
   return window.aleph.getOrgPath()
 }
 
-/**
- * No-op. Electron has no programmatic window-drag API at all, so dragging is
- * CSS `-webkit-app-region` on the titlebar's inert spacer elements (decision
- * D4). Kept as a stub only so the renderer compiles unchanged through this
- * stage; it and its call sites are deleted in A5.
- */
-export async function startWindowDrag(): Promise<void> {
-  // intentionally empty
-}
-
-export async function toggleWindowMaximize(): Promise<void> {
-  await window.aleph.toggleMaximize()
-}
-
 export async function getWorkspaceStatus(): Promise<WorkspaceStatus> {
   return (await window.aleph.getWorkspaceStatus()) as WorkspaceStatus
 }

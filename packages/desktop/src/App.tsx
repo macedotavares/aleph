@@ -14,30 +14,13 @@ import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
 import { useDataVersion } from './contexts/DataVersion.js'
 import { workspaceService } from './services/workspace-service.js'
-import { startWindowDrag, toggleWindowMaximize } from './lib/ipc.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import './styles/outliner.css'
 
-/**
- * Programmatic window drag on mousedown. We use this instead of
- * `data-tauri-drag-region` because the attribute-based detection is brittle
- * — once a click lands on an interactive child, subsequent drags can fail
- * intermittently on macOS. Calling startDragging() directly is reliable.
- */
-function isInteractiveTarget(el: EventTarget | null): boolean {
-  return !!(el instanceof HTMLElement && el.closest('button, input, textarea, select, a, [role="button"]'))
-}
-
-function onTitlebarMouseDown(e: React.MouseEvent) {
-  if (e.button !== 0) return
-  if (isInteractiveTarget(e.target)) return
-  void startWindowDrag()
-}
-
-function onTitlebarDoubleClick(e: React.MouseEvent) {
-  if (isInteractiveTarget(e.target)) return
-  void toggleWindowMaximize()
-}
+// Window dragging is CSS `-webkit-app-region` on the titlebar's inert spacer
+// elements (see outliner.css). Electron has no programmatic drag API, and
+// macOS handles double-click-to-zoom on a drag region natively — honouring the
+// user's System Settings choice, which the old unconditional maximize did not.
 
 function MainTitlebar({
   sidebarOpen,
@@ -61,11 +44,7 @@ function MainTitlebar({
   }, [navigateBack, navigateForward])
 
   return (
-    <div
-      className="main-titlebar"
-      onMouseDown={onTitlebarMouseDown}
-      onDoubleClick={onTitlebarDoubleClick}
-    >
+    <div className="main-titlebar">
       {/* Traffic-light clearance is always rendered, but its width
           animates between 0 (sidebar visible) and 78px (sidebar hidden)
           so the button row slides smoothly instead of snapping. */}
@@ -246,11 +225,7 @@ function Sidebar({
     <aside className={`sidebar${open ? '' : ' sidebar--hidden'}`}>
       {/* Top strip — clears the macOS traffic-lights and provides a drag
           region. Buttons live in the main titlebar, not here. */}
-      <div
-        className="sidebar-titlebar"
-        onMouseDown={onTitlebarMouseDown}
-        onDoubleClick={onTitlebarDoubleClick}
-      />
+      <div className="sidebar-titlebar" />
       <div className="sidebar-sections">
         <WorkspaceHeader path={workspacePath} />
         {SECTIONS.map(s => {
@@ -535,12 +510,7 @@ export default function App() {
 
   if (!workspaceStatus) {
     return (
-      <div
-        className="workspace-setup"
-        onMouseDown={(e) => {
-          if (e.button === 0) void startWindowDrag()
-        }}
-      />
+      <div className="workspace-setup" />
     )
   }
 
@@ -601,11 +571,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       >
         {/* Thin drag strip across the very top of the window, above the
             12px window-edge inset where neither titlebar reaches. */}
-        <div
-          className="window-drag-strip"
-          onMouseDown={onTitlebarMouseDown}
-          onDoubleClick={onTitlebarDoubleClick}
-        />
+        <div className="window-drag-strip" />
         <Sidebar
           open={sidebarOpen}
           onResizeStart={handleResizeStart}

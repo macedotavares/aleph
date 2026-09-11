@@ -3143,3 +3143,48 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   border-radius: var(--radius-md);
 }
 
+/* ---------------------------------------------------------------------------
+   Window dragging (Electron).
+
+   Electron has NO programmatic window-drag API — the only `startDrag` in its
+   whole surface drags files OUT of the window — so dragging is this CSS
+   property and nothing else.
+
+   Only the four elements that are EMPTY BY CONSTRUCTION are marked. The
+   alternative, marking the whole titlebar and carving out each control, has a
+   documented failure mode: "draggable areas ignore all pointer events", so a
+   missed or mis-sized exclusion makes a control silently dead. That is the
+   same symptom that drove this app off attribute-based dragging in the first
+   place. Marking only empty spacers makes it structurally impossible, at the
+   cost of a few pixels of grab area around button padding.
+
+   Consequences worth knowing:
+   - macOS handles double-click-to-zoom on a drag region natively, honouring
+     the user's System Settings choice. No JS needed.
+   - Drag regions are rectangles; border-radius is ignored.
+   - They have no effect in full screen.
+   --------------------------------------------------------------------------- */
+.main-traffic-gap,
+.main-titlebar-drag,
+.sidebar-titlebar,
+.window-drag-strip {
+  -webkit-app-region: drag;
+}
+
+/* The marquee shield sits above every chrome layer, so today a titlebar click
+   during an active marquee never reaches it. Drag regions are computed from a
+   layout union the shield does not contribute to, so without this the same
+   click would start a window drag instead. */
+.outliner-marquee-shield {
+  -webkit-app-region: no-drag;
+}
+
+/* First-run setup has no titlebar of its own, so its backdrop is the drag
+   surface and the card is excluded. */
+.workspace-setup {
+  -webkit-app-region: drag;
+}
+
+.workspace-setup-card {
+  -webkit-app-region: no-drag;
+}

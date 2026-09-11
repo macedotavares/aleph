@@ -1,0 +1,31 @@
+{
+  "icons": [
+    "account_circle",
+    "arrow_back",
+    "arrow_forward",
+    "calendar_today",
+    "center_focus_strong",
+    "chevron_left",
+    "chevron_right",
+    "close",
+    "create_new_folder",
+    "delete",
+    "drag_indicator",
+    "expand_less",
+    "expand_more",
+    "folder_open",
+    "hub",
+    "left_panel_close",
+    "left_panel_open",
+    "library_books",
+    "restart_alt",
+    "search",
+    "sell",
+    "today",
+    "tune",
+    "unfold_more"
+  ],
+  "bytes": 27420,
+  "source": "Material Symbols Rounded (Apache-2.0), subset via the Google Fonts icon_names API",
+  "axes": "FILL 0..1, GRAD -50..200, opsz 20..48, wght 100..700"
+}
