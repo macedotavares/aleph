@@ -9,9 +9,12 @@
   "scripts": {
     "build": "tsc && vite build",
     "dev": "vite",
+    "dist": "electron-vite build && electron-builder --mac",
     "electron:build": "electron-vite build",
     "electron:dev": "electron-vite dev",
     "electron:preview": "electron-vite preview",
+    "icons": "node scripts/build-icon-font.mjs",
+    "package": "electron-vite build && electron-builder --mac --dir",
     "postinstall": "install-electron",
     "tauri": "tauri",
     "test": "vitest run && cargo test --manifest-path src-tauri/Cargo.toml --lib",

@@ -48,3 +48,6 @@ pnpm-debug.log*
 
 # Icon-font build cache (5.4 MB; regenerated on demand)
 packages/desktop/src/assets/fonts/.full-font-cache.woff2
+
+# Electron packaging output
+packages/desktop/release/

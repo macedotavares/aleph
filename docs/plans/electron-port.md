@@ -613,7 +613,7 @@ a running window. GPL-3.0 LICENSE added and `license` set in all four
    `vite` without `tsc`. Left unfixed: out of A0's scope and it is a
    one-line `lib` bump the user should choose to take. Queue it.
 
-### A1 — `packages/org` (the hard one)
+### A1 — `packages/org` (the hard one) ✅ *(shipped 2026-09-11)*
 
 This is the stage that carries the data risk. It gets the most care and
 is deliberately isolated. Per D2 the two directions are built
@@ -754,7 +754,7 @@ the first load, and those rows then change what the second load sees.
 Queue it behind the anchor-`:CREATED:` fix, after A7. Both are in the
 same class: the org file churns on launch with no user edit.
 
-### A2 — Database layer
+### A2 — Database layer ✅ *(shipped 2026-09-11)*
 
 - Port `schema.rs` constants verbatim. All 16 migrations, same
   `SCHEMA_VERSION` counter, same forward-only discipline (rule §6).
@@ -767,7 +767,7 @@ same class: the org file churns on launch with no user edit.
 - **Exit**: a fresh database from migrations is schema-identical to one
   Rust produces. Compare via `sqlite_master` dump.
 
-### A3 — Main-process services
+### A3 — Main-process services ✅ *(shipped 2026-09-11)*
 
 Port ~6,800 lines of command logic. Mechanical: the SQL is portable
 verbatim; only the rusqlite call idiom changes.
@@ -793,7 +793,7 @@ Two things to preserve deliberately:
 **Exit**: 30 ported service tests green. Each service callable from a
 main-process test harness.
 
-### A4 — IPC bridge and preload
+### A4 — IPC bridge and preload ✅ *(shipped 2026-09-11)*
 
 The stage where the seam gets swapped.
 
@@ -821,7 +821,7 @@ The stage where the seam gets swapped.
 **Exit**: the app runs on Electron against the real workspace. No
 component or hook file has been modified.
 
-### A5 — Shell, window, dialogs, menus
+### A5 — Shell, window, dialogs, menus ✅ *(shipped 2026-09-11)*
 
 Window and chrome, per D4:
 - 1200×800, `titleBarStyle: 'hidden'`, `trafficLightPosition: {x:24, y:32}`.

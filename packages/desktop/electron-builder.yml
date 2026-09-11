@@ -1,0 +1,49 @@
+# electron-builder configuration.
+#
+# Unsigned by decision D6: macOS auto-update is hard-gated on a $99/yr Apple
+# identity and there is no second user yet. See docs/plans/electron-port.md.
+
+appId: com.aleph.desktop
+productName: Aleph
+copyright: Copyright © Miguel Tavares. GPL-3.0-or-later.
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+  - licenses/**/*
+
+# better-sqlite3 is a native module: it must be unpacked from the asar so the
+# .node binary can be dlopen'd, and rebuilt against Electron's ABI rather than
+# Node's.
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**'
+
+npmRebuild: true
+
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  target:
+    # Both targets on purpose. `zip` is what generates the update metadata;
+    # dropping it to ship only a disk image forecloses auto-update later with
+    # an error that is hard to trace back here. See D6.
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  # No signing identity configured — see D6. An unsigned build reports as
+  # "damaged" on current macOS, and the override lives in System Settings ›
+  # Privacy & Security › Open Anyway.
+  identity: null
+
+win:
+  target: nsis
+  icon: build/icon.ico
+
+linux:
+  target: [AppImage, deb]
+  category: Office
