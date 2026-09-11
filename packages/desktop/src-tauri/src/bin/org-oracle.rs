@@ -77,6 +77,26 @@ fn main() {
     let serialized_path = out_dir.join("serialized.org");
     org::sync(&conn, &serialized_path).expect("org::sync");
 
+    // Schema: sqlite_master, for the A2 schema-equivalence test.
+    let schema_json = {
+        let mut stmt = conn
+            .prepare("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name")
+            .expect("prepare sqlite_master");
+        let rows: Vec<serde_json::Value> = stmt
+            .query_map([], |row| {
+                Ok(serde_json::json!({
+                    "type": row.get::<_, String>(0)?,
+                    "name": row.get::<_, String>(1)?,
+                    "tbl_name": row.get::<_, String>(2)?,
+                    "sql": row.get::<_, Option<String>>(3)?,
+                }))
+            })
+            .and_then(|it| it.collect::<Result<Vec<_>, _>>())
+            .unwrap_or_default();
+        serde_json::to_string_pretty(&serde_json::json!(rows)).unwrap_or_default()
+    };
+    std::fs::write(out_dir.join("schema.json"), schema_json).expect("write schema.json");
+
     // Read path: dump the org-derived tables.
     let tables = serde_json::json!({
         "blocks": dump(&conn, "blocks",
