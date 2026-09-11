@@ -873,7 +873,7 @@ CSP, introduced here for the first time:
 **Exit**: workspace creation, switching, and first-launch onboarding all
 work end to end. Drag regions verified in all four window states.
 
-### A6 — Build and packaging
+### A6 — Build and packaging ✅ *(shipped 2026-09-11)*
 
 - `electron-builder` for macOS (primary), with Windows/Linux targets
   configured but unverified.
@@ -892,7 +892,17 @@ work end to end. Drag regions verified in all four window states.
 - **Exit**: an unsigned `.app` launches from `/Applications` and opens an
   existing workspace.
 
-### A7 — Parity verification and Rust removal
+### A7 — Parity verification and Rust removal *(blocked on a manual pass)*
+
+The mechanical half is done and green; the interaction half needs hands on
+the keyboard. The checklist is at
+[`plans/a7-parity-checklist.md`](./a7-parity-checklist.md).
+
+**Do not delete the Rust before it passes.** The differential oracle lives
+in `src-tauri/src/bin/org-oracle.rs`, and it is the only thing that can
+regenerate the comparison fixtures. Once the Rust goes, those tests become
+regression tests against a frozen snapshot rather than a live comparison —
+the right trade at A7, but a decision rather than a surprise.
 
 Run the full protocol in §6. Only when it passes:
 
@@ -903,7 +913,13 @@ Run the full protocol in §6. Only when it passes:
 - **Exit**: parity checklist signed off; no `tauri` string remains in
   the repo outside historical docs.
 
-### A8 — Reclaim the workarounds
+### A8 — Reclaim the workarounds *(blocked on the same manual pass)*
+
+Each of the six is a behaviour change that can only be confirmed by
+performing the gesture it guards: right-click a block, drag a search
+clause, marquee-select across rows. Removing them unverified would be
+exactly the "code presence is not proof" mistake. They are listed with
+their verification gesture in the parity checklist.
 
 The payoff stage. Each of the six workarounds in §1.1 is re-tested on
 Chromium and removed if the underlying defect is gone. One commit each,
