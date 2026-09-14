@@ -42,6 +42,11 @@ export interface PillWidgetProps {
   onEnterSibling?: (side: 'left' | 'right') => void
   // Tab / Shift+Tab → indent / outdent. Omit to let Tab move focus naturally.
   onIndent?: (outdent: boolean) => void
+  // Mousedown on an `[[id:…]]` link rendered INSIDE the pill. A link has to
+  // behave the same wherever it appears, and a clone's content is still
+  // content: without this the pill treated a click on one as a click on
+  // itself, filled solid with the accent, and went nowhere.
+  onLinkMouseDown?: (e: ReactMouseEvent<HTMLElement>) => void
 }
 
 function isPrintable(e: ReactKeyboardEvent): boolean {
@@ -56,6 +61,7 @@ export function PillWidget({
   onDetach,
   onEnterSibling,
   onIndent,
+  onLinkMouseDown,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -84,6 +90,13 @@ export function PillWidget({
 
   // Click maps to a slot by comparing the click x to the pill's box.
   const handleMouseDown = useCallback((e: ReactMouseEvent) => {
+    // A link inside the pill is a link first. The handler calls
+    // preventDefault once it has claimed the gesture, which is also what
+    // stops the browser painting a selection over the words.
+    if (onLinkMouseDown && (e.target as HTMLElement).closest('.inline-link')) {
+      onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
+      if (e.defaultPrevented) return
+    }
     if (readOnly) { setSlot('selected'); return }
     const pill = pillRef.current
     if (!pill) return
@@ -91,7 +104,7 @@ export function PillWidget({
     if (e.clientX < rect.left) setSlot('caretLeft')
     else if (e.clientX > rect.right) setSlot('caretRight')
     else setSlot('selected')
-  }, [readOnly])
+  }, [readOnly, onLinkMouseDown])
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {

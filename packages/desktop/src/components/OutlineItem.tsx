@@ -1732,6 +1732,7 @@ export function OutlineItem({
                 blockId={item.block.id}
                 onEditCanonical={handlePillDoubleClick}
                 onDetach={onDetachOverride ?? handleDeleteBlock}
+                onLinkMouseDown={handleLinkHoist}
               />
             ) : (
               <PillWidget
@@ -1744,6 +1745,7 @@ export function OutlineItem({
                   side === 'left' ? handleEnter('', liveBlockContent) : handleEnter(liveBlockContent, '')
                 }
                 onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
+                onLinkMouseDown={handleLinkHoist}
               />
             )
           ) : (

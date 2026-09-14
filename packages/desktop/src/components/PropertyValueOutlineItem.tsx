@@ -998,6 +998,7 @@ function PropertyValueOutlineItemInner({
               side === 'left' ? handleEnter('', blockContent) : handleEnter(blockContent, '')
             }
             onIndent={() => {}}
+            onLinkMouseDown={handleLinkHoist}
           />
         ) : (
           <div
