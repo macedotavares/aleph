@@ -9,3 +9,23 @@ import { cleanup } from '@testing-library/react'
 afterEach(() => {
   cleanup()
 })
+
+// The `localStorage` this environment exposes is an empty object with no
+// prototype: reading `getItem` off it yields undefined and calling it throws.
+// Code that stores a preference is written to survive that — a private window
+// behaves the same way — but a test cannot then tell "declined to persist"
+// apart from "persisted nothing", so give it a real one to assert against.
+if (typeof window !== 'undefined' && typeof window.localStorage?.getItem !== 'function') {
+  const entries = new Map<string, string>()
+  const memory: Storage = {
+    get length() {
+      return entries.size
+    },
+    key: index => [...entries.keys()][index] ?? null,
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => void entries.set(key, String(value)),
+    removeItem: key => void entries.delete(key),
+    clear: () => entries.clear(),
+  }
+  Object.defineProperty(window, 'localStorage', { value: memory, configurable: true })
+}

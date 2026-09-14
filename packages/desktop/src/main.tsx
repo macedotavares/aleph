@@ -4,8 +4,13 @@ import { MotionConfig } from 'motion/react'
 import App from './App.js'
 import { DataVersionProvider } from './contexts/DataVersion.js'
 import { MOTION } from './lib/motion.js'
+import { applyStoredThemeEarly } from './hooks/useTheme.js'
 import './styles/tokens.css'
 import './styles/global.css'
+
+// Before the first paint, or the window flashes light for a frame and then
+// flips — which on a dark desktop is a white flash in the face every launch.
+applyStoredThemeEarly()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

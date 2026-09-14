@@ -2733,7 +2733,7 @@ body.outliner-dnd-active * {
 }
 
 .search-setup-combinator {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 2px 8px;
@@ -2762,7 +2762,7 @@ body.outliner-dnd-active * {
 
 
 .search-clause-row {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 4px 8px;
@@ -2828,7 +2828,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .search-clause-verb {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 1px 6px;
@@ -2878,7 +2878,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .search-clause-property-select,
 .search-clause-op-select {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 2px 6px;
@@ -2986,7 +2986,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   top: calc(100% + 4px);
   left: 0;
   z-index: 1000;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);

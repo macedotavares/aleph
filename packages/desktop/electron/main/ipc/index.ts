@@ -7,7 +7,8 @@
 // stringified `AppError` the Rust produced, so keeping that shape means no
 // error-handling code in the renderer had to change.
 
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { isThemePreference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import {
@@ -55,6 +56,15 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:open_url', (_e, url: string) => openUrl(url))
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
   ipcMain.handle('aleph:pick_workspace_folder', () => pickWorkspaceFolder())
+
+  // Appearance. The renderer paints itself from a `data-theme` attribute, but
+  // the surfaces Chromium draws natively — scrollbars, and the popup a native
+  // <select> opens — follow `nativeTheme` alone. Without this, choosing Dark
+  // on a light desktop leaves a white scrollbar down the side of a dark app.
+  ipcMain.handle('aleph:set_theme', (_e, preference: string) => {
+    if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
+    nativeTheme.themeSource = preference
+  })
 
   // Window controls. Dragging is CSS `-webkit-app-region` (decision D4), so
   // there is no start-drag channel — Electron has no such API at all.

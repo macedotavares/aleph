@@ -226,6 +226,21 @@ during inventory:
   transforms, computed widths), but a few are static spacing values
   that could use tokens. Worth a focused pass after token coverage
   expands beyond colors/typography/radii to spacing.
+- **Two menu-item rule sets** — `.block-context-menu-item`
+  (`outliner.css:298`) and `.app-menu-item` (`primitives.css`) describe
+  the same row: flex, full width, left-aligned, base type, rounded, a
+  hover wash. They differ only in padding, gap, radius and which
+  generation of token they name — the older one still says
+  `--color-text` and `--color-surface-2` where the newer says `--ink`
+  and `--surface-hover`. The *container* was consolidated when the
+  profile menu landed (D9); the row was not, because the block menu's
+  full range — icons, labels, shortcuts, dividers, destructive and
+  disabled states — could not be brought on screen to compare before
+  and after, and a shared row is not worth an unverified change to the
+  menu every right-click opens. Consolidate into one `.menu-item` in
+  `primitives.css` with the two as thin decorations, and note that
+  `primitives.css` loads *after* `outliner.css`, so the per-menu deltas
+  have to move with it or they will lose on equal specificity.
 - **Compound color values** (`rgba()` blends): not extracted in D0.
   E.g. `rgba(99, 102, 241, 0.15)` is "accent at 15% alpha" — needs
   either dedicated tokens (`--color-accent-glow`, `--color-accent-fade`)
@@ -244,9 +259,11 @@ during inventory:
 | **D3**. `<Button>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Default / primary / ghost / danger / icon. Every control presses half a pixel and darkens when held. |
 | **D4**. `<TextInput>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Sunken at rest, raised on focus, with an accent ring. contentEditable stays the editor primitive. |
 | **D5**. `<Select>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Native `<select>` with a hand-drawn arrow in `currentColor`, since the platform one cannot be themed. |
-| **D6**. Dark mode | ✅ shipped 2026-09-11 | `fixes_and_improvements.md:100`. Follows the OS, overridable per `[data-theme]`. |
+| **D6**. Dark mode | ✅ shipped 2026-09-11, **toggle added 2026-09-14** | `fixes_and_improvements.md:100`. Follows the OS, overridable per `[data-theme]`. The override is now reachable: Appearance in the profile menu, with three states rather than two so "Match system" stays selectable — a binary switch silently opts the user out of their machine's own light/dark schedule the first time they touch it, with no way back. `useTheme` owns the preference; `main.tsx` applies the stored one before React mounts so the window never paints light for a frame on a dark desktop. |
 | **D7**. Typeface | ✅ shipped 2026-09-11 | Instrument Sans, self-hosted, 84 KB across four faces with Latin Extended — the workspace is bilingual and "Reunião" needs it. |
 | **D8**. Component extraction | open | The CSS layer above establishes the system; the React primitives can now be extracted one at a time with no visual delta. |
+| **D9**. Menu surface (`.app-menu`) | ✅ shipped 2026-09-14 | The profile menu joins the shared "surfaces that appear" rule for border, background, shadow and the pop, and declares only what genuinely differs: its width, padding, right-hand transform origin and stacking. `ContextMenu` owns behaviour and not looks — it *replaces* its class rather than composing one — so a caller's class is the whole surface, and restating the treatment there is exactly the drift this ledger exists to catch. |
+| **D10**. Collapse the duplicated dark palette | open | The dark tokens are written twice: once under `[data-theme='dark']` and once under the `prefers-color-scheme` block, because a media condition cannot join a selector list. They are identical today and `src/styles/tokens.test.ts` fails if they drift. The real fix is the CSS `light-dark()` function, which states both values in the light block and collapses the other two, leaving one place to edit. Chromium has supported it since 123, so Electron can take it whenever this is worth the churn. |
 
 ### The direction
 

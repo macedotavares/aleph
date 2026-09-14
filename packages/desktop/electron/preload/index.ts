@@ -31,6 +31,15 @@ const api = {
     ipcRenderer.invoke('aleph:pick_workspace_folder'),
 
   /**
+   * Hand the appearance choice to Electron, so the surfaces it draws natively
+   * match the ones the renderer paints. Takes the same three values the UI
+   * offers, `system` included — that one returns control to the OS rather
+   * than freezing whatever it currently reports.
+   */
+  setTheme: (preference: string): Promise<void> =>
+    ipcRenderer.invoke('aleph:set_theme', preference),
+
+  /**
    * Zoom the window. There is no matching start-drag call: Electron has no
    * programmatic window-drag API, so dragging is CSS `-webkit-app-region` on
    * the titlebar's inert spacer elements (decision D4).

@@ -97,7 +97,7 @@
 - [x] pin favorites to the sidebar
 - [x] upon clicking the tags> breadcrumb, I’m taken to the properties section. Can’t reproduce predictably.
 - [x] bug: faulty breadcrumb navigation. Steps to reproduce:hoist “Friday, 9 January”click “Calendar” in the breadcrumbs~we’re taken to TOday’s node. Wrong.~click “Calendar” again~jumps to the calendar root as expected.
-- [ ] Add dark mode option (under user avatar menu)
+- [x] Add dark mode option (under user avatar menu)
 - [x] change: in each outline view, there should be only one “+” (new node affordance button); subsequent levels shouldn’t bet have it. This will reduce clutter and save space.
 - [x] nudge the user avatar ~8px to the right
 - [x] improve display of property names. capitalisation: either preserve user input or make all caps if that’s unfeasible; spaces: if spaces aren’t allowed in org-mode, keep the added hyphens there, but display spaces as user intended in the UI.

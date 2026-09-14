@@ -5,10 +5,13 @@
     "arrow_forward",
     "calendar_today",
     "center_focus_strong",
+    "check",
     "chevron_left",
     "chevron_right",
     "close",
+    "contrast",
     "create_new_folder",
+    "dark_mode",
     "delete",
     "drag_indicator",
     "expand_less",
@@ -18,6 +21,7 @@
     "left_panel_close",
     "left_panel_open",
     "library_books",
+    "light_mode",
     "restart_alt",
     "search",
     "sell",
@@ -25,7 +29,7 @@
     "tune",
     "unfold_more"
   ],
-  "bytes": 27420,
+  "bytes": 31568,
   "source": "Material Symbols Rounded (Apache-2.0), subset via the Google Fonts icon_names API",
   "axes": "FILL 0..1, GRAD -50..200, opsz 20..48, wght 100..700"
 }

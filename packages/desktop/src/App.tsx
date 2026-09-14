@@ -6,6 +6,7 @@ import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
 import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
+import { ProfileMenu } from './components/ProfileMenu.js'
 import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
 import type { Section } from './contexts/NavigationContext.js'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
@@ -84,13 +85,7 @@ function MainTitlebar({
       </div>
       <div className="main-titlebar-drag" />
       <div className="main-titlebar-right">
-        <button
-          className="titlebar-btn titlebar-profile"
-          aria-label="Profile and settings"
-          title="Profile and settings"
-        >
-          <span className="material-symbols-rounded">account_circle</span>
-        </button>
+        <ProfileMenu />
       </div>
     </div>
   )

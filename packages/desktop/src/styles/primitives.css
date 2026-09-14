@@ -323,7 +323,8 @@
 .tag-autocomplete,
 .global-search-panel,
 .calendar-date-picker,
-.property-tray {
+.property-tray,
+.app-menu {
   animation: aleph-pop var(--motion-base) var(--ease-out);
   transform-origin: top left;
   border-radius: var(--radius-md);
@@ -338,7 +339,8 @@
   .tag-autocomplete,
   .global-search-panel,
   .calendar-date-picker,
-  .property-tray {
+  .property-tray,
+  .app-menu {
     animation: none;
   }
 }
@@ -463,4 +465,75 @@
   right: var(--space-2);
   top: 4px;
   margin-left: 0;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Application menu  (the profile button's popup)
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* Border, background, shadow and the pop are inherited from the shared
+   "surfaces that appear" rule above — ContextMenu owns behaviour, not looks,
+   so the surface treatment is named once and joined, never restated here. */
+.app-menu {
+  min-width: 188px;
+  padding: var(--space-2);
+  /* Anchored under the profile button at the right edge, so it grows from
+     that corner rather than the shared top-left. */
+  transform-origin: top right;
+  z-index: 60;
+}
+
+/* A quiet group heading, sentence case. Not a tracked-out all-caps eyebrow —
+   that treatment is harder to read than what it replaces. */
+.app-menu-label {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  color: var(--ink-faint);
+  font-size: var(--text-small);
+}
+
+.app-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: 0 var(--space-4);
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-menu-item:hover {
+  background: var(--surface-hover);
+}
+
+.app-menu-item.is-selected {
+  color: var(--accent);
+}
+
+.app-menu-icon {
+  font-size: var(--text-read);
+  color: var(--ink-faint);
+}
+
+.app-menu-item.is-selected .app-menu-icon {
+  color: var(--accent);
+}
+
+/* The tick sits at the far end, so the label column stays aligned whether or
+   not a row is the selected one. */
+.app-menu-check {
+  margin-left: auto;
+  font-size: var(--text-read);
+  color: var(--accent);
+}
+
+.titlebar-profile.is-open {
+  background: var(--surface-active);
+  color: var(--ink);
 }

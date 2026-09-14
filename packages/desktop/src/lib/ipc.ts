@@ -17,6 +17,7 @@ import type {
   ReferenceEntry,
   SearchQuery,
   TagSchemaProperty,
+  ThemePreference,
   UnlinkedMentions,
   WorkspaceStatus,
 } from '@aleph/shared'
@@ -39,6 +40,7 @@ declare global {
       openUrl(url: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
       pickWorkspaceFolder(): Promise<string | null>
+      setTheme(preference: ThemePreference): Promise<void>
       toggleMaximize(): Promise<void>
     }
   }
@@ -69,6 +71,17 @@ export async function createWorkspace(dir: string, filename?: string): Promise<v
 // http(s) on the Rust side. Callers should validate URL shape too.
 export async function openUrl(url: string): Promise<void> {
   await window.aleph.openUrl(url)
+}
+
+// Tell the main process which appearance to give its native surfaces. Best
+// effort on purpose: the window is already painted correctly by CSS, so a
+// failure here is a mismatched scrollbar, never a broken screen.
+export async function setNativeTheme(preference: ThemePreference): Promise<void> {
+  try {
+    await window.aleph.setTheme(preference)
+  } catch {
+    // Older preload, or no bridge at all under test.
+  }
 }
 
 export async function getPlacementCount(id: string): Promise<number> {
