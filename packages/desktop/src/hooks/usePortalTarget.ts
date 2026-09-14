@@ -19,6 +19,18 @@ export interface PortalTarget {
   ancestors: string[]
 }
 
+/**
+ * Marks a placement this hook invented for a block that has none.
+ *
+ * Exported so a caller can tell a stand-in from a real placement before
+ * attempting anything that writes to the placements table.
+ */
+export const UNPLACED_PREFIX = 'unplaced:'
+
+export function isUnplacedPlacementId(id: string): boolean {
+  return id.startsWith(UNPLACED_PREFIX)
+}
+
 export type PortalTargetState =
   | { status: 'loading' }
   | { status: 'ready'; target: PortalTarget }
@@ -69,10 +81,44 @@ export function usePortalTarget(linkId: string): PortalTargetState {
         const item = siblings.find((s) => s.block.id === linkId)
         if (cancelled) return
         if (!item) {
-          // Block exists but no placement found under the parent — this
-          // shouldn't happen for a normally linked block (mentions always
-          // have a placement somewhere). Fail closed.
-          setState({ status: 'missing' })
+          // The block exists but sits in no outline. That is ordinary, not
+          // broken: a block used as somebody's property value has no
+          // placement at all, and a real workspace here holds 139 of them
+          // against 2 blocks that are genuinely unplaced. Treating the whole
+          // population as missing made an Alt+click peek flash open and
+          // vanish, with no way to read what the link pointed at.
+          //
+          // So render it against a stand-in placement. The id is derived from
+          // the block so it stays stable across the refetches this effect
+          // does, and prefixed so it can never be mistaken for, or collide
+          // with, a real placement uuid. Structural edits (drag, indent) have
+          // nothing to act on here, which is correct — there is no position
+          // in the outline to change.
+          setParentBlockId(parentId)
+          setState({
+            status: 'ready',
+            target: {
+              item: {
+                block,
+                placement: {
+                  id: `${UNPLACED_PREFIX}${linkId}`,
+                  blockId: linkId,
+                  parentId,
+                  position: '',
+                  createdAt: block.createdAt,
+                  isReference: false,
+                },
+                // No outline rendering, so no placement to count. The
+                // reference badge reads `referenceCount - 1` and hides
+                // itself at zero, which is the honest result: this peek is
+                // not one of the block's renderings.
+                placementCount: 0,
+                referenceCount: 0,
+              },
+              parentBlockId: parentId ?? '',
+              ancestors,
+            },
+          })
           return
         }
         // Carry over fields from the freshly-loaded block in case the

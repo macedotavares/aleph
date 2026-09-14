@@ -42,6 +42,18 @@
   /* Right-edge breathing room between the row's painted bg (hover/selected)
      and the rightmost inline element (tag pills, ref-count badge, etc.). */
   padding-right: var(--space-4);
+
+  /* The editor's own vertical metrics, named once, and the centre of the
+     row's first text line derived from them. Anything that has to sit on
+     that line — tag pills, the reference count — offsets from this.
+     They used to offset from a 4px constant tuned when a row's line box was
+     24px; the type scale later moved to 13px and the line box to 19.5px, so
+     every badge and pill in the outline hung 2.25px below the text it was
+     supposed to sit beside. A derived value cannot fall out of step. */
+  --row-text-pad: 2px;
+  --row-first-line-center: calc(
+    var(--row-text-pad) + var(--text-base) * var(--leading-base) / 2
+  );
 }
 
 /* Subtle hover surface spanning the bullet, content (even when wrapped),
@@ -342,8 +354,8 @@ body.outliner-dnd-active * {
 .block-editor-input {
   flex: 1;
   outline: none;
-  line-height: 1.5;
-  padding: 2px 0;
+  line-height: var(--leading-base);
+  padding: var(--row-text-pad) 0;
   min-height: 1.5em;
   white-space: pre-wrap;
   word-break: break-word;
@@ -548,12 +560,12 @@ body.outliner-dnd-active * {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* Anchor to the row's flex-start (same as the bullet and editor) and
-     nudge down 4px so the badge's 20px box centers on the editor's
-     first-line centerline (padding-top 2 + line-height/2 12 = 14px from
-     row top). Matches the tag pills' vertical placement. */
+  /* Anchor to the row's flex-start (same as the bullet and editor) and drop
+     the 20px box until its centre meets the first text line. Centring on the
+     row instead would sink the badge down a wrapped row, away from the line
+     it belongs to. Matches the tag pills' vertical placement. */
   align-self: flex-start;
-  margin-top: 4px;
+  margin-top: calc(var(--row-first-line-center) - 10px);
   height: 20px;
   box-sizing: border-box;
   min-width: 20px;
@@ -597,10 +609,9 @@ body.outliner-dnd-active * {
   flex-wrap: wrap;
   gap: 4px;
   align-items: center;
-  /* Top padding lines the pill's centerline up with the editor's first-line
-     centerline (14px from row top). Pills are 20px tall, so 4px → center
-     at 14px exactly. */
-  padding: 4px 0 0 4px;
+  /* Top padding lines each 20px pill's centre up with the first text line,
+     from the same derived value the reference badge uses. */
+  padding: calc(var(--row-first-line-center) - 10px) 0 0 4px;
   /* Takes up space in the flex row after the editor, wraps below on narrow widths */
 }
 
@@ -1029,8 +1040,8 @@ body.outliner-dnd-active * {
   flex: 1;
   outline: none;
   cursor: text;
-  line-height: 1.5;
-  padding: 2px 0;
+  line-height: var(--leading-base);
+  padding: var(--row-text-pad) 0;
   min-height: 1.5em;
 }
 
@@ -1325,7 +1336,13 @@ body.outliner-dnd-active * {
 .global-search-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--surface-active);
+  /* A wash, not a wall. This was an opaque surface colour, so opening search
+     replaced the whole window with a flat panel and the user lost every scrap
+     of context they had been looking at. The blur keeps the page from
+     competing with the result list while leaving it legibly present. */
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   display: flex;
   align-items: flex-start;
   justify-content: center;

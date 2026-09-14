@@ -114,7 +114,15 @@ function createWindow(): BrowserWindow {
           }
           const image = await win.webContents.capturePage()
           writeFileSync(shotPath, image.toPNG())
-          app.exit(0)
+          // `app.exit` tears the process down mid-flight, and macOS reports
+          // that as "Electron quit unexpectedly" — a crash dialog per capture,
+          // which is alarming and indistinguishable from the app really
+          // failing. Ask for a normal quit instead. The hard exit stays as a
+          // backstop: on macOS closing the last window does NOT end the
+          // process, so without one a capture run can sit there forever.
+          win.destroy()
+          app.quit()
+          setTimeout(() => app.exit(0), 3000)
         })()
       }, delay)
     })

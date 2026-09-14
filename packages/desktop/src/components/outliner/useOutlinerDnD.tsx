@@ -26,6 +26,23 @@ const DROP_ON_DWELL_MS = 200
 // drop-on, which they were when the band was 50%.
 const DROP_ON_BAND_INSET = 0.4
 
+/**
+ * The text to show on the drag ghost for one outline row.
+ *
+ * A row's text lives in `.block-editor-input` — EXCEPT while the row is a
+ * pill, when `PillWidget` renders in the editor's place. Clones and property
+ * values are pills at rest, so reading only the editor returned nothing for
+ * exactly the rows people drag around most, and the ghost floated under the
+ * cursor as an empty bullet with no indication of what was in flight.
+ *
+ * The fallback is a space rather than an empty string on purpose: it keeps the
+ * ghost's box from collapsing when a row genuinely has no text yet.
+ */
+export function rowLabel(row: HTMLElement | undefined): string {
+  const text = row?.querySelector<HTMLElement>('.block-editor-input, .pill-widget')?.textContent
+  return (text ?? '').trim().slice(0, 80) || ' '
+}
+
 type SourceKind = 'placement' | 'value'
 
 type DropTarget =
@@ -966,8 +983,7 @@ export function useOutlinerDnD({
         const valueIds = valueRows.map((r) => r.dataset.propertyValueId!).filter(Boolean)
         const valueRefBlockIds = valueRows.map((r) => r.dataset.rowBlockId!).filter(Boolean)
         const draggedBlockIds = valueRefBlockIds
-        const editor = row.querySelector<HTMLElement>('.block-editor-input')
-        const ghostLabel = (editor?.textContent ?? '').slice(0, 80) || ' '
+        const ghostLabel = rowLabel(row)
 
         stateRef.current = {
           active: false,
@@ -1018,14 +1034,12 @@ export function useOutlinerDnD({
         draggedBlockIds = movableRows.map((r) => r.dataset.rowBlockId!).filter(Boolean)
         placementIds = movableRows.map((r) => r.dataset.placementId!).filter(Boolean)
         startParentBlockIds = movableRows.map((r) => r.dataset.parentBlockId!).filter(Boolean)
-        const firstEditor = movableRows[0]?.querySelector<HTMLElement>('.block-editor-input')
-        ghostLabel = (firstEditor?.textContent ?? '').slice(0, 80) || ' '
+        ghostLabel = rowLabel(movableRows[0])
       } else {
         draggedBlockIds = [blockId]
         placementIds = [placementId]
         startParentBlockIds = [parentBlockId]
-        const editor = row.querySelector<HTMLElement>('.block-editor-input')
-        ghostLabel = (editor?.textContent ?? '').slice(0, 80) || ' '
+        ghostLabel = rowLabel(row)
         if (!sel.has(rowKey)) clearSelection()
       }
 

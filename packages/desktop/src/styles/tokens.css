@@ -44,6 +44,11 @@
   --surface-sunken: #f1f1f6;
   --surface-hover: #f0f0f6;
   --surface-active: #e8e8f2;
+  /* The wash behind a modal. It dims the page so the dialog is clearly the
+     thing in hand, and stays translucent so the page is still THERE — a
+     search with no visible context behind it is a different screen, not a
+     layer over the one you were reading. Tinted from `ink`, not grey. */
+  --scrim: rgb(21 22 30 / 0.28);
 
   /* ── Ink ───────────────────────────────────────────────────────────────
      Blue-black rather than near-black. `ink` is the user's content and has
@@ -231,6 +236,9 @@
   --surface-sunken: #0f1015;
   --surface-hover: #23242d;
   --surface-active: #2b2c37;
+  /* Deeper than the light scrim: on a dark page a 28% wash is barely there,
+     and the dialog needs something to sit on. */
+  --scrim: rgb(6 7 11 / 0.58);
 
   --ink: #e9e9f2;
   --ink-muted: #9ea0b4;
@@ -270,6 +278,7 @@
     --surface-sunken: #0f1015;
     --surface-hover: #23242d;
     --surface-active: #2b2c37;
+    --scrim: rgb(6 7 11 / 0.58);
 
     --ink: #e9e9f2;
     --ink-muted: #9ea0b4;

@@ -463,7 +463,13 @@
 .outline-item-row > .block-reference-count {
   position: absolute;
   right: var(--space-2);
-  top: 4px;
+  /* Centre the 20px badge on the row's first text line, from the same value
+     the tag pills use. Taking the row out of the flex flow also takes it out
+     of reach of the margin outliner.css sets for the in-flow case, so zero
+     that rather than let the two offsets stack — which is precisely how this
+     ended up 4px below the text it labels. */
+  top: calc(var(--row-first-line-center) - 10px);
+  margin-top: 0;
   margin-left: 0;
 }
 
