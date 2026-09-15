@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -49,6 +49,19 @@ export interface PillWidgetProps {
   onLinkMouseDown?: (e: ReactMouseEvent<HTMLElement>) => void
 }
 
+/**
+ * How long a link inside a pill waits to see whether a second press is coming.
+ *
+ * Only a pill carries this cost, and only one that can edit its own canonical
+ * text — which is the single place where following a link and double-clicking
+ * it are the same opening gesture. Everywhere else a link still fires on the
+ * press. There is no way to know a click is single until the double-click
+ * window has passed, so the alternative was to navigate immediately and then
+ * rewind the view when the second press landed, which flashes the destination
+ * for a moment and leaves a stray step in history.
+ */
+const DOUBLE_CLICK_GRACE_MS = 250
+
 function isPrintable(e: ReactKeyboardEvent): boolean {
   return e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey
 }
@@ -88,14 +101,49 @@ export function PillWidget({
     if (enter) delete el.dataset.enterSlot
   }, [readOnly])
 
+  // A link follow that has been armed but not yet fired, so the second press
+  // of a double-click can call it off.
+  const pendingLink = useRef<number | null>(null)
+  const cancelPendingLink = useCallback(() => {
+    if (pendingLink.current !== null) {
+      clearTimeout(pendingLink.current)
+      pendingLink.current = null
+    }
+  }, [])
+  useEffect(() => cancelPendingLink, [cancelPendingLink])
+
   // Click maps to a slot by comparing the click x to the pill's box.
   const handleMouseDown = useCallback((e: ReactMouseEvent) => {
     // A link inside the pill is a link first. The handler calls
     // preventDefault once it has claimed the gesture, which is also what
     // stops the browser painting a selection over the words.
     if (onLinkMouseDown && (e.target as HTMLElement).closest('.inline-link')) {
-      onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
-      if (e.defaultPrevented) return
+      // Second press of a double-click: the user is reaching for the pill's
+      // own text, not the link. Call off the follow and leave the slot alone
+      // so `onDoubleClick` opens the editor on the row they are looking at.
+      if (e.detail > 1) {
+        cancelPendingLink()
+        return
+      }
+      // Alt-click peeks in place instead of navigating, and a pill that
+      // cannot edit its canonical text has no competing gesture — neither
+      // has a double-click to wait for, so neither should wait.
+      if (e.altKey || onEditCanonical === undefined) {
+        onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
+        if (e.defaultPrevented) return
+      } else {
+        // Claim the gesture now — this is what stops the browser selecting
+        // the words — and follow the link once the double-click window has
+        // passed without a second press.
+        e.preventDefault()
+        e.stopPropagation()
+        cancelPendingLink()
+        pendingLink.current = window.setTimeout(() => {
+          pendingLink.current = null
+          onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
+        }, DOUBLE_CLICK_GRACE_MS)
+        return
+      }
     }
     if (readOnly) { setSlot('selected'); return }
     const pill = pillRef.current
@@ -104,7 +152,7 @@ export function PillWidget({
     if (e.clientX < rect.left) setSlot('caretLeft')
     else if (e.clientX > rect.right) setSlot('caretRight')
     else setSlot('selected')
-  }, [readOnly, onLinkMouseDown])
+  }, [readOnly, onLinkMouseDown, onEditCanonical, cancelPendingLink])
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
