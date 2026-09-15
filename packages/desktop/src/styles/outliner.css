@@ -1999,6 +1999,13 @@ body.outliner-dnd-active * {
   background: none;
   border: none;
   padding: 2px 4px;
+  /* Take the vertical padding back out of the row's layout. The button is
+     only rendered when it has something to do — "Go to Today" disappears once
+     you are on today — so without this the Calendar row stood 4px taller than
+     every other sidebar item exactly when the button was showing, and visibly
+     shrank to match them the moment it went away. The padding still draws the
+     hover chip; it just no longer decides how tall the row is. */
+  margin-block: -2px;
   border-radius: var(--radius-md);
   color: var(--ink-faint);
   cursor: pointer;
