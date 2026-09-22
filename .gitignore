@@ -53,3 +53,7 @@ packages/desktop/release/
 
 # Workspace backups taken before a repair
 *.bak
+
+# Playwright
+packages/desktop/test-results/
+packages/desktop/playwright-report/
