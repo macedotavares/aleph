@@ -7,11 +7,9 @@ import { useBlockReferences } from '../hooks/useBlockReferences.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { ClonedBlockEntry } from './ClonedBlockEntry.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
-import { BlockBullet } from './BlockBullet.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatPropertyName } from '../lib/property-display.js'
@@ -50,7 +48,6 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
     loadMoreProperty,
     loadMoreUnlinked,
   } = useBlockReferences(blockId, currentParentId)
-  const { navigateToTag } = useNavigationContext()
   const { bump } = useDataVersion()
 
   // Convert one unlinked text mention into a real `[[id:...]]` link in
@@ -153,9 +150,13 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
         })}
 
         {hasUsedByTags && (
-          <UsedByTagsSubsection
-            tags={references.usedByTags}
-            onNavigateToTag={navigateToTag}
+          <ReferenceSubsection
+            title="Used by tags"
+            entries={references.usedByTags}
+            total={references.usedByTags.length}
+            defaultExpanded
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
           />
         )}
 
@@ -308,57 +309,3 @@ function ClonedInSubsection({
   )
 }
 
-// ---------------------------------------------------------------------------
-// UsedByTagsSubsection — collapsible group listing tag pages whose schema
-// includes the hoisted property. Tags are not blocks, so we render an
-// outline-style row by hand (bullet + label) instead of going through
-// OutlineItem / ListedBlockEntry. Mirrors the TagsSection pattern in App.tsx.
-// ---------------------------------------------------------------------------
-
-interface UsedByTagsSubsectionProps {
-  tags: string[]
-  onNavigateToTag: (tag: string) => void
-}
-
-function UsedByTagsSubsection({ tags, onNavigateToTag }: UsedByTagsSubsectionProps) {
-  const [expanded, setExpanded] = useState(true)
-  const handleToggle = useCallback(() => setExpanded((e) => !e), [])
-
-  return (
-    <div className="references-subsection">
-      <DisclosureToggle
-        expanded={expanded}
-        onToggle={handleToggle}
-        label="Used by tags"
-        count={tags.length}
-      />
-
-      {expanded && (
-        <div className="references-subsection-body">
-          {tags.map((tag) => (
-            <div key={tag} className="references-entry">
-              <div className="outline-item">
-                <div className="outline-item-row">
-                  <BlockBullet
-                    hasHiddenContent={false}
-                    collapsed={false}
-                    isClone={false}
-                    onToggleCollapse={() => {}}
-                    onHoist={() => onNavigateToTag(tag)}
-                  />
-                  <div
-                    className="block-editor-input"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => onNavigateToTag(tag)}
-                  >
-                    {tag}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}

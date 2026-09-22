@@ -12,6 +12,7 @@ import {
   FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   ROOT_BLOCK_ID,
+  TAGS_BLOCK_ID,
 } from '@aleph/shared'
 import type {
   AncestorEntry,
@@ -1340,12 +1341,43 @@ export function getBlockReferences(
     return { propertyName: name, propertyId: pid, entries, total }
   })
 
-  // --- 7. Tags whose schema includes this block as a property ---
-  const usedByTags = pluckAll<string>(
-    ctx,
-    'SELECT DISTINCT tag FROM tag_properties WHERE property_id = ? ORDER BY tag',
-    blockId,
-  )
+  // --- 7. Tag blocks whose schema includes this block as a property ---
+  const usedByTags: ReferenceEntry[] = (
+    rawAll(
+      ctx,
+      'SELECT DISTINCT t.id, t.content, t.type, t.kind, t.created_at, t.updated_at, ' +
+        '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference ' +
+        'FROM tag_properties tp ' +
+        'JOIN placements pl ON pl.parent_id = ? ' +
+        'JOIN blocks t ON t.id = pl.block_id AND t.content = tp.tag ' +
+        'WHERE tp.property_id = ? AND t.id NOT IN (SELECT block_id FROM trash) ' +
+        'ORDER BY t.content ASC',
+      TAGS_BLOCK_ID,
+      blockId,
+    )
+  ).map((r) => ({
+    block: toBlock({
+      id: r[0] as string,
+      content: r[1] as string,
+      type: r[2] as string | null,
+      kind: r[3] as string | null,
+      created_at: r[4] as number,
+      updated_at: r[5] as number,
+    }),
+    placement: toPlacement({
+      id: r[6] as string,
+      block_id: r[7] as string,
+      parent_id: r[8] as string | null,
+      position: r[9] as string,
+      created_at: r[10] as number,
+      is_reference: r[11] as number,
+    }),
+    placementCount: 1,
+    referenceCount: 0,
+    // A tag block's ancestor is the Tags anchor, and the entry needs it:
+    // the bullet hoists along `ancestors`, so an empty list lands nowhere.
+    ancestors: [{ blockId: TAGS_BLOCK_ID, content: 'Tags' }],
+  }))
 
   return {
     mentionedIn,

@@ -284,7 +284,15 @@ export interface BlockReferences {
   appearsAsProperty: PropertyReferenceGroup[]
   // Tag names whose schema references this block as a property. Only
   // populated when the hoisted block is a property definition.
-  usedByTags: string[]
+  /**
+   * The tag BLOCKS whose `Fields` container binds this property.
+   *
+   * Was `string[]` — tag names — because tags were not blocks and the panel
+   * drew an outline-ish row by hand for each one. They are blocks now: they
+   * live under the Tags anchor, they hold `Fields` and `Template`, and they
+   * render through the row primitive like everything else.
+   */
+  usedByTags: ReferenceEntry[]
 }
 
 export interface UnlinkedMentions {

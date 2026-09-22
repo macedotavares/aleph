@@ -147,3 +147,42 @@ test.describe('one tag, one page', () => {
     }
   })
 })
+
+test.describe('a tag is a block wherever it appears', () => {
+  test('"Used by tags" lists tag blocks, not hand-drawn rows', async () => {
+    // `UsedByTagsSubsection` drew its own bullet-and-label row on the
+    // premise that "tags are not blocks". They are: they live under the
+    // Tags anchor, they hold `Fields` and `Template`, and hoisting one is
+    // how you open it. The premise was stale, so the renderer went.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.locator('.sidebar-item-label', { hasText: 'Properties' }).first().click()
+      await page.waitForTimeout(500)
+      await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(800)
+
+      const section = page.locator('.references-section')
+      await expect(section).toContainText('Used by tags')
+      // Scoped to THIS subsection: a "Cloned in" entry also mentions the tag
+      // in its breadcrumb, because `status` is placed inside the tag's
+      // `Fields` container.
+      const subsection = section
+        .locator('.references-subsection')
+        .filter({ hasText: 'Used by tags' })
+        .first()
+      // A real entry row, the same primitive every other subsection uses.
+      const entry = subsection.locator('.references-entry').first()
+      await expect(entry).toContainText('task')
+      await expect(entry.locator('.outline-item-bullet')).toHaveCount(1)
+
+      // And it navigates to the tag's page, which is the tag block.
+      await entry.locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(800)
+      await expect(page.locator('.hoist-title')).toHaveText('task')
+      await expect(row(page, 'Fields')).toBeVisible()
+    } finally {
+      await ws.close()
+    }
+  })
+})
