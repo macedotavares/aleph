@@ -35,10 +35,12 @@ import type {
 import {
   DAYS_BLOCK_ID,
   LIBRARY_BLOCK_ID,
+  FIELDS_KIND,
   OPTIONS_KIND,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
+  TEMPLATE_KIND,
   flattenOrgLabel,
   indexToKey,
 } from '@aleph/org'
@@ -285,13 +287,57 @@ export function resolveTagForTemplateBlock(
 export function syncTagTemplate(ctx: Ctx, tag: string, now: number): void {
   const { db } = ctx
   const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
+  // The SOURCE is the tag's `Template` container, falling back to the tag
+  // block itself while a tag has not been migrated.
+  //
+  // This fallback is load-bearing in the other direction too: once `Fields`
+  // exists as a child of the tag block, broadcasting from the tag block
+  // would clone the container — and every binding inside it — onto every
+  // block carrying the tag.
+  const sourceParent = getTagContainer(ctx, tagBlockId, TEMPLATE_KIND) ?? tagBlockId
   const taggedBlocks = rawRows(db, 'SELECT block_id FROM block_tags WHERE tag = ?', [
     tag,
   ]).map((row) => row[0] as string)
   for (const tagged of taggedBlocks) {
-    ensureTemplateSeeded(ctx, tagBlockId, tagged, tag, now)
+    ensureTemplateSeeded(ctx, sourceParent, tagged, tag, now)
     promoteTemplateChildrenToTop(ctx, tagged)
   }
+}
+
+/** A tag block's `Fields` or `Template` container, if it has one yet. */
+export function getTagContainer(ctx: Ctx, tagBlockId: string, kind: string): string | null {
+  return (
+    scalar<string>(
+      ctx.db,
+      'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND b.kind = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
+        'ORDER BY p.position ASC',
+      [tagBlockId, kind],
+    ) ?? null
+  )
+}
+
+/** The container, created on first use. Mirrors `ensureOptionsContainer`. */
+function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, now: number): string {
+  const existing = getTagContainer(ctx, tagBlockId, kind)
+  if (existing !== null) return existing
+  const { db } = ctx
+  const id = randomUUID()
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
+  ).run(id, kind === FIELDS_KIND ? 'Fields' : 'Template', kind, now, now)
+  // Fields sorts before Template, which is the reading order of a tag page:
+  // what the tag records, then what it seeds.
+  const maxPos =
+    scalar<number>(
+      db,
+      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
+      [tagBlockId],
+    ) ?? -1
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(randomUUID(), id, tagBlockId, indexToKey(kind === FIELDS_KIND ? 0 : maxPos + 1), now)
+  return id
 }
 
 /**
@@ -1468,6 +1514,18 @@ export function addTagProperty(
   db.prepare(
     'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
   ).run(tag, propertyId, maxPos + 1, now)
+  // The binding is a REAL clone under the tag's `Fields` container — that
+  // placement is what the org file carries, and `tag_properties` is the
+  // index rebuilt from it. `is_reference = 1` keeps it a reference to the
+  // definition instead of a claim that the definition lives under the tag.
+  {
+    const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
+    const fieldsId = ensureTagContainer(ctx, tagBlockId, FIELDS_KIND, now)
+    db.prepare(
+      'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' +
+        'VALUES (?, ?, ?, ?, ?, 1)',
+    ).run(randomUUID(), propertyId, fieldsId, indexToKey(maxPos + 1), now)
+  }
   // Re-home the property def under the Properties anchor if its placement
   // there has gone missing (def was created earlier, then removed from
   // the Properties listing). Without this, binding the def to a tag
@@ -1537,6 +1595,18 @@ export function removeTagProperty(
     tag,
     propertyId,
   )
+  // …and the clone under `Fields`, which is what the org file actually
+  // holds. Leaving it would resurrect the binding on the next load.
+  {
+    const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
+    const fieldsId = getTagContainer(ctx, tagBlockId, FIELDS_KIND)
+    if (fieldsId !== null) {
+      db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(
+        propertyId,
+        fieldsId,
+      )
+    }
+  }
   // Properties with no values are removed entirely; properties that hold a
   // user-set value are kept but flipped to 'trashed' so the UI can flag
   // them as orphaned-from-schema.
@@ -1641,8 +1711,17 @@ export function reorderTagProperties(
     const update = db.prepare(
       'UPDATE tag_properties SET position = ? WHERE tag = ? AND property_id = ?',
     )
+    // The org file records the order as the placement order inside `Fields`,
+    // so the clones move with the index. Updating only the table would put
+    // the old order back on the next load.
+    const tagBlockId = findOrCreateTagBlock(ctx, tag, nowMs())
+    const fieldsId = getTagContainer(ctx, tagBlockId, FIELDS_KIND)
+    const movePlacement = db.prepare(
+      'UPDATE placements SET position = ? WHERE block_id = ? AND parent_id = ?',
+    )
     orderedPropertyIds.forEach((pid, idx) => {
       update.run(idx, tag, pid)
+      if (fieldsId !== null) movePlacement.run(indexToKey(idx), pid, fieldsId)
     })
   })()
   ctx.requestOrgSync()

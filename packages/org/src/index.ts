@@ -10,12 +10,14 @@ export {
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
+  FIELDS_KIND,
   LIBRARY_BLOCK_ID,
   OPTIONS_KIND,
   PROPERTIES_BLOCK_ID,
   RESERVED_KEYS,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
+  TEMPLATE_KIND,
   type OrgBlock,
 } from './types.js'
 export { parseHeadingTags } from './heading-tags.js'

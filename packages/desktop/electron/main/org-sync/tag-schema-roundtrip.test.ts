@@ -1,14 +1,20 @@
 // A tag's schema has to survive the org file.
 //
-// `:SCHEMA:` on a tag block is the ONLY record of which properties a tag
-// binds. CLAUDE.md is explicit that SQLite is derived and disposable: "If it
-// is deleted or corrupt, it is rebuilt from the org file." So the org file
-// must be able to put `tag_properties` back — otherwise the documented
-// recovery procedure is itself the data loss, and the next flush writes the
-// emptied schema back over the file that still had it.
+// The org file is the ONLY record of which properties a tag binds. CLAUDE.md
+// is explicit that SQLite is derived and disposable: "If it is deleted or
+// corrupt, it is rebuilt from the org file." So the file must be able to put
+// `tag_properties` back — otherwise the documented recovery procedure is
+// itself the data loss, and the next flush writes the emptied schema back
+// over the file that still had it.
 //
 // Observed 2026-09-22: `album` in the real workspace was down to a single
 // nameless binding, for the second time.
+//
+// The SOURCE below still uses the `:SCHEMA:` drawer, which is now a legacy
+// READ format — that is deliberate. These tests pin that a workspace written
+// by an older build still restores its bindings, and that the migration to
+// `Fields` containers carries them rather than dropping them. The container
+// shape has its own coverage in `tag-containers.test.ts`.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -93,15 +99,16 @@ describe('tag schema survives the org file', () => {
     expect(rows.map(r => r.property_id)).toEqual([RATING, ARTIST])
   })
 
-  it('writes the same :SCHEMA: line back out', () => {
+  it('writes both bindings back out, as clones under Fields', () => {
     // The half that turns a read failure into permanent loss: the serializer
-    // builds `:SCHEMA:` from `tag_properties`, so a binding the loader failed
-    // to restore is erased from the file on the very next flush.
+    // writes the tag's schema from what it restored, so a binding the loader
+    // failed to read is erased from the file on the very next flush.
     const out = withDb((db) => {
       loadWorkspace(db, SOURCE)
       return serializeWorkspace(db)
     })
-    expect(out).toContain(`:SCHEMA: ${RATING} ${ARTIST}`)
+    expect(out).toContain(`[[ref:${RATING}]`)
+    expect(out).toContain(`[[ref:${ARTIST}]`)
   })
 
   it('does not silently erase a binding whose property definition is missing', () => {
@@ -116,20 +123,23 @@ describe('tag schema survives the org file', () => {
       loadWorkspace(db, withGhost)
       return serializeWorkspace(db)
     })
-    const line = out.split('\n').find(l => l.startsWith(':SCHEMA:'))
     // Surviving bindings must not be collateral damage of the missing one.
-    expect(line).toContain(RATING)
-    expect(line).toContain(ARTIST)
+    expect(out).toContain(`[[ref:${RATING}]`)
+    expect(out).toContain(`[[ref:${ARTIST}]`)
   })
 
   it('still holds the schema after a second load of its own output', () => {
-    // What relaunching the app does.
-    const out = withDb((db) => {
+    // What relaunching the app does — and the step the migration has to
+    // survive, since the first save is what rewrites the format.
+    const rows = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const once = serializeWorkspace(db)
       loadWorkspace(db, once)
-      return serializeWorkspace(db)
+      loadWorkspace(db, serializeWorkspace(db))
+      return db
+        .prepare('SELECT property_id FROM tag_properties ORDER BY position')
+        .all() as Array<{ property_id: string }>
     })
-    expect(out).toContain(`:SCHEMA: ${RATING} ${ARTIST}`)
+    expect(rows.map(r => r.property_id)).toEqual([RATING, ARTIST])
   })
 })

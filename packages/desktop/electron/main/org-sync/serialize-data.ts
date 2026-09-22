@@ -9,6 +9,8 @@
 
 import type { Database } from 'better-sqlite3'
 import {
+  FIELDS_KIND,
+  TAGS_BLOCK_ID,
   buildPropertySlugIndex,
   flattenOrgLabel,
   placementKey,
@@ -246,6 +248,26 @@ export function loadSerializeData(db: Database): SerializeData {
     }
   }
 
+  // 8b. `required` per Fields container. Resolved from the tag NAME the
+  //     table keys on to the container block that now holds the bindings,
+  //     because the writer emits the drawer key on the container.
+  const requiredByContainer = new Map<string, string[]>()
+  for (const r of db
+    .prepare(
+      'SELECT fields.id AS container_id, tp.property_id AS property_id ' +
+        'FROM tag_properties tp ' +
+        'JOIN placements tagp ON tagp.parent_id = ? ' +
+        'JOIN blocks tagb ON tagb.id = tagp.block_id AND tagb.content = tp.tag ' +
+        'JOIN placements fp ON fp.parent_id = tagb.id ' +
+        'JOIN blocks fields ON fields.id = fp.block_id AND fields.kind = ? ' +
+        'WHERE tp.required = 1 ORDER BY tp.position ASC',
+    )
+    .all(TAGS_BLOCK_ID, FIELDS_KIND) as Array<{ container_id: string; property_id: string }>) {
+    const list = requiredByContainer.get(r.container_id)
+    if (list) list.push(r.property_id)
+    else requiredByContainer.set(r.container_id, [r.property_id])
+  }
+
   return {
     blocks,
     tags,
@@ -256,6 +278,7 @@ export function loadSerializeData(db: Database): SerializeData {
     blockProps,
     propDefs,
     tagProps,
+    requiredByContainer,
     blockKinds,
     blockSearchQueries,
     templateTags,

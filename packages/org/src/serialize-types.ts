@@ -45,6 +45,8 @@ export interface SerializeData {
   propDefs: PropertyDef[]
   /** [tag, [propertyId, propertyName][]] ordered by tag ASC then position ASC. */
   tagProps: Array<readonly [string, Array<readonly [string, string]>]>
+  /** Fields-container block id -> the definition ids marked required on it. */
+  requiredByContainer: Map<string, string[]>
   blockKinds: Map<string, string>
   blockSearchQueries: Map<string, string>
   templateTags: Map<string, string>
@@ -64,6 +66,7 @@ export function emptySerializeData(): SerializeData {
     blockProps: new Map(),
     propDefs: [],
     tagProps: [],
+    requiredByContainer: new Map(),
     blockKinds: new Map(),
     blockSearchQueries: new Map(),
     templateTags: new Map(),

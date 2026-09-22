@@ -64,6 +64,7 @@ interface Accum {
   propMulti: boolean | null
   propValuesMode: string | null
   propSuggest: boolean | null
+  requiredIds: string[]
   kind: string | null
   queryJson: string | null
   templateTag: string | null
@@ -84,6 +85,7 @@ function emptyAccum(): Accum {
     propMulti: null,
     propValuesMode: null,
     propSuggest: null,
+    requiredIds: [],
     kind: null,
     queryJson: null,
     templateTag: null,
@@ -117,6 +119,7 @@ export function parse(content: string): OrgBlock[] {
       propMulti: cur.propMulti,
       propValuesMode: cur.propValuesMode,
       propSuggest: cur.propSuggest,
+      requiredIds: cur.requiredIds,
       kind: cur.kind,
       queryJson: cur.queryJson,
       templateTag: cur.templateTag,
@@ -189,6 +192,15 @@ export function parse(content: string): OrgBlock[] {
         // (applied by the caller); anything that is not the literal "false"
         // is true, so a typo leaves the suggestions on.
         cur.propSuggest = t.slice(':SUGGEST:'.length).trim() !== 'false'
+      } else if (t.startsWith(':REQUIRED:')) {
+        // Same shape as :SCHEMA: — whitespace-separated definition ids, on
+        // the Fields container. `required` is per-TAG, so the container is
+        // its natural scope.
+        cur.requiredIds = t
+          .slice(':REQUIRED:'.length)
+          .trim()
+          .split(/\s+/u)
+          .filter(x => x.length > 0)
       } else if (t.startsWith(':KIND:')) {
         cur.kind = emptyToNull(t.slice(':KIND:'.length))
       } else if (t.startsWith(':QUERY:')) {

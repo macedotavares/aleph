@@ -129,6 +129,15 @@ function writeBlock(
     if (templateSource !== undefined && templateSource !== '') {
       out.push(`:TEMPLATE_SOURCE: ${templateSource}\n`)
     }
+    // `required` is per-(tag, property), so it belongs to the Fields
+    // container rather than to either end of the binding. It cannot go on
+    // the binding row itself: that row is a drawer-less sole-link heading,
+    // and the absent drawer is exactly what marks it a placement of the
+    // definition instead of a block of its own.
+    const required = data.requiredByContainer.get(blockId)
+    if (required !== undefined && required.length > 0) {
+      out.push(`:REQUIRED: ${required.join(' ')}\n`)
+    }
     // One line per VALUE: a multi-value property repeats its key. Joining
     // them onto one line is lossy for free text containing whitespace.
     for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
@@ -166,8 +175,6 @@ function writeBlock(
 
   if (blockId === TAGS_BLOCK_ID) {
     const childStars = '*'.repeat(level + 1)
-    const schemaByTag = new Map(data.tagProps.map(([tag, bindings]) => [tag, bindings]))
-    const propDefIds = new Set(data.propDefs.map(d => d.id))
     for (const tagBlockId of data.children.get(TAGS_BLOCK_ID) ?? []) {
       const tagName = data.blocks.get(tagBlockId)?.[0] ?? ''
       // An unnamed tag block drops itself AND its entire subtree.
@@ -175,19 +182,12 @@ function writeBlock(
       // Tag blocks deliberately get no :ID: and no :CREATED: — their identity
       // is their name. Writing one produces a permanent diff.
       out.push(`${childStars} ${tagName}\n`)
-      const bindings = schemaByTag.get(tagName)
-      if (bindings && bindings.length > 0) {
-        out.push(':PROPERTIES:\n')
-        // Space-separated, ids only. Comma-separating makes the reader's
-        // split-on-whitespace see one malformed id, and the tag loses its
-        // whole schema.
-        out.push(`:SCHEMA: ${bindings.map(([id]) => id).join(' ')}\n`)
-        out.push(':END:\n')
-      }
+      // A tag's children are its `Fields` and `Template` containers, which
+      // are ordinary blocks and recurse like any other. The `:SCHEMA:` drawer
+      // this replaced held a bare uuid list: invisible to a human reading the
+      // file, unverifiable by the parser, and silent when it lost entries —
+      // which is how every tag lost its bindings, twice.
       for (const child of data.children.get(tagBlockId) ?? []) {
-        // Skip legacy sole-link schema clones; the :SCHEMA: drawer carries
-        // those now. Template children still recurse.
-        if (propDefIds.has(child)) continue
         writeBlock(child, level + 2, out, data, tagBlockId, null)
       }
     }

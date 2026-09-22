@@ -37,6 +37,8 @@ export interface OrgBlock {
   propValuesMode: string | null
   /** `:SUGGEST:`. Strict inequality with the literal "false"; absent means true. */
   propSuggest: boolean | null
+  /** `:REQUIRED:` on a Fields container — whitespace-separated definition ids. */
+  requiredIds: string[]
   /** `:KIND:`. Empty string coerced to null. */
   kind: string | null
   /** `:QUERY:`. Raw JSON string, never parsed here. */
@@ -63,6 +65,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'SCHEMA',
   'TYPE',
   'MULTI',
+  'REQUIRED',
   'VALUES',
   'SUGGEST',
   'KIND',
@@ -73,6 +76,12 @@ export const RESERVED_KEYS: readonly string[] = [
 
 /** `:KIND:` of the container holding a property definition's options. */
 export const OPTIONS_KIND = 'options'
+
+/** `:KIND:` of the container holding a tag's property bindings. */
+export const FIELDS_KIND = 'fields'
+
+/** `:KIND:` of the container holding a tag's default content. */
+export const TEMPLATE_KIND = 'template'
 
 export const ROOT_BLOCK_ID = '00000000-0000-0000-0000-000000000001'
 export const LIBRARY_BLOCK_ID = '00000000-0000-0000-0000-000000000002'

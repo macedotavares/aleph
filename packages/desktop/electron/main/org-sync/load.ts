@@ -19,6 +19,8 @@ import {
   parsePropertyValues,
   parseSolePlacementHeading,
   resolveDrawerKey,
+  FIELDS_KIND,
+  TEMPLATE_KIND,
   slugifyPropertyName,
   type OrgBlock,
 } from '@aleph/org'
@@ -279,7 +281,7 @@ function loadPropertyDefinitions(
 }
 
 // ---------------------------------------------------------------------------
-// Pass 2 — tag -> property bindings, in three accepted encodings
+// Pass 2 — tag -> property bindings, in four accepted encodings
 // ---------------------------------------------------------------------------
 
 function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void {
@@ -298,6 +300,7 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
   const insertDef = db.prepare(
     "INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'text', 1, ?, ?)",
   )
+  const requiredByTag: Array<[string, string]> = []
   const hasTagSchemas = tableExists(db, 'tag_schemas')
   const insertTagSchema = hasTagSchemas
     ? db.prepare('INSERT OR IGNORE INTO tag_schemas (tag, key, created_at) VALUES (?, ?, ?)')
@@ -306,6 +309,8 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
   let tagsLevel: number | null = null
   let currentTag: string | null = null
   let position = 0
+  // Whether the walk is inside a `:KIND: fields` container (encoding D).
+  let inFields = false
 
   for (const block of blocks) {
     const opensSection =
@@ -328,6 +333,7 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
       // Tag blocks: content is already tag-stripped by the parser.
       currentTag = block.content
       position = 0
+      inFields = false
 
       // (A) current encoding — a :SCHEMA: drawer listing definition ids.
       if (block.schemaIds.length > 0) {
@@ -358,18 +364,47 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
       continue
     }
 
-    // (C) pre-Stage-2 encoding — a grandchild whose whole content is a sole
-    // id-link. Live in workspace.org and both backups. Note this uses the
-    // id-only form, never `ref:`.
+    // A tag's containers. Entering `Fields` resets the binding counter so
+    // encoding D numbers from zero even when a legacy encoding already ran.
     if (block.level === tagsLevel + 2 && currentTag !== null) {
+      if (block.kind === FIELDS_KIND) {
+        inFields = true
+        position = 0
+        // `:REQUIRED:` rides on the container: the flag is per-(tag,
+        // property), and the binding row below has no drawer to carry it.
+        for (const id of block.requiredIds) requiredByTag.push([currentTag, id])
+        continue
+      }
+      inFields = false
+      // (C) pre-Stage-2 encoding — a grandchild whose whole content is a
+      // sole id-link. Live in workspace.org and both backups. Note this uses
+      // the id-only form, never `ref:`.
       const link = parseOrgLink(block.content)
       if (link !== null) {
         insertTagProp.run(currentTag, link.uuid, position, now)
         position += 1
       }
+      continue
+    }
+
+    // (D) current encoding — a sole link inside the tag's Fields container.
+    if (inFields && block.level === tagsLevel + 3 && currentTag !== null) {
+      const sole = parseSolePlacementHeading(block.content)
+      if (sole !== null) {
+        insertTagProp.run(currentTag, sole.uuid, position, now)
+        position += 1
+      }
     }
     // Deeper levels are ignored.
   }
+
+  // Applied after the walk: the rows have to exist before they can be
+  // flagged, and a `:REQUIRED:` id naming a binding the tag does not hold is
+  // simply dropped by the WHERE clause.
+  const setRequired = db.prepare(
+    'UPDATE tag_properties SET required = 1 WHERE tag = ? AND property_id = ?',
+  )
+  for (const [tag, id] of requiredByTag) setRequired.run(tag, id)
 }
 
 // ---------------------------------------------------------------------------
@@ -493,11 +528,17 @@ function loadBlockTree(
     const parentId: string | null =
       block.level === 1 ? null : (parentStack[parentStack.length - 1]?.[1] ?? null)
 
-    // Inside the Tags subtree, a sole-link heading is a legacy schema binding,
-    // already folded into tag_properties by pass 2. Dropping it here keeps the
-    // tag block's template children clean.
+    // A sole-link heading DIRECTLY under a tag block is the pre-Stage-2
+    // schema encoding, already folded into tag_properties by pass 2.
+    // Dropping it keeps the tag's loose children to actual template content.
+    //
+    // Depth matters now: the same heading one level deeper is a binding
+    // inside the tag's `Fields` container, and that one has to become a real
+    // clone placement — the container's children ARE the bindings, which is
+    // the whole point of the shape.
     if (
       tagsSubtreeLevel !== null &&
+      block.level === tagsSubtreeLevel + 2 &&
       block.id === null &&
       parseSolePlacementHeading(block.content) !== null
     ) {
@@ -631,6 +672,82 @@ function loadBlockTree(
 // The eleven repair passes
 // ---------------------------------------------------------------------------
 
+/**
+ * Create each tag's `Fields` / `Template` containers and move its existing
+ * content into them.
+ *
+ * A tag block's children used to mean two different things at once: sole-link
+ * headings were schema bindings and everything else was the template. The two
+ * containers separate them, and `:KIND:` identifies each one — by name would
+ * mean a typo in Emacs destroys a tag's schema, by position would mean a
+ * reorder does.
+ */
+function ensureTagContainers(db: Database, now: number): void {
+  const tagBlocks = db
+    .prepare(
+      'SELECT p.block_id AS id, b.content AS name FROM placements p ' +
+        'JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND b.content != \'\' ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+  if (tagBlocks.length === 0) return
+
+  const findContainer = db.prepare(
+    'SELECT b.id AS id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? AND b.kind = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY p.position ASC LIMIT 1',
+  )
+  const insertContainer = db.prepare(
+    'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
+  )
+  const insertPlacement = db.prepare(
+    'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' +
+      'VALUES (?, ?, ?, ?, ?, ?)',
+  )
+  const looseChildren = db.prepare(
+    'SELECT p.id AS placement_id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? AND (b.kind IS NULL OR b.kind NOT IN (?, ?)) ORDER BY p.position ASC',
+  )
+  const reparent = db.prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
+  const bindingsFor = db.prepare(
+    'SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC',
+  )
+
+  for (const tag of tagBlocks) {
+    const bindings = (bindingsFor.all(tag.name) as Array<{ property_id: string }>).map(
+      r => r.property_id,
+    )
+    let fieldsId = (findContainer.get(tag.id, FIELDS_KIND) as { id: string } | undefined)?.id
+    if (fieldsId === undefined && bindings.length > 0) {
+      fieldsId = randomUUID()
+      insertContainer.run(fieldsId, 'Fields', FIELDS_KIND, now, now)
+      insertPlacement.run(randomUUID(), fieldsId, tag.id, indexToKey(0), now, 0)
+    }
+    if (fieldsId !== undefined) {
+      // `is_reference = 1`: a binding REFERENCES the definition. Writing it
+      // as a categorization would make the definition look like it lives
+      // under the tag, and the distinction is lost on the next load.
+      bindings.forEach((propertyId, i) => {
+        insertPlacement.run(randomUUID(), propertyId, fieldsId, indexToKey(i), now, 1)
+      })
+    }
+
+    const loose = looseChildren.all(tag.id, FIELDS_KIND, TEMPLATE_KIND) as Array<{
+      placement_id: string
+    }>
+    let templateId = (findContainer.get(tag.id, TEMPLATE_KIND) as { id: string } | undefined)?.id
+    if (templateId === undefined && loose.length > 0) {
+      templateId = randomUUID()
+      insertContainer.run(templateId, 'Template', TEMPLATE_KIND, now, now)
+      insertPlacement.run(randomUUID(), templateId, tag.id, indexToKey(1), now, 0)
+    }
+    if (templateId !== undefined) {
+      loose.forEach((row, i) => reparent.run(templateId, indexToKey(i), row.placement_id))
+    }
+  }
+}
+
 function runRepairPasses(
   db: Database,
   now: number,
@@ -662,6 +779,23 @@ function runRepairPasses(
       '    WHERE cp.parent_id = b.id AND cb.id NOT IN (SELECT block_id FROM trash)) ' +
       '  AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)',
   ).run(now)
+
+  // 3b. Give every tag its `Fields` and `Template` containers.
+  //
+  //     This IS the migration off the `:SCHEMA:` drawer (decisions #1/#8).
+  //     The loader accepts all four binding encodings and fills
+  //     `tag_properties`; here the bindings it found become real `ref:`
+  //     clones under a container, and the serializer then only ever writes
+  //     the new shape. Idempotent, so it is a no-op from the second launch.
+  //
+  //     Containers are created only when there is something to put in them.
+  //     Thirty-four empty containers across seventeen tags would be exactly
+  //     the drawer noise this shape exists to remove.
+  //
+  //     MUST run before the template broadcast below: once `Fields` is a
+  //     child of the tag block, a broadcast sourced from the tag block would
+  //     clone the container itself onto every tagged block in the workspace.
+  ensureTagContainers(db, now)
 
   // 4. Broadcast each tag's template. Catches drift from direct org edits and
   //    brings blocks tagged before the template existed up to date.
