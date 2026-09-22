@@ -314,16 +314,28 @@ that cannot host one is a surface that has quietly diverged.
 > UI that's been elluding us forever."
 
 **Case A — a search query supplies a property's options.**
-Status: the data layer is done. `resolveOptions` already dispatches a
-`search`-kind source to its results
-(`src/lib/property-options.ts`), the `Options` container round-trips a
-search child with its `:KIND:` and `:QUERY:` intact
-(`org-sync/property-value-modes.test.ts`), and `getBlockRole` maps
-`kind: 'options'` to `regular`, so the container renders as an ordinary
-row with the ordinary right-click menu. The path *should* therefore work
-already: hoist into the definition, right-click a child of `Options`,
-"Turn into search node". **Unverified end to end** — code presence is not
-proof, so this needs a run before it is called shipped.
+Status: **works** (verified 2026-09-22). Every layer was exercised with
+the production calls:
+
+- `org-sync/options-from-search.test.ts` drives the sequence through the
+  same service functions the context menu invokes — `setBlockKind` +
+  `setSearchQuery` — and resolves the option set to the query's results.
+  It also pins the two properties that make a query worth more than a
+  list: a newly tagged block joins the options with nothing edited, and
+  the whole arrangement survives a write-and-reload of the org file.
+- `onTurnIntoSearch` is offered by `OutlineItem` for any block that is
+  not already a search node and not protected, and `getBlockRole` maps
+  `kind: 'options'` to `regular`, so a row inside the `Options` container
+  gets the entry like any other.
+- All six calls `resolveOptions` makes — `getOptionsContainer`,
+  `getChildren`, `getSearchQuery`, `executeSearchQuery` and the two
+  writers — exist on the renderer's `LocalDataService`.
+
+A scratch instance (`--user-data-dir`, its own workspace, so the real one
+is untouched) loads the arrangement and its index agrees: the definition
+is `fixed`, the container holds a `search` child, the query is intact.
+
+So case A is not a gap. The parity problem is case B alone.
 
 **Case B — a search node as a property value.** Status: not wired.
 `PropertyValueOutlineItem` builds its `BlockContextMenu` with
@@ -339,9 +351,11 @@ argument again. What the menu offers has to come from the block and its
 kind, with a surface able to state a capability it lacks — never from
 which component happened to construct it.
 
-**These two cases are acceptance criteria for the convergence stages**,
-to be re-run after the `PropertyValueOutlineItem` fold rather than
-treated as separate features.
+**Case B remains the acceptance criterion for the convergence stages**,
+to be re-run after the `PropertyValueOutlineItem` fold. Case A stays
+written down as the control: it is what a surface looks like when it has
+*not* diverged, and it works precisely because the `Options` container is
+rendered by the ordinary outliner rather than by a bespoke panel.
 
 ### 4 — Sequencing: TypeScript only, now
 
