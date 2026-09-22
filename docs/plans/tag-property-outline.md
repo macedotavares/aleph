@@ -410,9 +410,18 @@ These were not settled in the recovered session:
   program is at least: ~~serializer recursion fix~~ (✅ shipped
   2026-09-22) → ~~value-mode declaration~~ (✅ shipped 2026-09-22,
   [`property-value-modes.md`](./property-value-modes.md)) →
-  capability-field refactor → `PropertyValueOutlineItem` fold → `Fields`/`Template`
-  containers + migration → `TagView` dissolution → synthesised Settings
-  rows + popovers → `Options` container → tag deletion → undo coverage.
+  ~~capability-field refactor~~ (✅ shipped 2026-09-22,
+  [`row-capability-fields.md`](./row-capability-fields.md)) →
+  ~~`Fields`/`Template` containers + migration~~ (✅ shipped 2026-09-22,
+  [`fields-template-containers.md`](./fields-template-containers.md)) →
+  `PropertyValueOutlineItem` fold (planned,
+  [`property-value-fold.md`](./property-value-fold.md); deferred to a
+  session at the keyboard) → `TagView` dissolution → synthesised Settings
+  rows + popovers → tag deletion → undo coverage.
+
+  The `Options` container is gone from this list — it landed inside the
+  value-mode declaration, where it belonged: an option set is only
+  meaningful once a property has declared that it has one.
 
 ---
 

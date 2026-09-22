@@ -14,9 +14,17 @@ and *in what order*. Update it as work lands.
 > reshapes Part 1's Stages 3/4/6, and dissolves `TagView`. Part 3's
 > O-queue stays frozen while it runs. Stage 1 of its breakdown —
 > property options persisting through the org file — shipped 2026-09-22.
-> Stage 2, the value-mode declaration
+> Stages 2, 3 and 5 shipped 2026-09-22 too: the value-mode declaration
 > ([`plans/property-value-modes.md`](./plans/property-value-modes.md)),
-> shipped 2026-09-22.
+> row capability fields
+> ([`plans/row-capability-fields.md`](./plans/row-capability-fields.md))
+> and the `Fields`/`Template` containers
+> ([`plans/fields-template-containers.md`](./plans/fields-template-containers.md)).
+> Stage 4, the `PropertyValueOutlineItem` fold, is planned at
+> [`plans/property-value-fold.md`](./plans/property-value-fold.md) and
+> waits for a session at the keyboard — it is the app's most
+> keystroke-sensitive surface and nothing that matters about it can be
+> verified without one.
 
 **Six workstreams live here.** Five are runnable in parallel; the sixth
 (the port) gates one of them.
