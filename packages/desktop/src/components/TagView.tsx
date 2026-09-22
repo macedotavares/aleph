@@ -182,7 +182,7 @@ function TagSchemaList({
       const defs = await localDataService.getPropertyDefinitions()
       const def = defs.find((d) => d.name === key)
       if (def && def.multi !== draftMulti) {
-        await localDataService.updatePropertyDefinition(def.id, def.name, def.type, draftMulti)
+        await localDataService.updatePropertyDefinition(def.id, { multi: draftMulti })
       }
     }
     closeDraft()

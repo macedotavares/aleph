@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { PropertyDefinition } from '@aleph/shared'
+import type { PropertyDefinition, PropertyDefinitionPatch } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 
@@ -24,8 +24,10 @@ export function usePropertyDefinitions() {
     return def
   }, [bump])
 
-  const update = useCallback(async (id: string, name: string, propType: string, multi: boolean) => {
-    const updated = await localDataService.updatePropertyDefinition(id, name, propType, multi)
+  // A patch, so a chip that changes one field cannot reset the others —
+  // the hazard that made every caller resend the whole definition.
+  const update = useCallback(async (id: string, patch: PropertyDefinitionPatch) => {
+    const updated = await localDataService.updatePropertyDefinition(id, patch)
     setDefinitions(prev => prev.map(d => d.id === id ? updated : d))
     bump()
     return updated

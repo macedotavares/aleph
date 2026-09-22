@@ -25,14 +25,17 @@ import type {
   Placement,
   PrimitiveType,
   PropertyDefinition,
+  PropertyDefinitionPatch,
   PropertySource,
   PropertyValue,
+  ValuesMode,
   ReferenceEntry,
   TagSchemaProperty,
 } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
   LIBRARY_BLOCK_ID,
+  OPTIONS_KIND,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
@@ -1770,6 +1773,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
     `SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
                 bp.created_at, bp.updated_at,
                 COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
+                COALESCE(pd.values_mode, 'freeform'), COALESCE(pd.suggest_saved, 1),
                 EXISTS(
                   SELECT 1 FROM tag_properties tp
                   WHERE tp.property_id = bp.property_id
@@ -1834,7 +1838,11 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       key: row[2] as string,
       propertyType: row[7] as PrimitiveType,
       propertyMulti: (row[8] as number) !== 0,
-      isRequired: (row[9] as number) !== 0,
+      // An ad-hoc property has no definition, so COALESCE supplies the
+      // defaults: accept anything, offer what has been used before.
+      propertyValuesMode: (row[9] as string) === 'fixed' ? 'fixed' : 'freeform',
+      propertySuggestSaved: (row[10] as number) !== 0,
+      isRequired: (row[11] as number) !== 0,
       source: row[3] as PropertySource,
       values,
       createdAt: row[5] as number,
@@ -1901,15 +1909,21 @@ export function setBlockProperty(
   const values = loadPropertyValues(db, propId)
   let propertyType = 'text'
   let propertyMulti = true
+  // Same defaults as the COALESCE in getBlockProperties: an ad-hoc property
+  // has no definition, so it accepts anything and offers what has been used.
+  let propertyValuesMode: ValuesMode = 'freeform'
+  let propertySuggestSaved = true
   if (propDefId !== null) {
     const defRow = rawRows(
       db,
-      'SELECT type, multi FROM property_definitions WHERE id = ?',
+      'SELECT type, multi, values_mode, suggest_saved FROM property_definitions WHERE id = ?',
       [propDefId],
     )[0]
     if (defRow !== undefined) {
       propertyType = defRow[0] as string
       propertyMulti = (defRow[1] as number) !== 0
+      propertyValuesMode = (defRow[2] as string) === 'fixed' ? 'fixed' : 'freeform'
+      propertySuggestSaved = (defRow[3] as number) !== 0
     }
   }
   const prop: BlockProperty = {
@@ -1919,6 +1933,8 @@ export function setBlockProperty(
     key,
     propertyType: propertyType as PrimitiveType,
     propertyMulti,
+    propertyValuesMode,
+    propertySuggestSaved,
     // setBlockProperty is rarely on a hot path that needs this flag (the
     // user just edited a value, so it's not empty). Read it lazily via the
     // getBlockProperties path on next render rather than re-joining here.
@@ -2248,6 +2264,19 @@ function findOrCreatePropertyDefinition(
   return defId
 }
 
+/**
+ * Read a definition's declaration columns.
+ *
+ * Kept in one place so the three read paths below cannot drift on the
+ * defaults, which are what every pre-declaration property relies on.
+ */
+function readDeclaration(row: unknown[], at: number): Pick<PropertyDefinition, 'valuesMode' | 'suggestSaved'> {
+  return {
+    valuesMode: (row[at] as string) === 'fixed' ? 'fixed' : 'freeform',
+    suggestSaved: (row[at + 1] as number) !== 0,
+  }
+}
+
 export function createPropertyDefinition(
   ctx: Ctx,
   name: string,
@@ -2280,27 +2309,50 @@ export function createPropertyDefinition(
     name,
     type: propType as PrimitiveType,
     multi,
+    // A new property accepts anything and offers what has been used before.
+    // Constraining is a choice the user makes afterwards.
+    valuesMode: 'freeform',
+    suggestSaved: true,
     createdAt: now,
     updatedAt: now,
   }
 }
 
+/**
+ * Change some of a definition's fields.
+ *
+ * A patch, not a full replacement: a caller that only wants to set the type
+ * would otherwise have to resend `valuesMode` and `suggestSaved`, and any
+ * caller that forgot would silently reset a property's declaration. The
+ * chips each touch one field.
+ */
 export function updatePropertyDefinition(
   ctx: Ctx,
   id: string,
-  name: string,
-  propType: string,
-  multi: boolean,
+  patch: PropertyDefinitionPatch,
 ): PropertyDefinition {
   const { db } = ctx
   const now = nowMs()
+  const before = getPropertyDefinition(ctx, id)
+  const name = patch.name ?? before.name
+  const propType = patch.type ?? before.type
+  const multi = patch.multi ?? before.multi
+  const valuesMode = patch.valuesMode ?? before.valuesMode
+  const suggestSaved = patch.suggestSaved ?? before.suggestSaved
+
   // Capture the old key before overwriting it — saved searches name
   // properties by key, so a rename has to carry them along.
-  const oldName = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [id])
+  const oldName = before.name
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
   db.prepare(
-    'UPDATE property_definitions SET type = ?, multi = ?, updated_at = ? WHERE id = ?',
-  ).run(propType, multi ? 1 : 0, now, id)
+    'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, ' +
+      'updated_at = ? WHERE id = ?',
+  ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, now, id)
+  // Declaring a property fixed is what brings its Options container into
+  // being. Going back to freeform leaves the container alone: it holds real
+  // user blocks, so it stays visible and simply stops being enforced, and
+  // choosing `fixed` again finds the list intact.
+  if (valuesMode === 'fixed') ensureOptionsContainer(ctx, id, now)
   // Update block_properties.key for all properties referencing this definition
   db.prepare(
     'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?',
@@ -2310,13 +2362,67 @@ export function updatePropertyDefinition(
   // an identity that moves when the user renames. Carry them along, the
   // same way the tag rename path does — otherwise every saved search
   // naming this property silently stops matching.
-  if (oldName !== undefined && oldName !== null && oldName !== name) {
+  if (oldName !== name) {
     rewriteSavedQueries(db, 'property', 'key', oldName, name, now)
   }
-  const createdAt =
-    scalar<number>(db, 'SELECT created_at FROM blocks WHERE id = ?', [id]) ?? now
   ctx.requestOrgSync()
-  return { id, name, type: propType as PrimitiveType, multi, createdAt, updatedAt: now }
+  return {
+    id,
+    name,
+    type: propType as PrimitiveType,
+    multi,
+    valuesMode,
+    suggestSaved,
+    createdAt: before.createdAt,
+    updatedAt: now,
+  }
+}
+
+/**
+ * The `:KIND: options` child that holds a property's options, created once.
+ *
+ * Options live here and nowhere else. A definition's other children are
+ * ordinary content, which is what stops the old inference — a definition
+ * that gains a child is not thereby constrained.
+ */
+function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
+  const { db } = ctx
+  const existing = scalar<string>(
+    db,
+    'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? AND b.kind = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
+    [defId, OPTIONS_KIND],
+  )
+  if (existing !== undefined && existing !== null) return existing
+
+  const containerId = randomUUID()
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
+  ).run(containerId, 'Options', OPTIONS_KIND, now, now)
+  const maxPos =
+    scalar<number>(
+      db,
+      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
+      [defId],
+    ) ?? -1
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  ).run(randomUUID(), containerId, defId, `a${maxPos + 1}`, now)
+  return containerId
+}
+
+/** The definition's `Options` container, or null while it is freeform. */
+export function getOptionsContainer(ctx: Ctx, defId: string): string | null {
+  return (
+    scalar<string>(
+      ctx.db,
+      'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND b.kind = ? ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
+      [defId, OPTIONS_KIND],
+    ) ?? null
+  )
 }
 
 export function deletePropertyDefinition(ctx: Ctx, id: string): void {
@@ -2331,7 +2437,8 @@ export function deletePropertyDefinition(ctx: Ctx, id: string): void {
 export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const rows = rawRows(
     ctx.db,
-    'SELECT pd.id, b.content, pd.type, pd.multi, pd.created_at, pd.updated_at ' +
+    'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
+      'pd.created_at, pd.updated_at ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -2343,15 +2450,17 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
     name: row[1] as string,
     type: row[2] as PrimitiveType,
     multi: (row[3] as number) !== 0,
-    createdAt: row[4] as number,
-    updatedAt: row[5] as number,
+    ...readDeclaration(row, 4),
+    createdAt: row[6] as number,
+    updatedAt: row[7] as number,
   }))
 }
 
 export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition {
   const row = rawRows(
     ctx.db,
-    'SELECT pd.id, b.content, pd.type, pd.multi, pd.created_at, pd.updated_at ' +
+    'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
+      'pd.created_at, pd.updated_at ' +
       'FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
       'WHERE pd.id = ?',
@@ -2365,8 +2474,9 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     name: row[1] as string,
     type: row[2] as PrimitiveType,
     multi: (row[3] as number) !== 0,
-    createdAt: row[4] as number,
-    updatedAt: row[5] as number,
+    ...readDeclaration(row, 4),
+    createdAt: row[6] as number,
+    updatedAt: row[7] as number,
   }
 }
 

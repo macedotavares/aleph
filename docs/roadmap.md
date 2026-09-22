@@ -14,9 +14,9 @@ and *in what order*. Update it as work lands.
 > reshapes Part 1's Stages 3/4/6, and dissolves `TagView`. Part 3's
 > O-queue stays frozen while it runs. Stage 1 of its breakdown —
 > property options persisting through the org file — shipped 2026-09-22.
-> Stage 2 is the value-mode declaration, planned at
-> [`plans/property-value-modes.md`](./plans/property-value-modes.md);
-> decisions 12 and 13 are locked, one item is open.
+> Stage 2, the value-mode declaration
+> ([`plans/property-value-modes.md`](./plans/property-value-modes.md)),
+> shipped 2026-09-22.
 
 **Six workstreams live here.** Five are runnable in parallel; the sixth
 (the port) gates one of them.
@@ -293,10 +293,16 @@ constrained picker, with no way to declare the opposite. This is what
 def in the workspace currently has children — the symptom vanished with
 the data, it was never fixed. **Why the data vanished is now known**: the
 org file could not hold a def's children in either direction, so every
-option was destroyed on the next launch. Fixed 2026-09-22; the trap is
-live again and this stage still owes the explicit declaration. Whatever Stage 3 lands, the constraint has
-to come from an explicit declaration on the definition, and `text` must
-stay free-form regardless of what children its def has.
+option was destroyed on the next launch. Fixed 2026-09-22.
+
+**The trap is closed** (✅ 2026-09-22, `plans/property-value-modes.md`).
+`:VALUES:` on the definition declares `freeform` or `fixed`, options live
+only inside a `:KIND: options` container, and `optionsConstrained` reads
+the declaration. A definition that gains a child is no longer constrained
+by it, and `text` stays free-form regardless of its children. The
+`options?: string[]` / `options TEXT` design below is superseded —
+options are blocks, the declaration is a drawer key. What is left of this
+stage is the chip-picker editor itself.
 
 **Schema**: add `options TEXT` column to `property_definitions`
 storing a JSON array. Forward-only migration.

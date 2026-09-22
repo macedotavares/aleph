@@ -78,8 +78,9 @@ export const HANDLERS: Record<string, Handler> = {
   create_property_definition: (c, x) =>
     blocks.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
   update_property_definition: (c, x) =>
-    blocks.updatePropertyDefinition(c, a(x, 'id'), a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
+    blocks.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
   delete_property_definition: (c, x) => blocks.deletePropertyDefinition(c, a(x, 'id')),
+  get_options_container: (c, x) => blocks.getOptionsContainer(c, a(x, 'defId')),
   get_property_definitions: c => blocks.getPropertyDefinitions(c),
   get_property_definition: (c, x) => blocks.getPropertyDefinition(c, a(x, 'id')),
   get_or_create_today: c => blocks.getOrCreateToday(c),

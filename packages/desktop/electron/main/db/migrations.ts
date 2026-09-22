@@ -261,6 +261,30 @@ export function runMigrations(db: Database): void {
     'required',
     'ALTER TABLE tag_properties ADD COLUMN required INTEGER NOT NULL DEFAULT 0;',
   )
+  // V19/V20: what a property will accept as a value. The declaration
+  // replaces an inference — whether the definition happens to have children.
+  //
+  // Probes rather than a body in V5's CREATE TABLE: rule §6 forbids editing
+  // an existing migration, and a fresh database reaches this line too, so
+  // the probe is what gives new and upgraded workspaces the same shape.
+  //
+  // The defaults ARE the migration. Every existing definition becomes
+  // freeform + suggest, which is exactly what every property did before the
+  // flags existed, so nothing changes behaviour on upgrade. A definition that
+  // had acquired stray children stops being a constrained picker, which is
+  // the correct outcome — nobody declared it constrained.
+  addColumnIfMissing(
+    db,
+    'property_definitions',
+    'values_mode',
+    "ALTER TABLE property_definitions ADD COLUMN values_mode TEXT NOT NULL DEFAULT 'freeform';",
+  )
+  addColumnIfMissing(
+    db,
+    'property_definitions',
+    'suggest_saved',
+    'ALTER TABLE property_definitions ADD COLUMN suggest_saved INTEGER NOT NULL DEFAULT 1;',
+  )
 
   if (version < schema.SCHEMA_VERSION) {
     db.prepare('DELETE FROM schema_version').run()

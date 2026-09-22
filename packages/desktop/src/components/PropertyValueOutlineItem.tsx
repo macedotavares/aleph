@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import type { Block, PropertyValue, PrimitiveType } from '@aleph/shared'
+import type { Block, PropertyValue, PrimitiveType, ValuesMode } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
@@ -40,6 +40,10 @@ interface PropertyValueOutlineItemProps {
   propertyDefId: string
   propertyType?: PrimitiveType
   propertyMulti: boolean
+  /** What the definition accepts as a value. Absent means freeform. */
+  propertyValuesMode?: ValuesMode
+  /** Whether to offer values already used for this property. Absent means yes. */
+  propertySuggestSaved?: boolean
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
@@ -172,6 +176,8 @@ function PropertyValueOutlineItemInner({
   propertyDefId,
   propertyType,
   propertyMulti,
+  propertyValuesMode,
+  propertySuggestSaved,
   siblingValues,
   selfIndex,
   onAddValue,
@@ -533,12 +539,17 @@ function PropertyValueOutlineItemInner({
   // this value's ref to the chosen block (clone semantics) — see the
   // sole-link → clone behavior in handleBlur for the analog path.
   //
-  // Strict-options mode: when the property def has child placements
-  // (which ARE the option sources — Stage 3, "options are the def's
-  // children"), the popup is constrained to the runtime-resolved option
-  // set. The autocomplete UX is identical; only the candidate list
-  // changes. Live updates flow automatically because resolveOptions
-  // reads the live placement table on each data-version bump.
+  // Two independent declarations on the property definition drive the
+  // candidate list, and all four combinations are meaningful:
+  //
+  //   values=freeform, suggest=off  → nothing; plain text entry
+  //   values=freeform, suggest=on   → values already used for this property
+  //   values=fixed,    suggest=off  → the Options container, only
+  //   values=fixed,    suggest=on   → the Options container, then the rest
+  //
+  // The constraint is DECLARED. It used to be derived as
+  // `resolvedOptions.length > 0`, so a definition that happened to gain a
+  // child silently became a picker with no way to say otherwise.
   const [isFocused, setIsFocused] = useState(false)
   const [currentText, setCurrentText] = useState(blockContent)
   const suggestActive =
@@ -546,24 +557,36 @@ function PropertyValueOutlineItemInner({
     && mentionQuery === null
     && tagQuery === null
     && parseSoleLink(currentText) === null
+  // Both arrive as props, resolved alongside propertyType / propertyMulti.
+  // Reading them from `usePropertyDefinitions` here would fetch every
+  // definition in the workspace once per value row, and again on every
+  // data-version bump. The absent-prop defaults are the pre-declaration
+  // behaviour: accept anything, offer what has been used before.
+  const optionsConstrained = propertyValuesMode === 'fixed'
+  const suggestSaved = propertySuggestSaved ?? true
   const { options: resolvedOptions } = useResolvedOptions(
-    suggestActive ? propertyDefId : null,
+    suggestActive && optionsConstrained ? propertyDefId : null,
   )
-  const optionsConstrained = resolvedOptions.length > 0
   const ambientSuggestResults = usePropertyValueSuggestions(
     propertyDefId,
-    suggestActive && !optionsConstrained ? currentText : '',
+    suggestActive && suggestSaved ? currentText : '',
     blockId,
-    suggestActive && !optionsConstrained,
+    suggestActive && suggestSaved,
   )
   const suggestResults = useMemo(() => {
-    if (!optionsConstrained) return ambientSuggestResults
     const q = currentText.trim().toLowerCase()
-    return resolvedOptions
-      .map(ro => ro.block.block)
-      .filter(b => b.id !== blockId)
-      .filter(b => q.length === 0 || (b.content ?? '').toLowerCase().includes(q))
-  }, [optionsConstrained, ambientSuggestResults, resolvedOptions, currentText, blockId])
+    const matches = (b: Block): boolean =>
+      b.id !== blockId && (q.length === 0 || (b.content ?? '').toLowerCase().includes(q))
+    if (!optionsConstrained) return ambientSuggestResults
+    const options = resolvedOptions.map(ro => ro.block.block).filter(matches)
+    if (!suggestSaved) return options
+    // Options first, then saved values that are not already among them.
+    // Picking one of those does NOT append it to Options: a "fixed"
+    // property that grows its own option list is the inference trap
+    // coming back through the value editor.
+    const seen = new Set(options.map(b => b.id))
+    return [...options, ...ambientSuggestResults.filter(b => !seen.has(b.id))]
+  }, [optionsConstrained, suggestSaved, ambientSuggestResults, resolvedOptions, currentText, blockId])
   const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
   // The suggestion popup only captures Enter once the user has explicitly
   // moved into the list with ArrowDown/Up. Without this gate, focusing an

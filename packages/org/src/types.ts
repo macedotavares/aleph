@@ -33,6 +33,10 @@ export interface OrgBlock {
   propType: string | null
   /** `:MULTI:`. Strict equality with the literal "true". */
   propMulti: boolean | null
+  /** `:VALUES:`, property definitions only. Absent means `freeform`. */
+  propValuesMode: string | null
+  /** `:SUGGEST:`. Strict inequality with the literal "false"; absent means true. */
+  propSuggest: boolean | null
   /** `:KIND:`. Empty string coerced to null. */
   kind: string | null
   /** `:QUERY:`. Raw JSON string, never parsed here. */
@@ -59,11 +63,16 @@ export const RESERVED_KEYS: readonly string[] = [
   'SCHEMA',
   'TYPE',
   'MULTI',
+  'VALUES',
+  'SUGGEST',
   'KIND',
   'QUERY',
   'TEMPLATE_TAG',
   'TEMPLATE_SOURCE',
 ]
+
+/** `:KIND:` of the container holding a property definition's options. */
+export const OPTIONS_KIND = 'options'
 
 export const ROOT_BLOCK_ID = '00000000-0000-0000-0000-000000000001'
 export const LIBRARY_BLOCK_ID = '00000000-0000-0000-0000-000000000002'

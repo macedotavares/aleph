@@ -11,6 +11,7 @@ import type {
   GraphPosition,
   Placement,
   PropertyDefinition,
+  PropertyDefinitionPatch,
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
@@ -105,8 +106,9 @@ export interface LocalDataService {
     excludeBlockId: string | null,
   ): Promise<Block[]>
   createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
-  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
+  updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch): Promise<PropertyDefinition>
   deletePropertyDefinition(id: string): Promise<void>
+  getOptionsContainer(defId: string): Promise<string | null>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
   getPropertyDefinition(id: string): Promise<PropertyDefinition>
   getOrCreateToday(): Promise<CalendarPath>
@@ -220,10 +222,11 @@ class ElectronLocalDataService implements LocalDataService {
   createPropertyDefinition(name: string, propType: string, multi: boolean) {
     return ipc.createPropertyDefinition(name, propType, multi)
   }
-  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean) {
-    return ipc.updatePropertyDefinition(id, name, propType, multi)
+  updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
+    return ipc.updatePropertyDefinition(id, patch)
   }
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
+  getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
   getPropertyDefinitions() { return ipc.getPropertyDefinitions() }
   getPropertyDefinition(id: string) { return ipc.getPropertyDefinition(id) }
   getOrCreateToday() { return ipc.getOrCreateToday() }

@@ -11,6 +11,7 @@ import type {
   GraphPosition,
   Placement,
   PropertyDefinition,
+  PropertyDefinitionPatch,
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
@@ -123,10 +124,11 @@ export class RecordedLocalDataService implements LocalDataService {
   createPropertyDefinition(name: string, propType: string, multi: boolean) {
     return this.raw.createPropertyDefinition(name, propType, multi)
   }
-  updatePropertyDefinition(id: string, name: string, propType: string, multi: boolean) {
-    return this.raw.updatePropertyDefinition(id, name, propType, multi)
+  updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
+    return this.raw.updatePropertyDefinition(id, patch)
   }
   deletePropertyDefinition(id: string) { return this.raw.deletePropertyDefinition(id) }
+  getOptionsContainer(defId: string) { return this.raw.getOptionsContainer(defId) }
 
   // ---- bypass auto-record (callers use ./record.ts helpers when they want history) ----
   movePlacement(placementId: string, newParentId: string | null, newPosition: string) {

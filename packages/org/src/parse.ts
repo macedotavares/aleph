@@ -62,6 +62,8 @@ interface Accum {
   schemaIds: string[]
   propType: string | null
   propMulti: boolean | null
+  propValuesMode: string | null
+  propSuggest: boolean | null
   kind: string | null
   queryJson: string | null
   templateTag: string | null
@@ -80,6 +82,8 @@ function emptyAccum(): Accum {
     schemaIds: [],
     propType: null,
     propMulti: null,
+    propValuesMode: null,
+    propSuggest: null,
     kind: null,
     queryJson: null,
     templateTag: null,
@@ -111,6 +115,8 @@ export function parse(content: string): OrgBlock[] {
       schemaIds: cur.schemaIds,
       propType: cur.propType,
       propMulti: cur.propMulti,
+      propValuesMode: cur.propValuesMode,
+      propSuggest: cur.propSuggest,
       kind: cur.kind,
       queryJson: cur.queryJson,
       templateTag: cur.templateTag,
@@ -176,6 +182,13 @@ export function parse(content: string): OrgBlock[] {
         // Strict equality with the literal "true": absent means true (applied
         // by the caller), but any other value means false.
         cur.propMulti = t.slice(':MULTI:'.length).trim() === 'true'
+      } else if (t.startsWith(':VALUES:')) {
+        cur.propValuesMode = emptyToNull(t.slice(':VALUES:'.length))
+      } else if (t.startsWith(':SUGGEST:')) {
+        // Mirror of :MULTI:, with the opposite default. Absent means true
+        // (applied by the caller); anything that is not the literal "false"
+        // is true, so a typo leaves the suggestions on.
+        cur.propSuggest = t.slice(':SUGGEST:'.length).trim() !== 'false'
       } else if (t.startsWith(':KIND:')) {
         cur.kind = emptyToNull(t.slice(':KIND:'.length))
       } else if (t.startsWith(':QUERY:')) {

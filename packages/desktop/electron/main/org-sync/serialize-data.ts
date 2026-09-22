@@ -130,14 +130,32 @@ export function loadSerializeData(db: Database): SerializeData {
   const propDefs: PropertyDef[] = (
     db
       .prepare(
-        'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, b.created_at AS created_at ' +
+        'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
+          'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
+          'b.created_at AS created_at ' +
           'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ORDER BY b.created_at ASC',
       )
-      .all() as Array<{ id: string; name: string; type: string; multi: number; created_at: number }>
-  ).map(r => [r.id, r.name, r.type, r.multi !== 0, r.created_at] as const)
+      .all() as Array<{
+      id: string
+      name: string
+      type: string
+      multi: number
+      values_mode: string
+      suggest_saved: number
+      created_at: number
+    }>
+  ).map(r => ({
+    id: r.id,
+    name: r.name,
+    type: r.type,
+    multi: r.multi !== 0,
+    valuesMode: r.values_mode,
+    suggestSaved: r.suggest_saved !== 0,
+    createdAt: r.created_at,
+  }))
 
-  const propDefNames = new Map(propDefs.map(d => [d[0], d[1]]))
-  const slugIndex = buildPropertySlugIndex(propDefs.map(d => ({ id: d[0], name: d[1] })))
+  const propDefNames = new Map(propDefs.map(d => [d.id, d.name]))
+  const slugIndex = buildPropertySlugIndex(propDefs.map(d => ({ id: d.id, name: d.name })))
 
   // 6b. One drawer entry per VALUE. A property row with no values contributes
   //     nothing at all — not even an empty key line.

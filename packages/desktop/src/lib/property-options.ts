@@ -10,20 +10,29 @@ export interface ResolvedOption {
   sourcePlacementId: string
 }
 
-// Resolve a property def's options. The def's child placements ARE the
-// option sources; each one dispatches by kind/children:
+// Resolve a property def's options from its `Options` container — the
+// `:KIND: options` child that exists only once the property is declared
+// `fixed`. Each of the container's children is an option SOURCE, and
+// dispatches by kind/children:
 //   - search-kind child   → its search results
 //   - child with children → its direct children
 //   - leaf child          → the child itself
 //
-// The data model is just placements — no separate options column, no
-// `:OPTIONS:` drawer. Edits to the property def's outline (adding /
-// removing / reordering children) are immediately reflected here on
-// the next bump because we read from the live placement table.
+// The container is the whole point. Options used to be the definition's
+// own children, which meant a definition that happened to gain a child
+// silently became a constrained picker with no way to say otherwise. A
+// definition's other children are ordinary content and contribute
+// nothing here.
+//
+// The data model is still just placements — no options column, no
+// `:OPTIONS:` drawer. Edits inside the container are reflected on the
+// next data-version bump because this reads the live placement table.
 export async function resolveOptions(
   propertyDefId: string,
 ): Promise<ResolvedOption[]> {
-  const sources = await localDataService.getChildren(propertyDefId)
+  const containerId = await localDataService.getOptionsContainer(propertyDefId)
+  if (containerId === null) return []
+  const sources = await localDataService.getChildren(containerId)
   if (sources.length === 0) return []
   const out: ResolvedOption[] = []
   const seen = new Set<string>()

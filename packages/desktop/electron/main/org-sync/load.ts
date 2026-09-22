@@ -228,7 +228,8 @@ function loadPropertyDefinitions(
     'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   )
   const insertDef = db.prepare(
-    'INSERT OR REPLACE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT OR REPLACE INTO property_definitions ' +
+      '(id, type, multi, values_mode, suggest_saved, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   )
 
   const defIdByBlock = new Map<OrgBlock, string>()
@@ -260,10 +261,16 @@ function loadPropertyDefinitions(
     // a present :MULTI: is true only for the literal string "true".
     const ptype = block.propType ?? 'text'
     const multi = block.propMulti ?? true
+    // Absent :VALUES: means freeform and absent :SUGGEST: means true — the
+    // pair that reproduces what every property did before the flags existed.
+    // An unrecognised :VALUES: falls back to freeform: the safe direction is
+    // the one that accepts what the user types.
+    const valuesMode = block.propValuesMode === 'fixed' ? 'fixed' : 'freeform'
+    const suggestSaved = block.propSuggest ?? true
 
     insertBlock.run(defId, block.content, createdAt, now)
     insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
-    insertDef.run(defId, ptype, multi ? 1 : 0, createdAt, now)
+    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, createdAt, now)
     defIdByBlock.set(block, defId)
     positionCounter += 1
   }

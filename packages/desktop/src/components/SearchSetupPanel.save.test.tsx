@@ -32,6 +32,8 @@ const RATING: PropertyDefinition = {
   name: 'Rating',
   type: 'number',
   multi: false,
+  valuesMode: 'freeform',
+  suggestSaved: true,
   createdAt: 0,
   updatedAt: 0,
 }

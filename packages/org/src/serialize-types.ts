@@ -6,8 +6,25 @@
  * struct is what makes byte-identity testable without a database.
  */
 
-/** [id, name, type, multi, createdAt] — ordered by createdAt ASC. */
-export type PropertyDef = readonly [string, string, string, boolean, number]
+/**
+ * A property definition as the writer needs it. The list is ordered by
+ * `createdAt` ASC, which fixes the order of the Properties anchor's
+ * synthesised children in the output file.
+ *
+ * Was a five-tuple; the value-mode declaration took it to seven fields,
+ * which is past where positional reading stays honest.
+ */
+export interface PropertyDef {
+  id: string
+  name: string
+  type: string
+  multi: boolean
+  /** `freeform` | `fixed`. Written only when `fixed`. */
+  valuesMode: string
+  /** Written only when false — absent means true, which is the default. */
+  suggestSaved: boolean
+  createdAt: number
+}
 
 export interface SerializeData {
   /** blockId -> [content, createdAtMs]. Trashed blocks are absent. */

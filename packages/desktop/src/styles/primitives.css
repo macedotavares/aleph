@@ -450,6 +450,23 @@
   color: var(--accent);
 }
 
+/* Suggest-saved-values toggle. Same shape and states as the multi flag —
+   both are one-glyph booleans on a property-definition row — so it reuses
+   that geometry instead of introducing a second small-toggle look.
+   `.property-decoration-values` needs no rule of its own: it is a select,
+   and the base chip is exactly what `.property-decoration-type` uses. */
+.property-decoration-suggest {
+  width: 22px;
+  justify-content: center;
+  background: transparent;
+  color: var(--ink-ghost);
+}
+
+.property-decoration-suggest.is-on {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
 /* The decoration column holds its own width so rows with a reference count
    do not shunt their chips left out of alignment with the rows above. */
 .block-decoration-chips {

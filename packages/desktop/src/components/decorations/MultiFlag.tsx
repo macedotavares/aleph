@@ -22,7 +22,7 @@ export function MultiFlag({ propertyId }: { propertyId: string }) {
       className={`property-decoration-chip property-decoration-multi${def.multi ? ' is-multi' : ''}`}
       onClick={async (e) => {
         e.stopPropagation()
-        await update(def.id, def.name, def.type, next)
+        await update(def.id, { multi: next })
       }}
       onMouseDown={(e) => e.stopPropagation()}
       title={def.multi ? 'Multi-valued (click for single)' : 'Single-valued (click for multi)'}

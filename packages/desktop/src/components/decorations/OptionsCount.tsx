@@ -1,24 +1,28 @@
 import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
+import { usePropertyDefinitions } from '../../hooks/usePropertyDefinitions.js'
 import { useResolvedOptions } from '../../hooks/useResolvedOptions.js'
 
 // Trailing-chip decoration on property-definition rows that shows how
-// many options the def currently resolves to. Hidden when the def has
-// no child placements — the chip only carries signal when the property
-// is actually constrained.
+// many options the def currently resolves to.
 //
-// Reads from `resolveOptions(propertyId)` which walks the def's child
-// placements live (no separate storage); the chip updates automatically
-// when the user adds / removes children in the hoisted property def
-// outline.
+// Shown only while the property declares `fixed`. A freeform property has
+// no options however many children it has, so a count there would be the
+// old inference wearing a chip.
+//
+// Reads from `resolveOptions(propertyId)`, which walks the `Options`
+// container's children live (no separate storage); the chip updates
+// automatically as the user edits them in the hoisted definition outline.
 //
 // Click hoists into the property def so the user lands on its outline
-// and can edit the children directly.
+// and can edit the options directly.
 export function OptionsCount({ propertyId }: { propertyId: string }) {
-  const { options, loading } = useResolvedOptions(propertyId)
+  const { definitions } = usePropertyDefinitions()
+  const constrained = definitions.find(d => d.id === propertyId)?.valuesMode === 'fixed'
+  const { options, loading } = useResolvedOptions(constrained ? propertyId : null)
   const { navigateToBlock } = useNavigationContext()
 
-  if (loading || options.length === 0) return null
+  if (!constrained || loading || options.length === 0) return null
 
   return (
     <button

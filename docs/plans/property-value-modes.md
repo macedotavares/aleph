@@ -152,6 +152,11 @@ stays dead; this stage does not revive it and does not remove it.
 
 ### Migration — every existing definition becomes freeform + suggest
 
+Two unconditional column probes, alongside `is_reference`, `template_tag`
+and `required`. Rule §6 forbids editing V5's `CREATE TABLE`, and a fresh
+database reaches the probes too, so new and upgraded workspaces end up
+with the same shape.
+
 `values_mode = 'freeform'`, `suggest_saved = 1` is exactly what every
 property does today, so no property changes behaviour on upgrade. It also
 un-constrains `author`, which is the correct outcome: nobody declared it
@@ -179,27 +184,20 @@ since decision #8 depends on it.
 
 ---
 
-## Open — decide before coding
+## Decided 2026-09-22 — Fixed → Freeform keeps the container
 
-**What happens on Fixed → Freeform with options present?** Three
-readings, and the container holds real user blocks either way:
+Of the three readings — keep it inert, hide it, or warn and delete — the
+first was chosen. "Options only appear when the flag is set" is satisfied
+by never *creating* the container until Fixed is chosen; a container that
+exists because the user built it should not vanish from the outline.
 
-1. **Keep it, keep rendering it, inert.** Nothing is destroyed or
-   hidden; the option list is simply not enforced, and flipping back
-   restores it. Costs a container visible on a property that is not
-   constrained.
-2. Hide it while freeform. Matches "options should only appear if the
-   flag is set" most literally, but hiding user blocks from the outline
-   contradicts `everything-is-a-node`.
-3. Warn and delete, like decision #9's tag deletion. Consistent with the
-   program's other destructive-with-warning path, but loses the list.
+So going back to freeform stops the list being enforced and leaves it
+standing, and choosing Fixed again finds it intact. Nothing is hidden and
+nothing is destroyed.
 
-**Recommended: 1.** "Options only appear when the flag is set" is
-satisfied by never *creating* the container until Fixed is chosen; a
-container that exists because the user built it should not vanish from
-the outline.
+### The Fixed + Suggest list
 
-This also settles the Fixed + Suggest list composition: options first,
+The same reasoning settles the composition: options first,
 then saved values not already among them, visually separated. Picking a
 saved value that is not an option is allowed and does not add it to
 Options — the alternative is a "fixed" property that silently grows its
@@ -237,3 +235,27 @@ owes the same shape as `org-sync/tag-schema-roundtrip.test.ts` and
   value fields") is the user-facing report this answers; :219 narrows it
   to a separate defect (a value can hold a pill *or* text, never both)
   which stays out of scope.
+
+
+---
+
+## Shipped 2026-09-22
+
+Landed as planned, with two things worth recording that the plan did not
+anticipate:
+
+- **The value editor reads the declaration from props, not from a hook.**
+  `BlockProperty` already resolves `propertyType` and `propertyMulti` from
+  the definition, so `propertyValuesMode` and `propertySuggestSaved` ride
+  along the same way. Reading them through `usePropertyDefinitions` inside
+  `PropertyValueOutlineItem` would have fetched every definition in the
+  workspace once per value row, and again on every data-version bump.
+- **`updatePropertyDefinition` became a patch.** It took
+  `(id, name, propType, multi)` and every caller resent all four, so a chip
+  that changed one field silently rewrote the rest — a hazard that only
+  grows with each new field. It now takes a `PropertyDefinitionPatch`, and
+  each chip names the one field it owns.
+
+The org file is untouched by this stage: no existing definition departs
+from the defaults, so no `:VALUES:` or `:SUGGEST:` line is written, and a
+round trip of the real workspace is byte-identical to the one before it.

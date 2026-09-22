@@ -13,6 +13,7 @@ import type {
   MissingRequiredProp,
   Placement,
   PropertyDefinition,
+  PropertyDefinitionPatch,
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
@@ -401,15 +402,18 @@ export async function createPropertyDefinition(
 
 export async function updatePropertyDefinition(
   id: string,
-  name: string,
-  propType: string,
-  multi: boolean,
+  patch: PropertyDefinitionPatch,
 ): Promise<PropertyDefinition> {
-  return invoke<PropertyDefinition>('update_property_definition', { id, name, propType, multi })
+  return invoke<PropertyDefinition>('update_property_definition', { id, patch })
 }
 
 export async function deletePropertyDefinition(id: string): Promise<void> {
   return invoke<void>('delete_property_definition', { id })
+}
+
+/** The definition's `Options` container block id, or null while it is freeform. */
+export async function getOptionsContainer(defId: string): Promise<string | null> {
+  return invoke<string | null>('get_options_container', { defId })
 }
 
 export async function getPropertyDefinitions(): Promise<PropertyDefinition[]> {

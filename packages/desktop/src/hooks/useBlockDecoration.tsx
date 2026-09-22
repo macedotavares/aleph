@@ -16,6 +16,8 @@ import { formatDayLabel } from '../lib/calendar.js'
 import { TypeChip } from '../components/decorations/TypeChip.js'
 import { MultiFlag } from '../components/decorations/MultiFlag.js'
 import { OptionsCount } from '../components/decorations/OptionsCount.js'
+import { SuggestFlag } from '../components/decorations/SuggestFlag.js'
+import { ValuesModeChip } from '../components/decorations/ValuesModeChip.js'
 
 export interface BlockDecorationInput {
   block: Pick<Block, 'id' | 'kind' | 'content'>
@@ -83,6 +85,8 @@ export function useBlockDecoration(input: BlockDecorationInput): {
         trailingChips: [
           <TypeChip key="type" propertyId={input.block.id} />,
           <MultiFlag key="multi" propertyId={input.block.id} />,
+          <ValuesModeChip key="values" propertyId={input.block.id} />,
+          <SuggestFlag key="suggest" propertyId={input.block.id} />,
           <OptionsCount key="options" propertyId={input.block.id} />,
         ],
       }

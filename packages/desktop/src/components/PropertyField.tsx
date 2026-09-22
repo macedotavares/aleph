@@ -75,6 +75,8 @@ export function PropertyField({
           propertyDefId={property.propertyId}
           propertyType={property.propertyType}
           propertyMulti={property.propertyMulti}
+          propertyValuesMode={property.propertyValuesMode}
+          propertySuggestSaved={property.propertySuggestSaved}
           siblingValues={property.values}
           selfIndex={i}
           onAddValue={onAddValue}

@@ -29,7 +29,7 @@ export function TypeChip({ propertyId }: { propertyId: string }) {
       onChange={async (e) => {
         const next = e.target.value as PrimitiveType
         if (next !== def.type) {
-          await update(def.id, def.name, next, def.multi)
+          await update(def.id, { type: next })
         }
       }}
       // mousedown stops bullets/marquee/parent click handlers from

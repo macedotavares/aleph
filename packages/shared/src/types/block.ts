@@ -98,13 +98,45 @@ export interface BlockTag {
   createdAt: number
 }
 
+/**
+ * What a property will accept as a value.
+ *
+ * `freeform` — anything the user types.
+ * `fixed` — only what the definition's `Options` container holds.
+ *
+ * Declared, never inferred. Before this existed the constraint was derived
+ * as `resolvedOptions.length > 0`, so a definition that happened to gain a
+ * child silently became a picker with no way to say otherwise.
+ */
+export type ValuesMode = 'freeform' | 'fixed'
+
 export interface PropertyDefinition {
   id: string           // block ID (it's a real block under * Properties)
   name: string         // block content = human-readable name
   type: PrimitiveType  // from :TYPE: drawer property
   multi: boolean       // from :MULTI: drawer property (default true)
+  /** From `:VALUES:`. Absent in the org file means `freeform`. */
+  valuesMode: ValuesMode
+  /**
+   * From `:SUGGEST:`. Absent in the org file means `true`, which is what
+   * every property did before the flag existed: the value editor offers
+   * blocks already used as values for this property.
+   *
+   * Independent of {@link valuesMode} on purpose — a `fixed` property can
+   * still want to surface values it held before the option list existed.
+   */
+  suggestSaved: boolean
   createdAt: number
   updatedAt: number
+}
+
+/** The fields of a definition a caller may change. Absent means "leave as is". */
+export interface PropertyDefinitionPatch {
+  name?: string
+  type?: PrimitiveType
+  multi?: boolean
+  valuesMode?: ValuesMode
+  suggestSaved?: boolean
 }
 
 export interface TagSchemaProperty {
@@ -147,6 +179,11 @@ export interface BlockProperty {
   key: string          // resolved from property definition's name (for display)
   propertyType: PrimitiveType  // resolved from property definition
   propertyMulti: boolean       // resolved from property definition
+  // Also resolved from the definition, and carried here for the same reason
+  // as the two above: the value editor needs them on every value row, and
+  // fetching every definition per row would be one IPC call per value.
+  propertyValuesMode: ValuesMode
+  propertySuggestSaved: boolean
   // True when this property is marked required on at least one of the
   // block's tags (Stage 6). Empty value cells render with a "required"
   // affordance to surface the constraint in-place.

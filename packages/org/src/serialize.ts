@@ -139,20 +139,26 @@ function writeBlock(
     // Synthesised from property_definitions; the anchor's real placements are
     // ignored. Walking them instead loses :TYPE: and :MULTI: on every save.
     const childStars = '*'.repeat(level + 1)
-    for (const [id, name, ptype, multi, defCreatedAt] of data.propDefs) {
-      out.push(`${childStars} ${name}\n`)
+    for (const def of data.propDefs) {
+      out.push(`${childStars} ${def.name}\n`)
       out.push(':PROPERTIES:\n')
-      out.push(`:ID: ${id}\n`)
-      out.push(`:CREATED: ${formatOrgTimestamp(defCreatedAt)}\n`)
-      out.push(`:TYPE: ${ptype}\n`)
-      out.push(`:MULTI: ${multi ? 'true' : 'false'}\n`)
+      out.push(`:ID: ${def.id}\n`)
+      out.push(`:CREATED: ${formatOrgTimestamp(def.createdAt)}\n`)
+      out.push(`:TYPE: ${def.type}\n`)
+      out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
+      // Unlike :TYPE: and :MULTI:, these two are written only when they
+      // differ from the default the reader applies. Writing them always
+      // would add two lines to every definition in the file for no gain,
+      // and CLAUDE.md's serialization rules are explicit that the org file
+      // stays free of drawer noise nobody needs.
+      if (def.valuesMode === 'fixed') out.push(':VALUES: fixed\n')
+      if (!def.suggestSaved) out.push(':SUGGEST: false\n')
       out.push(':END:\n')
-      // A definition's CHILDREN are its options — there is no `:OPTIONS:`
-      // drawer and no options column, `resolveOptions` reads the child
-      // placements. Only the heading and the drawer are synthesised; the
-      // subtree below is ordinary user content and recurses like any other.
-      for (const child of data.children.get(id) ?? []) {
-        writeBlock(child, level + 2, out, data, id, null)
+      // The subtree below a definition is ordinary user content — its
+      // `Options` container, and anything else the user nested there. Only
+      // the heading and the drawer are synthesised.
+      for (const child of data.children.get(def.id) ?? []) {
+        writeBlock(child, level + 2, out, data, def.id, null)
       }
     }
     return
@@ -161,7 +167,7 @@ function writeBlock(
   if (blockId === TAGS_BLOCK_ID) {
     const childStars = '*'.repeat(level + 1)
     const schemaByTag = new Map(data.tagProps.map(([tag, bindings]) => [tag, bindings]))
-    const propDefIds = new Set(data.propDefs.map(d => d[0]))
+    const propDefIds = new Set(data.propDefs.map(d => d.id))
     for (const tagBlockId of data.children.get(TAGS_BLOCK_ID) ?? []) {
       const tagName = data.blocks.get(tagBlockId)?.[0] ?? ''
       // An unnamed tag block drops itself AND its entire subtree.
