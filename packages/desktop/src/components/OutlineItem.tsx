@@ -27,7 +27,7 @@ import { useExpansionDepth, MAX_EXPANSION_DEPTH } from '../contexts/ExpansionDep
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
-import { INFORMATIONAL_OVERRIDE } from '../lib/decoration.js'
+
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -52,7 +52,7 @@ const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 // portal-cleanup effect below to distinguish a real unmount of the
 // last copy (where we want to close the portal under this host) from
 // a transient unmount that React's StrictMode dev double-invoke
-// reverses, AND from an "informational" copy unmounting (e.g. the
+// reverses, AND from a listing copy unmounting (e.g. the
 // references panel renders the same placement as a reference entry —
 // when that copy unmounts on popover dismiss, the original outliner
 // copy is still mounted and hosts the open portal).
@@ -151,11 +151,10 @@ interface OutlineItemProps {
   // inline expansion so a placement that's already hosting one of those
   // doesn't duplicate (or recursively render) the panel inside its own
   // listing copy.
-  informational?: boolean | undefined
   // Decoration overrides — applied on top of the per-role default
   // computed by `useBlockDecoration`. Phase A: type only, no consumer
   // reads it yet. Phase B: OutlineItem internally translates legacy
-  // props (`informational`, `disableMorph`, `calendarMeta`-derived
+  // props (`disableMorph`, `calendarMeta`-derived
   // contentLabel) into this shape and merges callers' explicit
   // overrides last.
   decorationOverrides?: Partial<import('../lib/decoration.js').Decoration> | undefined
@@ -165,8 +164,8 @@ interface OutlineItemProps {
   // editing the canonical content would be the wrong gesture in
   // context — e.g. property-table key cells that show the property
   // def. Pair with `onDetachOverride` to define what "remove this
-  // rendering" means here. Implies `informational` semantics (no
-  // chips, no recursive panels, no DnD/indent) — pass both.
+  // rendering" means here. Pair it with `listingRow()` overrides: the
+  // pill visual is forced, the capabilities still have to be stated.
   asClonePill?: boolean
   // When `asClonePill` is true, this fires from the pill's Backspace/
   // Delete-on-selected gesture instead of the default placement-
@@ -189,7 +188,6 @@ export function OutlineItem({
   disableMorph,
   belowSlotAppend,
   rowExtrasAppend,
-  informational,
   decorationOverrides,
   asClonePill,
   onDetachOverride,
@@ -264,7 +262,7 @@ export function OutlineItem({
   const expansionAllowed = expansionDepth < MAX_EXPANSION_DEPTH
   const portalLinkId = expansionAllowed ? portalLinkIdFor(item.placement.id) : null
   const references = useReferencesContext()
-  // References: ALLOWED in informational rows. The badge on a
+  // References: ALLOWED on listing rows. The badge on a
   // references-panel entry should expand that entry's own references
   // panel inline — same gesture, same outcome, regardless of whether
   // the row sits in the main outliner or in another panel. Each click
@@ -353,7 +351,7 @@ export function OutlineItem({
 
   // Decoration — single source of truth for what affordances this row
   // exposes. Computed from the block's role + caller overrides. The
-  // legacy props (`informational`, `disableMorph`, `decorationOverrides`)
+  // legacy props (`disableMorph`, `decorationOverrides`)
   // are merged here; downstream rendering reads from `decoration`
   // rather than the legacy props directly.
   const { role, decoration: roleDecoration } = useBlockDecoration({
@@ -366,7 +364,6 @@ export function OutlineItem({
   })
   const decoration = (() => {
     let d = roleDecoration
-    if (informational) d = { ...d, ...INFORMATIONAL_OVERRIDE }
     if (disableMorph) d = { ...d, motion: false }
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
     return d
@@ -804,7 +801,7 @@ export function OutlineItem({
     // (PROPERTIES_BLOCK_ID's children) and making the row vanish. Skip
     // the structural op entirely; the editor still gets the focus
     // event, which is the only thing the user sees.
-    if (informational) return
+    if (!decoration.structural) return
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (selfIndex === 0) return // first sibling — nowhere to indent into
@@ -875,11 +872,11 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, informational])
+  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, decoration.structural])
 
   const handleShiftTab = useCallback(async () => {
     if (isProcessing.current) return
-    if (informational) return // listing rows aren't tree positions — see handleTab
+    if (!decoration.structural) return // listing rows aren't tree positions — see handleTab
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (grandparentBlockId === null) return // root level — can't dedent further
@@ -923,7 +920,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, informational])
+  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, decoration.structural])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -1283,7 +1280,7 @@ export function OutlineItem({
   // semantically treats this rendering as a clone (property-table key
   // cells), independent of the actual rendering count. Bullet shape
   // and detach routing are forced to match below.
-  const isPill = asClonePill || (liveRenderingCount > 1 && !informational)
+  const isPill = asClonePill || (liveRenderingCount > 1 && decoration.pillable)
 
   // Reify-on-type: outline-row-specific implementation of the gesture the
   // pill hook delegates to us. Creates a wrapper block via
@@ -1360,20 +1357,20 @@ export function OutlineItem({
   // later content changes flow through the effect below (external
   // updates) and `refreshVirtualPill` (live DOM updates during typing).
   const [isVirtualPill, setIsVirtualPill] = useState(() => {
-    if (informational) return false
+    if (!decoration.pillable) return false
     const link = parseSoleLink(item.block.content)
     return link != null && link.id !== item.block.id
   })
   useEffect(() => {
-    if (informational || hasChildren) {
+    if (!decoration.pillable || hasChildren) {
       setIsVirtualPill(false)
       return
     }
     const link = parseSoleLink(liveBlockContent)
     setIsVirtualPill(link != null && link.id !== item.block.id)
-  }, [liveBlockContent, informational, hasChildren, item.block.id])
+  }, [liveBlockContent, decoration.pillable, hasChildren, item.block.id])
   const refreshVirtualPill = useCallback(() => {
-    if (informational || hasChildren) {
+    if (!decoration.pillable || hasChildren) {
       setIsVirtualPill(false)
       return
     }
@@ -1382,7 +1379,7 @@ export function OutlineItem({
     const live = serializeEditorDOM(el)
     const link = parseSoleLink(live)
     setIsVirtualPill(link != null && link.id !== item.block.id)
-  }, [informational, hasChildren, item.block.id])
+  }, [decoration.pillable, hasChildren, item.block.id])
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
   // gestures that flow through it. We give it the data-derived `isPill`,
@@ -1434,7 +1431,7 @@ export function OutlineItem({
   const handleRowClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!isPill || isEditingPill) return
-      if (informational) return
+      if (!decoration.draggable) return
       const target = e.target as HTMLElement
       if (target.closest('.block-editor-input')) return
       if (target.closest('.outline-item-bullet')) return
@@ -1448,7 +1445,7 @@ export function OutlineItem({
       editor.focus()
       setCursorAtEnd(editor)
     },
-    [isPill, isEditingPill, informational],
+    [isPill, isEditingPill, decoration.draggable],
   )
 
   const handleBlur = useCallback(async () => {
@@ -1618,7 +1615,7 @@ export function OutlineItem({
           placementId={item.placement.id}
           placementCount={item.placementCount}
           parentBlockId={parentBlockId}
-          dndDisabled={informational}
+          dndDisabled={!decoration.draggable}
           onRowContextMenu={handleRowContextMenu}
           layoutId={decoration.motion ? `row:${item.placement.id}` : undefined}
           bullet={
@@ -1688,7 +1685,7 @@ export function OutlineItem({
       placementId={item.placement.id}
       placementCount={item.placementCount}
       parentBlockId={parentBlockId}
-      dndDisabled={informational}
+      dndDisabled={!decoration.draggable}
       pillMode={isPill || isVirtualPill}
       {...((isPill && isEditingPill) || isVirtualPill
         ? {
@@ -1776,7 +1773,7 @@ export function OutlineItem({
       }
       rowExtras={
         <>
-          {decoration.trailingChips.length > 0 && (
+          {decoration.chips && decoration.trailingChips.length > 0 && (
             <div className="block-decoration-chips">
               {decoration.trailingChips}
             </div>

@@ -10,6 +10,7 @@ import { DisclosureToggle } from './DisclosureToggle.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertyField } from './PropertyField.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
+import { listingRow } from '../lib/decoration.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
 export interface BlockPropertiesSectionProps {
@@ -106,8 +107,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       // routes Backspace/Delete-on-selected to remove the
                       // property from this block. For tag-bound props the
                       // detached def re-surfaces in the dashed-pill tray
-                      // above. `informational` keeps the row from recursing
-                      // into its own panels and suppresses inline chips.
+                      // above. The listing capabilities keep the row from
+                      // dragging or indenting, and `chips: false` keeps the
+                      // definition's editors off a surface where the user is
+                      // entering a VALUE rather than configuring the field.
                       <OutlineItem
                         item={defBlock}
                         parentBlockId={PROPERTIES_BLOCK_ID}
@@ -117,7 +120,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         ancestorIds={[PROPERTIES_BLOCK_ID]}
                         onHoist={onHoist}
                         calendarMeta={null}
-                        informational
+                        decorationOverrides={listingRow()}
                         asClonePill
                         onDetachOverride={() => { void removeProperty(p.propertyId) }}
                       />

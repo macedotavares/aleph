@@ -4,6 +4,7 @@ import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/sha
 import { contentToPlainText } from '../lib/render-links.js'
 import { dayContextFromAncestors, formatDayNodeLabel } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
+import { listingRow } from '../lib/decoration.js'
 
 const ROOT_LABELS: Record<string, string> = {
   [DAYS_BLOCK_ID]: 'Calendar',
@@ -115,7 +116,7 @@ export function ListedBlockEntry({
           onHoist={handleHoist}
           calendarMeta={entryCalendarMeta}
           disableMorph
-          informational
+          decorationOverrides={listingRow()}
           rowExtrasAppend={onLinkMention ? (
             <button
               className="references-entry-link-button"

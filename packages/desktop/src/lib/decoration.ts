@@ -1,14 +1,14 @@
 // Decoration is the typed contract that drives the row primitive's
-// rendering. It replaces the ad-hoc context props (`calendarMeta`,
+// rendering. It replaced the ad-hoc context props (`calendarMeta`,
 // `informational`, `disableMorph`, …) accumulated on `OutlineItem` over
-// time.
+// time; `informational` is gone, and its eight suppressions are now
+// eight fields a surface sets by name.
 //
 // Three sources combine into the final Decoration:
 //   1. defaultsFor(role) — per-kind base. Same block in any context
 //      starts here.
-//   2. Context overrides — partial Decoration passed by the caller for
-//      per-call needs (e.g. `informational: true` => motion off,
-//      belowSlots empty).
+//   2. Context overrides — partial Decoration passed by the caller,
+//      naming the capabilities this surface gives up (see `listingRow`).
 //   3. Block-specific computation — performed inside
 //      `useBlockDecoration` (which calls `defaultsFor` then merges
 //      block-derived chips like the property-def TypeChip).
@@ -51,21 +51,79 @@ export interface Decoration {
   /**
    * Inline expansion slots rendered under the row when not collapsed.
    * The order is the render order. An empty array means the row never
-   * shows anything below it (used for compact / informational modes).
+   * shows anything below it. See the note on `hoistable`: nothing reads
+   * this yet.
    */
   belowSlots: BelowSlot[]
   /**
    * Whether the row participates in shared-layout motion. False for
-   * informational copies (references panel entries, search results
-   * mirroring an outline placement) so two simultaneous mounts of the
-   * same layoutId don't visually teleport.
+   * listing copies (references panel entries, search results mirroring
+   * an outline placement) so two simultaneous mounts of the same
+   * layoutId don't visually teleport.
    */
   motion: boolean
   /**
    * Whether the bullet is hoist-clickable. False for anchor blocks
    * that should never be hoisted away from their canonical location.
+   *
+   * NOTE: declared and read by nothing, along with `belowSlots`. Both
+   * shipped with R0 ahead of their consumers. Setting either changes no
+   * behaviour today; wiring them is the `PropertyValueOutlineItem` fold,
+   * which restructures how `below` is composed.
    */
   hoistable: boolean
+  /**
+   * Whether {@link trailingChips} render at all.
+   *
+   * Separate from the array on purpose. An empty array means "this role
+   * has no chips of its own"; `chips: false` means "this surface does not
+   * show them", and a surface has to say which it means. The distinction
+   * is the whole reason a tag's field list can carry the type / multi /
+   * values editors while a block's properties table does not: one is
+   * where the definition is configured, the other is where a value is
+   * entered.
+   */
+  chips: boolean
+  /**
+   * Whether Tab / Shift+Tab reparent the placement.
+   *
+   * False on listing surfaces, which are not tree positions: indenting a
+   * property-def row in a schema panel would move the placement under its
+   * previous sibling, out of the listing's source, and the row would
+   * vanish. The editor still receives the focus event, which is all the
+   * user sees.
+   */
+  structural: boolean
+  /**
+   * Whether the row may dress itself as a pill — the diamond-bulleted
+   * clone form, or the sole-link "virtual" pill that appears the moment
+   * content becomes a bare link.
+   */
+  pillable: boolean
+  /**
+   * Whether the row can be dragged, and whether clicking it focuses the
+   * editor. Both are the same question — "is this row a thing you
+   * manipulate, or a thing you are being shown".
+   */
+  draggable: boolean
+}
+
+/**
+ * Every capability off: a row being shown rather than manipulated.
+ *
+ * Returned fresh each call so a caller can spread and override without
+ * touching a shared object. A surface that differs says so on the next
+ * line — `{ ...listingRow(), chips: true }` — which is the thing the
+ * `informational` boolean it replaced could not express.
+ */
+export function listingRow(): Partial<Decoration> {
+  return {
+    motion: false,
+    chips: false,
+    structural: false,
+    pillable: false,
+    draggable: false,
+  }
 }
 
 /**
@@ -85,6 +143,10 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children', 'properties', 'references', 'portal'],
         motion: true,
         hoistable: true,
+        chips: true,
+        structural: true,
+        pillable: true,
+        draggable: true,
       }
     case 'search':
       return {
@@ -96,6 +158,10 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children', 'references'],
         motion: true,
         hoistable: true,
+        chips: true,
+        structural: true,
+        pillable: true,
+        draggable: true,
       }
     case 'property-definition':
       return {
@@ -106,6 +172,10 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children', 'properties', 'references', 'portal'],
         motion: true,
         hoistable: true,
+        chips: true,
+        structural: true,
+        pillable: true,
+        draggable: true,
       }
     case 'calendar':
       return {
@@ -118,6 +188,10 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children'],
         motion: true,
         hoistable: true,
+        chips: true,
+        structural: true,
+        pillable: true,
+        draggable: true,
       }
     case 'anchor':
       return {
@@ -129,6 +203,10 @@ export function defaultsFor(role: BlockRole): Decoration {
         // Anchors are not user-hoistable away — they are the workspace
         // root navigation entries.
         hoistable: false,
+        chips: true,
+        structural: true,
+        pillable: true,
+        draggable: true,
       }
   }
 }
@@ -136,7 +214,7 @@ export function defaultsFor(role: BlockRole): Decoration {
 /**
  * Apply a partial override on top of a base decoration. Caller-provided
  * overrides win field-by-field. Used inside `OutlineItem` to translate
- * legacy props (`informational`, `disableMorph`) into Decoration deltas.
+ * `disableMorph` and caller overrides into Decoration deltas.
  */
 export function applyOverrides(
   base: Decoration,
@@ -144,23 +222,4 @@ export function applyOverrides(
 ): Decoration {
   if (!overrides) return base
   return { ...base, ...overrides }
-}
-
-/**
- * Convenience: an "informational" override switches motion off and
- * empties belowSlots. Used by references panels and search results so
- * a row rendered as an entry inside another panel doesn't recursively
- * expand its own panels (or duplicate motion layoutIds).
- */
-export const INFORMATIONAL_OVERRIDE: Partial<Decoration> = {
-  motion: false,
-  belowSlots: [],
-  // Hide the per-block decoration chips (TypeChip / MultiFlag /
-  // OptionsCount on property defs) in informational contexts — the
-  // block's properties table, TagSchemaList, references panels, etc.
-  // These editors are meant to live only on the hoisted-block title,
-  // where the user has navigated to *that* block specifically and is
-  // making config-level changes. Surfacing them inline turns every
-  // tagged row into a config bar.
-  trailingChips: [],
 }

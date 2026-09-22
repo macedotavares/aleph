@@ -6,6 +6,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
 import { useChildren } from '../hooks/useChildren.js'
+import { listingRow } from '../lib/decoration.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
@@ -45,9 +46,12 @@ function sanitizePropertyName(display: string): string {
 // standard contentEditable + updateBlock path, which cascades into
 // `block_properties.key` and rejects collisions server-side.
 //
-// `informational: true` opts out of motion + below-slot expansion so
-// the row doesn't try to host its own children/portal/references — the
-// schema panel is a listing surface, not a hosting surface.
+// A listing surface, so the row does not drag, indent, pillify or host
+// its own panels. `chips: true` is the exception that matters: this is
+// where a tag's fields are CONFIGURED, so each row carries the type,
+// multi, values-mode and suggest editors that name it. That is the
+// difference the `informational` boolean could not express — it stripped
+// the chips here too, silently contradicting the comment above.
 function TagSchemaList({
   tag,
   onHoist,
@@ -213,7 +217,7 @@ function TagSchemaList({
             ancestorIds={[PROPERTIES_BLOCK_ID]}
             onHoist={onHoist}
             calendarMeta={null}
-            informational
+            decorationOverrides={{ ...listingRow(), chips: true }}
             rowExtrasAppend={
               <>
                 <RequiredChip

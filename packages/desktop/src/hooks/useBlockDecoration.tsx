@@ -25,8 +25,8 @@ export interface BlockDecorationInput {
   ancestorIds: string[]
   /**
    * Caller-side overrides. Applied last, after the role default and
-   * any block-specific computation. Used for `informational`-style
-   * shorthand overrides.
+   * any block-specific computation. This is where a surface names the
+   * capabilities it gives up — see `listingRow` in lib/decoration.
    */
   overrides?: Partial<Decoration>
   /**

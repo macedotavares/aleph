@@ -37,7 +37,7 @@ const CLONE_WARNING_MS = 2500
 export interface UsePillModeEditorProps {
   divRef: RefObject<HTMLDivElement>
   // Current pill state. Caller derives from data (e.g. `placementCount
-  // + propValueRefCount > 1 && !informational`). The hook reseeds the
+  // + propValueRefCount > 1 && decoration.pillable`). The hook reseeds the
   // editor DOM when this transitions, but never mutates the seed input.
   isPill: boolean
   // True when the row's content is a sole link to another block (a
