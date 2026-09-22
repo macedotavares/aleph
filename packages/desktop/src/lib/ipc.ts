@@ -411,6 +411,14 @@ export async function deletePropertyDefinition(id: string): Promise<void> {
   return invoke<void>('delete_property_definition', { id })
 }
 
+/**
+ * Resolve a row typed inside a tag's `Fields` container into a bound
+ * property definition. Returns its id, or null when the row was not one.
+ */
+export async function bindTypedFieldRow(blockId: string): Promise<string | null> {
+  return invoke<string | null>('bind_typed_field_row', { blockId })
+}
+
 /** The definition's `Options` container block id, or null while it is freeform. */
 export async function getOptionsContainer(defId: string): Promise<string | null> {
   return invoke<string | null>('get_options_container', { defId })

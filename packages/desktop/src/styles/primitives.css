@@ -672,3 +672,37 @@
   color: var(--accent);
   font-weight: var(--weight-medium);
 }
+
+/* The `required` / `optional` word on a binding row inside a tag's Fields
+   container (decision #7). It replaced a right-aligned `!` / `∘` chip —
+   the "cryptic symbols on the right of the row" the program opened on.
+   Quiet until the row is under the cursor, so a list of fields reads as
+   names rather than as a column of states. */
+.binding-required-word {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0 var(--space-2);
+  margin-left: var(--space-2);
+  border-radius: var(--radius-xs);
+  font: inherit;
+  font-size: var(--text-small);
+  color: var(--ink-ghost);
+  cursor: pointer;
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.outline-item-row:hover .binding-required-word {
+  color: var(--ink-muted);
+}
+
+.binding-required-word:hover {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.binding-required-word.is-required {
+  color: var(--warn);
+}

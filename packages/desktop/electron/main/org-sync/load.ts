@@ -20,6 +20,7 @@ import {
   parseSolePlacementHeading,
   resolveDrawerKey,
   FIELDS_KIND,
+  OPTIONS_KIND,
   TEMPLATE_KIND,
   slugifyPropertyName,
   type OrgBlock,
@@ -796,6 +797,40 @@ function runRepairPasses(
   //     child of the tag block, a broadcast sourced from the tag block would
   //     clone the container itself onto every tagged block in the workspace.
   ensureTagContainers(db, now)
+
+  // 3c. Remove template copies that were cloned from a system container.
+  //
+  //     A `Fields` / `Template` / `Options` block is structure, never
+  //     content, so a copy of one should never have existed. A `syncTagTemplate`
+  //     that fell back to the tag block when a tag had no `Template`
+  //     container put one on every block carrying that tag — about 180 of
+  //     them in the author's workspace before it was caught.
+  //
+  //     Matched by `template_source_id` pointing at a container, so it only
+  //     ever removes blocks this bug created. Their children go with them:
+  //     a cloned container's contents are as meaningless as the container.
+  {
+    const bad = db
+      .prepare(
+        'SELECT b.id AS id FROM blocks b JOIN blocks src ON src.id = b.template_source_id ' +
+          'WHERE src.kind IN (?, ?, ?)',
+      )
+      .all(FIELDS_KIND, TEMPLATE_KIND, OPTIONS_KIND) as Array<{ id: string }>
+    if (bad.length > 0) {
+      const trash = db.prepare(
+        'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)',
+      )
+      const kids = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?')
+      const seen = new Set<string>()
+      const sweep = (id: string): void => {
+        if (seen.has(id)) return
+        seen.add(id)
+        trash.run(id, now)
+        for (const k of kids.all(id) as Array<{ block_id: string }>) sweep(k.block_id)
+      }
+      for (const row of bad) sweep(row.id)
+    }
+  }
 
   // 4. Broadcast each tag's template. Catches drift from direct org edits and
   //    brings blocks tagged before the template existed up to date.

@@ -5,16 +5,23 @@
 // by joining against this table.
 
 import type { Block } from '@aleph/shared'
+import { fieldsParentsOfBlock, reconcileTagFields } from './blocks.js'
 import { AppError, nowMs, toBlock, type BlockRow, type Ctx } from './context.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   const now = nowMs()
+  // Captured before the trash row lands, so the containers are still
+  // reachable; reconciled after, so they see the block as gone.
+  const fieldsParents = fieldsParentsOfBlock(ctx, blockId)
 
   ctx.db
     .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
     .run(blockId, now)
 
   cascadeTrashTemplateCopies(ctx, blockId, now)
+  // Trashing a definition unbinds it from every tag that bound it — the
+  // binding is a placement, and the placement's block is gone.
+  for (const fields of fieldsParents) reconcileTagFields(ctx, fields)
 
   ctx.requestOrgSync()
 }

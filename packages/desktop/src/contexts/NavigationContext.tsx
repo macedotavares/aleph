@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { localDataService } from '../services/local-data-service.js'
 
 export type Section = 'calendar' | 'library' | 'tags' | 'properties' | 'graph'
 
 export type AppView =
   | { type: 'section'; section: Section; focusBlockId?: string }
-  | { type: 'tag'; tag: string }
   | {
       type: 'block'
       rootId: string
@@ -39,6 +39,7 @@ function sectionForRoot(rootId: string): Section {
   if (rootId === DAYS_BLOCK_ID) return 'calendar'
   if (rootId === PROPERTIES_BLOCK_ID) return 'properties'
   if (rootId === LIBRARY_BLOCK_ID) return 'library'
+  if (rootId === TAGS_BLOCK_ID) return 'tags'
   return 'library'
 }
 
@@ -50,7 +51,6 @@ function isSameView(a: AppView, b: AppView): boolean {
     // history stack records the focus change.
     return a.focusBlockId === (b as typeof a).focusBlockId
   }
-  if (a.type === 'tag' && b.type === 'tag') return a.tag === b.tag
   if (a.type === 'block' && b.type === 'block') return a.blockId === b.blockId
   return false
 }
@@ -108,8 +108,28 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     pushView({ type: 'section', section: 'graph', focusBlockId: blockId })
   }, [pushView])
 
+  // A tag page IS the tag block, hoisted in the ordinary outliner
+  // (decision #5). There used to be a `{ type: 'tag' }` view backed by a
+  // 702-line `TagView`, so the same tag reached two ways gave two different
+  // pages — one with a bespoke Properties panel, one with the real `Fields`
+  // container. The block is the page; there is nowhere for them to diverge.
+  //
+  // `getOrCreateTagBlock` is find-or-create, so navigating to a brand-new
+  // tag springs its block into existence exactly as the old view did.
   const navigateToTag = useCallback((tag: string) => {
-    pushView({ type: 'tag', tag })
+    void localDataService.getOrCreateTagBlock(tag).then((blockId) => {
+      pushView({
+        type: 'block',
+        rootId: TAGS_BLOCK_ID,
+        blockId,
+        // The stack is the ANCESTORS; the hoisted block is `blockId` and is
+        // not repeated here. `Outliner` reads the last entry as the current
+        // parent, so including the block made it its own parent — which
+        // dropped the tag's references panel and listed its own placement
+        // under "Cloned in".
+        hoistStack: [TAGS_BLOCK_ID],
+      })
+    })
   }, [pushView])
 
   const navigateToBlock = useCallback((blockId: string, fullPath: string[], propertyContext?: string | null) => {

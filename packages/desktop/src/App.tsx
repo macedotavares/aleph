@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
-import { TagView } from './components/TagView.js'
 import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
@@ -420,9 +419,7 @@ function AppContent() {
 
   let body: React.ReactNode
 
-  if (view.type === 'tag') {
-    body = <TagView tag={view.tag} />
-  } else if (view.type === 'block') {
+  if (view.type === 'block') {
     body = (
       <Outliner
         key={`root:${view.rootId}`}

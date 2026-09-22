@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { generateKeyBetween, DAYS_BLOCK_ID } from '@aleph/shared'
+import { generateKeyBetween, DAYS_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -358,6 +358,19 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
     ctx.requestFocus(newItem.block.id)
   }, [hoistedBlockId, items, bump, ctx])
 
+// What a nested `OutlineItem` gets from its parent, the hoisted view has
+  // to supply itself — otherwise a row behaves differently purely because
+  // the user hoisted into its container. Two cases carry a tag: the hoisted
+  // block IS a tag, or its parent is (hoisted into `Fields` / `Template`).
+  const hoistParentId = hoistStack[hoistStack.length - 1] ?? null
+  const { block: hoistParentBlock } = useBlock(
+    hoistStack[hoistStack.length - 2] === TAGS_BLOCK_ID ? (hoistParentId ?? '') : '',
+  )
+  const tagContext =
+    hoistParentId === TAGS_BLOCK_ID
+      ? (hoistedBlock?.content ?? null)
+      : (hoistParentBlock?.content ?? null)
+
   if (loading && items.length === 0) return null
 
   // Calendar children (years/months/days) are not user-creatable; suppress
@@ -367,6 +380,7 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   // that the next refilter wouldn't recognize.
   const showAddRow = !calendarMeta && !isSearchKind
 
+
   return (
     <>
       {items.map((item, index) => (
@@ -374,6 +388,8 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
           key={item.block.id}
           item={item}
           parentBlockId={hoistedBlockId}
+          parentKind={hoistedBlock?.kind ?? null}
+          tagContext={tagContext}
           grandparentBlockId={null}
           siblings={items}
           selfIndex={index}

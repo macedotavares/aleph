@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, generateKeyBetween } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -29,6 +29,7 @@ import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 
+import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -165,6 +166,13 @@ interface OutlineItemProps {
    * be recognised as a definition and keep its editors.
    */
   parentKind?: BlockKind | null | undefined
+  /**
+   * The tag whose subtree this row sits in, when it sits in one. Only an
+   * ancestor knows it, and a binding inside a `Fields` container needs it:
+   * `required` is per-(tag, property), so the word has no meaning without
+   * the tag.
+   */
+  tagContext?: string | null | undefined
   decorationOverrides?: Partial<import('../lib/decoration.js').Decoration> | undefined
   // Force this rendering to display as a non-editable clone pill (with
   // the diamond bullet), regardless of the block's actual rendering
@@ -197,6 +205,7 @@ export function OutlineItem({
   belowSlotAppend,
   rowExtrasAppend,
   parentKind,
+  tagContext,
   decorationOverrides,
   asClonePill,
   onDetachOverride,
@@ -221,6 +230,11 @@ export function OutlineItem({
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
     return d
   })()
+  // A tag block names the subtree below it, so its children and everything
+  // under them can tell which tag they configure.
+  const isTagBlock = item.placement.parentId === TAGS_BLOCK_ID
+  const childTagContext = isTagBlock ? item.block.content : (tagContext ?? null)
+
   // A property definition opens into its settings rows, which are drawn from
   // the block itself — so the role has to be known before the collapse key
   // and the disclosure state, both of which depend on it.
@@ -1484,6 +1498,20 @@ export function OutlineItem({
     if (!tagsLoaded) return  // guard: tags still loading after remount — don't auto-trash
     const el = divRef.current
     const content = el ? serializeEditorDOM(el) : ''
+    // A row typed inside a tag's `Fields` container resolves to a property
+    // definition bound to that tag. Blur is the commit point the codebase
+    // already uses for this shape of conversion (sole-link → clone, just
+    // below), and it keeps a half-typed name from minting a property.
+    if (parentKind === FIELDS_KIND && content.length > 0) {
+      const defId = await localDataService.bindTypedFieldRow(item.block.id)
+      if (defId !== null && defId !== item.block.id) {
+        // Global: this created a definition, bound it to a tag and replaced
+        // a row — the Properties anchor, the tag's fields and this outline
+        // all moved.
+        bump()
+        return
+      }
+    }
     if (content.length === 0 && tags.length === 0) {
       // Clones and blocks with children are preserved when blank — auto-trash
       // would silently destroy meaningful structure. The empty row stays put
@@ -1661,6 +1689,7 @@ export function OutlineItem({
               item={child}
               parentBlockId={item.block.id}
               parentKind={item.block.kind}
+              tagContext={childTagContext}
               parentPlacementId={item.placement.id}
               grandparentBlockId={parentBlockId}
               siblings={children}
@@ -1925,6 +1954,12 @@ export function OutlineItem({
               referenceCount={liveReferenceCount}
             />
           )}
+          {parentKind === FIELDS_KIND && tagContext && role.role === 'property-definition' && (
+            // A binding inside a tag's `Fields` container carries the one
+            // thing the definition itself cannot: whether this tag requires
+            // it. A word, in the row, never a glyph on the right.
+            <BindingRequiredWord tag={tagContext} propertyId={item.block.id} />
+          )}
           {rowExtrasAppend}
         </>
       }
@@ -1996,6 +2031,7 @@ export function OutlineItem({
                 item={child}
                 parentBlockId={item.block.id}
                 parentKind={item.block.kind}
+                tagContext={childTagContext}
                 parentPlacementId={item.placement.id}
                 grandparentBlockId={parentBlockId}
                 siblings={children}

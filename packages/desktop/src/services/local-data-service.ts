@@ -109,6 +109,7 @@ export interface LocalDataService {
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch): Promise<PropertyDefinition>
   deletePropertyDefinition(id: string): Promise<void>
   getOptionsContainer(defId: string): Promise<string | null>
+  bindTypedFieldRow(blockId: string): Promise<string | null>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
   getPropertyDefinition(id: string): Promise<PropertyDefinition>
   getOrCreateToday(): Promise<CalendarPath>
@@ -227,6 +228,7 @@ class ElectronLocalDataService implements LocalDataService {
   }
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
+  bindTypedFieldRow(blockId: string) { return ipc.bindTypedFieldRow(blockId) }
   getPropertyDefinitions() { return ipc.getPropertyDefinitions() }
   getPropertyDefinition(id: string) { return ipc.getPropertyDefinition(id) }
   getOrCreateToday() { return ipc.getOrCreateToday() }

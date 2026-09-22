@@ -26,7 +26,10 @@ import type {
 } from '@aleph/shared'
 import { flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
-import { resolveTagForTemplateBlock, syncTagTemplate } from './blocks.js'
+import { resolveTagForTemplateBlock, syncTagTemplate,
+  fieldsParentOfPlacement,
+  reconcileTagFields,
+} from './blocks.js'
 
 /**
  * Path used to render the breadcrumb bar above a hoisted block.
@@ -344,10 +347,15 @@ export function createPlacement(
  * rows; trashBlock remains the right call when only one placement exists.
  */
 export function removePlacement(ctx: Ctx, placementId: string): void {
+  // Captured BEFORE the delete: afterwards there is no row to ask.
+  const fieldsParent = fieldsParentOfPlacement(ctx, placementId)
   const rows = ctx.db.prepare('DELETE FROM placements WHERE id = ?').run(placementId).changes
   if (rows === 0) {
     throw AppError.notFound(placementId)
   }
+  // Deleting the row inside a tag's `Fields` container IS unbinding the
+  // property from the tag. No separate "remove from schema" command.
+  if (fieldsParent !== null) reconcileTagFields(ctx, fieldsParent)
 
   ctx.requestOrgSync()
 }
@@ -358,6 +366,10 @@ export function movePlacement(
   newParentId: string | null,
   newPosition: string,
 ): Placement {
+  // Both ends matter: dragging a definition OUT of a Fields container
+  // unbinds it, dragging one IN binds it, and reordering inside one changes
+  // the schema's column order.
+  const fromFields = fieldsParentOfPlacement(ctx, placementId)
   const rows = ctx.db
     .prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
     .run(newParentId, newPosition, placementId).changes
@@ -365,6 +377,9 @@ export function movePlacement(
   if (rows === 0) {
     throw AppError.notFound(placementId)
   }
+  const toFields = fieldsParentOfPlacement(ctx, placementId)
+  if (fromFields !== null) reconcileTagFields(ctx, fromFields)
+  if (toFields !== null && toFields !== fromFields) reconcileTagFields(ctx, toFields)
 
   const row = requireRow(
     rawGet(

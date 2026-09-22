@@ -287,14 +287,21 @@ export function resolveTagForTemplateBlock(
 export function syncTagTemplate(ctx: Ctx, tag: string, now: number): void {
   const { db } = ctx
   const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
-  // The SOURCE is the tag's `Template` container, falling back to the tag
-  // block itself while a tag has not been migrated.
+  // The SOURCE is the tag's `Template` container, and ONLY that.
   //
-  // This fallback is load-bearing in the other direction too: once `Fields`
-  // exists as a child of the tag block, broadcasting from the tag block
-  // would clone the container — and every binding inside it — onto every
-  // block carrying the tag.
-  const sourceParent = getTagContainer(ctx, tagBlockId, TEMPLATE_KIND) ?? tagBlockId
+  // There used to be a `?? tagBlockId` fallback here for unmigrated tags.
+  // It did exactly the damage this comment warned about: once `Fields` is a
+  // child of the tag block, sourcing from the tag block clones the container
+  // onto every block carrying the tag. It put ~180 blocks named "Fields"
+  // into the real workspace before a test caught it — and the test that was
+  // supposed to catch it used a fixture that HAD a Template container, so it
+  // never took the fallback.
+  //
+  // The fallback was unnecessary as well as harmful: `ensureTagContainers`
+  // runs at load and gives any tag with loose children a Template container,
+  // and it runs BEFORE this broadcast. No container means no template.
+  const sourceParent = getTagContainer(ctx, tagBlockId, TEMPLATE_KIND)
+  if (sourceParent === null) return
   const taggedBlocks = rawRows(db, 'SELECT block_id FROM block_tags WHERE tag = ?', [
     tag,
   ]).map((row) => row[0] as string)
@@ -370,9 +377,14 @@ function ensureTemplateSeeded(
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
       'AND b.id NOT IN (SELECT id FROM property_definitions) ' +
+      // A system container is structure, never content. This is the second
+      // lock on the same door as the caller's: whatever parent is passed in,
+      // `Fields`, `Template` and `Options` are not things to clone onto a
+      // tagged block.
+      'AND (b.kind IS NULL OR b.kind NOT IN (?, ?, ?)) ' +
       "AND b.content != '' " +
       'ORDER BY p.position ASC',
-    [sourceParent],
+    [sourceParent, FIELDS_KIND, TEMPLATE_KIND, OPTIONS_KIND],
   )
   for (const child of sourceChildren) {
     const srcChildId = child[0] as string
@@ -2497,6 +2509,144 @@ function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(randomUUID(), containerId, defId, `a${maxPos + 1}`, now)
   return containerId
+}
+
+/**
+ * Rewrite a tag's bindings from what its `Fields` container now holds.
+ *
+ * This is what makes an outline operation a schema operation. The container's
+ * child placements ARE the bindings — that is the shape the org file carries
+ * — so dragging a definition in, dragging it out, reordering it or deleting
+ * the row has to move `tag_properties` with it. Otherwise the index disagrees
+ * with the file until the next launch silently corrects it.
+ *
+ * Idempotent, and safe to call for any parent: a parent that is not a Fields
+ * container returns immediately. `required` is per-(tag, property) and lives
+ * on the container's drawer, so it is carried across the rewrite by id.
+ */
+export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
+  const { db } = ctx
+  const kind = scalar<string>(db, 'SELECT kind FROM blocks WHERE id = ?', [fieldsBlockId])
+  if (kind !== FIELDS_KIND) return
+  const tag = scalar<string>(
+    db,
+    'SELECT t.content FROM placements p JOIN blocks t ON t.id = p.parent_id WHERE p.block_id = ?',
+    [fieldsBlockId],
+  )
+  if (tag === undefined || tag === null || tag === '') return
+
+  const bound = rawRows(
+    db,
+    'SELECT p.block_id FROM placements p ' +
+      'WHERE p.parent_id = ? ' +
+      '  AND p.block_id IN (SELECT id FROM property_definitions) ' +
+      '  AND p.block_id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY p.position ASC',
+    [fieldsBlockId],
+  ).map(r => r[0] as string)
+
+  const now = nowMs()
+  const wasRequired = new Set(
+    rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ? AND required = 1', [
+      tag,
+    ]).map(r => r[0] as string),
+  )
+  db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
+  const insert = db.prepare(
+    'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, required, created_at) ' +
+      'VALUES (?, ?, ?, ?, ?)',
+  )
+  bound.forEach((propertyId, i) => {
+    insert.run(tag, propertyId, i, wasRequired.has(propertyId) ? 1 : 0, now)
+  })
+}
+
+/**
+ * A row typed inside a tag's `Fields` container becomes a field.
+ *
+ * This is how a tag gains a property now that the bespoke tag page is gone:
+ * you type a name in the outline, exactly as you would add any other block,
+ * and the row resolves to a property definition bound to the tag. No draft
+ * row, no autocomplete panel, no "+ Add property" button — the outline
+ * operation IS the schema operation.
+ *
+ * The typed block is a placeholder: it is replaced by a `ref:` clone of the
+ * definition (found by name, created if new) and then trashed, so the
+ * container ends up holding the same thing it would have held if the
+ * definition had been dragged in. Returns the definition's id, or null when
+ * there was nothing to do.
+ */
+export function bindTypedFieldRow(ctx: Ctx, blockId: string): string | null {
+  const { db } = ctx
+  const name = (scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [blockId]) ?? '').trim()
+  if (name === '') return null
+  // Already a definition (dragged in, or renamed in place) — nothing to
+  // resolve, but the tag's column order may have changed.
+  const isDef = scalar<number>(
+    db,
+    'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)',
+    [blockId],
+  )
+  const fieldsParents = fieldsParentsOfBlock(ctx, blockId)
+  if (fieldsParents.length === 0) return null
+  if (isDef) {
+    for (const fields of fieldsParents) reconcileTagFields(ctx, fields)
+    return blockId
+  }
+
+  const now = nowMs()
+  const defId = findOrCreatePropertyDefinition(db, name, now, null)
+  for (const fields of fieldsParents) {
+    const position =
+      scalar<string>(db, 'SELECT position FROM placements WHERE block_id = ? AND parent_id = ?', [
+        blockId,
+        fields,
+      ]) ?? indexToKey(0)
+    // Replace the placeholder placement rather than repointing it. The
+    // serializer picks the EARLIEST-inserted placement as the one that
+    // renders full content, and the placeholder's row predates the
+    // definition's placement under the Properties anchor — so an UPDATE
+    // would leave the definition rendering in full under the tag and as a
+    // link under Properties, which is backwards, and duplicated once the
+    // Properties anchor synthesises it too.
+    db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, fields)
+    db.prepare(
+      'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' +
+        'VALUES (?, ?, ?, ?, ?, 1)',
+    ).run(randomUUID(), defId, fields, position, now)
+  }
+  // The placeholder has served its purpose. Trash it only when nothing else
+  // holds it — the user may have typed into a block that lives elsewhere too.
+  const remaining =
+    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [blockId]) ?? 0
+  if (remaining === 0) {
+    db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(blockId, now)
+  }
+  for (const fields of fieldsParents) reconcileTagFields(ctx, fields)
+  ctx.requestOrgSync()
+  return defId
+}
+
+/** The `Fields` container a placement sits in, if it sits in one. */
+export function fieldsParentOfPlacement(ctx: Ctx, placementId: string): string | null {
+  return (
+    scalar<string>(
+      ctx.db,
+      'SELECT p.parent_id FROM placements p JOIN blocks b ON b.id = p.parent_id ' +
+        'WHERE p.id = ? AND b.kind = ?',
+      [placementId, FIELDS_KIND],
+    ) ?? null
+  )
+}
+
+/** Every `Fields` container currently holding `blockId`. */
+export function fieldsParentsOfBlock(ctx: Ctx, blockId: string): string[] {
+  return rawRows(
+    ctx.db,
+    'SELECT p.parent_id FROM placements p JOIN blocks b ON b.id = p.parent_id ' +
+      'WHERE p.block_id = ? AND b.kind = ?',
+    [blockId, FIELDS_KIND],
+  ).map(r => r[0] as string)
 }
 
 /** The definition's `Options` container, or null while it is freeform. */

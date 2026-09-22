@@ -1,0 +1,149 @@
+// A tag has ONE page.
+//
+// Reported 2026-09-23 with two screenshots: clicking a tag pill opened a
+// bespoke `TagView` (its own "Properties" panel, "Default content" and
+// "Tagged blocks"), while hoisting the same tag from the Tags outline showed
+// the real `Fields` container and the references panel. Same tag, two pages,
+// nothing keeping them in step.
+//
+// `TagView` is gone (702 lines) and both routes now hoist the tag block, so
+// there is nowhere for them to diverge. This test is what says so.
+
+import { expect, test } from '@playwright/test'
+import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import type { Page } from 'playwright'
+
+function row(page: Page, text: string) {
+  return page
+    .locator('.outline-item-row')
+    .filter({
+      has: page.locator('.block-editor-input, .clone-pill', {
+        hasText: new RegExp(`^${text}$`),
+      }),
+    })
+    .first()
+}
+
+async function expand(page: Page, text: string) {
+  await row(page, text).locator('.outline-item-bullet').first().click()
+  await page.waitForTimeout(400)
+}
+
+/**
+ * The Tags anchor itself, not whatever was last hoisted inside it.
+ *
+ * The sidebar remembers a section's last view, so clicking `Tags` after
+ * visiting a tag reopens that tag. The breadcrumb is the way back to the
+ * root — and its presence is itself the proof that a tag page is an
+ * ordinary hoisted block.
+ */
+async function gotoTagsRoot(page: Page) {
+  await page.locator('.sidebar-item-label', { hasText: 'Tags' }).first().click()
+  await page.waitForTimeout(400)
+  const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
+  if (await crumb.count() > 0) {
+    await crumb.click()
+    await page.waitForTimeout(500)
+  }
+}
+
+/** What the tag page shows, as a comparable shape. */
+async function pageShape(page: Page) {
+  return {
+    title: (await page.locator('.hoist-title').innerText()).trim(),
+    rows: await page.locator('.outline-item-row .block-editor-input, .outline-item-row .clone-pill')
+      .allInnerTexts(),
+    sections: await page.locator('.references-subsection .disclosure-toggle-label, .references-heading')
+      .allInnerTexts(),
+  }
+}
+
+test.describe('one tag, one page', () => {
+  test('clicking a tag and hoisting it land on the same thing', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      // ---- route A: click the tag pill on a tagged block ---------------
+      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
+      await page.waitForTimeout(400)
+      await page.locator('.block-tag', { hasText: 'task' }).first().click()
+      await page.waitForTimeout(700)
+      const viaPill = await pageShape(page)
+
+      // ---- route B: Tags, then hoist the tag ---------------------------
+      await gotoTagsRoot(page)
+      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(700)
+      const viaHoist = await pageShape(page)
+
+      expect(viaPill.title).toBe('task')
+      expect(viaHoist).toEqual(viaPill)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('the tag page lists what carries the tag', async () => {
+    // `TagView`'s "Tagged blocks" was the one thing the outliner lacked, and
+    // therefore the only reason the two pages could not be one. It is a
+    // references subsection now.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoTagsRoot(page)
+      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(700)
+      await expect(page.locator('.references-section')).toContainText('Tagged with this')
+      await expect(page.locator('.references-section')).toContainText('Write the thing')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('a binding carries its required word, and nothing else on the right', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoTagsRoot(page)
+      await expand(page, 'task')
+      await expand(page, 'Fields')
+      const binding = row(page, 'status')
+      await expect(binding.locator('.binding-required-word')).toHaveText('optional')
+      await binding.locator('.binding-required-word').click()
+      await page.waitForTimeout(500)
+      await expect(binding.locator('.binding-required-word')).toHaveText('required')
+      // The chips it replaced are gone from the app entirely.
+      await expect(page.locator('.property-decoration-chip')).toHaveCount(0)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('typing a row in Fields creates and binds a field', async () => {
+    // No draft row, no "+ Add property" button: the outline operation is the
+    // schema operation.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoTagsRoot(page)
+      await expand(page, 'task')
+      // Hoist into `Fields` and use the outliner's own add row — the same
+      // gesture that adds a block anywhere else in the app.
+      await row(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(700)
+      await page.locator('.outline-item-add-row').first().click()
+      await page.waitForTimeout(400)
+      await page.keyboard.type('publisher')
+      await page.locator('.hoist-title').first().click()
+      await page.waitForTimeout(1200)
+
+      await expect(row(page, 'publisher')).toBeVisible()
+      // …and it is a real definition under the Properties anchor.
+      await page.locator('.sidebar-item-label', { hasText: 'Properties' }).first().click()
+      await page.waitForTimeout(500)
+      await expect(row(page, 'publisher')).toBeVisible()
+    } finally {
+      await ws.close()
+    }
+  })
+})

@@ -264,6 +264,84 @@ describe('the template broadcast', () => {
   })
 })
 
+describe('a tag with NO Template container', () => {
+  // The case the first version of these tests missed, and it cost ~180 junk
+  // blocks in the real workspace. `CONTAINERS` has a Template container, so
+  // the fixture never took `syncTagTemplate`'s fallback to the tag block —
+  // and that fallback cloned `Fields` onto every block carrying the tag.
+  const NO_TEMPLATE = SCHEMA_DRAWER.replace('**** Tracklist\n**** Notes\n', '')
+
+  it('broadcasts nothing at all', () => {
+    const seeded = withCtx((ctx) => {
+      loadWorkspace(ctx.db, NO_TEMPLATE)
+      syncTagTemplate(ctx, 'album', Date.now())
+      return (
+        ctx.db
+          .prepare(
+            'SELECT b.content AS content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+              'WHERE p.parent_id = ?',
+          )
+          .all('aa000000-0000-4000-a000-000100000001') as Array<{ content: string }>
+      ).map(r => r.content)
+    })
+    expect(seeded).toEqual([])
+  })
+
+  it('never puts a container on a tagged block', () => {
+    const containers = withCtx((ctx) => {
+      loadWorkspace(ctx.db, NO_TEMPLATE)
+      syncTagTemplate(ctx, 'album', Date.now())
+      return (
+        ctx.db
+          .prepare("SELECT COUNT(*) AS n FROM blocks WHERE content IN ('Fields','Template','Options')")
+          .get() as { n: number }
+      ).n
+    })
+    // Only the tag's own `Fields`, created by the migration.
+    expect(containers).toBe(1)
+  })
+
+  it('sweeps copies an older build already made', () => {
+    // The repair for the damage that shipped. A copy whose
+    // `template_source_id` points at a container should never have existed,
+    // so it is trashed on the next load — along with its children, which are
+    // as meaningless as the container.
+    const remaining = withCtx((ctx) => {
+      loadWorkspace(ctx.db, CONTAINERS)
+      const fieldsId = ctx.db
+        .prepare("SELECT id FROM blocks WHERE kind = 'fields'")
+        .get() as { id: string }
+      const copyId = 'dd000000-0000-4000-a000-000000000001'
+      const now = Date.now()
+      ctx.db
+        .prepare(
+          'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
+            "VALUES (?, 'Fields', NULL, 'album', ?, ?, ?)",
+        )
+        .run(copyId, fieldsId.id, now, now)
+      ctx.db
+        .prepare(
+          'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run('dd000000-0000-4000-a000-0000000000p1', copyId, 'aa000000-0000-4000-a000-000100000001', 'a0', now)
+
+      loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
+      return (
+        ctx.db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM blocks WHERE content = 'Fields' " +
+              'AND template_source_id IS NOT NULL ' +
+              // Trashing leaves the row in `blocks`; the org writer is what
+              // drops it, so "gone" means "no longer reachable".
+              'AND id NOT IN (SELECT block_id FROM trash)',
+          )
+          .get() as { n: number }
+      ).n
+    })
+    expect(remaining).toBe(0)
+  })
+})
+
 describe('binding a property through the service', () => {
   it('creates the container on first use and places a ref clone', () => {
     const out = withCtx((ctx) => {

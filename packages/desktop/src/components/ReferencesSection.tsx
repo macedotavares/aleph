@@ -1,5 +1,8 @@
 import { useState, useCallback } from 'react'
 import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
+import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { useBlock } from '../hooks/useBlock.js'
+import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
@@ -28,6 +31,15 @@ interface ReferencesSectionProps {
 }
 
 export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigateAbsolute }: ReferencesSectionProps) {
+  // A tag block lists what carries it. This used to be `TagView`'s "Tagged
+  // blocks" panel — the one thing the bespoke tag page had that the outliner
+  // did not, and therefore the only reason the two pages could not be one.
+  // It is a references subsection like any other: `useBlocksByTag` already
+  // returns `ReferenceEntry[]`, the same shape every other subsection takes.
+  const isTagBlock = currentParentId === TAGS_BLOCK_ID
+  const { block: tagBlock } = useBlock(isTagBlock ? blockId : '')
+  const tagName = isTagBlock ? (tagBlock?.content ?? '') : ''
+  const { blocks: taggedBlocks } = useBlocksByTag(tagName)
   const {
     references,
     unlinkedMentions,
@@ -63,6 +75,8 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
     [blockId, bump],
   )
 
+  const hasTagged = isTagBlock && tagName !== ''
+
   if (loading || !references) return null
 
   const hasMentions = references.mentionedInTotal > 0
@@ -73,7 +87,12 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   // why we no longer trust `total` in isolation.
   const showUnlinked = (unlinkedMentions?.entries.length ?? 0) > 0
 
-  if (!hasMentions && !hasClones && !hasProperties && !hasUsedByTags && !showUnlinked) return null
+  if (
+    !hasMentions && !hasClones && !hasProperties && !hasUsedByTags &&
+    !showUnlinked && !hasTagged
+  ) {
+    return null
+  }
 
   // Give the references panel its own collapse state — blocks listed here
   // default collapsed, user toggles don't leak into the main outliner's state.
@@ -82,6 +101,17 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
       <ExpansionDepthBoundary>
       <div className="references-section">
         <div className="references-heading">References</div>
+
+        {hasTagged && (
+          <ReferenceSubsection
+            title="Tagged with this"
+            entries={taggedBlocks}
+            total={taggedBlocks.length}
+            defaultExpanded
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
+          />
+        )}
 
         {hasMentions && (
           <ReferenceSubsection
@@ -156,7 +186,8 @@ interface ReferenceSubsectionProps {
   entries: ReferenceEntry[]
   total: number
   defaultExpanded: boolean
-  onLoadMore: () => void
+  /** Absent when the subsection has no paging — the tagged list loads whole. */
+  onLoadMore?: (() => void) | undefined
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
   onToggle?: (expanded: boolean) => void

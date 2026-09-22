@@ -129,6 +129,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   deletePropertyDefinition(id: string) { return this.raw.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return this.raw.getOptionsContainer(defId) }
+  bindTypedFieldRow(blockId: string) { return this.raw.bindTypedFieldRow(blockId) }
 
   // ---- bypass auto-record (callers use ./record.ts helpers when they want history) ----
   movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
