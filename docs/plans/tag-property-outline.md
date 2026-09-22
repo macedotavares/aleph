@@ -139,6 +139,14 @@ sound, and `org-sync/tag-schema-roundtrip.test.ts` keeps it that way.
 | 9 | Deleting a tag block | **Warn, then strip the tag everywhere** |
 | 10 | How far row-primitive convergence goes | **Full convergence** |
 | 11 | Undo coverage | **Yes, for everything this program touches** |
+| 12 | Shape of the value-entry modes *(added 2026-09-22)* | **Two independent settings** — `freeform`/`fixed options`, plus a separate `suggest from saved values` toggle |
+| 13 | When the declaration lands *(added 2026-09-22)* | **Split** — the flag now, as its own stage; the node-looking rows stay at #6 |
+
+Decisions 12 and 13 are planned in
+[`property-value-modes.md`](./property-value-modes.md). They refine #6: a
+definition's synthesised rows become Type / Multi / **Values** / **Suggest
+saved**, and the `Options` container is created only when `Values` is
+`fixed options`.
 
 ### 1 — The tag page is two containers
 
@@ -342,7 +350,9 @@ These were not settled in the recovered session:
   toggle required, rename, add/remove an option.
 - **Stage breakdown.** The roadmap's convention is one stage per PR. This
   program is at least: ~~serializer recursion fix~~ (✅ shipped
-  2026-09-22) → capability-field refactor → `PropertyValueOutlineItem` fold → `Fields`/`Template`
+  2026-09-22) → value-mode declaration (planned,
+  [`property-value-modes.md`](./property-value-modes.md)) →
+  capability-field refactor → `PropertyValueOutlineItem` fold → `Fields`/`Template`
   containers + migration → `TagView` dissolution → synthesised Settings
   rows + popovers → `Options` container → tag deletion → undo coverage.
 

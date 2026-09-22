@@ -14,6 +14,9 @@ and *in what order*. Update it as work lands.
 > reshapes Part 1's Stages 3/4/6, and dissolves `TagView`. Part 3's
 > O-queue stays frozen while it runs. Stage 1 of its breakdown —
 > property options persisting through the org file — shipped 2026-09-22.
+> Stage 2 is the value-mode declaration, planned at
+> [`plans/property-value-modes.md`](./plans/property-value-modes.md);
+> decisions 12 and 13 are locked, one item is open.
 
 **Six workstreams live here.** Five are runnable in parallel; the sixth
 (the port) gates one of them.
