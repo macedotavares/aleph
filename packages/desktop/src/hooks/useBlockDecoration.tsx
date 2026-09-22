@@ -9,7 +9,7 @@
 
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
-import type { Block, BlockRole, Placement } from '@aleph/shared'
+import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
 import { applyOverrides, defaultsFor, type Decoration } from '../lib/decoration.js'
 import { getBlockRole } from '../lib/block-role.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -23,6 +23,8 @@ export interface BlockDecorationInput {
   block: Pick<Block, 'id' | 'kind' | 'content'>
   placement: Pick<Placement, 'parentId'> | null
   ancestorIds: string[]
+  /** Kind of the block this row is rendered under; see `getBlockRole`. */
+  parentKind?: BlockKind | null | undefined
   /**
    * Caller-side overrides. Applied last, after the role default and
    * any block-specific computation. This is where a surface names the
@@ -45,7 +47,12 @@ export function useBlockDecoration(input: BlockDecorationInput): {
   decoration: Decoration
 } {
   return useMemo(() => {
-    const role = getBlockRole(input.block, input.placement, input.ancestorIds)
+    const role = getBlockRole(
+      input.block,
+      input.placement,
+      input.ancestorIds,
+      input.parentKind,
+    )
     let decoration: Decoration = defaultsFor(role)
 
     // Block-specific computation. Each branch produces additions on
@@ -99,6 +106,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     input.block.content,
     input.placement?.parentId,
     input.ancestorIds.join('|'),
+    input.parentKind,
     input.calendarContext?.year,
     input.calendarContext?.monthName,
     input.overrides,

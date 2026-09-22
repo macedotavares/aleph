@@ -102,3 +102,33 @@ describe('getBlockRole', () => {
     expect(getBlockRole(block('orphan-uuid'), null, [])).toEqual({ role: 'regular' })
   })
 })
+
+describe('a property definition cloned into a tag', () => {
+  it('is still a property definition inside a Fields container', () => {
+    // The same block as the one under the Properties anchor, so it must
+    // surface the same editors. Its placement parent is the container, so
+    // the anchor check alone cannot see it — the parent's KIND can.
+    expect(
+      getBlockRole(
+        block('def-uuid'),
+        placement('fields-container-uuid'),
+        [TAGS_BLOCK_ID, 'tag-uuid', 'fields-container-uuid'],
+        'fields',
+      ),
+    ).toEqual({ role: 'property-definition' })
+  })
+
+  it('is an ordinary row anywhere else it is cloned', () => {
+    // A definition pilled into a value field or a note is not being
+    // configured there, so it carries no config chips.
+    expect(
+      getBlockRole(block('def-uuid'), placement('some-block'), ['some-block'], null),
+    ).toEqual({ role: 'regular' })
+  })
+
+  it('is not confused by the Template container next door', () => {
+    expect(
+      getBlockRole(block('note-uuid'), placement('template-uuid'), [TAGS_BLOCK_ID], 'template'),
+    ).toEqual({ role: 'regular' })
+  })
+})

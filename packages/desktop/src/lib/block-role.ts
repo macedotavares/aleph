@@ -6,8 +6,9 @@
 // (root → parent order; the block itself is NOT included), returns
 // the role. No I/O, no React.
 
-import type { Block, BlockRole, Placement } from '@aleph/shared'
+import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
 import {
+  FIELDS_KIND,
   ROOT_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
@@ -27,6 +28,14 @@ export function getBlockRole(
   block: Pick<Block, 'id' | 'kind'>,
   placement: Pick<Placement, 'parentId'> | null,
   ancestorIds: string[],
+  /**
+   * The kind of the block this row is rendered under, when the caller knows
+   * it. A property definition CLONED into a tag's `Fields` container is the
+   * same block as the one under the Properties anchor, so it has to surface
+   * the same editors — which is the point of the whole shape. Its placement
+   * parent is the container, so the anchor check alone cannot see it.
+   */
+  parentKind?: BlockKind | null,
 ): BlockRole {
   // 1. Anchor — by hardcoded ID.
   const asAnchor = ANCHOR_ROLE[block.id]
@@ -49,8 +58,10 @@ export function getBlockRole(
     // Deeper than day — treat children of a day as regular.
   }
 
-  // 4. Property definition — placement parent is the Properties anchor.
-  if (placement?.parentId === PROPERTIES_BLOCK_ID) {
+  // 4. Property definition — under the Properties anchor, or cloned into a
+  //    tag's `Fields` container. Both are the same block, and the rule is
+  //    that the same block surfaces the same affordances wherever it appears.
+  if (placement?.parentId === PROPERTIES_BLOCK_ID || parentKind === FIELDS_KIND) {
     return { role: 'property-definition' }
   }
 

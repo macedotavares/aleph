@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type { BlockKind } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -157,6 +158,12 @@ interface OutlineItemProps {
   // props (`disableMorph`, `calendarMeta`-derived
   // contentLabel) into this shape and merges callers' explicit
   // overrides last.
+  /**
+   * Kind of the block this row sits under. Only the parent knows it, and a
+   * property definition cloned into a tag's `Fields` container needs it to
+   * be recognised as a definition and keep its editors.
+   */
+  parentKind?: BlockKind | null | undefined
   decorationOverrides?: Partial<import('../lib/decoration.js').Decoration> | undefined
   // Force this rendering to display as a non-editable clone pill (with
   // the diamond bullet), regardless of the block's actual rendering
@@ -188,6 +195,7 @@ export function OutlineItem({
   disableMorph,
   belowSlotAppend,
   rowExtrasAppend,
+  parentKind,
   decorationOverrides,
   asClonePill,
   onDetachOverride,
@@ -358,6 +366,7 @@ export function OutlineItem({
     block: item.block,
     placement: item.placement,
     ancestorIds,
+    parentKind,
     calendarContext: calendarMeta
       ? { year: calendarMeta.year, monthName: calendarMeta.monthName }
       : undefined,
@@ -1638,6 +1647,7 @@ export function OutlineItem({
               key={child.block.id}
               item={child}
               parentBlockId={item.block.id}
+              parentKind={item.block.kind}
               parentPlacementId={item.placement.id}
               grandparentBlockId={parentBlockId}
               siblings={children}
@@ -1969,6 +1979,7 @@ export function OutlineItem({
                 key={child.block.id}
                 item={child}
                 parentBlockId={item.block.id}
+                parentKind={item.block.kind}
                 parentPlacementId={item.placement.id}
                 grandparentBlockId={parentBlockId}
                 siblings={children}
