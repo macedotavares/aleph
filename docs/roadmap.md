@@ -4,11 +4,15 @@ This document is the durable, forward-looking work plan for Aleph. It
 complements `SPEC.md` (which is the *what*) by laying out *what's next*
 and *in what order*. Update it as work lands.
 
-> ⚠️ **The Electron port is in progress (started 2026-09-11).** It is
-> **Part 0** below and it takes precedence: Part 3's O-queue is frozen
-> for the duration of Part A, and no stage anywhere should add renderer
-> features until parity is signed off. Plan:
-> [`plans/electron-port.md`](./plans/electron-port.md).
+> ⚠️ **Part A of the Electron port closed 2026-09-22** — Rust deleted,
+> differential parity abandoned, replaced by a no-data-loss-in-production
+> standard. Plan: [`plans/electron-port.md`](./plans/electron-port.md).
+>
+> 🔜 **The active program is the tag & property outline rebuild**:
+> [`plans/tag-property-outline.md`](./plans/tag-property-outline.md).
+> Eleven decisions are locked there. It supersedes audit item R10,
+> reshapes Part 1's Stages 3/4/6, and dissolves `TagView`. Part 3's
+> O-queue stays frozen while it runs.
 
 **Six workstreams live here.** Five are runnable in parallel; the sixth
 (the port) gates one of them.
@@ -70,19 +74,30 @@ file byte-compared.
 | A4 | IPC bridge + preload; renderer repointed | ✅ shipped 2026-09-11 |
 | A5 | Shell, window, dialogs, icon font, CSP | ✅ shipped 2026-09-11 |
 | A6 | Build and packaging | ✅ shipped 2026-09-11 |
-| A7 | Parity verification; Rust removal | ⏸ needs a manual pass — [checklist](./plans/a7-parity-checklist.md) |
-| A8 | Reclaim the WebKit workarounds | ⏸ same pass |
+| A7 | Parity verification; Rust removal | ✅ closed 2026-09-22 — Rust deleted, differential parity abandoned |
+| A8 | Reclaim the WebKit workarounds | open — no longer gated on anything |
 
-**Where it stands.** The app runs on Electron against a real workspace,
-packaged and unpackaged, and writes the org file byte-identically to the
-Rust apart from six known anchor timestamps. 220 TypeScript tests and 78
-Rust tests pass. What is left in Part A is interaction verification,
-which needs hands on the keyboard.
+**Where it stands.** Part A is closed. The app runs on Electron against a
+real workspace, packaged and unpackaged. `src-tauri` and every
+oracle-dependent test are deleted, so byte-for-byte parity against the
+Rust is no longer measurable and is no longer the standard. 270
+TypeScript tests pass.
 
-**Part B — the visual overhaul.** Gated on A7 sign-off. Executes the
-existing `design-system.md` (D1–D5) and `architecture-audit.md`
-ledgers rather than running beside them. Includes dark mode
-(`fixes_and_improvements.md:100`) and motion (`:39`).
+**What replaced the parity bar** (decided 2026-09-22). The question
+Part A was answering — "does the TypeScript behave exactly like the
+Rust?" — is retired. The standard now is that **no production path
+loses data**. Prior versions of the org file carry no weight; a
+one-way format transition that drops something is acceptable, and a
+path that can drop something during normal use is not. Guard each one
+with a test as it is found. `org-sync/tag-schema-roundtrip.test.ts` is
+the pattern: four properties covering loader, serializer, a second
+pass, and a dangling reference.
+
+**Part B — the visual overhaul.** Ungated. Executes the existing
+`design-system.md` (D1–D5) and `architecture-audit.md` ledgers.
+Includes dark mode (`fixes_and_improvements.md:100`) and motion (`:39`).
+B0–B3 shipped 2026-09-11/14; window chrome and the icon scale (D11, D12)
+shipped 2026-09-22.
 
 **Key decisions already locked** (full log in the plan): `better-sqlite3`;
 uniorg for the org read path with a hand-ported serializer; **Aleph is

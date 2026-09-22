@@ -98,12 +98,18 @@ entries, nothing looks wrong. Bindings as real child clones under a
 `Fields` container fail loudly instead — a missing field is a missing
 line you can see and a link you can follow.
 
-**5. Recovery is a prerequisite, not part of the program.** The current
-org file cannot be repaired from `ACME.org.bak.org` (May-era, different
-tag set) without losing four months of other work. Rebinding has to
-happen either through the UI or through a one-off script, and it should
-be settled before the migration runs — a migration that reads today's
-`:SCHEMA:` values will faithfully carry the damage forward.
+**5. The damage is repaired, and the cause is understood.** Every one of
+the 17 tags had lost its bindings; `album` only looked special because it
+kept one leftover binding to a nameless property. Restored 2026-09-22
+from `ACME.org.bak2.org` — 51 bindings across 16 tags, verified live in
+the app's index. The restored set is a 7 May snapshot, so fields changed
+between May and September need an in-app pass.
+
+The cause was a one-way format transition. Today's loader was run over
+`ACME.org.bak.org`, which carries all 18 schemas in the pre-Stage-2
+child-link encoding: it converts every one to a `:SCHEMA:` drawer key and
+round-trips them byte-stably across two passes. The current code is
+sound, and `org-sync/tag-schema-roundtrip.test.ts` keeps it that way.
 
 ---
 
@@ -276,16 +282,22 @@ produced the drift in the first place.
 
 ### 4 — Sequencing: TypeScript only, now
 
-The Rust backend (`src-tauri`, ~11k lines) is still alive and A7 parity
-sign-off is still pending. Changing where tag schemas are stored touches
-the backend. The choice is to do the full program — including the data
-model change — in the Electron backend only, and let the Tauri build stop
-working.
+Do the full program, including the data model change, in the Electron
+backend. **Executed 2026-09-22**: `src-tauri` is deleted along with
+`run-oracle.sh`, the fixtures and all four oracle-dependent tests
+(`roundtrip`, `load-differential`, `serialize-differential`,
+`schema-equivalence`). `package.json` and `turbo.json` no longer mention
+Tauri. A7 is closed in the roadmap and A8 is ungated.
 
-**This burns the A7 differential oracle.** Byte-comparing org output
-against the Rust implementation stops being possible the moment the
-format changes. A7 and A8 should be closed out or explicitly abandoned in
-`docs/roadmap.md` as part of this program rather than left hanging.
+**The standard that replaced differential parity.** Byte-comparing
+against the Rust is gone, so the bar is now explicit: **no production
+path loses data**. Prior versions of the org file carry no weight — a
+one-way format transition that drops something is acceptable. A path
+that can drop something during normal use is not, and each one found
+gets a test. `org-sync/tag-schema-roundtrip.test.ts` is the pattern:
+loader restores, serializer writes back, a second pass holds, and a
+dangling reference is discarded without collateral damage. Every stage
+of this program that touches storage owes the same.
 
 ---
 

@@ -10,7 +10,6 @@ build/
 
 # Rust/Tauri
 target/
-packages/desktop/src-tauri/target/
 
 # Electron
 out/

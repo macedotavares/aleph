@@ -19,9 +19,7 @@
       "inputs": [
         "src/**/*.ts",
         "src/**/*.tsx",
-        "src-tauri/src/**/*.rs",
-        "src-tauri/Cargo.toml",
-        "src-tauri/Cargo.lock",
+        "electron/**/*.ts",
         "vitest.config.ts",
         "package.json"
       ]
