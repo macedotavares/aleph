@@ -19,6 +19,7 @@ import { resolve } from 'node:path'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
 import { parse } from './parse.js'
+import { RESERVED_KEYS } from './types.js'
 
 const REPO = resolve(import.meta.dirname, '../../..')
 const CORPUS = [
@@ -104,9 +105,11 @@ describe.skipIf(present.length === 0)('uniorg cross-check on the real corpus', (
 
         // Every user property the scanner kept must be present in uniorg's
         // view with the same value, in the same order.
-        const uniUser = fromUni.filter(([k]) =>
-          !['CREATED', 'SCHEMA', 'SCHEMA_KEYS', 'TYPE', 'MULTI', 'KIND', 'QUERY',
-            'TEMPLATE_TAG', 'TEMPLATE_SOURCE'].includes(k))
+        // RESERVED_KEYS, not a copy of it. The copy that used to live here
+        // went stale the moment `:VALUES:` was added, and the failure looked
+        // like a parser disagreement rather than a list nobody updated.
+        // `ID` is handled separately above, so it is filtered already.
+        const uniUser = fromUni.filter(([k]) => !RESERVED_KEYS.includes(k))
         expect(mineUser, `${name} block ${i} user properties`).toEqual(uniUser)
 
         if (m.id !== null) {

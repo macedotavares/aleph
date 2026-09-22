@@ -239,6 +239,44 @@ owes the same shape as `org-sync/tag-schema-roundtrip.test.ts` and
 
 ---
 
+## Which types the declarations bind on
+
+Added 2026-09-22, after the first cut shipped with the flags on every type.
+
+Both flags do the same kind of thing: put candidates in front of the user
+while a value is being typed. That means something only where the values
+are strings the user authors, drawn from an open set. Three kinds of type
+fall outside it:
+
+| | binds | why |
+|---|---|---|
+| `text` `number` `url` `location` | ✅ | a status, a rating out of five, one of the team's repos, one of the offices |
+| `boolean` | ❌ | the type already defines its value set, and it is two. An Options container invites "Maybe" into a boolean, and a suggestion popup offers `true` beside the checkbox that says so |
+| `date` | ❌ | drawn from a continuum through a picker. Date cells route to day-block clones, so the calendar is already the source of candidates |
+| `image` `file` | ❌ | the value is a payload, not a member of a nameable set |
+
+The two columns agree for every type today and are still two columns:
+`image` is the plausibly asymmetric case — "an image you already attached"
+is a reasonable suggestion list where an image *option set* is not — and
+folding them into one flag now would have to be undone to say that.
+
+### The declaration is stored even where it does not bind
+
+Nothing is erased. A property declared `fixed` and then retyped to `date`
+keeps `:VALUES: fixed` and keeps its `Options` container; the chips
+disappear and nothing is enforced. Retyping back to `text` brings all of
+it straight back.
+
+That is the same rule as Fixed → Freeform, applied to a second kind of
+setting change: **the container holds real user blocks, so enforcement is
+what is conditional, never the data.** It also means the rule needs no
+warning dialog and no migration — every transition is reversible.
+
+The table lives in `packages/shared/src/types/property-capabilities.ts`
+(rule §3 — both processes read one source) and is enforced in three
+places: the chips are absent, the value editor does not constrain, and
+`ensureOptionsContainer` does not fire.
+
 ## Shipped 2026-09-22
 
 Landed as planned, with two things worth recording that the plan did not
@@ -255,6 +293,15 @@ anticipate:
   that changed one field silently rewrote the rest — a hazard that only
   grows with each new field. It now takes a `PropertyDefinitionPatch`, and
   each chip names the one field it owns.
+
+A related round-trip bug surfaced while verifying against the real
+workspace and was fixed alongside: `parseHeadingTags` stripped **all**
+trailing whitespace before a tag run, so `*** Ethan Sorel   :person:`
+came back as `Ethan Sorel`. Two spaces are the delimiter; a third belongs
+to the content. The first save after tagging a block whose content ended
+in a space rewrote the user's heading, because SQLite held
+`"Ethan Sorel "` and the file no longer did. Guarded by
+`packages/org/src/heading-tags.test.ts`.
 
 The org file is untouched by this stage: no existing definition departs
 from the defaults, so no `:VALUES:` or `:SUGGEST:` line is written, and a

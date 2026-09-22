@@ -42,6 +42,7 @@ import {
   flattenOrgLabel,
   indexToKey,
 } from '@aleph/org'
+import { optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import {
   batchCountBlockMentions,
@@ -2349,10 +2350,17 @@ export function updatePropertyDefinition(
       'updated_at = ? WHERE id = ?',
   ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, now, id)
   // Declaring a property fixed is what brings its Options container into
-  // being. Going back to freeform leaves the container alone: it holds real
-  // user blocks, so it stays visible and simply stops being enforced, and
-  // choosing `fixed` again finds the list intact.
-  if (valuesMode === 'fixed') ensureOptionsContainer(ctx, id, now)
+  // being — but only on a type where a user-authored value list means
+  // anything. `boolean` already defines its two values, a `date` is picked
+  // from the calendar, and `image` / `file` hold a payload with no set of
+  // names to draw from.
+  //
+  // Going back to freeform, or retyping to one of those, leaves the container
+  // alone: it holds real user blocks, so it stays and simply stops being
+  // enforced. Coming back finds the list intact.
+  if (valuesMode === 'fixed' && optionsApply(propType as PrimitiveType)) {
+    ensureOptionsContainer(ctx, id, now)
+  }
   // Update block_properties.key for all properties referencing this definition
   db.prepare(
     'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?',

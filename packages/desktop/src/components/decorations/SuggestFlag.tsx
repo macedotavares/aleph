@@ -1,3 +1,4 @@
+import { suggestionsApply } from '@aleph/shared'
 import { usePropertyDefinitions } from '../../hooks/usePropertyDefinitions.js'
 
 // Decoration chip toggling whether the value editor offers blocks already
@@ -11,6 +12,9 @@ export function SuggestFlag({ propertyId }: { propertyId: string }) {
   const { definitions, update } = usePropertyDefinitions()
   const def = definitions.find((d) => d.id === propertyId)
   if (!def) return null
+  // Same gate as the value-mode chip: a checkbox needs no popup of prior
+  // `true`s, and a date cell has the calendar.
+  if (!suggestionsApply(def.type)) return null
 
   return (
     <button

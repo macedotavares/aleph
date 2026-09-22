@@ -1,4 +1,4 @@
-import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID, optionsApply } from '@aleph/shared'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { usePropertyDefinitions } from '../../hooks/usePropertyDefinitions.js'
 import { useResolvedOptions } from '../../hooks/useResolvedOptions.js'
@@ -18,7 +18,9 @@ import { useResolvedOptions } from '../../hooks/useResolvedOptions.js'
 // and can edit the options directly.
 export function OptionsCount({ propertyId }: { propertyId: string }) {
   const { definitions } = usePropertyDefinitions()
-  const constrained = definitions.find(d => d.id === propertyId)?.valuesMode === 'fixed'
+  const def = definitions.find(d => d.id === propertyId)
+  // Both halves: declared fixed, AND on a type where fixed binds.
+  const constrained = def?.valuesMode === 'fixed' && optionsApply(def.type)
   const { options, loading } = useResolvedOptions(constrained ? propertyId : null)
   const { navigateToBlock } = useNavigationContext()
 

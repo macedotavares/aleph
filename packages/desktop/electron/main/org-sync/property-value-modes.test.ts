@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { getOptionsContainer, updatePropertyDefinition } from '../services/blocks.js'
+import { PROPERTY_TYPE_CAPABILITIES, optionsApply, suggestionsApply } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
@@ -293,5 +294,84 @@ describe('declaring a property fixed, and taking it back', () => {
       return declarations(db)
     })
     expect(decls[NOTES]).toMatchObject({ values_mode: 'fixed', suggest_saved: 0 })
+  })
+})
+
+
+describe('which types the declarations bind on', () => {
+  // `:VALUES: fixed` and `:SUGGEST:` both put candidates in front of the user
+  // while a value is typed. That means something only where the values are
+  // strings the user authors, drawn from an open set.
+  it('binds on the types whose values the user writes', () => {
+    for (const type of ['text', 'number', 'url', 'location'] as const) {
+      expect(optionsApply(type), type).toBe(true)
+      expect(suggestionsApply(type), type).toBe(true)
+    }
+  })
+
+  it('does not bind where the type already defines its values', () => {
+    // boolean has exactly two, and they are always the same two. An Options
+    // container there would invite "Maybe" into a boolean.
+    expect(optionsApply('boolean')).toBe(false)
+    expect(suggestionsApply('boolean')).toBe(false)
+  })
+
+  it('does not bind on a date, which is picked from the calendar', () => {
+    expect(optionsApply('date')).toBe(false)
+    expect(suggestionsApply('date')).toBe(false)
+  })
+
+  it('does not bind on a payload type', () => {
+    for (const type of ['image', 'file'] as const) {
+      expect(optionsApply(type), type).toBe(false)
+      expect(suggestionsApply(type), type).toBe(false)
+    }
+  })
+
+  it('covers every primitive type', () => {
+    // A new type added to PrimitiveType has to make this choice explicitly
+    // rather than inheriting whatever the lookup happens to return.
+    expect(Object.keys(PROPERTY_TYPE_CAPABILITIES).sort()).toEqual(
+      ['boolean', 'date', 'file', 'image', 'location', 'number', 'text', 'url'],
+    )
+  })
+
+  it('does not create an Options container on a type that cannot use one', () => {
+    const container = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      updatePropertyDefinition(ctx, NOTES, { type: 'date', valuesMode: 'fixed' })
+      return getOptionsContainer(ctx, NOTES)
+    })
+    expect(container).toBeNull()
+  })
+
+  it('keeps the declaration and the container when the type stops supporting it', () => {
+    // Nothing is destroyed by a setting change. Retyping to `date` stops the
+    // list being enforced; retyping back brings all of it straight back.
+    const { afterRetype, afterRestore, options } = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      const afterRetype = updatePropertyDefinition(ctx, STATUS, { type: 'date' })
+      const stillThere = getOptionsContainer(ctx, STATUS)
+      const afterRestore = updatePropertyDefinition(ctx, STATUS, { type: 'text' })
+      return {
+        afterRetype,
+        afterRestore,
+        options: stillThere,
+      }
+    })
+    expect(afterRetype).toMatchObject({ type: 'date', valuesMode: 'fixed' })
+    expect(options).toBe(CONTAINER)
+    expect(afterRestore).toMatchObject({ type: 'text', valuesMode: 'fixed' })
+  })
+
+  it('writes the declaration to the org file even where it does not bind', () => {
+    const out = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      updatePropertyDefinition(ctxFor(db), STATUS, { type: 'date' })
+      return serializeWorkspace(db)
+    })
+    expect(out).toContain(':VALUES: fixed')
   })
 })

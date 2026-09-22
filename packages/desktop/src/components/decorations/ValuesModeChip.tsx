@@ -1,4 +1,5 @@
 import type { ValuesMode } from '@aleph/shared'
+import { optionsApply } from '@aleph/shared'
 import { usePropertyDefinitions } from '../../hooks/usePropertyDefinitions.js'
 
 const VALUES_MODE_OPTIONS: { value: ValuesMode; label: string }[] = [
@@ -20,6 +21,11 @@ export function ValuesModeChip({ propertyId }: { propertyId: string }) {
   const { definitions, update } = usePropertyDefinitions()
   const def = definitions.find((d) => d.id === propertyId)
   if (!def) return null
+  // Absent on a type where a user-authored value list means nothing — a
+  // boolean already has its two values, a date comes from the calendar, and
+  // an image is a payload. The stored declaration is untouched; only the
+  // affordance goes, and it returns with the type.
+  if (!optionsApply(def.type)) return null
 
   return (
     <select

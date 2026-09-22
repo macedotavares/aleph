@@ -1,0 +1,57 @@
+// The two-space delimiter, and what belongs to the content.
+//
+// Observed 2026-09-22 in the real workspace: `*** Ethan Sorel   :person:`
+// came back from a load as `Ethan Sorel`, so the first save after tagging a
+// block whose content ended in a space rewrote the user's heading. SQLite
+// held "Ethan Sorel " and the file no longer did.
+
+import { describe, expect, it } from 'vitest'
+import { parseHeadingTags } from './heading-tags.js'
+
+describe('parseHeadingTags', () => {
+  it('consumes exactly the two-space delimiter', () => {
+    expect(parseHeadingTags('Ethan Sorel  :person:')).toEqual({
+      content: 'Ethan Sorel',
+      tags: ['person'],
+    })
+  })
+
+  it('keeps a space that belongs to the content', () => {
+    // Three spaces: one is content, two are the delimiter.
+    expect(parseHeadingTags('Ethan Sorel   :person:')).toEqual({
+      content: 'Ethan Sorel ',
+      tags: ['person'],
+    })
+  })
+
+  it('keeps several content spaces, anchoring on the last delimiter', () => {
+    expect(parseHeadingTags('note    :a:b:')).toEqual({
+      content: 'note  ',
+      tags: ['a', 'b'],
+    })
+  })
+
+  it('still needs two spaces — one leaves the colon run as content', () => {
+    expect(parseHeadingTags('Note :see this:')).toEqual({
+      content: 'Note :see this:',
+      tags: [],
+    })
+  })
+
+  it('leaves a colon run with a space inside it as content', () => {
+    expect(parseHeadingTags('Note  :see this:')).toEqual({
+      content: 'Note  :see this:',
+      tags: [],
+    })
+  })
+
+  it('round-trips the way the writer re-emits it', () => {
+    // The writer emits `${content}  :${tags.join(':')}:`, so a heading whose
+    // content ends in spaces must come back byte-for-byte.
+    for (const content of ['Ethan Sorel', 'Ethan Sorel ', 'note  ']) {
+      const line = `${content}  :person:`
+      const parsed = parseHeadingTags(line)
+      expect(`${parsed.content}  :${parsed.tags.join(':')}:`).toBe(line)
+    }
+  })
+})

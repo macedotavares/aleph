@@ -23,7 +23,13 @@ export function parseHeadingTags(text: string): { content: string; tags: string[
       // kept, and the whole "  :…:" run is still stripped from the content.
       const tags = inner.split(':').filter(t => t.length > 0 && TAG_CHAR.test(t))
       if (tags.length > 0) {
-        return { content: trimmed.slice(0, idx).replace(/\s+$/u, ''), tags }
+        // EXACTLY the two-space delimiter is consumed. Spaces before it are
+        // content, and the writer re-emits them: stripping them here rewrote
+        // the user's heading on the first load after they saved it, because
+        // SQLite still held "Ethan Sorel " while the file came back
+        // "Ethan Sorel". `lastIndexOf` already anchors on the LAST "  :", so
+        // content that itself ends in spaces keeps every one of them.
+        return { content: trimmed.slice(0, idx), tags }
       }
     }
   }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Block, PropertyValue, PrimitiveType, ValuesMode } from '@aleph/shared'
-import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, generateKeyBetween, optionsApply, suggestionsApply } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -562,8 +562,13 @@ function PropertyValueOutlineItemInner({
   // definition in the workspace once per value row, and again on every
   // data-version bump. The absent-prop defaults are the pre-declaration
   // behaviour: accept anything, offer what has been used before.
-  const optionsConstrained = propertyValuesMode === 'fixed'
-  const suggestSaved = propertySuggestSaved ?? true
+  //
+  // Both are then gated on the TYPE. A declaration that does not bind is
+  // still stored — retyping a fixed property to `date` keeps `:VALUES:
+  // fixed` and keeps its Options container — it simply stops being
+  // enforced here, and comes back the moment the type does.
+  const optionsConstrained = propertyValuesMode === 'fixed' && optionsApply(propertyType)
+  const suggestSaved = (propertySuggestSaved ?? true) && suggestionsApply(propertyType)
   const { options: resolvedOptions } = useResolvedOptions(
     suggestActive && optionsConstrained ? propertyDefId : null,
   )
