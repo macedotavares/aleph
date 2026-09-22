@@ -50,3 +50,6 @@ packages/desktop/src/assets/fonts/.full-font-cache.woff2
 
 # Electron packaging output
 packages/desktop/release/
+
+# Workspace backups taken before a repair
+*.bak
