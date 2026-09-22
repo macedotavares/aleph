@@ -337,7 +337,13 @@ is `fixed`, the container holds a `search` child, the query is intact.
 
 So case A is not a gap. The parity problem is case B alone.
 
-**Case B — a search node as a property value.** Status: not wired.
+**Case B — a search node as a property value.** Status: **fixed
+2026-09-23.** `useBlockMenuActions` derives the menu from the block, and
+all three surfaces that render one use it, so a value cell offers
+"Turn into search node", pin and "Show in graph" without naming them.
+Pinned by `e2e/tag-page.spec.ts`. Original diagnosis follows.
+
+Was: not wired.
 `PropertyValueOutlineItem` builds its `BlockContextMenu` with
 `onAddTag`, `canDelete` and `onDelete` only; `onTurnIntoSearch`,
 `onTurnIntoPlain`, `onPin` and `onShowInGraph` are simply not passed.
@@ -414,10 +420,13 @@ These were not settled in the recovered session:
   [`row-capability-fields.md`](./row-capability-fields.md)) →
   ~~`Fields`/`Template` containers + migration~~ (✅ shipped 2026-09-22,
   [`fields-template-containers.md`](./fields-template-containers.md)) →
-  `PropertyValueOutlineItem` fold (planned,
-  [`property-value-fold.md`](./property-value-fold.md); deferred to a
-  session at the keyboard) → `TagView` dissolution → synthesised Settings
-  rows + popovers → tag deletion → undo coverage.
+  ~~synthesised Settings rows + popovers~~ (✅ shipped 2026-09-23,
+  [`settings-as-rows.md`](./settings-as-rows.md)) →
+  ~~`TagView` dissolution~~ (✅ shipped 2026-09-23) →
+  `PropertyValueOutlineItem` fold (partly done — the context menu is
+  shared as of 2026-09-23, which closes §10a case B; the rest is planned
+  in [`property-value-fold.md`](./property-value-fold.md)) → tag deletion
+  → undo coverage.
 
   The `Options` container is gone from this list — it landed inside the
   value-mode declaration, where it belonged: an option set is only

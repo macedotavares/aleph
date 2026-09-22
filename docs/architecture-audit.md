@@ -230,7 +230,17 @@ clickable to navigate; search chip is read-only).
 
 ---
 
-### V8 — `TagView` reimplements `Outliner`'s shell ad-hoc *(critical; recurring source of "works there, not here" bugs)*
+### V8 — `TagView` reimplements `Outliner`'s shell ad-hoc *(critical; recurring source of "works there, not here" bugs)* — ✅ RESOLVED 2026-09-23
+
+`TagView` is deleted. A tag page is the tag block, hoisted in the ordinary
+outliner, and both routes to a tag (clicking a pill, hoisting from the Tags
+outline) go to the same view. R8's `OutlinerShell` extraction was the
+half-measure this violation warranted at the time; the whole component has
+now gone, along with `TagSchemaList`, `DraftPropertyRow`,
+`TagTemplateOutliner` and `PropertyNameSuggestAutocomplete`. See
+`plans/tag-property-outline.md` decision #5.
+
+Original report follows.
 
 **Status:** ✅ shipped 2026-05-09. `OutlinerShell` now bundles the five
 providers, the four canvas hooks, and the marquee + DnD overlay in one
@@ -505,7 +515,7 @@ the principle. Don't accidentally regress these.
 | **R4**. Fix V4: lightweight decoration mode for `OutlineItem` | moderate | not started | Reuse the primitive for sidebar pinned tree, drop the parallel `PinnedNode`. |
 | **R5**. Fix V5: extract single breadcrumb primitive | moderate | not started | `BreadcrumbBar` with compact mode; folds in `references-entry-breadcrumb`. |
 | **R6**. Fix V6: shared `<Chip>` primitive | minor | not started | Use in `block-tag`, `search-clause-chip`, date constant chip. |
-| **R7**. Re-evaluate V7 when Stage 7 (tag inheritance) lands | conditional | not started | Promote tags to first-class blocks; render via `OutlineItem`. |
+| **R7**. Fix V7: `UsedByTagsSubsection` mirrors row DOM | conditional | ✅ shipped 2026-09-23 | Its premise ("tags are not blocks") stopped being true when tags became blocks under the Tags anchor. `BlockReferences.usedByTags` returns `ReferenceEntry[]` and the panel renders it through `ReferenceSubsection` like every other group. |
 | **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | ✅ shipped 2026-05-09 | New `components/outliner/OutlinerShell.tsx` owns Collapse/Portal/References/Selection/Outliner providers, marquee + selection-actions + outliner-shortcuts hooks, and (opt-in via `hoistedBlockId`) the row-drag DnD hook + overlay. Canvas hooks moved to sibling `canvasHooks.ts`. `Outliner` and `TagView` both wrap with it; TagView gains marquee, selection actions, references, portal, and keyboard shortcuts that were previously missing. DnD opt-out for TagView until tag-scoped drop semantics are designed. |
 | **R9**. Fix V9: remove or replace `BreadcrumbBar`'s `'Home'` fallback | minor | not started | Decide between asserting on unknown root (surfaces upstream routing bugs immediately) and deriving the label from block content (forgiving, but hides bugs). Either way the literal `'Home'` should not ship. Tag-anchor case already routed away in `GlobalSearch.tsx` (2026-05-12); this is the residual latent path. |
 | **R10**. Tag schema bindings should be child placements of the tag block | moderate | ✅ shipped 2026-09-22 | Done as stage 5 of the tag & property outline program (`plans/fields-template-containers.md`). Each binding is now a `ref:` clone under the tag's `:KIND: fields` container, so reorder and DnD move the binding placement itself and the `reorder_tag_properties` shim moves both in step. `tag_properties` remains as the derived index, which is CLAUDE.md's own division: the org file is the truth, SQLite is rebuilt from it. Original note follows. — Today `tag_properties.position` drives schema order, but TagSchemaList rows render OutlineItems whose canonical placement is under `PROPERTIES_BLOCK_ID`. The canvas-level reorder hooks (Cmd+↑/↓, DnD) move the *Properties* placement, not the tag's schema order, so a shim handler in `TagView.tsx` (2026-05-13) wires Cmd+↑/↓ to a new `reorder_tag_properties` command. Proper fix: represent each schema binding as an `is_reference=1` placement under the tag block — the existing reorder mechanism then "just works" and `tag_properties` becomes a derived index (or drops entirely). Same pattern as Stage 3's options-as-children redesign. Ship-ready follow-up to retire the shim. |

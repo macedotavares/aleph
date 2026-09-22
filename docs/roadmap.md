@@ -20,11 +20,14 @@ and *in what order*. Update it as work lands.
 > ([`plans/row-capability-fields.md`](./plans/row-capability-fields.md))
 > and the `Fields`/`Template` containers
 > ([`plans/fields-template-containers.md`](./plans/fields-template-containers.md)).
+> Stages 6 and 7 shipped 2026-09-23: `TagView` dissolved (a tag page is
+> the tag block, hoisted) and a property's settings became rows in the
+> outline ([`plans/settings-as-rows.md`](./plans/settings-as-rows.md)).
 > Stage 4, the `PropertyValueOutlineItem` fold, is planned at
-> [`plans/property-value-fold.md`](./plans/property-value-fold.md) and
-> waits for a session at the keyboard — it is the app's most
-> keystroke-sensitive surface and nothing that matters about it can be
-> verified without one.
+> [`plans/property-value-fold.md`](./plans/property-value-fold.md); its
+> context-menu half landed 2026-09-23, and the editor half waits for a
+> session at the keyboard — though `packages/desktop/e2e/` can now drive
+> one, which removes most of the reason it waited.
 
 **Six workstreams live here.** Five are runnable in parallel; the sixth
 (the port) gates one of them.
