@@ -27,6 +27,13 @@ export type ClauseDraft =
       op: PropertyOp
       values: TypedValue[]
       not: boolean
+      /**
+       * Set when the stored clause named a property by a key that no
+       * definition currently answers to — renamed, trashed, or not yet
+       * created. The draft has no id to work with, so it keeps the key
+       * verbatim and hands it back on save. See `clauseToFilter`.
+       */
+      unresolvedKey?: string
     }
 
 interface PanelDraft {
@@ -51,26 +58,35 @@ function clauseToFilter(
     if (!c.tag) return null
     inner = { kind: 'tag', tag: c.tag }
   } else {
-    if (!c.propertyId) return null
     // exists / not-exists ignore the values list; everything else needs at
     // least one value to be a meaningful filter.
     const valuelessOp = c.op === 'exists' || c.op === 'not-exists'
     if (!valuelessOp && c.values.length === 0) return null
-    const key = keyById(c.propertyId)
-    inner = {
-      kind: 'property',
-      // Fall back to the UUID when the definition can't be resolved (a
-      // trashed property, say) rather than dropping the clause: the legacy
-      // shape still parses, so the filter survives.
-      ...(key ? { key } : { propertyId: c.propertyId }),
-      op: c.op,
-      values: c.values,
+    if (!c.propertyId) {
+      // No id, but the stored clause named a key we could not resolve. Write
+      // the key straight back rather than returning null: dropping it would
+      // silently delete a filter the user can still see on screen, because a
+      // definition was renamed. It starts resolving again the moment a
+      // property answers to that name.
+      if (!c.unresolvedKey) return null
+      inner = { kind: 'property', key: c.unresolvedKey, op: c.op, values: c.values }
+    } else {
+      const key = keyById(c.propertyId)
+      inner = {
+        kind: 'property',
+        // Fall back to the UUID when the definition can't be resolved (a
+        // trashed property, say) rather than dropping the clause: the legacy
+        // shape still parses, so the filter survives.
+        ...(key ? { key } : { propertyId: c.propertyId }),
+        op: c.op,
+        values: c.values,
+      }
     }
   }
   return c.not ? { kind: 'not', child: inner } : inner
 }
 
-function draftToQuery(
+export function draftToQuery(
   d: PanelDraft,
   keyById: (id: string) => string | undefined,
 ): SearchQuery {
@@ -92,7 +108,7 @@ function unwrap(node: FilterNode): { not: boolean; inner: FilterNode } {
   return { not: false, inner: node }
 }
 
-function queryToDraft(
+export function queryToDraft(
   q: SearchQuery | null,
   idByKey: (key: string) => string | undefined,
 ): PanelDraft {
@@ -122,9 +138,11 @@ function filterToClause(
   if (inner.kind === 'property') {
     // `key` for queries written since the migration, `propertyId` for
     // those written before it. Unresolvable keys yield an empty id, which
-    // renders as an unset property picker rather than a silently wrong one.
+    // renders as an unset property picker rather than a silently wrong one —
+    // but the key itself is kept so the next save can hand it back intact.
+    const resolved = inner.key !== undefined ? idByKey(inner.key) : undefined
     const propertyId = inner.key !== undefined
-      ? idByKey(inner.key) ?? ''
+      ? resolved ?? ''
       : inner.propertyId ?? ''
     return {
       id: nextDraftId(),
@@ -133,6 +151,9 @@ function filterToClause(
       op: inner.op ?? 'has-any',
       values: inner.values ?? [],
       not,
+      ...(inner.key !== undefined && resolved === undefined
+        ? { unresolvedKey: inner.key }
+        : {}),
     }
   }
   // Nested groups aren't represented in the flat MVP UI — drop them.
@@ -163,6 +184,16 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
 
   const [draft, setDraft] = useState<PanelDraft>({ combinator: 'all', clauses: [] })
   const [hydrated, setHydrated] = useState(false)
+  // The exact draft object hydration produced. Compared by identity, so any
+  // user edit — which always builds a new object — is distinguishable from
+  // the state change that merely loaded the query. See the save effect.
+  const hydratedDraft = useRef<PanelDraft | null>(null)
+  // id → key for the save path. Saving resolves against this rather than
+  // `propertyById`, for the same reason hydration fetches its own
+  // definitions: the hook's list starts empty and fills asynchronously, and
+  // a save that loses the race writes every clause back in the legacy UUID
+  // shape. Seeded by the hydrate fetch and kept current by the effect below.
+  const keyById = useRef(new Map<string, string>())
   const [combinatorError, setCombinatorError] = useState<string | null>(null)
 
   // Drop the combinator error as soon as the draft changes — once the user
@@ -187,7 +218,10 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     ]).then(([q, defs]) => {
       if (cancelled) return
       const idByKey = new Map(defs.map(d => [d.name, d.id]))
-      setDraft(queryToDraft(q, key => idByKey.get(key)))
+      keyById.current = new Map(defs.map(d => [d.id, d.name]))
+      const next = queryToDraft(q, key => idByKey.get(key))
+      hydratedDraft.current = next
+      setDraft(next)
       setHydrated(true)
     })
     return () => {
@@ -199,11 +233,16 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
   const saveTimer = useRef<number | null>(null)
   useEffect(() => {
     if (!hydrated) return
+    // Hydration itself changes `draft`, which used to schedule a save — so
+    // merely opening a search node rewrote its stored query, with whatever
+    // the definitions hook happened to have loaded 250ms later. Nothing is
+    // written until the user actually edits something.
+    if (draft === hydratedDraft.current) return
     if (saveTimer.current !== null) {
       window.clearTimeout(saveTimer.current)
     }
     saveTimer.current = window.setTimeout(() => {
-      const query = draftToQuery(draft, id => propertyById.get(id)?.name)
+      const query = draftToQuery(draft, id => keyById.current.get(id))
       localDataService.setSearchQuery(blockId, query).then(() => {
         bump([`search:${blockId}`])
       })
@@ -220,6 +259,16 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     const map = new Map<string, PropertyDefinition>()
     for (const d of definitions) map.set(d.id, d)
     return map
+  }, [definitions])
+
+  // Keep the save-path map current once the hook settles, and after any
+  // rename. Only ever grows from the seed hydration laid down, so a hook
+  // that has not loaded yet cannot blank it.
+  useEffect(() => {
+    if (definitions.length === 0) return
+    const next = new Map(keyById.current)
+    for (const d of definitions) next.set(d.id, d.name)
+    keyById.current = next
   }, [definitions])
 
   // Tags from positive (non-negated, non-empty) tag clauses. These are the
