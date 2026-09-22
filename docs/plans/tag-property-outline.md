@@ -77,6 +77,17 @@ three of which redraw the bullet SVG inline.
   option block happens to be placed somewhere else too. Shipped feature,
   silent data loss.
 
+  **Confirmed and fixed 2026-09-22 — and it was worse than recorded.**
+  The read path was broken to match: `loadBlockTree` set
+  `skipChildrenLevel` on the Properties anchor, and `loadPropertyDefinitions`
+  handles only the anchor's direct children, so a def's subtree was
+  discarded on load as well as dropped on save. Fixing the writer alone
+  would have written options the next launch threw away. Both halves are
+  now in place, guarded by
+  `org-sync/property-options-roundtrip.test.ts`. This also explains the
+  aside in roadmap Part 1 Stage 3 that "no def in the workspace currently
+  has children": none could survive a launch.
+
 ### What today added (2026-09-22)
 
 **4. `album`'s schema has been wiped again.** `ACME.org:3698` carries
@@ -311,9 +322,16 @@ These were not settled in the recovered session:
   schemas are already damaged — see finding #5.
 - **Recovering `album` (and checking the other 16 tags)** before the
   migration carries the damage forward.
-- **The serializer's missing recursion** into property-definition
+- ~~**The serializer's missing recursion** into property-definition
   children (finding #3) has to be fixed for `Options` to persist at all.
-  It is a prerequisite, not a nice-to-have.
+  It is a prerequisite, not a nice-to-have.~~ **Shipped 2026-09-22**,
+  together with the matching hole in the loader. A def's subtree now
+  round-trips as ordinary content, so decision #6's `Options` container
+  has somewhere to live. Note what this does *not* settle: an option block
+  with no link, tag or property still earns no `:ID:` under the lazy-ID
+  rule, so it is identified by content and position across a reload. The
+  `Options` container itself will carry `:KIND: options`, which is the
+  fifth-condition amendment below.
 - **Lazy IDs.** A `Fields` container needs a stable `:ID:`, which
   CLAUDE.md's serialization rules grant only to anchors, link targets,
   tagged blocks and blocks with properties. A `:KIND:` value is arguably
@@ -323,8 +341,8 @@ These were not settled in the recovered session:
   today. Scope per operation: bind/unbind a field, reorder, retype,
   toggle required, rename, add/remove an option.
 - **Stage breakdown.** The roadmap's convention is one stage per PR. This
-  program is at least: serializer recursion fix → capability-field
-  refactor → `PropertyValueOutlineItem` fold → `Fields`/`Template`
+  program is at least: ~~serializer recursion fix~~ (✅ shipped
+  2026-09-22) → capability-field refactor → `PropertyValueOutlineItem` fold → `Fields`/`Template`
   containers + migration → `TagView` dissolution → synthesised Settings
   rows + popovers → `Options` container → tag deletion → undo coverage.
 

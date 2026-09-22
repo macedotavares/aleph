@@ -139,7 +139,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
 
     if (tableExists(db, 'tag_schemas')) db.prepare('DELETE FROM tag_schemas').run()
 
-    loadPropertyDefinitions(db, blocks, now)
+    const propDefIdByBlock = loadPropertyDefinitions(db, blocks, now)
     loadTagProperties(db, blocks, now)
 
     // Preload for the property-restoration loop, which would otherwise be N+1.
@@ -174,7 +174,13 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       ).map(r => `${r.tag}|${r.property_id}`),
     )
 
-    loadBlockTree(db, blocks, now, { propDefIds, propDefNames, propSlugToIds, tagPropSet })
+    loadBlockTree(db, blocks, now, {
+      propDefIds,
+      propDefNames,
+      propSlugToIds,
+      tagPropSet,
+      propDefIdByBlock,
+    })
 
     runRepairPasses(db, now, trashedSet, opts)
   })
@@ -201,7 +207,19 @@ function tableExists(db: Database, name: string): boolean {
 // Pass 1 — property definitions, from the Properties anchor's direct children
 // ---------------------------------------------------------------------------
 
-function loadPropertyDefinitions(db: Database, blocks: OrgBlock[], now: number): void {
+/**
+ * Load the definitions themselves and report which id each heading got.
+ *
+ * The returned map is keyed by the parsed heading OBJECT, so pass 3 can adopt
+ * exactly the id used here rather than re-deriving it. A definition with no
+ * `:ID:` gets a fresh uuid, and re-deriving would mint a second one — leaving
+ * the definition's options parented to a block that does not exist.
+ */
+function loadPropertyDefinitions(
+  db: Database,
+  blocks: OrgBlock[],
+  now: number,
+): Map<OrgBlock, string> {
   const insertBlock = db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at',
@@ -213,6 +231,7 @@ function loadPropertyDefinitions(db: Database, blocks: OrgBlock[], now: number):
     'INSERT OR REPLACE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
   )
 
+  const defIdByBlock = new Map<OrgBlock, string>()
   let propertiesLevel: number | null = null
   // Counts across the WHOLE file, and is not reset by a second Properties
   // section — matching the original.
@@ -245,8 +264,11 @@ function loadPropertyDefinitions(db: Database, blocks: OrgBlock[], now: number):
     insertBlock.run(defId, block.content, createdAt, now)
     insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
     insertDef.run(defId, ptype, multi ? 1 : 0, createdAt, now)
+    defIdByBlock.set(block, defId)
     positionCounter += 1
   }
+
+  return defIdByBlock
 }
 
 // ---------------------------------------------------------------------------
@@ -352,6 +374,8 @@ interface PropLookups {
   propDefNames: Map<string, string>
   propSlugToIds: Map<string, string[]>
   tagPropSet: Set<string>
+  /** Definition heading -> the id pass 1 gave it. See {@link loadPropertyDefinitions}. */
+  propDefIdByBlock: Map<OrgBlock, string>
 }
 
 function loadBlockTree(
@@ -397,6 +421,12 @@ function loadBlockTree(
   const siblingIndex = new Map<string, number>()
   let skipChildrenLevel: number | null = null
   let tagsSubtreeLevel: number | null = null
+  // The level of the Properties heading, while the walk is inside its subtree.
+  // Pass 1 owns the DEFINITIONS; everything below them is ordinary content —
+  // a definition's children are its options (`src/lib/property-options.ts`),
+  // and an option can be a tagged block, a search block or a clone link, all
+  // of which only this pass knows how to load.
+  let propertiesSubtreeLevel: number | null = null
 
   const nextPosition = (parentId: string): string => {
     const idx = siblingIndex.get(parentId) ?? 0
@@ -412,6 +442,9 @@ function loadBlockTree(
     if (tagsSubtreeLevel !== null && block.level <= tagsSubtreeLevel) {
       tagsSubtreeLevel = null
     }
+    if (propertiesSubtreeLevel !== null && block.level <= propertiesSubtreeLevel) {
+      propertiesSubtreeLevel = null
+    }
 
     // Legacy top-level `* Tags` / `* Properties` sections have dedicated
     // loaders; skip them and their children here.
@@ -420,11 +453,31 @@ function loadBlockTree(
       (block.content === 'Tags' || block.content === 'Properties') &&
       block.id === null
     ) {
-      skipChildrenLevel = block.level
+      if (block.content === 'Properties') propertiesSubtreeLevel = block.level
+      else skipChildrenLevel = block.level
       continue
     }
 
-    const isSpecialAnchor = block.id === PROPERTIES_BLOCK_ID
+    // A definition heading: pass 1 already inserted the block, its placement
+    // under the anchor and its :TYPE: / :MULTI:. Re-inserting here would give
+    // it a second placement and make the serializer treat it as a clone. It
+    // still goes on the parent stack, so its options find their parent.
+    if (propertiesSubtreeLevel !== null && block.level === propertiesSubtreeLevel + 1) {
+      const defId = lookups.propDefIdByBlock.get(block)
+      while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
+        parentStack.pop()
+      }
+      // Pass 1 walks the same headings with the same guards, so a miss is not
+      // reachable; skipping the subtree is the safe reading of it either way.
+      if (defId === undefined) {
+        skipChildrenLevel = block.level
+        continue
+      }
+      parentStack.push([block.level, defId])
+      continue
+    }
+
+    const isPropertiesAnchor = block.id === PROPERTIES_BLOCK_ID
     if (block.id === TAGS_BLOCK_ID) tagsSubtreeLevel = block.level
 
     while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
@@ -561,8 +614,9 @@ function loadBlockTree(
 
     parentStack.push([block.level, blockId])
 
-    // The Properties anchor's children are owned by pass 1.
-    if (isSpecialAnchor) skipChildrenLevel = block.level
+    // The Properties anchor's direct children are owned by pass 1; the walk
+    // enters the subtree anyway to pick up the options below them.
+    if (isPropertiesAnchor) propertiesSubtreeLevel = block.level
   }
 }
 

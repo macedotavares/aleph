@@ -12,7 +12,8 @@ and *in what order*. Update it as work lands.
 > [`plans/tag-property-outline.md`](./plans/tag-property-outline.md).
 > Eleven decisions are locked there. It supersedes audit item R10,
 > reshapes Part 1's Stages 3/4/6, and dissolves `TagView`. Part 3's
-> O-queue stays frozen while it runs.
+> O-queue stays frozen while it runs. Stage 1 of its breakdown —
+> property options persisting through the org file — shipped 2026-09-22.
 
 **Six workstreams live here.** Five are runnable in parallel; the sixth
 (the port) gates one of them.
@@ -287,7 +288,10 @@ any `text` property whose def happens to gain a child silently becomes a
 constrained picker, with no way to declare the opposite. This is what
 [215]/[216] were reporting. It doesn't reproduce today only because no
 def in the workspace currently has children — the symptom vanished with
-the data, it was never fixed. Whatever Stage 3 lands, the constraint has
+the data, it was never fixed. **Why the data vanished is now known**: the
+org file could not hold a def's children in either direction, so every
+option was destroyed on the next launch. Fixed 2026-09-22; the trap is
+live again and this stage still owes the explicit declaration. Whatever Stage 3 lands, the constraint has
 to come from an explicit declaration on the definition, and `text` must
 stay free-form regardless of what children its def has.
 

@@ -147,6 +147,13 @@ function writeBlock(
       out.push(`:TYPE: ${ptype}\n`)
       out.push(`:MULTI: ${multi ? 'true' : 'false'}\n`)
       out.push(':END:\n')
+      // A definition's CHILDREN are its options — there is no `:OPTIONS:`
+      // drawer and no options column, `resolveOptions` reads the child
+      // placements. Only the heading and the drawer are synthesised; the
+      // subtree below is ordinary user content and recurses like any other.
+      for (const child of data.children.get(id) ?? []) {
+        writeBlock(child, level + 2, out, data, id, null)
+      }
     }
     return
   }
