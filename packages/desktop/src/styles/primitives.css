@@ -574,3 +574,101 @@
   background: var(--surface-active);
   color: var(--ink);
 }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Settings rows  (design-system D13)
+
+   A property definition's Type / Multi / Values / Suggest saved, rendered
+   as rows inside the outline instead of as chips on the right of the row.
+   They are SYNTHESISED — no block behind them — so they take a distinct
+   bullet and muted label, and they offer none of a block's affordances.
+   The `Options` container rendered below them is a real block and keeps the
+   ordinary bullet, which is what keeps chrome and content apart at a glance.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* Aligns with a child row's text: the bullet column plus its indent. */
+  padding: 2px 0 2px var(--space-5);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  color: var(--ink-muted);
+}
+
+.settings-row-bullet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  /* Fainter than a block bullet. The row is chrome, and the eye should
+     travel past it to the real children below. */
+  color: var(--ink-ghost);
+}
+
+.settings-row-label {
+  color: var(--ink-muted);
+}
+
+.settings-row-separator {
+  color: var(--ink-ghost);
+}
+
+/* The value is the affordance — a word you click, never a right-aligned
+   control. It reads as text until the row is under the cursor. */
+.settings-row-value {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 1px var(--space-2);
+  margin: 0 calc(var(--space-2) * -1);
+  border-radius: var(--radius-xs);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+
+.settings-row-value:hover {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.settings-row-value:active {
+  transform: translateY(0.5px);
+}
+
+.settings-popover {
+  min-width: 140px;
+  padding: var(--space-1);
+}
+
+.settings-popover-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xs);
+  font: inherit;
+  font-size: var(--text-base);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-popover-item:hover {
+  background: var(--surface-hover);
+}
+
+.settings-popover-item.is-current {
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}

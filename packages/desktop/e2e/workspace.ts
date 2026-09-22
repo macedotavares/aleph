@@ -1,0 +1,116 @@
+// Launch the PACKAGED app against a disposable workspace.
+//
+// Never the real one: every test gets its own `--user-data-dir` and its own
+// `.org` file in a temp directory, so a test can create, delete and retype
+// whatever it likes. The packaged binary is used on purpose — it is the
+// artifact the user actually runs, native module and all.
+
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+
+const APP = resolve(
+  import.meta.dirname,
+  '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph',
+)
+
+export interface Workspace {
+  app: ElectronApplication
+  page: Page
+  dir: string
+  close: () => Promise<void>
+}
+
+export async function launchWith(org: string): Promise<Workspace> {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-'))
+  const userData = join(dir, 'userdata')
+  mkdirSync(userData, { recursive: true })
+  const orgPath = join(dir, 'workspace.org')
+  writeFileSync(orgPath, org, 'utf8')
+  writeFileSync(
+    join(userData, 'config.json'),
+    JSON.stringify({ workspacePath: orgPath }),
+    'utf8',
+  )
+
+  const app = await electron.launch({
+    executablePath: APP,
+    args: [`--user-data-dir=${userData}`],
+  })
+  const page = await app.firstWindow()
+  // The renderer boots, asks the main process for the workspace and paints.
+  // Waiting on the sidebar rather than a fixed delay keeps the suite honest
+  // on a slow machine.
+  await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+
+  return {
+    app,
+    page,
+    dir,
+    close: async () => {
+      await app.close().catch(() => {})
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
+const STAMP = '[2026-09-23 Wed 09:00]'
+const STATUS = 'a1000000-0000-4000-a000-0000000000a1'
+const NOTES = 'a1000000-0000-4000-a000-0000000000a2'
+
+/**
+ * One text property bound to one tag, so the same definition is reachable
+ * three ways: under the Properties anchor, hoisted, and inside the tag's
+ * `Fields` container.
+ */
+export const ONE_PROPERTY_ONE_TAG = `* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: ${STAMP}
+:END:
+** Library
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000002
+:CREATED: ${STAMP}
+:END:
+*** Write the thing  :task:
+:PROPERTIES:
+:ID: aa000000-0000-4000-a000-000100000001
+:CREATED: ${STAMP}
+:END:
+** Tags
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000004
+:CREATED: ${STAMP}
+:END:
+*** task
+**** Fields
+:PROPERTIES:
+:ID: cc000000-0000-4000-a000-000000000001
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
+***** [[ref:${STATUS}][status]]
+** Properties
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000005
+:CREATED: ${STAMP}
+:END:
+*** status
+:PROPERTIES:
+:ID: ${STATUS}
+:CREATED: ${STAMP}
+:TYPE: text
+:MULTI: false
+:END:
+*** notes
+:PROPERTIES:
+:ID: ${NOTES}
+:CREATED: [2026-09-23 Wed 09:01]
+:TYPE: boolean
+:MULTI: false
+:END:
+`
+
+export const IDS = { STATUS, NOTES }

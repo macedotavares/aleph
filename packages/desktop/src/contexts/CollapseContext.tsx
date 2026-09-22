@@ -47,7 +47,16 @@ function tracksExpandedKeys(key: string, defaultCollapsed: boolean): boolean {
   // reason, plus a hard guarantee that rendering can't recurse forever.
   // Each occurrence gets a distinct key so individual instances can be
   // drilled into.
-  if (key.startsWith('propvalue:') || key.startsWith('cycle:')) return true
+  //
+  // propdef: — a property definition opens into its settings rows, and a
+  // list of fields should read as a list of names until you ask about one.
+  if (
+    key.startsWith('propvalue:') ||
+    key.startsWith('cycle:') ||
+    key.startsWith('propdef:')
+  ) {
+    return true
+  }
   // Always default expanded, whatever the view's default.
   //
   // searchpanel: — a freshly created search node should land with its

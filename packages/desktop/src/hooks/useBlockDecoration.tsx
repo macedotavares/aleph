@@ -13,11 +13,6 @@ import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
 import { applyOverrides, defaultsFor, type Decoration } from '../lib/decoration.js'
 import { getBlockRole } from '../lib/block-role.js'
 import { formatDayLabel } from '../lib/calendar.js'
-import { TypeChip } from '../components/decorations/TypeChip.js'
-import { MultiFlag } from '../components/decorations/MultiFlag.js'
-import { OptionsCount } from '../components/decorations/OptionsCount.js'
-import { SuggestFlag } from '../components/decorations/SuggestFlag.js'
-import { ValuesModeChip } from '../components/decorations/ValuesModeChip.js'
 
 export interface BlockDecorationInput {
   block: Pick<Block, 'id' | 'kind' | 'content'>
@@ -86,18 +81,12 @@ export function useBlockDecoration(input: BlockDecorationInput): {
         contentLabel: input.block.content,
       }
     }
-    if (role.role === 'property-definition') {
-      decoration = {
-        ...decoration,
-        trailingChips: [
-          <TypeChip key="type" propertyId={input.block.id} />,
-          <MultiFlag key="multi" propertyId={input.block.id} />,
-          <ValuesModeChip key="values" propertyId={input.block.id} />,
-          <SuggestFlag key="suggest" propertyId={input.block.id} />,
-          <OptionsCount key="options" propertyId={input.block.id} />,
-        ],
-      }
-    }
+    // A property definition carries no trailing chips. Its type, multi,
+    // values mode and suggestions are ROWS the definition opens into now
+    // (`PropertySettingsRows`) — which is the program's opening complaint
+    // answered: the settings moved from the right of the row into the
+    // outline. Keeping the chips as well would be the parallel renderer
+    // this program exists to remove.
 
     return { role, decoration: applyOverrides(decoration, input.overrides) }
   }, [

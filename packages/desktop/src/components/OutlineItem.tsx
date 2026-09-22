@@ -29,6 +29,7 @@ import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 
+import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -200,11 +201,41 @@ export function OutlineItem({
   asClonePill,
   onDetachOverride,
 }: OutlineItemProps) {
+  // Decoration — single source of truth for what affordances this row
+  // exposes. Computed from the block's role + caller overrides. The
+  // legacy props (`disableMorph`, `decorationOverrides`)
+  // are merged here; downstream rendering reads from `decoration`
+  // rather than the legacy props directly.
+  const { role, decoration: roleDecoration } = useBlockDecoration({
+    block: item.block,
+    placement: item.placement,
+    ancestorIds,
+    parentKind,
+    calendarContext: calendarMeta
+      ? { year: calendarMeta.year, monthName: calendarMeta.monthName }
+      : undefined,
+  })
+  const decoration = (() => {
+    let d = roleDecoration
+    if (disableMorph) d = { ...d, motion: false }
+    if (decorationOverrides) d = { ...d, ...decorationOverrides }
+    return d
+  })()
+  // A property definition opens into its settings rows, which are drawn from
+  // the block itself — so the role has to be known before the collapse key
+  // and the disclosure state, both of which depend on it.
+  const isPropertyDefinition = role.role === 'property-definition'
+  const hasSettingsRows = isPropertyDefinition && decoration.editors
+
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
   // ripple to the others. Cycle renderings override with a `cycle:…` key
   // (defaults to collapsed) to bound recursion; explicit overrides win.
-  const effectiveCollapseKey = collapseKey ?? item.placement.id
+  //
+  // A definition takes a `propdef:` key so it starts collapsed: a tag's
+  // fields should read as a list of names until you ask about one.
+  const effectiveCollapseKey =
+    collapseKey ?? (hasSettingsRows ? `propdef:${item.placement.id}` : item.placement.id)
   const { collapsed } = useBlockCollapse(effectiveCollapseKey)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
@@ -296,7 +327,9 @@ export function OutlineItem({
   const hasProperties = !isSearchKind && properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
-  const hasHiddenContent = hasChildren || hasProperties || isSearchKind
+  // A definition earns a disclosure triangle from its settings rows even
+  // with no children of its own.
+  const hasHiddenContent = hasChildren || hasProperties || isSearchKind || hasSettingsRows
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open
   // regardless of the row's own collapse state — so a togglable bullet there
@@ -357,26 +390,6 @@ export function OutlineItem({
     bump,
   ])
 
-  // Decoration — single source of truth for what affordances this row
-  // exposes. Computed from the block's role + caller overrides. The
-  // legacy props (`disableMorph`, `decorationOverrides`)
-  // are merged here; downstream rendering reads from `decoration`
-  // rather than the legacy props directly.
-  const { role, decoration: roleDecoration } = useBlockDecoration({
-    block: item.block,
-    placement: item.placement,
-    ancestorIds,
-    parentKind,
-    calendarContext: calendarMeta
-      ? { year: calendarMeta.year, monthName: calendarMeta.monthName }
-      : undefined,
-  })
-  const decoration = (() => {
-    let d = roleDecoration
-    if (disableMorph) d = { ...d, motion: false }
-    if (decorationOverrides) d = { ...d, ...decorationOverrides }
-    return d
-  })()
   const isCalendarBlock = decoration.bullet === 'calendar-readonly'
   // Children of calendar blocks need calendarMeta propagation. Year's
   // children are months (carry year only); month's children are days
@@ -1783,7 +1796,7 @@ export function OutlineItem({
       }
       rowExtras={
         <>
-          {decoration.chips && decoration.trailingChips.length > 0 && (
+          {decoration.editors && decoration.trailingChips.length > 0 && (
             <div className="block-decoration-chips">
               {decoration.trailingChips}
             </div>
@@ -1926,8 +1939,11 @@ export function OutlineItem({
       // Skipping the height entrance animation prevents the
       // animation-locks-at-loading-height stagger we hit before.
       asyncBelow={portalLinkId !== null || referencesOpen}
-      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || isSearchKind || belowSlotAppend != null) ? (
+      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || isSearchKind || hasSettingsRows || belowSlotAppend != null) ? (
         <>
+          {hasSettingsRows && !collapsed && (
+            <PropertySettingsRows propertyId={item.block.id} />
+          )}
           {isSearchKind && (
             <SearchSetupPanel
               blockId={item.block.id}

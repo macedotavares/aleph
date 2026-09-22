@@ -1,0 +1,185 @@
+import { useCallback, useState } from 'react'
+import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
+import { capabilitiesFor } from '@aleph/shared'
+import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
+import { ContextMenu } from './ContextMenu.js'
+
+// A property definition's settings, as rows inside the outline.
+//
+// This is decision #6 of the tag & property outline program, and the answer
+// to the complaint the program opened on: "instead of dropdowns and cryptic
+// symbols on the right of the row, I want the user to select those options
+// *from within* the outline". Every one of these was a right-aligned chip
+// until 2026-09-23.
+//
+// The rows are SYNTHESISED — there is no block behind them. `:TYPE:`,
+// `:MULTI:`, `:VALUES:` and `:SUGGEST:` are drawer keys on the definition,
+// which is where the parser, the index, the serializer and the search
+// compiler all read them; a real block per setting would mean two sources of
+// truth, and the value ("Text") would have nowhere to live because a heading
+// cannot hold one.
+//
+// So they are drawn with their own bullet and muted text, and they are not
+// draggable, indentable or deletable. The `Options` container rendered below
+// them IS a real block and keeps the ordinary bullet — the difference
+// between chrome and content stays visible in one glance.
+
+interface Choice<T> {
+  value: T
+  label: string
+}
+
+const TYPE_CHOICES: Choice<PrimitiveType>[] = [
+  { value: 'text', label: 'Text' },
+  { value: 'number', label: 'Number' },
+  { value: 'date', label: 'Date' },
+  { value: 'boolean', label: 'Boolean' },
+  { value: 'url', label: 'URL' },
+  { value: 'image', label: 'Image' },
+  { value: 'file', label: 'File' },
+  { value: 'location', label: 'Location' },
+]
+
+const MULTI_CHOICES: Choice<boolean>[] = [
+  { value: false, label: 'Single' },
+  { value: true, label: 'Multiple' },
+]
+
+const VALUES_CHOICES: Choice<ValuesMode>[] = [
+  { value: 'freeform', label: 'Freeform' },
+  { value: 'fixed', label: 'Fixed options' },
+]
+
+const SUGGEST_CHOICES: Choice<boolean>[] = [
+  { value: true, label: 'On' },
+  { value: false, label: 'Off' },
+]
+
+/** The `◦` a synthesised row carries instead of a block bullet. */
+function SettingsBullet() {
+  return (
+    <span className="settings-row-bullet" aria-hidden="true">
+      <svg viewBox="0 0 12 12" width="12" height="12">
+        <circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </span>
+  )
+}
+
+/**
+ * One setting. The VALUE is the affordance — click the word, pick from the
+ * popover. Nothing is right-aligned, which is the whole point.
+ */
+function SettingRow<T>({
+  label,
+  value,
+  choices,
+  onPick,
+}: {
+  label: string
+  value: T
+  choices: Choice<T>[]
+  onPick: (next: T) => void | Promise<void>
+}) {
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+  const current = choices.find(c => c.value === value)
+
+  const open = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation()
+    const rect = e.currentTarget.getBoundingClientRect()
+    // Anchored under the word rather than at the pointer: the word is what
+    // the user aimed at, and the list should line up with it.
+    setMenuPos({ x: rect.left, y: rect.bottom + 4 })
+  }, [])
+
+  return (
+    <div className="settings-row">
+      <SettingsBullet />
+      <span className="settings-row-label">{label}</span>
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <button
+        type="button"
+        className="settings-row-value"
+        onClick={open}
+        onMouseDown={(e) => e.stopPropagation()}
+        aria-haspopup="listbox"
+        aria-label={`${label}: ${current?.label ?? 'unset'}`}
+      >
+        {current?.label ?? '—'}
+      </button>
+      {menuPos && (
+        <ContextMenu
+          x={menuPos.x}
+          y={menuPos.y}
+          onClose={() => setMenuPos(null)}
+          className="settings-popover"
+        >
+          {choices.map(choice => (
+            <button
+              key={String(choice.value)}
+              type="button"
+              className={`settings-popover-item${choice.value === value ? ' is-current' : ''}`}
+              onClick={async () => {
+                setMenuPos(null)
+                if (choice.value !== value) await onPick(choice.value)
+              }}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </ContextMenu>
+      )}
+    </div>
+  )
+}
+
+export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
+  const { definitions, update } = usePropertyDefinitions()
+  const def = definitions.find(d => d.id === propertyId)
+
+  const patch = useCallback(
+    async (p: PropertyDefinitionPatch): Promise<void> => {
+      await update(propertyId, p)
+    },
+    [update, propertyId],
+  )
+
+  if (!def) return null
+  // `Values` and `Suggest saved` only where they bind. A boolean already
+  // defines its two values, a date comes from the calendar, and an image is
+  // a payload — so those definitions show two rows, not four.
+  const caps = capabilitiesFor(def.type)
+
+  return (
+    <div className="settings-rows">
+      <SettingRow
+        label="Type"
+        value={def.type}
+        choices={TYPE_CHOICES}
+        onPick={(type) => patch({ type })}
+      />
+      <SettingRow
+        label="Multi"
+        value={def.multi}
+        choices={MULTI_CHOICES}
+        onPick={(multi) => patch({ multi })}
+      />
+      {caps.options && (
+        <SettingRow
+          label="Values"
+          value={def.valuesMode}
+          choices={VALUES_CHOICES}
+          onPick={(valuesMode) => patch({ valuesMode })}
+        />
+      )}
+      {caps.suggestions && (
+        <SettingRow
+          label="Suggest saved"
+          value={def.suggestSaved}
+          choices={SUGGEST_CHOICES}
+          onPick={(suggestSaved) => patch({ suggestSaved })}
+        />
+      )}
+    </div>
+  )
+}

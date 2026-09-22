@@ -217,7 +217,7 @@ function TagSchemaList({
             ancestorIds={[PROPERTIES_BLOCK_ID]}
             onHoist={onHoist}
             calendarMeta={null}
-            decorationOverrides={{ ...listingRow(), chips: true }}
+            decorationOverrides={{ ...listingRow(), editors: true }}
             rowExtrasAppend={
               <>
                 <RequiredChip

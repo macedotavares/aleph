@@ -17,6 +17,7 @@ import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
+import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
@@ -68,7 +69,7 @@ function HoistTitle({
   const syntheticPlacement = ancestorIds.length > 0
     ? { parentId: ancestorIds[ancestorIds.length - 1] ?? null }
     : { parentId: null }
-  const { decoration } = useBlockDecoration({
+  const { role, decoration } = useBlockDecoration({
     block: block ?? { id: blockId, kind: null, content: '' },
     placement: syntheticPlacement,
     ancestorIds,
@@ -261,10 +262,17 @@ function HoistTitle({
           }}
         />
       </BlockTitleText>
-      {decoration.trailingChips.length > 0 && (
+      {decoration.editors && decoration.trailingChips.length > 0 && (
         <div className="block-decoration-chips hoist-title-chips">
           {decoration.trailingChips}
         </div>
+      )}
+      {role.role === 'property-definition' && decoration.editors && (
+        // The hoisted title is its own renderer — it has no `below` slot,
+        // so a definition hoisted into its own page showed none of the
+        // settings rows it shows as a row anywhere else. Same block, same
+        // affordances: the rule the program exists to enforce.
+        <PropertySettingsRows propertyId={blockId} />
       )}
       {tags.length > 0 && (
         <div className="hoist-title-tags">

@@ -9,7 +9,7 @@ import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
 import type { Section } from './contexts/NavigationContext.js'
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
@@ -298,40 +298,6 @@ function Sidebar({
   )
 }
 
-function TagsSection() {
-  const { tags, loading: tagsLoading } = useSearchTags('')
-  const { navigateToTag } = useNavigationContext()
-
-  return (
-    <div className="outliner">
-      <div className="section-title">Tags</div>
-      {!tagsLoading && tags.length === 0 && (
-        <div className="outliner-empty">No tags yet. Tag a block with #name to create one.</div>
-      )}
-      {tags.map(tag => (
-        <div key={tag} className="outline-item">
-          <div className="outline-item-row">
-            <BlockBullet
-              hasHiddenContent={false}
-              collapsed={false}
-              isClone={false}
-              onToggleCollapse={() => {}}
-              onHoist={() => navigateToTag(tag)}
-            />
-            <div
-              className="block-editor-input"
-              style={{ cursor: 'pointer' }}
-              onClick={() => navigateToTag(tag)}
-            >
-              {tag}
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 function CalendarSection() {
   const [calendarPath, setCalendarPath] = useState<{ dayId: string; monthId: string; yearId: string } | null>(null)
 
@@ -470,12 +436,21 @@ function AppContent() {
     const section = view.section
     if (section === 'calendar') {
       body = <CalendarSection />
-    } else if (section === 'tags') {
-      body = <TagsSection />
     } else if (section === 'graph') {
       body = <GraphView focusBlockId={view.focusBlockId ?? null} />
     } else {
-      const blockId = section === 'library' ? LIBRARY_BLOCK_ID : PROPERTIES_BLOCK_ID
+      // Tags joins Library and Properties: an anchor, rendered by the
+      // outliner. It used to have a bespoke `TagsSection` that listed tag
+      // NAMES from a search and hand-rolled the row markup with
+      // `hasHiddenContent={false}` — so a tag could never show a child,
+      // whatever the data said, and the `Fields` / `Template` containers
+      // under it were unreachable. A tag is a block; this renders it as one.
+      const blockId =
+        section === 'library'
+          ? LIBRARY_BLOCK_ID
+          : section === 'tags'
+            ? TAGS_BLOCK_ID
+            : PROPERTIES_BLOCK_ID
       body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
     }
   }

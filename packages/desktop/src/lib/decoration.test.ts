@@ -18,7 +18,7 @@ const ROLES: BlockRole[] = [
   { role: 'anchor', anchor: 'library' },
 ]
 
-const CAPABILITIES = ['chips', 'structural', 'pillable', 'draggable'] as const
+const CAPABILITIES = ['editors', 'structural', 'pillable', 'draggable'] as const
 
 describe('row capabilities', () => {
   it('are all on by default, for every role', () => {
@@ -35,7 +35,7 @@ describe('row capabilities', () => {
   it('listingRow turns off exactly the five a listing gives up', () => {
     expect(listingRow()).toEqual({
       motion: false,
-      chips: false,
+      editors: false,
       structural: false,
       pillable: false,
       draggable: false,
@@ -48,9 +48,9 @@ describe('row capabilities', () => {
     const d: Decoration = {
       ...defaultsFor({ role: 'property-definition' }),
       ...listingRow(),
-      chips: true,
+      editors: true,
     }
-    expect(d.chips).toBe(true)
+    expect(d.editors).toBe(true)
     expect(d.structural).toBe(false)
     expect(d.draggable).toBe(false)
     expect(d.pillable).toBe(false)
@@ -61,8 +61,8 @@ describe('row capabilities', () => {
     // Callers spread and override it; a shared object would let one
     // surface's override leak into every other listing in the app.
     const a = listingRow()
-    a.chips = true
-    expect(listingRow().chips).toBe(false)
+    a.editors = true
+    expect(listingRow().editors).toBe(false)
   })
 
   it('keeps the chip array and the chip capability separate', () => {
@@ -71,6 +71,6 @@ describe('row capabilities', () => {
     // the tag schema panel lost its editors without anyone noticing.
     const d = defaultsFor({ role: 'regular' })
     expect(d.trailingChips).toEqual([])
-    expect(d.chips).toBe(true)
+    expect(d.editors).toBe(true)
   })
 })

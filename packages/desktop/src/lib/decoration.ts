@@ -73,17 +73,19 @@ export interface Decoration {
    */
   hoistable: boolean
   /**
-   * Whether {@link trailingChips} render at all.
+   * Whether this surface exposes the block's own editors — the trailing
+   * chips, and the synthesised settings rows a property definition opens
+   * into.
    *
-   * Separate from the array on purpose. An empty array means "this role
-   * has no chips of its own"; `chips: false` means "this surface does not
-   * show them", and a surface has to say which it means. The distinction
-   * is the whole reason a tag's field list can carry the type / multi /
-   * values editors while a block's properties table does not: one is
-   * where the definition is configured, the other is where a value is
-   * entered.
+   * Separate from {@link trailingChips} on purpose. An empty array means
+   * "this role has no chips of its own"; `editors: false` means "this
+   * surface does not show them", and a surface has to say which it means.
+   * The distinction is the whole reason a tag's field list carries the
+   * type / multi / values editors while a block's properties table does
+   * not: one is where the definition is configured, the other is where a
+   * value is entered.
    */
-  chips: boolean
+  editors: boolean
   /**
    * Whether Tab / Shift+Tab reparent the placement.
    *
@@ -119,7 +121,7 @@ export interface Decoration {
 export function listingRow(): Partial<Decoration> {
   return {
     motion: false,
-    chips: false,
+    editors: false,
     structural: false,
     pillable: false,
     draggable: false,
@@ -143,7 +145,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children', 'properties', 'references', 'portal'],
         motion: true,
         hoistable: true,
-        chips: true,
+        editors: true,
         structural: true,
         pillable: true,
         draggable: true,
@@ -158,7 +160,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children', 'references'],
         motion: true,
         hoistable: true,
-        chips: true,
+        editors: true,
         structural: true,
         pillable: true,
         draggable: true,
@@ -172,7 +174,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children', 'properties', 'references', 'portal'],
         motion: true,
         hoistable: true,
-        chips: true,
+        editors: true,
         structural: true,
         pillable: true,
         draggable: true,
@@ -188,7 +190,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         belowSlots: ['children'],
         motion: true,
         hoistable: true,
-        chips: true,
+        editors: true,
         structural: true,
         pillable: true,
         draggable: true,
@@ -203,7 +205,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         // Anchors are not user-hoistable away — they are the workspace
         // root navigation entries.
         hoistable: false,
-        chips: true,
+        editors: true,
         structural: true,
         pillable: true,
         draggable: true,
