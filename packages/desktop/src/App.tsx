@@ -16,6 +16,7 @@ import { historyStore } from './services/history/index.js'
 import { useDataVersion } from './contexts/DataVersion.js'
 import { workspaceService } from './services/workspace-service.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
+import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
 import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
@@ -29,11 +30,14 @@ import './styles/primitives.css'
 function MainTitlebar({
   sidebarOpen,
   onToggleSidebar,
+  scrolled,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
+  scrolled: boolean
 }) {
-  const { canGoBack, canGoForward, navigateBack, navigateForward } = useNavigationContext()
+  const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection } =
+    useNavigationContext()
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -47,10 +51,15 @@ function MainTitlebar({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [navigateBack, navigateForward])
 
+  // The graph fills the window with a fixed layer, so nothing ever scrolls
+  // there and the band would never appear. It is also the one view where the
+  // bar has something to sit on at rest, so it carries its material always.
+  const frosted = activeSection === 'graph' || scrolled
+
   return (
-    <div className="main-titlebar">
+    <div className="main-titlebar" data-chrome={frosted ? 'frosted' : 'clear'}>
       {/* Traffic-light clearance is always rendered, but its width
-          animates between 0 (sidebar visible) and 78px (sidebar hidden)
+          animates between 0 (sidebar visible) and 96px (sidebar hidden)
           so the button row slides smoothly instead of snapping. */}
       <div className="main-traffic-gap" />
       <div className="main-titlebar-left">
@@ -523,6 +532,9 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredWidth)
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
+  // The titlebar's frosted band is driven by the main column's scroll
+  // position. The two are siblings here, so this is a prop, not a context.
+  const { ref: mainRef, scrolled, onScroll: onMainScroll } = useScrolledUnderChrome()
 
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
@@ -578,8 +590,9 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         <MainTitlebar
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(o => !o)}
+          scrolled={scrolled}
         />
-        <main className="app-main">
+        <main className="app-main" ref={mainRef} onScroll={onMainScroll}>
           <div className="app-main-inner">
             <AppContent />
           </div>

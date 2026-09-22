@@ -121,6 +121,20 @@
   transform: translateY(0.5px);
 }
 
+/* Window chrome. These are icon-only controls in the titlebar — there is no
+   label to set their size, the glyph IS the control, so they are square and
+   a step up from the sidebar's rows. Sized here rather than in outliner.css
+   because this file loads last: the `.btn` rule above would otherwise leave
+   them at the body text size, which is what made them the smallest icons in
+   the window. */
+.titlebar-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--icon-lg);
+}
+
 .btn--danger {
   color: var(--danger);
   border-color: var(--rule);

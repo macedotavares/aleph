@@ -5,7 +5,11 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: var(--color-surface-3);
+  /* The page white, not the sunken grey. The graph is a canvas you work on,
+     not a well something else sits in — and the frosted titlebar now reads
+     against it as chrome over a surface rather than over a pit. Stays a
+     token so the dark theme gets its own equivalent. */
+  background: var(--surface);
 }
 
 .graph-svg {
@@ -188,7 +192,12 @@
    titlebar so the glass chrome doesn't blur over it. */
 .graph-controls {
   position: absolute;
-  top: 64px;
+  /* `.graph-view` is fixed to the viewport, so this is measured from the
+     window's top edge. It clears the frosted band by 12px, and tracks it —
+     the band's height is the titlebar's, and the panel is sealed inside
+     `.graph-view`'s stacking context, so physical clearance is the only
+     thing keeping it out from under the chrome. */
+  top: calc(var(--chrome-band) + 12px);
   right: 24px;
   z-index: 10;
   width: 220px;
@@ -227,7 +236,7 @@
 }
 
 .graph-controls-chevron {
-  font-size: var(--text-lg) !important;
+  font-size: var(--icon-md) !important;
   color: var(--ink-faint);
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }

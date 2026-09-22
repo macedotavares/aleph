@@ -204,9 +204,19 @@
   --text-xs: var(--text-micro);
   --text-sm: var(--text-small);
   --text-md: var(--text-read);
-  --text-lg: 17px;
   --text-xl: var(--text-section);
   --text-2xl: var(--text-title);
+
+  /* Icons.
+     Material Symbols are square glyphs sized by `font-size`, which used to
+     mean every icon in the app was sized off the type ramp — `--text-lg` was
+     a 17px literal that no text ever used, only icons. That is how the
+     titlebar ended up smaller than the sidebar: the ramp moved underneath it.
+     Icons get their own scale, and it is not an alias of the text scale.
+     Sizes go UP with the surface's importance, not with its text. */
+  --icon-sm: 15px;  /* sits on a line of text — the workspace chevron */
+  --icon-md: 17px;  /* sidebar rows, menu steppers, panel headers */
+  --icon-lg: 20px;  /* window chrome, where the glyph IS the control */
 
   /* `--radius-pill` was 12px and is used on PANELS as well as chips, so it
      maps to the panel radius. Mapping it to the full round turned the

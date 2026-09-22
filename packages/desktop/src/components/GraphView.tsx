@@ -16,6 +16,7 @@ import { useGraphData } from '../hooks/useGraphData.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { chromeInset } from '../lib/chrome.js'
 import '../styles/graph.css'
 
 type SimNode = SimulationNodeDatum & GraphNode & {
@@ -568,8 +569,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       let left = 0
       const sidebar = document.querySelector<HTMLElement>('.sidebar:not(.sidebar--hidden)')
       if (sidebar) left = sidebar.getBoundingClientRect().width
-      // Top inset accounts for the floating titlebar; bottom for stats badge.
-      return { left, top: 64, right: 0, bottom: 24 }
+      // Top inset clears the frosted titlebar, which is opaque over the graph
+      // and sealed above this view's stacking context; bottom clears the
+      // stats badge. Read from the CSS so it follows the bar's height.
+      return { left, top: chromeInset(), right: 0, bottom: 24 }
     }
     function computeFitTransformFor(subset: SimNode[], kMax = 2) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity

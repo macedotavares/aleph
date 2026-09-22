@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
+import { chromeInset } from '../lib/chrome.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 
@@ -12,6 +13,16 @@ import { SuggestionRow } from './SuggestionRow.js'
 // between the popup and the window edges.
 const POPUP_GAP = 4
 const VIEWPORT_MARGIN = 8
+
+// The scroll container reaches the top of the window and the titlebar floats
+// over it, so floating-ui's idea of the available space includes the strip
+// behind the chrome. A popup that flips above a row near the top of the list
+// would otherwise open underneath the frosted bar, and size() would report
+// room that isn't there. All three middleware need it — padding only flip()
+// leaves size() over-reporting by the height of the bar.
+function edgePadding() {
+  return { top: chromeInset(), right: VIEWPORT_MARGIN, bottom: VIEWPORT_MARGIN, left: VIEWPORT_MARGIN }
+}
 // Never clamp a popup below this — a 20px sliver is worse than one that
 // slightly overhangs, and floating-ui's shift() will have done its best.
 const MIN_POPUP_HEIGHT = 80
@@ -144,10 +155,10 @@ export function PortaledAutocomplete({
         placement: 'bottom-start',
         middleware: [
           offset(POPUP_GAP),
-          flip({ padding: VIEWPORT_MARGIN }),
-          shift({ padding: VIEWPORT_MARGIN }),
+          flip({ padding: edgePadding() }),
+          shift({ padding: edgePadding() }),
           size({
-            padding: VIEWPORT_MARGIN,
+            padding: edgePadding(),
             apply({ availableHeight, elements }) {
               const cap = cssMaxHeight(elements.floating as HTMLElement, capRef)
               const height = Math.max(

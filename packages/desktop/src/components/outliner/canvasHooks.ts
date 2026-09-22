@@ -5,6 +5,7 @@ import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
+import { chromeInset } from '../../lib/chrome.js'
 import {
   historyStore,
   recordRemovePropertyValue,
@@ -75,9 +76,12 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     function handleMouseDown(e: MouseEvent) {
       if (e.button !== 0) return
       if (!(e.target instanceof HTMLElement)) return
-      // Sidebar clicks are owned by sidebar handlers — never start a marquee
-      // from there.
+      // Sidebar and titlebar clicks are owned by the chrome — never start a
+      // marquee from there. The titlebar matters now that content scrolls
+      // beneath it: a press on the bar is a press on chrome, not on the row
+      // that happens to be behind it.
       if (e.target.closest('.sidebar')) return
+      if (e.target.closest('.main-titlebar')) return
       if (isClickableTarget(e.target)) {
         // Buttons / links / pills handle themselves. Drop any prior marquee
         // selection so the click feels clean.
@@ -157,10 +161,15 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       const rows = container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
       const right = x + w
       const bottom = y + h
+      // Rows scrolled under the titlebar are still laid out — they are just
+      // behind frosted glass. Clamping the rectangle's top edge to the first
+      // visible line keeps a marquee dragged to the top of the window from
+      // silently picking up rows the user cannot see.
+      const top = Math.max(y, chromeInset())
       const hits = new Set<string>()
       rows.forEach((row) => {
         const r = row.getBoundingClientRect()
-        if (r.right >= x && r.left <= right && r.bottom >= y && r.top <= bottom) {
+        if (r.right >= x && r.left <= right && r.bottom >= top && r.top <= bottom) {
           const key = row.dataset.rowKey
           if (key) hits.add(key)
         }
@@ -560,11 +569,15 @@ export function useOutlinerShortcuts(
       // making the action a visual no-op (it expands rows the user can't
       // observe and skips the visible ones). Falls back to the full set
       // when nothing is in view (rare — empty container or rows clipped).
+      // Offset by the chrome: the scroll container reaches the top of the
+      // window and content passes under the titlebar, so its top edge is
+      // above what the user can actually see. Without this, rows hidden
+      // behind the bar count as in view and reintroduce the no-op above.
       const viewport = (() => {
         const main = document.querySelector<HTMLElement>('.app-main')
-        if (!main) return { top: 0, bottom: window.innerHeight }
+        if (!main) return { top: chromeInset(), bottom: window.innerHeight }
         const r = main.getBoundingClientRect()
-        return { top: r.top, bottom: r.bottom }
+        return { top: r.top + chromeInset(), bottom: r.bottom }
       })()
       const visibleDepths = rows
         .filter(row => {

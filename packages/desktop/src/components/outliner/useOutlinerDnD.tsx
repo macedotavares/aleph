@@ -11,6 +11,7 @@ import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
+import { chromeInset } from '../../lib/chrome.js'
 
 const THRESHOLD = 4
 const INDENT_PX = 20
@@ -611,9 +612,15 @@ export function useOutlinerDnD({
       if (!state) return
       const scroller = (container!.closest('.app-main') as HTMLElement | null) ?? container!
       const rect = scroller.getBoundingClientRect()
+      // The scroller runs to the top of the window, under the titlebar, so
+      // its own top edge is not where the user can see. Measuring the zone
+      // from there would put the whole of it behind the chrome — dragging
+      // upward would stop scrolling, because the only way to trigger it
+      // would be to drag into a band you cannot see through.
+      const visibleTop = rect.top + chromeInset()
       let dy = 0
-      if (clientY < rect.top + AUTO_SCROLL_ZONE) {
-        const t = (AUTO_SCROLL_ZONE - (clientY - rect.top)) / AUTO_SCROLL_ZONE
+      if (clientY < visibleTop + AUTO_SCROLL_ZONE) {
+        const t = (AUTO_SCROLL_ZONE - (clientY - visibleTop)) / AUTO_SCROLL_ZONE
         dy = -Math.min(1, Math.max(0, t)) * AUTO_SCROLL_MAX
       } else if (clientY > rect.bottom - AUTO_SCROLL_ZONE) {
         const t = (AUTO_SCROLL_ZONE - (rect.bottom - clientY)) / AUTO_SCROLL_ZONE

@@ -99,11 +99,11 @@ In use today: `paddingLeft: 'var(--space-gutter)'` for the
 
 | Token | Value | Where |
 |---|---|---|
-| `--radius-sm` | 3px | Chips, inline-link pills |
-| `--radius-md` | 4px | Inputs, default rounded surfaces |
-| `--radius-lg` | 6px | Larger panels, popovers |
-| `--radius-pill` | 12px | Fully rounded chip / pill |
-| `--radius-round` | 999px | Circular avatars / dots |
+| `--radius-sm` | 6px | Chips, inline-link pills |
+| `--radius-md` | 10px | Inputs, icon buttons, default rounded surfaces |
+| `--radius-lg` | 14px | Larger panels, popovers |
+| `--radius-pill` | → `--radius-lg` | Panels that were "pills" before the rebuild |
+| `--radius-round` | → `--radius-full` (999px) | Circular avatars / dots |
 
 ### Typography ✅
 
@@ -112,13 +112,45 @@ In use today: `paddingLeft: 'var(--space-gutter)'` for the
 | `--text-xs` | 11px |
 | `--text-sm` | 12px |
 | `--text-base` | 13px |
-| `--text-md` | 16px |
-| `--text-lg` | 18px |
-| `--text-xl` | 22px |
-| `--text-2xl` | 28px |
+| `--text-md` | 15px |
+| `--text-xl` | 19px |
+| `--text-2xl` | 26px |
 | `--weight-normal` | 400 |
 | `--weight-medium` | 500 |
 | `--weight-bold` | 600 |
+
+Both tables above were stale from 2026-09-11 to 2026-09-15: they carried the
+pre-rebuild numbers, so anyone sizing something from this file got a value the
+app does not have. Corrected against `tokens.css`; see the hygiene rule below.
+
+### Icons ✅ (added 2026-09-15)
+
+Material Symbols are square glyphs sized by `font-size`, which is how every
+icon in the app came to be sized off the **type** ramp. `--text-lg` was a 17px
+literal that no text used and five icons did — a type token in name only. When
+the ramp moved, the window chrome moved with it, and the titlebar ended up
+rendering its icons at body-text size: smaller than the sidebar's.
+
+Icons now have their own scale. It is not an alias of the text scale, and
+sizes step up with the **surface's** importance, not with its text.
+
+| Token | Value | Where |
+|---|---|---|
+| `--icon-sm` | 15px | Sits on a line of text — the workspace chevron |
+| `--icon-md` | 17px | Sidebar rows, menu steppers, panel headers |
+| `--icon-lg` | 20px | Window chrome, where the glyph *is* the control |
+
+`--text-lg` is gone; nothing referenced it but icons.
+
+Two invariants worth keeping:
+- `.sidebar-item-action` ≤ `.sidebar-item-icon`. The Today button's vertical
+  padding is cancelled by a negative margin, so its **font-size** is what it
+  contributes to the row. Let it exceed the section icon and the Calendar row
+  changes height when the button appears — the defect `sidebar-metrics.test.ts`
+  exists for.
+- Titlebar controls are square. `.titlebar-btn` is declared in
+  `primitives.css`, which loads last; a size set in `outliner.css` loses
+  silently, which is how the original 17px declaration there became fiction.
 
 ---
 
@@ -263,6 +295,8 @@ during inventory:
 | **D7**. Typeface | ✅ shipped 2026-09-11 | Instrument Sans, self-hosted, 84 KB across four faces with Latin Extended — the workspace is bilingual and "Reunião" needs it. |
 | **D8**. Component extraction | open | The CSS layer above establishes the system; the React primitives can now be extracted one at a time with no visual delta. |
 | **D9**. Menu surface (`.app-menu`) | ✅ shipped 2026-09-14 | The profile menu joins the shared "surfaces that appear" rule for border, background, shadow and the pop, and declares only what genuinely differs: its width, padding, right-hand transform origin and stacking. `ContextMenu` owns behaviour and not looks — it *replaces* its class rather than composing one — so a caller's class is the whole surface, and restating the treatment there is exactly the drift this ledger exists to catch. |
+| **D11**. Window chrome — one frosted band, content beneath it | ✅ shipped 2026-09-22 | The titlebar's material hung off the button row, so it stopped at the sidebar and again 12px short of the right edge: two seams in what should read as one surface. It is now `position: fixed`, spanning the window, and `.app-main` runs the full `100vh` with the chrome offset as *padding* rather than a margin — content genuinely scrolls under the glass instead of being clipped 8px below it, which is the only thing that gives the material something to frost. The band fades in only once something is under it. Its height is one variable, `--chrome-band` on `.app-layout`, registered via `@property` so `src/lib/chrome.ts` reads a length and not a `calc()` string; the five places that must keep clear of the bar — marquee hit-testing, DnD autoscroll, the expand/collapse viewport heuristic, popup flipping, the graph's fit — read it from there rather than restating the arithmetic. `chrome-metrics.test.ts` pins the derivations. |
+| **D12**. Icons get their own scale | ✅ shipped 2026-09-22 | Material Symbols are sized by `font-size`, so every icon in the app was sized off the *type* ramp. `--text-lg` was a 17px literal that no text used and five icons did — a type token in name only — so when the ramp moved the window chrome moved with it and the titlebar rendered its glyphs at body-text size, smaller than the sidebar's. `--icon-sm/md/lg` now step up with the *surface's* importance, not with its text, and `--text-lg` is gone. See the Icons table for the two invariants this leaves behind. |
 | **D10**. Collapse the duplicated dark palette | open | The dark tokens are written twice: once under `[data-theme='dark']` and once under the `prefers-color-scheme` block, because a media condition cannot join a selector list. They are identical today and `src/styles/tokens.test.ts` fails if they drift. The real fix is the CSS `light-dark()` function, which states both values in the light block and collapses the other two, leaving one place to edit. Chromium has supported it since 123, so Electron can take it whenever this is worth the churn. |
 
 ### The direction
