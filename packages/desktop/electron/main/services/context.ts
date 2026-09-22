@@ -91,15 +91,17 @@ export const BLOCK_COLUMNS =
 export const PLACEMENT_COLUMNS = 'id, block_id, parent_id, position, created_at, is_reference'
 
 /**
- * Errors thrown by services. The renderer already handles the Rust's
- * stringified `AppError`, so the shape it sees must not change.
+ * Errors thrown by services. The `NotFound:` / `Database error:` prefixes are
+ * the Rust's, kept so anything matching on them still matches.
  */
 export class AppError extends Error {
   constructor(
     readonly kind: 'Database' | 'NotFound' | 'InvalidInput' | 'Io',
     message: string,
   ) {
-    super(`${kind === 'Database' ? 'Database error' : kind === 'Io' ? 'I/O error' : kind}: ${message}`)
+    super(
+      `${kind === 'Database' ? 'Database error' : kind === 'Io' ? 'I/O error' : kind}: ${describe(message)}`,
+    )
     this.name = 'AppError'
   }
 
@@ -110,4 +112,16 @@ export class AppError extends Error {
   static invalidInput(what: string): AppError {
     return new AppError('InvalidInput', what)
   }
+}
+
+/**
+ * Every `notFound` call site passes an identifier, and an identifier can
+ * arrive blank — the renderer sends `''` for a block it has not resolved yet.
+ * That produced `NotFound: ` with nothing after the colon, which says only
+ * that something, somewhere, was missing. Name the shape of the hole instead.
+ */
+function describe(message: string): string {
+  if (message === '') return '(empty identifier)'
+  if (message.trim() === '') return `(blank identifier, ${message.length} chars)`
+  return message
 }

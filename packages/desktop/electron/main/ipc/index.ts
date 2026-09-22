@@ -3,14 +3,16 @@
 // One generic `aleph:invoke` channel dispatches through the handler registry,
 // plus a handful of app-level channels that do not touch the database.
 //
-// Errors are re-thrown as plain strings. The renderer already handles the
-// stringified `AppError` the Rust produced, so keeping that shape means no
-// error-handling code in the renderer had to change.
+// A handler throw is wrapped so it names the operation and its arguments —
+// see `failure.ts`. The service's own text stays at the front of the message,
+// so the `NotFound:` / `Database error:` prefixes the Rust produced are
+// unchanged.
 
 import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import { isThemePreference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
+import { ipcFailure, summariseArgs } from './failure.js'
 import {
   createWorkspace,
   openUrl,
@@ -40,8 +42,12 @@ export function registerIpc(deps: IpcDeps): void {
     try {
       return handler(ctx, args ?? {})
     } catch (err) {
-      // Preserve the message shape the renderer already parses.
-      throw new Error(err instanceof Error ? err.message : String(err))
+      // Logged here as well as thrown: the renderer may swallow a rejection
+      // (several call sites are fire-and-forget `.then()` chains with no
+      // catch), and a write that silently fails is the worst case this
+      // exists to prevent.
+      console.error(`[ipc] ${channel}(${summariseArgs(args)}) failed:`, err)
+      throw ipcFailure(channel, args, err)
     }
   })
 
