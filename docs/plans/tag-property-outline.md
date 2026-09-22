@@ -299,6 +299,50 @@ to outline shape this round are tag and property config only. The *row
 primitive* convergence is full, because leaving it partial is what
 produced the drift in the first place.
 
+### 10a — Parity, stated as two checkable cases *(added 2026-09-22)*
+
+Decision #10 says "full convergence" but names no test for it. The user
+supplied two, and both are about a **search node**, which is the sharpest
+probe available: it is a block kind with its own behaviour, so a surface
+that cannot host one is a surface that has quietly diverged.
+
+> "I want to be able to give a property a list of accepted [values] by
+> assigning them a search query, typed under its respective configuration
+> node. similarly, I should be able to create search nodes as values in
+> property fields, just like i can in a regular outline. AGAIN, that
+> feature parity between regular outline mode and all the outline-looking
+> UI that's been elluding us forever."
+
+**Case A — a search query supplies a property's options.**
+Status: the data layer is done. `resolveOptions` already dispatches a
+`search`-kind source to its results
+(`src/lib/property-options.ts`), the `Options` container round-trips a
+search child with its `:KIND:` and `:QUERY:` intact
+(`org-sync/property-value-modes.test.ts`), and `getBlockRole` maps
+`kind: 'options'` to `regular`, so the container renders as an ordinary
+row with the ordinary right-click menu. The path *should* therefore work
+already: hoist into the definition, right-click a child of `Options`,
+"Turn into search node". **Unverified end to end** — code presence is not
+proof, so this needs a run before it is called shipped.
+
+**Case B — a search node as a property value.** Status: not wired.
+`PropertyValueOutlineItem` builds its `BlockContextMenu` with
+`onAddTag`, `canDelete` and `onDelete` only; `onTurnIntoSearch`,
+`onTurnIntoPlain`, `onPin` and `onShowInGraph` are simply not passed.
+The same menu component, a subset of its entries, chosen by the calling
+surface rather than by the block.
+
+That is the whole complaint in miniature, and it is why the
+capability-field refactor is the fix rather than "add the missing prop":
+adding one prop here repairs one surface, and the next surface starts the
+argument again. What the menu offers has to come from the block and its
+kind, with a surface able to state a capability it lacks — never from
+which component happened to construct it.
+
+**These two cases are acceptance criteria for the convergence stages**,
+to be re-run after the `PropertyValueOutlineItem` fold rather than
+treated as separate features.
+
 ### 4 — Sequencing: TypeScript only, now
 
 Do the full program, including the data model change, in the Electron
