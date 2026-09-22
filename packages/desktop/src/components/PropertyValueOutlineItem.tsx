@@ -8,6 +8,7 @@ import { useChildren } from '../hooks/useChildren.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
+import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -71,7 +72,13 @@ export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
     )
   }
 
-  return <PropertyValueOutlineItemInner {...props} blockContent={block.content} />
+  return (
+    <PropertyValueOutlineItemInner
+      {...props}
+      blockContent={block.content}
+      blockKind={block.kind ?? null}
+    />
+  )
 }
 
 function TypedValueEditor({
@@ -186,7 +193,8 @@ function PropertyValueOutlineItemInner({
   onHoist,
   ancestorIds,
   blockContent,
-}: PropertyValueOutlineItemProps & { blockContent: string }) {
+  blockKind,
+}: PropertyValueOutlineItemProps & { blockContent: string; blockKind: string | null }) {
   const blockId = value.refBlockId!
   const divRef = useRef<HTMLDivElement>(null)
   const isProcessing = useRef(false)
@@ -244,6 +252,7 @@ function PropertyValueOutlineItemInner({
     }
   }, [value.id, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
+  const menuActions = useBlockMenuActions(blockId, blockKind, blockContent)
   const handleDeleteValue = useCallback(() => {
     onRemoveValue(value.id, propertyId)
   }, [onRemoveValue, value.id, propertyId])
@@ -1246,7 +1255,13 @@ function PropertyValueOutlineItemInner({
         }}
         addTagMultiCount={menuMultiTagIds?.length}
         canDelete
+        // The one entry a value cell genuinely redefines: delete removes the
+        // VALUE, leaving the block it points at. Everything else comes from
+        // the block, so "Turn into search node", pin and "Show in graph"
+        // appear here without this surface listing them — which is §10a
+        // case B, and the reason they were missing for as long as they were.
         onDelete={handleDeleteValue}
+        {...menuActions}
       />
     )}
     </>

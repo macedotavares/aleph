@@ -186,3 +186,34 @@ test.describe('a tag is a block wherever it appears', () => {
     }
   })
 })
+
+test.describe('parity case B — a property value is a block', () => {
+  test('a value cell offers the same menu a block row offers', async () => {
+    // Set by the user on 2026-09-22 as an acceptance test:
+    //   "I should be able to create search nodes as values in property
+    //    fields, just like i can in a regular outline."
+    //
+    // `PropertyValueOutlineItem` used to hand `BlockContextMenu` three of
+    // its seven entries — the same component, a subset, chosen by the
+    // calling surface rather than by the block.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
+      await page.waitForTimeout(600)
+      // The properties panel hangs below the row, so the row has to be open.
+      await expand(page, 'Write the thing')
+      const value = page.locator('.property-table-values .outline-item-row').first()
+      await expect(value).toBeVisible()
+      await value.click({ button: 'right' })
+      await page.waitForTimeout(400)
+
+      const menu = page.locator('.block-context-menu')
+      await expect(menu).toBeVisible()
+      await expect(menu).toContainText('Turn into search node')
+      await expect(menu).toContainText('Show in graph')
+    } finally {
+      await ws.close()
+    }
+  })
+})

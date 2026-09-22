@@ -1,0 +1,93 @@
+import { useCallback } from 'react'
+import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { useDataVersion } from '../contexts/DataVersion.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { PINNED_BUMP_TOPIC, useIsPinned } from '../hooks/usePinnedBlocks.js'
+import { historyStore } from '../services/history/index.js'
+import { localDataService } from '../services/local-data-service.js'
+
+// What the right-click menu offers for a block, derived from the BLOCK.
+//
+// It used to be derived from the calling surface: `OutlineItem` passed seven
+// entries, `PropertyValueOutlineItem` passed three, and the difference was
+// invisible until someone tried to turn a property value into a search node
+// and found the entry missing. That is §10a case B of the tag & property
+// outline program, set as an acceptance test by the user:
+//
+//   "I should be able to create search nodes as values in property fields,
+//    just like i can in a regular outline. AGAIN, that feature parity
+//    between regular outline mode and all the outline-looking UI that's
+//    been elluding us forever."
+//
+// A surface still says what it cannot do — a value cell has no tag input and
+// deletes a VALUE rather than the block — but it says so by name, and
+// everything it does not mention it simply gets.
+export interface BlockMenuActions {
+  onPin?: (() => void) | undefined
+  onUnpin?: (() => void) | undefined
+  onShowInGraph?: (() => void) | undefined
+  onTurnIntoSearch?: (() => void) | undefined
+  onTurnIntoPlain?: (() => void) | undefined
+}
+
+export interface BlockMenuOptions {
+  /** Anchors and other protected blocks offer none of this. */
+  protectedBlock?: boolean
+  /** Called after a kind change, so the surface can reveal what appeared. */
+  onKindChanged?: (() => void) | undefined
+}
+
+export function useBlockMenuActions(
+  blockId: string,
+  blockKind: string | null,
+  blockContent: string,
+  opts: BlockMenuOptions = {},
+): BlockMenuActions {
+  const { bump } = useDataVersion()
+  const { navigateToGraphFocused } = useNavigationContext()
+  const isPinned = useIsPinned(blockId)
+  const { protectedBlock = false, onKindChanged } = opts
+  const isSearchKind = blockKind === 'search'
+
+  const turnIntoSearch = useCallback(async () => {
+    await historyStore.batch('turn-into-search', async () => {
+      await localDataService.setBlockKind(blockId, 'search')
+      await localDataService.setSearchQuery(blockId, { filter: null })
+      // Preserve existing content as the title; only seed the placeholder
+      // when the row was empty.
+      if (blockContent.length === 0) {
+        await localDataService.updateBlock(blockId, '(Untitled Search)', null)
+      }
+    }, blockId)
+    onKindChanged?.()
+    bump([`block:${blockId}`, `search:${blockId}`])
+  }, [blockId, blockContent, bump, onKindChanged])
+
+  const turnIntoPlain = useCallback(async () => {
+    await historyStore.batch('turn-into-plain', async () => {
+      await localDataService.setBlockKind(blockId, null)
+    }, blockId)
+    onKindChanged?.()
+    bump([`block:${blockId}`, `search:${blockId}`])
+  }, [blockId, bump, onKindChanged])
+
+  const canPin = !protectedBlock && blockId !== PROPERTIES_BLOCK_ID
+
+  return {
+    onPin: canPin && !isPinned
+      ? async () => {
+          await localDataService.pinBlock(blockId)
+          bump([PINNED_BUMP_TOPIC])
+        }
+      : undefined,
+    onUnpin: canPin && isPinned
+      ? async () => {
+          await localDataService.unpinBlock(blockId)
+          bump([PINNED_BUMP_TOPIC])
+        }
+      : undefined,
+    onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
+    onTurnIntoSearch: !isSearchKind && !protectedBlock ? turnIntoSearch : undefined,
+    onTurnIntoPlain: isSearchKind ? turnIntoPlain : undefined,
+  }
+}

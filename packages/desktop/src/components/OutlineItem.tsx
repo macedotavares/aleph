@@ -29,6 +29,7 @@ import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 
+import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
@@ -1649,8 +1650,23 @@ export function OutlineItem({
   }, [item.placement.id, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const canDelete = !PROTECTED_IDS.has(item.block.id)
-  const isPinned = useIsPinned(item.block.id)
-  const canPin = !ANCHOR_BLOCK_IDS.has(item.block.id)
+  // The right-click menu comes from the BLOCK, through the same hook every
+  // other surface uses. Deriving it per surface is what left a property
+  // value cell offering three of the seven entries.
+  const menuActions = useBlockMenuActions(
+    item.block.id,
+    item.block.kind ?? null,
+    item.block.content,
+    {
+      protectedBlock: PROTECTED_IDS.has(item.block.id),
+      onKindChanged: () => {
+        ensureExpanded(item.placement.id)
+        if (item.block.content.length === 0 && divRef.current) {
+          setEditorContent(divRef.current, '(Untitled Search)')
+        }
+      },
+    },
+  )
 
   // Calendar blocks get a simplified, non-editable render. The display
   // label comes from the decoration's `contentLabel` field — for day
@@ -1709,21 +1725,11 @@ export function OutlineItem({
             onClose={closeMenu}
             canDelete={canDelete}
             onDelete={handleDeleteBlock}
-            onPin={canPin && !isPinned
-              ? async () => {
-                  await localDataService.pinBlock(item.block.id)
-                  bump([PINNED_BUMP_TOPIC])
-                }
-              : undefined}
-            onUnpin={canPin && isPinned
-              ? async () => {
-                  await localDataService.unpinBlock(item.block.id)
-                  bump([PINNED_BUMP_TOPIC])
-                }
-              : undefined}
-            onShowInGraph={!PROTECTED_IDS.has(item.block.id)
-              ? () => navigateToGraphFocused(item.block.id)
-              : undefined}
+            {...menuActions}
+            // A calendar day is generated from the calendar, so it is the one
+            // row that cannot become a search node. Stated here, by name.
+            onTurnIntoSearch={undefined}
+            onTurnIntoPlain={undefined}
           />
         )}
       </>
@@ -2061,43 +2067,11 @@ export function OutlineItem({
         addTagMultiCount={menuMultiTagIds?.length}
         canDelete={canDelete}
         onDelete={handleDeleteBlock}
-        onPin={canPin && !isPinned
-          ? async () => {
-              await localDataService.pinBlock(item.block.id)
-              bump([PINNED_BUMP_TOPIC])
-            }
-          : undefined}
-        onUnpin={canPin && isPinned
-          ? async () => {
-              await localDataService.unpinBlock(item.block.id)
-              bump([PINNED_BUMP_TOPIC])
-            }
-          : undefined}
-        onTurnIntoSearch={!isSearchKind && !PROTECTED_IDS.has(item.block.id)
-          ? async () => {
-              await historyStore.batch('turn-into-search', async () => {
-                await localDataService.setBlockKind(item.block.id, 'search')
-                await localDataService.setSearchQuery(item.block.id, { filter: null })
-                // Preserve any existing content as the title; only seed the
-                // placeholder when the row was empty.
-                if (item.block.content.length === 0) {
-                  const defaultName = '(Untitled Search)'
-                  await localDataService.updateBlock(item.block.id, defaultName, null)
-                  if (divRef.current) setEditorContent(divRef.current, defaultName)
-                }
-              }, item.block.id)
-              ensureExpanded(item.placement.id)
-              bump([`block:${item.block.id}`, `children:${parentBlockId}`, `search:${item.block.id}`])
-            }
-          : undefined}
-        onTurnIntoPlain={isSearchKind
-          ? async () => {
-              await materializeSearchAsPlain()
-            }
-          : undefined}
-        onShowInGraph={!PROTECTED_IDS.has(item.block.id)
-          ? () => navigateToGraphFocused(item.block.id)
-          : undefined}
+        {...menuActions}
+        // A search node materialises its results as real children when it
+        // turns back into a plain block, which is this surface's own
+        // business — so it overrides that one entry and takes the rest.
+        onTurnIntoPlain={isSearchKind ? () => { void materializeSearchAsPlain() } : undefined}
       />
     )}
     </>
