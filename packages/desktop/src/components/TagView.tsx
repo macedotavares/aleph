@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PrimitiveType, PropertyDefinition } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { FIELDS_KIND, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, generateKeyBetween } from '@aleph/shared'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
@@ -498,26 +498,42 @@ function TagTemplateOutliner({
   }, [tag])
 
   const { items: rawChildren } = useChildren(tagBlockId)
-  // Filter out any property-def placement clones that may have leaked
-  // in from legacy pre-Stage-2 tag blocks (where each schema binding
-  // was a sole-link heading under the tag). Schema lives in `:SCHEMA:`
-  // now; this view only renders genuine template content.
+  // Template content lives in the tag's `Template` container. Its sibling
+  // `Fields` holds the bindings, and neither container is content — showing
+  // them here would offer the user two rows called "Fields" and "Template"
+  // as things the tag seeds onto every block carrying it.
+  const templateBlockId =
+    rawChildren.find((c) => c.block.kind === TEMPLATE_KIND)?.block.id ?? null
+  const { items: templateChildren } = useChildren(templateBlockId)
+  // Fallback for a tag the loader has not migrated yet: its loose children
+  // are still the template, minus any pre-Stage-2 schema clones that leaked
+  // in as sole-link headings.
   const { items: propertyDefBlocks } = useChildren(PROPERTIES_BLOCK_ID)
   const propertyDefIds = new Set(propertyDefBlocks.map((b) => b.block.id))
-  const children = rawChildren.filter((c) => !propertyDefIds.has(c.block.id))
+  const children = templateBlockId
+    ? templateChildren
+    : rawChildren.filter(
+        (c) =>
+          !propertyDefIds.has(c.block.id) &&
+          c.block.kind !== FIELDS_KIND &&
+          c.block.kind !== TEMPLATE_KIND,
+      )
+  // New content goes INTO the container once it exists. Before that it goes
+  // under the tag block, and the next load sweeps it in.
+  const addParentId = templateBlockId ?? tagBlockId
 
   const addChild = useCallback(async () => {
-    if (!tagBlockId) return
+    if (!addParentId) return
     const lastPos = children[children.length - 1]?.placement.position ?? null
     const newItem = await localDataService.createBlock(
       '',
       null,
-      tagBlockId,
+      addParentId,
       generateKeyBetween(lastPos, null),
     )
     ctx.requestFocus(newItem.block.id)
-    bump([`children:${tagBlockId}`])
-  }, [tagBlockId, children, ctx, bump])
+    bump([`children:${addParentId}`])
+  }, [addParentId, children, ctx, bump])
 
   if (!tagBlockId) return null
 
@@ -527,11 +543,15 @@ function TagTemplateOutliner({
         <OutlineItem
           key={child.placement.id}
           item={child}
-          parentBlockId={tagBlockId}
-          grandparentBlockId={TAGS_BLOCK_ID}
+          parentBlockId={addParentId ?? tagBlockId}
+          grandparentBlockId={templateBlockId ? tagBlockId : TAGS_BLOCK_ID}
           siblings={children}
           selfIndex={index}
-          ancestorIds={[TAGS_BLOCK_ID, tagBlockId]}
+          ancestorIds={
+            templateBlockId
+              ? [TAGS_BLOCK_ID, tagBlockId, templateBlockId]
+              : [TAGS_BLOCK_ID, tagBlockId]
+          }
           onHoist={onHoist}
           calendarMeta={null}
         />

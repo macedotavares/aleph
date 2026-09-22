@@ -74,14 +74,9 @@ export const RESERVED_KEYS: readonly string[] = [
   'TEMPLATE_SOURCE',
 ]
 
-/** `:KIND:` of the container holding a property definition's options. */
-export const OPTIONS_KIND = 'options'
-
-/** `:KIND:` of the container holding a tag's property bindings. */
-export const FIELDS_KIND = 'fields'
-
-/** `:KIND:` of the container holding a tag's default content. */
-export const TEMPLATE_KIND = 'template'
+// The container kinds are defined in `@aleph/shared` (rule §3: the type is
+// the contract, and both the main process and the renderer read these).
+export { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/shared'
 
 export const ROOT_BLOCK_ID = '00000000-0000-0000-0000-000000000001'
 export const LIBRARY_BLOCK_ID = '00000000-0000-0000-0000-000000000002'

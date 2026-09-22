@@ -8,7 +8,29 @@ export type PrimitiveType =
   | 'file'
   | 'boolean'
 
-export type BlockKind = 'search'
+/**
+ * Data-layer kind, from the `:KIND:` drawer key.
+ *
+ * `search` gives a block a `block_search_queries` row. The other three are
+ * system CONTAINERS, and they are identified by kind for a reason: by name
+ * would mean a typo in Emacs destroys a tag's schema, by position would mean
+ * a reorder does.
+ */
+export type BlockKind = 'search' | 'options' | 'fields' | 'template'
+
+/** The container holding a property definition's options. */
+export const OPTIONS_KIND = 'options' satisfies BlockKind
+/** The container holding a tag's property bindings. */
+export const FIELDS_KIND = 'fields' satisfies BlockKind
+/** The container holding a tag's default content. */
+export const TEMPLATE_KIND = 'template' satisfies BlockKind
+
+/** Kinds that are system containers, never user content. */
+export const CONTAINER_KINDS: readonly BlockKind[] = [
+  OPTIONS_KIND,
+  FIELDS_KIND,
+  TEMPLATE_KIND,
+]
 
 // View-layer role assigned to a block by `getBlockRole(block, placement,
 // ancestors)`. This is *not* the same as `BlockKind` on the data layer
