@@ -8,6 +8,7 @@ import {
   useMarqueeSelection,
   useSelectionActions,
   useOutlinerShortcuts,
+  useFocusKeeper,
 } from './canvasHooks.js'
 import { useOutlinerDnD } from './useOutlinerDnD.js'
 import { DnDOverlay } from './DnDOverlay.js'
@@ -134,6 +135,7 @@ function ShellCanvasWithDnD({
   const { rect, active } = useMarqueeSelection(containerRef)
   useSelectionActions(containerRef)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
+  useFocusKeeper(containerRef, hoistedBlockId)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
 
   // A new hoist target makes the previous selection meaningless — those rows
@@ -176,6 +178,7 @@ function ShellCanvasNoDnD({
   const { rect, active } = useMarqueeSelection(containerRef)
   useSelectionActions(containerRef)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
+  useFocusKeeper(containerRef, null)
 
   return (
     <div ref={containerRef} className={className}>

@@ -723,3 +723,224 @@ export function useOutlinerShortcuts(
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [containerRef])
 }
+
+// ---------------------------------------------------------------------------
+// Focus continuity. docs/plans/keyboard-focus-continuity.md.
+//
+// Row navigation lives in each editor's keydown handler, so with focus on
+// <body> no key moves anything: after a delete (the focused row unmounts),
+// after Escape, after a section switch. This hook keeps the outline
+// reachable: it remembers the last row that had focus, puts focus back when
+// it was lost by accident, and lets ArrowUp/ArrowDown/Enter resume when
+// nothing holds focus.
+
+const ROW_FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]'
+// Anything that owns the keyboard while it is open.
+const KEYBOARD_OWNER = '.overlay-surface, [role="dialog"], .global-search-modal'
+// A click or an Escape this recent means the user chose where focus went.
+const DELIBERATE_MS = 300
+
+interface RememberedRow {
+  el: HTMLElement
+  placementId: string | null
+  blockId: string | null
+  index: number
+}
+
+function rowFocusables(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(ROW_FOCUSABLE))
+}
+
+// A hoisted block with no children still has its editable title.
+function titleFocusable(container: HTMLElement): HTMLElement | null {
+  return container.querySelector<HTMLElement>('.hoist-title[contenteditable="true"]')
+}
+
+function focusRowAtEnd(target: HTMLElement): void {
+  if (target.isContentEditable) {
+    target.focus()
+    const sel = window.getSelection()
+    if (sel) {
+      const range = document.createRange()
+      range.selectNodeContents(target)
+      range.collapse(false)
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+  } else {
+    // Pill widgets read the slot to land in on focus (see OutlinerContext).
+    target.dataset.enterSlot = 'right'
+    target.focus()
+  }
+}
+
+function focusIsLost(): boolean {
+  const a = document.activeElement
+  return a === null || a === document.body || a === document.documentElement
+}
+
+function keyboardOwnerOpen(): boolean {
+  return document.querySelector(KEYBOARD_OWNER) !== null
+}
+
+export function useFocusKeeper(
+  containerRef: React.RefObject<HTMLDivElement>,
+  viewKey: string | null,
+): void {
+  // The hoisted block of the view the remembered row belonged to. When the
+  // view changes under a lost focus, the old row's index means nothing:
+  // resume on the block we just left (it is a row in the parent view after
+  // an unhoist), else on the first row.
+  const viewRef = useRef<{ current: string | null; left: string | null; changed: boolean }>({
+    current: viewKey,
+    left: null,
+    changed: false,
+  })
+  useEffect(() => {
+    const v = viewRef.current
+    if (v.current === viewKey) return
+    v.left = v.current
+    v.current = viewKey
+    v.changed = true
+  }, [viewKey])
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    let remembered: RememberedRow | null = null
+    let deliberateAt = 0
+    // Set when focus left on purpose (a click elsewhere, Escape). Nothing is
+    // restored until focus comes back into a row; the navigation keys below
+    // still resume.
+    let suspended = false
+    let timer: number | null = null
+
+    function remember(el: HTMLElement) {
+      const row = el.closest<HTMLElement>('.outline-item-row[data-placement-id]')
+      remembered = {
+        el,
+        placementId: row?.dataset.placementId ?? null,
+        blockId: el.dataset.blockId ?? null,
+        index: rowFocusables(container!).indexOf(el),
+      }
+    }
+
+    /** The remembered row if it is still here, else its nearest neighbour. */
+    function resumeTarget(): HTMLElement | null {
+      const all = rowFocusables(container!)
+      if (all.length === 0) return titleFocusable(container!)
+      const r = remembered
+      if (r === null) return null
+      if (r.el.isConnected && container!.contains(r.el)) return r.el
+      const view = viewRef.current
+      if (view.changed) {
+        const left = view.left
+        return (left !== null ? all.find(e => e.dataset.blockId === left) : undefined) ?? all[0] ?? null
+      }
+      if (r.placementId !== null) {
+        const row = container!.querySelector(
+          `.outline-item-row[data-placement-id="${CSS.escape(r.placementId)}"]`,
+        )
+        const el = row?.querySelector<HTMLElement>(ROW_FOCUSABLE)
+        if (el) return el
+      }
+      if (r.blockId !== null) {
+        const el = all.find(e => e.dataset.blockId === r.blockId)
+        if (el) return el
+      }
+      // The row is gone: the one above it, or the one that moved up into its
+      // place when it was the first.
+      return all[Math.max(0, Math.min(r.index - 1, all.length - 1))] ?? null
+    }
+
+    function scheduleRestore() {
+      if (timer !== null || suspended) return
+      // Late enough for a handler's own rAF / setTimeout(0) focus to land
+      // first; the keeper only acts when nothing else did.
+      timer = window.setTimeout(() => {
+        timer = null
+        if (!focusIsLost()) return
+        if (Date.now() - deliberateAt < DELIBERATE_MS) {
+          suspended = true
+          return
+        }
+        if (keyboardOwnerOpen()) return
+        const target = resumeTarget()
+        if (target) focusRowAtEnd(target)
+      }, 60)
+    }
+
+    function onFocusIn(e: FocusEvent) {
+      const t = e.target as HTMLElement | null
+      if (t?.matches?.(ROW_FOCUSABLE)) {
+        remember(t)
+        suspended = false
+        viewRef.current.changed = false
+      }
+    }
+    function onFocusOut() {
+      scheduleRestore()
+    }
+    function onPointerDown(e: PointerEvent) {
+      // A press inside a menu or dialog is not a choice of focus: the
+      // menu's Delete removes the row, and focus should follow the outline.
+      const t = e.target as Element | null
+      if (t?.closest?.(KEYBOARD_OWNER)) return
+      deliberateAt = Date.now()
+    }
+    function onKeyDownCapture(e: KeyboardEvent) {
+      if (!container!.contains(document.activeElement)) return
+      // Escape is "stop editing". Any other key means a focus loss that
+      // follows is the key's doing (Cmd+Backspace deleting the row), not the
+      // click that came before it.
+      deliberateAt = e.key === 'Escape' ? Date.now() : 0
+    }
+
+    // Resume on a navigation key when nothing holds focus, or when a button
+    // outside the outline (sidebar, titlebar) does. Printable keys are not
+    // routed: a letter typed into a row the user did not pick edits it.
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Enter') return
+      const a = document.activeElement as HTMLElement | null
+      const onBody = focusIsLost()
+      const onOutsideButton =
+        a !== null &&
+        !container!.contains(a) &&
+        (a.tagName === 'BUTTON' || a.getAttribute('role') === 'button') &&
+        a.closest('.sidebar, .main-titlebar') !== null
+      if (!onBody && !onOutsideButton) return
+      // Enter on a focused button keeps its meaning.
+      if (e.key === 'Enter' && !onBody) return
+      if (keyboardOwnerOpen()) return
+      const all = rowFocusables(container!)
+      const target =
+        resumeTarget() ??
+        (e.key === 'ArrowUp' ? all[all.length - 1] : all[0]) ??
+        titleFocusable(container!)
+      if (!target) return
+      e.preventDefault()
+      focusRowAtEnd(target)
+    }
+
+    const observer = new MutationObserver(() => {
+      if (remembered !== null && focusIsLost()) scheduleRestore()
+    })
+    observer.observe(container, { childList: true, subtree: true })
+    container.addEventListener('focusin', onFocusIn)
+    container.addEventListener('focusout', onFocusOut)
+    container.addEventListener('keydown', onKeyDownCapture, true)
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      observer.disconnect()
+      if (timer !== null) window.clearTimeout(timer)
+      container.removeEventListener('focusin', onFocusIn)
+      container.removeEventListener('focusout', onFocusOut)
+      container.removeEventListener('keydown', onKeyDownCapture, true)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [containerRef])
+}

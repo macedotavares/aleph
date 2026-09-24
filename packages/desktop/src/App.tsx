@@ -240,6 +240,11 @@ function Sidebar({
               key={s}
               className={className}
               onClick={() => navigateToSection(s)}
+              // A click switches sections without taking focus, so the
+              // outline's focus keeper can resume on the next arrow key
+              // (docs/plans/keyboard-focus-continuity.md). Tab still
+              // reaches the button.
+              onMouseDown={(e) => e.preventDefault()}
             >
               <span className="sidebar-item-icon"><SectionIcon section={s} /></span>
               <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
