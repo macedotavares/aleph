@@ -45,7 +45,8 @@ import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, rend
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
-import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
+import { FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
+import { useFieldNamePicker } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { PillWidget } from './PillWidget.js'
@@ -354,6 +355,59 @@ export function OutlineItem({
   useEffect(() => {
     if (isUnnamedDefinition && collapseKey === undefined) ensureExpanded(effectiveCollapseKey)
   }, [isUnnamedDefinition, collapseKey, effectiveCollapseKey, ensureExpanded])
+
+  // The property picker, on any row in a tag's Fields that is not bound
+  // yet (docs/plans/fields-property-picker.md). A surface that brings its
+  // own gestures keeps its own keys.
+  const fieldPickerEnabled =
+    parentKind === FIELDS_KIND &&
+    !isPropertyDefinition &&
+    Boolean(tagContext) &&
+    item.placement !== null &&
+    rowGestures === undefined
+  // Bind what was picked (or create by the typed name), then open a new
+  // empty row below it (P2). One undo step for both.
+  const pickField = useCallback(async (defId: string | null) => {
+    const placement = item.placement
+    if (placement === null || isProcessing.current) return
+    isProcessing.current = true
+    try {
+      const text = divRef.current ? serializeEditorDOM(divRef.current) : ''
+      // Create binds by the row's name, so the name has to be saved first;
+      // the typing run is committed now so it undoes before the pick does.
+      if (defId === null) await rawLocalDataService.updateBlock(item.block.id, text, null)
+      flushTextEdit()
+      const bound = await localDataService.bindTypedFieldRow(item.block.id, defId)
+      if (bound === null) return
+      const replaced = bound.replacements[0]
+      const next = siblings[selfIndex + 1]?.placement.position ?? null
+      let newRowId: string | null = null
+      await historyStore.batch('pick-field', async () => {
+        historyStore.run({ kind: 'bindTypedFieldRow', bound }, bound.placeholderId)
+        const created = await localDataService.createBlock(
+          '',
+          null,
+          parentBlockId,
+          generateKeyBetween(replaced?.position ?? placement.position, next),
+        )
+        newRowId = created.block.id
+      }, bound.placeholderId)
+      // A new property's first question is its type: open its settings once.
+      if (bound.defWasCreated && replaced) ensureExpanded(`propdef:${replaced.createdPlacementId}`)
+      bump()
+      if (newRowId !== null) ctx.requestFocus(newRowId)
+    } finally {
+      // Held through the focus move, so the typed row's blur — which fires
+      // as focus leaves it — does not bind it a second time by name.
+      requestAnimationFrame(() => { isProcessing.current = false })
+    }
+  }, [item.placement, item.block.id, siblings, selfIndex, parentBlockId, ensureExpanded, bump, ctx])
+  const fieldPicker = useFieldNamePicker({
+    enabled: fieldPickerEnabled,
+    tag: tagContext ?? null,
+    initialText: item.block.content,
+    onPick: pickField,
+  })
   const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
   // Portal + references state are keyed by placement id and shared
   // across every rendering of that placement. When the same block
@@ -1422,11 +1476,13 @@ export function OutlineItem({
       // The mention and tag popups first, then the surface's own, then the
       // editor. A property value's saved-value suggestions sat exactly here
       // before the fold: behind an open mention list, ahead of plain typing.
+      if (fieldPickerEnabled && e.key === 'Escape') fieldPicker.dismiss()
       if (handlePopupKeys(e)) return
       if (rowGestures?.onEditorKeyDown?.(e, rowContextRef.current)) return
+      if (fieldPickerEnabled && fieldPicker.onKeyDown(e, rowContextRef.current)) return
       handleKeyDown(e)
     },
-    [rowGestures, handlePopupKeys, handleKeyDown],
+    [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker],
   )
 
   // Empty block auto-trash on blur. Inline-link pills are already in the DOM
@@ -1589,7 +1645,8 @@ export function OutlineItem({
     armCloneWarning()
     handleFocus()
     rowGestures?.onEditorFocus?.()
-  }, [armCloneWarning, handleFocus, rowGestures, divRef, item.block.content])
+    if (fieldPickerEnabled) fieldPicker.onFocus()
+  }, [armCloneWarning, handleFocus, rowGestures, divRef, item.block.content, fieldPickerEnabled, fieldPicker])
 
   const handleInputWithCloneWarning = useCallback(() => {
     tickCloneWarning()
@@ -1599,7 +1656,8 @@ export function OutlineItem({
     // — no waiting for the 300ms autosave roundtrip.
     refreshVirtualPill()
     rowGestures?.onEditorInput?.()
-  }, [tickCloneWarning, handleInput, refreshVirtualPill, rowGestures])
+    if (fieldPickerEnabled && divRef.current) fieldPicker.onInput(serializeEditorDOM(divRef.current))
+  }, [tickCloneWarning, handleInput, refreshVirtualPill, rowGestures, fieldPickerEnabled, fieldPicker, divRef])
 
   // Click on the empty space of a pill row (outside the pill content,
   // bullet, and rowExtras) → focus the pill's editor cell AND park the
@@ -1635,6 +1693,7 @@ export function OutlineItem({
     // just typed.
     resetPillOnBlur()
     handleEditorBlur()
+    fieldPicker.onBlur()
     // What happens NEXT is policy, and a surface can own it. The tree's is
     // auto-trash an empty block, collapse a spent wrapper, convert a sole
     // link into a clone. A value cell removes the empty value and rebinds a
@@ -2170,6 +2229,19 @@ export function OutlineItem({
             <BindingRequiredWord tag={tagContext} propertyId={item.block.id} />
           )}
           {typeof rowExtrasAppend === 'function' ? rowExtrasAppend(rowContextRef.current) : rowExtrasAppend}
+          {fieldPickerEnabled && fieldPicker.isOpen(rowContextRef.current) && (
+            <FieldCandidateAutocomplete
+              candidates={fieldPicker.candidates}
+              query={fieldPicker.query}
+              showCreate={fieldPicker.showCreate}
+              selected={(() => {
+                const entry = fieldPicker.selectable[fieldPicker.selectedIndex]
+                return entry === undefined ? null : entry === null ? 'create' : entry.definition.id
+              })()}
+              tag={tagContext ?? ''}
+              onPick={fieldPicker.pick}
+            />
+          )}
         </>
       }
       // Portal view (or any caller appending an extra slot) forces the row

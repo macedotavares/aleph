@@ -313,7 +313,13 @@ async function applyCommand(
       if (dir === 'undo') {
         await svc.unbindTypedFieldRow(cmd.bound)
       } else {
-        const again = await svc.bindTypedFieldRow(cmd.bound.placeholderId)
+        // A picked bind may have an empty row, so it binds the same definition
+        // by id. A bind that MINTED its definition had it trashed by the undo,
+        // so it binds by name again and mints afresh.
+        const again = await svc.bindTypedFieldRow(
+          cmd.bound.placeholderId,
+          cmd.bound.defWasCreated ? null : cmd.bound.defId,
+        )
         // The receipt is only good for the run that produced it: the second
         // bind mints fresh placement ids. Keep the command pointing at what
         // is actually on disk so the next undo reverses the right rows.

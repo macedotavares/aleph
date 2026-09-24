@@ -512,7 +512,7 @@ Depends on no decision.
 - `row-consistency.spec.ts` cases for the labelled rows and a newly
   bound field.
 
-### S4 — Property picker in Fields: F3 (~1 day)
+### S4 — Property picker in Fields: F3 (✅ shipped 2026-09-24)
 
 **Planned in [`fields-property-picker.md`](./fields-property-picker.md)** (2026-09-24).
 

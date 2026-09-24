@@ -34,6 +34,7 @@ import type {
   TagUsage,
   DeletedTag,
   BoundFieldRow,
+  FieldCandidates,
 } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
@@ -1893,23 +1894,6 @@ export function removeTagProperty(
   return getTagSchemaInner(db, tag)
 }
 
-/**
- * Kept as a wrapper for backward compat. `propType` is honored only when a
- * fresh property definition is created — for an existing definition (matched
- * by name), the type stays put. Edit the type explicitly via
- * `updatePropertyDefinition`.
- */
-export function addSchemaProperty(
-  ctx: Ctx,
-  tag: string,
-  key: string,
-  propType: string | null,
-): TagSchemaProperty[] {
-  const now = nowMs()
-  const defId = findOrCreatePropertyDefinition(ctx.db, key, now, propType)
-  return addTagProperty(ctx, tag, defId)
-}
-
 export function removeSchemaProperty(
   ctx: Ctx,
   tag: string,
@@ -2882,10 +2866,20 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
  * definition had been dragged in. Returns the definition's id, or null when
  * there was nothing to do.
  */
-export function bindTypedFieldRow(ctx: Ctx, blockId: string): BoundFieldRow | null {
+export function bindTypedFieldRow(
+  ctx: Ctx,
+  blockId: string,
+  /**
+   * The definition to bind, when the user picked one from the Fields picker.
+   * Skips the by-name lookup; the row's own text does not matter then, and
+   * may be empty (the picker opens on an empty row).
+   */
+  pickedDefId?: string | null,
+): BoundFieldRow | null {
   const { db } = ctx
   const name = (scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [blockId]) ?? '').trim()
-  if (name === '') return null
+  const picked = pickedDefId ?? null
+  if (name === '' && picked === null) return null
   // Already a definition (dragged in, or renamed in place) — nothing to
   // resolve, but the tag's column order may have changed.
   const isDef = scalar<number>(
@@ -2906,7 +2900,7 @@ export function bindTypedFieldRow(ctx: Ctx, blockId: string): BoundFieldRow | nu
   // a new property named after the link markup is what used to happen.
   // When it is anything else there is no field to bind, and the row is left
   // to the ordinary sole-link → clone conversion.
-  const linked = soleLinkTarget(name)
+  const linked = picked ?? soleLinkTarget(name)
   let defId: string
   let defExisted: boolean
   if (linked !== null) {
@@ -2971,6 +2965,69 @@ export function bindTypedFieldRow(ctx: Ctx, blockId: string): BoundFieldRow | nu
   for (const fields of fieldsParents) reconcileTagFields(ctx, fields)
   ctx.requestOrgSync()
   return { defId, placeholderId: blockId, defWasCreated: !defExisted, replacements, placeholderTrashed }
+}
+
+/**
+ * What the Fields picker lists for `tag` while the user types `query`.
+ *
+ * Ranked for the question the user is asking — "which property is this?":
+ *   1. definitions holding a value on blocks carrying the tag, most blocks
+ *      first — the strongest hint a property belongs to the tag;
+ *   2. the rest, names starting with the query before names containing it,
+ *      then alphabetical;
+ *   3. definitions the tag already binds, last, flagged so the picker shows
+ *      them greyed.
+ * Trashed and nameless definitions never appear. The list is capped at
+ * `FIELD_CANDIDATE_LIMIT`; `exactMatch` is decided over every definition,
+ * so the cap can never make an existing name look free.
+ */
+const FIELD_CANDIDATE_LIMIT = 8
+
+export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): FieldCandidates {
+  const { db } = ctx
+  const q = query.trim().toLowerCase()
+  const defs = getPropertyDefinitions(ctx).filter(d => d.name.trim() !== '')
+  const usage = new Map(
+    rawRows(
+      db,
+      'SELECT bp.property_id, COUNT(DISTINCT bp.block_id) FROM block_properties bp ' +
+        'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
+        'WHERE bt.tag = ? AND bp.property_id IS NOT NULL ' +
+        'AND bp.block_id NOT IN (SELECT block_id FROM trash) ' +
+        'AND bp.id IN (SELECT property_id FROM block_property_values) ' +
+        'GROUP BY bp.property_id',
+      [tag],
+    ).map(r => [r[0] as string, r[1] as number] as const),
+  )
+  const bound = new Set(
+    rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ?', [tag]).map(r => r[0] as string),
+  )
+  const exactMatch = q !== '' && defs.some(d => d.name.trim().toLowerCase() === q)
+
+  const rank = (d: PropertyDefinition): [number, number, number, string] => {
+    const name = d.name.toLowerCase()
+    return [
+      bound.has(d.id) ? 2 : (usage.get(d.id) ?? 0) > 0 ? 0 : 1,
+      -(usage.get(d.id) ?? 0),
+      q !== '' && name.startsWith(q) ? 0 : 1,
+      name,
+    ]
+  }
+  const candidates = defs
+    .filter(d => q === '' || d.name.toLowerCase().includes(q))
+    .map(d => ({ d, key: rank(d) }))
+    .sort((a, b) => {
+      for (let i = 0; i < 4; i++) {
+        const x = a.key[i]!
+        const y = b.key[i]!
+        if (x < y) return -1
+        if (x > y) return 1
+      }
+      return 0
+    })
+    .slice(0, FIELD_CANDIDATE_LIMIT)
+    .map(({ d }) => ({ definition: d, usageCount: usage.get(d.id) ?? 0, bound: bound.has(d.id) }))
+  return { candidates, exactMatch }
 }
 
 /**

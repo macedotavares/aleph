@@ -1,4 +1,5 @@
 import type {
+  FieldCandidates,
   AddedTagSlotRow,
   SettledTagChild,
   TagContainerKind,
@@ -106,7 +107,6 @@ export interface LocalDataService {
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
   getTagSchema(tag: string): Promise<TagSchemaProperty[]>
-  addSchemaProperty(tag: string, key: string, propType?: string): Promise<TagSchemaProperty[]>
   removeSchemaProperty(tag: string, key: string): Promise<TagSchemaProperty[]>
   addTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
   removeTagProperty(tag: string, propertyId: string): Promise<TagSchemaProperty[]>
@@ -133,7 +133,8 @@ export interface LocalDataService {
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch): Promise<PropertyDefinition>
   deletePropertyDefinition(id: string): Promise<void>
   getOptionsContainer(defId: string): Promise<string | null>
-  bindTypedFieldRow(blockId: string): Promise<BoundFieldRow | null>
+  bindTypedFieldRow(blockId: string, defId?: string | null): Promise<BoundFieldRow | null>
+  searchFieldCandidates(tag: string, query: string): Promise<FieldCandidates>
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow>
   tagChildPromotions(blockId: string): Promise<TagContainerKind[]>
   promoteTagChild(blockId: string, kind: TagContainerKind): Promise<SettledTagChild>
@@ -221,7 +222,6 @@ class ElectronLocalDataService implements LocalDataService {
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }
   getTagSchema(tag: string) { return ipc.getTagSchema(tag) }
-  addSchemaProperty(tag: string, key: string, propType?: string) { return ipc.addSchemaProperty(tag, key, propType) }
   removeSchemaProperty(tag: string, key: string) { return ipc.removeSchemaProperty(tag, key) }
   addTagProperty(tag: string, propertyId: string) { return ipc.addTagProperty(tag, propertyId) }
   removeTagProperty(tag: string, propertyId: string) { return ipc.removeTagProperty(tag, propertyId) }
@@ -264,7 +264,8 @@ class ElectronLocalDataService implements LocalDataService {
   }
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
-  bindTypedFieldRow(blockId: string) { return touchesDefinitions(ipc.bindTypedFieldRow(blockId)) }
+  bindTypedFieldRow(blockId: string, defId?: string | null) { return touchesDefinitions(ipc.bindTypedFieldRow(blockId, defId)) }
+  searchFieldCandidates(tag: string, query: string) { return ipc.searchFieldCandidates(tag, query) }
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
   tagChildPromotions(blockId: string) { return ipc.tagChildPromotions(blockId) }
   // Promoting a row to Fields binds its children, which can mint definitions.

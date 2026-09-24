@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
 import { capabilitiesFor } from '@aleph/shared'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -29,16 +30,9 @@ interface Choice<T> {
   label: string
 }
 
-const TYPE_CHOICES: Choice<PrimitiveType>[] = [
-  { value: 'text', label: 'Text' },
-  { value: 'number', label: 'Number' },
-  { value: 'date', label: 'Date' },
-  { value: 'boolean', label: 'Boolean' },
-  { value: 'url', label: 'URL' },
-  { value: 'image', label: 'Image' },
-  { value: 'file', label: 'File' },
-  { value: 'location', label: 'Location' },
-]
+const TYPE_CHOICES: Choice<PrimitiveType>[] = (
+  Object.entries(PROPERTY_TYPE_LABELS) as Array<[PrimitiveType, string]>
+).map(([value, label]) => ({ value, label }))
 
 const MULTI_CHOICES: Choice<boolean>[] = [
   { value: false, label: 'Single' },

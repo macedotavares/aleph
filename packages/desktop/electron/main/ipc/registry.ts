@@ -53,8 +53,6 @@ export const HANDLERS: Record<string, Handler> = {
   search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
   get_tags_with_properties: (c, x) => blocks.getTagsWithProperties(c, a(x, 'propertyIds')),
   get_tag_schema: (c, x) => blocks.getTagSchema(c, a(x, 'tag')),
-  add_schema_property: (c, x) =>
-    blocks.addSchemaProperty(c, a(x, 'tag'), a(x, 'key'), a(x, 'propType')),
   remove_schema_property: (c, x) => blocks.removeSchemaProperty(c, a(x, 'tag'), a(x, 'key')),
   add_tag_property: (c, x) => blocks.addTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
   remove_tag_property: (c, x) => blocks.removeTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
@@ -85,7 +83,8 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
   delete_property_definition: (c, x) => blocks.deletePropertyDefinition(c, a(x, 'id')),
   get_options_container: (c, x) => blocks.getOptionsContainer(c, a(x, 'defId')),
-  bind_typed_field_row: (c, x) => blocks.bindTypedFieldRow(c, a(x, 'blockId')),
+  bind_typed_field_row: (c, x) => blocks.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
+  search_field_candidates: (c, x) => blocks.searchFieldCandidates(c, a(x, 'tag'), a(x, 'query')),
   add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
   tag_child_promotions: (c, x) => tagContainers.tagChildPromotions(c, a(x, 'blockId')),
   promote_tag_child: (c, x) => tagContainers.promoteTagChild(c, a(x, 'blockId'), a(x, 'kind')),

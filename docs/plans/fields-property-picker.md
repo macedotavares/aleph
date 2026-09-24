@@ -8,6 +8,39 @@
 
 ---
 
+## Shipped 2026-09-24
+
+As planned, with these notes:
+
+- **Characterisation first worked as intended.** The eight cases went in
+  green on the pre-picker build (commit a395a8b) and caught two things.
+  Escape closing the `#` popup revealed the picker underneath; Escape now
+  dismisses the picker whichever popup it closed. And case 3 turned out
+  flaky on BOTH builds: Shift+Tab out from under a bound field loses the
+  caret about four times in five, a bug that predates S4. Verified by
+  packaging the pre-picker code and running the same probe five times.
+  Case 3 now finds the row by its text and pins the indentation; the
+  focus bug is filed in `fixes_and_improvements.md`.
+- **The highlight reset moved from "results arrived" to "the user
+  typed".** Resetting on arrival undid an arrow pressed while the query
+  for the last keystroke was in flight — caught on the screenshot, pinned
+  by its own case.
+- **Undo after a pick takes two steps when the user clicks away**: the
+  empty row the pick opened is trashed on blur, and that trash is its own
+  step, as it is for every empty row. The pick and its new row are one.
+- **Redo of a picked bind** passes the definition's id (a picked row may
+  be empty), except when the bind minted it: undo trashed that one, so
+  redo mints again by name.
+- **Deleted with the orphans:** the whole `addSchemaProperty` chain (main
+  service, IPC, both data services), which only `addPropertyByName` and
+  `useTagSchema` called.
+- `.property-name-suggestion`, an unused rule set from an earlier picker,
+  is the entry layout; `PROPERTY_TYPE_LABELS` is one table for the settings
+  rows and the picker.
+- Verified: 6 unit cases (`org-sync/field-candidates.test.ts`), 8
+  characterisation and 8 picker cases in e2e, full suites green (424 unit,
+  56 e2e).
+
 ## What it is for
 
 After S3, a tag page ends in `+ Add field`, and a row typed in `Fields`

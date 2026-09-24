@@ -103,14 +103,19 @@ test.describe('typing in Fields (characterisation)', () => {
       await openFields(page)
       await newRow(page)
       await page.keyboard.type('x')
+      const x = row(page, 'x')
+      const startDepth = await x.evaluate(el => el.getBoundingClientRect().left)
       await page.keyboard.press('Tab')
       await page.waitForTimeout(600)
       // Nested under `status`: the row sits one indent deeper.
-      const nestedDepth = await focusedRow(page).evaluate(el => el.getBoundingClientRect().left)
+      expect(await x.evaluate(el => el.getBoundingClientRect().left)).toBeGreaterThan(startDepth)
       await page.keyboard.press('Shift+Tab')
       await page.waitForTimeout(600)
-      const backDepth = await focusedRow(page).evaluate(el => el.getBoundingClientRect().left)
-      expect(nestedDepth).toBeGreaterThan(backDepth)
+      // Found by its text, not by focus: Shift+Tab out from under a bound
+      // field loses the caret about four times in five, on the build before
+      // the picker as well (fixes_and_improvements.md). That is its own bug;
+      // this case pins the indentation.
+      expect(await x.evaluate(el => el.getBoundingClientRect().left)).toBe(startDepth)
     } finally {
       await ws.close()
     }

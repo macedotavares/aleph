@@ -100,7 +100,6 @@ export class RecordedLocalDataService implements LocalDataService {
   saveGraphPositions(positions: GraphPosition[]) { return this.raw.saveGraphPositions(positions) }
   clearGraphPositions() { return this.raw.clearGraphPositions() }
   // Schema/definition mutations: not user-recoverable today; left as raw passes.
-  addSchemaProperty(tag: string, key: string, propType?: string) { return this.raw.addSchemaProperty(tag, key, propType) }
   removeSchemaProperty(tag: string, key: string) { return this.raw.removeSchemaProperty(tag, key) }
   async addTagProperty(tag: string, propertyId: string) {
     const result = await this.raw.addTagProperty(tag, propertyId)
@@ -132,7 +131,8 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   deletePropertyDefinition(id: string) { return this.raw.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return this.raw.getOptionsContainer(defId) }
-  bindTypedFieldRow(blockId: string) { return this.raw.bindTypedFieldRow(blockId) }
+  bindTypedFieldRow(blockId: string, defId?: string | null) { return this.raw.bindTypedFieldRow(blockId, defId) }
+  searchFieldCandidates(tag: string, query: string) { return this.raw.searchFieldCandidates(tag, query) }
   // The next five are recorded by their callers, which own the receipts —
   // `Outliner`'s labelled add rows and `OutlineItem`'s blur and menu.
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return this.raw.addTagSlotRow(tagBlockId, kind) }

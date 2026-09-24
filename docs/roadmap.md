@@ -48,6 +48,8 @@ and *in what order*. Update it as work lands.
 > containers keep their kind.
 > S3 shipped 2026-09-24: a tag page offers + Add field and + Add template
 > content, typing "Fields" makes the container, and tag rows rename tags.
+> S4 shipped 2026-09-24: a row in Fields lists the properties the tag's blocks
+> already use, and binds the one picked.
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.

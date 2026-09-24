@@ -896,6 +896,26 @@ body.outliner-dnd-active * {
   margin-left: auto;
   pointer-events: none;
   flex-shrink: 0;
+  /* A word, in the settings rows' muted ink — never a chip. */
+  color: var(--ink-faint);
+  font-size: var(--text-sm);
+}
+
+/* The Fields picker (docs/plans/fields-property-picker.md). A definition
+   the tag already binds is listed so the user can see why it is missing
+   from what can be added (P4), and reads as unavailable. */
+.field-candidate.is-bound {
+  cursor: default;
+  color: var(--ink-faint);
+}
+
+.field-candidate.is-bound:hover {
+  background: none;
+}
+
+/* Create sits last, in the accent the mention popup's Create uses. */
+.field-candidate-create {
+  color: var(--color-accent);
 }
 
 .mention-autocomplete--with-search {

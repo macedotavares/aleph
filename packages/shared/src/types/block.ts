@@ -206,6 +206,29 @@ export interface BoundFieldRow {
   placeholderTrashed?: boolean
 }
 
+/**
+ * One entry in a tag's Fields picker (`searchFieldCandidates`).
+ *
+ * `usageCount` is how many blocks carrying the tag hold a value for the
+ * property — the reason it is listed first. `bound` means the tag already
+ * binds it: listed greyed, never picked.
+ */
+export interface FieldCandidate {
+  definition: PropertyDefinition
+  usageCount: number
+  bound: boolean
+}
+
+export interface FieldCandidates {
+  candidates: FieldCandidate[]
+  /**
+   * Whether some live definition has exactly the typed name — decided over
+   * ALL definitions, never just the capped list. When true the picker offers
+   * no Create entry, since leaving the row would bind that definition.
+   */
+  exactMatch: boolean
+}
+
 /** The two containers a tag holds. */
 export type TagContainerKind = typeof FIELDS_KIND | typeof TEMPLATE_KIND
 
