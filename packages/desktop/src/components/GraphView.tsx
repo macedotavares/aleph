@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   forceCollide,
   forceLink,
@@ -17,6 +17,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { chromeInset } from '../lib/chrome.js'
+import { GraphNodePreview } from './GraphNodePreview.js'
 import '../styles/graph.css'
 
 type SimNode = SimulationNodeDatum & GraphNode & {
@@ -106,6 +107,54 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   const applyFocusRef = useRef<((id: string | null) => void) | null>(null)
   const applySearchRef = useRef<((ids: Set<string>) => void) | null>(null)
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
+  // Use getBlockBreadcrumbs (not getBlockAncestors) so property-value
+  // orphans — date cells, name cells, anything created inline in a
+  // property field — route via the property owner and surface the
+  // property key as the breadcrumb suffix. getBlockAncestors returns
+  // an empty path for these, which lands the user on a "Home"-only
+  // empty page.
+  const openBlock = useCallback(async (id: string) => {
+    try {
+      const crumbs = await localDataService.getBlockBreadcrumbs(id)
+      if (crumbs.ancestors.length > 0) {
+        navigateToBlock(id, crumbs.ancestors, crumbs.propertyContext)
+      } else {
+        navigateToBlock(id, [id])
+      }
+    } catch {
+      // Trashed or unreachable — silently no-op.
+    }
+  }, [navigateToBlock])
+  // Alt+hover preview of a block node's first level (GraphNodePreview). It
+  // stays up while the pointer is on the node or on the preview itself, so
+  // the user can let go of Alt and move into it.
+  const [preview, setPreview] = useState<{ blockId: string; x: number; y: number } | null>(null)
+  const previewHideTimer = useRef<number | null>(null)
+  const cancelPreviewHide = useCallback(() => {
+    if (previewHideTimer.current !== null) {
+      window.clearTimeout(previewHideTimer.current)
+      previewHideTimer.current = null
+    }
+  }, [])
+  const schedulePreviewHide = useCallback(() => {
+    cancelPreviewHide()
+    previewHideTimer.current = window.setTimeout(() => {
+      previewHideTimer.current = null
+      setPreview(null)
+    }, 250)
+  }, [cancelPreviewHide])
+  const showPreview = useCallback((blockId: string, x: number, y: number) => {
+    cancelPreviewHide()
+    setTooltip(null)
+    setPreview(prev => (prev?.blockId === blockId ? prev : { blockId, x, y }))
+  }, [cancelPreviewHide])
+  useEffect(() => {
+    if (preview === null) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreview(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [preview])
+  useEffect(() => cancelPreviewHide, [cancelPreviewHide])
   const [panelOpen, setPanelOpen] = useState(() => persistedGraphState.panelOpen)
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [alwaysShowLabels, setAlwaysShowLabels] = useState(() => persistedGraphState.alwaysShowLabels)
@@ -371,22 +420,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
 
     async function navigateNode(d: SimNode) {
       if (d.kind === 'block') {
-        // Use getBlockBreadcrumbs (not getBlockAncestors) so property-value
-        // orphans — date cells, name cells, anything created inline in a
-        // property field — route via the property owner and surface the
-        // property key as the breadcrumb suffix. getBlockAncestors returns
-        // an empty path for these, which lands the user on a "Home"-only
-        // empty page.
-        try {
-          const crumbs = await localDataService.getBlockBreadcrumbs(d.id)
-          if (crumbs.ancestors.length > 0) {
-            navigateToBlock(d.id, crumbs.ancestors, crumbs.propertyContext)
-          } else {
-            navigateToBlock(d.id, [d.id])
-          }
-        } catch {
-          // Trashed or unreachable — silently no-op.
-        }
+        await openBlock(d.id)
       } else if (d.kind === 'tag' && d.tag) {
         navigateToTag(d.tag)
       }
@@ -434,6 +468,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         line.classList.toggle('is-subdued', !on)
       }
     }
+    // The node under the pointer, so pressing Alt while already hovering
+    // opens the preview without having to move.
+    let hovered: { node: SimNode; x: number; y: number } | null = null
+    function onAltDown(e: KeyboardEvent) {
+      if (e.key !== 'Alt' || hovered === null || hovered.node.kind !== 'block') return
+      showPreview(hovered.node.id, hovered.x, hovered.y)
+    }
+    window.addEventListener('keydown', onAltDown)
     for (const n of simNodes) {
       const isMuted = n.kind === 'block' && !n.tag
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g') as SVGGElement
@@ -456,15 +498,25 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       g.appendChild(text)
 
       g.addEventListener('pointerenter', (e) => {
-        setTooltip({ node: n, pageX: (e as PointerEvent).clientX, pageY: (e as PointerEvent).clientY })
+        const ev = e as PointerEvent
+        hovered = { node: n, x: ev.clientX, y: ev.clientY }
         applyHover(n.id)
+        if (ev.altKey && n.kind === 'block') showPreview(n.id, ev.clientX, ev.clientY)
+        else setTooltip({ node: n, pageX: ev.clientX, pageY: ev.clientY })
       })
       g.addEventListener('pointermove', (e) => {
         const ev = e as PointerEvent
+        if (hovered) hovered = { ...hovered, x: ev.clientX, y: ev.clientY }
+        if (ev.altKey && n.kind === 'block') {
+          showPreview(n.id, ev.clientX, ev.clientY)
+          return
+        }
         setTooltip(prev => prev ? { ...prev, pageX: ev.clientX, pageY: ev.clientY } : prev)
       })
       g.addEventListener('pointerleave', () => {
+        hovered = null
         setTooltip(null)
+        schedulePreviewHide()
         applyHover(selectedId)
       })
 
@@ -794,13 +846,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       if (frame) cancelAnimationFrame(frame)
       clearPendingClick()
       svgSel.on('.zoom', null)
+      window.removeEventListener('keydown', onAltDown)
       svgEl.removeEventListener('wheel', onWheel)
       svgEl.removeEventListener('pointerdown', onBgPointerDown)
       svgEl.removeEventListener('pointerup', onBgPointerUp)
       edgesGroup.innerHTML = ''
       nodesGroup.innerHTML = ''
     }
-  }, [data, simNodes, simEdges, navigateToBlock, navigateToTag])
+  }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide])
 
   // Apply / clear the focus highlight whenever the prop or the underlying
   // simulation changes. Depends on simNodes so a graph rebuild re-applies
@@ -926,6 +979,20 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           <g ref={nodesGroupRef} className="graph-nodes" />
         </g>
       </svg>
+      {preview && (
+        <GraphNodePreview
+          key={preview.blockId}
+          blockId={preview.blockId}
+          x={preview.x}
+          y={preview.y}
+          onPointerEnter={cancelPreviewHide}
+          onPointerLeave={schedulePreviewHide}
+          onHoist={(id) => {
+            setPreview(null)
+            void openBlock(id)
+          }}
+        />
+      )}
       {tooltip && (
         <div
           className="graph-tooltip"

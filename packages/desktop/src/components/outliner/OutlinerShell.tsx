@@ -25,8 +25,9 @@ import { DnDOverlay } from './DnDOverlay.js'
 
 interface OutlinerShellProps {
   // CollapseProvider needs a per-view storage key so collapse state
-  // doesn't leak between sections.
-  collapseStorageKey: string
+  // doesn't leak between sections. Null keeps it in memory only (a
+  // transient surface such as the graph's preview).
+  collapseStorageKey: string | null
   defaultCollapsed?: boolean | undefined
   // Hoist context. When `hoistedBlockId` is set, the shell wires up
   // row-drag DnD against that root and forwards Cmd+. / Cmd+Shift+. to

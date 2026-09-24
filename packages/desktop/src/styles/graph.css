@@ -442,3 +442,15 @@
   fill: var(--color-accent);
   font-weight: var(--weight-bold);
 }
+
+/* Alt+hover preview (GraphNodePreview). An overlay surface holding a real
+   outline, so it scrolls instead of growing past the window. */
+.graph-preview {
+  position: fixed;
+  z-index: 1001;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px 12px 8px 4px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
