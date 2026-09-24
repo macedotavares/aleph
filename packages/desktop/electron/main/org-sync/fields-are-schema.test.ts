@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
-import { bindTypedFieldRow, createBlock, getTagContainer } from '../services/blocks.js'
+import { bindTypedFieldRow, createBlock, getTagContainer, unbindTypedFieldRow } from '../services/blocks.js'
 import { getChildren, movePlacement, removePlacement } from '../services/placements.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
@@ -158,7 +158,7 @@ describe('typing a row in Fields creates the field', () => {
     const { bound, defName, orgOut } = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       const row = createBlock(ctx, 'publisher', null, FIELDS, 'z0')
-      const defId = bindTypedFieldRow(ctx, row.block.id)!
+      const defId = bindTypedFieldRow(ctx, row.block.id)!.defId
       return {
         bound: bindings(ctx),
         defName: (
@@ -184,7 +184,7 @@ describe('typing a row in Fields creates the field', () => {
       loadWorkspace(ctx.db, SOURCE)
       removePlacement(ctx, placementOf(ctx, RATING, FIELDS))
       const row = createBlock(ctx, 'Rating', null, FIELDS, 'z0')
-      const defId = bindTypedFieldRow(ctx, row.block.id)
+      const defId = bindTypedFieldRow(ctx, row.block.id)?.defId ?? null
       return {
         defs: (
           ctx.db
@@ -227,6 +227,61 @@ describe('typing a row in Fields creates the field', () => {
       ).map(r => r.name)
     })
     expect(bound).toEqual(['author', 'Rating', 'publisher'])
+  })
+
+  it('is undone exactly by unbindTypedFieldRow', () => {
+    // Decision #11. The receipt is what makes this reversible: it names the
+    // placement that was replaced, by the id it had, so a redo→undo cycle
+    // does not drift the way a `removePlacement` command would.
+    const { rowsAfter, defsAfter, trashed } = withCtx((ctx) => {
+      loadWorkspace(ctx.db, SOURCE)
+      const row = createBlock(ctx, 'publisher', null, FIELDS, 'z0')
+      const bound = bindTypedFieldRow(ctx, row.block.id)!
+      unbindTypedFieldRow(ctx, bound)
+      const fieldsId = getTagContainer(ctx, (
+        ctx.db.prepare("SELECT id FROM blocks WHERE content = 'book'").get() as { id: string }
+      ).id, 'fields')!
+      return {
+        rowsAfter: getChildren(ctx, fieldsId).map(c => c.block.content),
+        // The definition this bind minted goes with it.
+        defsAfter: (
+          ctx.db
+            .prepare(
+              'SELECT COUNT(*) AS n FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+                "WHERE b.content = 'publisher' AND pd.id NOT IN (SELECT block_id FROM trash)",
+            )
+            .get() as { n: number }
+        ).n,
+        trashed: (
+          ctx.db.prepare('SELECT COUNT(*) AS n FROM trash WHERE block_id = ?').get(row.block.id) as {
+            n: number
+          }
+        ).n,
+      }
+    })
+    // The typed row is back, as plain text, where it was.
+    expect(rowsAfter).toEqual(['author', 'Rating', 'publisher'])
+    expect(defsAfter).toBe(0)
+    expect(trashed).toBe(0)
+  })
+
+  it('leaves a definition it did not create', () => {
+    // Binding `Rating` under another tag finds the existing definition. Undo
+    // must not trash it — it is someone else's.
+    const survives = withCtx((ctx) => {
+      loadWorkspace(ctx.db, SOURCE)
+      removePlacement(ctx, placementOf(ctx, RATING, FIELDS))
+      const row = createBlock(ctx, 'Rating', null, FIELDS, 'z0')
+      const bound = bindTypedFieldRow(ctx, row.block.id)!
+      expect(bound.defWasCreated).toBe(false)
+      unbindTypedFieldRow(ctx, bound)
+      return (
+        ctx.db.prepare('SELECT COUNT(*) AS n FROM trash WHERE block_id = ?').get(RATING) as {
+          n: number
+        }
+      ).n
+    })
+    expect(survives).toBe(0)
   })
 
   it('does not leave the typed placeholder behind', () => {

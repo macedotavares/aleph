@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { TagSchemaProperty, PropertyDefinition } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { historyStore } from '../services/history/index.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 
 export interface TagPropertyWithDef {
@@ -55,7 +56,10 @@ export function useTagProperties(tag: string) {
     next[idx] = next[swapIdx]!
     next[swapIdx] = tmp
     setProperties(next)
-    await localDataService.reorderTagProperties(tag, next.map(p => p.propertyId))
+    const before = properties.map(p => p.propertyId)
+    const after = next.map(p => p.propertyId)
+    await localDataService.reorderTagProperties(tag, after)
+    historyStore.run({ kind: 'reorderTagProperties', tag, before, after })
     bump()
   }, [properties, tag, bump])
 

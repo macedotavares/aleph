@@ -1651,8 +1651,13 @@ export function OutlineItem({
     // already uses for this shape of conversion (sole-link → clone, just
     // below), and it keeps a half-typed name from minting a property.
     if (parentKind === FIELDS_KIND && content.length > 0) {
-      const defId = await localDataService.bindTypedFieldRow(item.block.id)
-      if (defId !== null && defId !== item.block.id) {
+      const bound = await localDataService.bindTypedFieldRow(item.block.id)
+      if (bound !== null && bound.defId !== item.block.id) {
+        // Undoable as one step: the receipt names the definition it may have
+        // minted, the placement it replaced in each container, and whether
+        // the typed row was trashed. `unbindTypedFieldRow` reverses exactly
+        // those, by their original ids.
+        historyStore.run({ kind: 'bindTypedFieldRow', bound }, bound.placeholderId)
         // Global: this created a definition, bound it to a tag and replaced
         // a row — the Properties anchor, the tag's fields and this outline
         // all moved.

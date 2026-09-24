@@ -43,6 +43,7 @@ export const HANDLERS: Record<string, Handler> = {
   remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
   rename_tag: (c, x) => blocks.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
   delete_tag: (c, x) => blocks.deleteTag(c, a(x, 'tag')),
+  unbind_typed_field_row: (c, x) => blocks.unbindTypedFieldRow(c, a(x, 'bound')),
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
   search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),

@@ -30,7 +30,10 @@ and *in what order*. Update it as work lands.
 > passed unchanged through all four commits. Tag deletion shipped the same
 > day ([`plans/tag-deletion.md`](./plans/tag-deletion.md)) — deleting a tag
 > now deletes the tag, where before the heading was trashed and the loader
-> put it back. **Undo coverage is the last item.**
+> put it back. Undo coverage closed the program the same day
+> ([`plans/undo-coverage.md`](./plans/undo-coverage.md)): an audit of all 39
+> mutations found five gaps, every one on a screen this program had added.
+> **The tag & property outline program is complete.**
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.

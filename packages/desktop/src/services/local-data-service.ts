@@ -18,6 +18,7 @@ import type {
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
+  BoundFieldRow,
   MissingRequiredProp,
   UnlinkedMentions,
 } from '@aleph/shared'
@@ -70,6 +71,7 @@ export interface LocalDataService {
   removeTag(blockId: string, tag: string): Promise<void>
   renameTag(oldName: string, newName: string): Promise<void>
   deleteTag(tag: string): Promise<DeletedTag>
+  unbindTypedFieldRow(bound: BoundFieldRow): Promise<void>
   getTagUsage(tag: string): Promise<TagUsage>
   getOrCreateTagBlock(tag: string): Promise<string>
   searchBlocks(query: string): Promise<BlockWithPlacement[]>
@@ -113,7 +115,7 @@ export interface LocalDataService {
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch): Promise<PropertyDefinition>
   deletePropertyDefinition(id: string): Promise<void>
   getOptionsContainer(defId: string): Promise<string | null>
-  bindTypedFieldRow(blockId: string): Promise<string | null>
+  bindTypedFieldRow(blockId: string): Promise<BoundFieldRow | null>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
   getPropertyDefinition(id: string): Promise<PropertyDefinition>
   getOrCreateToday(): Promise<CalendarPath>
@@ -175,6 +177,7 @@ class ElectronLocalDataService implements LocalDataService {
   removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
+  unbindTypedFieldRow(bound: BoundFieldRow) { return ipc.unbindTypedFieldRow(bound) }
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return ipc.searchBlocks(query) }

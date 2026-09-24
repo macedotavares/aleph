@@ -428,7 +428,11 @@ These were not settled in the recovered session:
   582-line wrapper; nine characterisation cases written first and green
   throughout) → ~~tag deletion~~ (✅ shipped 2026-09-24,
   [`tag-deletion.md`](./tag-deletion.md))
-  → undo coverage (**next up**).
+  → ~~undo coverage~~ (✅ shipped 2026-09-24,
+  [`undo-coverage.md`](./undo-coverage.md)).
+
+  **The program is complete.** Every stage shipped between 2026-09-15 and
+  2026-09-24.
 
   The `Options` container is gone from this list — it landed inside the
   value-mode declaration, where it belonged: an option set is only

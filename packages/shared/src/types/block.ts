@@ -173,6 +173,39 @@ export interface TagSchemaProperty {
   createdAt: number
 }
 
+/**
+ * What `bind_typed_field_row` did, so it can be undone exactly.
+ *
+ * Typing a name into a tag's `Fields` container resolves to a property
+ * definition bound to that tag — which may mint the definition, replaces the
+ * typed row's placement with a reference to it in every `Fields` container
+ * holding the row, and trashes the row once nothing else holds it. Three
+ * different things, each conditional, so the inverse has to be told which
+ * ones happened.
+ *
+ * The placement ids are the reason this is a receipt rather than a batch of
+ * placement commands: the store's `removePlacement` undo calls
+ * `createPlacement`, which mints a fresh id, so a following redo would remove
+ * by an id that no longer exists.
+ */
+export interface BoundFieldRow {
+  /** The definition the row now names. */
+  defId: string
+  /** The block the user typed into. */
+  placeholderId: string
+  /** Whether this bind created `defId`, or found one already named that. */
+  defWasCreated: boolean
+  replacements: Array<{
+    fieldsId: string
+    position: string
+    /** The placement this replaced, or null if the row had none there. */
+    placeholderPlacementId: string | null
+    createdPlacementId: string
+  }>
+  /** Whether the typed row was trashed for having nothing left holding it. */
+  placeholderTrashed?: boolean
+}
+
 // What deleting a tag would cost, for the confirmation that precedes it.
 //
 // Both numbers are shown because they are affected differently. The blocks

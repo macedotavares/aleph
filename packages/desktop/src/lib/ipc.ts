@@ -8,6 +8,7 @@ import type {
   BlockWithPlacement,
   CalendarPath,
   CalendarYear,
+  BoundFieldRow,
   DeletedTag,
   TagUsage,
   GraphData,
@@ -266,6 +267,10 @@ export async function renameTag(oldName: string, newName: string): Promise<void>
   return invoke<void>('rename_tag', { oldName, newName })
 }
 
+export async function unbindTypedFieldRow(bound: BoundFieldRow): Promise<void> {
+  return invoke<void>('unbind_typed_field_row', { bound })
+}
+
 export async function deleteTag(tag: string): Promise<DeletedTag> {
   return invoke<DeletedTag>('delete_tag', { tag })
 }
@@ -425,8 +430,8 @@ export async function deletePropertyDefinition(id: string): Promise<void> {
  * Resolve a row typed inside a tag's `Fields` container into a bound
  * property definition. Returns its id, or null when the row was not one.
  */
-export async function bindTypedFieldRow(blockId: string): Promise<string | null> {
-  return invoke<string | null>('bind_typed_field_row', { blockId })
+export async function bindTypedFieldRow(blockId: string): Promise<BoundFieldRow | null> {
+  return invoke<BoundFieldRow | null>('bind_typed_field_row', { blockId })
 }
 
 /** The definition's `Options` container block id, or null while it is freeform. */

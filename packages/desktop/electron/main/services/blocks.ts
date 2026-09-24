@@ -33,6 +33,7 @@ import type {
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
+  BoundFieldRow,
 } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
@@ -2756,7 +2757,7 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
  * definition had been dragged in. Returns the definition's id, or null when
  * there was nothing to do.
  */
-export function bindTypedFieldRow(ctx: Ctx, blockId: string): string | null {
+export function bindTypedFieldRow(ctx: Ctx, blockId: string): BoundFieldRow | null {
   const { db } = ctx
   const name = (scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [blockId]) ?? '').trim()
   if (name === '') return null
@@ -2771,11 +2772,20 @@ export function bindTypedFieldRow(ctx: Ctx, blockId: string): string | null {
   if (fieldsParents.length === 0) return null
   if (isDef) {
     for (const fields of fieldsParents) reconcileTagFields(ctx, fields)
-    return blockId
+    return { defId: blockId, placeholderId: blockId, defWasCreated: false, replacements: [] }
   }
 
   const now = nowMs()
+  // Whether the definition already existed decides whether undo should trash
+  // it. Asked before the call, because afterwards it exists either way.
+  const defExisted =
+    scalar<number>(
+      db,
+      'SELECT EXISTS(SELECT 1 FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE b.content = ?)',
+      [name],
+    ) === 1
   const defId = findOrCreatePropertyDefinition(db, name, now, null)
+  const replacements: BoundFieldRow['replacements'] = []
   for (const fields of fieldsParents) {
     const position =
       scalar<string>(db, 'SELECT position FROM placements WHERE block_id = ? AND parent_id = ?', [
@@ -2789,22 +2799,68 @@ export function bindTypedFieldRow(ctx: Ctx, blockId: string): string | null {
     // would leave the definition rendering in full under the tag and as a
     // link under Properties, which is backwards, and duplicated once the
     // Properties anchor synthesises it too.
+    const placeholderPlacementId =
+      scalar<string>(db, 'SELECT id FROM placements WHERE block_id = ? AND parent_id = ?', [
+        blockId,
+        fields,
+      ]) ?? null
     db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, fields)
+    const createdPlacementId = randomUUID()
     db.prepare(
       'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' +
         'VALUES (?, ?, ?, ?, ?, 1)',
-    ).run(randomUUID(), defId, fields, position, now)
+    ).run(createdPlacementId, defId, fields, position, now)
+    replacements.push({ fieldsId: fields, position, placeholderPlacementId, createdPlacementId })
   }
   // The placeholder has served its purpose. Trash it only when nothing else
   // holds it — the user may have typed into a block that lives elsewhere too.
   const remaining =
     scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [blockId]) ?? 0
-  if (remaining === 0) {
+  const placeholderTrashed = remaining === 0
+  if (placeholderTrashed) {
     db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(blockId, now)
   }
   for (const fields of fieldsParents) reconcileTagFields(ctx, fields)
   ctx.requestOrgSync()
-  return defId
+  return { defId, placeholderId: blockId, defWasCreated: !defExisted, replacements, placeholderTrashed }
+}
+
+/**
+ * Undo a `bindTypedFieldRow`: put the typed row back as it was.
+ *
+ * Its own function rather than a batch of `removePlacement` /
+ * `createPlacement` commands, because those are not id-stable — the store's
+ * `removePlacement` undo calls `createPlacement`, which mints a FRESH
+ * placement id, so a following redo removes by an id that no longer exists.
+ * The receipt names the original ids, and this restores them, so the cycle
+ * survives any number of undo/redo passes.
+ */
+export function unbindTypedFieldRow(ctx: Ctx, bound: BoundFieldRow): void {
+  const { db } = ctx
+  const now = nowMs()
+
+  if (bound.placeholderTrashed) {
+    db.prepare('DELETE FROM trash WHERE block_id = ?').run(bound.placeholderId)
+  }
+  for (const r of bound.replacements) {
+    db.prepare('DELETE FROM placements WHERE id = ?').run(r.createdPlacementId)
+    if (r.placeholderPlacementId !== null) {
+      db.prepare(
+        'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) ' +
+          'VALUES (?, ?, ?, ?, ?)',
+      ).run(r.placeholderPlacementId, bound.placeholderId, r.fieldsId, r.position, now)
+    }
+  }
+  // A definition this bind minted has no reason to outlive it. One that
+  // already existed is someone else's, and stays.
+  if (bound.defWasCreated) {
+    db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(
+      bound.defId,
+      now,
+    )
+  }
+  for (const r of bound.replacements) reconcileTagFields(ctx, r.fieldsId)
+  ctx.requestOrgSync()
 }
 
 /** The `Fields` container a placement sits in, if it sits in one. */

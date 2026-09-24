@@ -1,5 +1,6 @@
 import type {
   Block,
+  BoundFieldRow,
   BlockKind,
   BlockProperty,
   BlockReferences,
@@ -288,6 +289,9 @@ export class RecordedLocalDataService implements LocalDataService {
   // that information still exists. Auto-pushing a single command here would
   // record an operation the store cannot invert.
   deleteTag(tag: string) { return this.raw.deleteTag(tag) }
+  // Recorded by the caller, which owns the receipt — see `bindTypedFieldRow`
+  // in `OutlineItem`'s blur.
+  unbindTypedFieldRow(bound: BoundFieldRow) { return this.raw.unbindTypedFieldRow(bound) }
   getTagUsage(tag: string) { return this.raw.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return this.raw.getOrCreateTagBlock(tag) }
 

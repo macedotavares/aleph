@@ -200,7 +200,14 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'rebindPropertyValueRef':
     case 'addTagProperty':
     case 'removeTagProperty':
+    case 'setTagPropertyRequired':
+    case 'reorderTagProperties':
       return null
+    case 'updatePropertyDefinition':
+      // The definition IS a block, so focus can land on it.
+      return cmd.id
+    case 'bindTypedFieldRow':
+      return cmd.bound.placeholderId
     case 'convertToClone':
       return cmd.containerBlockId
     case 'reifyPlacementToWrapper':
@@ -276,6 +283,34 @@ async function applyCommand(
     case 'addTagProperty': {
       if (dir === 'undo') await svc.removeTagProperty(cmd.tag, cmd.propertyId)
       else await svc.addTagProperty(cmd.tag, cmd.propertyId)
+      return
+    }
+    case 'updatePropertyDefinition': {
+      await svc.updatePropertyDefinition(cmd.id, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setTagPropertyRequired': {
+      await svc.updateTagPropertyRequired(
+        cmd.tag,
+        cmd.propertyId,
+        dir === 'undo' ? cmd.before : cmd.after,
+      )
+      return
+    }
+    case 'reorderTagProperties': {
+      await svc.reorderTagProperties(cmd.tag, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'bindTypedFieldRow': {
+      if (dir === 'undo') {
+        await svc.unbindTypedFieldRow(cmd.bound)
+      } else {
+        const again = await svc.bindTypedFieldRow(cmd.bound.placeholderId)
+        // The receipt is only good for the run that produced it: the second
+        // bind mints fresh placement ids. Keep the command pointing at what
+        // is actually on disk so the next undo reverses the right rows.
+        if (again !== null) cmd.bound = again
+      }
       return
     }
     case 'removeTagProperty': {

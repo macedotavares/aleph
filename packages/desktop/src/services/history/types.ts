@@ -1,4 +1,4 @@
-import type { BlockKind, SearchQuery } from '@aleph/shared'
+import type { BlockKind, BoundFieldRow, PropertyDefinitionPatch, SearchQuery } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -12,16 +12,21 @@ export type Command =
       afterKind: BlockKind | null
     }
   // The forward path was a `createBlock(content, type, parent, position)` whose
-  // result we captured. Undo trashes the block; redo restores it (Rust trash is
-  // a row in the trash table — the block, placement, and its content survive).
+  // result we captured. Undo trashes the block; redo restores it (trash is a
+  // row in the trash table — the block, placement, and its content survive).
+  //
+  // Replay reads `blockId` and nothing else. The rest is descriptive, and
+  // optional because not every creation has one placement to name: a property
+  // definition is created with its placement synthesised under the Properties
+  // anchor, and restoring the block restores that with it.
   | {
       kind: 'createBlock'
       blockId: string
-      placementId: string
-      parentId: string | null
-      position: string
-      content: string
-      blockType: string | null
+      placementId?: string
+      parentId?: string | null
+      position?: string
+      content?: string
+      blockType?: string | null
     }
   | { kind: 'trashBlock'; blockId: string }
   | {
@@ -49,6 +54,41 @@ export type Command =
     }
   | { kind: 'addTag'; blockId: string; tag: string }
   | { kind: 'removeTag'; blockId: string; tag: string }
+  // A property definition's own settings — the Type / Multi / Values / Suggest
+  // saved rows. Carries both states and applies whichever the direction asks
+  // for, like `updateBlock`.
+  //
+  // One asymmetry, deliberate: declaring a property `fixed` creates its
+  // `Options` container, and undoing back to `freeform` LEAVES IT STANDING —
+  // which is what setting `freeform` by hand does too. The container holds
+  // real user blocks, so it survives and simply stops being enforced. The
+  // undo is faithful to the setting, not to the container.
+  | {
+      kind: 'updatePropertyDefinition'
+      id: string
+      before: PropertyDefinitionPatch
+      after: PropertyDefinitionPatch
+    }
+  // `required` is per-(tag, property), so both name the binding.
+  | {
+      kind: 'setTagPropertyRequired'
+      tag: string
+      propertyId: string
+      before: boolean
+      after: boolean
+    }
+  | { kind: 'reorderTagProperties'; tag: string; before: string[]; after: string[] }
+  // Typing a name into a tag's `Fields` container, which resolves the row to
+  // a property definition bound to that tag. Compound and conditional — it
+  // may mint the definition, it replaces a placement per container, and it
+  // trashes the typed row — so the receipt says what happened and
+  // `unbindTypedFieldRow` reverses exactly that.
+  //
+  // Redo re-runs the bind and REPLACES the receipt, because the second run
+  // mints different placement ids than the first. Without that, a second undo
+  // would reverse placements that no longer exist. Same hazard the
+  // `reifyPlacementToWrapper` comment describes.
+  | { kind: 'bindTypedFieldRow'; bound: BoundFieldRow }
   | { kind: 'addTagProperty'; tag: string; propertyId: string }
   | { kind: 'removeTagProperty'; tag: string; propertyId: string }
   | {

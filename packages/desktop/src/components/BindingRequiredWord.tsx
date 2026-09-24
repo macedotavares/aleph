@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
 import { localDataService } from '../services/local-data-service.js'
+import { historyStore } from '../services/history/index.js'
 
 // `required`, as a word on the binding row (decision #7).
 //
@@ -31,7 +32,15 @@ export function BindingRequiredWord({
     async (e: React.MouseEvent) => {
       e.stopPropagation()
       if (!binding) return
-      await localDataService.updateTagPropertyRequired(tag, propertyId, !binding.required)
+      const next = !binding.required
+      await localDataService.updateTagPropertyRequired(tag, propertyId, next)
+      historyStore.run({
+        kind: 'setTagPropertyRequired',
+        tag,
+        propertyId,
+        before: binding.required,
+        after: next,
+      }, propertyId)
       // Global, not a topic: `useTagProperties` subscribes to the global
       // version, so a topic-scoped bump wrote the flag and never re-read it.
       bump()
