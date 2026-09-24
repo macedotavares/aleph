@@ -15,6 +15,13 @@ const APP = resolve(
   '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph',
 )
 
+// The suite drives the app over CDP, which never needed the window on
+// screen: showing it activates the app and takes the screen, the keyboard
+// and the pointer away from whatever the user is doing, thirty-one times a
+// run. `ALEPH_BACKGROUND` keeps the window hidden and the animation clock
+// running — see `electron/main/index.ts`.
+const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1' } as Record<string, string>
+
 export interface Workspace {
   app: ElectronApplication
   page: Page
@@ -49,6 +56,7 @@ export async function launchWith(org: string): Promise<Workspace> {
   const app = await electron.launch({
     executablePath: APP,
     args: [`--user-data-dir=${userData}`],
+    env: BACKGROUND_ENV,
   })
   const page = await app.firstWindow()
   // The renderer boots, asks the main process for the workspace and paints.
@@ -69,6 +77,7 @@ export async function launchWith(org: string): Promise<Workspace> {
       const next = await electron.launch({
         executablePath: APP,
         args: [`--user-data-dir=${userData}`],
+        env: BACKGROUND_ENV,
       })
       ws.app = next
       ws.page = await next.firstWindow()

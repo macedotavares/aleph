@@ -83,6 +83,24 @@ const MATERIAL =
     ? { vibrancy: 'sidebar' as const, backgroundColor: '#00000000' }
     : {}
 
+// Development affordance: run without ever showing the window.
+//
+//   ALEPH_BACKGROUND=1
+//
+// A session driven over CDP (Playwright, `_electron.launch`) needs the
+// renderer, not a visible window. `show()` activates the app, and on macOS
+// that takes the screen, the keyboard and the pointer away from whatever
+// the user is doing — every probe run interrupts them. With this set the
+// window stays hidden and input arrives through the debugger, which never
+// needed OS focus in the first place.
+//
+// Background throttling comes off with it. A hidden page is one Chromium
+// stops painting: `requestAnimationFrame` all but halts, and the animation
+// clock is the thing a motion probe exists to measure. The cost is a window
+// that keeps rendering while invisible, which is the point here and would
+// be waste anywhere else — hence the flag rather than a default.
+const BACKGROUND = process.env['ALEPH_BACKGROUND'] === '1'
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
@@ -98,10 +116,11 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: !BACKGROUND,
     },
   })
 
-  win.once('ready-to-show', () => win.show())
+  if (!BACKGROUND) win.once('ready-to-show', () => win.show())
 
   // Development affordance: capture the window's own pixels to a file and
   // quit. Uses the renderer's compositor rather than a screen grab, so it
