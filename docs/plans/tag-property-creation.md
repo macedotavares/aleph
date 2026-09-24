@@ -309,7 +309,49 @@ load.
 
 ## Stages (one PR each)
 
-### S1 — Properties integrity and the bullet flip (~1 day)
+### S1 — Properties integrity and the bullet flip (✅ shipped 2026-09-24)
+
+**As built.** Where it differs from the list below, this paragraph wins.
+
+- **Leaving Properties is not "becomes a reference".** A definition that
+  nothing uses and that is still on its defaults turns back into a plain
+  block when moved out; any other is refused with a message. Moving a
+  plain block in makes it a definition, so the two are exact inverses and
+  undo of either works. Moving in is refused for a block a definition
+  cannot hold: one placed elsewhere too, tagged, carrying values, or of a
+  reserved kind. A new placement under Properties is refused except to put
+  back the row of a definition that lost it (the undo of removing it).
+  All in `electron/main/services/properties-anchor.ts`.
+- **Deleted definitions came back on reload.** The plan called this
+  inferred; a test against the old code confirmed it.
+- **Every definition's canonical home is Properties** in the serializer's
+  clone map, so a definition whose Properties row was removed is written
+  once, with its other placements as links. Before, it could be written in
+  full twice under the same `:ID:`.
+- **A nameless definition is dropped only when nothing uses it.** A first
+  cut dropped every nameless one and broke `ACME.org`: `album` binds one
+  (the schema-loss leftover), and the binding dangled.
+- **Position keys** for the two creators that write under Properties
+  (`findOrCreatePropertyDefinition`, `createPropertyDefinition`) moved into
+  S1. The serializer now follows outline order, and those two gave every
+  new definition the same key. The other three creators stay in S2.
+- **Undo of creation** needed nothing new: the recorded `createBlock`
+  inverts to a trash, and a trashed definition is not written.
+- **Gating `hasSettingsRows`** needed no separate change: the role itself
+  is now gated on the definition set.
+- **Settings open while the definition has no name**, from `OutlineItem`,
+  which covers `+`, Enter and paste alike.
+- **Name taken** is shown as a `chip--warning` word on the row
+  (`useBlockEditor` keeps the refusal as state); the text stays in the
+  editor.
+- Verified: 18 cases in `org-sync/properties-anchor.test.ts` (13 fail on
+  the old code), 3 in `e2e/properties-anchor.spec.ts`, full suites green.
+  Copies of `ACME.org` and `Sandbox.org` serialize byte-identically to the
+  old code and stay byte-stable across a second pass, 55 bindings before
+  and after.
+
+**Planned:**
+
 
 Depends on no decision. Stops live data loss.
 

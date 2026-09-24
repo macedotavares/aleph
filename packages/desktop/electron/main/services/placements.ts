@@ -26,7 +26,7 @@ import type {
   ReferenceEntry,
   UnlinkedMentions,
 } from '@aleph/shared'
-import { flattenOrgLabel, indexToKey } from '@aleph/org'
+import { PROPERTIES_BLOCK_ID, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
@@ -34,6 +34,12 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   reconcileTagFields,
 } from './blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
+import {
+  assertCanEnterProperties,
+  assertCanPlaceUnderProperties,
+  ensureDefinitionRow,
+  leaveProperties,
+} from './properties-anchor.js'
 
 /**
  * Path used to render the breadcrumb bar above a hoisted block.
@@ -320,6 +326,7 @@ export function createPlacement(
   position: string,
   isReference?: boolean,
 ): Placement {
+  if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
   const now = nowMs()
   const placementId = randomUUID()
   const reference = isReference ?? false
@@ -374,6 +381,17 @@ export function movePlacement(
   // unbinds it, dragging one IN binds it, and reordering inside one changes
   // the schema's column order.
   const fromFields = fieldsParentOfPlacement(ctx, placementId)
+  // Entering or leaving the Properties anchor changes what the block IS
+  // (./properties-anchor.ts). Both checks run before the move is written.
+  const before = ctx.db
+    .prepare('SELECT block_id, parent_id FROM placements WHERE id = ?')
+    .get(placementId) as { block_id: string; parent_id: string | null } | undefined
+  if (before === undefined) throw AppError.notFound(placementId)
+  const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
+  const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
+  if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)
+  if (leaving) leaveProperties(ctx.db, before.block_id)
+
   const rows = ctx.db
     .prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
     .run(newParentId, newPosition, placementId).changes
@@ -381,6 +399,7 @@ export function movePlacement(
   if (rows === 0) {
     throw AppError.notFound(placementId)
   }
+  if (entering) ensureDefinitionRow(ctx.db, before.block_id, nowMs())
   const toFields = fieldsParentOfPlacement(ctx, placementId)
   if (fromFields !== null) reconcileTagFields(ctx, fromFields)
   if (toFields !== null && toFields !== fromFields) reconcileTagFields(ctx, toFields)

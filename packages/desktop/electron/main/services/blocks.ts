@@ -56,6 +56,11 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
+import {
+  assertDefinitionNameFree,
+  ensureDefinitionRow,
+  positionAfterLast,
+} from './properties-anchor.js'
 
 const MONTH_NAMES: readonly string[] = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -1227,6 +1232,11 @@ export function createBlock(
     }
   }
 
+  // A row created under Properties IS a definition (see
+  // ./properties-anchor.ts). Checked before anything is written.
+  const underProperties = parentId === PROPERTIES_BLOCK_ID
+  if (underProperties) assertDefinitionNameFree(db, content, null)
+
   const now = nowMs()
   const blockId = randomUUID()
   const placementId = randomUUID()
@@ -1234,6 +1244,7 @@ export function createBlock(
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
   ).run(blockId, content, blockType, now, now)
+  if (underProperties) ensureDefinitionRow(db, blockId, now)
 
   // `parentId = null` means "orphan block, not placed in the tree" —
   // used for property-value blocks whose only existence is the prop@
@@ -2605,14 +2616,8 @@ function findOrCreatePropertyDefinition(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(defId, name, now, now)
   // Get next position under Properties
-  const maxPos =
-    scalar<number>(
-      db,
-      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
-      [PROPERTIES_BLOCK_ID],
-    ) ?? -1
   const placementId = randomUUID()
-  const pos = `a${maxPos + 1}`
+  const pos = positionAfterLast(db, PROPERTIES_BLOCK_ID)
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, defId, PROPERTIES_BLOCK_ID, pos, now)
@@ -2648,14 +2653,8 @@ export function createPropertyDefinition(
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(defId, name, now, now)
-  const maxPos =
-    scalar<number>(
-      db,
-      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
-      [PROPERTIES_BLOCK_ID],
-    ) ?? -1
   const placementId = randomUUID()
-  const pos = `a${maxPos + 1}`
+  const pos = positionAfterLast(db, PROPERTIES_BLOCK_ID)
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, defId, PROPERTIES_BLOCK_ID, pos, now)

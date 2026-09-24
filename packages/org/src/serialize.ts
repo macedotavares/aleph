@@ -18,7 +18,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from './types.js'
-import { placementKey, type SerializeData } from './serialize-types.js'
+import { placementKey, type PropertyDef, type SerializeData } from './serialize-types.js'
 
 const ANCHORS = new Set(ANCHOR_IDS)
 
@@ -145,10 +145,18 @@ function writeBlock(
   }
 
   if (blockId === PROPERTIES_BLOCK_ID) {
-    // Synthesised from property_definitions; the anchor's real placements are
-    // ignored. Walking them instead loses :TYPE: and :MULTI: on every save.
+    // A definition's heading and drawer are synthesised from
+    // property_definitions: walking the block alone loses :TYPE: and :MULTI:
+    // on every save. The ORDER, and the rows with no definition behind them,
+    // come from the anchor's real placements. Synthesising from the table
+    // alone dropped every row that had no definition yet, which is how a
+    // property added with + vanished on the next save.
     const childStars = '*'.repeat(level + 1)
-    for (const def of data.propDefs) {
+    const defsById = new Map(data.propDefs.map(d => [d.id, d]))
+    const written = new Set<string>()
+    const writeDef = (def: PropertyDef): void => {
+      written.add(def.id)
+      const kids = data.children.get(def.id) ?? []
       out.push(`${childStars} ${def.name}\n`)
       out.push(':PROPERTIES:\n')
       out.push(`:ID: ${def.id}\n`)
@@ -166,9 +174,31 @@ function writeBlock(
       // The subtree below a definition is ordinary user content — its
       // `Options` container, and anything else the user nested there. Only
       // the heading and the drawer are synthesised.
-      for (const child of data.children.get(def.id) ?? []) {
+      for (const child of kids) {
         writeBlock(child, level + 2, out, data, def.id, null)
       }
+    }
+    for (const childId of data.children.get(PROPERTIES_BLOCK_ID) ?? []) {
+      const def = defsById.get(childId)
+      if (def !== undefined) {
+        if (!written.has(def.id)) writeDef(def)
+        continue
+      }
+      // A row with no definition behind it is written as an ordinary
+      // heading. The loader makes every direct child of Properties a
+      // definition, so it comes back as one — except a blank row with
+      // nothing under it, which would come back as a nameless property.
+      // That includes a new definition the user has not named yet: the
+      // data layer leaves those out of `propDefs` for the same reason.
+      const blank = (data.blocks.get(childId)?.[0] ?? '').trim() === ''
+      if (blank && (data.children.get(childId)?.length ?? 0) === 0) continue
+      writeBlock(childId, level + 1, out, data, PROPERTIES_BLOCK_ID, null)
+    }
+    // A definition whose Properties placement is gone (its row was removed
+    // while a tag still bound it) is still a definition, and this is the
+    // only place it can be written.
+    for (const def of data.propDefs) {
+      if (!written.has(def.id)) writeDef(def)
     }
     return
   }

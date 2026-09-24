@@ -51,7 +51,8 @@ export function useBlockDecoration(input: BlockDecorationInput): {
       input.placement,
       input.ancestorIds,
       input.parentKind,
-      definitionIds.has(input.block.id),
+      // Unknown until the first fetch lands; the role falls back to position.
+      definitionIds === null ? undefined : definitionIds.has(input.block.id),
     )
     let decoration: Decoration = defaultsFor(role)
 
@@ -104,6 +105,9 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     input.calendarContext?.year,
     input.calendarContext?.monthName,
     input.overrides,
+    // The set is replaced, never mutated, when definitions change — a new
+    // property's row has to re-derive its role when the set arrives.
+    definitionIds,
   ])
 }
 

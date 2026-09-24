@@ -22,3 +22,9 @@ export function setBumpBridge(fn: BumpFn): void {
 export function bridgeBump(topics?: string[]): void {
   bumpFn?.(topics)
 }
+
+/**
+ * Which blocks are property definitions (`PropertyDefinitionsContext`).
+ * Bumped by every call that can make or unmake one.
+ */
+export const PROPERTY_DEFINITIONS_TOPIC = 'property-definitions'

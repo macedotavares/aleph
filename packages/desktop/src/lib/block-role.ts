@@ -70,13 +70,14 @@ export function getBlockRole(
     // Deeper than day — treat children of a day as regular.
   }
 
-  // 4. Property definition. The block's own identity first; the positional
-  //    checks remain as a fallback for callers without the context.
-  if (
-    isPropertyDefinition === true ||
-    placement?.parentId === PROPERTIES_BLOCK_ID ||
-    parentKind === FIELDS_KIND
-  ) {
+  // 4. Property definition. When the caller knows whether the block is one,
+  //    that answer is final. Position is only a guess, and guessing true is
+  //    how a row created under Properties — or typed in `Fields` before it
+  //    bound — drew the "has hidden settings" bullet and then opened into
+  //    nothing.
+  if (isPropertyDefinition !== undefined) {
+    if (isPropertyDefinition) return { role: 'property-definition' }
+  } else if (placement?.parentId === PROPERTIES_BLOCK_ID || parentKind === FIELDS_KIND) {
     return { role: 'property-definition' }
   }
 

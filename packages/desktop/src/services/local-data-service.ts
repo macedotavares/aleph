@@ -22,7 +22,20 @@ import type {
   MissingRequiredProp,
   UnlinkedMentions,
 } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
+import { PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
+
+/**
+ * Tell `PropertyDefinitionsContext` that the set of definitions may have
+ * changed. Done here, once, so no caller can create a definition and forget
+ * — that is how a row added under Properties kept a stale role.
+ */
+async function touchesDefinitions<T>(call: Promise<T>): Promise<T> {
+  const result = await call
+  bridgeBump([PROPERTY_DEFINITIONS_TOPIC])
+  return result
+}
 
 // Interface — hooks program against this, never against ipc.ts directly.
 export interface LocalDataService {
@@ -141,17 +154,21 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
   }
   createBlock(content: string, blockType: string | null, parentId: string | null, position: string) {
-    return ipc.createBlock(content, blockType, parentId, position)
+    const call = ipc.createBlock(content, blockType, parentId, position)
+    return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
   updateBlock(id: string, content: string, blockType: string | null) {
     return ipc.updateBlock(id, content, blockType)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
-    return ipc.createPlacement(blockId, parentId, position, isReference)
+    const call = ipc.createPlacement(blockId, parentId, position, isReference)
+    return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
   movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
-    return ipc.movePlacement(placementId, newParentId, newPosition)
+    // Into Properties makes a definition, out of it can unmake one; the
+    // old parent is not known here, so every move counts.
+    return touchesDefinitions(ipc.movePlacement(placementId, newParentId, newPosition))
   }
   getBacklinks(blockId: string) { return ipc.getBacklinks(blockId) }
   getBlockReferences(
@@ -177,17 +194,17 @@ class ElectronLocalDataService implements LocalDataService {
   removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
-  unbindTypedFieldRow(bound: BoundFieldRow) { return ipc.unbindTypedFieldRow(bound) }
+  unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return ipc.searchBlocks(query) }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }
-  trashBlock(blockId: string) { return ipc.trashBlock(blockId) }
+  trashBlock(blockId: string) { return touchesDefinitions(ipc.trashBlock(blockId)) }
   removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
   pinBlock(blockId: string) { return ipc.pinBlock(blockId) }
   unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
-  restoreBlock(blockId: string) { return ipc.restoreBlock(blockId) }
+  restoreBlock(blockId: string) { return touchesDefinitions(ipc.restoreBlock(blockId)) }
   listTrash() { return ipc.listTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
@@ -230,14 +247,14 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }
   createPropertyDefinition(name: string, propType: string, multi: boolean) {
-    return ipc.createPropertyDefinition(name, propType, multi)
+    return touchesDefinitions(ipc.createPropertyDefinition(name, propType, multi))
   }
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
     return ipc.updatePropertyDefinition(id, patch)
   }
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
-  bindTypedFieldRow(blockId: string) { return ipc.bindTypedFieldRow(blockId) }
+  bindTypedFieldRow(blockId: string) { return touchesDefinitions(ipc.bindTypedFieldRow(blockId)) }
   getPropertyDefinitions() { return ipc.getPropertyDefinitions() }
   getPropertyDefinition(id: string) { return ipc.getPropertyDefinition(id) }
   getOrCreateToday() { return ipc.getOrCreateToday() }

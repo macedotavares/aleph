@@ -59,6 +59,9 @@ interface UseBlockEditorProps {
   onMultiLinePaste?: (params: { head: string; tail: string; lines: string[] }) => void
 }
 
+/** The main process's refusal of a property name another one has. */
+const NAME_TAKEN = /Property ".*" already exists/
+
 export function useBlockEditor({
   blockId,
   parentBlockId,
@@ -87,9 +90,25 @@ export function useBlockEditor({
   // uses `rawLocalDataService` so each debounced 300ms tick doesn't push a
   // history command — typing is recorded as a single coalesced run by the
   // text-edit coalescer (see beginTextEdit / updateTextEdit / flushTextEdit).
+  //
+  // A property definition cannot take a name another one has: the main
+  // process refuses the save. That refusal is the one failure the row can
+  // explain, so it is kept as state for the row to show; the text stays in
+  // the editor so the user can change it. Any other failure propagates as
+  // before.
+  const [nameTaken, setNameTaken] = useState(false)
   const saveContent = useCallback(
     async (content: string) => {
-      await rawLocalDataService.updateBlock(blockId, content, null)
+      try {
+        await rawLocalDataService.updateBlock(blockId, content, null)
+      } catch (err) {
+        if (NAME_TAKEN.test(String(err))) {
+          setNameTaken(true)
+          return
+        }
+        throw err
+      }
+      setNameTaken(false)
       const topics = [`block:${blockId}`]
       if (parentBlockId) topics.push(`children:${parentBlockId}`)
       bump(topics)
@@ -621,6 +640,7 @@ export function useBlockEditor({
   }, [])
 
   return {
+    nameTaken,
     handleKeyDown,
     handleInput,
     handleBeforeInput,

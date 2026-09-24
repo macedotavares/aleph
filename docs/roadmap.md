@@ -41,6 +41,8 @@ and *in what order*. Update it as work lands.
 > existed; nothing in the app could create a `Fields` container, and a
 > property added under Properties was never saved. Four decisions locked
 > 2026-09-24. Five stages; S1 and S2 are integrity fixes and run first.
+> S1 shipped 2026-09-24: a row added under Properties is a definition from
+> the moment it exists and survives the file; the bullet no longer lies.
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.

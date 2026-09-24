@@ -172,6 +172,18 @@ describe('a definition is a definition wherever it is rendered', () => {
     ).toEqual({ role: 'regular' })
   })
 
+  it('is not a definition by position when the caller knows it is not one', () => {
+    // A row just created under Properties before its definition row is
+    // known, or a row typed in Fields before it binds. Guessing from
+    // position drew the "has hidden settings" bullet over nothing.
+    expect(
+      getBlockRole(block('row-uuid'), placement(PROPERTIES_BLOCK_ID), [PROPERTIES_BLOCK_ID], null, false),
+    ).toEqual({ role: 'regular' })
+    expect(
+      getBlockRole(block('row-uuid'), placement('fields-uuid'), [], 'fields', false),
+    ).toEqual({ role: 'regular' })
+  })
+
   it('an anchor still wins over definition identity', () => {
     expect(
       getBlockRole(block(PROPERTIES_BLOCK_ID), placement(ROOT_BLOCK_ID), [], null, true),

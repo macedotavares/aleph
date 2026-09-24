@@ -10,6 +10,7 @@
 import type { Database } from 'better-sqlite3'
 import {
   FIELDS_KIND,
+  PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   buildPropertySlugIndex,
   flattenOrgLabel,
@@ -127,17 +128,29 @@ export function loadSerializeData(db: Database): SerializeData {
     else propValues.set(r.property_id, [entry])
   }
 
-  // 6a. Property definitions. Ordered by created_at, which fixes the order of
-  //     the Properties anchor's synthesised children in the output file.
+  // 6a. Property definitions, trashed ones excluded: the loader un-trashes
+  //     any block present in the file, so writing one resurrects it. The
+  //     order here is only the fallback for a definition with no Properties
+  //     placement; the anchor's placements order the rest.
   const propDefs: PropertyDef[] = (
     db
       .prepare(
         'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
           'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
           'b.created_at AS created_at ' +
-          'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ORDER BY b.created_at ASC',
+          'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+          'WHERE pd.id NOT IN (SELECT block_id FROM trash) ' +
+          // A nameless definition nothing uses is a row the user has not
+          // typed into yet; written, it would load back as a nameless
+          // property. One that IS used — bound in a Fields container, holding
+          // options, carrying values — is kept, or those would dangle.
+          "AND NOT (TRIM(b.content) = '' " +
+          'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = pd.id AND p.parent_id != ?) ' +
+          'AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = pd.id) ' +
+          'AND NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.property_id = pd.id)) ' +
+          'ORDER BY b.created_at ASC',
       )
-      .all() as Array<{
+      .all(PROPERTIES_BLOCK_ID) as Array<{
       id: string
       name: string
       type: string
@@ -212,6 +225,11 @@ export function loadSerializeData(db: Database): SerializeData {
       // in full where it sits.
       if (parents.length > 1) clonedCanonical.set(blockId, parents[0]!)
     }
+    // A definition is written in full under Properties whatever its
+    // placements say, so every other placement of it has to be a link.
+    // Left to the earliest-rowid rule, a definition whose Properties row
+    // was removed would be written in full twice, with the same :ID:.
+    for (const def of propDefs) clonedCanonical.set(def.id, PROPERTIES_BLOCK_ID)
   }
 
   // 7b. Which placements are references, so a non-canonical one picks `ref:`

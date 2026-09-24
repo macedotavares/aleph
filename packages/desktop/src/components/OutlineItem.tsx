@@ -295,6 +295,10 @@ export function OutlineItem({
   const effectiveCollapseKey =
     collapseKey ?? (hasSettingsRows ? `propdef:${rowKey}` : rowKey)
   const { collapsed } = useBlockCollapse(effectiveCollapseKey)
+  // A definition with no name yet is one the user just created: it opens
+  // onto its settings, so a new property shows at once what can be set.
+  // Once it has a name it reads as a name, collapsed, like every other.
+  const isUnnamedDefinition = hasSettingsRows && item.block.content.trim() === ''
   // Set when the user asked to delete a tag and has not yet answered for it.
   const [pendingTagDelete, setPendingTagDelete] = useState<
     { tag: string; usage: TagUsage } | null
@@ -347,6 +351,9 @@ export function OutlineItem({
   const ctx = useOutlinerContext()
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
+  useEffect(() => {
+    if (isUnnamedDefinition && collapseKey === undefined) ensureExpanded(effectiveCollapseKey)
+  }, [isUnnamedDefinition, collapseKey, effectiveCollapseKey, ensureExpanded])
   const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
   // Portal + references state are keyed by placement id and shared
   // across every rendering of that placement. When the same block
@@ -1207,6 +1214,7 @@ export function OutlineItem({
   })
 
   const {
+    nameTaken,
     handleKeyDown,
     handleInput,
     handleBeforeInput,
@@ -2108,6 +2116,11 @@ export function OutlineItem({
               placementId={item.placement.id}
               referenceCount={liveReferenceCount}
             />
+          )}
+          {nameTaken && (
+            // The name is kept in the editor, unsaved, so the user can
+            // change it; this says why it did not stick.
+            <span className="chip chip--warning" role="status">name taken</span>
           )}
           {parentKind === FIELDS_KIND && tagContext && role.role === 'property-definition' && (
             // A binding inside a tag's `Fields` container carries the one
