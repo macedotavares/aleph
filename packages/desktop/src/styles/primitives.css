@@ -840,6 +840,9 @@
   background: transparent;
   padding: 0 var(--space-2);
   margin-left: var(--space-2);
+  /* The row lays out top-aligned for its 16px text; a 12px word pinned to
+     the top sat above the name's midline. */
+  align-self: center;
   border-radius: var(--radius-xs);
   font: inherit;
   font-size: var(--text-small);
