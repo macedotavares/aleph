@@ -29,8 +29,8 @@ and *in what order*. Update it as work lands.
 > session at the keyboard — though `packages/desktop/e2e/` can now drive
 > one, which removes most of the reason it waited.
 
-**Six workstreams live here.** Five are runnable in parallel; the sixth
-(the port) gates one of them.
+**Seven workstreams live here.** Six are runnable in parallel; the
+seventh (the port) gates one of them.
 
 0. **Electron port** — Part 0 below. Replaces the Tauri shell and its
    11,290-line Rust backend with an Electron main process in
@@ -45,12 +45,24 @@ and *in what order*. Update it as work lands.
    [`architecture-audit.md`](./architecture-audit.md). Cross-cutting
    debt at the *behavior* layer: parallel renderers, decoration
    drift, formatting inconsistency. R0 + R1 shipped 2026-05-08.
-4. **Design system** — see [`design-system.md`](./design-system.md).
+4. **Surface consolidation** — one definition of a floating panel.
+   Ten rules across three stylesheets each paint their own background,
+   border and shadow, in three token names that resolve to the same two
+   colours. That is why a popover shipped with no background at all, and
+   why the date picker renders at a radius it never asked for. The
+   mechanism is in place (`:where(.overlay-surface)`); the backlog is the
+   surfaces that still paint themselves, and
+   `src/styles/surface-ratchet.test.ts` fails if that list ever grows.
+   Plan: [`plans/surface-consolidation.md`](./plans/surface-consolidation.md).
+   **Pick this up whenever the answer to "what's next" is otherwise a
+   toss-up** — it is well-specified, mostly pixel-identical, and it
+   removes a class of bug rather than an instance.
+5. **Design system** — see [`design-system.md`](./design-system.md).
    Cross-cutting debt at the *visual* layer: design tokens, primitive
    components, ad-hoc CSS, magic numbers. D0 (token extraction)
    planned at `plans/extract-design-tokens.md`.
 
-5. **Outliner fundamentals** — Part 3 below. The open items from
+6. **Outliner fundamentals** — Part 3 below. The open items from
    `fixes_and_improvements.md` that affect basic outline features and
    behaviour, grouped into an ordered queue (O1 → O8). Not started.
 
