@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { generateKeyBetween, DAYS_BLOCK_ID, FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, type TagContainerKind } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
@@ -409,28 +409,39 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0
 
 
+  // On a tag page "Add field" belongs to Fields: right after the Fields
+  // container, or where it will be created (Fields sorts first) when there
+  // is none yet. "Add template content" only exists to make the Template
+  // container; once it is there, rows are added inside it like any list.
+  const fieldsIndex = isTagPage ? items.findIndex(i => i.block.kind === FIELDS_KIND) : -1
+  const hasTemplate = isTagPage && items.some(i => i.block.kind === TEMPLATE_KIND)
+  const addFieldRow = showAddRow && isTagPage && (
+    <AddBlockRow key="add-field" label="Add field" onAdd={() => handleAddSlotRow(FIELDS_KIND)} />
+  )
+
   return (
     <>
+      {fieldsIndex === -1 && hasTemplate && addFieldRow}
       {items.map((item, index) => (
-        <OutlineItem
-          key={item.block.id}
-          item={item}
-          parentBlockId={hoistedBlockId}
-          parentKind={hoistedBlock?.kind ?? null}
-          tagContext={tagContext}
-          grandparentBlockId={null}
-          siblings={items}
-          selfIndex={index}
-          ancestorIds={[...hoistStack, hoistedBlockId]}
-          onHoist={onHoist}
-          calendarMeta={calendarMeta}
-        />
+        <Fragment key={item.block.id}>
+          <OutlineItem
+            item={item}
+            parentBlockId={hoistedBlockId}
+            parentKind={hoistedBlock?.kind ?? null}
+            tagContext={tagContext}
+            grandparentBlockId={null}
+            siblings={items}
+            selfIndex={index}
+            ancestorIds={[...hoistStack, hoistedBlockId]}
+            onHoist={onHoist}
+            calendarMeta={calendarMeta}
+          />
+          {index === fieldsIndex && addFieldRow}
+        </Fragment>
       ))}
-      {showAddRow && isTagPage && (
-        <>
-          <AddBlockRow label="Add field" onAdd={() => handleAddSlotRow(FIELDS_KIND)} />
-          <AddBlockRow label="Add template content" onAdd={() => handleAddSlotRow(TEMPLATE_KIND)} />
-        </>
+      {fieldsIndex === -1 && !hasTemplate && addFieldRow}
+      {showAddRow && isTagPage && !hasTemplate && (
+        <AddBlockRow label="Add template content" onAdd={() => handleAddSlotRow(TEMPLATE_KIND)} />
       )}
       {showAddRow && !isTagPage && <AddBlockRow onAdd={handleAppendChild} />}
     </>
