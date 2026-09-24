@@ -86,6 +86,16 @@ input[type='number'],
   box-shadow: none;
 }
 
+/* And where the caret is drawn rather than native. A clone-only row renders
+   as `PillWidget`, which is not contentEditable at all — it is a focusable
+   div that paints its own `.pill-caret` and fills the pill when it is
+   selected. The attribute rule above therefore misses it, and arrowing onto
+   such a row boxed it in the accent ring while the caret blinked inside.
+   Same row, same caret, same exception. */
+.pill-widget:focus-visible {
+  box-shadow: none;
+}
+
 /* Selection picks up the accent wash rather than the browser's blue, which
    clashes with every surface in the app. */
 ::selection {

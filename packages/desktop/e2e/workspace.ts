@@ -301,3 +301,33 @@ export const CANONICAL_AND_WRAPPER = `* Root
 `
 
 export const CLONE_IDS = { LARA, WRAPPER, MEETING }
+
+const ANTONIO = 'a1000000-0000-4000-a000-0000000000c1'
+
+/**
+ * One block placed twice, so its rows render as clone pills.
+ *
+ * The second placement is a bare sole-link heading with no drawer, which the
+ * loader reads as a PLACEMENT of `António` rather than a block of its own.
+ * Two renderings put both rows into pill mode, which is the state that swaps
+ * the contentEditable div for `PillWidget` and its drawn caret.
+ */
+export const CLONE_ROW = `* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: ${STAMP}
+:END:
+** Library
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000002
+:CREATED: ${STAMP}
+:END:
+*** António
+:PROPERTIES:
+:ID: ${ANTONIO}
+:CREATED: ${STAMP}
+:END:
+*** mais coisas
+**** [[id:${ANTONIO}][António]]
+**** coisas
+`
