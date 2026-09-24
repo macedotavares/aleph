@@ -129,7 +129,8 @@ export function BlockRowShell({
   pillMode = false,
 }: BlockRowShellProps) {
   const hasActionsColumn = actions !== undefined
-  const showBelow = below != null && !collapsed
+  const hasBelow = below != null
+  const showBelow = hasBelow && !collapsed
   const { isSelected } = useSelectionContext()
   // Per-row selection identity. A clone block has the same blockId at
   // multiple visible rows; keying selection by blockId would highlight
@@ -190,29 +191,54 @@ export function BlockRowShell({
           the collapse direction. AnimatePresence wraps only the container —
           NOT the row motion.divs inside — to avoid the duplicate / flicker
           bugs that happened when AnimatePresence wrapped the row layouts.
+
+          The height animation belongs to COLLAPSE, where content that
+          exists is being hidden and revealed. It must not run when the
+          subtree itself appears or disappears — Tab indent into a
+          childless row, Shift+Tab of an only child — because there the
+          moving row already carries the motion through its `layoutId`
+          morph, and a container growing from `height: 0` with
+          `overflow: hidden` clips that row away for the first frame and
+          then fades it in through a growing window. (Measured: at +24ms
+          the indented row sat at `height: 0, opacity: 0`; at +41ms it was
+          9.3px tall at 0.65 opacity.) Shift+Tab had the mirror fault: the
+          container exit-animated with a ghost copy of the row fading
+          inside it while the real row landed below.
+
+          Hence the two levels. `hasBelow` mounts and unmounts the
+          AnimatePresence itself, so a subtree that arrives enters with
+          `initial={false}` (no entrance) and one that leaves goes with
+          its host, instantly and without an exit. `collapsed` drives the
+          child inside it, which is the only transition that animates.
+
           When `asyncBelow` is set (portal expansion), skip the height
-          animation: motion measures the natural height once at animation
-          start, but the portal's loading → loaded swap fires after that
-          measurement, so the panel would otherwise stop animating at the
-          loading-state height and snap up to its full size. */}
+          animation entirely: motion measures the natural height once at
+          animation start, but the portal's loading → loaded swap fires
+          after that measurement, so the panel would otherwise stop
+          animating at the loading-state height and snap up to its full
+          size. */}
       {asyncBelow ? (
-        showBelow && <div className="outline-item-children">{below}</div>
+        showBelow && (
+          <div className="outline-item-children outline-item-children--fade">{below}</div>
+        )
       ) : (
-        <AnimatePresence initial={false}>
-          {showBelow && (
-            <motion.div
-              key="children"
-              className="outline-item-children"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: MOTION.base, ease: MOTION.ease }}
-              style={{ overflow: 'hidden' }}
-            >
-              {below}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        hasBelow && (
+          <AnimatePresence initial={false}>
+            {!collapsed && (
+              <motion.div
+                key="children"
+                className="outline-item-children"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: MOTION.base, ease: MOTION.ease }}
+                style={{ overflow: 'hidden' }}
+              >
+                {below}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )
       )}
     </motion.div>
   )

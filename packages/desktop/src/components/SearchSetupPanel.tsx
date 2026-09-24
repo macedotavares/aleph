@@ -567,7 +567,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Search" />
       {!collapsed && (
-        <div className="outline-item-children">
+        <div className="outline-item-children outline-item-children--fade">
           <div
             className="search-setup-panel"
             onDragOver={handlePanelDragOver}

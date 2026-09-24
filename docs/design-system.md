@@ -364,6 +364,13 @@ overturned something the app was doing:
 3. **Motion answers an action.** Expanding, opening and pressing animate,
    because they show what changed. Nothing animates on hover in the outline:
    at that density a transition reads as lag, not polish.
+4. **A move is carried by the thing that moves.** Tab indent slides the row
+   into its new parent through one shared-layout morph, and the container it
+   lands in appears at full size, silent. A presence animation on that
+   container wins the pixels: growing from `height: 0` under
+   `overflow: hidden`, it clipped the arriving row away for the first frame
+   and then faded it in through a growing window. Presence animations belong
+   to content that appears and disappears, which is collapse and expand.
 
 Two defaults were deliberately not taken. The accent is a deep lapis rather
 than the framework indigo it replaces, which was bright enough to pull the eye

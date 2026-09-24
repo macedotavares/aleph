@@ -426,12 +426,18 @@
   }
 }
 
-.outline-item-children {
+/* Scoped to the containers motion does NOT drive: the properties panel, the
+   search setup panel, and the async portal branch. On the row primitive's own
+   children container, `BlockRowShell` animates height and opacity through
+   AnimatePresence, and a CSS animation stacked on top of it fired on every
+   DOM insertion — including a Tab indent, which is a MOVE. The arriving row
+   fading in from -2px fought the `layoutId` morph already carrying it. */
+.outline-item-children--fade {
   animation: aleph-expand var(--motion-base) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .outline-item-children {
+  .outline-item-children--fade {
     animation: none;
   }
 }

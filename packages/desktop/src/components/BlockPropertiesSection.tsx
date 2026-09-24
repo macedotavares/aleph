@@ -69,7 +69,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
       {!collapsed && (
-        <div className="outline-item-children">
+        <div className="outline-item-children outline-item-children--fade">
           {trayDefs.length > 0 && (
             <div className="property-tray dashed-add-row">
               {trayDefs.map((def) => (
