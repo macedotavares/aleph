@@ -23,6 +23,7 @@ import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
+import { useMentionTagPopups } from '../hooks/useMentionTagPopups.js'
 import { usePortalContext } from '../contexts/PortalContext.js'
 import { useExpansionDepth, MAX_EXPANSION_DEPTH } from '../contexts/ExpansionDepthContext.js'
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
@@ -1130,9 +1131,6 @@ export function OutlineItem({
 
   useAutoRenamePills(divRef, item.block.id, parentBlockId)
 
-  const mentionResults = useSearchBlocks(mentionQuery)
-  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
-  useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
 
   // Selection-mention: separate search filter from the locked label so the
   // user can refine the suggestion list without changing what the pill says.
@@ -1173,9 +1171,6 @@ export function OutlineItem({
     [selectionMention, insertSelectionMention],
   )
 
-  const { tags: tagResults } = useSearchTags(tagQuery)
-  const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
-  useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
 
   // Menu-triggered tag input has its own parallel autocomplete state — the
   // editor's `#`-driven autocomplete keys off `tagQuery`, but this input is
@@ -1246,61 +1241,32 @@ export function OutlineItem({
     insertMention(newBlock.block.id, label)
   }, [mentionQuery, insertMention])
 
+  // Tag and mention popups: results, selection and key capture, shared with
+  // the value cell through `useMentionTagPopups`. What is left here is the
+  // composition — popups first, then the editor's own keys.
+  const {
+    mentionResults,
+    selectedMentionIndex,
+    setSelectedMentionIndex,
+    tagResults,
+    selectedTagIndex,
+    setSelectedTagIndex,
+    handlePopupKeys,
+  } = useMentionTagPopups({
+    mentionQuery,
+    tagQuery,
+    insertMention,
+    applyTagAndAdd,
+    createTagFromQuery,
+    createAndMentionBlock,
+  })
+
   const handleKeyDownWithMention = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (tagQuery !== null) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          setSelectedTagIndex(i => Math.min(i + 1, tagResults.length - 1))
-          return
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          setSelectedTagIndex(i => Math.max(i - 1, -1))
-          return
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          if (selectedTagIndex === -1 || tagResults.length === 0) {
-            createTagFromQuery()
-          } else {
-            const tag = tagResults[selectedTagIndex]
-            if (tag) void applyTagAndAdd(tag)
-          }
-          return
-        }
-        // Let Escape bubble to handleKeyDown which calls closeTag.
-      }
-      if (mentionQuery !== null) {
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-          e.preventDefault()
-          createAndMentionBlock()
-          return
-        }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          setSelectedMentionIndex(i => Math.min(i + 1, mentionResults.length - 1))
-          return
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          setSelectedMentionIndex(i => Math.max(i - 1, -1))
-          return
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          if (selectedMentionIndex === -1) {
-            createAndMentionBlock()
-          } else {
-            const r = mentionResults[selectedMentionIndex]
-            if (r) insertMention(r.block.id, r.block.content || r.block.id.slice(0, 8))
-          }
-          return
-        }
-      }
+      if (handlePopupKeys(e)) return
       handleKeyDown(e)
     },
-    [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock],
+    [handlePopupKeys, handleKeyDown],
   )
 
   // Empty block auto-trash on blur. Inline-link pills are already in the DOM

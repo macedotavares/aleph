@@ -7,8 +7,8 @@ import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
-import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
+import { useMentionTagPopups } from '../hooks/useMentionTagPopups.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -497,9 +497,6 @@ function PropertyValueOutlineItemInner({
     return () => { cancelled = true }
   }, [blockId, dataVersion.version, blockTopicVersion])
 
-  const mentionResults = useSearchBlocks(mentionQuery)
-  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
-  useEffect(() => { setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1) }, [mentionResults])
 
   // Selection-mention popup state — same pattern as OutlineItem.
   const [selectionSearchQuery, setSelectionSearchQuery] = useState('')
@@ -539,9 +536,6 @@ function PropertyValueOutlineItemInner({
     [selectionMention, insertSelectionMention],
   )
 
-  const { tags: tagResults } = useSearchTags(tagQuery)
-  const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
-  useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
 
   // Suggestion popup: surfaces blocks already used as values for the same
   // property definition anywhere in the workspace. Selecting one rebinds
@@ -657,57 +651,30 @@ function PropertyValueOutlineItemInner({
     insertMention(newBlock.block.id, label)
   }, [mentionQuery, insertMention])
 
+  // Tag and mention popups come from the shared hook; their key capture was
+  // byte-identical to `OutlineItem`'s. What stays here is the suggestion
+  // popup, which is this surface's own, and the ORDER — tags, mentions,
+  // then suggestions, then the editor's own keys.
+  const {
+    mentionResults,
+    selectedMentionIndex,
+    setSelectedMentionIndex,
+    tagResults,
+    selectedTagIndex,
+    setSelectedTagIndex,
+    handlePopupKeys,
+  } = useMentionTagPopups({
+    mentionQuery,
+    tagQuery,
+    insertMention,
+    applyTagAndAdd,
+    createTagFromQuery,
+    createAndMentionBlock,
+  })
+
   const handleKeyDownWithMention = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (tagQuery !== null) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          setSelectedTagIndex(i => Math.min(i + 1, tagResults.length - 1))
-          return
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          setSelectedTagIndex(i => Math.max(i - 1, -1))
-          return
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          if (selectedTagIndex === -1 || tagResults.length === 0) {
-            createTagFromQuery()
-          } else {
-            const tag = tagResults[selectedTagIndex]
-            if (tag) void applyTagAndAdd(tag)
-          }
-          return
-        }
-      }
-      if (mentionQuery !== null) {
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-          e.preventDefault()
-          createAndMentionBlock()
-          return
-        }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          setSelectedMentionIndex(i => Math.min(i + 1, mentionResults.length - 1))
-          return
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          setSelectedMentionIndex(i => Math.max(i - 1, -1))
-          return
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          if (selectedMentionIndex === -1) {
-            createAndMentionBlock()
-          } else {
-            const r = mentionResults[selectedMentionIndex]
-            if (r) insertMention(r.block.id, r.block.content || r.block.id.slice(0, 8))
-          }
-          return
-        }
-      }
+      if (handlePopupKeys(e)) return
       // Suggestion popup gets keyboard focus only when there are results AND
       // the user actually moved into the list (Enter alone falls through so
       // an empty field with stale suggestions doesn't trap the cursor).
@@ -746,7 +713,7 @@ function PropertyValueOutlineItemInner({
       }
       handleKeyDown(e)
     },
-    [tagQuery, tagResults, selectedTagIndex, applyTagAndAdd, createTagFromQuery, mentionQuery, mentionResults, selectedMentionIndex, handleKeyDown, insertMention, createAndMentionBlock, suggestActive, suggestResults, selectedSuggestIndex, suggestNavigated, applySuggestion],
+    [handlePopupKeys, handleKeyDown, suggestActive, suggestResults, selectedSuggestIndex, suggestNavigated, applySuggestion],
   )
 
   // Pill mode applies only to the regular contentEditable path

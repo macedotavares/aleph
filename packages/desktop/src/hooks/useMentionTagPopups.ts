@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { BlockWithPlacement } from '@aleph/shared'
+import { useSearchBlocks } from './useSearchBlocks.js'
+import { useSearchTags } from './useSearchTags.js'
+
+// The `@`-mention and `#`-tag popups: their results, their selection, and the
+// keys they capture.
+//
+// `useBlockEditor` already owns the QUERIES — it is what notices the `@` or
+// `#` and tracks the text after it. What was duplicated is everything
+// downstream: the two results hooks, the two selection indices with identical
+// reset effects, and a ~35-line keydown branch that was byte-identical
+// between `OutlineItem` and `PropertyValueOutlineItem`.
+//
+// Stage 4 of the tag & property outline program. The value cell is a
+// 1,269-line parallel renderer; this is the first of its shared mechanics to
+// come out, and the characterisation suite in
+// `e2e/property-value-editing.spec.ts` is what says the behaviour did not
+// move.
+//
+// `handlePopupKeys` returns true when it consumed the event, so a caller
+// composes it with whatever else it handles:
+//
+//     const onKeyDown = (e) => {
+//       if (popups.handlePopupKeys(e)) return
+//       if (mySurfaceSpecificKeys(e)) return
+//       handleKeyDown(e)
+//     }
+//
+// Order is the contract: tags first, then mentions. The value cell adds its
+// suggestion popup after both, which is where it was before.
+
+export interface MentionTagPopups {
+  mentionResults: BlockWithPlacement[]
+  selectedMentionIndex: number
+  setSelectedMentionIndex: (n: number) => void
+  tagResults: string[]
+  selectedTagIndex: number
+  setSelectedTagIndex: (n: number) => void
+  /** True when the event was consumed by one of the popups. */
+  handlePopupKeys: (e: React.KeyboardEvent<HTMLDivElement>) => boolean
+}
+
+export function useMentionTagPopups({
+  mentionQuery,
+  tagQuery,
+  insertMention,
+  applyTagAndAdd,
+  createTagFromQuery,
+  createAndMentionBlock,
+}: {
+  mentionQuery: string | null
+  tagQuery: string | null
+  insertMention: (blockId: string, label: string) => void
+  /** Apply an existing tag. Differs per surface — a value cell tags its own block. */
+  applyTagAndAdd: (tag: string) => void | Promise<void>
+  /** Create the tag the user has typed and apply it. */
+  createTagFromQuery: () => void
+  /** Cmd+Enter, or Enter with nothing highlighted: mint a block and mention it. */
+  createAndMentionBlock: () => void | Promise<void>
+}): MentionTagPopups {
+  const mentionResults = useSearchBlocks(mentionQuery)
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
+  useEffect(() => {
+    setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1)
+  }, [mentionResults])
+
+  const { tags: tagResults } = useSearchTags(tagQuery)
+  const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
+  useEffect(() => {
+    setSelectedTagIndex(tagResults.length > 0 ? 0 : -1)
+  }, [tagResults])
+
+  const handlePopupKeys = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>): boolean => {
+      if (tagQuery !== null) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          setSelectedTagIndex(i => Math.min(i + 1, tagResults.length - 1))
+          return true
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          setSelectedTagIndex(i => Math.max(i - 1, -1))
+          return true
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          if (selectedTagIndex === -1 || tagResults.length === 0) {
+            createTagFromQuery()
+          } else {
+            const tag = tagResults[selectedTagIndex]
+            if (tag) void applyTagAndAdd(tag)
+          }
+          return true
+        }
+        // Escape is deliberately NOT consumed: it bubbles to the editor's own
+        // handler, which is what closes the tag query.
+      }
+      if (mentionQuery !== null) {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault()
+          void createAndMentionBlock()
+          return true
+        }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          setSelectedMentionIndex(i => Math.min(i + 1, mentionResults.length - 1))
+          return true
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          setSelectedMentionIndex(i => Math.max(i - 1, -1))
+          return true
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          if (selectedMentionIndex === -1) {
+            void createAndMentionBlock()
+          } else {
+            const r = mentionResults[selectedMentionIndex]
+            if (r) insertMention(r.block.id, r.block.content || r.block.id.slice(0, 8))
+          }
+          return true
+        }
+      }
+      return false
+    },
+    [
+      tagQuery,
+      tagResults,
+      selectedTagIndex,
+      applyTagAndAdd,
+      createTagFromQuery,
+      mentionQuery,
+      mentionResults,
+      selectedMentionIndex,
+      insertMention,
+      createAndMentionBlock,
+    ],
+  )
+
+  return {
+    mentionResults,
+    selectedMentionIndex,
+    setSelectedMentionIndex,
+    tagResults,
+    selectedTagIndex,
+    setSelectedTagIndex,
+    handlePopupKeys,
+  }
+}
