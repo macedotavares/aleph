@@ -606,7 +606,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
       >
         {/* Thin drag strip across the very top of the window, above the
-            12px window-edge inset where neither titlebar reaches. */}
+            window-edge inset where neither titlebar reaches. */}
         <div className="window-drag-strip" />
         <GraphBackdrop />
         <Sidebar
