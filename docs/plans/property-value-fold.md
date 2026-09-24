@@ -86,22 +86,67 @@ replaces the primitive.
    slots a value row needs: a content-cell override (for
    `TypedValueEditor` and `DatePropertyValue`) and a context-menu entry
    set. Additive; nothing consumes them yet.
-2. **Extract the shared machinery into hooks, one per commit**, each
-   landing with the characterisation suite green:
-   - `useMentionPopups` — mention / tag / selection-mention state and key
-     capture. The largest single block, duplicated in full.
-   - `useAutoSpace` — the comment in the value cell admits it mirrors the
-     outline row.
-   - the inline-link id scan — comment says "same scan as OutlineItem".
-   - the `.clone-pill` span contract — comment says "same contract as
-     OutlineItem rows".
-   - auto-trash on blur — same gesture, different target.
+2. **Extract the shared machinery into hooks, one per commit** — ✅ done
+   2026-09-24, each landing with the characterisation suite green:
+   - ✅ `useMentionTagPopups` — the mention and tag popups' results,
+     selection and key capture. The largest block, byte-identical between
+     the two.
+   - ✅ `reifiedPillContent` — the auto-space shape, which two comments
+     pointing at each other had been keeping in step.
+   - ✅ `selectedTagTargets` — the multi-selection tag-target scan, which
+     the value cell's comment already called "same scan as OutlineItem".
+   - ⛔️ the `.clone-pill` span contract was **already shared**:
+     `usePillModeEditor` owns it and the value cell delegates to it. The
+     comment describing that delegation read like a duplication marker
+     and was not one.
+   - ⛔️ auto-trash on blur is **not worth extracting**. The shared part
+     is three lines — `resetPillOnBlur()`, `handleEditorBlur()`, read the
+     content. After that the two diverge: an outline row applies six
+     guards and preserves clones and blocks with children; a value row
+     applies two and removes the value. Forcing one function over two
+     policies would hide the difference that matters.
 3. **Reduce `PropertyValueOutlineItem` to a wrapper** that supplies the
    value callbacks (`onAddValue`, `onRemoveValue`, `onReorderValues`) and
    the decoration, and renders `OutlineItem`.
 
-Step 2 carries the risk. Each extraction is one commit, and the suite
-from the first step is what says it is safe to continue.
+## The obstacle in step 3, found 2026-09-24
+
+`OutlineItem` is keyed on a PLACEMENT. It reads `item.placement` in 64
+places: 45 of `.id` (collapse key, drag, focus, selection, the references
+panel, the motion `layoutId`) and 20 of `.position` (sibling ordering,
+indent and outdent, reorder).
+
+A property value **has no placement**. Value blocks are orphan by design —
+`PropertyField` creates them with `parentId: null` so they get no Library
+entry and no clone bullet — and a value row's identity is
+`value:<valueId>` while its ordering comes from `siblingValues` plus
+`onReorderValues`, never from a fractional-index position.
+
+So "the value cell renders `OutlineItem`" needs `OutlineItem` to accept a
+row identity that is not a placement, and an ordering source that is not
+a position key. That is larger than the four extractions put together,
+and it is a design fork worth naming rather than picking alone:
+
+**A. Give `OutlineItem` a row-identity abstraction.** A `rowKey` plus an
+ordering adapter, so a value row is a first-class citizen of the row
+primitive. The true fold: collapse, drag, selection and motion all go
+through one abstraction. Largest change, and the only option that ends
+with one row renderer.
+
+**B. Keep two shells; unify the decoration contract.** The value cell
+adopts `useBlockDecoration`, so a property definition rendered as a value
+gets its role, bullet, chips and settings rows. Closes the user-visible
+parity gap at a fraction of the risk, and leaves two row shells that can
+drift again.
+
+**C. Give a property value a real placement** — rejected. It would make
+the problem disappear, since `OutlineItem` would work unmodified. It also
+changes the org format: values live in the block's drawer (`:key: value`),
+and making them placements would turn them into child headings, which is
+a far bigger change to the source of truth than the view problem
+justifies.
+
+Step 2 carried little risk and is done. Step 3 is the decision above.
 
 ## What stays value-specific
 
