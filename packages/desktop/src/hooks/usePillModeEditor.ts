@@ -70,6 +70,11 @@ export interface UsePillModeEditorProps {
   // supplied, the typed character is swallowed — the user must
   // double-click to enter edit mode before typing.
   onReifyOnType?: (char: string, side: 'left' | 'right') => void | Promise<void>
+  // Optional. `#` typed on a row that holds nothing but the pill. The user
+  // means to tag the block the pill stands for, so this takes precedence
+  // over reify (which would tag a new wrapper) and over native insertion
+  // on a virtual pill (which would tag the link block itself).
+  onTagKey?: () => void
   // Optional. Called when the user presses Enter on a pill row. The
   // (head, tail) pair lets the caller create a safe sibling without
   // splitting the canonical content. When not supplied, Enter falls
@@ -132,6 +137,7 @@ export function usePillModeEditor({
   warningCount,
   onDetach,
   onReifyOnType,
+  onTagKey,
   onEnter,
   delegateKeyDown,
 }: UsePillModeEditorProps): UsePillModeEditorReturn {
@@ -207,9 +213,9 @@ export function usePillModeEditor({
 // Stable handler identity: stash callbacks in a ref so handlePillKeyDown's
   // identity stays stable across re-renders even when the consumer's
   // callbacks change. Same pattern useBlockEditor uses.
-  const callbacksRef = useRef({ onDetach, onReifyOnType, onEnter, delegateKeyDown })
+  const callbacksRef = useRef({ onDetach, onReifyOnType, onTagKey, onEnter, delegateKeyDown })
   useEffect(() => {
-    callbacksRef.current = { onDetach, onReifyOnType, onEnter, delegateKeyDown }
+    callbacksRef.current = { onDetach, onReifyOnType, onTagKey, onEnter, delegateKeyDown }
   })
 
   const handlePillDoubleClick = useCallback(() => {
@@ -250,7 +256,7 @@ export function usePillModeEditor({
         sel.addRange(range)
       }
 
-      const { onDetach, onReifyOnType, onEnter, delegateKeyDown } = callbacksRef.current
+      const { onDetach, onReifyOnType, onTagKey, onEnter, delegateKeyDown } = callbacksRef.current
 
       // 1 + 2: pill currently selected.
       if (isPillSelected) {
@@ -360,6 +366,11 @@ export function usePillModeEditor({
       // - Real clone pill with NO reify callback: swallow the char so
       //   typing doesn't silently mutate canonical content. The user
       //   must double-click to enter edit mode first.
+      if (e.key === '#' && onTagKey) {
+        e.preventDefault()
+        onTagKey()
+        return
+      }
       if (isVirtualPill && !isPill) {
         // Virtual pill = a sole-link wrapper dressed to look like a pill.
         // The wrapper already exists, so there's nothing to reify — let

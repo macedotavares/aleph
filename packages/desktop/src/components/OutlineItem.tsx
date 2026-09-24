@@ -1413,7 +1413,9 @@ export function OutlineItem({
 
   const applyTagInputResult = useCallback((tag: string) => {
     const targets = tagInputTargetIds
-    if (targets && targets.length > 1) {
+    // Several blocks (a selection), or one that is not this row's own block
+    // (the target of a link-only row, see `openTagInputOnPillTarget`).
+    if (targets && (targets.length > 1 || targets[0] !== item.block.id)) {
       void historyStore
         .batch('multi-add-tag', async () => {
           for (const id of targets) {
@@ -1422,7 +1424,7 @@ export function OutlineItem({
         }, targets[0] ?? null)
         .then(() => {
           for (const id of targets) {
-            bump([`tags:${id}`, `properties:${id}`])
+            bump([`tags:${id}`, `properties:${id}`, `children:${id}`])
           }
         })
     } else {
@@ -1431,7 +1433,7 @@ export function OutlineItem({
     setTagInputValue('')
     setTagInputOpen(false)
     setTagInputTargetIds(null)
-  }, [addTag, tagInputTargetIds, bump])
+  }, [addTag, tagInputTargetIds, bump, item.block.id])
 
   const createTagFromTagInput = useCallback(() => {
     const tag = canonicalTagName(tagInputValue)
@@ -1517,6 +1519,18 @@ export function OutlineItem({
   // cells), independent of the actual rendering count. Bullet shape
   // and detach routing are forced to match below.
   const isPill = asClonePill || (liveRenderingCount > 1 && decoration.pillable)
+
+  // `#` on a row that is nothing but a pill tags the block the pill stands
+  // for: a clone row's block IS the original, a link-only row points at it.
+  // Reifying first would tag a fresh wrapper instead, and the row would stop
+  // being a clone — the opposite of what the user asked for.
+  const openTagInputOnPillTarget = useCallback(() => {
+    const target = isPill ? item.block.id : parseSoleLink(item.block.content)?.id
+    if (!target) return
+    setTagInputValue('')
+    setTagInputTargetIds([target])
+    setTagInputOpen(true)
+  }, [isPill, item.block.id, item.block.content])
 
   // Reify-on-type: outline-row-specific implementation of the gesture the
   // pill hook delegates to us. Creates a wrapper block via
@@ -1650,6 +1664,7 @@ export function OutlineItem({
       ? (char: string, side: 'left' | 'right') =>
           rowGestures.onReifyOnType!(char, side, rowContextRef.current)
       : handleReifyOnType,
+    onTagKey: openTagInputOnPillTarget,
     onEnter: handleEnter,
     delegateKeyDown: handleKeyDownWithMention,
   })
@@ -2068,7 +2083,9 @@ export function OutlineItem({
               <PillWidget
                 content={liveBlockContent}
                 blockId={item.block.id}
-                onAddText={handleReifyOnType}
+                onAddText={(char, side) =>
+                  char === '#' ? openTagInputOnPillTarget() : void handleReifyOnType(char, side)
+                }
                 onEditCanonical={handlePillDoubleClick}
                 onDetach={handleDeleteBlock}
                 onEnterSibling={(side) =>
