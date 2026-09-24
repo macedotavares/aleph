@@ -42,19 +42,13 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [error])
 
-  // Same toggle fix as ProfileMenu: the press that dismisses the menu must
-  // not also reopen it.
-  const dismissedByThisPress = useRef(false)
-  const onTriggerMouseDown = useCallback(() => {
-    dismissedByThisPress.current = anchor !== null
-  }, [anchor])
+  // Pressing the button while the menu is open shuts it. The button is the
+  // menu's `anchorRef`, so `ContextMenu` leaves that press alone and the
+  // click decides.
   const onTriggerClick = useCallback(() => {
-    if (dismissedByThisPress.current) {
-      dismissedByThisPress.current = false
-      return
-    }
-    open()
-  }, [open])
+    if (anchor !== null) close()
+    else open()
+  }, [anchor, open, close])
 
   const items = (): HTMLButtonElement[] => [
     ...(menuRef.current?.querySelectorAll<HTMLButtonElement>(ITEM) ?? []),
@@ -117,7 +111,6 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
         ref={buttonRef}
         type="button"
         className={anchor ? 'sidebar-workspace-trigger is-open' : 'sidebar-workspace-trigger'}
-        onMouseDown={onTriggerMouseDown}
         onClick={onTriggerClick}
         disabled={busy}
         aria-haspopup="menu"
@@ -133,7 +126,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
       </button>
 
       {anchor && (
-        <ContextMenu x={anchor.x} y={anchor.y} onClose={close} className="app-menu workspace-menu">
+        <ContextMenu x={anchor.x} y={anchor.y} onClose={close} anchorRef={buttonRef} className="app-menu workspace-menu">
           <div ref={menuRef} role="menu" aria-label="Workspaces" onKeyDown={onMenuKeyDown}>
             <div className="app-menu-label" aria-hidden="true">
               Workspaces

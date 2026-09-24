@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 interface ContextMenuProps {
@@ -13,12 +13,22 @@ interface ContextMenuProps {
   // base. Callers use it for size, padding and tone; they never have to
   // remember to paint the thing.
   className?: string
+  // The button that opened the menu. A press on it is not an outside click:
+  // the button's own onClick toggles the menu shut. Without this the press
+  // closes the menu and the click that follows reopens it.
+  anchorRef?: RefObject<Element | null> | undefined
 }
+
+// One popover at a time, app-wide. Opening a menu closes whichever other one
+// is open, whatever surface it belongs to. Outside-mousedown already covers
+// most of this; the registry covers menus opened without a press elsewhere
+// (keyboard, a right-click caught before it bubbles).
+let closeOpenMenu: (() => void) | null = null
 
 // Generic right-click / contextual popup primitive. Portals to <body>,
 // closes on outside-mousedown or Escape, and clamps within the viewport
 // after measuring its own size on first paint.
-export function ContextMenu({ x, y, onClose, children, className }: ContextMenuProps) {
+export function ContextMenu({ x, y, onClose, children, className, anchorRef }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: x, top: y })
 
@@ -40,9 +50,23 @@ export function ContextMenu({ x, y, onClose, children, className }: ContextMenuP
     setPos({ left, top })
   }, [x, y])
 
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    const close = () => onCloseRef.current()
+    if (closeOpenMenu !== null) closeOpenMenu()
+    closeOpenMenu = close
+    return () => {
+      if (closeOpenMenu === close) closeOpenMenu = null
+    }
+  }, [])
+
   useEffect(() => {
     function onMouseDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+      const target = e.target as Node
+      if (ref.current?.contains(target)) return
+      if (anchorRef?.current?.contains(target)) return
+      onClose()
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -53,17 +77,20 @@ export function ContextMenu({ x, y, onClose, children, className }: ContextMenuP
     function onScroll() {
       onClose()
     }
-    document.addEventListener('mousedown', onMouseDown)
+    // Capture phase: triggers and rows stop mousedown propagation (to keep
+    // selection and drag out of it), and a bubbling listener never heard
+    // those presses — so a second trigger opened a second menu.
+    document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('keydown', onKey, true)
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onScroll)
     return () => {
-      document.removeEventListener('mousedown', onMouseDown)
+      document.removeEventListener('mousedown', onMouseDown, true)
       document.removeEventListener('keydown', onKey, true)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onScroll)
     }
-  }, [onClose])
+  }, [onClose, anchorRef])
 
   return createPortal(
     <div

@@ -43,23 +43,13 @@ export function ProfileMenu() {
 
   const close = useCallback(() => setAnchor(null), [])
 
-  // Pressing the button while the menu is open has to shut it. It does not,
-  // left alone: `ContextMenu` dismisses on any outside mousedown and the
-  // button is outside it, so the press closes the menu and the click that
-  // follows opens it straight back up. Recording the state at mousedown —
-  // React's handler runs before the document-level one — is what tells the
-  // click those two things were the same gesture.
-  const dismissedByThisPress = useRef(false)
-  const onTriggerMouseDown = useCallback(() => {
-    dismissedByThisPress.current = anchor !== null
-  }, [anchor])
+  // Pressing the button while the menu is open shuts it. The button is the
+  // menu's `anchorRef`, so `ContextMenu` leaves that press alone and the
+  // click decides.
   const onTriggerClick = useCallback(() => {
-    if (dismissedByThisPress.current) {
-      dismissedByThisPress.current = false
-      return
-    }
-    open()
-  }, [open])
+    if (anchor !== null) close()
+    else open()
+  }, [anchor, open, close])
 
   // Send focus into the menu on open and hand it back on close. Without the
   // second half, dismissing with Escape drops focus onto <body> and the next
@@ -105,7 +95,6 @@ export function ProfileMenu() {
         className={
           anchor ? 'titlebar-btn titlebar-profile is-open' : 'titlebar-btn titlebar-profile'
         }
-        onMouseDown={onTriggerMouseDown}
         onClick={onTriggerClick}
         aria-label="Profile and settings"
         aria-haspopup="menu"
@@ -118,7 +107,7 @@ export function ProfileMenu() {
       </button>
 
       {anchor && (
-        <ContextMenu x={anchor.x} y={anchor.y} onClose={close} className="app-menu">
+        <ContextMenu x={anchor.x} y={anchor.y} onClose={close} anchorRef={buttonRef} className="app-menu">
           {/* The heading is the menu's accessible name, so it is announced
               once as the name rather than twice as name and content. */}
           <div ref={menuRef} role="menu" aria-label="Appearance" onKeyDown={onMenuKeyDown}>

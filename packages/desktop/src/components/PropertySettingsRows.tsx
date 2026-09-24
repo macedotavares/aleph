@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
 import { capabilitiesFor } from '@aleph/shared'
@@ -77,13 +77,15 @@ function SettingRow<T>({
 }) {
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const current = choices.find(c => c.value === value)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
-  const open = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+  // A second press on the word closes the list.
+  const toggle = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
     const rect = e.currentTarget.getBoundingClientRect()
     // Anchored under the word rather than at the pointer: the word is what
     // the user aimed at, and the list should line up with it.
-    setMenuPos({ x: rect.left, y: rect.bottom + 4 })
+    setMenuPos(prev => (prev ? null : { x: rect.left, y: rect.bottom + 4 }))
   }, [])
 
   return (
@@ -93,8 +95,9 @@ function SettingRow<T>({
       <span className="settings-row-separator" aria-hidden="true">·</span>
       <button
         type="button"
+        ref={triggerRef}
         className="settings-row-value"
-        onClick={open}
+        onClick={toggle}
         onMouseDown={(e) => e.stopPropagation()}
         aria-haspopup="listbox"
         aria-label={`${label}: ${current?.label ?? 'unset'}`}
@@ -106,6 +109,7 @@ function SettingRow<T>({
           x={menuPos.x}
           y={menuPos.y}
           onClose={() => setMenuPos(null)}
+          anchorRef={triggerRef}
           className="settings-popover"
         >
           {choices.map(choice => (
