@@ -202,3 +202,25 @@ export function renderLinksHTML(content: string): string {
     )
     .join('')
 }
+
+/**
+ * The content a wrapper block gets when the user types a character on a pill.
+ *
+ * Typing beside a clone pill reifies it into a wrapper block whose content is
+ * the link plus the typed character, with a space between them so the
+ * character visually detaches from the pill. The user deletes that space in
+ * the rare case they do not want it.
+ *
+ * The two reify paths differ in what they rebind — an outline row retargets
+ * its placement, a property value rebinds its ref — and they agreed on this
+ * shape through a pair of comments pointing at each other ("matching the
+ * property-value reify" / "mirrors the outline-row path"). One definition,
+ * so the space cannot drift on one side only.
+ */
+export function reifiedPillContent(
+  char: string,
+  link: string,
+  side: 'left' | 'right',
+): string {
+  return side === 'left' ? `${char} ${link}` : `${link} ${char}`
+}

@@ -35,10 +35,11 @@ import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
-import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
+import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
@@ -1321,9 +1322,7 @@ export function OutlineItem({
         // matching the property-value reify and the user's spec ("typed
         // text keeps that space"). Prepend: `x [link]` (caret after the
         // char, offset 1). Append: `[link] x` (caret at end).
-        const wrapperContent = insertBeforePill
-          ? `${char} ${wrapper.block.content}`
-          : `${wrapper.block.content} ${char}`
+        const wrapperContent = reifiedPillContent(char, wrapper.block.content, side)
         await localDataService.updateBlock(wrapper.block.id, wrapperContent, null)
         bump([`children:${parentBlockId}`, `block:${wrapper.block.id}`])
         // Append: caret at end (after the typed char). Prepend: caret at
@@ -1594,25 +1593,7 @@ export function OutlineItem({
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-    const rowKey = item.placement.id
-    if (selectedIds.size > 1 && selectedIds.has(rowKey)) {
-      // Both placement rows and property-value rows stamp the underlying
-      // block id as `data-row-block-id`. Tagging targets the block, so we
-      // can dedupe across both kinds — a clone selected at multiple
-      // placements still counts once.
-      const ids = new Set<string>()
-      document
-        .querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
-        .forEach((row) => {
-          const key = row.dataset.rowKey
-          if (!key || !selectedIds.has(key)) return
-          const blockId = row.dataset.rowBlockId
-          if (blockId) ids.add(blockId)
-        })
-      setMenuMultiTagIds(ids.size > 1 ? Array.from(ids) : null)
-    } else {
-      setMenuMultiTagIds(null)
-    }
+    setMenuMultiTagIds(selectedTagTargets(item.placement.id, selectedIds))
   }, [item.placement.id, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const canDelete = !PROTECTED_IDS.has(item.block.id)

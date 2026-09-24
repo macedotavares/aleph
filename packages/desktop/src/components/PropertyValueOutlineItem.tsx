@@ -24,10 +24,11 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
+import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordRebindPropertyValueRef } from '../services/history/index.js'
 import { serializeEditorDOM, setCursorAt, setCursorAtEnd, renderEditorHtml } from '../lib/editor-dom.js'
-import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
+import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { MentionAutocomplete, PropertyValueSuggestAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
@@ -235,21 +236,7 @@ function PropertyValueOutlineItemInner({
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-    const rowKey = `value:${value.id}`
-    if (selectedIds.size > 1 && selectedIds.has(rowKey)) {
-      const ids = new Set<string>()
-      document
-        .querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
-        .forEach((row) => {
-          const key = row.dataset.rowKey
-          if (!key || !selectedIds.has(key)) return
-          const refBlockId = row.dataset.rowBlockId
-          if (refBlockId) ids.add(refBlockId)
-        })
-      setMenuMultiTagIds(ids.size > 1 ? Array.from(ids) : null)
-    } else {
-      setMenuMultiTagIds(null)
-    }
+    setMenuMultiTagIds(selectedTagTargets(`value:${value.id}`, selectedIds))
   }, [value.id, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const menuActions = useBlockMenuActions(blockId, blockKind, blockContent)
@@ -742,11 +729,7 @@ function PropertyValueOutlineItemInner({
       await historyStore.batch('reify-property-value-on-type', async () => {
         const label = contentToPlainText(blockContent)
         const link = `[[id:${blockId}][${label}]]`
-        // Auto-space mirrors the outline-row path so the typed char
-        // visually detaches from the pill on the side it landed on.
-        // The user can delete the space manually in the rare cases
-        // it isn't wanted.
-        const wrapperContent = side === 'left' ? `${char} ${link}` : `${link} ${char}`
+        const wrapperContent = reifiedPillContent(char, link, side)
         const libPosition = generateKeyBetween(null, null)
         // Library-placed wrapper so the block survives blur (handleBlur's
         // sole-link → clone collapse only fires when content is just a
