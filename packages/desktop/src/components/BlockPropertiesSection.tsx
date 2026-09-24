@@ -108,9 +108,19 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       // property from this block. For tag-bound props the
                       // detached def re-surfaces in the dashed-pill tray
                       // above. The listing capabilities keep the row from
-                      // dragging or indenting, and `chips: false` keeps the
-                      // definition's editors off a surface where the user is
-                      // entering a VALUE rather than configuring the field.
+                      // dragging or indenting.
+                      //
+                      // `editors: true` is the exception, and it was wrong
+                      // before: this pane renders the definition's real
+                      // children (its `Options` container shows here), so
+                      // suppressing only the SYNTHESISED rows meant a
+                      // definition expanded to show some of its subtree and
+                      // not the rest. The original reasoning — "the user is
+                      // entering a value, not configuring the field" — was
+                      // aimed at right-aligned chips, which were always
+                      // visible. Settings are rows behind a collapse now, so
+                      // they cost nothing until the user opens the row, and
+                      // then they are what the user opened it for.
                       <OutlineItem
                         item={defBlock}
                         parentBlockId={PROPERTIES_BLOCK_ID}
@@ -120,7 +130,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         ancestorIds={[PROPERTIES_BLOCK_ID]}
                         onHoist={onHoist}
                         calendarMeta={null}
-                        decorationOverrides={listingRow()}
+                        decorationOverrides={listingRow({ editors: true })}
                         asClonePill
                         onDetachOverride={() => { void removeProperty(p.propertyId) }}
                       />

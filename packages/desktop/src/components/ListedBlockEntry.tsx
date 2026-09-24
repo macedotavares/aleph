@@ -116,7 +116,10 @@ export function ListedBlockEntry({
           onHoist={handleHoist}
           calendarMeta={entryCalendarMeta}
           disableMorph
-          decorationOverrides={listingRow()}
+          // `editors: false`: a listing entry shows the row and nothing
+          // beneath it, so no part of the block's subtree is on screen to be
+          // inconsistent with.
+          decorationOverrides={listingRow({ editors: false })}
           rowExtrasAppend={onLinkMention ? (
             <button
               className="references-entry-link-button"

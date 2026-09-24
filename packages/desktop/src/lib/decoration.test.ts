@@ -33,7 +33,7 @@ describe('row capabilities', () => {
   })
 
   it('listingRow turns off exactly the five a listing gives up', () => {
-    expect(listingRow()).toEqual({
+    expect(listingRow({ editors: false })).toEqual({
       motion: false,
       editors: false,
       structural: false,
@@ -42,13 +42,21 @@ describe('row capabilities', () => {
     })
   })
 
+  it('every caller must decide about editors', () => {
+    // It was a silent default of false, and the surface that forgot to think
+    // about it rendered a definition's children without its settings rows.
+    // A required argument asks the question at the call site, which reaches
+    // the surface nobody remembered to put in a test.
+    expect(listingRow({ editors: true }).editors).toBe(true)
+    expect(listingRow({ editors: false }).editors).toBe(false)
+  })
+
   it('a listing can keep one capability without re-enabling the rest', () => {
     // The whole point: a configuration surface is a listing that still
     // shows the block's editors. `informational` could not express this.
     const d: Decoration = {
       ...defaultsFor({ role: 'property-definition' }),
-      ...listingRow(),
-      editors: true,
+      ...listingRow({ editors: true }),
     }
     expect(d.editors).toBe(true)
     expect(d.structural).toBe(false)
@@ -60,9 +68,9 @@ describe('row capabilities', () => {
   it('hands back a fresh object each call', () => {
     // Callers spread and override it; a shared object would let one
     // surface's override leak into every other listing in the app.
-    const a = listingRow()
+    const a = listingRow({ editors: false })
     a.editors = true
-    expect(listingRow().editors).toBe(false)
+    expect(listingRow({ editors: false }).editors).toBe(false)
   })
 
   it('keeps the chip array and the chip capability separate', () => {

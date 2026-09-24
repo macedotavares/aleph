@@ -45,6 +45,25 @@ seventh (the port) gates one of them.
    [`architecture-audit.md`](./architecture-audit.md). Cross-cutting
    debt at the *behavior* layer: parallel renderers, decoration
    drift, formatting inconsistency. R0 + R1 shipped 2026-05-08.
+
+   **The standing invariant, and how it is held.** The same block shows
+   the same affordances on every surface that renders it. This has been
+   broken five separate times and found five times by screenshot, never
+   by a test: `TagsSection`, `TagView`, the hoisted title, the value
+   cell's context menu, and a tagged block's properties pane (which
+   rendered a definition's `Options` container while hiding its settings
+   rows). Two mechanisms now hold it:
+   - `packages/desktop/e2e/row-consistency.spec.ts` drives the packaged
+     app and asserts a property definition offers the same settings under
+     the Properties anchor, hoisted, in a block's properties pane, and
+     inside a tag's `Fields` container.
+   - `listingRow({ editors })` takes the decision as a REQUIRED argument,
+     so the compiler asks at every call site. A test only covers the
+     surfaces someone remembered; this reaches the one nobody thought of,
+     which is always the one that breaks.
+
+   When adding a surface that renders blocks, add its case to that spec.
+   That is the cheapest place to keep this promise.
 4. **Surface consolidation** — one definition of a floating panel.
    Ten rules across three stylesheets each painted their own background,
    border and shadow, in three token names resolving to the same two

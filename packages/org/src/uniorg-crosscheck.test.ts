@@ -83,7 +83,28 @@ describe.skipIf(present.length === 0)('uniorg cross-check on the real corpus', (
         const m = mine[i]!
         const u = theirs[i]!
         expect(m.level, `${name} heading ${i} level`).toBe(u.level)
-        expect(m.content, `${name} heading ${i} content`).toBe(u.raw)
+        // ONE deliberate divergence, and only this one: where a heading's
+        // content ends in whitespace before the two-space tag delimiter,
+        // uniorg trims it (org convention treats a title as trimmed) and
+        // Aleph keeps it.
+        //
+        // Aleph keeps it because the content is real and is stored
+        // elsewhere: `livro ` in ACME.org appears both as `**** livro   :book:`
+        // and as a clone label `[[id:…][livro ]]`. Trimming on read makes the
+        // heading and its own clone labels disagree, and makes the file
+        // change on every load — which is the no-data-loss standard this
+        // project holds itself to.
+        //
+        // The assertion is still exact in both directions apart from that:
+        // the trimmed forms must match, and Aleph's may differ ONLY by
+        // trailing whitespace. Anything else is a real disagreement.
+        expect(m.content.replace(/\s+$/u, ''), `${name} heading ${i} content`).toBe(
+          u.raw.replace(/\s+$/u, ''),
+        )
+        expect(
+          m.content.startsWith(u.raw.replace(/\s+$/u, '')),
+          `${name} heading ${i}: Aleph's content may only ADD trailing whitespace`,
+        ).toBe(true)
         expect(m.tags, `${name} heading ${i} tags`).toEqual(u.tags)
       }
     })

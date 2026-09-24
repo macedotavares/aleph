@@ -111,17 +111,29 @@ export interface Decoration {
 }
 
 /**
- * Every capability off: a row being shown rather than manipulated.
+ * Every capability off except the one every listing has to decide about.
+ *
+ * `editors` is a REQUIRED argument, deliberately. It was a silent default of
+ * `false`, and a surface that forgot to think about it quietly rendered a
+ * property definition with its real children and without its settings rows —
+ * which is what a tagged block's properties pane did until 2026-09-24: it
+ * showed `Options` and hid Type / Multi / Values / Suggest saved.
+ *
+ * Making it an argument means the compiler asks the question at every call
+ * site. A test can only check the surfaces someone remembered to list; this
+ * catches the surface nobody thought of, which is the one that breaks.
+ *
+ * Pass `editors: true` wherever the block can be CONFIGURED — anywhere its
+ * subtree is on screen. Pass `false` for a compact listing that shows the row
+ * and nothing under it.
  *
  * Returned fresh each call so a caller can spread and override without
- * touching a shared object. A surface that differs says so on the next
- * line — `{ ...listingRow(), chips: true }` — which is the thing the
- * `informational` boolean it replaced could not express.
+ * touching a shared object.
  */
-export function listingRow(): Partial<Decoration> {
+export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
   return {
     motion: false,
-    editors: false,
+    editors: opts.editors,
     structural: false,
     pillable: false,
     draggable: false,

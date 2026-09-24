@@ -119,7 +119,10 @@ export function ClonedBlockEntry({
         onHoist={handleHoist}
         calendarMeta={parentCalendarMeta}
         disableMorph
-        decorationOverrides={listingRow()}
+        // `editors: false`: a "cloned in" entry is a pointer to where the
+        // block lives, and renders nothing under the row — so there is no
+        // half-shown subtree for the settings to be missing from.
+        decorationOverrides={listingRow({ editors: false })}
       />
     </div>
   )

@@ -85,7 +85,22 @@ test.describe('a property definition shows the same settings everywhere', () => 
       await expect(page.locator('.hoist-title')).toHaveText('status')
       expect(await settingsLabels(page)).toEqual(EXPECTED)
 
-      // ---- 3. inside the tag's Fields container ------------------------
+      // ---- 3. in a tagged block's properties pane ----------------------
+      // The pane already renders the definition's `Options` container, so it
+      // is already showing the block's subtree. Showing every child EXCEPT
+      // the synthesised settings is the arbitrary half of a rule.
+      await gotoSection(page, 'Library')
+      await expand(page, 'Write the thing')
+      const keyCell = page
+        .locator('.property-table-key .outline-item-row')
+        .filter({ has: page.locator('.clone-pill', { hasText: /^status$/ }) })
+        .first()
+      await expect(keyCell).toBeVisible()
+      await keyCell.locator('.outline-item-bullet').first().click()
+      await page.waitForTimeout(400)
+      expect(await settingsLabels(page)).toEqual(EXPECTED)
+
+      // ---- 4. inside the tag's Fields container ------------------------
       await gotoSection(page, 'Tags')
       await expand(page, 'task')
       await expect(row(page, 'Fields')).toBeVisible()
