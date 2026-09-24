@@ -19,6 +19,15 @@ extracted to `usePillModeEditor`, both `OutlineItem` and
 non-editable surfaces (`BreadcrumbBar`, `GraphView`,
 references-section listings) recorded as acceptable deviations.
 
+**2026-09-24 — the second row renderer is gone.**
+`PropertyValueOutlineItem` folded into `OutlineItem`
+([`plans/property-value-fold.md`](./plans/property-value-fold.md)). The
+app has ONE row renderer now. What made it possible: `item.placement`
+became nullable, `RowGestures` lets a surface own Enter / Backspace /
+move / delete / blur, `RowContext` hands that surface what the row
+already knows, and `Decoration.contentCell` swaps the editable for a
+typed one. `belowSlots` is read rather than merely declared.
+
 ---
 
 ## Why this exists
@@ -43,13 +52,13 @@ The canonical layer. All three are real today.
 |---|---|---|
 | `BlockRowShell` | `packages/desktop/src/components/BlockRowShell.tsx` | Pure layout. Bullet + content + actions + extras + below. No semantic logic. |
 | `OutlineItem` | `packages/desktop/src/components/OutlineItem.tsx` | Feature-complete outline row. Accepts `calendarMeta`, `informational`, etc. as decorations. |
-| `PropertyValueOutlineItem` | `packages/desktop/src/components/PropertyValueOutlineItem.tsx` | Orphan-block-as-value row. Wraps `BlockRowShell`. Branches on `propertyType` to swap content editor. |
+| `PropertyValueOutlineItem` | `packages/desktop/src/components/PropertyValueOutlineItem.tsx` | A wrapper since 2026-09-24. Renders `OutlineItem` with `propertyValueRow()` decoration and the field's own gestures. Was a 1,220-line second renderer. |
 
-`OutlineItem`'s context-driven branching (calendarMeta, isCalendarBlock
-at line ~1325) is **clean** — it's pure data flow, not hardcoded
-block-kind checks. `PropertyValueOutlineItem`'s `propertyType` branching
-(lines 709–714) is also clean conceptually. The parallel renderers
-listed below are what's NOT clean.
+`OutlineItem`'s context-driven branching (calendarMeta, isCalendarBlock)
+is **clean** — pure data flow, no hardcoded block-kind checks. A value
+cell's `propertyType` branching now goes through `Decoration.contentCell`,
+so the swap is declared by the surface and performed by the primitive. The
+parallel renderers listed below are what's NOT clean.
 
 ---
 
@@ -400,7 +409,10 @@ with no shared "pill-mode editor" primitive. This is the same general
 pattern as V8 (`TagView` reimplementing the outliner shell) — sibling
 implementations stay in sync only by manual policing.
 
-**Remediation.** See R11.
+**Remediation.** See R11 (the pill hook, 2026-05-21) and the stage-4
+fold (2026-09-24), which removed the sibling itself. The row table above
+is now one row deep: `BlockRowShell` for layout, `OutlineItem` for
+everything semantic, and specializations that decorate it.
 
 ---
 
@@ -499,8 +511,8 @@ the principle. Don't accidentally regress these.
 - **Hoist titles** in `Outliner.tsx` and `TagView.tsx` now share the
   `.hoist-title` contentEditable pattern (recently unified).
 - **Property values** route through `PropertyValueOutlineItem` →
-  `BlockRowShell`. Tags, references badge, references section all
-  identical to `OutlineItem`.
+  `OutlineItem` → `BlockRowShell` since 2026-09-24. The wrapper supplies
+  the field's gestures and a decoration; everything else is the primitive.
 
 ---
 
@@ -519,10 +531,12 @@ clone that acquired a Library placement through the sole-link conversion.
 `PropertyDefinitionsContext` now answers it from the block, once for the
 app.
 
-**Two surfaces cannot be fixed that way**, because they never enter the
-decoration contract at all: `SidebarPinnedTree.PinnedNode` (R4 below) and
-`PropertyValueOutlineItem` (stage 4 of the tag & property program). A flag
-cannot help a surface that never asks.
+**Two surfaces could not be fixed that way**, because they never entered
+the decoration contract at all: `SidebarPinnedTree.PinnedNode` (R4 below)
+and `PropertyValueOutlineItem`. A flag cannot help a surface that never
+asks. The value cell folded into `OutlineItem` the same day (stage 4), and
+a property definition rendered as a property VALUE now keeps its settings
+rows — pinned by `e2e/property-value-editing.spec.ts`. R4 remains.
 
 **Method worth repeating.** Two of the findings were comments in the
 codebase asserting something false — "a listing entry shows the row and

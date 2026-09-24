@@ -3,8 +3,10 @@
 > Stage 4 of the tag & property outline program
 > ([`tag-property-outline.md`](./tag-property-outline.md)), decision #10.
 >
-> Written 2026-09-22 and deferred. **Re-planned 2026-09-24: the reason for
-> deferring no longer holds.**
+> Written 2026-09-22 and deferred. Re-planned 2026-09-24 when the reason
+> for deferring stopped holding. **Shipped 2026-09-24** — see "What the
+> fold actually took" at the bottom, including the one place this plan was
+> wrong.
 
 ---
 
@@ -179,3 +181,74 @@ headline acceptance test in the 2026-09-22 version of this plan. It was
 closed separately on 2026-09-23 by `useBlockMenuActions`, which derives
 the menu from the block for all three surfaces that render one. It is
 covered by `e2e/tag-page.spec.ts` and is no longer waiting on the fold.
+
+
+---
+
+## What the fold actually took (2026-09-24)
+
+Four commits. The characterisation suite passed unchanged through all of
+them, which is what the method was for.
+
+1. `02eba76` — a row's identity stops being its placement. `rowKeyFor()`,
+   and `BlockRowShell` keyed on it.
+2. `2c9991f` — `item.placement` becomes nullable, and the ten structural
+   handlers guard on it.
+3. `be44039` — `Decoration.contentCell`, `RowGestures`,
+   `propertyValueRow()`. Additive, no consumer.
+4. `e856fdb` — the fold. 1,220 lines → 582, most of them comments.
+
+### Where this plan was wrong
+
+**Step 1 said "add `property-value` to `BlockRole`". It should not be a
+role, and is not.** A role answers *what is this block* — a search node, a
+property definition, a calendar day. Value-ness is a fact about the
+RENDERING, and the two are independent: a user can turn a property value
+into a search node from its own context menu, and it then has to keep
+`role: 'search'` and open its setup panel. A `property-value` role would
+have shadowed that and quietly reopened the §10a case B gap that
+`useBlockMenuActions` closed on 2026-09-23.
+
+`propertyValueRow()` is a context override next to `listingRow()` instead.
+
+### What step 3 needed beyond the obstacle described above
+
+The nullable placement was the known problem. Three more surfaced:
+
+- **Blur is two things.** Exiting pill mode and flushing the debounced
+  save are cleanup; auto-trash, wrapper collapse and sole-link conversion
+  are policy. Only the second is the tree's to own. The guard added in
+  commit 2 sat above both, which would have dropped the user's last
+  keystroke on any row that declined the tree's behaviour.
+- **A wrapper must not re-derive what the row knows.** `useChildren` and
+  `useTags` are per-call IPC with no shared cache, so a ten-value property
+  table would have made twenty extra round trips. `RowContext` carries
+  children, tags, collapse state, content and the popup flags.
+- **Two autocompletes over one caret.** The saved-value popup has to stand
+  down while the mention or tag list is up, and that state lives inside
+  the primitive. `RowContext` reports it, and `rowExtrasAppend` takes a
+  function so the surface can gate on it.
+
+### Acceptance, checked
+
+- ✅ The characterisation suite passed unchanged from first commit to last.
+- ✅ A value cell renders through `OutlineItem`. (The plan said to grep for
+  `useBlockDecoration` in the file; the honest check is that
+  `BlockRowShell` no longer appears in it at all.)
+- ✅ A property definition rendered as a value keeps its role — now a test,
+  `e2e/property-value-editing.spec.ts`, and not reachable at any price
+  before.
+- ⛔️ `e2e/row-consistency.spec.ts` did NOT gain the value cell as a fifth
+  surface. The case lives in `property-value-editing.spec.ts` instead,
+  with the fixture that has a property table to put it in. Same assertion,
+  better-placed file.
+- ✅ The file is a wrapper: 582 lines, and the two type helpers plus the
+  comments are most of it.
+
+### One behaviour deliberately left alone
+
+A value row still cannot be dragged. Reordering is Cmd+↑/↓ through
+`onReorderValues`, as before — the plan's characterisation table listed a
+drag case that the shipped suite does not have, because the gesture does
+not exist on this surface. Making values draggable is a feature, not part
+of a fold.
