@@ -27,8 +27,10 @@ and *in what order*. Update it as work lands.
 > ([`plans/property-value-fold.md`](./plans/property-value-fold.md)): the
 > 1,220-line parallel row renderer is a 582-line wrapper around
 > `OutlineItem`. Nine characterisation cases written before the refactor
-> passed unchanged through all four commits. **Stages 8 (tag deletion) and
-> 9 (undo coverage) remain.**
+> passed unchanged through all four commits. Tag deletion shipped the same
+> day ([`plans/tag-deletion.md`](./plans/tag-deletion.md)) — deleting a tag
+> now deletes the tag, where before the heading was trashed and the loader
+> put it back. **Undo coverage is the last item.**
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.

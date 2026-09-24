@@ -222,6 +222,24 @@ beast (already partially primitive via `block-editor-input`); plain
 type chip), the boolean `true/false/—` select in search clauses.
 Native `<select>` with shared styling.
 
+### `<ConfirmDialog>` 🟡 *(added 2026-09-24)*
+
+Exists as a component (`ConfirmDialog.tsx`). The app's first and, for now,
+only modal — tag deletion is the first gesture that destroys data the user
+cannot see from where they are standing (deleting `#album` on the Tags page
+strips it from twelve blocks elsewhere).
+
+Paints through `.overlay-surface`, so it is not an eleventh hand-painted
+panel; its own CSS says only what makes it a dialog rather than a popover —
+a backdrop, centring, a width, and a `transform-origin: center` so the pop
+does not lurch in from a corner. Its buttons are `.btn` / `.btn--danger`;
+it has no opinion about what a button looks like.
+
+Deliberately NOT a modal system: no stacking, no focus trap beyond the
+initial focus, no promise-returning `confirm()`. When a second caller turns
+up, that is the moment to decide what a dialog means here — on the evidence
+of two, not one.
+
 ### `<DisclosureToggle>` 🟡
 
 Already exists as a component (`DisclosureToggle.tsx`). Stays —

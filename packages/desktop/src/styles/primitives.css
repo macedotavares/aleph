@@ -748,3 +748,61 @@
 .binding-required-word.is-required {
   color: var(--warn);
 }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Confirmation dialog
+
+   Paint, border, radius, stacking and the pop come from `.overlay-surface`.
+   What is here is only what makes this a DIALOG rather than a popover: a
+   backdrop, a centred position, a width, and the rhythm inside it.
+
+   The transform-origin override matters. `.overlay-surface` pops from its
+   top-left, which is right for something anchored to a click; on a centred
+   box it reads as a lurch in from the corner. Same note as
+   `.global-search-modal` in `docs/plans/surface-consolidation.md` — the
+   difference is this one is centred by its own rule, so it can say so.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Above `.overlay-surface`'s own 1100, so a dialog opened from a context
+     menu covers it rather than appearing behind. */
+  z-index: 1200;
+  background: var(--scrim);
+}
+
+.confirm-dialog {
+  position: relative;
+  width: min(420px, calc(100vw - 2 * var(--space-6)));
+  padding: var(--space-5);
+  transform-origin: center;
+}
+
+.confirm-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: var(--space-2);
+}
+
+.confirm-body {
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.confirm-body strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}

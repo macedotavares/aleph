@@ -426,8 +426,9 @@ These were not settled in the recovered session:
   ~~`PropertyValueOutlineItem` fold~~ (✅ shipped 2026-09-24,
   [`property-value-fold.md`](./property-value-fold.md) — 1,220 lines to a
   582-line wrapper; nine characterisation cases written first and green
-  throughout) → tag deletion (**next up**)
-  → undo coverage.
+  throughout) → ~~tag deletion~~ (✅ shipped 2026-09-24,
+  [`tag-deletion.md`](./tag-deletion.md))
+  → undo coverage (**next up**).
 
   The `Options` container is gone from this list — it landed inside the
   value-mode declaration, where it belonged: an option set is only

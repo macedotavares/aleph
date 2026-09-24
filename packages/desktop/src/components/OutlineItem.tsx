@@ -37,9 +37,10 @@ import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
+import type { TagUsage } from '@aleph/shared'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordDeleteTag, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -51,6 +52,7 @@ import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu } from './BlockContextMenu.js'
+import { ConfirmDialog } from './ConfirmDialog.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 
@@ -293,6 +295,10 @@ export function OutlineItem({
   const effectiveCollapseKey =
     collapseKey ?? (hasSettingsRows ? `propdef:${rowKey}` : rowKey)
   const { collapsed } = useBlockCollapse(effectiveCollapseKey)
+  // Set when the user asked to delete a tag and has not yet answered for it.
+  const [pendingTagDelete, setPendingTagDelete] = useState<
+    { tag: string; usage: TagUsage } | null
+  >(null)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
@@ -1128,6 +1134,16 @@ export function OutlineItem({
     const placement = item.placement
     if (placement === null) return
     if (PROTECTED_IDS.has(item.block.id)) return
+    // A row under the Tags anchor IS a tag. Deleting it has to delete the
+    // tag — strip it from every block carrying it — and not merely trash the
+    // heading, which is what the placement path below would do and what left
+    // the tag to be recreated by the loader on the next sync. It destroys
+    // something the user cannot see from here, so it asks first.
+    if (isTagBlock) {
+      const usage = await localDataService.getTagUsage(item.block.content)
+      setPendingTagDelete({ tag: item.block.content, usage })
+      return
+    }
     if (isProcessing.current) return
     isProcessing.current = true
     try {
@@ -2182,6 +2198,20 @@ export function OutlineItem({
         </>
       ) : null}
     />
+    {pendingTagDelete && (
+      <ConfirmDialog
+        title={`Delete #${pendingTagDelete.tag}?`}
+        body={<TagDeleteWarning tag={pendingTagDelete.tag} usage={pendingTagDelete.usage} />}
+        confirmLabel="Delete tag"
+        destructive
+        onCancel={() => setPendingTagDelete(null)}
+        onConfirm={() => {
+          const tag = pendingTagDelete.tag
+          setPendingTagDelete(null)
+          void recordDeleteTag(tag).then(() => bump())
+        }}
+      />
+    )}
     {menuPos && (
       <BlockContextMenu
         x={menuPos.x}
@@ -2202,6 +2232,56 @@ export function OutlineItem({
         onTurnIntoPlain={isSearchKind ? () => { void materializeSearchAsPlain() } : undefined}
       />
     )}
+    </>
+  )
+}
+/**
+ * What deleting a tag costs, in sentences.
+ *
+ * Both counts appear because they are affected differently: the blocks lose
+ * the tag, the search nodes keep a filter naming a tag nothing carries and go
+ * on returning nothing until someone edits them. A zero drops its clause
+ * entirely — "It is on 0 blocks" is a sentence about nothing.
+ */
+function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
+  const { blockCount, searchNodeCount } = usage
+  const clauses: ReactNode[] = []
+  if (blockCount > 0) {
+    clauses.push(
+      <span key="blocks">
+        It is on <strong>{blockCount} {blockCount === 1 ? 'block' : 'blocks'}</strong>
+      </span>,
+    )
+  }
+  if (searchNodeCount > 0) {
+    clauses.push(
+      <span key="searches">
+        <strong>{searchNodeCount} {searchNodeCount === 1 ? 'search node' : 'search nodes'}</strong>
+        {' '}filter on it
+      </span>,
+    )
+  }
+  return (
+    <>
+      {clauses.length > 0 && (
+        <p>
+          {clauses.map((c, i) => (
+            <span key={i}>
+              {i > 0 && ', and '}
+              {c}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+      <p>
+        {clauses.length === 0
+          ? `Nothing carries #${tag}.`
+          : 'The tag is removed everywhere. Property values are kept.'}
+      </p>
+      {searchNodeCount > 0 && (
+        <p>Those searches will stop matching until you edit them.</p>
+      )}
     </>
   )
 }

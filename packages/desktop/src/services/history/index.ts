@@ -12,6 +12,7 @@ export {
   recordMovePlacement,
   recordRemovePlacement,
   recordDeletePlacementOrTrash,
+  recordDeleteTag,
   recordRemovePropertyValue,
   recordReorderPropertyValues,
   recordRebindPropertyValueRef,

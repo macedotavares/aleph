@@ -31,6 +31,8 @@ import type {
   ValuesMode,
   ReferenceEntry,
   TagSchemaProperty,
+  TagUsage,
+  DeletedTag,
 } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
@@ -611,6 +613,151 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
 }
 
 /**
+ * What deleting `tag` would cost, for the confirmation that precedes it.
+ *
+ * Two numbers, because they are affected differently. The blocks lose the
+ * tag. The search nodes keep a filter naming a tag nothing carries, and go on
+ * returning nothing until someone edits them — see `deleteTag` for why they
+ * are not rewritten.
+ */
+export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
+  const { db } = ctx
+  const blockCount =
+    scalar<number>(
+      db,
+      'SELECT COUNT(*) FROM block_tags WHERE tag = ? ' +
+        'AND block_id NOT IN (SELECT block_id FROM trash)',
+      [tag],
+    ) ?? 0
+
+  let searchNodeCount = 0
+  const queries = rawRows(
+    db,
+    'SELECT query_json FROM block_search_queries ' +
+      'WHERE block_id NOT IN (SELECT block_id FROM trash)',
+    [],
+  ) as Array<[string]>
+  for (const [raw] of queries) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      // A query we cannot parse is a query we cannot claim names this tag.
+      continue
+    }
+    if (filterNamesField(parsed, 'tag', 'tag', tag)) searchNodeCount += 1
+  }
+
+  return { blockCount, searchNodeCount }
+}
+
+/**
+ * Delete a tag: strip it from every block, drop its schema, trash its block.
+ *
+ * Decision #9 of the tag & property program. The gesture exists because the
+ * Tags anchor is an ordinary outline now — typing a row creates a tag, so
+ * deleting one has to delete a tag. Until this, it did not: the tag block
+ * was trashed and `block_tags` kept every carrier, so the loader's pass 4
+ * (`syncTagTemplate` over `SELECT DISTINCT tag FROM block_tags`) called
+ * `findOrCreateTagBlock` and the row came back on the next sync. A user
+ * could delete a tag, watch it go, and find it again later.
+ *
+ * Property values survive. A property the user typed into is theirs, and it
+ * stops claiming to come from a schema — the same `'trashed'` source
+ * `removeTagProperty` uses for exactly this state, so there is one
+ * vocabulary for "orphaned from schema" rather than two. A property with no
+ * value is noise once its schema is gone, and goes.
+ *
+ * Saved queries are NOT rewritten. A rename has somewhere to point; a delete
+ * does not. Stripping the filter node would silently widen a two-clause
+ * query into a one-clause one, which nobody notices until the results are
+ * wrong. `getTagUsage` counts them so the confirmation can say so.
+ *
+ * The property DEFINITIONS the schema bound are untouched — they live under
+ * the Properties anchor and may be bound to other tags.
+ *
+ * Returns what it removed, read before the delete, so the caller can record
+ * the inverse. Afterwards there is nothing left to ask.
+ */
+export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
+  const { db } = ctx
+  const now = nowMs()
+
+  const carriers = db
+    .prepare('SELECT block_id FROM block_tags WHERE tag = ?')
+    .pluck()
+    .all(tag) as string[]
+  const bindings = db
+    .prepare('SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC')
+    .pluck()
+    .all(tag) as string[]
+  const tagBlockId =
+    scalar<string>(
+      db,
+      'SELECT b.id FROM blocks b ' +
+        'JOIN placements p ON p.block_id = b.id ' +
+        'WHERE p.parent_id = ? AND b.content = ? ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash)',
+      [TAGS_BLOCK_ID, tag],
+    ) ?? null
+
+  // Per-block rows the schema seeded. Valueless ones go; valued ones stay and
+  // stop claiming a schema. Both scoped to this tag's carriers, so a block
+  // holding the same property definition through ANOTHER tag keeps its row.
+  if (bindings.length > 0) {
+    const holders = bindings.map(() => '?').join(',')
+    db.prepare(
+      `DELETE FROM block_properties
+           WHERE property_id IN (${holders}) AND source = 'tag'
+           AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)
+           AND id NOT IN (SELECT property_id FROM block_property_values)`,
+    ).run(...bindings, tag)
+    db.prepare(
+      `UPDATE block_properties SET source = 'trashed', updated_at = ?
+           WHERE property_id IN (${holders}) AND source = 'tag'
+           AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)`,
+    ).run(now, ...bindings, tag)
+  }
+
+  db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
+  db.prepare('DELETE FROM block_tags WHERE tag = ?').run(tag)
+
+  // The tag block and everything under it — `Fields`, `Template`, and the
+  // binding rows inside them. Trashing only the root would leave their
+  // placements pointing at a trashed parent: invisible in the org file,
+  // because the serializer walks down from Root and never reaches them, but
+  // still sitting in SQLite until the next full load drops them.
+  if (tagBlockId !== null) {
+    const frontier = [tagBlockId]
+    const seen = new Set<string>()
+    for (;;) {
+      const id = frontier.pop()
+      if (id === undefined) break
+      if (seen.has(id)) continue
+      seen.add(id)
+      const children = db
+        .prepare('SELECT block_id FROM placements WHERE parent_id = ?')
+        .pluck()
+        .all(id) as string[]
+      frontier.push(...children)
+    }
+    const insertTrash = db.prepare(
+      'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)',
+    )
+    for (const id of seen) insertTrash.run(id, now)
+  }
+
+  // Every former carrier is rewritten without its `:tag:` marker.
+  if (carriers.length > 0) {
+    const holders = carriers.map(() => '?').join(',')
+    db.prepare(`UPDATE blocks SET updated_at = ? WHERE id IN (${holders})`).run(now, ...carriers)
+  }
+
+  ctx.requestOrgSync()
+  return { carriers, bindings, tagBlockId }
+}
+
+/**
  * Recursively walk a saved filter's JSON, rewriting any node of the given
  * `kind` whose `field` equals `old` so that it becomes `next`. Returns true
  * if at least one node was rewritten.
@@ -631,33 +778,66 @@ export function rewriteFilterField(
   old: string,
   next: string,
 ): boolean {
+  return visitFilterNodes(value, kind, field, (map) => {
+    if (map[field] !== old) return false
+    map[field] = next
+    return true
+  })
+}
+
+/**
+ * Does a saved filter name `old` via `kind`/`field`?
+ *
+ * The read-only half of the same question `rewriteFilterField` asks. Deleting
+ * a tag has nothing to rewrite it TO, so the delete path counts instead and
+ * reports the number in its confirmation — see `getTagUsage`.
+ */
+export function filterNamesField(
+  value: unknown,
+  kind: string,
+  field: string,
+  old: string,
+): boolean {
+  return visitFilterNodes(value, kind, field, (map) => map[field] === old)
+}
+
+/**
+ * Walk a saved filter's JSON, calling `visit` on every node of the given
+ * `kind` that carries `field`. Returns true if any visit did.
+ *
+ * Generic rather than round-tripped through the typed filter shape, so a
+ * field this code doesn't know about can't be dropped on the way through.
+ * `visit` may mutate the node it is handed; the rename path does, the count
+ * path does not.
+ *
+ * Deliberately not short-circuiting: the rewrite needs every match, and
+ * paying for a full walk on the count keeps one traversal instead of two
+ * that could drift.
+ */
+function visitFilterNodes(
+  value: unknown,
+  kind: string,
+  field: string,
+  visit: (node: Record<string, unknown>) => boolean,
+): boolean {
   if (Array.isArray(value)) {
-    let changed = false
+    let hit = false
     for (const entry of value) {
-      if (rewriteFilterField(entry, kind, field, old, next)) {
-        changed = true
-      }
+      if (visitFilterNodes(entry, kind, field, visit)) hit = true
     }
-    return changed
+    return hit
   }
   if (typeof value === 'object' && value !== null) {
     const map = value as Record<string, unknown>
-    let changed = false
+    let hit = false
     const isTargetNode = typeof map['kind'] === 'string' && map['kind'] === kind
-    if (isTargetNode) {
-      if (Object.prototype.hasOwnProperty.call(map, field)) {
-        if (map[field] === old) {
-          map[field] = next
-          changed = true
-        }
-      }
+    if (isTargetNode && Object.prototype.hasOwnProperty.call(map, field)) {
+      if (visit(map)) hit = true
     }
     for (const key of Object.keys(map)) {
-      if (rewriteFilterField(map[key], kind, field, old, next)) {
-        changed = true
-      }
+      if (visitFilterNodes(map[key], kind, field, visit)) hit = true
     }
-    return changed
+    return hit
   }
   return false
 }

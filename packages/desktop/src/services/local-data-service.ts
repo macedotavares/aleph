@@ -16,6 +16,8 @@ import type {
   ReferenceEntry,
   SearchQuery,
   TagSchemaProperty,
+  TagUsage,
+  DeletedTag,
   MissingRequiredProp,
   UnlinkedMentions,
 } from '@aleph/shared'
@@ -67,6 +69,8 @@ export interface LocalDataService {
   addTag(blockId: string, tag: string): Promise<void>
   removeTag(blockId: string, tag: string): Promise<void>
   renameTag(oldName: string, newName: string): Promise<void>
+  deleteTag(tag: string): Promise<DeletedTag>
+  getTagUsage(tag: string): Promise<TagUsage>
   getOrCreateTagBlock(tag: string): Promise<string>
   searchBlocks(query: string): Promise<BlockWithPlacement[]>
   findPropertyOwner(blockId: string): Promise<string | null>
@@ -170,6 +174,8 @@ class ElectronLocalDataService implements LocalDataService {
   addTag(blockId: string, tag: string) { return ipc.addTag(blockId, tag) }
   removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
+  deleteTag(tag: string) { return ipc.deleteTag(tag) }
+  getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return ipc.searchBlocks(query) }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }

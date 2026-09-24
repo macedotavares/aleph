@@ -8,6 +8,8 @@ import type {
   BlockWithPlacement,
   CalendarPath,
   CalendarYear,
+  DeletedTag,
+  TagUsage,
   GraphData,
   GraphPosition,
   MissingRequiredProp,
@@ -262,6 +264,14 @@ export async function removeTag(blockId: string, tag: string): Promise<void> {
 
 export async function renameTag(oldName: string, newName: string): Promise<void> {
   return invoke<void>('rename_tag', { oldName, newName })
+}
+
+export async function deleteTag(tag: string): Promise<DeletedTag> {
+  return invoke<DeletedTag>('delete_tag', { tag })
+}
+
+export async function getTagUsage(tag: string): Promise<TagUsage> {
+  return invoke<TagUsage>('get_tag_usage', { tag })
 }
 
 export async function getOrCreateTagBlock(tag: string): Promise<string> {

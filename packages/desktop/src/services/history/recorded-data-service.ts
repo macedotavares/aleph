@@ -280,6 +280,15 @@ export class RecordedLocalDataService implements LocalDataService {
   // Tag rename touches many blocks at once and isn't routed through the
   // single-block undo machinery — leave it as a raw pass for now.
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
+
+  // Tag DELETE is undoable, but not from here: one call removes the tag from
+  // every carrier, unbinds every schema property and trashes the tag block,
+  // and the inverse is one command per piece. The caller pushes that batch —
+  // it has the return value naming what was removed, which is the only place
+  // that information still exists. Auto-pushing a single command here would
+  // record an operation the store cannot invert.
+  deleteTag(tag: string) { return this.raw.deleteTag(tag) }
+  getTagUsage(tag: string) { return this.raw.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return this.raw.getOrCreateTagBlock(tag) }
 
   async setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {

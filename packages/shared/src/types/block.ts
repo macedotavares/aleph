@@ -173,6 +173,36 @@ export interface TagSchemaProperty {
   createdAt: number
 }
 
+// What deleting a tag would cost, for the confirmation that precedes it.
+//
+// Both numbers are shown because they are affected differently. The blocks
+// lose the tag; the search nodes keep a filter that now names a tag nothing
+// carries, and go on returning nothing until someone edits them. Rewriting
+// their queries automatically would silently widen a two-clause filter into a
+// one-clause one, which is the kind of change nobody notices until the
+// results are wrong.
+export interface TagUsage {
+  /** Blocks carrying the tag. */
+  blockCount: number
+  /** Search nodes whose saved query filters on it. */
+  searchNodeCount: number
+}
+
+/**
+ * What `delete_tag` removed, so the caller can record the inverse.
+ *
+ * Read BEFORE the delete, inside the same transaction: afterwards there is
+ * nothing left to ask.
+ */
+export interface DeletedTag {
+  /** Every block that carried the tag. */
+  carriers: string[]
+  /** Property definition ids the tag's schema bound. */
+  bindings: string[]
+  /** The tag's block under the Tags anchor, if it had one. */
+  tagBlockId: string | null
+}
+
 // Returned by `get_missing_required_props` — one entry per required
 // property def the block hasn't yet filled for a given tag.
 export interface MissingRequiredProp {

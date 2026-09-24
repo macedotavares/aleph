@@ -20,6 +20,18 @@ export interface Workspace {
   page: Page
   dir: string
   close: () => Promise<void>
+  /**
+   * Quit and reopen against the same workspace, and return the new page.
+   *
+   * The org file is the source of truth and SQLite is a derived index, so a
+   * reload is the only way to ask whether a change actually landed in the
+   * file or merely in the index. Tag deletion is where that distinction bit:
+   * the tag block was trashed, `block_tags` kept every carrier, and the
+   * loader put the tag back on the next sync.
+   *
+   * Mutates `page` and `app` in place so a caller can keep using `ws`.
+   */
+  reopen: () => Promise<Page>
 }
 
 export async function launchWith(org: string): Promise<Workspace> {
@@ -44,15 +56,27 @@ export async function launchWith(org: string): Promise<Workspace> {
   // on a slow machine.
   await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
 
-  return {
+  const ws: Workspace = {
     app,
     page,
     dir,
     close: async () => {
-      await app.close().catch(() => {})
+      await ws.app.close().catch(() => {})
       rmSync(dir, { recursive: true, force: true })
     },
+    reopen: async () => {
+      await ws.app.close().catch(() => {})
+      const next = await electron.launch({
+        executablePath: APP,
+        args: [`--user-data-dir=${userData}`],
+      })
+      ws.app = next
+      ws.page = await next.firstWindow()
+      await ws.page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+      return ws.page
+    },
   }
+  return ws
 }
 
 const STAMP = '[2026-09-23 Wed 09:00]'

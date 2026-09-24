@@ -94,6 +94,41 @@ export async function recordDeletePlacementOrTrash(
   }
 }
 
+/**
+ * Delete a tag, and record the inverse.
+ *
+ * One service call does the work in one transaction; the commands are pushed
+ * afterwards as already-applied, the same shape `recordDeletePlacementOrTrash`
+ * uses. No new `Command` kind is needed — the store already inverts every
+ * piece of a tag delete:
+ *
+ *   removeTagProperty → addTagProperty   (re-seeds the per-block rows,
+ *                                         flipping 'trashed' back to 'tag')
+ *   removeTag         → addTag
+ *   trashBlock        → restoreBlock
+ *
+ * The ORDER is load-bearing. Undo replays inverses in reverse, so pushing
+ * bindings → carriers → tag block means undo runs restore → re-tag → re-bind.
+ * `addTagProperty` seeds rows on blocks that CURRENTLY carry the tag, so the
+ * tags have to be back before the bindings are; the other order silently
+ * restores a schema onto nothing.
+ */
+export async function recordDeleteTag(tag: string): Promise<void> {
+  const removed = await svc().deleteTag(tag)
+  await historyStore.batch(`delete-tag-${tag}`, async () => {
+    for (const propertyId of removed.bindings) {
+      historyStore.run({ kind: 'removeTagProperty', tag, propertyId })
+    }
+    for (const blockId of removed.carriers) {
+      historyStore.run({ kind: 'removeTag', blockId, tag })
+    }
+    if (removed.tagBlockId !== null) {
+      historyStore.run({ kind: 'trashBlock', blockId: removed.tagBlockId }, removed.tagBlockId)
+    }
+  }, removed.tagBlockId)
+  bridgeBump()
+}
+
 export async function recordRemovePropertyValue(
   valueId: string,
   propertyId: string,
