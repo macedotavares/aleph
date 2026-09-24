@@ -118,22 +118,25 @@ export function ensureLibraryPlacement(ctx: Ctx, blockId: string): void {
   if (isSchemaBlock(db, blockId)) {
     return
   }
-  // Calendar descendants (year/month/day blocks) live under Days and
-  // shouldn't be cloned into Library — promoting a day block via a
-  // property-value rebind would create a misleading second "home" for
-  // it under the Library tree.
-  const inCalendar =
+  // The calendar's own year/month/day blocks live under Days and shouldn't
+  // be cloned into Library — promoting a day block via a property-value
+  // rebind would create a misleading second "home" for it under the Library
+  // tree. Only those three levels: a block the user wrote INSIDE a day is
+  // ordinary content and gets its Library placement like any other. (This
+  // used to walk every ancestor, so tagging a block in a day node made no
+  // clone until the loader's backfill added one on the next launch.)
+  const isCalendarBlock =
     scalar<number>(
       db,
-      'WITH RECURSIVE chain(id) AS ( ' +
-        'SELECT parent_id FROM placements WHERE block_id = ? ' +
-        'UNION ' +
-        'SELECT p.parent_id FROM placements p JOIN chain c ON p.block_id = c.id ' +
+      'WITH RECURSIVE cal(id, depth) AS ( ' +
+        'SELECT block_id, 1 FROM placements WHERE parent_id = ? ' +
+        'UNION ALL ' +
+        'SELECT p.block_id, c.depth + 1 FROM placements p JOIN cal c ON p.parent_id = c.id WHERE c.depth < 3 ' +
         ') ' +
-        'SELECT EXISTS(SELECT 1 FROM chain WHERE id = ?)',
-      [blockId, DAYS_BLOCK_ID],
+        'SELECT EXISTS(SELECT 1 FROM cal WHERE id = ?)',
+      [DAYS_BLOCK_ID, blockId],
     ) ?? 0
-  if (inCalendar > 0) {
+  if (isCalendarBlock > 0) {
     return
   }
   const childCount =

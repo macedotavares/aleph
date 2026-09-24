@@ -27,7 +27,7 @@ import type {
   MissingRequiredProp,
   UnlinkedMentions,
 } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import { PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
 
@@ -39,6 +39,17 @@ import { PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js
 async function touchesDefinitions<T>(call: Promise<T>): Promise<T> {
   const result = await call
   bridgeBump([PROPERTY_DEFINITIONS_TOPIC])
+  return result
+}
+
+/**
+ * Tagging gives a block a Library placement (`ensureLibraryPlacement`), so
+ * the Library's child list and the block's rendering count change with it.
+ * Bumped here so a mounted Library shows the clone without a reload.
+ */
+async function touchesLibrary<T>(blockId: string, call: Promise<T>): Promise<T> {
+  const result = await call
+  bridgeBump([`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`])
   return result
 }
 
@@ -203,7 +214,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.reifyPlacementToWrapper(placementId)
   }
   getBlockTags(blockId: string) { return ipc.getBlockTags(blockId) }
-  addTag(blockId: string, tag: string) { return ipc.addTag(blockId, tag) }
+  addTag(blockId: string, tag: string) { return touchesLibrary(blockId, ipc.addTag(blockId, tag)) }
   removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
