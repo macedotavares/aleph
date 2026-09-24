@@ -41,13 +41,12 @@ import {
   FIELDS_KIND,
   OPTIONS_KIND,
   PROPERTIES_BLOCK_ID,
-  ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   flattenOrgLabel,
   indexToKey,
 } from '@aleph/org'
-import { optionsApply } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import {
   batchCountBlockMentions,
@@ -55,6 +54,7 @@ import {
   countBlockMentions,
   stripOrgLinks,
 } from './placements.js'
+import { isSchemaBlock } from './schema-blocks.js'
 
 const MONTH_NAMES: readonly string[] = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -101,15 +101,16 @@ export function ensureLibraryPlacement(ctx: Ctx, blockId: string): void {
   if (exists > 0) {
     return
   }
-  // Anchor blocks (Root, Library itself, Days, Tags, Properties) must
-  // never be placed under Library — they live at the workspace root.
-  if (
-    blockId === LIBRARY_BLOCK_ID ||
-    blockId === DAYS_BLOCK_ID ||
-    blockId === PROPERTIES_BLOCK_ID ||
-    blockId === ROOT_BLOCK_ID ||
-    blockId === TAGS_BLOCK_ID
-  ) {
+  // Anchor blocks (Root, Library itself, Calendar, Schema, Tags, Properties,
+  // Favorites) must never be placed under Library — they are the tree's fixed
+  // points.
+  if (ANCHOR_BLOCK_IDS.has(blockId)) {
+    return
+  }
+  // Nor may a tag block or a property definition. They are configuration, they
+  // live under Schema, and the Library's child list is the user's own. See
+  // `schema-blocks.ts`.
+  if (isSchemaBlock(db, blockId)) {
     return
   }
   // Calendar descendants (year/month/day blocks) live under Days and

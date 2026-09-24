@@ -155,6 +155,16 @@ Includes dark mode (`fixes_and_improvements.md:100`) and motion (`:39`).
 B0–B3 shipped 2026-09-11/14; window chrome and the icon scale (D11, D12)
 shipped 2026-09-22.
 
+**The Schema section** ✅ *(shipped 2026-09-24)* — plan in
+[`plans/schema-section.md`](./plans/schema-section.md). One sidebar entry
+replaces Tags and Properties, with a segmented switcher as the section's
+fixed chrome, and the org file grows a `Schema` anchor that owns both.
+Schema blocks stop taking Library placements: `difficulty` and `company`
+were listed among the Library's own children, because binding a property
+into a tag's `Fields` container runs `convertToClone`. Migration is a
+repair pass on load, one-way, verified against the real workspace — the
+whole-file diff is the anchor, the depth shift, and those two lines.
+
 **Key decisions already locked** (full log in the plan): `better-sqlite3`;
 uniorg for the org read path with a hand-ported serializer; **Aleph is
 GPL-3.0-or-later**; org bugs ported faithfully and fixed after parity;

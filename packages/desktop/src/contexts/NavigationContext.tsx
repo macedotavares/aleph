@@ -1,11 +1,31 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import {
+  LIBRARY_BLOCK_ID,
+  DAYS_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
+  TAGS_BLOCK_ID,
+} from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 
-export type Section = 'calendar' | 'library' | 'tags' | 'properties' | 'graph'
+export type Section = 'calendar' | 'library' | 'schema' | 'graph'
+
+/**
+ * The two halves of the Schema section.
+ *
+ * They are separate anchors in the tree and separate outliner roots, so the
+ * segment is part of the view: back/forward has to be able to return to the
+ * one the user was looking at.
+ */
+export type SchemaSegment = 'tags' | 'properties'
+
+export const SEGMENT_ROOT: Record<SchemaSegment, string> = {
+  tags: TAGS_BLOCK_ID,
+  properties: PROPERTIES_BLOCK_ID,
+}
 
 export type AppView =
-  | { type: 'section'; section: Section; focusBlockId?: string }
+  | { type: 'section'; section: Section; focusBlockId?: string; segment?: SchemaSegment }
   | {
       type: 'block'
       rootId: string
@@ -21,7 +41,10 @@ export type AppView =
 interface NavigationContextValue {
   view: AppView
   activeSection: Section
+  /** Which half of the Schema section the current view belongs to. */
+  activeSegment: SchemaSegment
   navigateToSection: (section: Section, opts?: { resetToRoot?: boolean }) => void
+  navigateToSchemaSegment: (segment: SchemaSegment) => void
   navigateToGraphFocused: (blockId: string) => void
   navigateToTag: (tag: string) => void
   navigateToBlock: (blockId: string, fullPath: string[], propertyContext?: string | null) => void
@@ -35,18 +58,34 @@ const NavigationContext = createContext<NavigationContextValue | null>(null)
 
 // Maps a section-anchor block id (first element of a full ancestor path)
 // to the Section it belongs to, for sidebar highlighting.
+//
+// Tags and Properties both answer `schema`: they are one sidebar entry now,
+// and the segmented switcher inside it is what tells them apart. SCHEMA itself
+// is trimmed from every ancestor path (`NON_NAVIGABLE_ANCHOR_IDS`), so it
+// should never arrive here — it is mapped anyway so a stray path is handled.
 function sectionForRoot(rootId: string): Section {
   if (rootId === DAYS_BLOCK_ID) return 'calendar'
-  if (rootId === PROPERTIES_BLOCK_ID) return 'properties'
   if (rootId === LIBRARY_BLOCK_ID) return 'library'
-  if (rootId === TAGS_BLOCK_ID) return 'tags'
+  if (rootId === PROPERTIES_BLOCK_ID || rootId === TAGS_BLOCK_ID || rootId === SCHEMA_BLOCK_ID) {
+    return 'schema'
+  }
   return 'library'
+}
+
+/** A section's landing view. Schema lands on Tags. */
+function sectionRoot(section: Section): AppView {
+  return section === 'schema'
+    ? { type: 'section', section, segment: 'tags' }
+    : { type: 'section', section }
 }
 
 function isSameView(a: AppView, b: AppView): boolean {
   if (a.type !== b.type) return false
   if (a.type === 'section' && b.type === 'section') {
     if (a.section !== b.section) return false
+    // Two schema views on different segments are distinct views, so switching
+    // Tags → Properties is an entry in the history stack.
+    if (a.segment !== (b as typeof a).segment) return false
     // Two graph views with different focus targets are distinct so the
     // history stack records the focus change.
     return a.focusBlockId === (b as typeof a).focusBlockId
@@ -63,7 +102,14 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const activeSection: Section =
     view.type === 'section' ? view.section
     : view.type === 'block' ? sectionForRoot(view.rootId)
-    : 'tags'
+    : 'schema'
+
+  // A block view inside the Schema section carries its segment in `rootId`;
+  // the section view carries it explicitly. Tags is the landing segment.
+  const activeSegment: SchemaSegment =
+    view.type === 'block'
+      ? (view.rootId === PROPERTIES_BLOCK_ID ? 'properties' : 'tags')
+      : (view.segment ?? 'tags')
 
   // Remember the last view per section, so clicking a sidebar item returns
   // the user to where they were inside that section instead of dumping
@@ -97,11 +143,17 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     // view — used by breadcrumb clicks where the user explicitly wants the
     // section index, not their previous spot inside it.
     if (opts?.resetToRoot) {
-      pushView({ type: 'section', section })
+      pushView(sectionRoot(section))
       return
     }
     const remembered = sectionViewsRef.current[section]
-    pushView(remembered ?? { type: 'section', section })
+    pushView(remembered ?? sectionRoot(section))
+  }, [pushView])
+
+  // Switching segments keeps the user inside the Schema section but changes
+  // the outliner root, so it is a navigation like any other.
+  const navigateToSchemaSegment = useCallback((segment: SchemaSegment) => {
+    pushView({ type: 'section', section: 'schema', segment })
   }, [pushView])
 
   const navigateToGraphFocused = useCallback((blockId: string) => {
@@ -141,7 +193,10 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (fullPath.length === 0) {
       if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [] })
       else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' })
-      else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'properties' })
+      else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'schema', segment: 'properties' })
+      else if (blockId === TAGS_BLOCK_ID || blockId === SCHEMA_BLOCK_ID) {
+        pushView({ type: 'section', section: 'schema', segment: 'tags' })
+      }
       return
     }
     const rootId = fullPath[0]!
@@ -172,7 +227,9 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     <NavigationContext.Provider value={{
       view,
       activeSection,
+      activeSegment,
       navigateToSection,
+      navigateToSchemaSegment,
       navigateToGraphFocused,
       navigateToTag,
       navigateToBlock,

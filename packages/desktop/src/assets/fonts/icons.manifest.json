@@ -23,13 +23,13 @@
     "library_books",
     "light_mode",
     "restart_alt",
+    "schema",
     "search",
     "sell",
     "today",
-    "tune",
     "unfold_more"
   ],
-  "bytes": 31568,
+  "bytes": 31924,
   "source": "Material Symbols Rounded (Apache-2.0), subset via the Google Fonts icon_names API",
   "axes": "FILL 0..1, GRAD -50..200, opsz 20..48, wght 100..700"
 }

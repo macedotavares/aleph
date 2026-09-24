@@ -8,6 +8,7 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
@@ -16,9 +17,9 @@ import { nowMs, type Ctx } from './context.js'
 const NODE_LABEL_MAX_CHARS = 80
 
 /**
- * The five structural anchors. Note this deliberately excludes Favorites:
- * the graph's anchor filter predates that anchor and still lists only these
- * five, so a Favorites node would be drawn like any other block.
+ * The six structural anchors. Note this deliberately excludes Favorites:
+ * the graph's anchor filter predates that anchor and still omits it, so a
+ * Favorites node would be drawn like any other block.
  */
 export function isAnchor(id: string): boolean {
   return (
@@ -26,7 +27,8 @@ export function isAnchor(id: string): boolean {
     id === LIBRARY_BLOCK_ID ||
     id === DAYS_BLOCK_ID ||
     id === TAGS_BLOCK_ID ||
-    id === PROPERTIES_BLOCK_ID
+    id === PROPERTIES_BLOCK_ID ||
+    id === SCHEMA_BLOCK_ID
   )
 }
 

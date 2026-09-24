@@ -5,6 +5,7 @@ import {
   DAYS_BLOCK_ID,
   TAGS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
 } from '@aleph/shared'
 import type { Block, Placement } from '@aleph/shared'
 import { getBlockRole } from './block-role.js'
@@ -33,6 +34,9 @@ describe('getBlockRole', () => {
     })
     expect(getBlockRole(block(PROPERTIES_BLOCK_ID), placement(null), [])).toEqual({
       role: 'anchor', anchor: 'properties',
+    })
+    expect(getBlockRole(block(SCHEMA_BLOCK_ID), placement(ROOT_BLOCK_ID), [ROOT_BLOCK_ID])).toEqual({
+      role: 'anchor', anchor: 'schema',
     })
   })
 

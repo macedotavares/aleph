@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { seedIfNeeded } from '../db/seed.js'
+import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
   indexToKey,
@@ -19,28 +19,20 @@ import {
   parsePropertyValues,
   parseSolePlacementHeading,
   resolveDrawerKey,
+  ANCHOR_IDS,
+  DAYS_BLOCK_ID,
   FIELDS_KIND,
+  LIBRARY_BLOCK_ID,
   OPTIONS_KIND,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
+  TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   slugifyPropertyName,
   type OrgBlock,
 } from '@aleph/org'
-
-const ROOT_BLOCK_ID = '00000000-0000-0000-0000-000000000001'
-const LIBRARY_BLOCK_ID = '00000000-0000-0000-0000-000000000002'
-const DAYS_BLOCK_ID = '00000000-0000-0000-0000-000000000003'
-const TAGS_BLOCK_ID = '00000000-0000-0000-0000-000000000004'
-const PROPERTIES_BLOCK_ID = '00000000-0000-0000-0000-000000000005'
-const FAVORITES_BLOCK_ID = '00000000-0000-0000-0000-000000000006'
-
-const ANCHOR_IDS = [
-  ROOT_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
-  DAYS_BLOCK_ID,
-  TAGS_BLOCK_ID,
-  PROPERTIES_BLOCK_ID,
-  FAVORITES_BLOCK_ID,
-] as const
+import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 
 export interface LoadOptions {
   /**
@@ -133,11 +125,15 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // deterministic. `now` applies only to a genuinely new workspace, where
     // there is no Root either.
     const anchorFallback = parsedAnchorCreated.get(ROOT_BLOCK_ID) ?? now
+    // Created with its label, which only matters for an anchor the file does
+    // not carry — a workspace written before Schema existed. One that IS in
+    // the file has its content overwritten by the main tree pass below, so
+    // whatever the user's file says still wins.
     const insertAnchor = db.prepare(
-      "INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '', NULL, ?, ?)",
+      'INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
     )
     for (const id of ANCHOR_IDS) {
-      insertAnchor.run(id, parsedAnchorCreated.get(id) ?? anchorFallback, now)
+      insertAnchor.run(id, ANCHOR_LABELS[id] ?? '', parsedAnchorCreated.get(id) ?? anchorFallback, now)
     }
 
     if (tableExists(db, 'tag_schemas')) db.prepare('DELETE FROM tag_schemas').run()
@@ -940,6 +936,7 @@ function runRepairPasses(
       DAYS_BLOCK_ID,
       TAGS_BLOCK_ID,
       PROPERTIES_BLOCK_ID,
+      SCHEMA_BLOCK_ID,
     ]
     const placeholders = anchors.map(() => '?').join(',')
     const needsLibrary = (
@@ -978,4 +975,10 @@ function runRepairPasses(
   ).run()
 
   // 11. The FTS rebuild happens after COMMIT, in the caller.
+
+  // 12. Schema blocks are configuration, so they get no entry of their own in
+  //     the Library. Binding a property into a tag's `Fields` container used
+  //     to file the definition there, which is how `difficulty` and `company`
+  //     ended up listed between `Varatojo` and `Ethan Sorel`.
+  dropSchemaBlocksFromLibrary(db)
 }

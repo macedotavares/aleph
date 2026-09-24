@@ -14,6 +14,7 @@ import {
   DAYS_BLOCK_ID,
   TAGS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
 } from '@aleph/shared'
 
 const ANCHOR_ROLE: Record<string, Extract<BlockRole, { role: 'anchor' }>> = {
@@ -22,6 +23,7 @@ const ANCHOR_ROLE: Record<string, Extract<BlockRole, { role: 'anchor' }>> = {
   [DAYS_BLOCK_ID]: { role: 'anchor', anchor: 'days' },
   [TAGS_BLOCK_ID]: { role: 'anchor', anchor: 'tags' },
   [PROPERTIES_BLOCK_ID]: { role: 'anchor', anchor: 'properties' },
+  [SCHEMA_BLOCK_ID]: { role: 'anchor', anchor: 'schema' },
 }
 
 export function getBlockRole(

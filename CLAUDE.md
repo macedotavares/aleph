@@ -88,7 +88,8 @@ the format contract.
 1. **Property drawers are written only when needed.** A block gets a
    `:PROPERTIES:` drawer (with `:ID:` and `:CREATED:`) only if at least one
    of these conditions is true:
-   - It is an anchor block (Root, Library, Days, Tags, Properties)
+   - It is an anchor block (Root, Library, Days, Schema, Tags, Properties,
+     Favorites)
    - It is referenced by an `[[id:…]]` link in another block's content
    - It has one or more supertags
    - It has one or more non-empty property values

@@ -806,3 +806,80 @@
   gap: var(--space-2);
   margin-top: var(--space-5);
 }
+
+/* --- Segmented control ---------------------------------------------------
+   A row of mutually exclusive options on a sunken track, the selected one
+   raised by surface colour alone. No box-shadow: a lift here would read as a
+   floating panel, and `surface-ratchet.test.ts` reserves that pairing for the
+   one place a floating surface is painted. */
+.segmented-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.segmented-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-5);
+  border: none;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-base);
+  cursor: pointer;
+  transition: background 0.12s ease-out, color 0.12s ease-out;
+}
+
+.segmented-option:hover:not(.segmented-option--selected) {
+  color: var(--ink);
+}
+
+.segmented-option--selected {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.segmented-option:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* --- Schema section chrome -----------------------------------------------
+   Sticks below the frosted titlebar band so it stays legible at every depth
+   of the section — including a hoisted tag, where the breadcrumb below it
+   changes but the answer to "which half of Schema is this?" should not have
+   to be re-derived. */
+.schema-switcher {
+  position: sticky;
+  /* Zero. `.app-main` carries the chrome clearance as padding, and a sticky
+     child is offset from its scroll container's CONTENT box — which already
+     starts below the band. Setting `--chrome-band` here pushed the switcher a
+     further 52px down, over the first two rows. */
+  top: 0;
+  z-index: 5;
+  padding-block: var(--space-3);
+  /* Matches `.app-layout`, so rows pass under an opaque strip the same
+     colour as the page. */
+  background: var(--color-bg);
+}
+
+/* The 8px between the frosted band and where content starts. The band is
+   translucent and the switcher sticks below that gap, so without this a
+   scrolled row shows through the sliver between them. */
+.schema-switcher::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: calc(var(--chrome-inset) - var(--chrome-band));
+  background: var(--color-bg);
+}

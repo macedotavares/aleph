@@ -4,12 +4,17 @@ import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
 import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
+import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
-import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
+import {
+  NavigationProvider,
+  SEGMENT_ROOT,
+  useNavigationContext,
+} from './contexts/NavigationContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import type { Section } from './contexts/NavigationContext.js'
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
@@ -103,18 +108,16 @@ function MainTitlebar({
 const SECTION_LABELS: Record<Section, string> = {
   calendar: 'Calendar',
   library: 'Library',
-  tags: 'Tags',
-  properties: 'Properties',
+  schema: 'Schema',
   graph: 'Graph',
 }
 
-const SECTIONS: Section[] = ['calendar', 'library', 'tags', 'properties', 'graph']
+const SECTIONS: Section[] = ['calendar', 'library', 'schema', 'graph']
 
 const SECTION_ICONS: Record<Section, string> = {
   calendar: 'calendar_today',
   library: 'library_books',
-  tags: 'sell',
-  properties: 'tune',
+  schema: 'schema',
   graph: 'hub',
 }
 
@@ -318,7 +321,7 @@ function CalendarSection() {
 }
 
 function AppContent() {
-  const { view } = useNavigationContext()
+  const { view, activeSection } = useNavigationContext()
   const { bump } = useDataVersion()
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -436,25 +439,34 @@ function AppContent() {
       body = <CalendarSection />
     } else if (section === 'graph') {
       body = <GraphView focusBlockId={view.focusBlockId ?? null} />
+    } else if (section === 'schema') {
+      // Both halves of Schema are anchors rendered by the outliner. Tags used
+      // to have a bespoke `TagsSection` that listed tag NAMES from a search
+      // and hand-rolled the row markup with `hasHiddenContent={false}` — so a
+      // tag could never show a child, whatever the data said, and the
+      // `Fields` / `Template` containers under it were unreachable. A tag is a
+      // block; this renders it as one.
+      //
+      // No `title`: the switcher above carries the screen's identity, and a
+      // "Tags" heading under a selected "Tags" segment says it twice.
+      const blockId = SEGMENT_ROOT[view.segment ?? 'tags']
+      body = <Outliner key={`root:${blockId}`} rootId={blockId} />
     } else {
-      // Tags joins Library and Properties: an anchor, rendered by the
-      // outliner. It used to have a bespoke `TagsSection` that listed tag
-      // NAMES from a search and hand-rolled the row markup with
-      // `hasHiddenContent={false}` — so a tag could never show a child,
-      // whatever the data said, and the `Fields` / `Template` containers
-      // under it were unreachable. A tag is a block; this renders it as one.
-      const blockId =
-        section === 'library'
-          ? LIBRARY_BLOCK_ID
-          : section === 'tags'
-            ? TAGS_BLOCK_ID
-            : PROPERTIES_BLOCK_ID
-      body = <Outliner key={`root:${blockId}`} rootId={blockId} title={SECTION_LABELS[section]} />
+      body = (
+        <Outliner
+          key={`root:${LIBRARY_BLOCK_ID}`}
+          rootId={LIBRARY_BLOCK_ID}
+          title={SECTION_LABELS[section]}
+        />
+      )
     }
   }
 
   return (
     <>
+      {/* Fixed chrome: present at every depth inside Schema, so drilling into
+          a tag still shows which half of the configuration it belongs to. */}
+      {activeSection === 'schema' && <SchemaSwitcher />}
       {body}
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
     </>

@@ -12,12 +12,12 @@
 // price of having one renderer, and the reason to keep the receipts.
 
 import { expect, test } from '@playwright/test'
-import { launchWith, VALUE_EDITING } from './workspace.js'
+import { gotoSection, launchWith, VALUE_EDITING } from './workspace.js'
 import type { Page, ElectronApplication } from 'playwright'
 
 /** Open `Draft`'s properties pane, where both bound properties are empty. */
 async function openDraft(page: Page) {
-  await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
+  await gotoSection(page, 'Library')
   await page.waitForTimeout(500)
   await page
     .locator('.outline-item-row')

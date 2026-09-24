@@ -50,7 +50,7 @@ export type BlockRole =
   | { role: 'search' }
   | { role: 'property-definition' }
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
-  | { role: 'anchor'; anchor: 'root' | 'library' | 'days' | 'tags' | 'properties' }
+  | { role: 'anchor'; anchor: 'root' | 'library' | 'days' | 'tags' | 'properties' | 'schema' }
 
 export interface Block {
   id: string           // UUID v4

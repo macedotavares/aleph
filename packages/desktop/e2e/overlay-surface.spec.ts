@@ -12,7 +12,7 @@
 // has to.
 
 import { expect, test } from '@playwright/test'
-import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
 
 function row(page: Page, text: string) {
@@ -40,8 +40,7 @@ test.describe('overlays are painted', () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.locator('.sidebar-item-label', { hasText: 'Properties' }).first().click()
-      await page.waitForTimeout(500)
+      await gotoSection(page, 'Properties')
       await row(page, 'notes').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(500)
 
@@ -77,8 +76,7 @@ test.describe('overlays are painted', () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
-      await page.waitForTimeout(500)
+      await gotoSection(page, 'Library')
       await row(page, 'Write the thing').click({ button: 'right' })
       await page.waitForTimeout(400)
 
@@ -128,8 +126,7 @@ test.describe('overlays are painted', () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
-      await page.waitForTimeout(500)
+      await gotoSection(page, 'Library')
       await row(page, 'Write the thing').locator('.block-editor-input').first().click()
       await page.keyboard.press('End')
       await page.keyboard.type(' @')
@@ -163,8 +160,7 @@ test.describe('overlays are painted', () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
-      await page.waitForTimeout(500)
+      await gotoSection(page, 'Library')
       await row(page, 'Write the thing').click({ button: 'right' })
       await page.waitForTimeout(400)
       await expect(page.locator('.block-context-menu.overlay-surface')).toHaveCount(1)

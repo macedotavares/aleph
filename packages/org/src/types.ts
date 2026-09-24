@@ -78,19 +78,22 @@ export const RESERVED_KEYS: readonly string[] = [
 // the contract, and both the main process and the renderer read these).
 export { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/shared'
 
-export const ROOT_BLOCK_ID = '00000000-0000-0000-0000-000000000001'
-export const LIBRARY_BLOCK_ID = '00000000-0000-0000-0000-000000000002'
-export const DAYS_BLOCK_ID = '00000000-0000-0000-0000-000000000003'
-export const TAGS_BLOCK_ID = '00000000-0000-0000-0000-000000000004'
-export const PROPERTIES_BLOCK_ID = '00000000-0000-0000-0000-000000000005'
-export const FAVORITES_BLOCK_ID = '00000000-0000-0000-0000-000000000006'
-
-/** Blocks that always get an `:ID:` drawer regardless of link status. */
-export const ANCHOR_IDS: readonly string[] = [
+// So are the anchor ids. They were declared here too until a seventh anchor
+// (Schema) had to be added in four places at once — here, `@aleph/shared`,
+// `db/seed.ts` and `org-sync/load.ts` — which is how a hardcoded uuid drifts.
+// Re-exported so the main process can keep importing them from `@aleph/org`.
+export {
   ROOT_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
   TAGS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   FAVORITES_BLOCK_ID,
-]
+  SCHEMA_BLOCK_ID,
+  NON_NAVIGABLE_ANCHOR_IDS,
+} from '@aleph/shared'
+
+import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
+
+/** Blocks that always get an `:ID:` drawer regardless of link status. */
+export const ANCHOR_IDS: readonly string[] = [...ANCHOR_BLOCK_IDS]

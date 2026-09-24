@@ -17,7 +17,7 @@
 // surface never asked. So this drives the packaged app.
 
 import { expect, test } from '@playwright/test'
-import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
 
 /** Every settings row label currently on screen, in order. */
@@ -54,11 +54,6 @@ function row(page: Page, text: string) {
  */
 async function expand(page: Page, text: string) {
   await row(page, text).locator('.outline-item-bullet').first().click()
-  await page.waitForTimeout(400)
-}
-
-async function gotoSection(page: Page, label: string) {
-  await page.locator('.sidebar-item-label', { hasText: label }).first().click()
   await page.waitForTimeout(400)
 }
 

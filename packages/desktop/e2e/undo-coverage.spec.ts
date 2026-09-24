@@ -10,7 +10,7 @@
 // one back on screen — not merely in the database.
 
 import { expect, test } from '@playwright/test'
-import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
 
 function row(page: Page, text: string) {
@@ -22,11 +22,6 @@ function row(page: Page, text: string) {
       }),
     })
     .first()
-}
-
-async function gotoSection(page: Page, label: string) {
-  await page.locator('.sidebar-item-label', { hasText: label }).first().click()
-  await page.waitForTimeout(400)
 }
 
 /** The value shown on the settings row labelled `label`. */

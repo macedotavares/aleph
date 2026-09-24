@@ -207,10 +207,11 @@ describe('property options survive the org file', () => {
       loadWorkspace(db, SOURCE)
       return serializeWorkspace(db)
     })
-    // Level 4: the def sits at level 3 under the Properties anchor.
-    expect(out).toContain('\n**** Backlog\n')
-    expect(out).toContain('\n**** Todo\n')
-    expect(out).toContain('\n**** Doing\n')
+    // Level 5: Properties is level 3 (under the Schema anchor), so the def
+    // sits at level 4 and its options one below that.
+    expect(out).toContain('\n***** Backlog\n')
+    expect(out).toContain('\n***** Todo\n')
+    expect(out).toContain('\n***** Doing\n')
   })
 
   it('still has the options after a second load of its own output', () => {
@@ -268,9 +269,9 @@ describe('property options survive the org file', () => {
       return serializeWorkspace(db)
     })
     const lines = out.split('\n')
-    const at = lines.findIndex(l => l === '*** priority')
+    const at = lines.findIndex(l => l === '**** priority')
     expect(at).toBeGreaterThan(-1)
     // Drawer, then end of file — no synthesised child under a bare def.
-    expect(lines.slice(at + 1).filter(l => l.startsWith('****'))).toEqual([])
+    expect(lines.slice(at + 1).filter(l => l.startsWith('*****'))).toEqual([])
   })
 })

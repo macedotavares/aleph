@@ -14,10 +14,15 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
-import { isWholeWordMatch, pickCanonicalPlacement, stripOrgLinks } from './placements.js'
+import {
+  convertToClone,
+  isWholeWordMatch,
+  pickCanonicalPlacement,
+  stripOrgLinks,
+} from './placements.js'
 
 let dir: string
 let db: Database
@@ -152,5 +157,46 @@ describe('stripOrgLinks', () => {
 
   it('leaves link-free content untouched', () => {
     expect(stripOrgLinks('plain text')).toBe('plain text')
+  })
+})
+
+describe('convertToClone and the Library', () => {
+  // The container the user @-mentioned into: a plain block under Library.
+  function container(): string {
+    insertBlock('c-parent', 'somewhere')
+    insertPlacement('p-cparent', 'c-parent', LIBRARY_BLOCK_ID, 'a0', 0)
+    insertBlock('host', 'a host block')
+    insertPlacement('p-host', 'host', 'c-parent', 'a0', 1)
+    return 'p-host'
+  }
+
+  it('files an ordinary referenced block in the Library', () => {
+    const host = container()
+    insertBlock('target', 'an ordinary block')
+    insertPlacement('p-target', 'target', 'c-parent', 'a1', 2)
+    convertToClone(ctx, host, 'target', 'z0')
+    const parents = db
+      .prepare('SELECT parent_id FROM placements WHERE block_id = ?')
+      .all('target') as Array<{ parent_id: string | null }>
+    expect(parents.map(r => r.parent_id)).toContain(LIBRARY_BLOCK_ID)
+  })
+
+  it('leaves a property definition out of it', () => {
+    // Binding a property into a tag's `Fields` container comes through here.
+    // Before the Schema anchor, that is how `difficulty` and `company` became
+    // Library entries in the real workspace.
+    insertBlock('def', 'difficulty')
+    insertPlacement('p-def', 'def', PROPERTIES_BLOCK_ID, 'a0', 2)
+    db.prepare(
+      'INSERT INTO property_definitions (id, type, multi, created_at, updated_at) ' +
+        "VALUES (?, 'text', 0, 0, 0)",
+    ).run('def')
+    convertToClone(ctx, container(), 'def', 'z0')
+    const parents = db
+      .prepare('SELECT parent_id FROM placements WHERE block_id = ?')
+      .all('def') as Array<{ parent_id: string | null }>
+    expect(parents.map(r => r.parent_id)).not.toContain(LIBRARY_BLOCK_ID)
+    // The reference itself is still made — only the filing is skipped.
+    expect(parents.map(r => r.parent_id)).toContain('c-parent')
   })
 })

@@ -1,4 +1,10 @@
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/shared'
+import {
+  LIBRARY_BLOCK_ID,
+  DAYS_BLOCK_ID,
+  NON_NAVIGABLE_ANCHOR_IDS,
+  PROPERTIES_BLOCK_ID,
+  TAGS_BLOCK_ID,
+} from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
@@ -8,6 +14,10 @@ const ROOT_LABELS: Record<string, string> = {
   [DAYS_BLOCK_ID]: 'Calendar',
   [LIBRARY_BLOCK_ID]: 'Library',
   [PROPERTIES_BLOCK_ID]: 'Properties',
+  // Missing until the Schema section landed, which sent every tag page
+  // through the unknown-anchor warn below and labelled the crumb from the
+  // anchor's own content.
+  [TAGS_BLOCK_ID]: 'Tags',
 }
 
 interface CrumbProps {
@@ -78,13 +88,13 @@ interface BreadcrumbBarProps {
 }
 
 export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext }: BreadcrumbBarProps) {
-  // ROOT is an internal anchor, never user-visible. Filter it out
-  // defensively in case it leaks through the navigation stack — but
+  // ROOT and SCHEMA are internal anchors, never user-visible. Filter them out
+  // defensively in case one leaks through the navigation stack — but
   // preserve the original index so onNavigate still pops the correct
   // ancestor from `hoistStack`.
   const visible = hoistStack
     .map((blockId, index) => ({ blockId, index }))
-    .filter((c) => c.blockId !== ROOT_BLOCK_ID)
+    .filter((c) => !NON_NAVIGABLE_ANCHOR_IDS.has(c.blockId))
 
   // When the breadcrumb walks the calendar tree, fetch the year and month
   // blocks once here so the day-node crumb (index 3 in stack) can render as

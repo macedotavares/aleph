@@ -1,37 +1,71 @@
 // Anchor seeding — a faithful port of src-tauri/src/db/seed.rs.
 //
-// The six anchors have hardcoded UUIDs and fixed positions under Root. They
+// The seven anchors have hardcoded UUIDs and fixed positions in the tree. They
 // are restored from trash unconditionally on every run: an anchor must never
 // stay deleted.
+//
+// The ids live in `@aleph/shared` and reach here through `@aleph/org`. They
+// used to be declared in this file as well, which meant adding the Schema
+// anchor would have meant writing the same uuid into four files.
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-
-export const ROOT_BLOCK_ID = '00000000-0000-0000-0000-000000000001'
-export const LIBRARY_BLOCK_ID = '00000000-0000-0000-0000-000000000002'
-export const DAYS_BLOCK_ID = '00000000-0000-0000-0000-000000000003'
-export const TAGS_BLOCK_ID = '00000000-0000-0000-0000-000000000004'
-export const PROPERTIES_BLOCK_ID = '00000000-0000-0000-0000-000000000005'
-export const FAVORITES_BLOCK_ID = '00000000-0000-0000-0000-000000000006'
-
-const ANCHOR_IDS = [
-  ROOT_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
+import {
+  ANCHOR_IDS,
   DAYS_BLOCK_ID,
-  TAGS_BLOCK_ID,
-  PROPERTIES_BLOCK_ID,
   FAVORITES_BLOCK_ID,
-] as const
+  LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
+  TAGS_BLOCK_ID,
+} from '@aleph/org'
 
-const ANCHOR_LABELS = ['Root', 'Library', 'Calendar', 'Tags', 'Properties', 'Favorites'] as const
+export {
+  DAYS_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
+  LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
+  TAGS_BLOCK_ID,
+}
 
-/** Library, Calendar, Tags, Properties and Favorites, with their positions under Root. */
+/**
+ * The heading text an anchor gets when it is CREATED.
+ *
+ * Only then. The org file wins afterwards — the Favorites anchor in the real
+ * workspace carries empty content and a plain `** Favorites` block sits beside
+ * it, and renaming the anchor to match would put two identical headings in the
+ * user's file over something they never asked for.
+ */
+export const ANCHOR_LABELS: Record<string, string> = {
+  [ROOT_BLOCK_ID]: 'Root',
+  [LIBRARY_BLOCK_ID]: 'Library',
+  [DAYS_BLOCK_ID]: 'Calendar',
+  [TAGS_BLOCK_ID]: 'Tags',
+  [PROPERTIES_BLOCK_ID]: 'Properties',
+  [FAVORITES_BLOCK_ID]: 'Favorites',
+  [SCHEMA_BLOCK_ID]: 'Schema',
+}
+
+/**
+ * Every anchor below Root: its label, its one legal parent, and its position
+ * there.
+ *
+ * Order matters — Schema is created before the two anchors parented to it.
+ *
+ * Tags and Properties sat under Root until the Schema anchor existed, so for
+ * any workspace written before it they are found in the wrong place and moved
+ * (see {@link ensureSeedPlacements}). That move is the whole migration.
+ */
 const CHILD_ANCHORS: ReadonlyArray<readonly [string, string, string]> = [
-  [LIBRARY_BLOCK_ID, 'Library', 'a0'],
-  [DAYS_BLOCK_ID, 'Calendar', 'a1'],
-  [TAGS_BLOCK_ID, 'Tags', 'a2'],
-  [PROPERTIES_BLOCK_ID, 'Properties', 'a3'],
-  [FAVORITES_BLOCK_ID, 'Favorites', 'a4'],
+  [LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, 'a0'],
+  [DAYS_BLOCK_ID, ROOT_BLOCK_ID, 'a1'],
+  [SCHEMA_BLOCK_ID, ROOT_BLOCK_ID, 'a2'],
+  [TAGS_BLOCK_ID, SCHEMA_BLOCK_ID, 'a0'],
+  [PROPERTIES_BLOCK_ID, SCHEMA_BLOCK_ID, 'a1'],
+  [FAVORITES_BLOCK_ID, ROOT_BLOCK_ID, 'a4'],
 ]
 
 export function seedIfNeeded(db: Database): void {
@@ -53,12 +87,21 @@ export function seedIfNeeded(db: Database): void {
   const insert = db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   )
-  ANCHOR_IDS.forEach((id, i) => insert.run(id, ANCHOR_LABELS[i], now, now))
+  for (const id of ANCHOR_IDS) insert.run(id, ANCHOR_LABELS[id] ?? '', now, now)
 
   ensureSeedPlacements(db)
 }
 
-/** Guarantee the five child anchors exist as blocks and sit under Root. */
+/**
+ * Guarantee every child anchor exists as a block and sits at its one legal
+ * parent.
+ *
+ * Runs after the org load, which rebuilds `placements` from the file — so for
+ * a file that still carries the old shape this is where Tags and Properties
+ * are moved under Schema. The placement is UPDATED in place: `placements`
+ * children reference the parent BLOCK, so the subtree rides along untouched. A
+ * delete-and-insert would have taken it with them.
+ */
 function ensureSeedPlacements(db: Database): void {
   const now = Date.now()
 
@@ -70,16 +113,33 @@ function ensureSeedPlacements(db: Database): void {
   const insertBlock = db.prepare(
     'INSERT OR IGNORE INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   )
-  const countPlacement = db.prepare(
-    'SELECT COUNT(*) AS n FROM placements WHERE block_id = ? AND parent_id = ?',
+  const findPlacement = db.prepare(
+    'SELECT id FROM placements WHERE block_id = ? AND parent_id = ?',
   )
   const insertPlacement = db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   )
+  // One anchor, one placement. A second one would render the anchor twice and
+  // make the serializer emit its whole subtree as a clone link.
+  const dropElsewhere = db.prepare(
+    'DELETE FROM placements WHERE block_id = ? AND (parent_id IS NULL OR parent_id != ?)',
+  )
+  const movePlacement = db.prepare(
+    'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?',
+  )
+  const findAnywhere = db.prepare(
+    'SELECT id FROM placements WHERE block_id = ? ORDER BY created_at ASC LIMIT 1',
+  )
 
-  for (const [blockId, label, position] of CHILD_ANCHORS) {
-    insertBlock.run(blockId, label, now, now)
-    const { n } = countPlacement.get(blockId, ROOT_BLOCK_ID) as { n: number }
-    if (n === 0) insertPlacement.run(randomUUID(), blockId, ROOT_BLOCK_ID, position, now)
+  for (const [blockId, parentId, position] of CHILD_ANCHORS) {
+    insertBlock.run(blockId, ANCHOR_LABELS[blockId] ?? '', now, now)
+
+    const here = findPlacement.get(blockId, parentId) as { id: string } | undefined
+    if (here === undefined) {
+      const misplaced = findAnywhere.get(blockId) as { id: string } | undefined
+      if (misplaced !== undefined) movePlacement.run(parentId, position, misplaced.id)
+      else insertPlacement.run(randomUUID(), blockId, parentId, position, now)
+    }
+    dropElsewhere.run(blockId, parentId)
   }
 }

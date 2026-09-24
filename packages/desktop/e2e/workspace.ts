@@ -79,6 +79,26 @@ export async function launchWith(org: string): Promise<Workspace> {
   return ws
 }
 
+/**
+ * Open a section by its sidebar label.
+ *
+ * `Tags` and `Properties` are no longer sidebar entries — they are the two
+ * segments of the Schema section — so those two labels take the extra click
+ * through the switcher. Call sites keep naming the destination they mean.
+ */
+export async function gotoSection(page: Page, label: string): Promise<void> {
+  const segment = label === 'Tags' || label === 'Properties'
+  await page
+    .locator('.sidebar-item-label', { hasText: segment ? 'Schema' : label })
+    .first()
+    .click()
+  await page.waitForTimeout(400)
+  if (segment) {
+    await page.locator('.segmented-option', { hasText: label }).first().click()
+    await page.waitForTimeout(400)
+  }
+}
+
 const STAMP = '[2026-09-23 Wed 09:00]'
 const STATUS = 'a1000000-0000-4000-a000-0000000000a1'
 const NOTES = 'a1000000-0000-4000-a000-0000000000a2'

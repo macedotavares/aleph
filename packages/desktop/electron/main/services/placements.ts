@@ -11,6 +11,7 @@ import {
   ANCHOR_BLOCK_IDS,
   FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
+  NON_NAVIGABLE_ANCHOR_IDS,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/shared'
@@ -31,6 +32,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
   reconcileTagFields,
 } from './blocks.js'
+import { isSchemaBlock } from './schema-blocks.js'
 
 /**
  * Path used to render the breadcrumb bar above a hoisted block.
@@ -572,11 +574,17 @@ export function convertToClone(
 
   const parentIsLibrary = parentId === LIBRARY_BLOCK_ID
 
+  // A tag block or a property definition is configuration and keeps its one
+  // home under Schema. This is the path that filed `difficulty` and `company`
+  // in the Library: binding a property into a tag's `Fields` container is a
+  // reference, and every reference used to grant citizenship.
+  const isSchema = isSchemaBlock(ctx.db, referencedBlockId)
+
   // Skip the explicit Library ensure when the container itself lives in
   // Library — the new-placement insert below covers the invariant in one
   // step and avoids the double-insert collision. The Library placement is
   // a "filed under" entry, not a reference — keeps is_reference=0.
-  if (!hasLibraryPlacement && !parentIsLibrary) {
+  if (!hasLibraryPlacement && !parentIsLibrary && !isSchema) {
     const libPlacementId = randomUUID()
     ctx.db
       .prepare(
@@ -971,13 +979,13 @@ export function buildAncestorPaths(
     if (content !== undefined) contentMap.set(id, content)
   }
 
-  // Convert to AncestorEntry lists. Drop ROOT — it's an internal anchor
+  // Convert to AncestorEntry lists. Drop ROOT and SCHEMA — internal anchors
   // that should never be exposed in breadcrumbs (matches the behavior of
   // getBlockAncestors).
   const result = new Map<string, AncestorEntry[]>()
   for (const [pid, ids] of pathsRaw) {
     const entries: AncestorEntry[] = ids
-      .filter((id) => id !== ROOT_BLOCK_ID)
+      .filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
       .map((id) => ({ blockId: id, content: contentMap.get(id) ?? '' }))
     result.set(pid, entries)
   }
@@ -1549,8 +1557,10 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
   }
 
   path.reverse()
-  // ROOT is not exposed in navigation — trim it from breadcrumb paths.
-  return path.filter((id) => id !== ROOT_BLOCK_ID)
+  // ROOT and SCHEMA are not exposed in navigation — trim them from breadcrumb
+  // paths. The first entry that survives becomes the view's `rootId`, so
+  // leaving Schema in would root a tag page one level above the Tags anchor.
+  return path.filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
 }
 
 // --- hoist breadcrumbs (ancestors + optional property-field suffix) --------
@@ -1577,7 +1587,7 @@ function walkAncestors(ctx: Ctx, startId: string): string[] {
     }
   }
   path.reverse()
-  return path.filter((id) => id !== ROOT_BLOCK_ID)
+  return path.filter((id) => !NON_NAVIGABLE_ANCHOR_IDS.has(id))
 }
 
 function fetchAncestorEntries(ctx: Ctx, ids: string[]): AncestorEntry[] {

@@ -386,7 +386,7 @@ The private graph is stored in a single `.org` file. This is the canonical, huma
 
 SQLite (via rusqlite, accessed from Tauri's Rust backend) is maintained as a structured index derived from the org file. It is used for fast querying — searching blocks, resolving backlinks, powering Search nodes — but it is never written to independently of the org file. If the SQLite index is deleted or becomes inconsistent, it is rebuilt by re-parsing the org file.
 
-The org file structure is the block hierarchy. Heading nesting is parent/child. Heading sequence is sibling order. Every block has an org ID property (`:ID:`) that is its stable UUID address. The three special blocks (Root, Library, Days) are top-level headings with hardcoded IDs, seeded on first run.
+The org file structure is the block hierarchy. Heading nesting is parent/child. Heading sequence is sibling order. Every block has an org ID property (`:ID:`) that is its stable UUID address. The anchors — Root, Library, Calendar, Schema, Favorites, and Schema's two children Tags and Properties — have hardcoded IDs and are seeded on first run. All but Tags and Properties are direct children of Root; those two live under Schema, which is the workspace's configuration home.
 
 **Org parser:** uniorg is the JS/TS org parser used in the frontend for rendering and editing. Rust-side parsing (for index maintenance) uses a Rust org parser; the specific library is TBD but org-rs is the leading candidate.
 
@@ -469,17 +469,23 @@ The canonical layer of the workspace. Universal registry of all promoted blocks.
 
 Built-in daily note nodes. Today's Day node is auto-created on app open; others on demand. Default home on launch (user-configurable post-MVP). Roles: capture/inbox, journal, task list, daily anchor. Tagged with system tag `#day` — not promoted to Library. In the org file, Days is a top-level heading (`* Days`) with each day as a dated subheading.
 
-### 6.4 Properties
+### 6.4 Schema
 
-Schema-level field definitions. Defined on supertags or assigned ad hoc. Stored in `:PROPERTIES:` drawers. Queryable by Search nodes.
+The workspace's configuration home, and the parent of the Tags and Properties anchors (`** Schema` under Root, with `*** Tags` and `*** Properties` beneath it). It is structural only: the UI surfaces it as one sidebar entry whose two segments are Tags and Properties, and it never appears as a breadcrumb or a row of its own.
 
-### 6.5 Search Nodes
+Nothing under Schema is filed in the Library. A tag block and a property definition are configuration; they render in every properties table where they are used, and the Library's child list stays the user's own. Option blocks below a definition are the exception — they are ordinary value nodes and keep their Library entries.
+
+### 6.5 Properties
+
+Schema-level field definitions. Defined on supertags or assigned ad hoc. Stored in `:PROPERTIES:` drawers. Queryable by Search nodes. The definitions live under the Properties anchor, which is a child of Schema.
+
+### 6.6 Search Nodes
 
 Live, reactive filtered views. Query by type, property values, full text, date ranges, relative queries, schema or ad hoc properties. List view only for MVP. Rendering layer decoupled from query layer. Post-MVP: semantic vector matching mode.
 
 **Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own.
 
-### 6.6 Functions *(post-MVP)*
+### 6.7 Functions *(post-MVP)*
 
 #### Design philosophy
 
@@ -1168,6 +1174,19 @@ The canonical data store is a single `.org` file per workspace. Its structure:
 ** 2026-03-15
    :PROPERTIES:
    :ID: <uuid>
+   :END:
+
+* Schema
+  :PROPERTIES:
+  :ID: 00000000-0000-0000-0000-000000000007
+  :END:
+** Tags
+   :PROPERTIES:
+   :ID: 00000000-0000-0000-0000-000000000004
+   :END:
+** Properties
+   :PROPERTIES:
+   :ID: 00000000-0000-0000-0000-000000000005
    :END:
 ```
 

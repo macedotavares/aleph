@@ -10,7 +10,7 @@
 // there is nowhere for them to diverge. This test is what says so.
 
 import { expect, test } from '@playwright/test'
-import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
 
 function row(page: Page, text: string) {
@@ -38,8 +38,7 @@ async function expand(page: Page, text: string) {
  * ordinary hoisted block.
  */
 async function gotoTagsRoot(page: Page) {
-  await page.locator('.sidebar-item-label', { hasText: 'Tags' }).first().click()
-  await page.waitForTimeout(400)
+  await gotoSection(page, 'Tags')
   const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
   if (await crumb.count() > 0) {
     await crumb.click()
@@ -64,8 +63,7 @@ test.describe('one tag, one page', () => {
     const { page } = ws
     try {
       // ---- route A: click the tag pill on a tagged block ---------------
-      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
-      await page.waitForTimeout(400)
+      await gotoSection(page, 'Library')
       await page.locator('.block-tag', { hasText: 'task' }).first().click()
       await page.waitForTimeout(700)
       const viaPill = await pageShape(page)
@@ -139,8 +137,7 @@ test.describe('one tag, one page', () => {
 
       await expect(row(page, 'publisher')).toBeVisible()
       // …and it is a real definition under the Properties anchor.
-      await page.locator('.sidebar-item-label', { hasText: 'Properties' }).first().click()
-      await page.waitForTimeout(500)
+      await gotoSection(page, 'Properties')
       await expect(row(page, 'publisher')).toBeVisible()
     } finally {
       await ws.close()
@@ -157,8 +154,7 @@ test.describe('a tag is a block wherever it appears', () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.locator('.sidebar-item-label', { hasText: 'Properties' }).first().click()
-      await page.waitForTimeout(500)
+      await gotoSection(page, 'Properties')
       await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(800)
 
@@ -199,8 +195,7 @@ test.describe('parity case B — a property value is a block', () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
-      await page.waitForTimeout(600)
+      await gotoSection(page, 'Library')
       // The properties panel hangs below the row, so the row has to be open.
       await expand(page, 'Write the thing')
       const value = page.locator('.property-table-values .outline-item-row').first()
