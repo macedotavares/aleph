@@ -10,7 +10,7 @@ import {
 } from 'd3-force'
 import { drag as d3Drag } from 'd3-drag'
 import { select } from 'd3-selection'
-import { zoom as d3Zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom'
+import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
 import type { GraphData, GraphEdge, GraphNode } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -496,13 +496,12 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> = d3Zoom<SVGSVGElement, unknown>()
       .scaleExtent([0.2, 4])
       .filter(event => {
-        // Block pan-drags that originate on a node so node-drag wins, but let
-        // wheel events through — otherwise scroll-zoom dies whenever the
-        // cursor sits over a node.
-        if (event.type !== 'wheel') {
-          const target = event.target as Element | null
-          if (target && target.closest('[data-graph-node]')) return false
-        }
+        // Wheel input is ours (see `onWheel` below): d3's wheel handler zooms
+        // on every scroll, which turns a two-finger swipe into a zoom.
+        if (event.type === 'wheel') return false
+        // Block pan-drags that originate on a node so node-drag wins.
+        const target = event.target as Element | null
+        if (target && target.closest('[data-graph-node]')) return false
         return !event.ctrlKey && !event.button
       })
       .on('zoom', event => {
@@ -521,6 +520,30 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         }
       })
     svgSel.call(zoomBehavior)
+
+    // Trackpad gestures, the way macOS canvases read them. Chromium reports a
+    // pinch as a wheel event with `ctrlKey` set, and a two-finger swipe as a
+    // plain wheel event carrying both axes. So: a pinch (or ⌘/Ctrl + wheel)
+    // zooms around the pointer, and any other wheel pans. Click and drag stay
+    // with d3-zoom.
+    function onWheel(e: WheelEvent) {
+      e.preventDefault()
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
+      const dx = e.deltaX * unit
+      const dy = e.deltaY * unit
+      if (e.ctrlKey || e.metaKey) {
+        const rect = svgEl.getBoundingClientRect()
+        const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top]
+        // Pinch deltas are small and frequent; a mouse wheel with ⌘ sends
+        // ~100px steps. Clamp so one wheel notch is a comfortable zoom.
+        const step = Math.max(-50, Math.min(50, dy))
+        zoomBehavior.scaleBy(svgSel, Math.pow(2, -step * 0.01), point)
+      } else {
+        const k = zoomTransform(svgEl).k
+        zoomBehavior.translateBy(svgSel, -dx / k, -dy / k)
+      }
+    }
+    svgEl.addEventListener('wheel', onWheel, { passive: false })
 
     // Empty-canvas click clears the sticky selection. We track pointer down/up
     // ourselves so we don't clear after a pan-drag ends — d3-zoom doesn't emit
@@ -771,6 +794,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       if (frame) cancelAnimationFrame(frame)
       clearPendingClick()
       svgSel.on('.zoom', null)
+      svgEl.removeEventListener('wheel', onWheel)
       svgEl.removeEventListener('pointerdown', onBgPointerDown)
       svgEl.removeEventListener('pointerup', onBgPointerUp)
       edgesGroup.innerHTML = ''
