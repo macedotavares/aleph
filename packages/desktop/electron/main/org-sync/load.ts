@@ -624,7 +624,7 @@ function loadBlockTree(
       // property is meaningless anyway.
       const seen = new Set<string>()
       const parsedValues = parsedRaw.filter(([v, r]) => {
-        const k = `${v} ${r ?? ''}`
+        const k = `${v}\u0000${r ?? ''}`
         if (seen.has(k)) return false
         seen.add(k)
         return true
