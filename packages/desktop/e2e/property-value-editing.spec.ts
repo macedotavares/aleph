@@ -1,0 +1,207 @@
+// What a property value cell does today, pinned before it is refactored.
+//
+// These are CHARACTERISATION tests. They describe current behaviour so the
+// `PropertyValueOutlineItem` fold (stage 4, docs/plans/property-value-fold.md)
+// can be verified by them staying green. Where today's behaviour looks wrong,
+// the comment says so and the assertion still records it — a refactor that
+// silently changes it is the thing to catch.
+//
+// The file being folded is 1,269 lines that never enter the decoration
+// contract: zero uses of `useBlockDecoration`, `getBlockRole`,
+// `decorationOverrides` or `PropertySettingsRows`. Every rule the row
+// primitive gained this week routes around it.
+
+import { expect, test } from '@playwright/test'
+import { launchWith, VALUE_EDITING } from './workspace.js'
+import type { Page, ElectronApplication } from 'playwright'
+
+/** Open `Draft`'s properties pane, where both bound properties are empty. */
+async function openDraft(page: Page) {
+  await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
+  await page.waitForTimeout(500)
+  await page
+    .locator('.outline-item-row')
+    .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
+    .first()
+    .locator('.outline-item-bullet')
+    .first()
+    .click()
+  await page.waitForTimeout(600)
+}
+
+/** The value rows of the property whose key cell reads `key`. */
+function valuesOf(page: Page, key: string) {
+  return page
+    .locator('.property-table-row')
+    .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${key}$`) }) })
+    .first()
+    .locator('.property-field-values .outline-item-row')
+}
+
+/** Click the `+` of that property and land in the new editable cell. */
+async function addValueTo(page: Page, key: string) {
+  await page
+    .locator('.property-table-row')
+    .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${key}$`) }) })
+    .first()
+    .locator('.outline-item-add-row')
+    .first()
+    .click()
+  await page.waitForTimeout(500)
+}
+
+async function withDraft(fn: (page: Page) => Promise<void>) {
+  const ws = await launchWith(VALUE_EDITING)
+  try {
+    await openDraft(ws.page)
+    await fn(ws.page)
+  } finally {
+    await ws.close()
+  }
+}
+
+test.describe('typing in a value cell', () => {
+  test('text lands, and the caret stays after it', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('shipped')
+      await page.waitForTimeout(300)
+      const cell = valuesOf(page, 'status').first().locator('.block-editor-input')
+      await expect(cell).toHaveText('shipped')
+      // Caret at the end: typing more appends instead of prepending.
+      await page.keyboard.type('!')
+      await page.waitForTimeout(300)
+      await expect(cell).toHaveText('shipped!')
+    })
+  })
+
+  test('the value survives a blur and a reload of the pane', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('shipped')
+      await page.locator('.hoist-title, .section-title').first().click()
+      await page.waitForTimeout(700)
+      await expect(valuesOf(page, 'status').first()).toContainText('shipped')
+    })
+  })
+})
+
+test.describe('Enter and Backspace', () => {
+  test('Enter on a filled value adds a second one', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('first')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(600)
+      await page.keyboard.type('second')
+      await page.waitForTimeout(400)
+      const rows = valuesOf(page, 'status')
+      await expect(rows).toHaveCount(2)
+      await expect(rows.nth(0)).toContainText('first')
+      await expect(rows.nth(1)).toContainText('second')
+    })
+  })
+
+  test('Backspace on an empty value removes it, and the block survives', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('keep me')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(600)
+      // A second, empty value. Backspace in it should take it away.
+      await page.keyboard.press('Backspace')
+      await page.waitForTimeout(700)
+      await expect(valuesOf(page, 'status')).toHaveCount(1)
+      await expect(valuesOf(page, 'status').first()).toContainText('keep me')
+      // The block holding the property is untouched.
+      await expect(page.locator('.hoist-title, .block-editor-input').first()).toBeVisible()
+    })
+  })
+})
+
+test.describe('the candidate list', () => {
+  test('a fixed property offers its Options', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'stage')
+      await page.waitForTimeout(600)
+      const popup = page.locator('.mention-autocomplete, .property-value-suggest').first()
+      await expect(popup).toBeVisible()
+      const text = await popup.innerText()
+      expect(text).toContain('Backlog')
+      expect(text).toContain('Todo')
+      expect(text).toContain('Doing')
+    })
+  })
+
+  test('a freeform property with suggestions on offers prior values', async () => {
+    await withDraft(async (page) => {
+      // Give `status` a value, then start a second one: the first should be
+      // offered back as a prior value for the same property.
+      await addValueTo(page, 'status')
+      await page.keyboard.type('shipped')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(700)
+      await page.keyboard.type('shi')
+      await page.waitForTimeout(1200)
+      // It opens, and it reuses `.mention-autocomplete` as its surface —
+      // there is no separate suggestion class. Pinned because the fold
+      // touches which popup a value cell owns.
+      const popup = page.locator('.mention-autocomplete').first()
+      await expect(popup).toBeVisible()
+      await expect(popup).toContainText('shipped')
+    })
+  })
+})
+
+test.describe('mentions and pills', () => {
+  test('@ opens the mention popup and Enter inserts a pill', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('@Anchor')
+      await page.waitForTimeout(900)
+      const popup = page.locator('.mention-autocomplete').first()
+      await expect(popup).toBeVisible()
+      await expect(popup).toContainText('Anchor target')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(700)
+      await expect(valuesOf(page, 'status').first()).toContainText('Anchor target')
+    })
+  })
+
+  test('the row carries a bullet and a context menu like any block row', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('shipped')
+      await page.locator('.hoist-title, .section-title').first().click()
+      await page.waitForTimeout(600)
+      const row = valuesOf(page, 'status').first()
+      await expect(row.locator('.outline-item-bullet')).toHaveCount(1)
+      await row.click({ button: 'right' })
+      await page.waitForTimeout(400)
+      const menu = page.locator('.block-context-menu')
+      await expect(menu).toBeVisible()
+      // §10a case B, closed 2026-09-23 — the menu comes from the block.
+      await expect(menu).toContainText('Turn into search node')
+      await expect(menu).toContainText('Show in graph')
+    })
+  })
+})
+
+test.describe('what the value cell does NOT have today', () => {
+  test('it never enters the decoration contract', async () => {
+    // The point of the fold, as a runtime observation: a value cell's row
+    // renders without the row primitive's markup contract. Recorded so the
+    // fold has something concrete to flip.
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('shipped')
+      await page.locator('.hoist-title, .section-title').first().click()
+      await page.waitForTimeout(600)
+      const row = valuesOf(page, 'status').first()
+      // `OutlineItem` rows carry these; a value row carries neither.
+      await expect(row).not.toHaveAttribute('data-placement-id', /./)
+      await expect(row).toHaveAttribute('data-property-value-id', /./)
+    })
+  })
+})

@@ -120,3 +120,84 @@ export const ONE_PROPERTY_ONE_TAG = `* Root
 `
 
 export const IDS = { STATUS, NOTES }
+
+const STAGE = 'a1000000-0000-4000-a000-0000000000a3'
+const FIELDS = 'cc000000-0000-4000-a000-0000000000f1'
+const OPTIONS = 'cc000000-0000-4000-a000-0000000000f2'
+
+/**
+ * A workspace for characterising the value cell.
+ *
+ * `Draft` carries #task and NO property values, so both bound properties
+ * render their add-row and a click gives an EDITABLE cell — value blocks are
+ * orphan by design (no placement), so they are not clone pills.
+ *
+ * `status` is freeform with suggestions on; `stage` is fixed with three
+ * options. Between them they cover both candidate lists.
+ */
+export const VALUE_EDITING = `* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: ${STAMP}
+:END:
+** Library
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000002
+:CREATED: ${STAMP}
+:END:
+*** Draft  :task:
+:PROPERTIES:
+:ID: aa000000-0000-4000-a000-000100000011
+:CREATED: ${STAMP}
+:END:
+*** Anchor target
+:PROPERTIES:
+:ID: aa000000-0000-4000-a000-000100000012
+:CREATED: ${STAMP}
+:END:
+** Tags
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000004
+:CREATED: ${STAMP}
+:END:
+*** task
+**** Fields
+:PROPERTIES:
+:ID: ${FIELDS}
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
+***** [[ref:${STATUS}][status]]
+***** [[ref:${STAGE}][stage]]
+** Properties
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000005
+:CREATED: ${STAMP}
+:END:
+*** status
+:PROPERTIES:
+:ID: ${STATUS}
+:CREATED: ${STAMP}
+:TYPE: text
+:MULTI: true
+:END:
+*** stage
+:PROPERTIES:
+:ID: ${STAGE}
+:CREATED: [2026-09-23 Wed 09:02]
+:TYPE: text
+:MULTI: false
+:VALUES: fixed
+:END:
+**** Options
+:PROPERTIES:
+:ID: ${OPTIONS}
+:CREATED: ${STAMP}
+:KIND: options
+:END:
+***** Backlog
+***** Todo
+***** Doing
+`
+
+export const EDIT_IDS = { STATUS, STAGE, FIELDS, OPTIONS }
