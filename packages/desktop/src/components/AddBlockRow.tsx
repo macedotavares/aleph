@@ -1,3 +1,6 @@
+import { motion } from 'motion/react'
+import { MOTION } from '../lib/motion.js'
+
 interface AddBlockRowProps {
   onAdd: () => void | Promise<void>
 }
@@ -5,9 +8,15 @@ interface AddBlockRowProps {
 // Affordance for "create a new block at the end of this list". Mirrors the
 // outline-item-row layout so the + bullet sits in the same column as sibling
 // bullets — clicking the row creates an empty block and focuses it.
+// `layout="position"` matches BlockRowShell, so when a click inserts a
+// block above it the "+" slides down with the sibling rows.
 export function AddBlockRow({ onAdd }: AddBlockRowProps) {
   return (
-    <div className="outline-item">
+    <motion.div
+      className="outline-item"
+      layout="position"
+      transition={{ duration: MOTION.base, ease: MOTION.ease }}
+    >
       <div
         className="outline-item-row outline-item-add-row"
         role="button"
@@ -29,6 +38,6 @@ export function AddBlockRow({ onAdd }: AddBlockRowProps) {
           </span>
         </span>
       </div>
-    </div>
+    </motion.div>
   )
 }

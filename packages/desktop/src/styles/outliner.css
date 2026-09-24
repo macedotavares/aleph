@@ -1757,6 +1757,11 @@ body.outliner-dnd-active * {
    doesn't compete with content; brighter on hover to confirm the click target. */
 .outline-item-add-row {
   cursor: pointer;
+  /* The toggle carries the editor's top offset (margin-top) and line box
+     (1.5em) but nothing stands in for the editor's bottom padding, so an
+     empty list's "+" row sat 2px shorter than the row that replaces it
+     on click. */
+  padding-bottom: var(--row-text-pad);
 }
 
 .outline-item-add-row .outline-item-add-toggle {
