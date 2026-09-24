@@ -12,8 +12,7 @@
 // take one out.
 
 import type { Database } from 'better-sqlite3'
-import { PROPERTIES_BLOCK_ID, indexToKey } from '@aleph/org'
-import { generateKeyBetween } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID } from '@aleph/org'
 import { AppError } from './context.js'
 
 function exists(db: Database, sql: string, ...params: unknown[]): boolean {
@@ -22,32 +21,6 @@ function exists(db: Database, sql: string, ...params: unknown[]): boolean {
 
 export function isPropertyDefinition(db: Database, blockId: string): boolean {
   return exists(db, 'SELECT 1 FROM property_definitions WHERE id = ?', blockId)
-}
-
-/**
- * A key after every live sibling under `parentId`.
- *
- * `MAX(CAST(position AS INTEGER))` — what the definition creators used —
- * reads every fractional key as 0, so each new definition got the same key
- * as the one before it. Harmless while the serializer ordered definitions by
- * creation time; wrong now that it follows the outline.
- */
-export function positionAfterLast(db: Database, parentId: string): string {
-  const last = db
-    .prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?')
-    .pluck()
-    .get(parentId) as string | null
-  try {
-    return generateKeyBetween(last, null)
-  } catch {
-    // A key fractional-indexing refuses to parse. Counting siblings still
-    // lands after the loader's own keys, which are the common case.
-    const count = db
-      .prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?')
-      .pluck()
-      .get(parentId) as number
-    return indexToKey(count)
-  }
 }
 
 /**

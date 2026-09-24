@@ -336,6 +336,10 @@ export function createPlacement(
       'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
     )
     .run(placementId, blockId, parentId, position, now, reference ? 1 : 0)
+  // Pasting a definition into a tag's `Fields` as a reference binds it, as
+  // dragging it there does.
+  const fieldsParent = fieldsParentOfPlacement(ctx, placementId)
+  if (fieldsParent !== null) reconcileTagFields(ctx, fieldsParent)
 
   const result: Placement = {
     id: placementId,
@@ -558,6 +562,12 @@ export function convertToClone(
   const parentId = containerRow[0]
   const position = containerRow[1]
   const containerBlockId = containerRow[2]
+  // A row under Properties is a definition; turning it into a clone of
+  // something else would trash the definition and put a non-definition in
+  // its place (./properties-anchor.ts).
+  if (parentId === PROPERTIES_BLOCK_ID) {
+    throw AppError.invalidInput('A property cannot be turned into a clone.')
+  }
 
   // 2. Check referenced block exists and is not trashed.
   const refExists =
@@ -663,6 +673,8 @@ export function convertToClone(
   ctx.db
     .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
     .run(containerBlockId, now)
+  // A clone of a definition landing in a tag's `Fields` binds it.
+  if (parentId !== null) reconcileTagFields(ctx, parentId)
 
   // 6. Org sync.
   ctx.requestOrgSync()

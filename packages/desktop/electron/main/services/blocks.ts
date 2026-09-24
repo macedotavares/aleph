@@ -48,7 +48,7 @@ import {
 } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { canonicalizeContentLinks, resolveCanonicalTarget } from './canonical.js'
+import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import {
   batchCountBlockMentions,
   buildAncestorPaths,
@@ -56,11 +56,8 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import {
-  assertDefinitionNameFree,
-  ensureDefinitionRow,
-  positionAfterLast,
-} from './properties-anchor.js'
+import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
+import { positionAfterLast, positionBeforeFirst } from './positions.js'
 
 const MONTH_NAMES: readonly string[] = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -191,14 +188,8 @@ export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, tag, now, now)
-  const maxPos =
-    scalar<number>(
-      db,
-      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
-      [TAGS_BLOCK_ID],
-    ) ?? -1
   const placementId = randomUUID()
-  const pos = `a${maxPos + 1}`
+  const pos = positionAfterLast(db, TAGS_BLOCK_ID)
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, blockId, TAGS_BLOCK_ID, pos, now)
@@ -345,15 +336,11 @@ function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, now: num
   ).run(id, kind === FIELDS_KIND ? 'Fields' : 'Template', kind, now, now)
   // Fields sorts before Template, which is the reading order of a tag page:
   // what the tag records, then what it seeds.
-  const maxPos =
-    scalar<number>(
-      db,
-      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
-      [tagBlockId],
-    ) ?? -1
+  const position =
+    kind === FIELDS_KIND ? positionBeforeFirst(db, tagBlockId) : positionAfterLast(db, tagBlockId)
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(randomUUID(), id, tagBlockId, indexToKey(kind === FIELDS_KIND ? 0 : maxPos + 1), now)
+  ).run(randomUUID(), id, tagBlockId, position, now)
   return id
 }
 
@@ -526,7 +513,7 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): void {
   // Ensure the tag block exists under the Tags anchor (lazy registry —
   // first time this tag is used, the block springs into existence).
   const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
-  // Seed the template (tag block's children) onto the target. Template
+  // Seed the template (the tag's `Template` container) onto the target. Template
   // content gets prepended even when the user has their own notes
   // underneath. Template-sourced blocks are marked via
   // `blocks.template_tag` so the UI can render their bullets in a
@@ -545,8 +532,13 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): void {
         'AND b.id NOT IN (SELECT block_id FROM trash)',
       [blockId, tag],
     ) ?? 0
-  if (alreadySeeded === 0) {
-    deepCopySubtree(ctx, tagBlockId, blockId, now, tag)
+  // The source is the tag's `Template` container and nothing else — the
+  // same rule `syncTagTemplate` follows, for the same reason. Copying from
+  // the tag block put its `Fields` and `Template` containers, as plain
+  // blocks named "Fields" and "Template", on every block tagged with `#`.
+  const template = getTagContainer(ctx, tagBlockId, TEMPLATE_KIND)
+  if (alreadySeeded === 0 && template !== null) {
+    deepCopySubtree(ctx, template, blockId, now, tag)
     promoteTemplateChildrenToTop(ctx, blockId)
   }
   // Tagged blocks are canonically Library citizens — ensure a Library
@@ -1809,7 +1801,7 @@ export function addTagProperty(
     db.prepare(
       'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' +
         'VALUES (?, ?, ?, ?, ?, 1)',
-    ).run(randomUUID(), propertyId, fieldsId, indexToKey(maxPos + 1), now)
+    ).run(randomUUID(), propertyId, fieldsId, positionAfterLast(db, fieldsId), now)
   }
   // Re-home the property def under the Properties anchor if its placement
   // there has gone missing (def was created earlier, then removed from
@@ -1821,49 +1813,13 @@ export function addTagProperty(
       .prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ? LIMIT 1')
       .get(propertyId, PROPERTIES_BLOCK_ID) !== undefined
   if (!hasPlacement) {
-    const maxPropsPos =
-      scalar<number>(
-        db,
-        'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
-        [PROPERTIES_BLOCK_ID],
-      ) ?? -1
     const placementId = randomUUID()
-    const pos = `a${maxPropsPos + 1}`
+    const pos = positionAfterLast(db, PROPERTIES_BLOCK_ID)
     db.prepare(
       'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
     ).run(placementId, propertyId, PROPERTIES_BLOCK_ID, pos, now)
   }
-  // Get property name for the key column
-  const keyName =
-    scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [propertyId]) ?? ''
-  // Seed empty property on all existing blocks with this tag (in a single transaction)
-  db.transaction(() => {
-    const blockIds = rawRows(db, 'SELECT block_id FROM block_tags WHERE tag = ?', [tag]).map(
-      (row) => row[0] as string,
-    )
-    for (const blockId of blockIds) {
-      // Existing 'trashed' rows (preserved from a previous removal) get
-      // revived back to 'tag' so the user's old values reappear under the
-      // restored schema entry. Fresh blocks get a new empty 'tag' row.
-      const existingSource = scalar<string>(
-        db,
-        'SELECT source FROM block_properties WHERE block_id = ? AND property_id = ?',
-        [blockId, propertyId],
-      )
-      if (existingSource === undefined) {
-        const propId = randomUUID()
-        db.prepare(
-          'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
-            "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
-        ).run(propId, blockId, keyName, propertyId, now, now)
-      } else if (existingSource === 'trashed') {
-        db.prepare(
-          "UPDATE block_properties SET source = 'tag', updated_at = ? " +
-            'WHERE block_id = ? AND property_id = ?',
-        ).run(now, blockId, propertyId)
-      }
-    }
-  })()
+  db.transaction(() => seedTagBindingRows(db, tag, propertyId, now))()
   ctx.requestOrgSync()
   // Return updated schema
   return getTagSchemaInner(db, tag)
@@ -1892,20 +1848,7 @@ export function removeTagProperty(
       )
     }
   }
-  // Properties with no values are removed entirely; properties that hold a
-  // user-set value are kept but flipped to 'trashed' so the UI can flag
-  // them as orphaned-from-schema.
-  db.prepare(
-    `DELETE FROM block_properties
-         WHERE property_id = ? AND source = 'tag'
-         AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)
-         AND id NOT IN (SELECT property_id FROM block_property_values)`,
-  ).run(propertyId, tag)
-  db.prepare(
-    `UPDATE block_properties SET source = 'trashed', updated_at = ?
-         WHERE property_id = ? AND source = 'tag'
-         AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)`,
-  ).run(now, propertyId, tag)
+  unseedTagBindingRows(db, tag, propertyId, now)
   ctx.requestOrgSync()
   return getTagSchemaInner(db, tag)
 }
@@ -2599,12 +2542,13 @@ function findOrCreatePropertyDefinition(
   now: number,
   propType: string | null,
 ): string {
-  // Try to find existing
+  // Try to find existing. A trashed definition is not a match: binding one
+  // puts a field on the tag that renders nowhere and is not written.
   const existing = scalar<string>(
     db,
     'SELECT pd.id FROM property_definitions pd ' +
       'JOIN blocks b ON b.id = pd.id ' +
-      'WHERE b.content = ?',
+      'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
     [name],
   )
   if (existing !== undefined && existing !== null) {
@@ -2765,15 +2709,9 @@ function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
   db.prepare(
     'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
   ).run(containerId, 'Options', OPTIONS_KIND, now, now)
-  const maxPos =
-    scalar<number>(
-      db,
-      'SELECT COALESCE(MAX(CAST(position AS INTEGER)), -1) FROM placements WHERE parent_id = ?',
-      [defId],
-    ) ?? -1
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(randomUUID(), containerId, defId, `a${maxPos + 1}`, now)
+  ).run(randomUUID(), containerId, defId, positionAfterLast(db, defId), now)
   return containerId
 }
 
@@ -2790,6 +2728,55 @@ function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
  * container returns immediately. `required` is per-(tag, property) and lives
  * on the container's drawer, so it is carried across the rewrite by id.
  */
+/**
+ * Give every block carrying `tag` an empty row for a property the tag now
+ * binds. A row kept as 'trashed' from an earlier unbinding is revived, so
+ * the user's old values reappear with the binding.
+ */
+function seedTagBindingRows(db: Database, tag: string, propertyId: string, now: number): void {
+  const keyName = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [propertyId]) ?? ''
+  const blockIds = rawRows(db, 'SELECT block_id FROM block_tags WHERE tag = ?', [tag]).map(
+    (row) => row[0] as string,
+  )
+  for (const blockId of blockIds) {
+    const existingSource = scalar<string>(
+      db,
+      'SELECT source FROM block_properties WHERE block_id = ? AND property_id = ?',
+      [blockId, propertyId],
+    )
+    if (existingSource === undefined) {
+      db.prepare(
+        'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+          "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
+      ).run(randomUUID(), blockId, keyName, propertyId, now, now)
+    } else if (existingSource === 'trashed') {
+      db.prepare(
+        "UPDATE block_properties SET source = 'tag', updated_at = ? " +
+          'WHERE block_id = ? AND property_id = ?',
+      ).run(now, blockId, propertyId)
+    }
+  }
+}
+
+/**
+ * The inverse of `seedTagBindingRows`. Rows with no values are removed; rows
+ * holding a value are kept but flipped to 'trashed', so the UI can flag them
+ * as orphaned from the schema and a later rebinding can revive them.
+ */
+function unseedTagBindingRows(db: Database, tag: string, propertyId: string, now: number): void {
+  db.prepare(
+    `DELETE FROM block_properties
+         WHERE property_id = ? AND source = 'tag'
+         AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)
+         AND id NOT IN (SELECT property_id FROM block_property_values)`,
+  ).run(propertyId, tag)
+  db.prepare(
+    `UPDATE block_properties SET source = 'trashed', updated_at = ?
+         WHERE property_id = ? AND source = 'tag'
+         AND block_id IN (SELECT block_id FROM block_tags WHERE tag = ?)`,
+  ).run(now, propertyId, tag)
+}
+
 export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   const { db } = ctx
   const kind = scalar<string>(db, 'SELECT kind FROM blocks WHERE id = ?', [fieldsBlockId])
@@ -2812,6 +2799,9 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   ).map(r => r[0] as string)
 
   const now = nowMs()
+  const wasBound = new Set(
+    rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ?', [tag]).map(r => r[0] as string),
+  )
   const wasRequired = new Set(
     rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ? AND required = 1', [
       tag,
@@ -2825,6 +2815,16 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   bound.forEach((propertyId, i) => {
     insert.run(tag, propertyId, i, wasRequired.has(propertyId) ? 1 : 0, now)
   })
+  // The blocks carrying the tag follow the schema at once. Without this a
+  // field added in the outline reached them only through the load pass —
+  // on the next launch.
+  const isBound = new Set(bound)
+  for (const propertyId of isBound) {
+    if (!wasBound.has(propertyId)) seedTagBindingRows(db, tag, propertyId, now)
+  }
+  for (const propertyId of wasBound) {
+    if (!isBound.has(propertyId)) unseedTagBindingRows(db, tag, propertyId, now)
+  }
 }
 
 /**
@@ -2861,15 +2861,38 @@ export function bindTypedFieldRow(ctx: Ctx, blockId: string): BoundFieldRow | nu
   }
 
   const now = nowMs()
-  // Whether the definition already existed decides whether undo should trash
-  // it. Asked before the call, because afterwards it exists either way.
-  const defExisted =
-    scalar<number>(
-      db,
-      'SELECT EXISTS(SELECT 1 FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE b.content = ?)',
-      [name],
-    ) === 1
-  const defId = findOrCreatePropertyDefinition(db, name, now, null)
+  // A row whose whole content is a link (an @-mention, a pasted [[link]])
+  // names a block by id. When that block is a definition, bind it; minting
+  // a new property named after the link markup is what used to happen.
+  // When it is anything else there is no field to bind, and the row is left
+  // to the ordinary sole-link → clone conversion.
+  const linked = soleLinkTarget(name)
+  let defId: string
+  let defExisted: boolean
+  if (linked !== null) {
+    const linkedIsLiveDef =
+      scalar<number>(
+        db,
+        'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ? ' +
+          'AND id NOT IN (SELECT block_id FROM trash))',
+        [linked],
+      ) === 1
+    if (!linkedIsLiveDef) return null
+    defId = linked
+    defExisted = true
+  } else {
+    // Whether the definition already existed decides whether undo should
+    // trash it. Asked before the call, because afterwards it exists either
+    // way. Same trash rule as the lookup it predicts.
+    defExisted =
+      scalar<number>(
+        db,
+        'SELECT EXISTS(SELECT 1 FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
+          'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash))',
+        [name],
+      ) === 1
+    defId = findOrCreatePropertyDefinition(db, name, now, null)
+  }
   const replacements: BoundFieldRow['replacements'] = []
   for (const fields of fieldsParents) {
     const position =

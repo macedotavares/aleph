@@ -10,6 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { generateKeyBetween } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -702,10 +703,16 @@ function ensureTagContainers(db: Database, now: number): void {
     'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' +
       'VALUES (?, ?, ?, ?, ?, ?)',
   )
+  // Loose = a plain, live block. A search node on a tag page is not
+  // template content: the copy seeded onto tagged blocks keeps its text and
+  // loses its query, so each tagged block got a dead "(Untitled Search)".
   const looseChildren = db.prepare(
     'SELECT p.id AS placement_id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-      'WHERE p.parent_id = ? AND (b.kind IS NULL OR b.kind NOT IN (?, ?)) ORDER BY p.position ASC',
+      'WHERE p.parent_id = ? AND b.kind IS NULL ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
   )
+  const lastChildKey = db.prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?').pluck()
+  const countChildren = db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck()
   const reparent = db.prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
   const bindingsFor = db.prepare(
     'SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC',
@@ -730,7 +737,7 @@ function ensureTagContainers(db: Database, now: number): void {
       })
     }
 
-    const loose = looseChildren.all(tag.id, FIELDS_KIND, TEMPLATE_KIND) as Array<{
+    const loose = looseChildren.all(tag.id) as Array<{
       placement_id: string
     }>
     let templateId = (findContainer.get(tag.id, TEMPLATE_KIND) as { id: string } | undefined)?.id
@@ -739,8 +746,21 @@ function ensureTagContainers(db: Database, now: number): void {
       insertContainer.run(templateId, 'Template', TEMPLATE_KIND, now, now)
       insertPlacement.run(randomUUID(), templateId, tag.id, indexToKey(1), now, 0)
     }
-    if (templateId !== undefined) {
-      loose.forEach((row, i) => reparent.run(templateId, indexToKey(i), row.placement_id))
+    if (templateId !== undefined && loose.length > 0) {
+      // After what the container already holds. Numbering from a0 gave the
+      // swept rows the same keys as the existing template content; into an
+      // empty container, a0… is still right.
+      const last = lastChildKey.get(templateId) as string | null
+      const count = (countChildren.get(templateId) as number) ?? 0
+      let key = last
+      loose.forEach((row, i) => {
+        try {
+          key = last === null ? indexToKey(i) : generateKeyBetween(key, null)
+        } catch {
+          key = indexToKey(count + i)
+        }
+        reparent.run(templateId, key, row.placement_id)
+      })
     }
   }
 }

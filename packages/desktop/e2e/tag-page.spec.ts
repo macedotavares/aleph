@@ -212,3 +212,30 @@ test.describe('parity case B — a property value is a block', () => {
     }
   })
 })
+
+test.describe('a container keeps its kind', () => {
+  test('Fields and a definition offer no "Turn into search node"', async () => {
+    // One click on it used to overwrite the container's kind, and with it
+    // the tag's whole schema. docs/plans/tag-property-creation.md, S2.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoTagsRoot(page)
+      await expand(page, 'task')
+      await row(page, 'Fields').click({ button: 'right' })
+      await page.waitForTimeout(400)
+      const menu = page.locator('.block-context-menu')
+      await expect(menu).toBeVisible()
+      await expect(menu).not.toContainText('Turn into search node')
+      await page.keyboard.press('Escape')
+
+      await gotoSection(page, 'Properties')
+      await row(page, 'notes').click({ button: 'right' })
+      await page.waitForTimeout(400)
+      await expect(page.locator('.block-context-menu')).toBeVisible()
+      await expect(page.locator('.block-context-menu')).not.toContainText('Turn into search node')
+    } finally {
+      await ws.close()
+    }
+  })
+})

@@ -4,7 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
-import { DEFAULT_SEARCH_LIMIT } from '@aleph/shared'
+import { CONTAINER_KINDS, DEFAULT_SEARCH_LIMIT } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -292,6 +292,25 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
 
   // Normalize: empty string means "clear".
   const normalized = kind !== null && kind !== '' ? kind : null
+
+  // A container's kind IS its identity — overwriting it silently turns a
+  // tag's Fields or Template, or a property's Options, into something else.
+  // A definition is written as a synthesised heading with no :KIND:, so a
+  // kind given to one would be lost on the next save.
+  const current = ctx.db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(blockId) as
+    | string
+    | null
+    | undefined
+  if (current === undefined) throw AppError.notFound(blockId)
+  if (current !== null && current !== normalized && (CONTAINER_KINDS as readonly string[]).includes(current)) {
+    throw AppError.invalidInput('A Fields, Template or Options container keeps its kind.')
+  }
+  if (
+    normalized !== null &&
+    ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)').pluck().get(blockId) === 1
+  ) {
+    throw AppError.invalidInput('A property cannot be turned into a search node.')
+  }
 
   const info = ctx.db
     .prepare('UPDATE blocks SET kind = ?, updated_at = ? WHERE id = ?')

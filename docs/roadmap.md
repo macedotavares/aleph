@@ -43,6 +43,9 @@ and *in what order*. Update it as work lands.
 > 2026-09-24. Five stages; S1 and S2 are integrity fixes and run first.
 > S1 shipped 2026-09-24: a row added under Properties is a definition from
 > the moment it exists and survives the file; the bullet no longer lies.
+> S2 shipped 2026-09-24: `#tag` seeds only Template content, new siblings get
+> their own positions, Fields edits reach tagged blocks at once, and
+> containers keep their kind.
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.

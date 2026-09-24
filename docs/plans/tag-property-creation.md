@@ -390,7 +390,38 @@ Depends on no decision. Stops live data loss.
   e2e: `+` under Properties shows a halo that expands to settings; a row
   typed in `Fields` shows a plain dot until bound.
 
-### S2 — Tag and binding integrity (~1 day)
+### S2 — Tag and binding integrity (✅ shipped 2026-09-24)
+
+**As built.** Where it differs from the list below, this paragraph wins.
+
+- **Dropped: "a definition dropped into Fields from Properties becomes a
+  reference".** Moving a definition out of Properties is refused since S1,
+  and no screen shows Properties and a tag's Fields side by side to drag
+  between. Pasting a definition into Fields as a reference binds it.
+- **Seeding goes both ways.** `reconcileTagFields` diffs the bindings it
+  replaces: a new binding seeds its row on every tagged block, a removed
+  one unseeds it (empty rows go, rows with values are kept as
+  `trashed`). `restoreBlock` reconciles too, so restoring a trashed
+  definition binds it again.
+- **Also guarded:** `convertToClone` under Properties (it would trash a
+  definition), and "Turn into search node" on a definition (the
+  synthesised heading has no room for `:KIND:`). `setBlockKind` refuses
+  both server-side.
+- **Loader sweep** takes only plain, live children (kind NULL, not
+  trashed), and numbers them after what `Template` already holds. Copies
+  of `ACME.org` and `Sandbox.org` still serialize byte-identically to the
+  pre-S1 code.
+- **`ACME.org` repair**, backup at
+  `ACME.org.pre-template-copy-cleanup-20260924.bak`: the two
+  `:TEMPLATE_TAG:` copies on `novo node` and `isto` are removed. The two
+  hand-typed plain `Fields` blocks inside the `etiqueta` and
+  `nova-etiqueta` Templates are left for the user; S3's
+  `Turn into Fields` converts them.
+- Verified: 15 cases in `org-sync/tag-integrity.test.ts` (12 fail on the
+  old code), a menu case in `e2e/tag-page.spec.ts`, full suites green.
+
+**Planned:**
+
 
 Depends on no decision.
 

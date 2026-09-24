@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
-import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { CONTAINER_KINDS, PROPERTIES_BLOCK_ID, type BlockKind } from '@aleph/shared'
+import { usePropertyDefinitionIds } from '../contexts/PropertyDefinitionsContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { PINNED_BUMP_TOPIC, useIsPinned } from '../hooks/usePinnedBlocks.js'
@@ -48,6 +49,15 @@ export function useBlockMenuActions(
   const isPinned = useIsPinned(blockId)
   const { protectedBlock = false, onKindChanged } = opts
   const isSearchKind = blockKind === 'search'
+  // A container (Fields, Template, Options) is identified by its kind, so
+  // turning one into a search node would erase a tag's schema, its template
+  // or a property's options in one click. A definition is written as a
+  // synthesised heading that has no room for a kind at all. Neither is
+  // offered the conversion; the main process refuses it as well.
+  const definitionIds = usePropertyDefinitionIds()
+  const kindIsFixed =
+    (blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) ||
+    (definitionIds?.has(blockId) ?? false)
 
   const turnIntoSearch = useCallback(async () => {
     await historyStore.batch('turn-into-search', async () => {
@@ -87,7 +97,7 @@ export function useBlockMenuActions(
         }
       : undefined,
     onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
-    onTurnIntoSearch: !isSearchKind && !protectedBlock ? turnIntoSearch : undefined,
+    onTurnIntoSearch: !isSearchKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: isSearchKind ? turnIntoPlain : undefined,
   }
 }

@@ -114,6 +114,9 @@ export function restoreBlock(ctx: Ctx, blockId: string): void {
   if (info.changes === 0) {
     throw AppError.notFound(blockId)
   }
+  // The inverse of `trashBlock`'s unbinding: a restored definition is bound
+  // again by every `Fields` container that still holds it.
+  for (const fields of fieldsParentsOfBlock(ctx, blockId)) reconcileTagFields(ctx, fields)
 
   ctx.requestOrgSync()
 }
