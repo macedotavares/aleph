@@ -36,6 +36,7 @@ import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
+import type { RowGestures } from '../lib/row-gestures.js'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
@@ -194,6 +195,14 @@ interface OutlineItemProps {
    */
   tagContext?: string | null | undefined
   decorationOverrides?: Partial<import('../lib/decoration.js').Decoration> | undefined
+  /**
+   * Gestures this surface owns, replacing the tree-structural defaults.
+   *
+   * A property value is why this exists. Anything left unset keeps the tree
+   * behaviour — which on a placement-less row is already a guarded no-op.
+   * See `lib/row-gestures.ts`.
+   */
+  rowGestures?: RowGestures | undefined
   // Force this rendering to display as a non-editable clone pill (with
   // the diamond bullet), regardless of the block's actual rendering
   // count. Use for surfaces that mirror a canonical block but where
@@ -229,6 +238,7 @@ export function OutlineItem({
   propertyId,
   tagContext,
   decorationOverrides,
+  rowGestures,
   asClonePill,
   onDetachOverride,
 }: OutlineItemProps) {
@@ -1167,16 +1177,21 @@ export function OutlineItem({
     parentBlockId,
     initialContent: item.block.content,
     divRef,
-    onEnter: handleEnter,
-    onEnterEmpty: handleEnterEmpty,
-    onShiftEnter: handleShiftEnter,
-    onBackspaceEmpty: handleBackspaceEmpty,
+    // A surface that owns a gesture wins; otherwise it means what it means
+    // in the tree. Tab, Shift+Tab and the two merges are deliberately NOT
+    // overridable: there is no sensible field-level reading of "join this
+    // value to the one above", and the tree versions already no-op without
+    // a placement.
+    onEnter: rowGestures?.onEnter ?? handleEnter,
+    onEnterEmpty: rowGestures?.onEnterEmpty ?? handleEnterEmpty,
+    onShiftEnter: rowGestures?.onShiftEnter ?? handleShiftEnter,
+    onBackspaceEmpty: rowGestures?.onBackspaceEmpty ?? handleBackspaceEmpty,
     onMergeWithPrev: handleMergeWithPrev,
     onMergeWithNext: handleMergeWithNext,
     onTab: handleTab,
     onShiftTab: handleShiftTab,
-    onMoveUp: handleMoveUp,
-    onMoveDown: handleMoveDown,
+    onMoveUp: rowGestures?.onMoveUp ?? handleMoveUp,
+    onMoveDown: rowGestures?.onMoveDown ?? handleMoveDown,
     onMultiLinePaste: handleMultiLinePaste,
     onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
       ? async () => {
@@ -1207,7 +1222,7 @@ export function OutlineItem({
     // and marquee Delete (handleDeleteBlock), so undo + focus restoration
     // are identical. Without this, Cmd+Backspace would clear the block's
     // content and propagate the erasure to every other rendering.
-    onDeleteInstance: handleDeleteBlock,
+    onDeleteInstance: rowGestures?.onDelete ?? handleDeleteBlock,
   })
 
   useAutoRenamePills(divRef, item.block.id, parentBlockId)
@@ -1344,10 +1359,14 @@ export function OutlineItem({
 
   const handleKeyDownWithMention = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      // Surface first: a property value's saved-value suggestions sit in
+      // front of the mention and tag popups, which is where that popup was
+      // before the fold.
+      if (rowGestures?.onEditorKeyDown?.(e)) return
       if (handlePopupKeys(e)) return
       handleKeyDown(e)
     },
-    [handlePopupKeys, handleKeyDown],
+    [rowGestures, handlePopupKeys, handleKeyDown],
   )
 
   // Empty block auto-trash on blur. Inline-link pills are already in the DOM
@@ -1493,7 +1512,8 @@ export function OutlineItem({
   const handleFocusWithCloneWarning = useCallback(() => {
     armCloneWarning()
     handleFocus()
-  }, [armCloneWarning, handleFocus])
+    rowGestures?.onEditorFocus?.()
+  }, [armCloneWarning, handleFocus, rowGestures])
 
   const handleInputWithCloneWarning = useCallback(() => {
     tickCloneWarning()
@@ -1502,7 +1522,8 @@ export function OutlineItem({
     // into / out of the virtual-pill visual on the same input tick
     // — no waiting for the 300ms autosave roundtrip.
     refreshVirtualPill()
-  }, [tickCloneWarning, handleInput, refreshVirtualPill])
+    rowGestures?.onEditorInput?.()
+  }, [tickCloneWarning, handleInput, refreshVirtualPill, rowGestures])
 
   // Click on the empty space of a pill row (outside the pill content,
   // bullet, and rowExtras) → focus the pill's editor cell AND park the
@@ -1683,6 +1704,11 @@ export function OutlineItem({
   }, [rowKey, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const canDelete = !PROTECTED_IDS.has(item.block.id)
+  // The one menu entry a value cell redefines: Delete removes the VALUE and
+  // leaves the block it points at. Everything else in the menu comes from the
+  // block via `useBlockMenuActions`, which is why a value row offers "Turn
+  // into search node" and "Show in graph" without naming them.
+  const onDeleteRow = rowGestures?.onDelete ?? handleDeleteBlock
   // The right-click menu comes from the BLOCK, through the same hook every
   // other surface uses. Deriving it per surface is what left a property
   // value cell offering three of the seven entries.
@@ -1759,7 +1785,7 @@ export function OutlineItem({
             y={menuPos.y}
             onClose={closeMenu}
             canDelete={canDelete}
-            onDelete={handleDeleteBlock}
+            onDelete={onDeleteRow}
             {...menuActions}
             // A calendar day is generated from the calendar, so it is the one
             // row that cannot become a search node. Stated here, by name.
@@ -1809,7 +1835,18 @@ export function OutlineItem({
       }
       content={
         <BlockTitleText morphId={decoration.motion ? rowKey : null} className="block-title-cell">
-          {isPill && !isEditingPill ? (
+          {decoration.contentCell !== null ? (
+            // A typed cell — a date picker, a number field. The hidden
+            // editable beside it is load-bearing, not vestigial:
+            // `useBlockEditor` owns this block's content, its autosave and
+            // its blur write-back, and `divRef` is how it reaches the DOM.
+            // A typed editor writes through the same service; it does not
+            // get a second data path.
+            <>
+              {decoration.contentCell}
+              <div ref={divRef} data-block-id={item.block.id} style={{ display: 'none' }} />
+            </>
+          ) : isPill && !isEditingPill ? (
             asClonePill ? (
               // Read-only-at-rest clone pill: single-key typing
               // (reify-on-type) and Enter-sibling/indent are
@@ -1857,7 +1894,7 @@ export function OutlineItem({
               onBlur={handleBlur}
               onMouseDown={handleDivMouseDown}
               onDoubleClick={handlePillDoubleClick}
-              onPaste={handlePaste}
+              onPaste={rowGestures?.onPaste ?? handlePaste}
               // Seed the editable's DOM during render so text + pills paint
               // in the first frame. useBlockEditor's mount effect skips its
               // own write when the DOM is already populated.
@@ -2103,7 +2140,7 @@ export function OutlineItem({
         }}
         addTagMultiCount={menuMultiTagIds?.length}
         canDelete={canDelete}
-        onDelete={handleDeleteBlock}
+        onDelete={onDeleteRow}
         {...menuActions}
         // A search node materialises its results as real children when it
         // turns back into a plain block, which is this surface's own

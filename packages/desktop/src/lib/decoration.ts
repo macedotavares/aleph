@@ -41,6 +41,23 @@ export interface Decoration {
    */
   contentLabel: string | null
   /**
+   * Replaces the editable content cell entirely.
+   *
+   * Distinct from {@link contentLabel}, which swaps the TEXT and keeps the
+   * row read-only. This swaps the whole cell for a caller-supplied editor —
+   * a date picker, a number field, a checkbox — while the row keeps its
+   * bullet, its chips, its tags and everything below it.
+   *
+   * The row still mounts a hidden editable alongside it, because
+   * `useBlockEditor` is what owns the block's content, its mention and tag
+   * queries and its blur write-back. A typed editor writes through the same
+   * service; it does not get its own data path.
+   *
+   * Null on every role: no role has a typed cell by DEFAULT, only a surface
+   * that knows the property's type does.
+   */
+  contentCell: ReactNode | null
+  /**
    * Trailing chips rendered after the content, before tags. Each chip
    * is a self-contained component (TypeChip, MultiFlag, …); ordering
    * is the array order. Default-empty for most roles; populated by
@@ -141,6 +158,46 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
 }
 
 /**
+ * A row that is a property VALUE — one entry in a field, not a position in
+ * the tree.
+ *
+ * Deliberately a context override and NOT a `BlockRole`, though the stage-4
+ * plan proposed a role. A role answers "what is this block": a search node, a
+ * property definition, a calendar day. Value-ness is a fact about the
+ * RENDERING, and the two are independent — the user can turn a property value
+ * into a search node from its own context menu, and when they do it has to
+ * keep `role: 'search'` and open its setup panel. A `property-value` role
+ * would have shadowed that, quietly reintroducing the §10a case B gap that
+ * `useBlockMenuActions` closed on 2026-09-23.
+ *
+ * So a value row is any block, on a surface that takes four capabilities away:
+ *
+ * - `structural` — Tab would reparent a placement the row does not have.
+ * - `draggable` — values reorder through `onReorderValues`, by keyboard. It
+ *   also gates side-click-to-focus on pill rows, which a value cell has never
+ *   had.
+ * - `motion` — a value cell has never carried a `layoutId`; shared-layout
+ *   motion between a field and the outline would animate across panels.
+ * - `pillable` when a typed cell is in play: a date or a number renders its
+ *   own editor, so there is nothing for the pill form to replace.
+ *
+ * `editors` stays TRUE. A value row shows its subtree — children and the
+ * references panel — so by `listingRow`'s own rule it is a place where the
+ * block is configured, and a definition that turns up as a value should show
+ * what it shows everywhere else.
+ */
+export function propertyValueRow(opts: { pillable: boolean }): Partial<Decoration> {
+  return {
+    motion: false,
+    structural: false,
+    draggable: false,
+    pillable: opts.pillable,
+    editors: true,
+    belowSlots: ['children', 'references'],
+  }
+}
+
+/**
  * Per-role base decoration. The `trailingChips` array is left empty
  * here even for property definitions — chips that reference the
  * specific block (TypeChip needing the propertyId) are added by
@@ -153,6 +210,7 @@ export function defaultsFor(role: BlockRole): Decoration {
       return {
         bullet: 'block',
         contentLabel: null,
+        contentCell: null,
         trailingChips: [],
         belowSlots: ['children', 'properties', 'references', 'portal'],
         motion: true,
@@ -166,6 +224,7 @@ export function defaultsFor(role: BlockRole): Decoration {
       return {
         bullet: 'block',
         contentLabel: null,
+        contentCell: null,
         trailingChips: [],
         // Search nodes always reveal their setup panel + result list
         // under the row; properties/portal don't apply.
@@ -181,6 +240,7 @@ export function defaultsFor(role: BlockRole): Decoration {
       return {
         bullet: 'block',
         contentLabel: null,
+        contentCell: null,
         // Populated by useBlockDecoration with TypeChip + MultiFlag.
         trailingChips: [],
         belowSlots: ['children', 'properties', 'references', 'portal'],
@@ -198,6 +258,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         // when role.depth === 'day'. For year/month, label stays the
         // raw content (year string or month name).
         contentLabel: null,
+        contentCell: null,
         trailingChips: [],
         belowSlots: ['children'],
         motion: true,
@@ -211,6 +272,7 @@ export function defaultsFor(role: BlockRole): Decoration {
       return {
         bullet: 'anchor',
         contentLabel: null,
+        contentCell: null,
         trailingChips: [],
         belowSlots: ['children'],
         motion: true,
