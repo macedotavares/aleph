@@ -423,9 +423,12 @@ These were not settled in the recovered session:
   ~~synthesised Settings rows + popovers~~ (✅ shipped 2026-09-23,
   [`settings-as-rows.md`](./settings-as-rows.md)) →
   ~~`TagView` dissolution~~ (✅ shipped 2026-09-23) →
-  `PropertyValueOutlineItem` fold (partly done — the context menu is
-  shared as of 2026-09-23, which closes §10a case B; the rest is planned
-  in [`property-value-fold.md`](./property-value-fold.md)) → tag deletion
+  `PropertyValueOutlineItem` fold (**next up** — re-planned 2026-09-24 in
+  [`property-value-fold.md`](./property-value-fold.md). Its context menu
+  was shared on 2026-09-23, closing §10a case B; the editor machinery
+  remains. The deferral is lifted: it waited on a way to verify
+  contentEditable behaviour, and `packages/desktop/e2e/` types on a real
+  keyboard now) → tag deletion
   → undo coverage.
 
   The `Options` container is gone from this list — it landed inside the

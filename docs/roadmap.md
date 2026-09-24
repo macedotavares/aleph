@@ -23,11 +23,14 @@ and *in what order*. Update it as work lands.
 > Stages 6 and 7 shipped 2026-09-23: `TagView` dissolved (a tag page is
 > the tag block, hoisted) and a property's settings became rows in the
 > outline ([`plans/settings-as-rows.md`](./plans/settings-as-rows.md)).
-> Stage 4, the `PropertyValueOutlineItem` fold, is planned at
-> [`plans/property-value-fold.md`](./plans/property-value-fold.md); its
-> context-menu half landed 2026-09-23, and the editor half waits for a
-> session at the keyboard — though `packages/desktop/e2e/` can now drive
-> one, which removes most of the reason it waited.
+> **Stage 4, the `PropertyValueOutlineItem` fold, is next up**, re-planned
+> 2026-09-24 at
+> [`plans/property-value-fold.md`](./plans/property-value-fold.md). Its
+> context-menu half landed 2026-09-23. The editor half was deferred for
+> want of a way to verify contentEditable behaviour, and
+> `packages/desktop/e2e/` types on a real keyboard now, so the plan opens
+> with a characterisation suite that pins today's gestures before
+> anything moves.
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.
