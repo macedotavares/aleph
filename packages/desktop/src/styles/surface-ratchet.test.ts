@@ -10,10 +10,16 @@
 // Prose rules did not stop that. This does.
 //
 // `:where(.overlay-surface)` in primitives.css is the one place a floating
-// surface gets painted. Everything below is a surface that still paints
-// itself — the work-list for design-system D16. The list may SHRINK freely.
-// It may not grow: adding a rule that declares both a background and a
-// box-shadow fails this test, with instructions to use the floor instead.
+// surface gets painted. The list below is everything still allowed to paint
+// itself, and — this is the part worth keeping straight — most of it is NOT
+// debt. An audit on 2026-09-24 checked all nine candidates property by
+// property: four were genuine duplicates and are gone, two are not floating
+// surfaces at all, and the rest differ on purpose (frosted glass, an
+// inverted tooltip, a modal's deeper shadow).
+//
+// The list may SHRINK freely. It may not grow: adding a rule that declares
+// both a background and a box-shadow fails this test, with instructions to
+// use the floor instead.
 //
 // If you are here because the test failed: you added a hand-painted surface.
 // Give the element `overlay-surface` and declare only what genuinely differs
@@ -35,34 +41,50 @@ const STYLES = resolve(process.cwd(), 'src/styles')
  * Shrinking this is design-system D16. Each entry is a debt, not a pattern.
  */
 const ALLOWED = new Set([
-  // The floor itself — the one place this is supposed to happen.
+  // The floor itself — the one place a floating surface is defined.
   ':where(.overlay-surface)',
 
-  // --- D16 work-list: surfaces that still paint themselves -------------
-  '.block-context-menu',
-  '.mention-autocomplete',
-  '.calendar-date-picker',
-  '.search-clause-suggestions',
-  '.global-search-modal',
-  '.graph-tooltip',
+  // --- deliberately different, verified 2026-09-24 ---------------------
+  // These are NOT debt. Each was checked property by property against the
+  // floor and differs for a reason; consolidating them would change pixels.
+  //
+  // Frosted glass over live content: `--glass-strong` is
+  // `color-mix(in srgb, var(--surface) 94%, transparent)`, paired with a
+  // `backdrop-filter` on the same rule. The floor's opaque `--surface`
+  // would make the graph stop showing through.
   '.graph-controls',
-  '.outliner-dnd-ghost',
   '.clone-edit-warning',
+  // An INVERTED tooltip — dark on light, light on dark. Four of the five
+  // floor properties would visibly change it.
+  '.graph-tooltip',
+  // A dragged row, not a panel: accent-tinted border, and the floor's
+  // entry animation would re-fire as it moves.
+  '.outliner-dnd-ghost',
+  // A modal, lifted higher than a popover on purpose: `--shadow-lg`, not
+  // `--shadow-md`. Its background/border/radius COULD take the floor, but
+  // the floor also carries `aleph-pop` with a top-left origin, which on a
+  // viewport-centred 560px dialog reads as a lurch in from the corner.
+  // That is a design call, so it waits for one. See D16.
+  '.global-search-modal',
+
+  // --- real debt: not floating surfaces at all -------------------------
+  // An in-flow card, 14px corners against the floor's 10px.
   '.workspace-setup-card',
-  // An inline flow row that should never have been in a floating-surface
-  // rule at all. Removing it is a visible change; see D16.
+  // An inline flow row inside the properties section that has been taking
+  // a floating surface AND a pop animation from the legacy list. The last
+  // member of that list. Removing it is a visible change about how the
+  // tray should look, so it needs an answer rather than a refactor.
   '.property-tray, .app-menu',
 
-  // --- not floating surfaces; they legitimately carry a shadow ---------
-  // The drag drop-indicator is a line, not a panel.
+  // --- not surfaces; they carry a shadow for another reason ------------
+  // A drop indicator is a line.
   '.outliner-dnd-indicator',
   '.outliner-dnd-indicator.is-invalid',
-  // A toggle knob: the shadow is the knob's lift, not a surface.
+  // A toggle knob: the shadow is the knob's lift.
   '.graph-toggle-knob',
-  // The sidebar is app chrome, always present, never floating.
+  // App chrome, always present, never floating.
   '.sidebar',
 ])
-
 /** Rules declaring BOTH a background and a box-shadow — i.e. painting a surface. */
 function paintedSurfaces(): Array<{ file: string; selector: string }> {
   const out: Array<{ file: string; selector: string }> = []

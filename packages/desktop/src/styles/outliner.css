@@ -298,13 +298,18 @@ body.outliner-dnd-active * {
 /* Block context menu — portalled to <body>, opened on right-click of any
    block row. Position is set inline (top/left) by the ContextMenu primitive. */
 .block-context-menu {
-  background: var(--color-bg);
-  border: 1px solid var(--color-border-soft);
+  /* Background, border, shadow and stacking come from `.overlay-surface`,
+     which `ContextMenu` puts on everything it renders. They used to be
+     declared here as `--color-bg` / `--color-border-soft` / `--shadow-md` /
+     1100 — the same four values the floor gives, under two token names that
+     are literally defined as aliases of the floor's. Deleting them changes
+     no pixel and removes one of the places a floating surface was defined.
+
+     The radius is the one real difference and stays: this menu is 14px
+     where the floor is 10px. */
   border-radius: var(--radius-lg);
   padding: 4px;
   min-width: 200px;
-  z-index: 1100;
-  box-shadow: var(--shadow-md);
 }
 
 .block-context-menu-item {
@@ -787,8 +792,13 @@ body.outliner-dnd-active * {
      `absolute; left: 56px; top: 100%` this used to carry — from when it was
      an in-flow child of the row — was dead, and misleading to read. Stacking
      comes from `.overlay-surface`. */
-  background: var(--color-bg);
-  border: 1px solid var(--color-border-soft);
+  /* Background, border and shadow come from `.overlay-surface`, which
+     `PortaledAutocomplete` applies. They were declared here as
+     `--color-bg` / `--color-border-soft` / `--shadow-md` — the floor's own
+     values under alias names (tokens.css defines `--color-bg: var(--surface)`
+     and `--color-border-soft: var(--rule)`), so deleting them moves no
+     pixel in either theme. The radius is the real difference and stays:
+     14px against the floor's 10px. */
   border-radius: var(--radius-lg);
   padding: 4px;
   min-width: 220px;
@@ -802,7 +812,6 @@ body.outliner-dnd-active * {
   max-width: min(420px, calc(100vw - 16px));
   max-height: 200px;
   overflow-y: auto;
-  box-shadow: var(--shadow-md);
 }
 
 .mention-autocomplete-item {
@@ -2237,10 +2246,11 @@ body.outliner-dnd-active * {
 }
 
 .calendar-date-picker {
-  background: var(--color-bg);
-  border: 1px solid var(--color-border-soft);
+  /* Paint from `.overlay-surface` (the class is on the element in
+     CalendarDatePicker.tsx). The three deleted declarations were the
+     floor's values under alias token names. Its 8px radius is narrower
+     than the floor's 10px and stays; so does its layer. */
   border-radius: 8px;
-  box-shadow: var(--shadow-md);
   padding: 10px;
   z-index: 1000;
   font-size: var(--text-sm);
@@ -3051,14 +3061,21 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .search-clause-suggestions {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+  /* Paint comes from `.overlay-surface` — `PortaledAutocomplete` puts it on
+     everything it renders. The background, border, radius and shadow
+     declared here were the floor's own four values, `--color-border` being
+     defined as `var(--rule)`, so deleting them changes no pixel in either
+     theme.
+
+     The positioning went too: this is portalled to <body> and pinned by
+     floating-ui with an inline `position: fixed` plus left/top, so the
+     `absolute; top: calc(100% + 4px); left: 0` it carried had not applied
+     since it stopped being an in-flow child of the row.
+
+     `z-index` stays: the floor says 1100 and this says 1000, and although
+     the inline style wins over both, the declaration records which layer
+     this popup belongs to. */
   z-index: 1000;
-  background: var(--surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
   max-height: 240px;
   overflow-y: auto;
   min-width: 220px;

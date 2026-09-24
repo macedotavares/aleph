@@ -46,17 +46,21 @@ seventh (the port) gates one of them.
    debt at the *behavior* layer: parallel renderers, decoration
    drift, formatting inconsistency. R0 + R1 shipped 2026-05-08.
 4. **Surface consolidation** — one definition of a floating panel.
-   Ten rules across three stylesheets each paint their own background,
-   border and shadow, in three token names that resolve to the same two
-   colours. That is why a popover shipped with no background at all, and
-   why the date picker renders at a radius it never asked for. The
-   mechanism is in place (`:where(.overlay-surface)`); the backlog is the
-   surfaces that still paint themselves, and
-   `src/styles/surface-ratchet.test.ts` fails if that list ever grows.
-   Plan: [`plans/surface-consolidation.md`](./plans/surface-consolidation.md).
-   **Pick this up whenever the answer to "what's next" is otherwise a
-   toss-up** — it is well-specified, mostly pixel-identical, and it
-   removes a class of bug rather than an instance.
+   Ten rules across three stylesheets each painted their own background,
+   border and shadow, in three token names resolving to the same two
+   colours. That is why a popover shipped with no background at all and
+   why the date picker rendered at a radius it never asked for. The
+   mechanism is `:where(.overlay-surface)`, and
+   `src/styles/surface-ratchet.test.ts` fails if a new hand-painted
+   surface appears — or if the allow-list names one that no longer
+   exists, which is how the mechanism it replaced rotted into fiction.
+   **Mostly done 2026-09-24**: four genuine duplicates consolidated
+   pixel-identically, three documented as deliberate exceptions (frosted
+   glass, an inverted tooltip, a dragged row), two found not to be
+   floating surfaces at all. What remains needs a design answer rather
+   than a refactor — chiefly whether the global search dialog should
+   animate in, and how the property tray should look. Plan:
+   [`plans/surface-consolidation.md`](./plans/surface-consolidation.md).
 5. **Design system** — see [`design-system.md`](./design-system.md).
    Cross-cutting debt at the *visual* layer: design tokens, primitive
    components, ad-hoc CSS, magic numbers. D0 (token extraction)

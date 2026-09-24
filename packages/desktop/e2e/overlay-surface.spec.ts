@@ -89,10 +89,12 @@ test.describe('overlays are painted', () => {
         return { background: cs.backgroundColor, radius: cs.borderRadius, zIndex: cs.zIndex }
       })
       expect(isOpaque(style.background)).toBe(true)
-      // `.block-context-menu` sets --radius-lg and z-index 1100 itself; the
-      // zero-specificity floor must not have overridden either.
+      // The menu now takes background, border, shadow and stacking from the
+      // floor — those four were declared here under alias token names and
+      // were deleted. The RADIUS is its one real difference and must
+      // survive: 14px (--radius-lg) where the floor gives 10px.
       expect(style.zIndex).toBe('1100')
-      expect(style.radius).not.toBe('')
+      expect(style.radius).toBe('14px')
     } finally {
       await ws.close()
     }
@@ -137,12 +139,21 @@ test.describe('overlays are painted', () => {
       await expect(popup).toBeVisible()
       const style = await popup.evaluate(el => {
         const cs = getComputedStyle(el)
-        return { bg: cs.backgroundColor, z: cs.zIndex, pos: cs.position, shadow: cs.boxShadow }
+        return {
+          bg: cs.backgroundColor,
+          z: cs.zIndex,
+          pos: cs.position,
+          shadow: cs.boxShadow,
+          radius: cs.borderRadius,
+        }
       })
       expect(isOpaque(style.bg), `background was ${style.bg}`).toBe(true)
       expect(style.pos).toBe('fixed')
       expect(Number(style.z)).toBeGreaterThan(0)
       expect(style.shadow).not.toBe('none')
+      // Its background, border and shadow now come from the floor; the
+      // radius is the one thing it still declares, and it must survive.
+      expect(style.radius).toBe('14px')
     } finally {
       await ws.close()
     }

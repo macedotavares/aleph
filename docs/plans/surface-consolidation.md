@@ -55,7 +55,49 @@ cannot serve their case.
 That test is the durable part of this plan. The consolidation below is
 the backlog it measures.
 
-## The work
+## What the audit found (2026-09-24)
+
+Nine candidates, one agent each, every plan adversarially verified against
+the stylesheets. The headline: **most of them were never duplicates.**
+
+**Four were, and are done.** `.block-context-menu`,
+`.search-clause-suggestions`, `.mention-autocomplete` and
+`.calendar-date-picker` each declared the floor's own background, border
+and shadow under alias token names. Deleted; each keeps only its real
+difference (a 14px or 8px radius, a layer). Pixel-identical, and pinned
+by computed-style assertions in `e2e/overlay-surface.spec.ts`.
+
+**Three differ on purpose, and should be left alone.**
+
+| Surface | Why it is not debt |
+|---|---|
+| `.graph-controls`, `.clone-edit-warning` | Frosted glass: `--glass-strong` is `color-mix(in srgb, var(--surface) 94%, transparent)` paired with a `backdrop-filter`. The floor's opaque `--surface` would stop the graph showing through. |
+| `.graph-tooltip` | An inverted tooltip — dark on light, light on dark. Four of the five floor properties would change it. |
+| `.outliner-dnd-ghost` | A dragged row: accent-tinted border, and the floor's entry animation would re-fire as it moves. |
+
+**Two are not floating surfaces at all** — `.workspace-setup-card` (an
+in-flow card, 14px corners) and `.property-tray` (an inline row in the
+properties section).
+
+## What is actually left
+
+1. **`.global-search-modal`** — its background, border and radius are the
+   floor's values and could go. Its `--shadow-lg` must stay: a modal is
+   lifted higher than a popover. The blocker is that the floor also
+   carries `aleph-pop` with a top-left origin, which on a viewport-centred
+   560px dialog reads as a lurch in from the corner. **A design call, not
+   a refactor** — decide whether the search dialog should animate in, and
+   with what origin.
+2. **`.property-tray`** — the last member of the legacy list, taking a
+   floating surface and a pop animation it should not have. **Ask how the
+   tray should look** before changing it.
+3. **`.workspace-setup-card`** — in-flow, 14px corners against the floor's
+   10px. Low value; listed for completeness.
+
+Everything else on the old work-list was either finished or was never
+work. The ratchet's allow-list now says which is which, per entry.
+
+## The original framing, for the record
 
 Per surface, in rough order of safety:
 
