@@ -34,6 +34,13 @@ and *in what order*. Update it as work lands.
 > ([`plans/undo-coverage.md`](./plans/undo-coverage.md)): an audit of all 39
 > mutations found five gaps, every one on a screen this program had added.
 > **The tag & property outline program is complete.**
+>
+> 🔜 **Follow-on: creating and configuring tags and properties**
+> ([`plans/tag-property-creation.md`](./plans/tag-property-creation.md)).
+> The program built configuration for tags and definitions that already
+> existed; nothing in the app could create a `Fields` container, and a
+> property added under Properties was never saved. Four decisions locked
+> 2026-09-24. Five stages; S1 and S2 are integrity fixes and run first.
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.
