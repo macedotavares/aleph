@@ -436,6 +436,9 @@ body.outliner-dnd-active * {
   align-items: center;
   gap: 2px;
   padding: 0 0 8px 0;
+  /* The crumbs' hover background is padding, invisible at rest. Pull the
+     bar left by that padding so the first LABEL sits on the title's edge. */
+  margin-left: -4px;
   font-size: var(--text-sm);
   color: var(--ink-faint);
 }
@@ -2642,9 +2645,15 @@ body.outliner-dnd-active * {
      trashed-icon + row flow inline. */
   flex: 0 0 240px;
   display: flex;
-  align-items: center;
+  /* Top, not centre: the key lines up with the FIRST value, so a multi-value
+     cell does not float its name halfway down. With one value the two cells
+     are the same height and this changes nothing. */
+  align-items: flex-start;
   gap: 6px;
   overflow: hidden;
+  /* The same inset as the values cell, so the key's hover background stops
+     short of the table's outline and both cells frame their rows alike. */
+  padding: var(--property-cell-inset);
 }
 
 .property-table-key .outline-item {
@@ -2669,20 +2678,17 @@ body.outliner-dnd-active * {
   margin-top: 1px;
 }
 
-.property-table-values {
-  flex: 1;
-  padding: 2px 8px;
-  min-height: 26px;
+.property-table {
+  /* One inset for both cells of a row. A key row and a value row are the
+     same row primitive, the same height, and sit the same distance from
+     the cell edges. */
+  --property-cell-inset: 4px;
 }
 
-/* Pin every row inside the value cell to the editor's filled height
-   (line-height 1.5 × 16px = 24px + 2px top + 2px bottom padding = 28px).
-   Without this floor, the empty AddBlockRow — which only renders the
-   24px toggle — is 2px shorter than a filled value row, so adding a
-   value visibly grows the row. Multi-value rows still stack naturally
-   on top of this floor. */
-.property-field-values .outline-item-row {
-  min-height: 28px;
+.property-table-values {
+  flex: 1;
+  min-width: 0;
+  padding: var(--property-cell-inset);
 }
 
 /* Type-specific editors */
@@ -2785,7 +2791,10 @@ body.outliner-dnd-active * {
 .references-heading {
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-base);
+  /* All caps, and caps at 11px need air: the tracking the subsection labels
+     used to carry lives here now. */
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--ink-faint);
   padding: 0 0 12px 20px;
 }
@@ -2825,7 +2834,8 @@ body.outliner-dnd-active * {
 .disclosure-toggle-label {
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
-  letter-spacing: 0.06em;
+  /* Mixed case ("Mentioned in"), so the font's own spacing. */
+  letter-spacing: normal;
   color: var(--ink-faint);
 }
 
@@ -2859,12 +2869,11 @@ body.outliner-dnd-active * {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  /* Left padding lines crumbs up with the row's content text. The entry
-     itself has padding-left: 20px (= row's left edge / bullet column
-     start), and the row's content text begins 24px into that row
-     (toggle width 20 + bullet→text gap 4). So crumbs sit at
-     entry.padding-left + 24px = same x as the row's text. */
-  padding: 2px 0 0 24px;
+  /* Left padding lines the crumb LABELS up with the row's content text.
+     The row's text begins 24px into the entry (toggle 20 + gap 4); the
+     crumb's own 3px padding is its hover background, invisible at rest,
+     so the bar starts 3px short of the text column. */
+  padding: 2px 0 0 21px;
   font-size: var(--text-xs);
   color: var(--ink-ghost);
 }
