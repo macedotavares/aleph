@@ -119,10 +119,12 @@ export function ClonedBlockEntry({
         onHoist={handleHoist}
         calendarMeta={parentCalendarMeta}
         disableMorph
-        // `editors: false`: a "cloned in" entry is a pointer to where the
-        // block lives, and renders nothing under the row — so there is no
-        // half-shown subtree for the settings to be missing from.
-        decorationOverrides={listingRow({ editors: false })}
+        // `editors: true`, for the same reason as `ListedBlockEntry`. The
+        // claim that this "renders nothing under the row" was false twice
+        // over: `OutlineItem` renders children regardless of `editors`, and
+        // a "Cloned in" entry's parent block has at least one child BY
+        // CONSTRUCTION — the clone the panel was opened from.
+        decorationOverrides={listingRow({ editors: true })}
       />
     </div>
   )

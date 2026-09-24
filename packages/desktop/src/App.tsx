@@ -7,6 +7,7 @@ import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
 import { NavigationProvider, useNavigationContext } from './contexts/NavigationContext.js'
+import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import type { Section } from './contexts/NavigationContext.js'
 import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
@@ -547,6 +548,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
 
   return (
     <NavigationProvider>
+      <PropertyDefinitionsProvider>
       <div
         className={`app-layout${sidebarOpen ? '' : ' app-layout--sidebar-hidden'}`}
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
@@ -570,6 +572,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           </div>
         </main>
       </div>
+      </PropertyDefinitionsProvider>
     </NavigationProvider>
   )
 }

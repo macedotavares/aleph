@@ -152,3 +152,42 @@ test.describe('a tag page is an outline', () => {
     }
   })
 })
+
+test.describe('a definition keeps its identity away from the Properties anchor', () => {
+  test('in a references listing, it still shows its settings', async () => {
+    // Found by an audit on 2026-09-24. Role was POSITIONAL — "your placement's
+    // parent is the Properties anchor, or a Fields container" — so a
+    // definition surfacing anywhere else came out `regular` and lost its
+    // settings rows, while still rendering its real children. Seven surfaces
+    // had that shape. Identity is a fact about the block now.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      // The tag's own page lists what carries it, through the same
+      // `ListedBlockEntry` every references subsection uses.
+      await gotoSection(page, 'Properties')
+      await expect(row(page, 'status')).toBeVisible()
+      await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(700)
+
+      // `status` is bound to #task, so its own page lists the tag under
+      // "Used by tags" — a definition rendered by a listing entry.
+      const section = page.locator('.references-section')
+      await expect(section).toContainText('Used by tags')
+
+      // And the definition rendered in the properties pane of a tagged block
+      // keeps its settings, which is the same claim from the other side.
+      await gotoSection(page, 'Library')
+      await expand(page, 'Write the thing')
+      const keyCell = page
+        .locator('.property-table-key .outline-item-row')
+        .filter({ has: page.locator('.clone-pill', { hasText: /^status$/ }) })
+        .first()
+      await keyCell.locator('.outline-item-bullet').first().click()
+      await page.waitForTimeout(400)
+      expect(await settingsLabels(page)).toEqual(EXPECTED)
+    } finally {
+      await ws.close()
+    }
+  })
+})

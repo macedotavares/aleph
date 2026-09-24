@@ -30,12 +30,22 @@ export function getBlockRole(
   ancestorIds: string[],
   /**
    * The kind of the block this row is rendered under, when the caller knows
-   * it. A property definition CLONED into a tag's `Fields` container is the
-   * same block as the one under the Properties anchor, so it has to surface
-   * the same editors — which is the point of the whole shape. Its placement
-   * parent is the container, so the anchor check alone cannot see it.
+   * it. Kept for surfaces that have it; `isPropertyDefinition` below is the
+   * reliable answer and does not depend on where the row is rendered.
    */
   parentKind?: BlockKind | null,
+  /**
+   * Whether this block IS a property definition — a fact about the block,
+   * from `PropertyDefinitionsContext`.
+   *
+   * The two positional checks below are a fallback for callers that have no
+   * context (tests, and `getBlockRole`'s pure-function contract). They were
+   * the ONLY test until 2026-09-24, and an audit found seven surfaces where
+   * a definition renders at neither position — a references entry, a portal,
+   * a hoisted title, a clone that acquired a Library placement — and so came
+   * out `role: 'regular'`, losing its settings rows and its bullet.
+   */
+  isPropertyDefinition?: boolean,
 ): BlockRole {
   // 1. Anchor — by hardcoded ID.
   const asAnchor = ANCHOR_ROLE[block.id]
@@ -58,10 +68,13 @@ export function getBlockRole(
     // Deeper than day — treat children of a day as regular.
   }
 
-  // 4. Property definition — under the Properties anchor, or cloned into a
-  //    tag's `Fields` container. Both are the same block, and the rule is
-  //    that the same block surfaces the same affordances wherever it appears.
-  if (placement?.parentId === PROPERTIES_BLOCK_ID || parentKind === FIELDS_KIND) {
+  // 4. Property definition. The block's own identity first; the positional
+  //    checks remain as a fallback for callers without the context.
+  if (
+    isPropertyDefinition === true ||
+    placement?.parentId === PROPERTIES_BLOCK_ID ||
+    parentKind === FIELDS_KIND
+  ) {
     return { role: 'property-definition' }
   }
 

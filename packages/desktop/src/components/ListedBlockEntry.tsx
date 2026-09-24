@@ -116,10 +116,18 @@ export function ListedBlockEntry({
           onHoist={handleHoist}
           calendarMeta={entryCalendarMeta}
           disableMorph
-          // `editors: false`: a listing entry shows the row and nothing
-          // beneath it, so no part of the block's subtree is on screen to be
-          // inconsistent with.
-          decorationOverrides={listingRow({ editors: false })}
+          // `editors: true`. The comment that stood here claimed a listing
+          // entry "shows the row and nothing beneath it" — that was simply
+          // false. `OutlineItem` fetches children through `useChildren` and
+          // renders them under `hasChildren && !collapsed`, independent of
+          // `editors`, and this surface passes `rowExtrasAppend` rather than
+          // `belowSlotAppend`, so the chevron is live and the row expands.
+          //
+          // So a property definition listed in any references subsection
+          // ("Mentioned in", "Tagged with this", "Used by tags", …) showed
+          // its `Options` container and hid its settings rows — the same
+          // half-a-subtree the properties pane was showing.
+          decorationOverrides={listingRow({ editors: true })}
           rowExtrasAppend={onLinkMention ? (
             <button
               className="references-entry-link-button"

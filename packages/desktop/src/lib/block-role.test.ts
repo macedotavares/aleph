@@ -132,3 +132,45 @@ describe('a property definition cloned into a tag', () => {
     ).toEqual({ role: 'regular' })
   })
 })
+
+
+describe('a definition is a definition wherever it is rendered', () => {
+  // Role used to be positional — "your placement's parent is the Properties
+  // anchor, or a Fields container". An audit on 2026-09-24 found seven
+  // surfaces where a definition renders at neither position and so came out
+  // `regular`, losing its settings rows and its bullet: a references entry,
+  // a portal, a hoisted title, a clone that had acquired a Library
+  // placement. Identity is a fact about the block.
+  it('is recognised from the block, at any placement', () => {
+    expect(
+      getBlockRole(block('def-uuid'), placement(LIBRARY_BLOCK_ID), [LIBRARY_BLOCK_ID], null, true),
+    ).toEqual({ role: 'property-definition' })
+  })
+
+  it('is recognised with no placement at all', () => {
+    // The hoisted title builds a synthetic placement; a portal may have none.
+    expect(getBlockRole(block('def-uuid'), null, [], null, true)).toEqual({
+      role: 'property-definition',
+    })
+  })
+
+  it('still falls back to position when the caller has no context', () => {
+    // `getBlockRole` stays a pure function; callers without the provider
+    // (tests, and any surface yet to be wired) keep the old behaviour.
+    expect(
+      getBlockRole(block('def-uuid'), placement(PROPERTIES_BLOCK_ID), [PROPERTIES_BLOCK_ID]),
+    ).toEqual({ role: 'property-definition' })
+  })
+
+  it('does not promote an ordinary block', () => {
+    expect(
+      getBlockRole(block('plain-uuid'), placement(LIBRARY_BLOCK_ID), [LIBRARY_BLOCK_ID], null, false),
+    ).toEqual({ role: 'regular' })
+  })
+
+  it('an anchor still wins over definition identity', () => {
+    expect(
+      getBlockRole(block(PROPERTIES_BLOCK_ID), placement(ROOT_BLOCK_ID), [], null, true),
+    ).toEqual({ role: 'anchor', anchor: 'properties' })
+  })
+})
