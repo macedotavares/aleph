@@ -313,11 +313,13 @@ load.
 
 **As built.** Where it differs from the list below, this paragraph wins.
 
-- **Leaving Properties is not "becomes a reference".** A definition that
-  nothing uses and that is still on its defaults turns back into a plain
-  block when moved out; any other is refused with a message. Moving a
-  plain block in makes it a definition, so the two are exact inverses and
-  undo of either works. Moving in is refused for a block a definition
+- **Leaving Properties is refused, always** (decided 2026-09-24, after a
+  first cut that let an unused definition on its defaults turn back into
+  a plain block). The only ways out on that screen are Tab and a drag onto
+  another property, and both are almost always accidents. The one
+  exception is undo of a move that brought a plain block in (Shift+Tab out
+  of a definition's subtree): history replay passes `undoingPromotion`,
+  and the block goes back to being plain. Moving in is refused for a block a definition
   cannot hold: one placed elsewhere too, tagged, carrying values, or of a
   reserved kind. A new placement under Properties is refused except to put
   back the row of a definition that lost it (the undo of removing it).
@@ -344,7 +346,7 @@ load.
 - **Name taken** is shown as a `chip--warning` word on the row
   (`useBlockEditor` keeps the refusal as state); the text stays in the
   editor.
-- Verified: 18 cases in `org-sync/properties-anchor.test.ts` (13 fail on
+- Verified: 19 cases in `org-sync/properties-anchor.test.ts` (13 fail on
   the old code), 3 in `e2e/properties-anchor.spec.ts`, full suites green.
   Copies of `ACME.org` and `Sandbox.org` serialize byte-identically to the
   old code and stay byte-stable across a second pass, 55 bindings before

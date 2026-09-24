@@ -63,6 +63,8 @@ export interface LocalDataService {
     placementId: string,
     newParentId: string | null,
     newPosition: string,
+    /** Only history replay sets this; see `movePlacement` in the main process. */
+    undoingPromotion?: boolean,
   ): Promise<Placement>
   getBacklinks(blockId: string): Promise<BlockWithPlacement[]>
   getBlockReferences(
@@ -165,10 +167,10 @@ class ElectronLocalDataService implements LocalDataService {
     const call = ipc.createPlacement(blockId, parentId, position, isReference)
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
-  movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
-    // Into Properties makes a definition, out of it can unmake one; the
+  movePlacement(placementId: string, newParentId: string | null, newPosition: string, undoingPromotion?: boolean) {
+    // Into Properties makes a definition, undo of that unmakes it; the
     // old parent is not known here, so every move counts.
-    return touchesDefinitions(ipc.movePlacement(placementId, newParentId, newPosition))
+    return touchesDefinitions(ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion))
   }
   getBacklinks(blockId: string) { return ipc.getBacklinks(blockId) }
   getBlockReferences(

@@ -168,11 +168,13 @@ export async function movePlacement(
   placementId: string,
   newParentId: string | null,
   newPosition: string,
+  undoingPromotion = false,
 ): Promise<Placement> {
   return invoke<Placement>('move_placement', {
     placementId,
     newParentId,
     newPosition,
+    undoingPromotion,
   })
 }
 

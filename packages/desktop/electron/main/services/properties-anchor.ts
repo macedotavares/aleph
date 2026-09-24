@@ -126,15 +126,21 @@ export function assertCanEnterProperties(db: Database, blockId: string, placemen
 /**
  * Called before a definition's placement moves out from under the anchor.
  *
- * A definition nothing uses, still on its defaults, turns back into a plain
- * block: that is the exact inverse of moving a plain block in, so undo of
- * that move works, and nothing is lost because there is nothing to lose.
- * One that a tag binds, a block holds a value for, or the user has
- * configured stays where it is. Demoting it would silently drop the
- * bindings, the values' link to their property, or its settings.
+ * Refused. A property lives in Properties; Tab or a drag that would nest it
+ * under another property is almost always an accident, and demoting it
+ * would silently drop its bindings, its values' link to it, or its
+ * settings. Decided 2026-09-24: always refuse, even for an unused one.
+ *
+ * The exception is `undoingPromotion`: undo of a Shift+Tab that brought a
+ * plain block in. Then the block goes back to being plain — provided it is
+ * still unused and on its defaults, which it is whenever undo replays in
+ * order, since anything done to it since is undone first.
  */
-export function leaveProperties(db: Database, blockId: string): void {
+export function leaveProperties(db: Database, blockId: string, undoingPromotion: boolean): void {
   if (!isPropertyDefinition(db, blockId)) return
+  if (!undoingPromotion) {
+    throw AppError.invalidInput('A property keeps its place in Properties. Delete it to remove it.')
+  }
   const inUse =
     exists(db, 'SELECT 1 FROM tag_properties WHERE property_id = ?', blockId) ||
     exists(db, 'SELECT 1 FROM block_properties WHERE property_id = ?', blockId)

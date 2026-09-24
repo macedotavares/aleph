@@ -1,3 +1,4 @@
+import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -83,7 +84,24 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'parent-a', 'a0'],
+        args: ['p1', 'parent-a', 'a0', false],
+      })
+    })
+
+    it('marks the undo of a move into Properties as undoing a promotion', async () => {
+      // The main process refuses every other move out of Properties.
+      historyStore.run({
+        kind: 'movePlacement',
+        placementId: 'p1',
+        oldParentId: 'parent-a',
+        oldPos: 'a0',
+        newParentId: PROPERTIES_BLOCK_ID,
+        newPos: 'b0',
+      })
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'movePlacement',
+        args: ['p1', 'parent-a', 'a0', true],
       })
     })
   })

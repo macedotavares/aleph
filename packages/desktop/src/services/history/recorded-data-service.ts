@@ -133,8 +133,8 @@ export class RecordedLocalDataService implements LocalDataService {
   bindTypedFieldRow(blockId: string) { return this.raw.bindTypedFieldRow(blockId) }
 
   // ---- bypass auto-record (callers use ./record.ts helpers when they want history) ----
-  movePlacement(placementId: string, newParentId: string | null, newPosition: string) {
-    return this.raw.movePlacement(placementId, newParentId, newPosition)
+  movePlacement(placementId: string, newParentId: string | null, newPosition: string, undoingPromotion?: boolean) {
+    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion)
   }
   removePlacement(placementId: string) {
     return this.raw.removePlacement(placementId)

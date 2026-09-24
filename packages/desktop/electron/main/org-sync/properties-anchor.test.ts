@@ -257,16 +257,29 @@ describe('deleting a definition', () => {
 })
 
 describe('moving blocks in and out of Properties', () => {
-  it('a plain block moved in becomes a definition, and moved back out is plain again', () => {
+  it('a plain block moved in becomes a definition, and undo makes it plain again', () => {
     withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       const pid = placementOf(ctx, NOTE, LIBRARY)
       const libKey = ctx.db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(pid) as string
       movePlacement(ctx, pid, PROPERTIES, generateKeyBetween(lastKey(ctx, PROPERTIES), null))
       expect(getPropertyDefinitions(ctx).map(d => d.id)).toContain(NOTE)
-      // The undo of that move is the inverse move.
-      movePlacement(ctx, pid, LIBRARY, libKey)
+      // Moving it back out by hand is refused, like any property…
+      expect(() => movePlacement(ctx, pid, LIBRARY, libKey)).toThrow(/keeps its place/)
+      // …but the undo of the move that promoted it is allowed.
+      movePlacement(ctx, pid, LIBRARY, libKey, true)
       expect(getPropertyDefinitions(ctx).map(d => d.id)).not.toContain(NOTE)
+    })
+  })
+
+  it('refuses to move out even an unused definition on its defaults', () => {
+    // Tab under the property above is the usual way this happens, and it
+    // is almost always an accident. Decided 2026-09-24.
+    withCtx((ctx) => {
+      loadWorkspace(ctx.db, SOURCE)
+      const row = addRow(ctx, 'spare')
+      expect(() => movePlacement(ctx, row.placement.id, AUTHOR, 'a0')).toThrow(/keeps its place/)
+      expect(getPropertyDefinitions(ctx).map(d => d.id)).toContain(row.block.id)
     })
   })
 

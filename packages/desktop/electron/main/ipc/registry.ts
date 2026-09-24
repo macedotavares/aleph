@@ -99,7 +99,13 @@ export const HANDLERS: Record<string, Handler> = {
   create_placement: (c, x) =>
     placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), a(x, 'isReference')),
   move_placement: (c, x) =>
-    placements.movePlacement(c, a(x, 'placementId'), a(x, 'newParentId'), a(x, 'newPosition')),
+    placements.movePlacement(
+      c,
+      a(x, 'placementId'),
+      a(x, 'newParentId'),
+      a(x, 'newPosition'),
+      x['undoingPromotion'] === true,
+    ),
   remove_placement: (c, x) => placements.removePlacement(c, a(x, 'placementId')),
   get_backlinks: (c, x) => placements.getBacklinks(c, a(x, 'blockId')),
   get_block_references: (c, x) =>

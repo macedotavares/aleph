@@ -1,5 +1,6 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
+import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { setEditorContent } from '../../lib/editor-dom.js'
 
 const CAPACITY = 500
@@ -267,7 +268,11 @@ async function applyCommand(
     case 'movePlacement': {
       const parent = dir === 'undo' ? cmd.oldParentId : cmd.newParentId
       const pos = dir === 'undo' ? cmd.oldPos : cmd.newPos
-      await svc.movePlacement(cmd.placementId, parent, pos)
+      // Moving a plain block into Properties made it a property; undoing
+      // that is the one move out of Properties the main process allows.
+      const undoingPromotion =
+        dir === 'undo' && cmd.newParentId === PROPERTIES_BLOCK_ID && cmd.oldParentId !== PROPERTIES_BLOCK_ID
+      await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion)
       return
     }
     case 'addTag': {

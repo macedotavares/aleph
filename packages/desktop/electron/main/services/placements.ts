@@ -376,6 +376,13 @@ export function movePlacement(
   placementId: string,
   newParentId: string | null,
   newPosition: string,
+  /**
+   * Set only by undo of a move that brought a plain block INTO Properties
+   * (a Shift+Tab out of a definition's subtree). Taking a definition out is
+   * refused otherwise; this is the one case where the block is going back
+   * to being what it was.
+   */
+  undoingPromotion = false,
 ): Placement {
   // Both ends matter: dragging a definition OUT of a Fields container
   // unbinds it, dragging one IN binds it, and reordering inside one changes
@@ -390,7 +397,7 @@ export function movePlacement(
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)
-  if (leaving) leaveProperties(ctx.db, before.block_id)
+  if (leaving) leaveProperties(ctx.db, before.block_id, undoingPromotion)
 
   const rows = ctx.db
     .prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
