@@ -72,6 +72,20 @@ input[type='number'],
   border-radius: var(--radius-sm);
 }
 
+/* Except where there is a caret. The ring exists to say where focus went on
+   a CONTROL, which has no other way of saying it; a text cursor blinking in
+   the user's own sentence has already said it, and drawing a box around the
+   line being typed reads as an error state on the one thing on the page that
+   is not one. It boxed every row the moment it was clicked into.
+
+   Matched on the attribute rather than on the two class names that carry it
+   today (`.block-editor-input`, `.hoist-title`), because the thing that earns
+   the exception is the caret, and anything editable will have one. Pills set
+   `contenteditable="false"` and are untouched. */
+[contenteditable='true']:focus-visible {
+  box-shadow: none;
+}
+
 /* Selection picks up the accent wash rather than the browser's blue, which
    clashes with every surface in the app. */
 ::selection {
