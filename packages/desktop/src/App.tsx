@@ -301,6 +301,30 @@ function Sidebar({
   )
 }
 
+/**
+ * The graph's background, as a layer that outlives the graph.
+ *
+ * The graph is a full-window canvas, so its opaque background reaches behind
+ * the sidebar and replaces what the sidebar's material is frosting — the
+ * desktop on every other screen, the canvas here. Painted by `.graph-view`
+ * itself, that swap happened the instant the component mounted and unmounted,
+ * and it read as the sidebar flinching on the way in and out.
+ *
+ * Always mounted, so the change is an opacity that can animate in BOTH
+ * directions. A component that unmounts with the view cannot fade out: React
+ * has already taken it out of the tree.
+ */
+function GraphBackdrop() {
+  const { view } = useNavigationContext()
+  // The same condition AppContent renders <GraphView> on, deliberately — not
+  // `activeSection`, which answers "which sidebar row is lit" and can say
+  // graph for a view the graph is not drawing.
+  const showing = view.type === 'section' && view.section === 'graph'
+  return (
+    <div className="graph-backdrop" data-showing={showing ? 'true' : 'false'} aria-hidden="true" />
+  )
+}
+
 function CalendarSection() {
   const [calendarPath, setCalendarPath] = useState<{ dayId: string; monthId: string; yearId: string } | null>(null)
 
@@ -584,6 +608,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         {/* Thin drag strip across the very top of the window, above the
             12px window-edge inset where neither titlebar reaches. */}
         <div className="window-drag-strip" />
+        <GraphBackdrop />
         <Sidebar
           open={sidebarOpen}
           onResizeStart={handleResizeStart}

@@ -1,15 +1,45 @@
-/* Full-window layer. Sits beneath the floating sidebar (z-index 22) and
-   main-titlebar (z-index 20) so the glass chrome blurs the graph behind it. */
+/* Full-window layer. Sits beneath the full-bleed sidebar (z-index 22) and
+   main-titlebar (z-index 20) so the glass chrome blurs the graph behind it.
+
+   Deliberately unpainted — the background is `.graph-backdrop` below. This
+   element mounts and unmounts with the view, and a background on it therefore
+   could only ever snap. */
 .graph-view {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  /* The page white, not the sunken grey. The graph is a canvas you work on,
-     not a well something else sits in — and the frosted titlebar now reads
-     against it as chrome over a surface rather than over a pit. Stays a
-     token so the dark theme gets its own equivalent. */
+}
+
+/* The graph's background, on a layer that outlives the graph (rendered by
+   App.tsx, always mounted — see `GraphBackdrop`).
+
+   The page white, not the sunken grey. The graph is a canvas you work on, not
+   a well something else sits in — and the frosted titlebar reads against it as
+   chrome over a surface rather than over a pit. Stays a token so the dark
+   theme gets its own equivalent.
+
+   Why it fades: this reaches behind the sidebar, where it is the only thing
+   standing between the sidebar's material and the desktop. Switching to the
+   graph swaps what the whole panel is frosting, and at full speed that landed
+   as a flinch.
+
+   `z-index: -1` puts it behind every sibling, and being a CHILD of
+   `.app-layout` puts it after `.app-layout::before` in tree order — so at the
+   same z-index it paints over the page's own ground, which is what lets it
+   cover the sidebar strip the ground layer deliberately leaves clear. */
+.graph-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: var(--surface);
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--ease-out);
+}
+
+.graph-backdrop[data-showing='true'] {
+  opacity: 1;
 }
 
 .graph-svg {
