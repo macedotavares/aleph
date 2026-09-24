@@ -148,7 +148,7 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
   return createPortal(
     <div
       ref={ref}
-      className="calendar-date-picker"
+      className="overlay-surface calendar-date-picker"
       style={{ position: 'fixed', left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >

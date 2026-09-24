@@ -348,8 +348,6 @@
    inline flow row, so it should not be taking a floating surface and a pop
    animation from this rule at all, but removing it is a visible change that
    wants an eye on it first. */
-.mention-autocomplete,
-.calendar-date-picker,
 .property-tray,
 .app-menu {
   animation: aleph-pop var(--motion-base) var(--ease-out);
@@ -392,8 +390,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mention-autocomplete,
-  .calendar-date-picker,
   .property-tray,
   .app-menu {
     animation: none;
@@ -558,7 +554,10 @@
   /* Anchored under the profile button at the right edge, so it grows from
      that corner rather than the shared top-left. */
   transform-origin: top right;
-  z-index: 60;
+  /* No z-index of its own: it takes 1100 from `.overlay-surface` like every
+     other portalled overlay. It used to declare 60, which beat the floor at
+     class specificity and left the profile menu below every panel in the
+     app — a menu that can be covered is a menu with a bug waiting. */
 }
 
 /* A quiet group heading, sentence case. Not a tracked-out all-caps eyebrow —

@@ -98,6 +98,56 @@ test.describe('overlays are painted', () => {
     }
   })
 
+  test('the profile menu sits at the standard overlay level', async () => {
+    // It declared `z-index: 60` at class specificity, which beat the floor
+    // and left a MENU below every panel in the app.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.locator('.profile-menu-trigger, [aria-label*="rofile"], .sidebar-profile').first()
+        .click({ timeout: 5000 })
+        .catch(async () => {
+          // Fall back to whatever opens the app menu in this build.
+          await page.locator('.app-menu-trigger').first().click()
+        })
+      await page.waitForTimeout(400)
+      const menu = page.locator('.app-menu')
+      await expect(menu).toBeVisible()
+      const z = await menu.evaluate(el => getComputedStyle(el).zIndex)
+      expect(Number(z)).toBeGreaterThanOrEqual(1000)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('the mention popup is painted, stacked and fixed', async () => {
+    // It carried `position: absolute; left: 56px; top: 100%` from before it
+    // was portalled, and was painted twice at equal specificity.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
+      await page.waitForTimeout(500)
+      await row(page, 'Write the thing').locator('.block-editor-input').first().click()
+      await page.keyboard.press('End')
+      await page.keyboard.type(' @')
+      await page.waitForTimeout(700)
+
+      const popup = page.locator('.mention-autocomplete').first()
+      await expect(popup).toBeVisible()
+      const style = await popup.evaluate(el => {
+        const cs = getComputedStyle(el)
+        return { bg: cs.backgroundColor, z: cs.zIndex, pos: cs.position, shadow: cs.boxShadow }
+      })
+      expect(isOpaque(style.bg), `background was ${style.bg}`).toBe(true)
+      expect(style.pos).toBe('fixed')
+      expect(Number(style.z)).toBeGreaterThan(0)
+      expect(style.shadow).not.toBe('none')
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('every overlay the primitive renders carries the base class', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws

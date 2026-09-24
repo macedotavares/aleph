@@ -782,10 +782,11 @@ body.outliner-dnd-active * {
 
 /* @mention autocomplete */
 .mention-autocomplete {
-  position: absolute;
-  /* Sits just below the row — left-aligned with the editor start (actions+toggle = 56px) */
-  left: 56px;
-  top: 100%;
+  /* No positioning here. `PortaledAutocomplete` portals this to <body> and
+     floating-ui writes `position: fixed` plus left/top inline, so the
+     `absolute; left: 56px; top: 100%` this used to carry — from when it was
+     an in-flow child of the row — was dead, and misleading to read. Stacking
+     comes from `.overlay-surface`. */
   background: var(--color-bg);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
@@ -801,7 +802,6 @@ body.outliner-dnd-active * {
   max-width: min(420px, calc(100vw - 16px));
   max-height: 200px;
   overflow-y: auto;
-  z-index: 200;
   box-shadow: var(--shadow-md);
 }
 
