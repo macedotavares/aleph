@@ -1769,11 +1769,13 @@ body.outliner-dnd-active * {
   initial-value: 60px;
 }
 
-/* App layout — Finder-style floating sidebar + main column. */
+/* App layout — Finder-style full-bleed sidebar + main column. */
 .app-layout {
   min-height: 100vh;
   font-family: system-ui, -apple-system, sans-serif;
-  background: var(--color-bg);
+  /* Deliberately unpainted — see .app-layout::before. A background here
+     would cover the window edge to edge, which is the one thing a
+     translucent sidebar cannot have behind it. */
   /* Default; App.tsx overrides via inline style after mount + drag. */
   --sidebar-width: 220px;
   --titlebar-height: 40px;
@@ -1785,22 +1787,59 @@ body.outliner-dnd-active * {
   --chrome-inset: calc(var(--chrome-band) + 8px);
 }
 
-/* Sidebar — Finder-style: extends from top edge of the window so the
-   macOS traffic lights overlay its top-left corner. The sidebar's first
-   row (.sidebar-titlebar) is the cleared area below the traffic lights
-   and acts as a window-drag region. */
+/* The opaque page, everywhere except the sidebar.
+   This is the background `.app-layout` used to carry itself. As a fixed layer
+   that starts at the sidebar's right edge it leaves that one strip clear for
+   the window's own material, and it tracks the sidebar as it is opened,
+   closed and dragged wider. `z-index: -1` puts it behind every sibling
+   without taking .app-layout out of the root stacking context — which would
+   trap the graph's fixed layers and the search overlay inside it. */
+.app-layout::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: var(--sidebar-width, 220px);
+  background: var(--color-bg);
+  z-index: -1;
+  pointer-events: none;
+  transition: left 0.15s;
+}
+
+.app-layout--sidebar-hidden::before {
+  left: 0;
+}
+
+/* Sidebar — Finder-style, and full bleed: it runs the whole left edge of the
+   window, corner to corner, so the macOS traffic lights sit on its top-left
+   and the window reads as one panel plus one page. It used to be an inset
+   card with a radius and a drop shadow, which is a floating panel over the
+   app, not a region of it.
+
+   The material is the platform's own. The window is created with
+   `vibrancy: 'sidebar'` and a transparent background colour (see
+   electron/main/index.ts), so what shows through here is the desktop behind
+   the window, blurred by macOS. All this rule adds is `--glass-thin`, a veil
+   for the text to sit on. Everything to the right of this strip is painted
+   opaque by `.app-layout::before`, which is what keeps the translucency to
+   the sidebar alone.
+
+   The sidebar's first row (.sidebar-titlebar) is the cleared area below the
+   traffic lights and acts as a window-drag region. */
 .sidebar {
   position: fixed;
-  top: 12px;
-  left: 12px;
-  bottom: 12px;
+  top: 0;
+  left: 0;
+  bottom: 0;
   width: var(--sidebar-width, 220px);
-  background: var(--glass);
+  background: var(--glass-thin);
+  /* Still earning its keep with a native material behind it: the graph view
+     is an opaque fixed canvas spanning the window, so over that section this
+     is the only thing frosting what passes beneath the sidebar. */
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-lg);
+  border-right: 1px solid var(--rule);
   padding: 0;
   overflow: hidden;
   display: flex;
@@ -1815,13 +1854,16 @@ body.outliner-dnd-active * {
   pointer-events: none;
   /* Slide fully off the left edge so the apparent motion is "sidebar
      pushes/pulls everything else over," not "fades in place." */
-  transform: translateX(calc(-100% - 12px));
+  transform: translateX(-100%);
 }
 
-/* Full-width drag strip covering the area beneath the macOS traffic lights. */
+/* Full-width drag strip covering the area beneath the macOS traffic lights.
+   It takes the whole chrome band, not just the titlebar's height: the panel
+   now starts at the window's top edge rather than 12px below it, and this is
+   what keeps the first row exactly where it has always been. */
 .sidebar-titlebar {
   flex-shrink: 0;
-  height: var(--titlebar-height);
+  height: var(--chrome-band);
 }
 
 /* Thin drag-only strip across the top 12px of the window, covering the
@@ -1988,11 +2030,16 @@ body.outliner-dnd-active * {
   user-select: none;
 }
 
+/* Accent, on every row and not just the selected one. This is the one place
+   in the app where the rule "the accent is rare" is set aside on purpose: the
+   sidebar is a fixed list of four destinations, so the colour is identity —
+   it says which section this is — and never state. State is the fill and the
+   weight below, which is also what the macOS sidebar does. */
 .sidebar-item-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--ink-faint);
+  color: var(--accent);
   flex-shrink: 0;
   font-size: var(--icon-md);
 }
@@ -2005,17 +2052,18 @@ body.outliner-dnd-active * {
   white-space: nowrap;
 }
 
-/* Selected: neutral pill, tinted icon and label (matches Finder's
-   "selected" treatment when the window is unfocused — calmer than a
-   solid blue fill, and lets the accent color stay legible). No hover
-   background on rows — only the active row carries a subtle wash. */
+/* Selected: a mono fill and a heavier label — no colour change at all. A
+   tinted label used to carry the selection, which put the accent on the row
+   twice and left the icon saying nothing. Weight and fill also survive the
+   window losing focus, when macOS greys the material out underneath them.
+   No hover background on rows — only the active row carries a wash. */
 .sidebar-item--active {
-  background: var(--surface-hover);
-  color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--ink);
 }
 
-.sidebar-item--active .sidebar-item-icon {
-  color: var(--accent);
+.sidebar-item--active .sidebar-item-label {
+  font-weight: var(--weight-semibold);
 }
 
 .sidebar-item--active .sidebar-item-icon .material-symbols-rounded {

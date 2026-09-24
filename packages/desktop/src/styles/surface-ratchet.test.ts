@@ -82,8 +82,6 @@ const ALLOWED = new Set([
   '.outliner-dnd-indicator.is-invalid',
   // A toggle knob: the shadow is the knob's lift.
   '.graph-toggle-knob',
-  // App chrome, always present, never floating.
-  '.sidebar',
 ])
 /** Rules declaring BOTH a background and a box-shadow — i.e. painting a surface. */
 function paintedSurfaces(): Array<{ file: string; selector: string }> {

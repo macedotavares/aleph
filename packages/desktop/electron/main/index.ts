@@ -68,6 +68,21 @@ function flushNow(): void {
   }
 }
 
+// The sidebar is a translucent strip, and what shows through it is the
+// desktop behind the window, blurred by macOS itself — CSS cannot reach
+// outside the window to do that. It costs two window options: the native
+// material, and a transparent background colour so the web layer is not an
+// opaque sheet in front of it. Everything the renderer does NOT want to see
+// through is painted opaque by `.app-layout::before` (see outliner.css).
+//
+// Both are macOS-only. `vibrancy` is a no-op elsewhere, but the transparent
+// background is not: on a platform with no material behind it, it would make
+// the window itself see-through.
+const MATERIAL =
+  process.platform === 'darwin'
+    ? { vibrancy: 'sidebar' as const, backgroundColor: '#00000000' }
+    : {}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
@@ -77,6 +92,7 @@ function createWindow(): BrowserWindow {
     // them. See decision D4.
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 24, y: 32 },
+    ...MATERIAL,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,

@@ -39,7 +39,10 @@ body {
   line-height: var(--leading-base);
   letter-spacing: var(--tracking-base);
   color: var(--ink);
-  background: var(--ground);
+  /* Transparent, so the window's native material reaches the sidebar. Every
+     region that must be opaque paints itself: `.app-layout::before` for the
+     page, `.workspace-setup` for first run. See the sidebar in outliner.css. */
+  background: transparent;
 
   /* Instrument Sans is drawn with generous spacing; at 13px on a dark ground
      the default rasterisation blooms. These two keep stems even in both

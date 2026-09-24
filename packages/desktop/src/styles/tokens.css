@@ -44,6 +44,13 @@
   --surface-sunken: #f1f1f6;
   --surface-hover: #f0f0f6;
   --surface-active: #e8e8f2;
+  /* The fill on the one selected row in a list of navigation rows. Mono on
+     purpose — the accent is carried by the row's icon, and two accent
+     treatments on the same row is one too many. Translucent, because it sits
+     on the sidebar's material and an opaque chip would punch a flat hole in
+     it; mixed from `ink` so it darkens a light panel and lightens a dark one
+     without a second declaration. */
+  --surface-selected: color-mix(in srgb, var(--ink) 10%, transparent);
   /* The wash behind a modal. It dims the page so the dialog is clearly the
      thing in hand, and stays translucent so the page is still THERE — a
      search with no visible context behind it is a different screen, not a
@@ -94,6 +101,16 @@
      these follow the surface. */
   --glass: color-mix(in srgb, var(--surface) 72%, transparent);
   --glass-strong: color-mix(in srgb, var(--surface) 94%, transparent);
+  /* The thinnest of the three, for the one surface with the platform's own
+     material behind it: the sidebar, over a window created with
+     `vibrancy: 'sidebar'`. macOS has already blurred the desktop by the time
+     this is drawn, so all this adds is a veil for the text to sit on.
+     Tuned by eye against the hardest case — a FOCUSED window over a busy
+     one — because macOS serves two materials: focused is markedly more
+     transparent, and the unfocused one is already milky on its own. At 30%
+     the window behind was still readable through the panel; at 50% it is a
+     blush of its colour and nothing more. Raise it and the glass goes. */
+  --glass-thin: color-mix(in srgb, var(--surface) 50%, transparent);
 
   /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);
