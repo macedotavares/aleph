@@ -332,10 +332,23 @@
   }
 }
 
-.context-menu,
+/* Legacy membership list, kept for the surfaces that are NOT rendered
+   through a portal primitive. `overlay-surface` above is the mechanism now;
+   this is the remainder.
+
+   An audit on 2026-09-24 found three of its seven selectors matched no
+   element in the app — `.context-menu`, `.tag-autocomplete` and
+   `.global-search-panel` (the real class is `.global-search-modal`, which
+   paints itself in outliner.css). They are removed here: a list that is
+   supposed to be the single source of truth for overlay paint, and is
+   nearly half dead, is exactly why nobody noticed `.settings-popover` had
+   never joined it.
+
+   `.property-tray` stays under protest — see design-system D16. It is an
+   inline flow row, so it should not be taking a floating surface and a pop
+   animation from this rule at all, but removing it is a visible change that
+   wants an eye on it first. */
 .mention-autocomplete,
-.tag-autocomplete,
-.global-search-panel,
 .calendar-date-picker,
 .property-tray,
 .app-menu {
@@ -379,10 +392,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .context-menu,
   .mention-autocomplete,
-  .tag-autocomplete,
-  .global-search-panel,
   .calendar-date-picker,
   .property-tray,
   .app-menu {

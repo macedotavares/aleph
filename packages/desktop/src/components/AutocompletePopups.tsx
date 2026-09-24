@@ -109,6 +109,7 @@ export function PortaledAutocomplete({
   anchorOffset,
 }: {
   children: ReactNode
+  /** Appended to the `overlay-surface` base; never replaces it. */
   className?: string
   onBlur?: (e: React.FocusEvent<HTMLDivElement>) => void
   // Explicit anchor. Callers outside the outline row structure (e.g. the
@@ -202,7 +203,13 @@ export function PortaledAutocomplete({
       {createPortal(
         <div
           ref={popupRef}
-          className={className}
+          // Same guarantee as `ContextMenu`: the portal primitive paints and
+          // stacks its own surface, so a caller class can never leave the
+          // popup as bare geometry. It worked here only by luck — every
+          // caller happens to pass a class that is in the shared paint list,
+          // and one that was not would have rendered see-through, which is
+          // exactly what happened to the settings popover.
+          className={className ? `overlay-surface ${className}` : 'overlay-surface'}
           // Starts hidden; floating-ui reveals it once positioned, so it never
           // paints at 0,0 first. The object is structurally identical on every
           // render, so React's style diff is a no-op and never clobbers the
