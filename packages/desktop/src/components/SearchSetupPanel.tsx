@@ -166,7 +166,7 @@ function filterToClause(
 
 export interface SearchSetupPanelProps {
   blockId: string
-  placementId?: string
+  placementId?: string | undefined
 }
 
 const SAVE_DEBOUNCE_MS = 250

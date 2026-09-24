@@ -20,7 +20,7 @@ export interface BlockPropertiesSectionProps {
   // the collapse state must be per-occurrence, not per-block. Pass the
   // surrounding placement id for that. Omitted for views with at most
   // one occurrence (e.g. the hoisted-block header).
-  placementId?: string
+  placementId?: string | undefined
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
 }

@@ -37,7 +37,7 @@ interface BlockRowShellProps {
 
   // Stamped on the row so multi-selection actions (move up/down) can locate
   // the placement and its parent without a service round-trip per row.
-  placementId?: string
+  placementId?: string | undefined
   parentBlockId?: string
 
   // Number of placements the underlying block currently has. Stamped on the
@@ -48,8 +48,8 @@ interface BlockRowShellProps {
   // Property-value rows pass these so marquee Delete can remove the value
   // (via removePropertyValue) instead of trashing the underlying block —
   // value blocks are orphan and trashing them doesn't clear the field.
-  propertyValueId?: string
-  propertyId?: string
+  propertyValueId?: string | undefined
+  propertyId?: string | undefined
 
   // Escape hatches for caller-specific styling hooks.
   itemClassName?: string

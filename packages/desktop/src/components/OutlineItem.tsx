@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
-import type { BlockKind } from '@aleph/shared'
+import type { BlockKind, Placement } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, generateKeyBetween } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -115,13 +115,22 @@ async function maybeCollapseWrapper(
 }
 
 interface OutlineItemProps {
-  item: BlockWithPlacement
+  /**
+   * The rendering this row shows.
+   *
+   * `placement` is nullable because a property VALUE has none — value blocks
+   * are orphan by design. An outline row always has one, and
+   * `BlockWithPlacement` is assignable here unchanged, so every existing
+   * caller is unaffected. The nullability is what makes the compiler point
+   * at each place that assumed a placement exists.
+   */
+  item: Omit<BlockWithPlacement, 'placement'> & { placement: Placement | null }
   parentBlockId: string
   // Parent's placement id — used to collapse a sole-link wrapper parent back
   // into a placement of its canonical when this child's removal leaves the
   // parent empty. Null at hoist roots and for OutlineItem renderings whose
   // parent is a non-collapsible host (search results, references panel, etc.)
-  parentPlacementId?: string | null
+  parentPlacementId?: string | null | undefined
   // Parent's parent blockId — where this block moves to on Shift+Tab.
   grandparentBlockId: string | null
   siblings: BlockWithPlacement[]
@@ -171,6 +180,13 @@ interface OutlineItemProps {
    */
   parentKind?: BlockKind | null | undefined
   /**
+   * Set when this row IS a property value. The pair identifies the row the
+   * way `BlockRowShell` already expects, and stands in for the placement a
+   * value does not have.
+   */
+  propertyValueId?: string | undefined
+  propertyId?: string | undefined
+  /**
    * The tag whose subtree this row sits in, when it sits in one. Only an
    * ancestor knows it, and a binding inside a `Fields` container needs it:
    * `required` is per-(tag, property), so the word has no meaning without
@@ -209,6 +225,8 @@ export function OutlineItem({
   belowSlotAppend,
   rowExtrasAppend,
   parentKind,
+  propertyValueId,
+  propertyId,
   tagContext,
   decorationOverrides,
   asClonePill,
@@ -239,11 +257,11 @@ export function OutlineItem({
   // used to spell this `rowKey` in 45 places, which is what
   // tied it to placements and kept a property value (which has none) from
   // rendering through it. See `lib/row-key.ts`.
-  const rowKey = rowKeyFor({ placementId: item.placement.id })!
+  const rowKey = rowKeyFor({ placementId: item.placement?.id, propertyValueId })!
 
   // A tag block names the subtree below it, so its children and everything
   // under them can tell which tag they configure.
-  const isTagBlock = item.placement.parentId === TAGS_BLOCK_ID
+  const isTagBlock = item.placement?.parentId === TAGS_BLOCK_ID
   const childTagContext = isTagBlock ? item.block.content : (tagContext ?? null)
 
   // A property definition opens into its settings rows, which are drawn from
@@ -464,6 +482,12 @@ export function OutlineItem({
   // A1 + normal Enter: create sibling above (cursor at start) or split block.
   const handleEnter = useCallback(
     async (head: string, tail: string) => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
       if (isProcessing.current) return
       isProcessing.current = true
       try {
@@ -481,7 +505,7 @@ export function OutlineItem({
               '',
               null,
               parentBlockId,
-              generateKeyBetween(prevSibling?.placement.position ?? null, item.placement.position),
+              generateKeyBetween(prevSibling?.placement.position ?? null, placement.position),
             )
             bump([`children:${parentBlockId}`])
             ctx.requestFocus(created.block.id)
@@ -513,7 +537,7 @@ export function OutlineItem({
               null,
               parentBlockId,
               generateKeyBetween(
-                item.placement.position,
+                placement.position,
                 nextSibling?.placement.position ?? null,
               ),
             )
@@ -534,7 +558,7 @@ export function OutlineItem({
       children,
       item.block.id,
       item.block.content,
-      item.placement.position,
+      item.placement?.position,
       parentBlockId,
       ctx,
       bump,
@@ -550,6 +574,12 @@ export function OutlineItem({
   // the last new block.
   const handleMultiLinePaste = useCallback(
     async ({ head, tail, lines }: { head: string; tail: string; lines: string[] }) => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
       if (isProcessing.current) return
       if (lines.length < 2) return
       isProcessing.current = true
@@ -574,7 +604,7 @@ export function OutlineItem({
           // don't collide.
           const nextSibling = siblings[selfIndex + 1]
           const upperBound = nextSibling?.placement.position ?? null
-          let lowerBound: string = item.placement.position
+          let lowerBound: string = placement.position
           let lastNewItemId: string | null = null
           for (const lineContent of siblingContents) {
             const pos = generateKeyBetween(lowerBound, upperBound)
@@ -598,7 +628,7 @@ export function OutlineItem({
     [
       item.block.id,
       item.block.content,
-      item.placement.position,
+      item.placement?.position,
       parentBlockId,
       ctx,
       bump,
@@ -619,6 +649,12 @@ export function OutlineItem({
 
   // A3: Shift+Enter → create first child.
   const handleShiftEnter = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     if (isProcessing.current) return
     isProcessing.current = true
     try {
@@ -629,7 +665,7 @@ export function OutlineItem({
         // propagate, not become local. See `placements.is_reference` in the
         // Rust schema.
         let parent = item
-        if (item.placementCount > 1 && item.placement.isReference) {
+        if (item.placementCount > 1 && placement.isReference) {
           const libPosition = generateKeyBetween(null, null)
           parent = await recordReifyPlacementToWrapper(
             rowKey,
@@ -650,7 +686,7 @@ export function OutlineItem({
           generateKeyBetween(null, firstChildPos),
         )
         // Force the parent open so the user sees the child they just created.
-        ensureExpanded(parent.placement.id)
+        if (parent.placement) ensureExpanded(parent.placement.id)
         ctx.requestFocus(newItem.block.id)
         bump([`children:${parent.block.id}`])
       }, item.block.id)
@@ -690,6 +726,12 @@ export function OutlineItem({
   }, [item.block.id, parentBlockId, bump])
 
   const handleBackspaceEmpty = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     if (PROTECTED_IDS.has(item.block.id)) return
     if (isProcessing.current) return
     // Search nodes: backspace on an empty title reverts to a plain block
@@ -720,7 +762,7 @@ export function OutlineItem({
             rowKey,
             item.block.id,
             parentBlockId,
-            item.placement.position,
+            placement.position,
           )
           await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
         }, item.block.id)
@@ -735,7 +777,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, rowKey, item.placement.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
+  }, [item.block.id, rowKey, item.placement?.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -841,6 +883,12 @@ export function OutlineItem({
   }, [item.block.id, ctx, bump, divRef])
 
   const handleTab = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     if (isProcessing.current) return
     // Listing surfaces (schema panels, references entries) are not tree
     // positions — Tab on a property-def row would move the placement
@@ -884,7 +932,7 @@ export function OutlineItem({
         await recordMovePlacement(
           rowKey,
           parentBlockId,
-          item.placement.position,
+          placement.position,
           target.block.id,
           newPosition,
         )
@@ -919,9 +967,15 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, decoration.structural])
+  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, decoration.structural])
 
   const handleShiftTab = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     if (isProcessing.current) return
     if (!decoration.structural) return // listing rows aren't tree positions — see handleTab
     isProcessing.current = true  // set before early returns so blur can't auto-trash
@@ -944,7 +998,7 @@ export function OutlineItem({
         await recordMovePlacement(
           rowKey,
           parentBlockId,
-          item.placement.position,
+          placement.position,
           grandparentBlockId,
           newPosition,
         )
@@ -967,7 +1021,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, decoration.structural])
+  }, [rowKey, item.placement?.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, decoration.structural])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -975,6 +1029,12 @@ export function OutlineItem({
   // A4: Cmd/Ctrl+↑ — swap with previous sibling. No-op at first sibling
   // — the block stays at its nesting level (Workflowy semantics).
   const handleMoveUp = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     if (isProcessing.current) return
     if (selfIndex === 0) return // first sibling — nowhere to move at this level
     isProcessing.current = true
@@ -989,7 +1049,7 @@ export function OutlineItem({
       await recordMovePlacement(
         rowKey,
         parentBlockId,
-        item.placement.position,
+        placement.position,
         parentBlockId,
         newPos,
       )
@@ -1000,10 +1060,16 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement.position, item.block.id, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, parentBlockId, ctx, bump])
 
   // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     if (isProcessing.current) return
     if (selfIndex >= siblings.length - 1) return // last sibling — nowhere to move at this level
     isProcessing.current = true
@@ -1018,7 +1084,7 @@ export function OutlineItem({
       await recordMovePlacement(
         rowKey,
         parentBlockId,
-        item.placement.position,
+        placement.position,
         parentBlockId,
         newPos,
       )
@@ -1029,9 +1095,15 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item.placement.position, item.block.id, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, parentBlockId, ctx, bump])
 
   const handleDeleteBlock = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     if (PROTECTED_IDS.has(item.block.id)) return
     if (isProcessing.current) return
     isProcessing.current = true
@@ -1048,7 +1120,7 @@ export function OutlineItem({
             rowKey,
             item.block.id,
             parentBlockId,
-            item.placement.position,
+            placement.position,
           )
         } else {
           // Last placement: trash only when nothing else references the
@@ -1058,7 +1130,7 @@ export function OutlineItem({
             rowKey,
             item.block.id,
             parentBlockId,
-            item.placement.position,
+            placement.position,
           )
         }
         await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
@@ -1072,7 +1144,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, rowKey, item.placement.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, tags])
+  }, [item.block.id, rowKey, item.placement?.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, tags])
 
   const {
     handleKeyDown,
@@ -1459,6 +1531,12 @@ export function OutlineItem({
   )
 
   const handleBlur = useCallback(async () => {
+    // A property value has no placement, and every structural operation
+    // below is expressed in placement terms. `decoration.structural` is
+    // false for such a row so these are unreachable there; the guard says
+    // so to the compiler.
+    const placement = item.placement
+    if (placement === null) return
     // Exit pill edit-mode and any pill-selected state on blur. The
     // existing handleEditorBlur path below still runs (debounced save
     // flush + auto-trash + sole-link → clone conversion).
@@ -1506,7 +1584,7 @@ export function OutlineItem({
           rowKey,
           item.block.id,
           parentBlockId,
-          item.placement.position,
+          placement.position,
         )
         await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
       }, item.block.id)
@@ -1527,7 +1605,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, resetPillOnBlur, item.block.id, rowKey, item.placement.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
+  }, [handleEditorBlur, resetPillOnBlur, item.block.id, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
@@ -1633,7 +1711,9 @@ export function OutlineItem({
       <>
         <BlockRowShell
           blockId={item.block.id}
-          placementId={item.placement.id}
+          placementId={item.placement?.id}
+          propertyValueId={propertyValueId}
+          propertyId={propertyId}
           placementCount={item.placementCount}
           parentBlockId={parentBlockId}
           dndDisabled={!decoration.draggable}
@@ -1661,7 +1741,7 @@ export function OutlineItem({
               parentBlockId={item.block.id}
               parentKind={item.block.kind}
               tagContext={childTagContext}
-              parentPlacementId={item.placement.id}
+              parentPlacementId={item.placement?.id}
               grandparentBlockId={parentBlockId}
               siblings={children}
               selfIndex={index}
@@ -1695,7 +1775,9 @@ export function OutlineItem({
     <>
     <BlockRowShell
       blockId={item.block.id}
-      placementId={item.placement.id}
+      placementId={item.placement?.id}
+      propertyValueId={propertyValueId}
+      propertyId={propertyId}
       placementCount={item.placementCount}
       parentBlockId={parentBlockId}
       dndDisabled={!decoration.draggable}
@@ -1909,7 +1991,7 @@ export function OutlineItem({
               onClose={closeSelectionMention}
             />
           )}
-          {liveReferenceCount > 1 && (
+          {liveReferenceCount > 1 && item.placement && (
             <BlockReferenceBadge
               placementId={item.placement.id}
               referenceCount={liveReferenceCount}
@@ -1943,7 +2025,7 @@ export function OutlineItem({
           {isSearchKind && (
             <SearchSetupPanel
               blockId={item.block.id}
-              placementId={item.placement.id}
+              placementId={item.placement?.id}
             />
           )}
           {portalLinkId !== null && (
@@ -1958,7 +2040,7 @@ export function OutlineItem({
           {hasProperties && !collapsed && (
             <BlockPropertiesSection
               blockId={item.block.id}
-              placementId={item.placement.id}
+              placementId={item.placement?.id}
               onHoist={onHoist}
               ancestorIds={[...ancestorIds, item.block.id]}
             />
@@ -1993,7 +2075,7 @@ export function OutlineItem({
                 parentBlockId={item.block.id}
                 parentKind={item.block.kind}
                 tagContext={childTagContext}
-                parentPlacementId={item.placement.id}
+                parentPlacementId={item.placement?.id}
                 grandparentBlockId={parentBlockId}
                 siblings={children}
                 selfIndex={index}
