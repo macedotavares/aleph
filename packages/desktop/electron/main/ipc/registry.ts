@@ -16,6 +16,7 @@ import * as placements from '../services/placements.js'
 import * as search from '../services/search.js'
 import * as graph from '../services/graph.js'
 import * as trash from '../services/trash.js'
+import * as tagContainers from '../services/tag-containers.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -85,6 +86,11 @@ export const HANDLERS: Record<string, Handler> = {
   delete_property_definition: (c, x) => blocks.deletePropertyDefinition(c, a(x, 'id')),
   get_options_container: (c, x) => blocks.getOptionsContainer(c, a(x, 'defId')),
   bind_typed_field_row: (c, x) => blocks.bindTypedFieldRow(c, a(x, 'blockId')),
+  add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
+  tag_child_promotions: (c, x) => tagContainers.tagChildPromotions(c, a(x, 'blockId')),
+  promote_tag_child: (c, x) => tagContainers.promoteTagChild(c, a(x, 'blockId'), a(x, 'kind')),
+  settle_tag_child: (c, x) => tagContainers.settleTagChild(c, a(x, 'blockId')),
+  unsettle_tag_child: (c, x) => tagContainers.unsettleTagChild(c, a(x, 'receipt')),
   get_property_definitions: c => blocks.getPropertyDefinitions(c),
   get_property_definition: (c, x) => blocks.getPropertyDefinition(c, a(x, 'id')),
   get_or_create_today: c => blocks.getOrCreateToday(c),

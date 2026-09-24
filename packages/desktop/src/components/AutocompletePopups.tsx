@@ -1,3 +1,4 @@
+import { canonicalTagName } from '@aleph/shared'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import type { ReactNode } from 'react'
@@ -439,7 +440,7 @@ export function TagAutocomplete({
     }
   }, [selectedIndex])
 
-  const sanitized = query.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+  const sanitized = canonicalTagName(query)
   const createLabel = sanitized ? `Create #${sanitized}` : 'Create new tag'
   const showCreate = sanitized.length > 0 && !results.includes(sanitized)
 

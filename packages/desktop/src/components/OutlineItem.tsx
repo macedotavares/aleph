@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, generateKeyBetween } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -39,7 +39,7 @@ import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import type { TagUsage } from '@aleph/shared'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
-import { localDataService } from '../services/local-data-service.js'
+import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordDeleteTag, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
@@ -1339,8 +1339,6 @@ export function OutlineItem({
     setSelectedTagInputIndex(tagInputResults.length > 0 ? 0 : -1)
   }, [tagInputResults])
 
-  const sanitizeTagQuery = (q: string) =>
-    q.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
   const applyTagInputResult = useCallback((tag: string) => {
     const targets = tagInputTargetIds
@@ -1365,7 +1363,7 @@ export function OutlineItem({
   }, [addTag, tagInputTargetIds, bump])
 
   const createTagFromTagInput = useCallback(() => {
-    const tag = sanitizeTagQuery(tagInputValue)
+    const tag = canonicalTagName(tagInputValue)
     if (!tag) return
     applyTagInputResult(tag)
   }, [tagInputValue, applyTagInputResult])
@@ -1382,7 +1380,7 @@ export function OutlineItem({
 
   const createTagFromQuery = useCallback(() => {
     if (tagQuery === null) return
-    const tag = sanitizeTagQuery(tagQuery)
+    const tag = canonicalTagName(tagQuery)
     if (!tag) return
     void applyTagAndAdd(tag)
   }, [tagQuery, applyTagAndAdd])
@@ -1583,11 +1581,15 @@ export function OutlineItem({
     delegateKeyDown: handleKeyDownWithMention,
   })
 
+  // A tag row's name when the user started editing it. On blur, a change is
+  // a rename of the tag everywhere it is used, not just of this row.
+  const nameAtFocusRef = useRef('')
   const handleFocusWithCloneWarning = useCallback(() => {
+    nameAtFocusRef.current = divRef.current ? serializeEditorDOM(divRef.current) : item.block.content
     armCloneWarning()
     handleFocus()
     rowGestures?.onEditorFocus?.()
-  }, [armCloneWarning, handleFocus, rowGestures])
+  }, [armCloneWarning, handleFocus, rowGestures, divRef, item.block.content])
 
   const handleInputWithCloneWarning = useCallback(() => {
     tickCloneWarning()
@@ -1673,6 +1675,44 @@ export function OutlineItem({
         return
       }
     }
+    // A tag row in the Tags outline (C4). Its name is canonicalised the way
+    // the # menu does, and a changed name renames the tag on every block
+    // carrying it — renaming the row alone left them all on the old name.
+    // A rename the main process refuses (the name is another tag's) puts the
+    // old name back, since a half-renamed tag is two tags.
+    if (isTagBlock && content.trim().length > 0) {
+      const canonical = canonicalTagName(content)
+      const before = canonicalTagName(nameAtFocusRef.current)
+      try {
+        if (canonical !== content) {
+          if (divRef.current) setEditorContent(divRef.current, canonical)
+          await rawLocalDataService.updateBlock(item.block.id, canonical, null)
+        }
+        if (before !== '' && before !== canonical) {
+          await localDataService.renameTag(before, canonical)
+          historyStore.run({ kind: 'renameTag', blockId: item.block.id, before, after: canonical }, item.block.id)
+        }
+      } catch {
+        if (before !== '') {
+          if (divRef.current) setEditorContent(divRef.current, before)
+          await rawLocalDataService.updateBlock(item.block.id, before, null)
+        }
+      }
+      bump()
+      return
+    }
+    // A plain row left directly on a tag page (C2, C3): named "Fields" or
+    // "Template" it becomes that container, otherwise it goes into Template.
+    // The main process decides and answers null for any other row.
+    if (tagContext && parentKind == null && item.block.kind == null && content.trim().length > 0) {
+      const settled = await localDataService.settleTagChild(item.block.id)
+      if (settled !== null) {
+        historyStore.run({ kind: 'settleTagChild', receipt: settled }, item.block.id)
+        ensureExpanded(settled.kind === 'moved' ? settled.containerPlacementId : settled.placementId)
+        bump()
+        return
+      }
+    }
     if (content.length === 0 && tags.length === 0) {
       // Clones and blocks with children are preserved when blank — auto-trash
       // would silently destroy meaningful structure. The empty row stays put
@@ -1714,7 +1754,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, resetPillOnBlur, item.block.id, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures])
+  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
@@ -1801,6 +1841,7 @@ export function OutlineItem({
     item.block.content,
     {
       protectedBlock: PROTECTED_IDS.has(item.block.id),
+      onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
       onKindChanged: () => {
         ensureExpanded(rowKey)
         if (item.block.content.length === 0 && divRef.current) {

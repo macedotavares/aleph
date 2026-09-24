@@ -1,4 +1,7 @@
 import type {
+  AddedTagSlotRow,
+  SettledTagChild,
+  TagContainerKind,
   Block,
   BlockKind,
   BlockProperty,
@@ -131,6 +134,11 @@ export interface LocalDataService {
   deletePropertyDefinition(id: string): Promise<void>
   getOptionsContainer(defId: string): Promise<string | null>
   bindTypedFieldRow(blockId: string): Promise<BoundFieldRow | null>
+  addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow>
+  tagChildPromotions(blockId: string): Promise<TagContainerKind[]>
+  promoteTagChild(blockId: string, kind: TagContainerKind): Promise<SettledTagChild>
+  settleTagChild(blockId: string): Promise<SettledTagChild | null>
+  unsettleTagChild(receipt: SettledTagChild): Promise<void>
   getPropertyDefinitions(): Promise<PropertyDefinition[]>
   getPropertyDefinition(id: string): Promise<PropertyDefinition>
   getOrCreateToday(): Promise<CalendarPath>
@@ -257,6 +265,12 @@ class ElectronLocalDataService implements LocalDataService {
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
   bindTypedFieldRow(blockId: string) { return touchesDefinitions(ipc.bindTypedFieldRow(blockId)) }
+  addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
+  tagChildPromotions(blockId: string) { return ipc.tagChildPromotions(blockId) }
+  // Promoting a row to Fields binds its children, which can mint definitions.
+  promoteTagChild(blockId: string, kind: TagContainerKind) { return touchesDefinitions(ipc.promoteTagChild(blockId, kind)) }
+  settleTagChild(blockId: string) { return touchesDefinitions(ipc.settleTagChild(blockId)) }
+  unsettleTagChild(receipt: SettledTagChild) { return touchesDefinitions(ipc.unsettleTagChild(receipt)) }
   getPropertyDefinitions() { return ipc.getPropertyDefinitions() }
   getPropertyDefinition(id: string) { return ipc.getPropertyDefinition(id) }
   getOrCreateToday() { return ipc.getOrCreateToday() }

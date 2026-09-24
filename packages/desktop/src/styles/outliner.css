@@ -1777,6 +1777,21 @@ body.outliner-dnd-active * {
   background: var(--surface-hover);
 }
 
+/* The words beside a labelled + (a tag page's "Add field"). They sit where a
+   row's text sits and read as a placeholder: the faint ink an empty editor's
+   placeholder uses, darkening with the + on hover. */
+.outline-item-add-label {
+  /* The editor's top padding; the row supplies the bottom one. */
+  padding-top: var(--row-text-pad);
+  line-height: var(--leading-base);
+  color: var(--ink-faint);
+  transition: color 0.1s;
+}
+
+.outline-item-add-row:hover .outline-item-add-label {
+  color: var(--ink-muted);
+}
+
 /* Registered so the calc below computes to a real length. An unregistered
    custom property hands JS back the literal string "calc(12px + 40px + 8px)";
    registered with a `<length>` syntax, `getComputedStyle` resolves it to

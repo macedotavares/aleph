@@ -46,6 +46,8 @@ and *in what order*. Update it as work lands.
 > S2 shipped 2026-09-24: `#tag` seeds only Template content, new siblings get
 > their own positions, Fields edits reach tagged blocks at once, and
 > containers keep their kind.
+> S3 shipped 2026-09-24: a tag page offers + Add field and + Add template
+> content, typing "Fields" makes the container, and tag rows rename tags.
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.

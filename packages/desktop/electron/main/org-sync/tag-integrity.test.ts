@@ -196,11 +196,13 @@ describe('new siblings get their own position', () => {
         .prepare('SELECT p.block_id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ?')
         .pluck()
         .get(TAGS, 'film') as string
+      // A named row typed on the tag goes into a new Template (C2)…
       typeRow(ctx, film, 'a loose note')
+      // …and a new Fields still lands before it.
       addTagProperty(ctx, 'film', RATING)
       return childNames(ctx, film)
     })
-    expect(names).toEqual(['Fields', 'a loose note'])
+    expect(names).toEqual(['Fields', 'Template'])
   })
 
   it('gives each option container its own position', () => {

@@ -58,6 +58,7 @@ import {
 import { isSchemaBlock } from './schema-blocks.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
+import { routeUnderTag } from './tag-containers.js'
 
 const MONTH_NAMES: readonly string[] = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -326,7 +327,7 @@ export function getTagContainer(ctx: Ctx, tagBlockId: string, kind: string): str
 }
 
 /** The container, created on first use. Mirrors `ensureOptionsContainer`. */
-function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, now: number): string {
+export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, now: number): string {
   const existing = getTagContainer(ctx, tagBlockId, kind)
   if (existing !== null) return existing
   const { db } = ctx
@@ -595,6 +596,18 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
 
   // Block-tag membership.
   db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(newName, oldName)
+
+  // The tag block itself, when it still carries the old name. Renaming the
+  // row in the Tags outline has already saved the new one by the time this
+  // runs; undo arrives with the block still named `newName`'s inverse.
+  db.prepare(
+    'UPDATE blocks SET content = ?, updated_at = ? WHERE content = ? AND id IN ' +
+      '(SELECT block_id FROM placements WHERE parent_id = ?)',
+  ).run(newName, now, oldName, TAGS_BLOCK_ID)
+
+  // Template copies are marked with the tag's name; left alone, the next
+  // template sync would not recognise them and seed a second set.
+  db.prepare('UPDATE blocks SET template_tag = ? WHERE template_tag = ?').run(newName, oldName)
 
   // Schema binding.
   db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(newName, oldName)
@@ -1182,16 +1195,16 @@ export function createBlock(
   ctx: Ctx,
   content: string,
   blockType: string | null,
-  parentId: string | null,
-  position: string,
+  requestedParentId: string | null,
+  requestedPosition: string,
 ): BlockWithPlacement {
   const { db } = ctx
 
   // Reject direct children under calendar-managed blocks.
   // Only calendar commands (getOrCreateToday) may create year/month/day blocks.
   // Users may only create children under day blocks.
-  if (parentId !== null) {
-    if (parentId === DAYS_BLOCK_ID) {
+  if (requestedParentId !== null) {
+    if (requestedParentId === DAYS_BLOCK_ID) {
       throw AppError.invalidInput(
         'Cannot create blocks directly under Calendar. Use the calendar to navigate to a day.',
       )
@@ -1201,7 +1214,7 @@ export function createBlock(
       (scalar<number>(
         db,
         'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?',
-        [parentId, DAYS_BLOCK_ID],
+        [requestedParentId, DAYS_BLOCK_ID],
       ) ?? 0) > 0
     if (isYear) {
       throw AppError.invalidInput(
@@ -1215,7 +1228,7 @@ export function createBlock(
         'SELECT COUNT(*) FROM placements p1 ' +
           'JOIN placements p2 ON p2.block_id = p1.parent_id ' +
           'WHERE p1.block_id = ? AND p2.parent_id = ?',
-        [parentId, DAYS_BLOCK_ID],
+        [requestedParentId, DAYS_BLOCK_ID],
       ) ?? 0) > 0
     if (isMonth) {
       throw AppError.invalidInput(
@@ -1223,6 +1236,13 @@ export function createBlock(
       )
     }
   }
+
+  // A named row created directly under a tag goes into its Template (C2,
+  // ./tag-containers.ts). An empty one stays until the user names it.
+  const routedParent = routeUnderTag(ctx, requestedParentId, { id: null, kind: null, content })
+  const parentId = routedParent
+  const position =
+    routedParent === requestedParentId ? requestedPosition : positionAfterLast(db, routedParent as string)
 
   // A row created under Properties IS a definition (see
   // ./properties-anchor.ts). Checked before anything is written.
@@ -1318,6 +1338,26 @@ export function updateBlock(
   // that is how ACME.org ended up with a "lara" whose two halves link to each
   // other and to no canonical at all. See ./canonical.ts.
   const content = canonicalizeContentLinks(db, rawContent, id)
+
+  // Two tag blocks sharing a name are one tag in every lookup and two rows
+  // in the Tags outline. Same rule, same inline refusal, as definitions.
+  const isTagRow =
+    scalar<number>(
+      db,
+      'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)',
+      [id, TAGS_BLOCK_ID],
+    ) ?? 0
+  if (isTagRow > 0 && content.trim() !== '') {
+    const taken =
+      scalar<number>(
+        db,
+        'SELECT EXISTS(SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+          'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? ' +
+          'AND b.id NOT IN (SELECT block_id FROM trash))',
+        [TAGS_BLOCK_ID, content.trim(), id],
+      ) ?? 0
+    if (taken > 0) throw AppError.invalidInput(`Tag "${content.trim()}" already exists.`)
+  }
 
   // Property-definition rename collision check. Property defs are
   // matched by name via `findOrCreatePropertyDefinition`; two defs

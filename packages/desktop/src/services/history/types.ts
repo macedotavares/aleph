@@ -1,4 +1,4 @@
-import type { BlockKind, BoundFieldRow, PropertyDefinitionPatch, SearchQuery } from '@aleph/shared'
+import type { BlockKind, BoundFieldRow, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -89,6 +89,13 @@ export type Command =
   // would reverse placements that no longer exist. Same hazard the
   // `reifyPlacementToWrapper` comment describes.
   | { kind: 'bindTypedFieldRow'; bound: BoundFieldRow }
+  // A plain row on a tag page that became a container, or went into
+  // Template. `unsettleTagChild` reverses the receipt by its ids; redo runs
+  // the operation again and keeps the fresh receipt, like the bind above.
+  | { kind: 'settleTagChild'; receipt: SettledTagChild }
+  // A tag row renamed in the Tags outline. The rename moves every carrier,
+  // binding, template copy and saved query; undo renames them back.
+  | { kind: 'renameTag'; blockId: string; before: string; after: string }
   | { kind: 'addTagProperty'; tag: string; propertyId: string }
   | { kind: 'removeTagProperty'; tag: string; propertyId: string }
   | {

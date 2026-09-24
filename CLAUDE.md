@@ -93,6 +93,14 @@ the format contract.
    - It is referenced by an `[[id:…]]` link in another block's content
    - It has one or more supertags
    - It has one or more non-empty property values
+   - It has a reserved `:KIND:` — `search`, or one of the system containers
+     `fields`, `template`, `options` (added 2026-09-24,
+     `docs/plans/tag-property-creation.md`). A container is identified by
+     its kind, so the kind has to be written, and a drawer carrying it
+     carries `:ID:` too.
+
+   The serializer has further, internal reasons to keep a drawer (clones,
+   wrappers, template sources and copies); see `packages/org/src/serialize.ts`.
 
    Plain blocks with no links, tags, or properties must **not** receive a
    property drawer. They get a fresh UUID on each load — this is by design.

@@ -60,7 +60,7 @@ interface UseBlockEditorProps {
 }
 
 /** The main process's refusal of a property name another one has. */
-const NAME_TAKEN = /Property ".*" already exists/
+const NAME_TAKEN = /(Property|Tag) ".*" already exists/
 
 export function useBlockEditor({
   blockId,
@@ -91,8 +91,8 @@ export function useBlockEditor({
   // history command — typing is recorded as a single coalesced run by the
   // text-edit coalescer (see beginTextEdit / updateTextEdit / flushTextEdit).
   //
-  // A property definition cannot take a name another one has: the main
-  // process refuses the save. That refusal is the one failure the row can
+  // A property definition or a tag row cannot take a name another one has:
+  // the main process refuses the save. That refusal is the one failure the row can
   // explain, so it is kept as state for the row to show; the text stays in
   // the editor so the user can change it. Any other failure propagates as
   // before.

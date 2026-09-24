@@ -26,14 +26,17 @@ import type {
   ReferenceEntry,
   UnlinkedMentions,
 } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID, flattenOrgLabel, indexToKey } from '@aleph/org'
+import { PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
+  getTagContainer,
   reconcileTagFields,
 } from './blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
+import { isTagBlock, routeUnderTag } from './tag-containers.js'
+import { positionAfterLast } from './positions.js'
 import {
   assertCanEnterProperties,
   assertCanPlaceUnderProperties,
@@ -319,13 +322,26 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
 
 // --- placement CRUD --------------------------------------------------------
 
+/** What `routeUnderTag` needs to know about a block. */
+function blockShape(ctx: Ctx, blockId: string): { id: string; kind: string | null; content: string } {
+  const row = ctx.db.prepare('SELECT kind, content FROM blocks WHERE id = ?').get(blockId) as
+    | { kind: string | null; content: string }
+    | undefined
+  if (row === undefined) throw AppError.notFound(blockId)
+  return { id: blockId, kind: row.kind, content: row.content }
+}
+
 export function createPlacement(
   ctx: Ctx,
   blockId: string,
-  parentId: string | null,
-  position: string,
+  requestedParentId: string | null,
+  requestedPosition: string,
   isReference?: boolean,
 ): Placement {
+  // Placed directly on a tag, a plain block goes into its Template (C2).
+  const parentId = routeUnderTag(ctx, requestedParentId, blockShape(ctx, blockId))
+  const position =
+    parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId as string)
   if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
   const now = nowMs()
   const placementId = randomUUID()
@@ -378,8 +394,8 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
 export function movePlacement(
   ctx: Ctx,
   placementId: string,
-  newParentId: string | null,
-  newPosition: string,
+  requestedParentId: string | null,
+  requestedPosition: string,
   /**
    * Set only by undo of a move that brought a plain block INTO Properties
    * (a Shift+Tab out of a definition's subtree). Taking a definition out is
@@ -398,6 +414,25 @@ export function movePlacement(
     .prepare('SELECT block_id, parent_id FROM placements WHERE id = ?')
     .get(placementId) as { block_id: string; parent_id: string | null } | undefined
   if (before === undefined) throw AppError.notFound(placementId)
+  // Moved directly onto a tag, a plain block goes into its Template (C2) —
+  // except one already in that Template: Shift+Tab out of it would only put
+  // it back at the end, so it is refused rather than silently relocated.
+  if (
+    requestedParentId !== null &&
+    before.parent_id !== requestedParentId &&
+    before.parent_id !== null &&
+    isTagBlock(ctx, requestedParentId) &&
+    getTagContainer(ctx, requestedParentId, TEMPLATE_KIND) === before.parent_id &&
+    blockShape(ctx, before.block_id).kind === null
+  ) {
+    throw AppError.invalidInput('Template content stays in Template.')
+  }
+  const newParentId =
+    before.parent_id === requestedParentId
+      ? requestedParentId
+      : routeUnderTag(ctx, requestedParentId, blockShape(ctx, before.block_id))
+  const newPosition =
+    newParentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, newParentId as string)
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)

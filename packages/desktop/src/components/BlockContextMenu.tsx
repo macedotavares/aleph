@@ -20,6 +20,9 @@ interface BlockContextMenuProps {
   onTurnIntoSearch?: (() => void) | undefined
   // Already a search node — toggle back to a plain block.
   onTurnIntoPlain?: (() => void) | undefined
+  // A row on a tag page that can become the tag's Fields or Template.
+  onTurnIntoFields?: (() => void) | undefined
+  onTurnIntoTemplate?: (() => void) | undefined
   // Pin or unpin to the sidebar. Mutually exclusive — caller passes
   // whichever matches the current pin state. Hidden for anchor blocks.
   onPin?: (() => void) | undefined
@@ -42,6 +45,8 @@ export function BlockContextMenu({
   onDelete,
   onTurnIntoSearch,
   onTurnIntoPlain,
+  onTurnIntoFields,
+  onTurnIntoTemplate,
   onPin,
   onUnpin,
   onShowInGraph,
@@ -113,6 +118,30 @@ export function BlockContextMenu({
           }}
         >
           <span className="block-context-menu-label">Turn into plain block</span>
+        </button>
+      )}
+      {onTurnIntoFields && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onTurnIntoFields()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Turn into Fields</span>
+        </button>
+      )}
+      {onTurnIntoTemplate && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onTurnIntoTemplate()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Turn into Template</span>
         </button>
       )}
       {onShowInGraph && (

@@ -206,6 +206,61 @@ export interface BoundFieldRow {
   placeholderTrashed?: boolean
 }
 
+/** The two containers a tag holds. */
+export type TagContainerKind = typeof FIELDS_KIND | typeof TEMPLATE_KIND
+
+/**
+ * What `addTagSlotRow` made: an empty row inside a tag's `Fields` or
+ * `Template` container, and the container too when the tag had none.
+ *
+ * `+ Add field` and `+ Add template content` on a tag page. A bare tag has
+ * no containers in the org file until one of these is used.
+ */
+export interface AddedTagSlotRow {
+  containerId: string
+  /** The container's placement under the tag, so the page can open it. */
+  containerPlacementId: string
+  /** Whether this call created the container. Undo trashes it as well. */
+  containerCreated: boolean
+  row: BlockWithPlacement
+}
+
+/**
+ * What `settleTagChild` did with a plain row typed directly under a tag.
+ *
+ * A tag holds `Fields` and `Template` and nothing else. A row named
+ * "Fields" or "Template", where the tag lacks that container, becomes it
+ * (`promoted`); any other row goes into `Template` (`moved`). The receipt
+ * names every id, so `unsettleTagChild` can put the row back exactly — the
+ * move cannot be undone with `movePlacement`, which would route it back.
+ */
+export type SettledTagChild =
+  | {
+      kind: 'moved'
+      blockId: string
+      placementId: string
+      fromParentId: string
+      fromPosition: string
+      containerId: string
+      containerPlacementId: string
+      containerCreated: boolean
+    }
+  | {
+      kind: 'promoted'
+      blockId: string
+      /** The row's own placement, which is now the container's. */
+      placementId: string
+      /**
+       * Where the row was. The tag itself, or — for a "Fields" block that
+       * had already been swept into the tag's Template — that Template.
+       */
+      fromParentId: string
+      fromPosition: string
+      containerKind: TagContainerKind
+      /** For `fields`: the rows under it that bound, in order. */
+      bound: BoundFieldRow[]
+    }
+
 // What deleting a tag would cost, for the confirmation that precedes it.
 //
 // Both numbers are shown because they are affected differently. The blocks

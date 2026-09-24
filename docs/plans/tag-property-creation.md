@@ -449,7 +449,43 @@ Depends on no decision.
   blocks inside `etiqueta` / `nova-etiqueta` templates to the user for a
   decision (S3's `Turn into Fields` would convert them).
 
-### S3 — Tag slots: F1, F4, F7 (1–1.5 days)
+### S3 — Tag slots: F1, F4, F7 (✅ shipped 2026-09-24)
+
+**As built.** Where it differs from the list below, this paragraph wins.
+
+- **C2 and C3 meet at the row's name, so routing waits for it.** An EMPTY
+  row created directly on a tag stays there while the user types; when
+  they leave it, `settleTagChild` makes it the container its name asks for
+  or moves it into Template. A NAMED row (paste, Enter mid-text), a drag
+  onto the tag, and a paste-as-reference go into Template at once
+  (`routeUnderTag`). Routing at creation alone would have put every typed
+  "Fields" inside Template before its name was known.
+- **Two moves onto a tag are refused, not relocated:** Shift+Tab out of
+  the tag's own Template (routing would only put it back at the end), and
+  a bound field out of Fields.
+- **`Turn into Fields` also works from inside Template**, which is where
+  the load pass had already put a hand-typed "Fields" — the ACME.org case.
+  It lifts the block up beside Template, removes its copies from tagged
+  blocks, and binds its rows. A row with its own subtree is left unbound.
+- **Undo** follows the `bindTypedFieldRow` pattern: a receipt naming every
+  id, `unsettleTagChild` to reverse it, redo re-runs and keeps the fresh
+  receipt. The two add rows push one batch (the row, and the container
+  when it was made). Verified in the packaged app: four undos go back past
+  the tag's creation, four redos rebuild it with the bound field.
+- **Tag renames.** `renameTag` now also renames the tag row when it still
+  holds the old name (undo's direction) and moves template copies'
+  `template_tag`. A tag row cannot take another tag's name: `updateBlock`
+  refuses, the row shows "name taken", and a refused rename puts the old
+  name back on blur. `canonicalTagName` is one function in shared,
+  replacing three copies.
+- The lazy-ID fifth condition is in CLAUDE.md and decision #8 carries the
+  C3 amendment.
+- Verified: 15 cases in `org-sync/tag-authoring.test.ts`, 3 in
+  `e2e/tag-authoring.spec.ts`, full suites green (418 unit, 40 e2e). The
+  real workspaces still serialize byte-identically.
+
+**Planned:**
+
 
 - Shared type `AddTagSlotRow { tagBlockId, kind: 'fields' | 'template' }`
   → `{ containerId, block }`.

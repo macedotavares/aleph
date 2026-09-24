@@ -1,6 +1,8 @@
 import type {
   Block,
   BoundFieldRow,
+  SettledTagChild,
+  TagContainerKind,
   BlockKind,
   BlockProperty,
   BlockReferences,
@@ -131,6 +133,13 @@ export class RecordedLocalDataService implements LocalDataService {
   deletePropertyDefinition(id: string) { return this.raw.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return this.raw.getOptionsContainer(defId) }
   bindTypedFieldRow(blockId: string) { return this.raw.bindTypedFieldRow(blockId) }
+  // The next five are recorded by their callers, which own the receipts —
+  // `Outliner`'s labelled add rows and `OutlineItem`'s blur and menu.
+  addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return this.raw.addTagSlotRow(tagBlockId, kind) }
+  tagChildPromotions(blockId: string) { return this.raw.tagChildPromotions(blockId) }
+  promoteTagChild(blockId: string, kind: TagContainerKind) { return this.raw.promoteTagChild(blockId, kind) }
+  settleTagChild(blockId: string) { return this.raw.settleTagChild(blockId) }
+  unsettleTagChild(receipt: SettledTagChild) { return this.raw.unsettleTagChild(receipt) }
 
   // ---- bypass auto-record (callers use ./record.ts helpers when they want history) ----
   movePlacement(placementId: string, newParentId: string | null, newPosition: string, undoingPromotion?: boolean) {

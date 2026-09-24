@@ -277,6 +277,14 @@ column and the serializer already round-trip it.
 Identity by name was rejected: a typo in Emacs would destroy a tag's
 schema. Identity by position was rejected as invisible and reorder-fragile.
 
+**Amended 2026-09-24** ([`tag-property-creation.md`](./tag-property-creation.md),
+decision C3). The app acts on a typed name exactly once, at authoring
+time: a row on a tag page whose text case-folds to "fields" or
+"template", where the tag lacks that container, becomes it when the user
+leaves the row. From then on it is identified by `:KIND:` like any other
+container, and renaming it changes nothing. The loader never promotes a
+heading by its text, so an Emacs typo still cannot touch a schema.
+
 ### 9 — Deleting a tag warns, then strips
 
 Once the Tags anchor is an ordinary outline, typing a row creates a tag

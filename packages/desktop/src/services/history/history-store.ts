@@ -209,6 +209,9 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.id
     case 'bindTypedFieldRow':
       return cmd.bound.placeholderId
+    case 'settleTagChild':
+    case 'renameTag':
+      return cmd.kind === 'settleTagChild' ? cmd.receipt.blockId : cmd.blockId
     case 'convertToClone':
       return cmd.containerBlockId
     case 'reifyPlacementToWrapper':
@@ -316,6 +319,24 @@ async function applyCommand(
         // is actually on disk so the next undo reverses the right rows.
         if (again !== null) cmd.bound = again
       }
+      return
+    }
+    case 'settleTagChild': {
+      if (dir === 'undo') {
+        await svc.unsettleTagChild(cmd.receipt)
+      } else {
+        const r = cmd.receipt
+        const again =
+          r.kind === 'promoted'
+            ? await svc.promoteTagChild(r.blockId, r.containerKind)
+            : await svc.settleTagChild(r.blockId)
+        if (again !== null) cmd.receipt = again
+      }
+      return
+    }
+    case 'renameTag': {
+      if (dir === 'undo') await svc.renameTag(cmd.after, cmd.before)
+      else await svc.renameTag(cmd.before, cmd.after)
       return
     }
     case 'removeTagProperty': {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { generateKeyBetween, DAYS_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { generateKeyBetween, DAYS_BLOCK_ID, FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, type TagContainerKind } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -14,7 +14,8 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
+import { beginTextEdit, flushTextEdit, historyStore, updateTextEdit } from '../services/history/index.js'
+import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
@@ -161,8 +162,6 @@ function HoistTitle({
     flushTextEdit()
   }, [saveContent])
 
-  const sanitizeTag = (q: string) =>
-    q.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
   // Strip the `#query` text from the title and persist + apply the tag.
   const applyTagAndAdd = useCallback(async (tag: string) => {
@@ -180,7 +179,7 @@ function HoistTitle({
 
   const createTagFromQuery = useCallback(() => {
     if (tagQuery === null) return
-    const tag = sanitizeTag(tagQuery)
+    const tag = canonicalTagName(tagQuery)
     if (!tag) return
     void applyTagAndAdd(tag)
   }, [tagQuery, applyTagAndAdd])
@@ -358,6 +357,32 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
     ctx.requestFocus(newItem.block.id)
   }, [hoistedBlockId, items, bump, ctx])
 
+  // A tag page's two add rows (C1). Each creates an empty row inside its
+  // container, and the container itself the first time, so a bare tag has
+  // nothing in the org file until the user asks for a field or a template.
+  const { ensureExpanded } = useCollapseContext()
+  const handleAddSlotRow = useCallback(async (kind: TagContainerKind) => {
+    const added = await localDataService.addTagSlotRow(hoistedBlockId, kind)
+    // One undo step: the row, and the container when this made it. Replay
+    // runs in reverse, so undo trashes the row first, then the container.
+    await historyStore.batch('add-tag-slot-row', async () => {
+      if (added.containerCreated) {
+        historyStore.run({ kind: 'createBlock', blockId: added.containerId }, added.containerId)
+      }
+      historyStore.run({
+        kind: 'createBlock',
+        blockId: added.row.block.id,
+        placementId: added.row.placement.id,
+        parentId: added.containerId,
+        position: added.row.placement.position,
+        content: '',
+      }, added.row.block.id)
+    }, added.row.block.id)
+    ensureExpanded(added.containerPlacementId)
+    bump([`children:${hoistedBlockId}`, `children:${added.containerId}`])
+    ctx.requestFocus(added.row.block.id)
+  }, [hoistedBlockId, bump, ctx, ensureExpanded])
+
 // What a nested `OutlineItem` gets from its parent, the hoisted view has
   // to supply itself — otherwise a row behaves differently purely because
   // the user hoisted into its container. Two cases carry a tag: the hoisted
@@ -379,6 +404,9 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   // belong there either — adding rows to a search view would write blocks
   // that the next refilter wouldn't recognize.
   const showAddRow = !calendarMeta && !isSearchKind
+  // A tag holds Fields and Template and nothing else, so its page offers
+  // those two places to add a row in place of the bare +.
+  const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0
 
 
   return (
@@ -398,7 +426,13 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
           calendarMeta={calendarMeta}
         />
       ))}
-      {showAddRow && <AddBlockRow onAdd={handleAppendChild} />}
+      {showAddRow && isTagPage && (
+        <>
+          <AddBlockRow label="Add field" onAdd={() => handleAddSlotRow(FIELDS_KIND)} />
+          <AddBlockRow label="Add template content" onAdd={() => handleAddSlotRow(TEMPLATE_KIND)} />
+        </>
+      )}
+      {showAddRow && !isTagPage && <AddBlockRow onAdd={handleAppendChild} />}
     </>
   )
 }

@@ -1,4 +1,7 @@
 import type {
+  AddedTagSlotRow,
+  SettledTagChild,
+  TagContainerKind,
   AncestorEntry,
   Block,
   BlockKind,
@@ -445,6 +448,29 @@ export async function deletePropertyDefinition(id: string): Promise<void> {
  */
 export async function bindTypedFieldRow(blockId: string): Promise<BoundFieldRow | null> {
   return invoke<BoundFieldRow | null>('bind_typed_field_row', { blockId })
+}
+
+/** `+ Add field` / `+ Add template content`: an empty row in the container. */
+export async function addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow> {
+  return invoke<AddedTagSlotRow>('add_tag_slot_row', { tagBlockId, kind })
+}
+
+/** Which containers a row on a tag page could become. */
+export async function tagChildPromotions(blockId: string): Promise<TagContainerKind[]> {
+  return invoke<TagContainerKind[]>('tag_child_promotions', { blockId })
+}
+
+export async function promoteTagChild(blockId: string, kind: TagContainerKind): Promise<SettledTagChild> {
+  return invoke<SettledTagChild>('promote_tag_child', { blockId, kind })
+}
+
+/** A plain row just left on a tag page: becomes a container, or goes into Template. */
+export async function settleTagChild(blockId: string): Promise<SettledTagChild | null> {
+  return invoke<SettledTagChild | null>('settle_tag_child', { blockId })
+}
+
+export async function unsettleTagChild(receipt: SettledTagChild): Promise<void> {
+  return invoke<void>('unsettle_tag_child', { receipt })
 }
 
 /** The definition's `Options` container block id, or null while it is freeform. */

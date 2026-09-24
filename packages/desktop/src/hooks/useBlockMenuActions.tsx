@@ -1,5 +1,12 @@
-import { useCallback } from 'react'
-import { CONTAINER_KINDS, PROPERTIES_BLOCK_ID, type BlockKind } from '@aleph/shared'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  CONTAINER_KINDS,
+  FIELDS_KIND,
+  PROPERTIES_BLOCK_ID,
+  TEMPLATE_KIND,
+  type BlockKind,
+  type TagContainerKind,
+} from '@aleph/shared'
 import { usePropertyDefinitionIds } from '../contexts/PropertyDefinitionsContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -29,6 +36,8 @@ export interface BlockMenuActions {
   onShowInGraph?: (() => void) | undefined
   onTurnIntoSearch?: (() => void) | undefined
   onTurnIntoPlain?: (() => void) | undefined
+  onTurnIntoFields?: (() => void) | undefined
+  onTurnIntoTemplate?: (() => void) | undefined
 }
 
 export interface BlockMenuOptions {
@@ -36,6 +45,12 @@ export interface BlockMenuOptions {
   protectedBlock?: boolean
   /** Called after a kind change, so the surface can reveal what appeared. */
   onKindChanged?: (() => void) | undefined
+  /**
+   * The row sits on a tag page, where it may be able to become the tag's
+   * Fields or Template. Only then is the main process asked — the answer
+   * depends on which containers the tag already has.
+   */
+  onTagPage?: boolean
 }
 
 export function useBlockMenuActions(
@@ -47,7 +62,7 @@ export function useBlockMenuActions(
   const { bump } = useDataVersion()
   const { navigateToGraphFocused } = useNavigationContext()
   const isPinned = useIsPinned(blockId)
-  const { protectedBlock = false, onKindChanged } = opts
+  const { protectedBlock = false, onKindChanged, onTagPage = false } = opts
   const isSearchKind = blockKind === 'search'
   // A container (Fields, Template, Options) is identified by its kind, so
   // turning one into a search node would erase a tag's schema, its template
@@ -81,6 +96,30 @@ export function useBlockMenuActions(
     bump([`block:${blockId}`, `search:${blockId}`])
   }, [blockId, bump, onKindChanged])
 
+  // "Turn into Fields / Template" (decision C3's menu half). Asked again on
+  // every global bump, which is what adding or removing a container sends.
+  const { version } = useDataVersion()
+  const [promotions, setPromotions] = useState<TagContainerKind[]>([])
+  useEffect(() => {
+    if (!onTagPage || blockKind !== null) {
+      setPromotions([])
+      return
+    }
+    let cancelled = false
+    localDataService
+      .tagChildPromotions(blockId)
+      .then((kinds) => { if (!cancelled) setPromotions(kinds) })
+      .catch(() => { if (!cancelled) setPromotions([]) })
+    return () => { cancelled = true }
+  }, [blockId, blockKind, onTagPage, version])
+
+  const turnIntoContainer = useCallback(async (kind: TagContainerKind) => {
+    const receipt = await localDataService.promoteTagChild(blockId, kind)
+    historyStore.run({ kind: 'settleTagChild', receipt }, blockId)
+    onKindChanged?.()
+    bump()
+  }, [blockId, bump, onKindChanged])
+
   const canPin = !protectedBlock && blockId !== PROPERTIES_BLOCK_ID
 
   return {
@@ -99,5 +138,7 @@ export function useBlockMenuActions(
     onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
     onTurnIntoSearch: !isSearchKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: isSearchKind ? turnIntoPlain : undefined,
+    onTurnIntoFields: promotions.includes(FIELDS_KIND) ? () => turnIntoContainer(FIELDS_KIND) : undefined,
+    onTurnIntoTemplate: promotions.includes(TEMPLATE_KIND) ? () => turnIntoContainer(TEMPLATE_KIND) : undefined,
   }
 }
