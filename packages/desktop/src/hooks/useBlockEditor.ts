@@ -5,6 +5,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   deleteVisibleRange,
+  ensureTrailingTextNode,
   getCursorOffset,
   getSelectionRange,
   insertPillAtCursor,
@@ -504,10 +505,7 @@ export function useBlockEditor({
     // native browser edits bypass setEditorContent, so we patch after
     // the fact here. ZWSPs are stripped by serializeEditorDOM, so the
     // canonical content stays clean.
-    const last = el.lastChild
-    if (last && last.nodeType !== Node.TEXT_NODE) {
-      el.appendChild(document.createTextNode('​'))
-    }
+    ensureTrailingTextNode(el)
     // Mention/tag trigger detection runs against visible text (what the user
     // sees and typed), not the canonical form with `[[id:uuid][...]]`.
     const visible = el.textContent ?? ''
