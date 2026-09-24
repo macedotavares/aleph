@@ -504,6 +504,32 @@ the principle. Don't accidentally regress these.
 
 ---
 
+## The 2026-09-24 definition-surface sweep
+
+Four lenses over every surface that can render a property definition, each
+finding adversarially verified: 21 confirmed, 9 refuted. They collapsed
+into one root cause and two parallel renderers.
+
+**Root cause, fixed.** `getBlockRole` decided "property definition" from
+POSITION — placement parent is the Properties anchor, or the parent's kind
+is `fields`. Being a definition is a fact about the block, so seven paths
+rendered one as `role: 'regular'` and lost its settings rows and bullet: a
+references entry, a "Cloned in" entry, a portal, the hoisted title, and a
+clone that acquired a Library placement through the sole-link conversion.
+`PropertyDefinitionsContext` now answers it from the block, once for the
+app.
+
+**Two surfaces cannot be fixed that way**, because they never enter the
+decoration contract at all: `SidebarPinnedTree.PinnedNode` (R4 below) and
+`PropertyValueOutlineItem` (stage 4 of the tag & property program). A flag
+cannot help a surface that never asks.
+
+**Method worth repeating.** Two of the findings were comments in the
+codebase asserting something false — "a listing entry shows the row and
+nothing beneath it" — which the verifiers disproved by reading
+`OutlineItem` rather than trusting the comment. A justification is not
+evidence.
+
 ## Remediation backlog (prioritized)
 
 | Item | Severity | Status | Sketch |
@@ -512,7 +538,7 @@ the principle. Don't accidentally regress these.
 | **R1**. Fix V1: property defs render via `OutlineItem` everywhere | critical | ✅ shipped 2026-05-08 | TypeChip + MultiFlag as standalone components in `components/decorations/`. `defaultsFor({role:'property-definition'})` populates `trailingChips` so chips surface in TagView schema, Properties anchor, references, hoisted view, and search results. `TagSchemaList` replaces `PropertyDefinitionsList`; rename via OutlineItem editor → `update_block` cascades into `block_properties.key` + server-side collision check. | **Completed 2026-09-22** by stage 3 of the tag & property outline program (`plans/row-capability-fields.md`): the `informational` boolean had been stripping `trailingChips`, so the tag schema panel rendered property defs through `OutlineItem` with none of their editors. Capability fields let a configuration surface keep them.
 | **R2**. Fix V2: unify `DatePropertyValue` + `DateClauseValue` | critical | ✅ visual unified 2026-05-08 | Both render `.inline-link` pill + calendar-icon trigger. Day-block clone semantics in property cells (click pill = navigate); read-only pill in search clauses. Further consolidation into one component → D1. |
 | **R3**. Fix V3: `formatBlockLabel(block, ancestors)` everywhere | cross-cutting | not started | One helper, replace `contentToPlainText` calls in autocomplete, global search, sidebar. May need a server-side label-resolved query for surfaces that don't have ancestors locally. |
-| **R4**. Fix V4: lightweight decoration mode for `OutlineItem` | moderate | not started | Reuse the primitive for sidebar pinned tree, drop the parallel `PinnedNode`. |
+| **R4**. Fix V4: `SidebarPinnedTree.PinnedNode` is a parallel row renderer | moderate | not started — sharpened 2026-09-24 | A sweep of every surface that can render a property definition confirmed it builds its own row (`BlockBullet` + `button.sidebar-pinned-title`) and never touches `getBlockRole`, `useBlockDecoration`, `listingRow` or `OutlineItem`. So a pinned property definition shows none of its affordances, and — unlike the six other paths the sweep found — this one cannot be fixed by threading a flag, because the surface never asks the primitive anything. Same shape as `TagsSection`, `TagView` and `.hoist-title`, all since deleted. |
 | **R5**. Fix V5: extract single breadcrumb primitive | moderate | not started | `BreadcrumbBar` with compact mode; folds in `references-entry-breadcrumb`. |
 | **R6**. Fix V6: shared `<Chip>` primitive | minor | not started | Use in `block-tag`, `search-clause-chip`, date constant chip. |
 | **R7**. Fix V7: `UsedByTagsSubsection` mirrors row DOM | conditional | ✅ shipped 2026-09-23 | Its premise ("tags are not blocks") stopped being true when tags became blocks under the Tags anchor. `BlockReferences.usedByTags` returns `ReferenceEntry[]` and the panel renders it through `ReferenceSubsection` like every other group. |
