@@ -514,6 +514,8 @@ Depends on no decision.
 
 ### S4 — Property picker in Fields: F3 (~1 day)
 
+**Planned in [`fields-property-picker.md`](./fields-property-picker.md)** (2026-09-24).
+
 Touches the pill/caret surface, which carries a standing "plan before
 code" note, so it gets its own plan file before coding.
 
