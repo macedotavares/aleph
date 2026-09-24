@@ -529,7 +529,40 @@ code" note, so it gets its own plan file before coding.
 - Delete `useTagSchema` and `useTagProperties.addPropertyByName`, or
   route through them.
 
-### S5 — Ad-hoc promotion and usage-site entries: F5, F6 (0.5–1 day)
+### S5 — Ad-hoc promotion and usage-site entries: F5, F6 (✅ shipped 2026-09-24)
+
+**As built.** Where it differs from the list below, this paragraph wins.
+
+- **`BlockProperty.propertyId` is `string | null` in the shared type.** It
+  had always been null at runtime for an ad-hoc key while the type said
+  string; the contract now says what the data does.
+- **Merging.** A block that already has a row for the definition keeps it;
+  the ad-hoc row's values move into it (after its own, positions being
+  unique per row) and the emptied ad-hoc row writes nothing. Undo moves
+  them back to their original positions.
+- **"Add to #tag fields"** is one undo step through `recordAddToTagFields`
+  (promote first for an ad-hoc key). On a definition's key it reaches the
+  row's menu through a new `menuExtras` prop on `OutlineItem`, passed to
+  `BlockContextMenu` — a context decoration on the one row primitive.
+- **The ad-hoc key cell** (`AdhocKeyCell`) is the documented §10
+  exception: no block to render. Its "ad hoc" word is the
+  `binding-required-word` primitive and opens the same menu.
+- **Ad-hoc keys joined the Fields picker** ("Create property from …", with
+  its count), ranked after the used definitions and capped at three.
+- **"Configure #tag" on tag pills was not built.** Clicking a pill already
+  opens the tag's page, which is where configuring happens; a menu entry
+  would duplicate it.
+- Deleted: the `setBlockProperty` chain and its history command — no UI
+  caller since the value cells stopped using it.
+- `SPEC.md` §5.4/§5.5 describe the creation flows.
+- Verified: 7 unit cases (`org-sync/adhoc-properties.test.ts`, including
+  the slug round-trip and byte-stability), 4 e2e
+  (`e2e/adhoc-properties.spec.ts`), full suites green.
+
+**The stage breakdown is complete: S1–S5 shipped 2026-09-24.**
+
+**Planned:**
+
 
 - `promoteAdhocKey(key)`: `findOrCreatePropertyDefinition(key)`, relink
   every `block_properties` row with that key and `property_id IS NULL`,

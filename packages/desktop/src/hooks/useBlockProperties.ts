@@ -15,19 +15,6 @@ export function useBlockProperties(blockId: string) {
     localDataService.getBlockProperties(blockId).then(setProperties)
   }, [blockId, version])
 
-  const setProperty = useCallback(async (key: string, value: string) => {
-    const updated = await localDataService.setBlockProperty(blockId, key, value, 'tag')
-    setProperties(prev => {
-      const idx = prev.findIndex(p => p.key === key)
-      if (idx >= 0) {
-        const next = [...prev]
-        next[idx] = updated
-        return next
-      }
-      return [...prev, updated]
-    })
-  }, [blockId])
-
   const addValue = useCallback(async (
     propertyId: string,
     value: string,
@@ -94,5 +81,5 @@ export function useBlockProperties(blockId: string) {
     setProperties(fresh)
   }, [blockId])
 
-  return { properties, setProperty, addValue, removeValue, reorderValues, removeProperty, addProperty }
+  return { properties, addValue, removeValue, reorderValues, removeProperty, addProperty }
 }

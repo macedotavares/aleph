@@ -1,5 +1,11 @@
 import { ContextMenu } from './ContextMenu.js'
 
+/** An entry a surface adds to a row's menu (`OutlineItem`'s `menuExtras`). */
+export interface MenuExtra {
+  label: string
+  onSelect: () => void
+}
+
 interface BlockContextMenuProps {
   x: number
   y: number
@@ -30,6 +36,7 @@ interface BlockContextMenuProps {
   // Open the Graph view focused on this block. Hidden for anchor blocks
   // and transient placeholder rows that have no persistent identity.
   onShowInGraph?: (() => void) | undefined
+  extraItems?: MenuExtra[] | undefined
 }
 
 // Floating menu shown on right-click of a block row. Wraps the generic
@@ -50,6 +57,7 @@ export function BlockContextMenu({
   onPin,
   onUnpin,
   onShowInGraph,
+  extraItems,
 }: BlockContextMenuProps) {
   return (
     <ContextMenu x={x} y={y} onClose={onClose} className="block-context-menu">
@@ -144,6 +152,19 @@ export function BlockContextMenu({
           <span className="block-context-menu-label">Turn into Template</span>
         </button>
       )}
+      {extraItems?.map((extra) => (
+        <button
+          key={extra.label}
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            extra.onSelect()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">{extra.label}</span>
+        </button>
+      ))}
       {onShowInGraph && (
         <button
           className="block-context-menu-item"

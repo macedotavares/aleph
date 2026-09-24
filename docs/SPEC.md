@@ -446,12 +446,21 @@ User-defined or system-defined typed schemas applied to blocks. They define sche
 
 In the org file, supertags are stored as org tags on the heading: `* Block title   :supertag:`.
 
+**Creating and configuring a tag.** A tag is a named row under the Tags anchor. It comes into being either by typing that row, or by typing `#name` on any block. The name is canonicalised either way: lowercase, with anything but letters, digits, `_` and `-` collapsed to `-`. Renaming the row renames the tag on every block carrying it. A tag's page is its block, hoisted, and it holds two containers, identified by `:KIND:`:
+
+- **Fields** (`:KIND: fields`): the tag's properties, one reference to each definition. Rows typed here bind as fields. A picker lists the properties the tag's blocks already use, then the rest, and offers to create a new one.
+- **Template** (`:KIND: template`): content seeded onto every block the tag is applied to.
+
+A bare tag has neither container until the user asks for one. The page ends in "+ Add field" and "+ Add template content", and typing "Fields" or "Template" as a row on the page makes that container. Any other row placed directly on a tag goes into its Template. See `docs/plans/tag-property-creation.md`.
+
 ### 5.5 Properties
 
 - **Schema-level**: defined on a supertag, inherited by all blocks of that type.
 - **Ad hoc**: assigned freely to any individual block regardless of type.
 
 Both kinds are stored in the block's `:PROPERTIES:` drawer in the org file. Both are queryable by Search nodes via the SQLite index.
+
+**Creating and configuring a property.** A property definition is a row under the Properties anchor, created by typing that row or by naming a field in a tag's Fields. It opens onto its settings (Type, Multi, Values, Suggest saved). A row under Properties is always a definition, and a definition does not leave Properties by a move. An ad-hoc key (a drawer key no definition's name matches) is marked "ad hoc" in a block's properties. "Turn into property" gives it a definition, and "Add to #tag fields" does that and binds it to the tag in one step. The same entry appears on a definition's key for any of the block's tags that do not bind it yet.
 
 ---
 

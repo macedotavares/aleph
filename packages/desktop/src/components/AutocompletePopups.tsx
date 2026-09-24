@@ -3,13 +3,14 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Block, BlockWithPlacement, FieldCandidate } from '@aleph/shared'
+import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { chromeInset } from '../lib/chrome.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
+import { entryKey, type FieldEntry } from '../hooks/useFieldNamePicker.js'
 
 // Gap between the anchor and the popup, and the minimum breathing room kept
 // between the popup and the window edges.
@@ -513,80 +514,81 @@ export function PropertyValueSuggestAutocomplete({
  * The property picker on a row in a tag's Fields (`useFieldNamePicker`).
  *
  * The mention popup's surface and item rules, with the property-name row
- * layout: the name, then its type as a muted word, then how many of the
- * tag's blocks hold a value for it. Definitions the tag already binds are
- * listed greyed and cannot be picked (decision P4). Create comes last, and
- * only while no definition has exactly the typed name.
+ * layout: the name, then a muted word — its type, how many of the tag's
+ * blocks use it. Definitions the tag already binds are greyed and inert
+ * (decision P4). An ad-hoc key reads "Create property from …", since
+ * picking it gives it a definition. Create comes last, and only while no
+ * definition has exactly the typed name.
  */
 export function FieldCandidateAutocomplete({
-  candidates,
+  entries,
   query,
-  showCreate,
   selected,
   tag,
   onPick,
 }: {
-  candidates: FieldCandidate[]
+  entries: FieldEntry[]
   query: string
-  showCreate: boolean
-  /** The highlighted entry: a definition id, `'create'`, or null for none. */
+  /** `entryKey` of the highlighted entry, or null for none. */
   selected: string | null
   tag: string
-  onPick: (entry: FieldCandidate | null) => void
+  onPick: (entry: FieldEntry) => void
 }) {
   const itemRefs = useRef(new Map<string, HTMLButtonElement | null>())
   useEffect(() => {
     if (selected !== null) itemRefs.current.get(selected)?.scrollIntoView({ block: 'nearest' })
   }, [selected])
+  const usedOn = (n: number) => (n > 0 ? `on ${n} #${tag} block${n === 1 ? '' : 's'}` : null)
 
   return (
     <PortaledAutocomplete>
-      {candidates.map((c) => {
-        const id = c.definition.id
+      {entries.map((entry) => {
+        const key = entryKey(entry)
+        const bound = entry.kind === 'definition' && entry.candidate.bound
         const cls = [
           'mention-autocomplete-item',
-          'field-candidate',
-          c.bound ? 'is-bound' : '',
-          selected === id ? 'mention-autocomplete-item--selected' : '',
+          entry.kind === 'create' ? 'field-candidate-create' : 'field-candidate',
+          bound ? 'is-bound' : '',
+          selected === key ? 'mention-autocomplete-item--selected' : '',
         ].filter(Boolean).join(' ')
+        const onMouseDown = (e: React.MouseEvent) => {
+          e.preventDefault()
+          if (!bound) onPick(entry)
+        }
+        if (entry.kind === 'create') {
+          return (
+            <button key={key} ref={el => { itemRefs.current.set(key, el) }} className={cls} onMouseDown={onMouseDown}>
+              + Create property "{query.trim()}"
+            </button>
+          )
+        }
+        const [label, detail] =
+          entry.kind === 'adhoc'
+            ? [`Create property from “${entry.key}”`, usedOn(entry.usageCount)]
+            : [
+                entry.candidate.definition.name,
+                bound
+                  ? 'already a field'
+                  : [PROPERTY_TYPE_LABELS[entry.candidate.definition.type], usedOn(entry.candidate.usageCount)]
+                      .filter(Boolean)
+                      .join(' · '),
+              ]
         return (
           <button
-            key={id}
-            ref={el => { itemRefs.current.set(id, el) }}
+            key={key}
+            ref={el => { itemRefs.current.set(key, el) }}
             className={cls}
-            disabled={c.bound}
-            aria-disabled={c.bound}
-            onMouseDown={(e) => {
-              e.preventDefault()
-              if (!c.bound) onPick(c)
-            }}
+            disabled={bound}
+            aria-disabled={bound}
+            onMouseDown={onMouseDown}
           >
             <span className="property-name-suggestion">
-              <span className="property-name-suggestion-label">{c.definition.name}</span>
-              <span className="property-name-suggestion-type">
-                {c.bound
-                  ? 'already a field'
-                  : [
-                      PROPERTY_TYPE_LABELS[c.definition.type],
-                      c.usageCount > 0 ? `on ${c.usageCount} #${tag} block${c.usageCount === 1 ? '' : 's'}` : null,
-                    ].filter(Boolean).join(' · ')}
-              </span>
+              <span className="property-name-suggestion-label">{label}</span>
+              {detail && <span className="property-name-suggestion-type">{detail}</span>}
             </span>
           </button>
         )
       })}
-      {showCreate && (
-        <button
-          ref={el => { itemRefs.current.set('create', el) }}
-          className={`mention-autocomplete-item field-candidate-create${selected === 'create' ? ' mention-autocomplete-item--selected' : ''}`}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            onPick(null)
-          }}
-        >
-          + Create property "{query.trim()}"
-        </button>
-      )}
     </PortaledAutocomplete>
   )
 }

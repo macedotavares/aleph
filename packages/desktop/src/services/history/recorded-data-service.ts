@@ -2,6 +2,7 @@ import type {
   Block,
   BoundFieldRow,
   SettledTagChild,
+  PromotedAdhocKey,
   TagContainerKind,
   BlockKind,
   BlockProperty,
@@ -133,6 +134,9 @@ export class RecordedLocalDataService implements LocalDataService {
   getOptionsContainer(defId: string) { return this.raw.getOptionsContainer(defId) }
   bindTypedFieldRow(blockId: string, defId?: string | null) { return this.raw.bindTypedFieldRow(blockId, defId) }
   searchFieldCandidates(tag: string, query: string) { return this.raw.searchFieldCandidates(tag, query) }
+  // Recorded by `recordPromoteAdhocKey`, which owns the receipt.
+  promoteAdhocKey(key: string) { return this.raw.promoteAdhocKey(key) }
+  unpromoteAdhocKey(receipt: PromotedAdhocKey) { return this.raw.unpromoteAdhocKey(receipt) }
   // The next five are recorded by their callers, which own the receipts —
   // `Outliner`'s labelled add rows and `OutlineItem`'s blur and menu.
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return this.raw.addTagSlotRow(tagBlockId, kind) }
@@ -321,24 +325,6 @@ export class RecordedLocalDataService implements LocalDataService {
     } catch {}
     await this.raw.setSearchQuery(blockId, query)
     push({ kind: 'setSearchQuery', blockId, before, after: query }, blockId)
-  }
-
-  async setBlockProperty(
-    blockId: string,
-    key: string,
-    value: string,
-    source: string,
-  ): Promise<BlockProperty> {
-    let before: string | null = null
-    try {
-      const props = await this.raw.getBlockProperties(blockId)
-      const prev = props.find(p => p.key === key)
-      // Properties carry an array of values; collapse to the first for inverse.
-      before = prev?.values[0]?.value ?? null
-    } catch {}
-    const result = await this.raw.setBlockProperty(blockId, key, value, source)
-    push({ kind: 'setBlockProperty', blockId, key, before, after: value, source }, blockId)
-    return result
   }
 
   async addPropertyValue(

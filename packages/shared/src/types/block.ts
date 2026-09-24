@@ -222,11 +222,42 @@ export interface FieldCandidate {
 export interface FieldCandidates {
   candidates: FieldCandidate[]
   /**
+   * Keys the tag's blocks hold values under with no definition behind them,
+   * ranked with the used definitions. Picking one turns it into a property
+   * (`promoteAdhocKey`) and binds it.
+   */
+  adhocKeys: AdhocFieldCandidate[]
+  /**
    * Whether some live definition has exactly the typed name — decided over
    * ALL definitions, never just the capped list. When true the picker offers
    * no Create entry, since leaving the row would bind that definition.
    */
   exactMatch: boolean
+}
+
+/**
+ * What `promoteAdhocKey` changed, so `unpromoteAdhocKey` can put it back.
+ *
+ * An ad-hoc key is a drawer key no definition's name slugs to. Promoting it
+ * gives it a definition — an existing one of that exact name, or a new text
+ * property — and links every row holding the key to it. A block that
+ * already had a row for that definition keeps that row, and the ad-hoc
+ * row's values move into it.
+ */
+export interface PromotedAdhocKey {
+  key: string
+  definitionId: string
+  definitionCreated: boolean
+  /** The definition's row under Properties, so the UI can open its settings. */
+  definitionPlacementId: string | null
+  relinkedRowIds: string[]
+  movedValues: Array<{ valueId: string; fromRowId: string; fromPosition: number; toRowId: string }>
+}
+
+/** An ad-hoc key on blocks carrying a tag, for the Fields picker. */
+export interface AdhocFieldCandidate {
+  key: string
+  usageCount: number
 }
 
 /** The two containers a tag holds. */
@@ -338,7 +369,13 @@ export interface PropertyValue {
 export interface BlockProperty {
   id: string
   blockId: string
-  propertyId: string   // references PropertyDefinition.id
+  /**
+   * The definition this row is a value of, or null for an ad-hoc key — a
+   * drawer key on a block that no definition's name slugs to. Such a key is
+   * written back verbatim, and "Turn into property" (`promoteAdhocKey`)
+   * gives it a definition.
+   */
+  propertyId: string | null
   key: string          // resolved from property definition's name (for display)
   propertyType: PrimitiveType  // resolved from property definition
   propertyMulti: boolean       // resolved from property definition

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
-import type { BlockKind, Placement } from '@aleph/shared'
+import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
@@ -40,19 +40,19 @@ import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import type { TagUsage } from '@aleph/shared'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordDeleteTag, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordDeleteTag, recordConvertToClone, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
-import { useFieldNamePicker } from '../hooks/useFieldNamePicker.js'
+import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
-import { BlockContextMenu } from './BlockContextMenu.js'
+import { BlockContextMenu, type MenuExtra } from './BlockContextMenu.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
@@ -222,6 +222,12 @@ interface OutlineItemProps {
   // Delete-on-selected gesture instead of the default placement-
   // detach path. Required when `asClonePill` is set.
   onDetachOverride?: () => void
+  /**
+   * Entries the rendering surface adds to this row's right-click menu, for
+   * what only that surface knows — a block's property pane offers "Add to
+   * #tag fields" on a property, since it knows the block's tags.
+   */
+  menuExtras?: MenuExtra[] | undefined
 }
 
 export function OutlineItem({
@@ -247,6 +253,7 @@ export function OutlineItem({
   rowGestures,
   asClonePill,
   onDetachOverride,
+  menuExtras,
 }: OutlineItemProps) {
   // Decoration — single source of truth for what affordances this row
   // exposes. Computed from the block's role + caller overrides. The
@@ -367,7 +374,7 @@ export function OutlineItem({
     rowGestures === undefined
   // Bind what was picked (or create by the typed name), then open a new
   // empty row below it (P2). One undo step for both.
-  const pickField = useCallback(async (defId: string | null) => {
+  const pickField = useCallback(async (choice: FieldChoice) => {
     const placement = item.placement
     if (placement === null || isProcessing.current) return
     isProcessing.current = true
@@ -375,15 +382,23 @@ export function OutlineItem({
       const text = divRef.current ? serializeEditorDOM(divRef.current) : ''
       // Create binds by the row's name, so the name has to be saved first;
       // the typing run is committed now so it undoes before the pick does.
-      if (defId === null) await rawLocalDataService.updateBlock(item.block.id, text, null)
+      if (choice === null) await rawLocalDataService.updateBlock(item.block.id, text, null)
       flushTextEdit()
-      const bound = await localDataService.bindTypedFieldRow(item.block.id, defId)
-      if (bound === null) return
-      const replaced = bound.replacements[0]
       const next = siblings[selfIndex + 1]?.placement.position ?? null
       let newRowId: string | null = null
+      let bound: BoundFieldRow | null = null
       await historyStore.batch('pick-field', async () => {
+        // An ad-hoc key becomes a property first, in the same undo step.
+        const defId =
+          choice === null
+            ? null
+            : 'defId' in choice
+              ? choice.defId
+              : (await recordPromoteAdhocKey(choice.adhocKey)).definitionId
+        bound = await localDataService.bindTypedFieldRow(item.block.id, defId)
+        if (bound === null) return
         historyStore.run({ kind: 'bindTypedFieldRow', bound }, bound.placeholderId)
+        const replaced = bound.replacements[0]
         const created = await localDataService.createBlock(
           '',
           null,
@@ -391,9 +406,11 @@ export function OutlineItem({
           generateKeyBetween(replaced?.position ?? placement.position, next),
         )
         newRowId = created.block.id
-      }, bound.placeholderId)
+      }, item.block.id)
+      const done = bound as BoundFieldRow | null
+      const replaced = done?.replacements[0]
       // A new property's first question is its type: open its settings once.
-      if (bound.defWasCreated && replaced) ensureExpanded(`propdef:${replaced.createdPlacementId}`)
+      if (done?.defWasCreated && replaced) ensureExpanded(`propdef:${replaced.createdPlacementId}`)
       bump()
       if (newRowId !== null) ctx.requestFocus(newRowId)
     } finally {
@@ -1970,6 +1987,7 @@ export function OutlineItem({
             canDelete={canDelete}
             onDelete={onDeleteRow}
             {...menuActions}
+            extraItems={menuExtras}
             // A calendar day is generated from the calendar, so it is the one
             // row that cannot become a search node. Stated here, by name.
             onTurnIntoSearch={undefined}
@@ -2231,12 +2249,11 @@ export function OutlineItem({
           {typeof rowExtrasAppend === 'function' ? rowExtrasAppend(rowContextRef.current) : rowExtrasAppend}
           {fieldPickerEnabled && fieldPicker.isOpen(rowContextRef.current) && (
             <FieldCandidateAutocomplete
-              candidates={fieldPicker.candidates}
+              entries={fieldPicker.entries}
               query={fieldPicker.query}
-              showCreate={fieldPicker.showCreate}
               selected={(() => {
                 const entry = fieldPicker.selectable[fieldPicker.selectedIndex]
-                return entry === undefined ? null : entry === null ? 'create' : entry.definition.id
+                return entry === undefined ? null : entryKey(entry)
               })()}
               tag={tagContext ?? ''}
               onPick={fieldPicker.pick}
@@ -2357,6 +2374,7 @@ export function OutlineItem({
         canDelete={canDelete}
         onDelete={onDeleteRow}
         {...menuActions}
+        extraItems={menuExtras}
         // A search node materialises its results as real children when it
         // turns back into a plain block, which is this surface's own
         // business — so it overrides that one entry and takes the rest.

@@ -1,0 +1,137 @@
+// An ad-hoc key can become a property, and a block's property can join its
+// tag's Fields, from the block's properties.
+//
+// docs/plans/tag-property-creation.md, S5, flows F5 and F6. The fixture adds
+// an ad-hoc `:Mood:` to the tagged `Write the thing`.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+import type { Page } from 'playwright'
+
+const WITH_MOOD = ONE_PROPERTY_ONE_TAG.replace(
+  ':status: [[id:aa000000-0000-4000-a000-000100000009][in progress]]\n',
+  ':status: [[id:aa000000-0000-4000-a000-000100000009][in progress]]\n:Mood: calm\n',
+)
+
+function row(page: Page, text: string) {
+  return page
+    .locator('.outline-item-row')
+    .filter({
+      has: page.locator('.block-editor-input, .clone-pill', {
+        hasText: new RegExp(`^${text}$`),
+      }),
+    })
+    .first()
+}
+
+function org(ws: Workspace): string {
+  return readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+}
+
+function bindingNames(ws: Workspace): string[] {
+  const text = org(ws)
+  const start = text.indexOf(':KIND: fields')
+  const end = text.indexOf('** Properties', start)
+  return [...text.slice(start, end).matchAll(/\[\[ref:[^\]]+\]\[([^\]]*)\]\]/g)].map(m => m[1]!)
+}
+
+async function openProperties(page: Page) {
+  await gotoSection(page, 'Library')
+  await row(page, 'Write the thing').locator('.outline-item-bullet').first().click()
+  await page.waitForTimeout(600)
+}
+
+const menuItem = (page: Page, label: string) =>
+  page.locator('.block-context-menu .block-context-menu-item', { hasText: label })
+
+test.describe('an ad-hoc key in a block’s properties', () => {
+  test('says so, and Turn into property gives it a definition', async () => {
+    const ws = await launchWith(WITH_MOOD)
+    const { page } = ws
+    try {
+      await openProperties(page)
+      const cell = page.locator('.property-table-key-adhoc', { hasText: 'Mood' })
+      await expect(cell.locator('.binding-required-word')).toHaveText('ad hoc')
+      await cell.locator('.binding-required-word').click()
+      await menuItem(page, 'Turn into property').click()
+      await page.waitForTimeout(1500)
+
+      await expect(page.locator('.property-table-key-adhoc')).toHaveCount(0)
+      expect(org(ws)).toMatch(/:mood: \[\[id:[^\]]+\]\[calm\]\]/)
+      expect(org(ws)).toMatch(/\*\*\* Mood\n:PROPERTIES:\n[^*]*:TYPE: text\n/)
+
+      // Undo puts the ad-hoc key back.
+      await page.mouse.click(1200, 900)
+      await page.keyboard.press('Meta+z')
+      await page.waitForTimeout(3000)
+      await expect(page.locator('.property-table-key-adhoc', { hasText: 'Mood' })).toBeVisible()
+      expect(org(ws)).toMatch(/:Mood: \[\[id:[^\]]+\]\[calm\]\]/)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('Add to #task fields makes it a property and binds it, in one step', async () => {
+    const ws = await launchWith(WITH_MOOD)
+    const { page } = ws
+    try {
+      await openProperties(page)
+      await page.locator('.property-table-key-adhoc', { hasText: 'Mood' }).click({ button: 'right' })
+      await menuItem(page, 'Add to #task fields').click()
+      await page.waitForTimeout(1500)
+      expect(bindingNames(ws)).toEqual(['status', 'Mood'])
+    } finally {
+      await ws.close()
+    }
+  })
+})
+
+test.describe('a property on a tagged block', () => {
+  test('offers Add to #tag fields for a tag that does not bind it', async () => {
+    // `notes` is a definition `task` does not bind. Give the block a value
+    // for it through the fixture, then add it to the tag from the pane.
+    const ws = await launchWith(
+      WITH_MOOD.replace(':Mood: calm\n', ':notes: true\n'),
+    )
+    const { page } = ws
+    try {
+      await openProperties(page)
+      const key = page.locator('.property-table-key').filter({ hasText: 'notes' }).first()
+      await key.locator('.outline-item-row').first().click({ button: 'right' })
+      await expect(menuItem(page, 'Add to #task fields')).toBeVisible()
+      await menuItem(page, 'Add to #task fields').click()
+      await page.waitForTimeout(1500)
+      expect(bindingNames(ws)).toEqual(['status', 'notes'])
+
+      // Bound now, so the entry is gone.
+      await key.locator('.outline-item-row').first().click({ button: 'right' })
+      await expect(page.locator('.block-context-menu')).toBeVisible()
+      await expect(menuItem(page, 'Add to #task fields')).toHaveCount(0)
+    } finally {
+      await ws.close()
+    }
+  })
+})
+
+test.describe('an ad-hoc key in the Fields picker', () => {
+  test('is offered as Create property from …, and picking it binds', async () => {
+    const ws = await launchWith(WITH_MOOD)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Tags')
+      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(700)
+      await page.locator('.outline-item-add-row', { hasText: 'Add field' }).click()
+      await page.waitForTimeout(700)
+      const entry = page.locator('.field-candidate', { hasText: 'Create property from “Mood”' })
+      await expect(entry).toContainText('on 1 #task block')
+      await entry.dispatchEvent('mousedown')
+      await page.waitForTimeout(1500)
+      expect(bindingNames(ws)).toEqual(['status', 'Mood'])
+    } finally {
+      await ws.close()
+    }
+  })
+})

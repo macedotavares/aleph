@@ -13,6 +13,8 @@ export {
   recordRemovePlacement,
   recordDeletePlacementOrTrash,
   recordDeleteTag,
+  recordPromoteAdhocKey,
+  recordAddToTagFields,
   recordRemovePropertyValue,
   recordReorderPropertyValues,
   recordRebindPropertyValueRef,

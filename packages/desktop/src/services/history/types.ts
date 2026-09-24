@@ -1,4 +1,4 @@
-import type { BlockKind, BoundFieldRow, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { BlockKind, BoundFieldRow, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -96,6 +96,9 @@ export type Command =
   // A tag row renamed in the Tags outline. The rename moves every carrier,
   // binding, template copy and saved query; undo renames them back.
   | { kind: 'renameTag'; blockId: string; before: string; after: string }
+  // An ad-hoc key given a definition. Undo unlinks exactly the rows the
+  // receipt names; redo promotes again and keeps the fresh receipt.
+  | { kind: 'promoteAdhocKey'; receipt: PromotedAdhocKey }
   | { kind: 'addTagProperty'; tag: string; propertyId: string }
   | { kind: 'removeTagProperty'; tag: string; propertyId: string }
   | {
@@ -109,14 +112,6 @@ export type Command =
       blockId: string
       before: SearchQuery | null
       after: SearchQuery | null
-    }
-  | {
-      kind: 'setBlockProperty'
-      blockId: string
-      key: string
-      before: string | null
-      after: string
-      source: string
     }
   | {
       kind: 'addPropertyValue'

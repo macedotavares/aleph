@@ -850,7 +850,8 @@
     color var(--motion-quick) var(--ease-out);
 }
 
-.outline-item-row:hover .binding-required-word {
+.outline-item-row:hover .binding-required-word,
+.property-table-row:hover .binding-required-word {
   color: var(--ink-muted);
 }
 

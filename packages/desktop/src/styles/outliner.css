@@ -2656,6 +2656,12 @@ body.outliner-dnd-active * {
   font-weight: var(--weight-medium);
 }
 
+/* An ad-hoc key: its text, then the quiet "ad hoc" word (AdhocKeyCell). */
+.property-table-key-adhoc {
+  display: inline-flex;
+  align-items: baseline;
+}
+
 .property-table-key-trashed {
   font-size: 14px;
   line-height: 1;

@@ -187,7 +187,6 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'removeTag':
     case 'setBlockKind':
     case 'setSearchQuery':
-    case 'setBlockProperty':
     case 'linkUnlinkedMention':
       return cmd.blockId
     case 'createPlacement':
@@ -209,6 +208,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.id
     case 'bindTypedFieldRow':
       return cmd.bound.placeholderId
+    case 'promoteAdhocKey':
+      return cmd.receipt.definitionId
     case 'settleTagChild':
     case 'renameTag':
       return cmd.kind === 'settleTagChild' ? cmd.receipt.blockId : cmd.blockId
@@ -340,6 +341,11 @@ async function applyCommand(
       }
       return
     }
+    case 'promoteAdhocKey': {
+      if (dir === 'undo') await svc.unpromoteAdhocKey(cmd.receipt)
+      else cmd.receipt = await svc.promoteAdhocKey(cmd.receipt.key)
+      return
+    }
     case 'renameTag': {
       if (dir === 'undo') await svc.renameTag(cmd.after, cmd.before)
       else await svc.renameTag(cmd.before, cmd.after)
@@ -363,11 +369,6 @@ async function applyCommand(
       if (target) await svc.setSearchQuery(cmd.blockId, target)
       // null target on undo means there was no prior query — leave the row
       // alone; turning the kind back off is a separate command.
-      return
-    }
-    case 'setBlockProperty': {
-      const target = dir === 'undo' ? (cmd.before ?? '') : cmd.after
-      await svc.setBlockProperty(cmd.blockId, cmd.key, target, cmd.source)
       return
     }
     case 'addPropertyValue': {

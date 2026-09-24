@@ -1,4 +1,4 @@
-import type { BlockWithPlacement } from '@aleph/shared'
+import type { BlockWithPlacement, PromotedAdhocKey } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { bridgeBump } from '../data-version-bridge.js'
@@ -238,4 +238,35 @@ export async function recordConvertToClone(
   // subscribers tracking its renderingCount (e.g. property-value cells
   // deciding pill mode) update without waiting for a view change.
   bridgeBump([`block:${referencedBlockId}`])
+}
+
+/**
+ * "Turn into property" on an ad-hoc key, and record the inverse. Returns the
+ * receipt so the caller can open the new property's settings.
+ */
+export async function recordPromoteAdhocKey(key: string): Promise<PromotedAdhocKey> {
+  const receipt = await svc().promoteAdhocKey(key)
+  historyStore.run({ kind: 'promoteAdhocKey', receipt }, receipt.definitionId)
+  bridgeBump()
+  return receipt
+}
+
+/**
+ * "Add to #tag fields" from a block's properties: bind the property to the
+ * tag, turning an ad-hoc key into a property first, as one undo step.
+ * `addTagProperty` seeds the property's row on every block carrying the tag.
+ */
+export async function recordAddToTagFields(
+  tag: string,
+  property: { propertyId: string } | { adhocKey: string },
+): Promise<void> {
+  await historyStore.batch(`add-to-fields-${tag}`, async () => {
+    const propertyId =
+      'propertyId' in property
+        ? property.propertyId
+        : (await recordPromoteAdhocKey(property.adhocKey)).definitionId
+    await svc().addTagProperty(tag, propertyId)
+    historyStore.run({ kind: 'addTagProperty', tag, propertyId })
+  }, null)
+  bridgeBump()
 }

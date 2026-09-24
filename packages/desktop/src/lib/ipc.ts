@@ -1,4 +1,5 @@
 import type {
+  PromotedAdhocKey,
   FieldCandidates,
   AddedTagSlotRow,
   SettledTagChild,
@@ -362,15 +363,6 @@ export async function getBlockProperties(blockId: string): Promise<BlockProperty
   return invoke<BlockProperty[]>('get_block_properties', { blockId })
 }
 
-export async function setBlockProperty(
-  blockId: string,
-  key: string,
-  value: string,
-  source: string,
-): Promise<BlockProperty> {
-  return invoke<BlockProperty>('set_block_property', { blockId, key, value, source })
-}
-
 export async function addPropertyValue(
   propertyId: string,
   value: string,
@@ -441,6 +433,15 @@ export async function deletePropertyDefinition(id: string): Promise<void> {
  */
 export async function bindTypedFieldRow(blockId: string, defId?: string | null): Promise<BoundFieldRow | null> {
   return invoke<BoundFieldRow | null>('bind_typed_field_row', { blockId, defId: defId ?? null })
+}
+
+/** "Turn into property" on an ad-hoc key. */
+export async function promoteAdhocKey(key: string): Promise<PromotedAdhocKey> {
+  return invoke<PromotedAdhocKey>('promote_adhoc_key', { key })
+}
+
+export async function unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void> {
+  return invoke<void>('unpromote_adhoc_key', { receipt })
 }
 
 /** What a tag's Fields picker lists for `query`. */

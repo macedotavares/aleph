@@ -47,7 +47,8 @@ import { DatePropertyValue } from './DatePropertyValue.js'
 interface PropertyValueOutlineItemProps {
   value: PropertyValue
   propertyId: string
-  propertyDefId: string
+  /** Null for an ad-hoc key, which has no definition to suggest from. */
+  propertyDefId: string | null
   propertyType?: PrimitiveType
   propertyMulti: boolean
   /** What the definition accepts as a value. Absent means freeform. */
@@ -338,10 +339,10 @@ function PropertyValueRow({
     wantSuggestions && optionsConstrained ? propertyDefId : null,
   )
   const ambientSuggestResults = usePropertyValueSuggestions(
-    propertyDefId,
+    propertyDefId ?? '',
     wantSuggestions && suggestSaved ? currentText : '',
     blockId,
-    wantSuggestions && suggestSaved,
+    wantSuggestions && suggestSaved && propertyDefId !== null,
   )
   const suggestResults = useMemo(() => {
     const q = currentText.trim().toLowerCase()

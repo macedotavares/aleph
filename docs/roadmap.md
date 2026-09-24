@@ -50,6 +50,8 @@ and *in what order*. Update it as work lands.
 > content, typing "Fields" makes the container, and tag rows rename tags.
 > S4 shipped 2026-09-24: a row in Fields lists the properties the tag's blocks
 > already use, and binds the one picked.
+> S5 shipped 2026-09-24: an ad-hoc key can become a property, and a block's
+> property can join its tag's Fields. **The follow-on is complete.**
 
 **Seven workstreams live here.** Six are runnable in parallel; the
 seventh (the port) gates one of them.

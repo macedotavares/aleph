@@ -1,4 +1,5 @@
 import type {
+  PromotedAdhocKey,
   FieldCandidates,
   AddedTagSlotRow,
   SettledTagChild,
@@ -114,7 +115,6 @@ export interface LocalDataService {
   reorderTagProperties(tag: string, orderedPropertyIds: string[]): Promise<void>
   getMissingRequiredProps(blockId: string, tag: string): Promise<MissingRequiredProp[]>
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
-  setBlockProperty(blockId: string, key: string, value: string, source: string): Promise<BlockProperty>
   getPlacementCount(blockId: string): Promise<number>
   getRenderingCount(blockId: string): Promise<number>
   getReferenceCount(blockId: string): Promise<number>
@@ -135,6 +135,8 @@ export interface LocalDataService {
   getOptionsContainer(defId: string): Promise<string | null>
   bindTypedFieldRow(blockId: string, defId?: string | null): Promise<BoundFieldRow | null>
   searchFieldCandidates(tag: string, query: string): Promise<FieldCandidates>
+  promoteAdhocKey(key: string): Promise<PromotedAdhocKey>
+  unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void>
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind): Promise<AddedTagSlotRow>
   tagChildPromotions(blockId: string): Promise<TagContainerKind[]>
   promoteTagChild(blockId: string, kind: TagContainerKind): Promise<SettledTagChild>
@@ -235,9 +237,6 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.getMissingRequiredProps(blockId, tag)
   }
   getBlockProperties(blockId: string) { return ipc.getBlockProperties(blockId) }
-  setBlockProperty(blockId: string, key: string, value: string, source: string) {
-    return ipc.setBlockProperty(blockId, key, value, source)
-  }
   getPlacementCount(blockId: string) { return ipc.getPlacementCount(blockId) }
   getRenderingCount(blockId: string) { return ipc.getRenderingCount(blockId) }
   getReferenceCount(blockId: string) { return ipc.getReferenceCount(blockId) }
@@ -266,6 +265,8 @@ class ElectronLocalDataService implements LocalDataService {
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }
   bindTypedFieldRow(blockId: string, defId?: string | null) { return touchesDefinitions(ipc.bindTypedFieldRow(blockId, defId)) }
   searchFieldCandidates(tag: string, query: string) { return ipc.searchFieldCandidates(tag, query) }
+  promoteAdhocKey(key: string) { return touchesDefinitions(ipc.promoteAdhocKey(key)) }
+  unpromoteAdhocKey(receipt: PromotedAdhocKey) { return touchesDefinitions(ipc.unpromoteAdhocKey(receipt)) }
   addTagSlotRow(tagBlockId: string, kind: TagContainerKind) { return ipc.addTagSlotRow(tagBlockId, kind) }
   tagChildPromotions(blockId: string) { return ipc.tagChildPromotions(blockId) }
   // Promoting a row to Fields binds its children, which can mint definitions.

@@ -21,8 +21,29 @@ import { parseSoleLink } from '../lib/render-links.js'
 import type { RowContext } from '../lib/row-gestures.js'
 import { localDataService } from '../services/local-data-service.js'
 
-/** A selectable entry: a definition to bind, or the Create entry (`null`). */
-export type FieldPick = FieldCandidate | null
+/**
+ * An entry in the list, in display order. Everything but a `bound`
+ * definition can be picked.
+ *
+ * Order: definitions the tag's blocks use, then ad-hoc keys they use (S5:
+ * picking one turns it into a property and binds it), then the other
+ * definitions, then the bound ones greyed, then Create.
+ */
+export type FieldEntry =
+  | { kind: 'definition'; candidate: FieldCandidate }
+  | { kind: 'adhoc'; key: string; usageCount: number }
+  | { kind: 'create' }
+
+/** What `onPick` receives. */
+export type FieldChoice = { defId: string } | { adhocKey: string } | null
+
+export function entryKey(entry: FieldEntry): string {
+  return entry.kind === 'definition'
+    ? entry.candidate.definition.id
+    : entry.kind === 'adhoc'
+      ? `adhoc:${entry.key}`
+      : 'create'
+}
 
 export interface FieldNamePicker {
   onFocus: () => void
@@ -39,15 +60,14 @@ export interface FieldNamePicker {
   /** Whether the list is showing for this row state. */
   isOpen: (row: RowContext) => boolean
   query: string
-  candidates: FieldCandidate[]
-  showCreate: boolean
+  entries: FieldEntry[]
   /** Index into `selectable`, or -1 while the user has not moved into the list. */
   selectedIndex: number
-  selectable: FieldPick[]
-  pick: (entry: FieldPick) => void
+  selectable: FieldEntry[]
+  pick: (entry: FieldEntry) => void
 }
 
-const EMPTY: FieldCandidates = { candidates: [], exactMatch: false }
+const EMPTY: FieldCandidates = { candidates: [], adhocKeys: [], exactMatch: false }
 
 export function useFieldNamePicker({
   enabled,
@@ -58,8 +78,8 @@ export function useFieldNamePicker({
   enabled: boolean
   tag: string | null
   initialText: string
-  /** Bind `defId`, or create by the typed name when null. */
-  onPick: (defId: string | null) => void
+  /** Bind a definition, turn an ad-hoc key into one and bind it, or create by the typed name (null). */
+  onPick: (choice: FieldChoice) => void
 }): FieldNamePicker {
   const [focused, setFocused] = useState(false)
   const [query, setQuery] = useState(initialText)
@@ -83,9 +103,19 @@ export function useFieldNamePicker({
   }, [active, tag, query, version])
 
   const showCreate = query.trim() !== '' && !data.exactMatch
-  const selectable = useMemo<FieldPick[]>(
-    () => [...data.candidates.filter(c => !c.bound), ...(showCreate ? [null] : [])],
-    [data, showCreate],
+  const entries = useMemo<FieldEntry[]>(() => {
+    const def = (candidate: FieldCandidate): FieldEntry => ({ kind: 'definition', candidate })
+    return [
+      ...data.candidates.filter(c => !c.bound && c.usageCount > 0).map(def),
+      ...data.adhocKeys.map((k): FieldEntry => ({ kind: 'adhoc', key: k.key, usageCount: k.usageCount })),
+      ...data.candidates.filter(c => !c.bound && c.usageCount === 0).map(def),
+      ...data.candidates.filter(c => c.bound).map(def),
+      ...(showCreate ? [{ kind: 'create' } as const] : []),
+    ]
+  }, [data, showCreate])
+  const selectable = useMemo(
+    () => entries.filter(e => e.kind !== 'definition' || !e.candidate.bound),
+    [entries],
   )
   // Navigation resets when the user TYPES, so Enter goes back to meaning
   // "commit what I typed" (P1). Resetting when results arrive instead lost
@@ -98,12 +128,18 @@ export function useFieldNamePicker({
   const isOpen = useCallback(
     (row: RowContext) =>
       active && !dismissed && !row.mentionActive && !row.tagActive &&
-      (data.candidates.length > 0 || showCreate),
-    [active, dismissed, data, showCreate],
+      entries.length > 0,
+    [active, dismissed, entries],
   )
 
-  const pick = useCallback((entry: FieldPick) => {
-    onPick(entry === null ? null : entry.definition.id)
+  const pick = useCallback((entry: FieldEntry) => {
+    if (entry.kind === 'definition') {
+      if (!entry.candidate.bound) onPick({ defId: entry.candidate.definition.id })
+    } else if (entry.kind === 'adhoc') {
+      onPick({ adhocKey: entry.key })
+    } else {
+      onPick(null)
+    }
   }, [onPick])
 
   const onKeyDown = useCallback(
@@ -149,8 +185,7 @@ export function useFieldNamePicker({
     onKeyDown,
     isOpen,
     query,
-    candidates: data.candidates,
-    showCreate,
+    entries,
     selectedIndex,
     selectable,
     pick,

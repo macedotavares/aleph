@@ -10,6 +10,8 @@ import { DisclosureToggle } from './DisclosureToggle.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertyField } from './PropertyField.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
+import { AdhocKeyCell } from './AdhocKeyCell.js'
+import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow } from '../lib/decoration.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
@@ -85,7 +87,11 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
           )}
           <div className="property-table">
             {visible.map((p) => {
-              const defBlock = defBlocksById.get(p.propertyId)
+              const propertyId = p.propertyId
+              const defBlock = propertyId === null ? undefined : defBlocksById.get(propertyId)
+              // F6: the block's tags that do not bind this property yet.
+              const unbindingTags =
+                propertyId === null ? [] : tags.filter(t => !(tagSchemas.get(t)?.has(propertyId) ?? false))
               return (
                 <div key={p.id} className="property-table-row">
                   <div className="property-table-key">
@@ -132,8 +138,14 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         calendarMeta={null}
                         decorationOverrides={listingRow({ editors: true })}
                         asClonePill
-                        onDetachOverride={() => { void removeProperty(p.propertyId) }}
+                        onDetachOverride={() => { void removeProperty(defBlock.block.id) }}
+                        menuExtras={unbindingTags.map(tag => ({
+                          label: `Add to #${tag} fields`,
+                          onSelect: () => { void recordAddToTagFields(tag, { propertyId: defBlock.block.id }) },
+                        }))}
                       />
+                    ) : propertyId === null ? (
+                      <AdhocKeyCell keyName={p.key} tags={tags} />
                     ) : (
                       <span className="property-table-key-name">{formatPropertyName(p.key)}</span>
                     )}

@@ -2183,103 +2183,6 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
   })
 }
 
-export function setBlockProperty(
-  ctx: Ctx,
-  blockId: string,
-  key: string,
-  value: string,
-  source: string,
-): BlockProperty {
-  const { db } = ctx
-  const now = nowMs()
-  // Find property definition by name
-  const propDefId =
-    scalar<string>(
-      db,
-      'SELECT pd.id FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE b.content = ?',
-      [key],
-    ) ?? null
-  // Upsert the block_properties row.
-  const existing = rawRows(
-    db,
-    'SELECT id, created_at FROM block_properties WHERE block_id = ? AND key = ?',
-    [blockId, key],
-  )[0]
-  let propId: string
-  let propCreatedAt: number
-  if (existing !== undefined) {
-    propId = existing[0] as string
-    propCreatedAt = existing[1] as number
-    db.prepare(
-      'UPDATE block_properties SET value = ?, updated_at = ?, property_id = ? WHERE id = ?',
-    ).run(value, now, propDefId, propId)
-  } else {
-    propId = randomUUID()
-    propCreatedAt = now
-    db.prepare(
-      'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    ).run(propId, blockId, key, value, source, propDefId, now, now)
-  }
-  // Upsert a single value row (position 0).
-  const existingValId = scalar<string>(
-    db,
-    'SELECT id FROM block_property_values WHERE property_id = ? AND position = 0',
-    [propId],
-  )
-  if (existingValId !== undefined && existingValId !== null) {
-    db.prepare(
-      'UPDATE block_property_values SET value = ?, ref_block_id = NULL, updated_at = ? WHERE id = ?',
-    ).run(value, now, existingValId)
-  } else {
-    const vid = randomUUID()
-    db.prepare(
-      'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
-        'VALUES (?, ?, ?, NULL, 0, ?, ?)',
-    ).run(vid, propId, value, now, now)
-  }
-  const values = loadPropertyValues(db, propId)
-  let propertyType = 'text'
-  let propertyMulti = true
-  // Same defaults as the COALESCE in getBlockProperties: an ad-hoc property
-  // has no definition, so it accepts anything and offers what has been used.
-  let propertyValuesMode: ValuesMode = 'freeform'
-  let propertySuggestSaved = true
-  if (propDefId !== null) {
-    const defRow = rawRows(
-      db,
-      'SELECT type, multi, values_mode, suggest_saved FROM property_definitions WHERE id = ?',
-      [propDefId],
-    )[0]
-    if (defRow !== undefined) {
-      propertyType = defRow[0] as string
-      propertyMulti = (defRow[1] as number) !== 0
-      propertyValuesMode = (defRow[2] as string) === 'fixed' ? 'fixed' : 'freeform'
-      propertySuggestSaved = (defRow[3] as number) !== 0
-    }
-  }
-  const prop: BlockProperty = {
-    id: propId,
-    blockId,
-    propertyId: propDefId as string,
-    key,
-    propertyType: propertyType as PrimitiveType,
-    propertyMulti,
-    propertyValuesMode,
-    propertySuggestSaved,
-    // setBlockProperty is rarely on a hot path that needs this flag (the
-    // user just edited a value, so it's not empty). Read it lazily via the
-    // getBlockProperties path on next render rather than re-joining here.
-    isRequired: false,
-    source: source as PropertySource,
-    values,
-    createdAt: propCreatedAt,
-    updatedAt: now,
-  }
-  ctx.requestOrgSync()
-  return prop
-}
-
 export function addPropertyValue(
   ctx: Ctx,
   propertyId: string,
@@ -2560,7 +2463,7 @@ export function getPropertyValueSuggestions(
 // Property definitions CRUD
 // ---------------------------------------------------------------------------
 
-function findOrCreatePropertyDefinition(
+export function findOrCreatePropertyDefinition(
   db: Database,
   name: string,
   now: number,
@@ -2982,6 +2885,8 @@ export function bindTypedFieldRow(
  * so the cap can never make an existing name look free.
  */
 const FIELD_CANDIDATE_LIMIT = 8
+/** Ad-hoc keys are listed beside, and never crowd out, the definitions. */
+const ADHOC_CANDIDATE_LIMIT = 3
 
 export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): FieldCandidates {
   const { db } = ctx
@@ -3027,7 +2932,26 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
     })
     .slice(0, FIELD_CANDIDATE_LIMIT)
     .map(({ d }) => ({ definition: d, usageCount: usage.get(d.id) ?? 0, bound: bound.has(d.id) }))
-  return { candidates, exactMatch }
+
+  // Keys the tag's blocks hold values under with no definition behind them.
+  // A key named exactly like a definition is left out: that definition is
+  // in the list already, and it is what promoting the key would link to.
+  const defNames = new Set(defs.map(d => d.name.trim().toLowerCase()))
+  const adhocKeys = rawRows(
+    db,
+    'SELECT bp.key, COUNT(DISTINCT bp.block_id) AS n FROM block_properties bp ' +
+      'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
+      'WHERE bt.tag = ? AND bp.property_id IS NULL ' +
+      'AND bp.block_id NOT IN (SELECT block_id FROM trash) ' +
+      'AND bp.id IN (SELECT property_id FROM block_property_values) ' +
+      'GROUP BY bp.key ORDER BY n DESC, bp.key ASC',
+    [tag],
+  )
+    .map(r => ({ key: r[0] as string, usageCount: r[1] as number }))
+    .filter(k => !defNames.has(k.key.trim().toLowerCase()))
+    .filter(k => q === '' || k.key.toLowerCase().includes(q))
+    .slice(0, ADHOC_CANDIDATE_LIMIT)
+  return { candidates, adhocKeys, exactMatch: exactMatch || adhocKeys.some(k => k.key.trim().toLowerCase() === q) }
 }
 
 /**

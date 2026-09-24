@@ -17,6 +17,7 @@ import * as search from '../services/search.js'
 import * as graph from '../services/graph.js'
 import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
+import * as adhoc from '../services/adhoc-properties.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -63,8 +64,6 @@ export const HANDLERS: Record<string, Handler> = {
   get_missing_required_props: (c, x) =>
     blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
-  set_block_property: (c, x) =>
-    blocks.setBlockProperty(c, a(x, 'blockId'), a(x, 'key'), a(x, 'value'), a(x, 'source')),
   add_property_value: (c, x) =>
     blocks.addPropertyValue(c, a(x, 'propertyId'), a(x, 'value'), a(x, 'refBlockId')),
   rebind_property_value_ref: (c, x) =>
@@ -84,6 +83,8 @@ export const HANDLERS: Record<string, Handler> = {
   delete_property_definition: (c, x) => blocks.deletePropertyDefinition(c, a(x, 'id')),
   get_options_container: (c, x) => blocks.getOptionsContainer(c, a(x, 'defId')),
   bind_typed_field_row: (c, x) => blocks.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
+  promote_adhoc_key: (c, x) => adhoc.promoteAdhocKey(c, a(x, 'key')),
+  unpromote_adhoc_key: (c, x) => adhoc.unpromoteAdhocKey(c, a(x, 'receipt')),
   search_field_candidates: (c, x) => blocks.searchFieldCandidates(c, a(x, 'tag'), a(x, 'query')),
   add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
   tag_child_promotions: (c, x) => tagContainers.tagChildPromotions(c, a(x, 'blockId')),
