@@ -1306,7 +1306,9 @@ body.outliner-dnd-active * {
   text-align: left;
   font: inherit;
   color: var(--ink-faint);
-  border-radius: var(--radius-lg);
+  /* Matches the rows below it — it draws the same hover chip in the same
+     column, and two radii there read as a mistake. */
+  border-radius: var(--radius-md);
   transition: background 0.1s, color 0.1s;
 }
 
@@ -2047,7 +2049,11 @@ body.outliner-dnd-active * {
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   color: var(--ink);
-  border-radius: var(--radius-lg);
+  /* A rounded rectangle, not a pill. The row stands ~31px, so the panel
+     radius it used to take was within a pixel of half its height and read as
+     a capsule — which is not what the platform draws, and at four rows in a
+     column the capsules chain into a lozenge stack. */
+  border-radius: var(--radius-md);
   transition: background 0.1s, color 0.1s;
   /* The Calendar item is a <div role="button"> (it nests a real button
      inside), and divs don't carry the native "labels aren't selectable"
