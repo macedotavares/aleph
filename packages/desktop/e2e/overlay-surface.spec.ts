@@ -1,0 +1,114 @@
+// An overlay is painted and stacked, or it is not an overlay.
+//
+// Reported 2026-09-24 with a screenshot: the settings popover rendered as
+// bare text over the outline — the tree showed through at full contrast and
+// its items sat directly on top of "Multi · Multiple". Not a low opacity: the
+// element had geometry and no surface at all.
+//
+// `ContextMenu` did `className={className}` — a REPLACEMENT — so a caller
+// passing its own class got no base class, and the paint lived on a
+// hand-maintained selector list that `.settings-popover` had never joined.
+// Every new overlay had to remember to join it; this asserts none of them
+// has to.
+
+import { expect, test } from '@playwright/test'
+import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import type { Page } from 'playwright'
+
+function row(page: Page, text: string) {
+  return page
+    .locator('.outline-item-row')
+    .filter({
+      has: page.locator('.block-editor-input, .clone-pill', {
+        hasText: new RegExp(`^${text}$`),
+      }),
+    })
+    .first()
+}
+
+/** Opaque means "you cannot see the outline through it". */
+function isOpaque(bg: string): boolean {
+  const m = /^rgba?\(([^)]+)\)$/.exec(bg.trim())
+  if (!m) return false
+  const parts = m[1]!.split(',').map(p => parseFloat(p.trim()))
+  const alpha = parts.length > 3 ? parts[3]! : 1
+  return alpha >= 0.99
+}
+
+test.describe('overlays are painted', () => {
+  test('the settings popover has a surface, a shadow and a stacking order', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.locator('.sidebar-item-label', { hasText: 'Properties' }).first().click()
+      await page.waitForTimeout(500)
+      await row(page, 'notes').locator('.outline-item-bullet').first().click()
+      await page.waitForTimeout(500)
+
+      await page.locator('.settings-row-value').first().click()
+      await page.waitForTimeout(400)
+
+      const popover = page.locator('.settings-popover')
+      await expect(popover).toBeVisible()
+
+      const style = await popover.evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return {
+          background: cs.backgroundColor,
+          shadow: cs.boxShadow,
+          zIndex: cs.zIndex,
+          position: cs.position,
+        }
+      })
+
+      // The three things the screenshot showed missing.
+      expect(isOpaque(style.background), `background was ${style.background}`).toBe(true)
+      expect(style.shadow === 'none', `box-shadow was ${style.shadow}`).toBe(false)
+      expect(Number(style.zIndex), `z-index was ${style.zIndex}`).toBeGreaterThan(0)
+      expect(style.position).toBe('fixed')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('the block context menu keeps its own look', async () => {
+    // The floor is `:where()`, so a caller that paints itself still wins on
+    // every property it sets. Regression guard for the fix, not the bug.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
+      await page.waitForTimeout(500)
+      await row(page, 'Write the thing').click({ button: 'right' })
+      await page.waitForTimeout(400)
+
+      const menu = page.locator('.block-context-menu')
+      await expect(menu).toBeVisible()
+      const style = await menu.evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return { background: cs.backgroundColor, radius: cs.borderRadius, zIndex: cs.zIndex }
+      })
+      expect(isOpaque(style.background)).toBe(true)
+      // `.block-context-menu` sets --radius-lg and z-index 1100 itself; the
+      // zero-specificity floor must not have overridden either.
+      expect(style.zIndex).toBe('1100')
+      expect(style.radius).not.toBe('')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('every overlay the primitive renders carries the base class', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await page.locator('.sidebar-item-label', { hasText: 'Library' }).first().click()
+      await page.waitForTimeout(500)
+      await row(page, 'Write the thing').click({ button: 'right' })
+      await page.waitForTimeout(400)
+      await expect(page.locator('.block-context-menu.overlay-surface')).toHaveCount(1)
+    } finally {
+      await ws.close()
+    }
+  })
+})

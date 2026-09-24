@@ -347,6 +347,37 @@
   box-shadow: var(--shadow-md);
 }
 
+/* ──────────────────────────────────────────────────────────────────────────
+   Overlay floor  (design-system D15)
+
+   Every overlay rendered through the `ContextMenu` primitive gets this,
+   whatever class the caller passes. Wrapped in `:where()` so its specificity
+   is ZERO: a caller class like `.block-context-menu` still wins on every
+   property it sets, and this only fills what the caller left unsaid.
+
+   The alternative — a hand-maintained selector list that each new overlay has
+   to remember to join — is what left `.settings-popover` unpainted and
+   unstacked, showing the outline through it at full contrast.
+   ────────────────────────────────────────────────────────────────────────── */
+
+:where(.overlay-surface) {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  /* Above the outliner's own layers (marquee 50, panels 1000). Matches the
+     block context menu, which is the highest overlay in the app today. */
+  z-index: 1100;
+  animation: aleph-pop var(--motion-base) var(--ease-out);
+  transform-origin: top left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.overlay-surface) {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .context-menu,
   .mention-autocomplete,
@@ -643,6 +674,8 @@
   transform: translateY(0.5px);
 }
 
+/* Paint, stacking and the pop come from `.overlay-surface`. This says only
+   what makes it a settings popover rather than any other overlay. */
 .settings-popover {
   min-width: 140px;
   padding: var(--space-1);

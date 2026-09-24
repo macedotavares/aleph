@@ -9,8 +9,9 @@ interface ContextMenuProps {
   y: number
   onClose: () => void
   children: ReactNode
-  // Class on the menu element. Lets callers reuse their own visual
-  // styling (e.g. `block-context-menu`) without ContextMenu owning a look.
+  // Extra class on the menu element, APPENDED to the `overlay-surface`
+  // base. Callers use it for size, padding and tone; they never have to
+  // remember to paint the thing.
   className?: string
 }
 
@@ -67,7 +68,16 @@ export function ContextMenu({ x, y, onClose, children, className }: ContextMenuP
   return createPortal(
     <div
       ref={ref}
-      className={className}
+      // `overlay-surface` is a zero-specificity floor (see primitives.css):
+      // every overlay this primitive renders is painted and stacked, and any
+      // caller class still overrides it without a specificity fight.
+      //
+      // This used to be `className={className}` — a REPLACEMENT — so a caller
+      // passing its own class got no base at all. `.settings-popover` did
+      // exactly that and rendered as unpainted, unstacked geometry: the tree
+      // behind it showed through at full contrast and its items sat on top of
+      // the rows beneath.
+      className={className ? `overlay-surface ${className}` : 'overlay-surface'}
       style={{ position: 'fixed', left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >
