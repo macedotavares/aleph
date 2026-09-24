@@ -57,14 +57,37 @@ describe('window chrome metrics', () => {
       .toMatch(/margin-top:\s*var\(--chrome-band\)/)
   })
 
-  it('draws the band edge to edge, with no mask fading it out', () => {
+  it('draws the band from the sidebar to the window edge, with no mask', () => {
+    // It used to run the full width, and had to: the band hung off the button
+    // row, so it stopped at the sidebar AND 12px short of the right edge —
+    // two seams in one surface. `position: fixed` is what fixed that and is
+    // still the point. The left edge now lands on the sidebar because the
+    // sidebar is a translucent material of its own, and a band drawn beneath
+    // it shows through as a darker strip across its top.
     const band = rule(CSS, '.main-titlebar::before')
     expect(band).toMatch(/position:\s*fixed/)
-    expect(band).toMatch(/left:\s*0/)
+    expect(band).toMatch(/left:\s*var\(--sidebar-width/)
     expect(band).toMatch(/right:\s*0/)
     expect(band).toMatch(/height:\s*var\(--chrome-band\)/)
     // The fade is what made the band's own edges ambiguous. One material.
     expect(band).not.toMatch(/mask-image/)
+  })
+
+  it('gives the band the whole window when the sidebar is gone', () => {
+    expect(CSS).toContain('.app-layout--sidebar-hidden .main-titlebar::before')
+  })
+
+  it('stops the width-derived transitions while the edge is dragged', () => {
+    // `--sidebar-width` changes on every mousemove. A transition on anything
+    // derived from it restarts before it finishes, so the page's opaque layer
+    // trails the sidebar and the gap shows as a band of the wrong colour.
+    const start = CSS.indexOf('.app-layout--resizing::before')
+    expect(start, 'outliner.css still declares .app-layout--resizing').toBeGreaterThan(-1)
+    const block = CSS.slice(start, CSS.indexOf('}', start))
+    expect(block).toMatch(/transition:\s*none/)
+    for (const selector of ['.main-titlebar', '.main-titlebar::before', '.app-main']) {
+      expect(block, `${selector} is covered`).toContain(`.app-layout--resizing ${selector}`)
+    }
   })
 
   it('reveals the band only when something is under it', () => {

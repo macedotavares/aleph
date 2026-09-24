@@ -516,33 +516,45 @@ export default function App() {
 function AppShell({ workspacePath }: { workspacePath: string | null }) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredWidth)
-  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
+  // Everything positioned off `--sidebar-width` animates, for the open/close
+  // slide. While the edge is being DRAGGED that same animation is a lag — see
+  // `.app-layout--resizing` in outliner.css — so the drag turns it off.
+  const [resizing, setResizing] = useState(false)
+  const layoutRef = useRef<HTMLDivElement>(null)
   // The titlebar's frosted band is driven by the main column's scroll
   // position. The two are siblings here, so this is a prop, not a context.
   const { ref: mainRef, scrolled, onScroll: onMainScroll } = useScrolledUnderChrome()
 
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
-    dragRef.current = { startX: e.clientX, startWidth: sidebarWidth }
+    const startX = e.clientX
+    const startWidth = sidebarWidth
+    let latest = startWidth
+    setResizing(true)
 
     const onMove = (ev: MouseEvent) => {
-      if (!dragRef.current) return
-      const delta = ev.clientX - dragRef.current.startX
       const next = Math.min(
         SIDEBAR_MAX_WIDTH,
-        Math.max(SIDEBAR_MIN_WIDTH, dragRef.current.startWidth + delta),
+        Math.max(SIDEBAR_MIN_WIDTH, startWidth + (ev.clientX - startX)),
       )
-      setSidebarWidth(next)
+      if (next === latest) return
+      latest = next
+      // Straight to the DOM, not through state. `--sidebar-width` lives on
+      // this element and every consumer reads it from there, so a drag needs
+      // to change exactly one custom property — whereas a `setState` per
+      // mousemove re-renders the whole outline under it, which is what made
+      // the drag stutter.
+      layoutRef.current?.style.setProperty('--sidebar-width', `${next}px`)
     }
     const onUp = () => {
-      if (dragRef.current) {
-        try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(dragRef.current.startWidth)) } catch {}
-      }
-      dragRef.current = null
       document.removeEventListener('mousemove', onMove)
       document.removeEventListener('mouseup', onUp)
       document.body.style.removeProperty('cursor')
       document.body.style.removeProperty('user-select')
+      // One render at the end, to settle React's own view of the width and
+      // persist it. Same value the DOM already carries, so nothing moves.
+      setResizing(false)
+      setSidebarWidth(latest)
     }
     document.addEventListener('mousemove', onMove)
     document.addEventListener('mouseup', onUp)
@@ -562,7 +574,11 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     <NavigationProvider>
       <PropertyDefinitionsProvider>
       <div
-        className={`app-layout${sidebarOpen ? '' : ' app-layout--sidebar-hidden'}`}
+        ref={layoutRef}
+        className={
+          `app-layout${sidebarOpen ? '' : ' app-layout--sidebar-hidden'}`
+          + (resizing ? ' app-layout--resizing' : '')
+        }
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
       >
         {/* Thin drag strip across the very top of the window, above the

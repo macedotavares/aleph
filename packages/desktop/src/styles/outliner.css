@@ -1811,6 +1811,22 @@ body.outliner-dnd-active * {
   left: 0;
 }
 
+/* While the edge is being dragged, nothing derived from `--sidebar-width`
+   may animate.
+   The transitions below exist for the open/close slide, where the width does
+   not change at all — only the sidebar's transform and these elements' own
+   edges. A drag changes the width on every mousemove, which restarts each
+   transition before it has finished, so the page's opaque layer trails the
+   sidebar by a fixed tenth of a second and the gap between them shows as a
+   band of the wrong colour along the seam. App.tsx sets this class for the
+   duration of the drag. */
+.app-layout--resizing::before,
+.app-layout--resizing .main-titlebar,
+.app-layout--resizing .main-titlebar::before,
+.app-layout--resizing .app-main {
+  transition: none;
+}
+
 /* Sidebar — Finder-style, and full bleed: it runs the whole left edge of the
    window, corner to corner, so the macOS traffic lights sit on its top-left
    and the window reads as one panel plus one page. It used to be an inset
@@ -1913,6 +1929,13 @@ body.outliner-dnd-active * {
    sides. Content dissolving under a crisp line is the Finder/Safari
    behaviour, and it needs content to actually pass beneath — see `.app-main`.
 
+   It starts at the sidebar's right edge, not at the window's. It used to run
+   the full width, which was invisible while the sidebar was an opaque card
+   on top of it; now the sidebar is a 50% veil over the platform's material
+   and the band showed straight through it, as a darker strip across the
+   panel's top. There is no seam to worry about: the sidebar IS the material
+   to the left of that line, and the band continues it to the right.
+
    `z-index: -1` keeps it behind the buttons inside `.main-titlebar`'s own
    stacking context (see `isolation` above); the subtree still composites at
    20, under the sidebar's 22. Never give `.main-titlebar` a transform or
@@ -1922,7 +1945,7 @@ body.outliner-dnd-active * {
   content: '';
   position: fixed;
   top: 0;
-  left: 0;
+  left: var(--sidebar-width, 220px);
   right: 0;
   height: var(--chrome-band);
   background: var(--glass);
@@ -1934,7 +1957,7 @@ body.outliner-dnd-active * {
      nothing under the bar, so the chrome should be invisible rather than a
      faint band across an empty page. App.tsx flips the attribute. */
   opacity: 0;
-  transition: opacity 0.12s ease-out;
+  transition: opacity 0.12s ease-out, left 0.15s;
 }
 
 .main-titlebar[data-chrome='frosted']::before {
@@ -1944,6 +1967,12 @@ body.outliner-dnd-active * {
 .app-layout--sidebar-hidden .main-titlebar {
   left: 12px;
   padding-left: 0;
+}
+
+/* With no sidebar there is nothing to start after, so the band takes the
+   whole window again. */
+.app-layout--sidebar-hidden .main-titlebar::before {
+  left: 0;
 }
 
 .main-traffic-gap {
