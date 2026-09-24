@@ -654,6 +654,17 @@ export function convertToClone(
     parentId,
   ) as [string, string, number] | undefined
 
+  // (b) is refused. Reusing the existing placement folded the new row into
+  // the old one and trashed it: an @-mention typed in a day that already
+  // held the block vanished on Enter (TASKS.md, 2026-09-24). A block can be
+  // placed under a parent only once, so the row stays what the user typed —
+  // a block whose content is the link, which renders as the same pill — and
+  // the serializer gives it a drawer so a reload keeps it a block of its own.
+  // Every caller treats a throw as "leave the row as a link".
+  if (existingAtParent !== undefined) {
+    throw AppError.invalidInput('the referenced block is already placed under this parent')
+  }
+
   const parentIsLibrary = parentId === LIBRARY_BLOCK_ID
 
   // A tag block or a property definition is configuration and keeps its one
@@ -675,34 +686,20 @@ export function convertToClone(
       .run(libPlacementId, referencedBlockId, LIBRARY_BLOCK_ID, libraryPosition, now)
   }
 
-  // 4. Either re-use the existing placement at this parent (dedupe) or
-  // insert a new one at the container's slot. New placements created here
-  // are *references* (is_reference=1) — the user @-mentioned the canonical
-  // somewhere it didn't already live, and adding children at this
+  // 4. Insert a placement at the container's slot. New placements created
+  // here are *references* (is_reference=1) — the user @-mentioned the
+  // canonical somewhere it didn't already live, and adding children at this
   // location should reify it locally rather than propagating to the
-  // canonical's children list. Reused placements keep their existing flag.
-  let newPlacementId: string
-  let resolvedPosition: string
-  let resolvedCreatedAt: number
-  let resolvedIsReference: boolean
-  if (existingAtParent !== undefined) {
-    const isRef = countOr(ctx, 0, 'SELECT is_reference FROM placements WHERE id = ?', existingAtParent[0])
-    newPlacementId = existingAtParent[0]
-    resolvedPosition = existingAtParent[1]
-    resolvedCreatedAt = existingAtParent[2]
-    resolvedIsReference = isRef !== 0
-  } else {
-    const newId = randomUUID()
-    ctx.db
-      .prepare(
-        'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 1)',
-      )
-      .run(newId, referencedBlockId, parentId, position, now)
-    newPlacementId = newId
-    resolvedPosition = position
-    resolvedCreatedAt = now
-    resolvedIsReference = true
-  }
+  // canonical's children list.
+  const newPlacementId = randomUUID()
+  ctx.db
+    .prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 1)',
+    )
+    .run(newPlacementId, referencedBlockId, parentId, position, now)
+  const resolvedPosition = position
+  const resolvedCreatedAt = now
+  const resolvedIsReference = true
 
   // 5. Trash the container block.
   ctx.db

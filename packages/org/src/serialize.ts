@@ -48,6 +48,20 @@ function isEmptyCalendarSubtree(
   return kids.every(c => isEmptyCalendarSubtree(c, depth + 1, data))
 }
 
+/**
+ * A block that is nothing but a link to a block its parent ALSO holds a
+ * placement of. Written drawer-less it reads back as a second placement of
+ * the target under the same parent, which the loader collapses into the
+ * first — the row the user typed disappears on reload. Its drawer is what
+ * keeps it a block of its own. (`convertToClone` refuses to fold it into
+ * the existing placement for the same reason.)
+ */
+function isSecondRendering(content: string, parentId: string, data: SerializeData): boolean {
+  const link = parseOrgLink(content)
+  if (link === null) return false
+  return data.children.get(parentId)?.includes(link.uuid) ?? false
+}
+
 function writeBlock(
   blockId: string,
   level: number,
@@ -94,7 +108,7 @@ function writeBlock(
   const props = data.blockProps.get(blockId)
   const kids = data.children.get(blockId)
 
-  // Ten-way disjunction. CLAUDE.md documents four of these; the other six are
+  // Eleven-way disjunction. CLAUDE.md documents four of these; the other six are
   // load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
   // search blocks, template copies, template sources and clones — each of
   // which then loses data on the very next load.
@@ -106,6 +120,7 @@ function writeBlock(
     (props?.length ?? 0) > 0 ||
     (kind !== undefined && kind !== '') ||
     ((kids?.length ?? 0) > 0 && parseOrgLink(content) !== null) || // is_wrapper
+    isSecondRendering(content, parentId, data) ||
     (templateTag !== undefined && templateTag !== '') ||
     (templateSource !== undefined && templateSource !== '') ||
     data.isTemplateSource.has(blockId)

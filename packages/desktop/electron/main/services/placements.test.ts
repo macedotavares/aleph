@@ -172,8 +172,12 @@ describe('convertToClone and the Library', () => {
 
   it('files an ordinary referenced block in the Library', () => {
     const host = container()
+    // Under a parent of its own: a block the host's parent already holds
+    // cannot be placed there a second time (see clone-same-parent.test.ts).
+    insertBlock('elsewhere', 'another parent')
+    insertPlacement('p-elsewhere', 'elsewhere', LIBRARY_BLOCK_ID, 'a1', 2)
     insertBlock('target', 'an ordinary block')
-    insertPlacement('p-target', 'target', 'c-parent', 'a1', 2)
+    insertPlacement('p-target', 'target', 'elsewhere', 'a0', 3)
     convertToClone(ctx, host, 'target', 'z0')
     const parents = db
       .prepare('SELECT parent_id FROM placements WHERE block_id = ?')
