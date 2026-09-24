@@ -260,7 +260,11 @@ export function defaultsFor(role: BlockRole): Decoration {
         contentLabel: null,
         contentCell: null,
         trailingChips: [],
-        belowSlots: ['children'],
+        // A day can be tagged, and a tagged block shows its property table.
+        // Listed because `belowSlots` is READ now — it used to be declared
+        // and ignored, and `['children']` was an aspiration about what a
+        // calendar row ought to show, not a description of what it does.
+        belowSlots: ['children', 'properties', 'references', 'portal'],
         motion: true,
         hoistable: true,
         editors: true,
@@ -274,7 +278,11 @@ export function defaultsFor(role: BlockRole): Decoration {
         contentLabel: null,
         contentCell: null,
         trailingChips: [],
-        belowSlots: ['children'],
+        // Same as the calendar case: what an anchor does today, not what it
+        // was hoped to do. An anchor cannot be tagged, so the properties
+        // slot is empty in practice — but that is the data saying so, not
+        // this table.
+        belowSlots: ['children', 'properties', 'references', 'portal'],
         motion: true,
         // Anchors are not user-hoistable away — they are the workspace
         // root navigation entries.

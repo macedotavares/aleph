@@ -1,15 +1,15 @@
-// What a property value cell does today, pinned before it is refactored.
+// What a property value cell does, pinned before it was refactored — and
+// green after.
 //
-// These are CHARACTERISATION tests. They describe current behaviour so the
-// `PropertyValueOutlineItem` fold (stage 4, docs/plans/property-value-fold.md)
-// can be verified by them staying green. Where today's behaviour looks wrong,
-// the comment says so and the assertion still records it — a refactor that
-// silently changes it is the thing to catch.
+// These are CHARACTERISATION tests, written on 2026-09-24 against the
+// 1,269-line parallel renderer that `PropertyValueOutlineItem` used to be
+// (stage 4, docs/plans/property-value-fold.md). They describe behaviour, not
+// implementation, which is what let them verify the fold: every case below
+// passed unchanged from the first commit of the refactor to the last.
 //
-// The file being folded is 1,269 lines that never enter the decoration
-// contract: zero uses of `useBlockDecoration`, `getBlockRole`,
-// `decorationOverrides` or `PropertySettingsRows`. Every rule the row
-// primitive gained this week routes around it.
+// They stay because the fold made a value cell depend on `OutlineItem`, so a
+// change to the row primitive can now break a property field — which is the
+// price of having one renderer, and the reason to keep the receipts.
 
 import { expect, test } from '@playwright/test'
 import { launchWith, VALUE_EDITING } from './workspace.js'
@@ -188,20 +188,51 @@ test.describe('mentions and pills', () => {
   })
 })
 
-test.describe('what the value cell does NOT have today', () => {
-  test('it never enters the decoration contract', async () => {
-    // The point of the fold, as a runtime observation: a value cell's row
-    // renders without the row primitive's markup contract. Recorded so the
-    // fold has something concrete to flip.
+test.describe('a value cell is a row', () => {
+  test('it identifies itself by its value, having no placement', async () => {
+    // Written before the fold to record what a value row could not do, and
+    // flipped after: the first two assertions held throughout — a value has
+    // no placement and never will — while the third is what the fold bought.
     await withDraft(async (page) => {
       await addValueTo(page, 'status')
       await page.keyboard.type('shipped')
       await page.locator('.hoist-title, .section-title').first().click()
       await page.waitForTimeout(600)
       const row = valuesOf(page, 'status').first()
-      // `OutlineItem` rows carry these; a value row carries neither.
       await expect(row).not.toHaveAttribute('data-placement-id', /./)
       await expect(row).toHaveAttribute('data-property-value-id', /./)
+      // Both identities resolve to one row key, which is what the marquee,
+      // the selection set and the collapse state are all keyed on.
+      await expect(row).toHaveAttribute('data-row-key', /^value:/)
+    })
+  })
+
+  test('a definition used as a value keeps its settings rows', async () => {
+    // The gap the fold closed, from the user's side: the same block shows
+    // the same affordances wherever it is rendered. Before the fold a value
+    // cell never asked what role its block had, so a property definition
+    // dropped into a field came out as plain text.
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      // @-mention the `stage` DEFINITION into the value. Note the mention
+      // popup opens at all while this property has saved-value suggestions
+      // turned on — the two popups coordinate instead of fighting.
+      await page.keyboard.type('@stage')
+      await page.waitForTimeout(900)
+      await expect(page.locator('.mention-autocomplete').first()).toBeVisible()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(600)
+      // Blur: a sole link rebinds the value at the block it names, so the
+      // value now IS the definition rather than text that mentions it.
+      await page.locator('.hoist-title, .section-title').first().click()
+      await page.waitForTimeout(900)
+      const row = valuesOf(page, 'status').first()
+      await expect(row).toContainText('stage')
+      await row.locator('.outline-item-bullet').first().click()
+      await page.waitForTimeout(600)
+      expect(await page.locator('.settings-row-label').allInnerTexts())
+        .toEqual(['Type', 'Multi', 'Values', 'Suggest saved'])
     })
   })
 })

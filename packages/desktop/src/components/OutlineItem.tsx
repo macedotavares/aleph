@@ -36,7 +36,7 @@ import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
-import type { RowGestures } from '../lib/row-gestures.js'
+import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
@@ -161,7 +161,10 @@ interface OutlineItemProps {
   // after the reference badge, tags, and selection autocompletes. Used by
   // the unlinked-mentions list to render the "Link this" button inline so
   // it lines up with the row instead of overlapping the reference badge.
-  rowExtrasAppend?: ReactNode | undefined
+  // Accepts a function so a surface can gate its own content on editor
+  // state only the row has — a saved-value popup has to stand down while the
+  // mention list is up, and that flag lives in here.
+  rowExtrasAppend?: ReactNode | ((row: RowContext) => ReactNode) | undefined
   // Informational rendering — the row appears as an entry inside another
   // panel (references list, search results in a panel, etc.) rather than
   // as a first-class outliner placement. Suppresses portal + references
@@ -352,7 +355,14 @@ export function OutlineItem({
   // the recursion is cut.
   const expansionDepth = useExpansionDepth()
   const expansionAllowed = expansionDepth < MAX_EXPANSION_DEPTH
-  const portalLinkId = expansionAllowed ? portalLinkIdFor(rowKey) : null
+  // `belowSlots` is read here — it shipped with R0 declared and ignored.
+  // Every role names both slots, so this changes nothing for a tree row; a
+  // property value asks for `['children', 'references']` and so does not
+  // open into a property table nested inside a property table.
+  const portalLinkId =
+    expansionAllowed && decoration.belowSlots.includes('portal')
+      ? portalLinkIdFor(rowKey)
+      : null
   const references = useReferencesContext()
   // References: ALLOWED on listing rows. The badge on a
   // references-panel entry should expand that entry's own references
@@ -377,7 +387,10 @@ export function OutlineItem({
   const children = isSearchKind ? searchChildren : storedChildren
   const hasChildren = children.length > 0
   const { properties } = useBlockProperties(item.block.id)
-  const hasProperties = !isSearchKind && properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
+  const hasProperties =
+    decoration.belowSlots.includes('properties') &&
+    !isSearchKind &&
+    properties.filter(p => p.source === 'tag' || p.values.length > 0).length > 0
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
   // A definition earns a disclosure triangle from its settings rows even
@@ -1156,6 +1169,27 @@ export function OutlineItem({
     }
   }, [item.block.id, rowKey, item.placement?.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, tags])
 
+  // "Remove this rendering". On a tree row that detaches the placement or
+  // trashes the block; a value row removes the VALUE and leaves the block it
+  // points at. Feeds the context menu, Cmd/Ctrl+Backspace in the editor, and
+  // the pill's two-step detach — all three were separate spellings of the
+  // same intention, and a surface should only have to redefine it once.
+  const onDeleteRow = rowGestures?.onDelete ?? handleDeleteBlock
+
+  // Handed to whichever gestures the surface owns, so a wrapper never
+  // re-fetches what this row has already loaded. A ref because the editor
+  // callbacks below are memoized and would otherwise close over a stale
+  // snapshot; it is refreshed during render, before any of them can fire.
+  const rowContextRef = useRef<RowContext>({
+    children,
+    hasChildren,
+    collapsed,
+    tags,
+    content: item.block.content,
+    mentionActive: false,
+    tagActive: false,
+  })
+
   const {
     handleKeyDown,
     handleInput,
@@ -1182,9 +1216,13 @@ export function OutlineItem({
     // overridable: there is no sensible field-level reading of "join this
     // value to the one above", and the tree versions already no-op without
     // a placement.
-    onEnter: rowGestures?.onEnter ?? handleEnter,
+    onEnter: rowGestures?.onEnter
+      ? (head: string, tail: string) => rowGestures.onEnter!(head, tail, rowContextRef.current)
+      : handleEnter,
     onEnterEmpty: rowGestures?.onEnterEmpty ?? handleEnterEmpty,
-    onShiftEnter: rowGestures?.onShiftEnter ?? handleShiftEnter,
+    onShiftEnter: rowGestures?.onShiftEnter
+      ? () => rowGestures.onShiftEnter!(rowContextRef.current)
+      : handleShiftEnter,
     onBackspaceEmpty: rowGestures?.onBackspaceEmpty ?? handleBackspaceEmpty,
     onMergeWithPrev: handleMergeWithPrev,
     onMergeWithNext: handleMergeWithNext,
@@ -1359,11 +1397,11 @@ export function OutlineItem({
 
   const handleKeyDownWithMention = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      // Surface first: a property value's saved-value suggestions sit in
-      // front of the mention and tag popups, which is where that popup was
-      // before the fold.
-      if (rowGestures?.onEditorKeyDown?.(e)) return
+      // The mention and tag popups first, then the surface's own, then the
+      // editor. A property value's saved-value suggestions sat exactly here
+      // before the fold: behind an open mention list, ahead of plain typing.
       if (handlePopupKeys(e)) return
+      if (rowGestures?.onEditorKeyDown?.(e, rowContextRef.current)) return
       handleKeyDown(e)
     },
     [rowGestures, handlePopupKeys, handleKeyDown],
@@ -1446,6 +1484,15 @@ export function OutlineItem({
   // reason. The cost is one extra `getBlock` per row on bumps; cheap.
   const { block: liveBlock } = useBlock(item.block.id)
   const liveBlockContent = liveBlock?.content ?? item.block.content
+  rowContextRef.current = {
+    children,
+    hasChildren,
+    collapsed,
+    tags,
+    content: liveBlockContent,
+    mentionActive: mentionQuery !== null,
+    tagActive: tagQuery !== null,
+  }
 
   // Virtual pill: the row's content is a sole link to ANOTHER block
   // (e.g. `[[id:X][label]]` only, nothing else). Data-wise this row is
@@ -1503,8 +1550,11 @@ export function OutlineItem({
     isVirtualPill,
     blockContent: liveBlockContent,
     warningCount: liveRenderingCount,
-    onDetach: handleDeleteBlock,
-    onReifyOnType: handleReifyOnType,
+    onDetach: onDeleteRow,
+    onReifyOnType: rowGestures?.onReifyOnType
+      ? (char: string, side: 'left' | 'right') =>
+          rowGestures.onReifyOnType!(char, side, rowContextRef.current)
+      : handleReifyOnType,
     onEnter: handleEnter,
     delegateKeyDown: handleKeyDownWithMention,
   })
@@ -1552,17 +1602,26 @@ export function OutlineItem({
   )
 
   const handleBlur = useCallback(async () => {
-    // A property value has no placement, and every structural operation
-    // below is expressed in placement terms. `decoration.structural` is
-    // false for such a row so these are unreachable there; the guard says
-    // so to the compiler.
-    const placement = item.placement
-    if (placement === null) return
-    // Exit pill edit-mode and any pill-selected state on blur. The
-    // existing handleEditorBlur path below still runs (debounced save
-    // flush + auto-trash + sole-link → clone conversion).
+    // Exit pill edit-mode and any pill-selected state, and flush the
+    // debounced save. Unconditional: this is cleanup, not policy, and it has
+    // to run before any early return below — otherwise a row that declines
+    // the tree's blur behaviour would also silently drop the edit the user
+    // just typed.
     resetPillOnBlur()
     handleEditorBlur()
+    // What happens NEXT is policy, and a surface can own it. The tree's is
+    // auto-trash an empty block, collapse a spent wrapper, convert a sole
+    // link into a clone. A value cell removes the empty value and rebinds a
+    // sole link to the block it names — the same two intentions, against a
+    // field instead of a placement.
+    if (rowGestures?.onBlur) {
+      const liveEl = divRef.current
+      await rowGestures.onBlur(liveEl ? serializeEditorDOM(liveEl) : '', rowContextRef.current)
+      return
+    }
+    // Everything past here is expressed in placement terms.
+    const placement = item.placement
+    if (placement === null) return
     if (isProcessing.current) return  // guard: don't auto-trash during structural ops
     if (ctx.isBlockMoving(item.block.id)) return  // guard: block is mid-move (context-level, survives remount)
     if (ctx.isBlurSuppressed()) return  // guard: marquee multi-action in flight
@@ -1626,7 +1685,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, resetPillOnBlur, item.block.id, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
+  }, [handleEditorBlur, resetPillOnBlur, item.block.id, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
@@ -1704,11 +1763,6 @@ export function OutlineItem({
   }, [rowKey, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const canDelete = !PROTECTED_IDS.has(item.block.id)
-  // The one menu entry a value cell redefines: Delete removes the VALUE and
-  // leaves the block it points at. Everything else in the menu comes from the
-  // block via `useBlockMenuActions`, which is why a value row offers "Turn
-  // into search node" and "Show in graph" without naming them.
-  const onDeleteRow = rowGestures?.onDelete ?? handleDeleteBlock
   // The right-click menu comes from the BLOCK, through the same hook every
   // other surface uses. Deriving it per surface is what left a property
   // value cell offering three of the seven entries.
@@ -1825,7 +1879,7 @@ export function OutlineItem({
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
           isClone={liveRenderingCount > 1 || isVirtualPill || !!asClonePill}
-          onHoist={onHoist}
+          onHoist={rowGestures?.onBulletHoist ?? onHoist}
           tinted={tags.length > 0}
           templated={!!item.block.templateTag}
           isSearch={isSearchKind}
@@ -2040,7 +2094,7 @@ export function OutlineItem({
             // it. A word, in the row, never a glyph on the right.
             <BindingRequiredWord tag={tagContext} propertyId={item.block.id} />
           )}
-          {rowExtrasAppend}
+          {typeof rowExtrasAppend === 'function' ? rowExtrasAppend(rowContextRef.current) : rowExtrasAppend}
         </>
       }
       // Portal view (or any caller appending an extra slot) forces the row

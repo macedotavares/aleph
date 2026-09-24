@@ -12,11 +12,11 @@ import { useSearchTags } from './useSearchTags.js'
 // reset effects, and a ~35-line keydown branch that was byte-identical
 // between `OutlineItem` and `PropertyValueOutlineItem`.
 //
-// Stage 4 of the tag & property outline program. The value cell is a
-// 1,269-line parallel renderer; this is the first of its shared mechanics to
-// come out, and the characterisation suite in
-// `e2e/property-value-editing.spec.ts` is what says the behaviour did not
-// move.
+// Stage 4 of the tag & property outline program. It came out first, when the
+// value cell was still a 1,269-line parallel renderer; that renderer has
+// since folded into `OutlineItem`, so this has one caller again. It stays
+// extracted because ~80 lines of popup state and key capture are worth
+// naming on their own, not because two files still need it.
 //
 // `handlePopupKeys` returns true when it consumed the event, so a caller
 // composes it with whatever else it handles:
@@ -27,8 +27,10 @@ import { useSearchTags } from './useSearchTags.js'
 //       handleKeyDown(e)
 //     }
 //
-// Order is the contract: tags first, then mentions. The value cell adds its
-// suggestion popup after both, which is where it was before.
+// Order is the contract: tags first, then mentions. `OutlineItem` runs a
+// surface's own `onEditorKeyDown` after both — a property field's saved-value
+// suggestions sit behind an open mention list, which is where they sat when
+// the value cell owned its own editor.
 
 export interface MentionTagPopups {
   mentionResults: BlockWithPlacement[]

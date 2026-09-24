@@ -1,4 +1,5 @@
 import type { ClipboardEvent } from 'react'
+import type { BlockWithPlacement } from '@aleph/shared'
 
 // The gestures a row performs, when the surface owns them instead of the tree.
 //
@@ -19,13 +20,41 @@ import type { ClipboardEvent } from 'react'
 // §10: the value cell supplies five callbacks and a content cell, and gets
 // the bullet, the pill, the tags, the popups, the references panel, the
 // context menu and the child outline from the primitive.
+/**
+ * What the row already knows, handed to the surface that owns a gesture.
+ *
+ * Without this a wrapper has to re-derive it, and `useChildren` / `useTags`
+ * are per-call IPC with no shared cache — a property table of ten values
+ * would have made twenty round trips to learn what the ten rows had just
+ * fetched. The primitive knows; it says so.
+ */
+export interface RowContext {
+  /** The block's children, in order. */
+  children: BlockWithPlacement[]
+  hasChildren: boolean
+  /** Whether the row is currently collapsed, which changes what Enter means. */
+  collapsed: boolean
+  tags: string[]
+  /** The block's content as the row currently has it. */
+  content: string
+  /**
+   * Whether the `@`-mention or `#`-tag popup is open.
+   *
+   * A surface with a popup of its own has to stand down while one of these
+   * is up — two autocompletes over one caret is not a layout, it is a bug.
+   * The primitive owns this state, so it reports it.
+   */
+  mentionActive: boolean
+  tagActive: boolean
+}
+
 export interface RowGestures {
   /** Enter mid-content. `head` is before the caret, `tail` after it. */
-  onEnter?: (head: string, tail: string) => void | Promise<void>
+  onEnter?: (head: string, tail: string, row: RowContext) => void | Promise<void>
   /** Enter on an empty row. */
   onEnterEmpty?: () => void | Promise<void>
   /** Shift+Enter — a child on a tree row; the surface decides otherwise. */
-  onShiftEnter?: () => void | Promise<void>
+  onShiftEnter?: (row: RowContext) => void | Promise<void>
   /** Backspace at offset 0 of an empty row. */
   onBackspaceEmpty?: () => void | Promise<void>
   onMoveUp?: () => void | Promise<void>
@@ -40,13 +69,45 @@ export interface RowGestures {
   /** Replaces the editor's paste handling. A single-cell surface collapses newlines. */
   onPaste?: (e: ClipboardEvent<HTMLDivElement>) => void
   /**
-   * Keys this surface claims before the editor sees them. Return true when
-   * the event was consumed. Composes with `useMentionTagPopups.handlePopupKeys`
-   * — the value cell's saved-value suggestion popup is the caller.
+   * Keys this surface claims. Return true when the event was consumed.
+   *
+   * Runs AFTER the mention and tag popups and before the editor's own keys,
+   * which is where the value cell's saved-value suggestions sat before the
+   * fold: an open mention popup owns the arrows, and the suggestion list
+   * only sees what it leaves behind.
    */
-  onEditorKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => boolean
+  onEditorKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext) => boolean
   /** Runs after the editor's own focus handling. */
   onEditorFocus?: () => void
   /** Runs after the editor's own input handling. */
   onEditorInput?: () => void
+  /**
+   * The surface's blur policy, replacing the tree's.
+   *
+   * Runs AFTER the row has exited pill mode and flushed the editor's pending
+   * save — those are unconditional cleanup, not policy. What it replaces is
+   * what the tree does next: auto-trash an empty block, collapse a spent
+   * wrapper, convert a sole link into a clone. A value cell removes the
+   * empty VALUE and rebinds a sole link to the block it names, which is the
+   * same two intentions expressed against a field.
+   *
+   * Receives the editor's live serialized content, so the surface does not
+   * re-read the DOM.
+   */
+  onBlur?: (content: string, row: RowContext) => void | Promise<void>
+  /**
+   * Typing a character against a pill. The tree reifies by retargeting the
+   * placement onto a new wrapper block; a value cell rebinds the value.
+   */
+  onReifyOnType?: (char: string, side: 'left' | 'right', row: RowContext) => void | Promise<void>
+  /**
+   * Bullet click, when this row's path to the block is not the canonical
+   * one. A value row's view ancestors run through the property-holding
+   * block, which would read as "Library > Invisible Cities >" for an
+   * author's name; it resolves the block's real ancestors instead.
+   *
+   * Scoped to THIS row's bullet. Child rows and the references panel keep
+   * the host's `onHoist`, because their paths are real.
+   */
+  onBulletHoist?: (id: string, ancestorIds: string[]) => void
 }
