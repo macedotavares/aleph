@@ -109,7 +109,10 @@ function createWindow(): BrowserWindow {
     // `hidden` keeps the macOS traffic lights; `frame: false` would remove
     // them. See decision D4.
     titleBarStyle: 'hidden',
-    trafficLightPosition: { x: 24, y: 32 },
+    // The lights are 14px, so y: 19 centres them 26px down — the centre line
+    // of the renderer's titlebar row (`--titlebar-top` in outliner.css).
+    // Finder's lights and toolbar buttons share one line at that height.
+    trafficLightPosition: { x: 20, y: 19 },
     ...MATERIAL,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.cjs'),

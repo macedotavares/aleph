@@ -28,7 +28,7 @@ function rule(source: string, selector: string): string {
 describe('window chrome metrics', () => {
   it('derives both chrome lengths from the titlebar height', () => {
     const layout = rule(CSS, '.app-layout')
-    expect(layout).toMatch(/--chrome-band:\s*calc\(12px \+ var\(--titlebar-height\)\)/)
+    expect(layout).toMatch(/--chrome-band:\s*calc\(2 \* var\(--titlebar-top\) \+ var\(--titlebar-height\)\)/)
     expect(layout).toMatch(/--chrome-inset:\s*calc\(var\(--chrome-band\) \+ 8px\)/)
   })
 
@@ -36,6 +36,13 @@ describe('window chrome metrics', () => {
     // src/lib/chrome.ts parseFloat()s this. Unregistered, the computed value
     // is the literal text and every consumer silently falls back.
     expect(CSS).toMatch(/@property --chrome-inset \{[^}]*syntax:\s*'<length>'/s)
+  })
+
+  it('centres the button row in the band', () => {
+    // The traffic lights are placed on the band's centre line from the main
+    // process. The row only shares that line while its top gap is the one
+    // the band repeats below it.
+    expect(rule(CSS, '.main-titlebar')).toMatch(/top:\s*var\(--titlebar-top\)/)
   })
 
   it('offsets the scroll container with padding, never a margin', () => {

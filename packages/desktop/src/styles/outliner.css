@@ -1781,9 +1781,15 @@ body.outliner-dnd-active * {
   /* Default; App.tsx overrides via inline style after mount + drag. */
   --sidebar-width: 220px;
   --titlebar-height: 40px;
-  /* The frosted band: from the window's top edge to the bottom of the
-     titlebar. Content passes beneath it. */
-  --chrome-band: calc(12px + var(--titlebar-height));
+  /* The gap above the button row. The band repeats it below, so the row sits
+     on the band's centre line — 26px down, where macOS centres the traffic
+     lights (electron/main/index.ts places them there). Finder's toolbar
+     buttons share that line with the lights; a row pushed lower reads as a
+     second, misaligned strip. */
+  --titlebar-top: 6px;
+  /* The frosted band: from the window's top edge to 6px past the bottom of
+     the titlebar. Content passes beneath it. */
+  --chrome-band: calc(2 * var(--titlebar-top) + var(--titlebar-height));
   /* Where content has to start to clear the band — the band plus the gap
      that keeps the first row off its edge. */
   --chrome-inset: calc(var(--chrome-band) + 8px);
@@ -1884,15 +1890,15 @@ body.outliner-dnd-active * {
   height: var(--chrome-band);
 }
 
-/* Thin drag-only strip across the top 12px of the window, covering the
-   inset above both titlebars. Traffic lights are drawn by the OS on top
+/* Thin drag-only strip across the top of the window, covering the inset
+   above both titlebars. Traffic lights are drawn by the OS on top
    of this, so they still receive their own clicks. */
 .window-drag-strip {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 12px;
+  height: var(--titlebar-top);
   z-index: 25;
 }
 
@@ -1903,7 +1909,7 @@ body.outliner-dnd-active * {
    the button glyphs along with the backdrop. */
 .main-titlebar {
   position: fixed;
-  top: 12px;
+  top: var(--titlebar-top);
   right: 12px;
   left: calc(var(--sidebar-width, 220px) + 12px);
   height: var(--titlebar-height);
