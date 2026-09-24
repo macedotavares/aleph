@@ -24,6 +24,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
+import { rowKeyFor } from '../lib/row-key.js'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordRebindPropertyValueRef } from '../services/history/index.js'
@@ -236,7 +237,7 @@ function PropertyValueOutlineItemInner({
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-    setMenuMultiTagIds(selectedTagTargets(`value:${value.id}`, selectedIds))
+    setMenuMultiTagIds(selectedTagTargets(rowKeyFor({ propertyValueId: value.id })!, selectedIds))
   }, [value.id, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const menuActions = useBlockMenuActions(blockId, blockKind, blockContent)

@@ -35,6 +35,7 @@ import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { rowKeyFor } from '../lib/row-key.js'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
@@ -233,6 +234,13 @@ export function OutlineItem({
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
     return d
   })()
+  // This row's identity. Every rendering of a block needs one, and it is
+  // NOT the block id — the same block renders many times. `OutlineItem`
+  // used to spell this `rowKey` in 45 places, which is what
+  // tied it to placements and kept a property value (which has none) from
+  // rendering through it. See `lib/row-key.ts`.
+  const rowKey = rowKeyFor({ placementId: item.placement.id })!
+
   // A tag block names the subtree below it, so its children and everything
   // under them can tell which tag they configure.
   const isTagBlock = item.placement.parentId === TAGS_BLOCK_ID
@@ -252,7 +260,7 @@ export function OutlineItem({
   // A definition takes a `propdef:` key so it starts collapsed: a tag's
   // fields should read as a list of names until you ask about one.
   const effectiveCollapseKey =
-    collapseKey ?? (hasSettingsRows ? `propdef:${item.placement.id}` : item.placement.id)
+    collapseKey ?? (hasSettingsRows ? `propdef:${rowKey}` : rowKey)
   const { collapsed } = useBlockCollapse(effectiveCollapseKey)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
@@ -316,7 +324,7 @@ export function OutlineItem({
   // the recursion is cut.
   const expansionDepth = useExpansionDepth()
   const expansionAllowed = expansionDepth < MAX_EXPANSION_DEPTH
-  const portalLinkId = expansionAllowed ? portalLinkIdFor(item.placement.id) : null
+  const portalLinkId = expansionAllowed ? portalLinkIdFor(rowKey) : null
   const references = useReferencesContext()
   // References: ALLOWED on listing rows. The badge on a
   // references-panel entry should expand that entry's own references
@@ -324,7 +332,7 @@ export function OutlineItem({
   // the row sits in the main outliner or in another panel. Each click
   // is explicit; users opening a deep chain of nested panels is a
   // bounded interaction, not a render loop.
-  const referencesOpen = expansionAllowed && references.isOpen(item.placement.id)
+  const referencesOpen = expansionAllowed && references.isOpen(rowKey)
   const { navigateToBlock } = useNavigationContext()
   const isSearchKind = item.block.kind === 'search'
   const { items: storedChildren } = useChildren(item.block.id)
@@ -386,7 +394,7 @@ export function OutlineItem({
       if (cancelled || remaining.length > 0) return
       try {
         const libPosition = generateKeyBetween(null, null)
-        await recordConvertToClone(item.placement.id, item.block.id, soleLink.id, libPosition)
+        await recordConvertToClone(rowKey, item.block.id, soleLink.id, libPosition)
         // Refresh the parent so the row swaps from "wrapper W" to "clone of X".
         bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       } catch {
@@ -401,7 +409,7 @@ export function OutlineItem({
     children.length,
     item.block.id,
     item.block.content,
-    item.placement.id,
+    rowKey,
     parentBlockId,
     isSearchKind,
     bump,
@@ -624,7 +632,7 @@ export function OutlineItem({
         if (item.placementCount > 1 && item.placement.isReference) {
           const libPosition = generateKeyBetween(null, null)
           parent = await recordReifyPlacementToWrapper(
-            item.placement.id,
+            rowKey,
             item.block.id,
             libPosition,
           )
@@ -709,7 +717,7 @@ export function OutlineItem({
       if (liveRenderingCount === 1 && !hasChildren) {
         await historyStore.batch('backspace-trash', async () => {
           await recordDeletePlacementOrTrash(
-            item.placement.id,
+            rowKey,
             item.block.id,
             parentBlockId,
             item.placement.position,
@@ -727,7 +735,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement.id, item.placement.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
+  }, [item.block.id, rowKey, item.placement.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -874,7 +882,7 @@ export function OutlineItem({
         const lastPrevChild = prevChildren[prevChildren.length - 1]
         const newPosition = generateKeyBetween(lastPrevChild?.placement.position ?? null, null)
         await recordMovePlacement(
-          item.placement.id,
+          rowKey,
           parentBlockId,
           item.placement.position,
           target.block.id,
@@ -911,7 +919,7 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, decoration.structural])
+  }, [rowKey, item.placement.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, decoration.structural])
 
   const handleShiftTab = useCallback(async () => {
     if (isProcessing.current) return
@@ -934,7 +942,7 @@ export function OutlineItem({
       )
       await historyStore.batch('shift-tab', async () => {
         await recordMovePlacement(
-          item.placement.id,
+          rowKey,
           parentBlockId,
           item.placement.position,
           grandparentBlockId,
@@ -959,7 +967,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [item.placement.id, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, decoration.structural])
+  }, [rowKey, item.placement.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, decoration.structural])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -979,7 +987,7 @@ export function OutlineItem({
       )
       const preTypingSnapshot = snapshotActiveTextEdit()
       await recordMovePlacement(
-        item.placement.id,
+        rowKey,
         parentBlockId,
         item.placement.position,
         parentBlockId,
@@ -992,7 +1000,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement.position, item.block.id, parentBlockId, ctx, bump])
 
   // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
@@ -1008,7 +1016,7 @@ export function OutlineItem({
       )
       const preTypingSnapshot = snapshotActiveTextEdit()
       await recordMovePlacement(
-        item.placement.id,
+        rowKey,
         parentBlockId,
         item.placement.position,
         parentBlockId,
@@ -1021,7 +1029,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, item.placement.id, item.placement.position, item.block.id, parentBlockId, ctx, bump])
+  }, [selfIndex, siblings, rowKey, item.placement.position, item.block.id, parentBlockId, ctx, bump])
 
   const handleDeleteBlock = useCallback(async () => {
     if (PROTECTED_IDS.has(item.block.id)) return
@@ -1037,7 +1045,7 @@ export function OutlineItem({
           // Multi-placement: detach this rendering. recordRemovePlacement
           // captures the parent + position so undo can restore.
           await recordRemovePlacement(
-            item.placement.id,
+            rowKey,
             item.block.id,
             parentBlockId,
             item.placement.position,
@@ -1047,7 +1055,7 @@ export function OutlineItem({
           // block (other placements, property values, mentions). Otherwise
           // detach the placement and let the block live as a private orphan.
           await recordDeletePlacementOrTrash(
-            item.placement.id,
+            rowKey,
             item.block.id,
             parentBlockId,
             item.placement.position,
@@ -1064,7 +1072,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.placement.id, item.placement.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, tags])
+  }, [item.block.id, rowKey, item.placement.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, tags])
 
   const {
     handleKeyDown,
@@ -1114,7 +1122,7 @@ export function OutlineItem({
           // Force the row open so the SearchSetupPanel below it actually
           // renders without a click — pairs with the `searchpanel:` key
           // prefix that opens the panel itself by default.
-          ensureExpanded(item.placement.id)
+          ensureExpanded(rowKey)
           bump([
             `block:${item.block.id}`,
             `children:${parentBlockId}`,
@@ -1298,7 +1306,7 @@ export function OutlineItem({
       await historyStore.batch('reify-on-type', async () => {
         const libPosition = generateKeyBetween(null, null)
         const wrapper = await recordReifyPlacementToWrapper(
-          item.placement.id,
+          rowKey,
           item.block.id,
           libPosition,
         )
@@ -1334,7 +1342,7 @@ export function OutlineItem({
         ctx.requestFocus(wrapper.block.id, insertBeforePill ? 1 : undefined)
       }, item.block.id)
     },
-    [item.placement.id, item.block.id, parentBlockId, bump, ctx],
+    [rowKey, item.block.id, parentBlockId, bump, ctx],
   )
 
   // Subscribe to the canonical block's content directly so a clone-pill
@@ -1495,7 +1503,7 @@ export function OutlineItem({
       // next blur on the wrapper itself happens to re-fire convert_to_clone.
       await historyStore.batch('blur-auto-trash', async () => {
         await recordDeletePlacementOrTrash(
-          item.placement.id,
+          rowKey,
           item.block.id,
           parentBlockId,
           item.placement.position,
@@ -1511,7 +1519,7 @@ export function OutlineItem({
       if (soleLink && soleLink.id !== item.block.id) {
         try {
           const libPosition = generateKeyBetween(null, null)
-          await recordConvertToClone(item.placement.id, item.block.id, soleLink.id, libPosition)
+          await recordConvertToClone(rowKey, item.block.id, soleLink.id, libPosition)
           bump([`children:${parentBlockId}`])
           return
         } catch {
@@ -1519,7 +1527,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.placement.id, item.placement.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
+  }, [handleEditorBlur, resetPillOnBlur, item.block.id, rowKey, item.placement.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
@@ -1527,8 +1535,8 @@ export function OutlineItem({
   const handleLinkHoist = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
     useCallback(
-      (linkBlockId: string) => togglePortal(item.placement.id, linkBlockId),
-      [togglePortal, item.placement.id],
+      (linkBlockId: string) => togglePortal(rowKey, linkBlockId),
+      [togglePortal, rowKey],
     ),
   )
   const handleAutoLinkClick = useAutoLinkClick()
@@ -1562,7 +1570,7 @@ export function OutlineItem({
   // the microtask fires, and we bail. Same defer also covers any other
   // transient unmount-then-remount React reconciliation may do.
   useEffect(() => {
-    const placementId = item.placement.id
+    const placementId = rowKey
     portalHostMountCount.set(placementId, (portalHostMountCount.get(placementId) ?? 0) + 1)
     return () => {
       const next = (portalHostMountCount.get(placementId) ?? 1) - 1
@@ -1582,7 +1590,7 @@ export function OutlineItem({
         closePortal(placementId)
       })
     }
-  }, [item.placement.id, closePortal])
+  }, [rowKey, closePortal])
 
   // Snapshot of block IDs to tag at menu-open time: includes every
   // placement-row in the active marquee selection, but only when the
@@ -1593,8 +1601,8 @@ export function OutlineItem({
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     setMenuPos({ x: e.clientX, y: e.clientY })
-    setMenuMultiTagIds(selectedTagTargets(item.placement.id, selectedIds))
-  }, [item.placement.id, selectedIds])
+    setMenuMultiTagIds(selectedTagTargets(rowKey, selectedIds))
+  }, [rowKey, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const canDelete = !PROTECTED_IDS.has(item.block.id)
   // The right-click menu comes from the BLOCK, through the same hook every
@@ -1607,7 +1615,7 @@ export function OutlineItem({
     {
       protectedBlock: PROTECTED_IDS.has(item.block.id),
       onKindChanged: () => {
-        ensureExpanded(item.placement.id)
+        ensureExpanded(rowKey)
         if (item.block.content.length === 0 && divRef.current) {
           setEditorContent(divRef.current, '(Untitled Search)')
         }
@@ -1630,7 +1638,7 @@ export function OutlineItem({
           parentBlockId={parentBlockId}
           dndDisabled={!decoration.draggable}
           onRowContextMenu={handleRowContextMenu}
-          layoutId={decoration.motion ? `row:${item.placement.id}` : undefined}
+          layoutId={decoration.motion ? `row:${rowKey}` : undefined}
           bullet={
             <BlockBulletSmart
               blockId={item.block.id}
@@ -1702,7 +1710,7 @@ export function OutlineItem({
         : {})}
       onRowContextMenu={handleRowContextMenu}
       onRowClick={handleRowClick}
-      layoutId={decoration.motion ? `row:${item.placement.id}` : undefined}
+      layoutId={decoration.motion ? `row:${rowKey}` : undefined}
       bullet={
         <BlockBulletSmart
           blockId={item.block.id}
@@ -1718,7 +1726,7 @@ export function OutlineItem({
         />
       }
       content={
-        <BlockTitleText morphId={decoration.motion ? item.placement.id : null} className="block-title-cell">
+        <BlockTitleText morphId={decoration.motion ? rowKey : null} className="block-title-cell">
           {isPill && !isEditingPill ? (
             asClonePill ? (
               // Read-only-at-rest clone pill: single-key typing
@@ -1940,11 +1948,11 @@ export function OutlineItem({
           )}
           {portalLinkId !== null && (
             <PortalView
-              hostPlacementId={item.placement.id}
+              hostPlacementId={rowKey}
               linkId={portalLinkId}
               hostAncestorIds={[...ancestorIds, item.block.id]}
               onHoist={onHoist}
-              onClose={() => closePortal(item.placement.id)}
+              onClose={() => closePortal(rowKey)}
             />
           )}
           {hasProperties && !collapsed && (

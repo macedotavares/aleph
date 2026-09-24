@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode, Ref } from 'react'
+import { rowKeyFor } from '../lib/row-key.js'
 import { AnimatePresence, motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { MOTION } from '../lib/motion.js'
@@ -134,7 +135,7 @@ export function BlockRowShell({
   // multiple visible rows; keying selection by blockId would highlight
   // (and act on) every rendering of it. placementId / propertyValueId
   // are unique per row, so we key on those instead.
-  const rowKey = placementId ?? (propertyValueId ? `value:${propertyValueId}` : undefined)
+  const rowKey = rowKeyFor({ placementId, propertyValueId })
   const selected = rowKey !== undefined && isSelected(rowKey)
 
   const rowClasses = ['outline-item-row']
