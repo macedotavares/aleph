@@ -1,0 +1,269 @@
+// The clone-of-a-clone guard.
+//
+// Every case here was reproduced from the live workspace before the guard
+// existed: `ACME.org` held a wrapper of a wrapper ("Bruno Dutra"), two
+// self-linking blocks ("rafael", "erika") and a two-block cycle with no
+// canonical at either end ("lara"). All five arrived the same way — the
+// mention picker matched a wrapper's content, and picking it wrote a link to
+// a rendering instead of to an identity.
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import type { Ctx } from './context.js'
+import {
+  canonicalizeContentLinks,
+  resolveCanonicalTarget,
+  soleLinkTarget,
+} from './canonical.js'
+import { searchBlocks, updateBlock } from './blocks.js'
+import { convertToClone, reifyPlacementToWrapper } from './placements.js'
+
+let dir: string
+let db: Database
+let ctx: Ctx
+
+function insertBlock(id: string, content: string): void {
+  db.prepare(
+    'INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, NULL, 0, 0)',
+  ).run(id, content)
+}
+
+function insertPlacement(
+  id: string,
+  blockId: string,
+  parentId: string | null,
+  position: string,
+): void {
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, 0, 0)',
+  ).run(id, blockId, parentId, position)
+}
+
+function link(id: string, label: string): string {
+  return `[[id:${id}][${label}]]`
+}
+
+function contentOf(id: string): string {
+  return db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-canonical-'))
+  db = openDatabase(dir)
+  ctx = { db, requestOrgSync: () => {} }
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('soleLinkTarget', () => {
+  it('reads a heading that is nothing but a link', () => {
+    expect(soleLinkTarget(link('x', 'lara'))).toBe('x')
+    expect(soleLinkTarget(`[[ref:x][lara]]`)).toBe('x')
+  })
+
+  it('leaves a block that merely mentions another block alone', () => {
+    // Trailing prose makes the block content of its own, so it is an
+    // identity — not a rendering of the block it names.
+    expect(soleLinkTarget(`${link('x', 'lara')} said so`)).toBeNull()
+    expect(soleLinkTarget('lara')).toBeNull()
+    expect(soleLinkTarget('')).toBeNull()
+  })
+})
+
+describe('resolveCanonicalTarget', () => {
+  it('leaves a canonical block where it is', () => {
+    insertBlock('lara', 'lara')
+    expect(resolveCanonicalTarget(db, 'lara')).toBe('lara')
+  })
+
+  it('walks a wrapper to the block it renders', () => {
+    insertBlock('lara', 'lara')
+    insertBlock('w', link('lara', 'lara'))
+    expect(resolveCanonicalTarget(db, 'w')).toBe('lara')
+  })
+
+  it('walks a whole chain, not one hop', () => {
+    // The "Bruno Dutra" shape: e4b7a66b -> 836033f4 -> 87ef6c69.
+    insertBlock('dutra', 'Bruno Dutra')
+    insertBlock('w1', link('dutra', 'Bruno Dutra'))
+    insertBlock('w2', link('w1', 'Bruno Dutra'))
+    expect(resolveCanonicalTarget(db, 'w2')).toBe('dutra')
+  })
+
+  it('hands a cycle back untouched', () => {
+    // The "lara" shape: two wrappers pointing at each other, and the string
+    // "lara" existing nowhere but inside the two links. There is no canonical
+    // to resolve to, and answering with the other half of the loop would
+    // rewrite one broken node into the other.
+    insertBlock('a', link('b', 'lara'))
+    insertBlock('b', link('a', 'lara'))
+    expect(resolveCanonicalTarget(db, 'a')).toBe('a')
+    expect(resolveCanonicalTarget(db, 'b')).toBe('b')
+  })
+
+  it('hands a self-link back untouched', () => {
+    // The "rafael" shape.
+    insertBlock('r', link('r', 'rafael'))
+    expect(resolveCanonicalTarget(db, 'r')).toBe('r')
+  })
+
+  it('stops at the last live block when the chain runs into the trash', () => {
+    insertBlock('lara', 'lara')
+    insertBlock('w', link('lara', 'lara'))
+    db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, 0)').run('lara')
+    expect(resolveCanonicalTarget(db, 'w')).toBe('w')
+  })
+})
+
+describe('canonicalizeContentLinks', () => {
+  it('leaves content with no link untouched', () => {
+    expect(canonicalizeContentLinks(db, 'plain text', 'self')).toBe('plain text')
+  })
+
+  it('retargets a link that points at a wrapper', () => {
+    insertBlock('lara', 'lara')
+    insertBlock('w', link('lara', 'lara'))
+    expect(canonicalizeContentLinks(db, `spoke to ${link('w', 'lara')}`, 'self')).toBe(
+      `spoke to ${link('lara', 'lara')}`,
+    )
+  })
+
+  it('degrades a link back to the block itself into its label', () => {
+    insertBlock('r', 'rafael')
+    expect(canonicalizeContentLinks(db, link('r', 'rafael'), 'r')).toBe('rafael')
+  })
+
+  it('degrades a link to a wrapper OF the block itself', () => {
+    // This is exactly the edit that closed the "lara" loop: the canonical was
+    // re-typed as an @mention, the picker offered its own wrapper, and the
+    // canonical's content became a link to its own rendering.
+    insertBlock('lara', 'lara')
+    insertBlock('w', link('lara', 'lara'))
+    expect(canonicalizeContentLinks(db, link('w', 'lara'), 'lara')).toBe('lara')
+  })
+
+  it('keeps non-ASCII labels and surrounding text byte-exact', () => {
+    // walkLink returns byte offsets; slicing the JS string at them would
+    // corrupt every label in this workspace that isn't ASCII.
+    insertBlock('c', 'Bruno Dutra')
+    insertBlock('w', link('c', 'Bruno Dutra'))
+    expect(
+      canonicalizeContentLinks(db, `Reunião com ${link('w', 'Bruno Dutra')} hoje`, 'self'),
+    ).toBe(`Reunião com ${link('c', 'Bruno Dutra')} hoje`)
+  })
+
+  it('rewrites every link in the content, not just the first', () => {
+    insertBlock('a', 'lara')
+    insertBlock('wa', link('a', 'lara'))
+    insertBlock('b', 'célia')
+    insertBlock('wb', link('b', 'célia'))
+    expect(
+      canonicalizeContentLinks(db, `${link('wa', 'lara')} e ${link('wb', 'célia')}`, 'self'),
+    ).toBe(`${link('a', 'lara')} e ${link('b', 'célia')}`)
+  })
+})
+
+describe('updateBlock', () => {
+  it('never lets a block store a link to a rendering of another block', () => {
+    insertBlock('lara', 'lara')
+    insertBlock('w', link('lara', 'lara'))
+    insertBlock('note', '')
+    updateBlock(ctx, 'note', link('w', 'lara'), null)
+    expect(contentOf('note')).toBe(link('lara', 'lara'))
+  })
+
+  it('never lets a block store a link to itself', () => {
+    insertBlock('r', 'rafael')
+    updateBlock(ctx, 'r', link('r', 'rafael'), null)
+    expect(contentOf('r')).toBe('rafael')
+  })
+
+  it('closes the loop that produced the live "lara" node', () => {
+    insertBlock('lara', 'lara')
+    insertBlock('w', link('lara', 'lara'))
+    updateBlock(ctx, 'lara', link('w', 'lara'), null)
+    expect(contentOf('lara')).toBe('lara')
+    expect(contentOf('w')).toBe(link('lara', 'lara'))
+    expect(resolveCanonicalTarget(db, 'w')).toBe('lara')
+  })
+})
+
+describe('convertToClone', () => {
+  function host(): string {
+    insertBlock('parent', 'somewhere')
+    insertPlacement('p-parent', 'parent', LIBRARY_BLOCK_ID, 'a0')
+    insertBlock('host', '')
+    insertPlacement('p-host', 'host', 'parent', 'a0')
+    return 'p-host'
+  }
+
+  it('places the identity, not the wrapper it was handed', () => {
+    const placement = host()
+    insertBlock('lara', 'lara')
+    insertBlock('w', link('lara', 'lara'))
+    insertPlacement('p-w', 'w', 'parent', 'a1')
+    const result = convertToClone(ctx, placement, 'w', 'z0')
+    expect(result.block.id).toBe('lara')
+    // The new placement under `parent` is of the identity. `w` keeps the one
+    // placement it already had and gains nothing — a wrapper is never the
+    // thing a clone points at.
+    const placed = db
+      .prepare(
+        'SELECT block_id FROM placements WHERE parent_id = ? ' +
+          'AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position',
+      )
+      .pluck()
+      .all('parent')
+    expect(placed).toEqual(['lara', 'w'])
+  })
+
+  it('refuses to make a block a clone of itself', () => {
+    const placement = host()
+    insertBlock('w', link('host', 'host'))
+    expect(() => convertToClone(ctx, placement, 'w', 'z0')).toThrow()
+  })
+})
+
+describe('reifyPlacementToWrapper', () => {
+  it('does not wrap a row that is already a wrapper', () => {
+    insertBlock('lara', 'lara')
+    insertBlock('parent', 'somewhere')
+    insertPlacement('p-parent', 'parent', LIBRARY_BLOCK_ID, 'a0')
+    insertBlock('w', link('lara', 'lara'))
+    insertPlacement('p-w', 'w', 'parent', 'a0')
+    const before = db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()
+    const result = reifyPlacementToWrapper(ctx, 'p-w')
+    expect(result.block.id).toBe('w')
+    expect(db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()).toBe(before)
+  })
+})
+
+describe('searchBlocks', () => {
+  it('offers one row per identity, not one per rendering', () => {
+    // Before the guard this listed two rows both reading "lara", with no way
+    // to tell which one was the block and which was a rendering of it.
+    insertBlock('lara', 'lara')
+    insertPlacement('p-lara', 'lara', LIBRARY_BLOCK_ID, 'a0')
+    insertBlock('w', link('lara', 'lara'))
+    insertPlacement('p-w', 'w', LIBRARY_BLOCK_ID, 'a1')
+    const results = searchBlocks(ctx, 'lara')
+    expect(results.map((r) => r.block.id)).toEqual(['lara'])
+  })
+
+  it('still finds a node whose chain has no canonical', () => {
+    // The live "lara" pair. Resolving it is impossible, so it must at least
+    // stay reachable.
+    insertBlock('a', link('b', 'zelda'))
+    insertBlock('b', link('a', 'zelda'))
+    const results = searchBlocks(ctx, 'zelda')
+    expect(results.map((r) => r.block.id).sort()).toEqual(['a', 'b'])
+  })
+})

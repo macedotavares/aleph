@@ -48,6 +48,7 @@ import {
 } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
+import { canonicalizeContentLinks, resolveCanonicalTarget } from './canonical.js'
 import {
   batchCountBlockMentions,
   buildAncestorPaths,
@@ -904,22 +905,19 @@ function rewriteSavedQueries(
   }
 }
 
-export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
-  const { db } = ctx
-
-  // Escape FTS5 special characters and add prefix matching
-  const ftsQuery = `"${query.replace(/"/g, '""')}"*`
-  const tagPattern = `%${query}%`
-
-  // LEFT JOIN against the canonical placement (Library wins, else
-  // oldest) so orphan blocks — most importantly property-value blocks
-  // that intentionally have no placement — still surface in mention
-  // search. NULL placement fields are coerced to safe defaults; the
-  // mention-insertion path only reads `block.id`, so synthetic
-  // placement metadata is harmless.
-  const rows = rawRows(
-    db,
-    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
+/**
+ * The row shape every mention / global-search hit is built from. Kept as one
+ * string because `canonicalizeSearchHits` re-runs it for canonical blocks the
+ * FTS match didn't reach, and two drifting copies would give the picker rows
+ * with different columns.
+ *
+ * The LEFT JOIN picks the canonical placement (Library wins, else oldest) so
+ * orphan blocks — most importantly property-value blocks that intentionally
+ * have no placement — still surface. NULL placement fields are coerced to
+ * safe defaults; the mention-insertion path only reads `block.id`, so
+ * synthetic placement metadata is harmless.
+ */
+const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 COALESCE(p.id, '') AS p_id,
                 b.id AS p_block_id,
                 p.parent_id,
@@ -934,7 +932,100 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
              WHERE block_id = b.id
              ORDER BY (parent_id = ?) DESC, created_at ASC
              LIMIT 1
-         )
+         )`
+
+function toSearchItem(row: unknown[]): BlockWithPlacement {
+  const placementCount = row[10] as number
+  const propValueRefs = row[11] as number
+  return {
+    block: {
+      id: row[0] as string,
+      content: row[1] as string,
+      type: row[2] as PrimitiveType | null,
+      kind: row[12] as Block['kind'],
+      createdAt: row[3] as number,
+      updatedAt: row[4] as number,
+    },
+    placement: {
+      id: row[5] as string,
+      blockId: row[6] as string,
+      parentId: row[7] as string | null,
+      position: row[8] as string,
+      createdAt: row[9] as number,
+      // Search results — reify rule isn't reachable here.
+      isReference: false,
+    },
+    placementCount,
+    propValueRefCount: propValueRefs,
+    referenceCount: placementCount + propValueRefs,
+    tags: [],
+    ancestors: [],
+  }
+}
+
+/**
+ * Replace every hit that is a wrapper — a block whose whole content is a link
+ * — with the identity it renders, and drop the duplicates that collapse onto.
+ *
+ * FTS indexes `blocks.content`, and a wrapper's content carries the
+ * canonical's label verbatim, so searching "lara" returns the canonical block
+ * AND every wrapper of it. `SuggestionRow` renders all of them as the same
+ * plain text, so the list shows one name several times with no way to tell
+ * which row is the thing itself. Picking a wrapper writes a link to a
+ * rendering, which is how a clone of a clone gets made. See ./canonical.ts.
+ *
+ * A wrapper whose chain has no canonical at the end of it (a cycle) resolves
+ * to itself and stays in the list — an already-damaged node stays findable.
+ */
+function canonicalizeSearchHits(
+  ctx: Ctx,
+  hits: BlockWithPlacement[],
+): BlockWithPlacement[] {
+  const { db } = ctx
+  const canonicalOf = new Map<string, string>()
+  const needed: string[] = []
+  for (const hit of hits) {
+    const canonical = resolveCanonicalTarget(db, hit.block.id)
+    canonicalOf.set(hit.block.id, canonical)
+    if (canonical !== hit.block.id) needed.push(canonical)
+  }
+  if (needed.length === 0) return hits
+
+  // One extra query for the canonicals the match itself didn't reach.
+  const byId = new Map<string, BlockWithPlacement>()
+  const placeholders = needed.map(() => '?').join(',')
+  const rows = rawRows(
+    db,
+    `${SEARCH_ROW_SELECT} WHERE b.id IN (${placeholders}) ` +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    [LIBRARY_BLOCK_ID, ...needed],
+  )
+  for (const row of rows) {
+    const item = toSearchItem(row)
+    byId.set(item.block.id, item)
+  }
+
+  const seen = new Set<string>()
+  const out: BlockWithPlacement[] = []
+  for (const hit of hits) {
+    const canonical = canonicalOf.get(hit.block.id) ?? hit.block.id
+    if (seen.has(canonical)) continue
+    seen.add(canonical)
+    out.push(canonical === hit.block.id ? hit : byId.get(canonical) ?? hit)
+  }
+  return out
+}
+
+export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
+  const { db } = ctx
+
+  // Escape FTS5 special characters and add prefix matching
+  const ftsQuery = `"${query.replace(/"/g, '""')}"*`
+  const tagPattern = `%${query}%`
+
+  const rows = rawRows(
+    db,
+    `${SEARCH_ROW_SELECT}
          WHERE (
              b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
              OR EXISTS (
@@ -950,34 +1041,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
     [LIBRARY_BLOCK_ID, ftsQuery, tagPattern],
   )
 
-  const items: BlockWithPlacement[] = rows.map((row) => {
-    const placementCount = row[10] as number
-    const propValueRefs = row[11] as number
-    return {
-      block: {
-        id: row[0] as string,
-        content: row[1] as string,
-        type: row[2] as PrimitiveType | null,
-        kind: row[12] as Block['kind'],
-        createdAt: row[3] as number,
-        updatedAt: row[4] as number,
-      },
-      placement: {
-        id: row[5] as string,
-        blockId: row[6] as string,
-        parentId: row[7] as string | null,
-        position: row[8] as string,
-        createdAt: row[9] as number,
-        // Search results — reify rule isn't reachable here.
-        isReference: false,
-      },
-      placementCount,
-      propValueRefCount: propValueRefs,
-      referenceCount: placementCount + propValueRefs,
-      tags: [],
-      ancestors: [],
-    }
-  })
+  const items = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
 
   const ids = items.map((i) => i.block.id)
   const mentionCounts = batchCountBlockMentions(ctx, ids)
@@ -1237,11 +1301,20 @@ export function createBlock(
 export function updateBlock(
   ctx: Ctx,
   id: string,
-  content: string,
+  rawContent: string,
   blockType: string | null,
 ): Block {
   const { db } = ctx
   const now = nowMs()
+
+  // Every link in the incoming content has to name an identity, not a
+  // rendering of one. The mention picker matches on content, and a wrapper's
+  // content carries the canonical's label verbatim, so `@lara` offers the
+  // canonical block and every wrapper of it as identical-looking rows. Left
+  // alone, picking the wrong one lands here and is written straight to disk —
+  // that is how ACME.org ended up with a "lara" whose two halves link to each
+  // other and to no canonical at all. See ./canonical.ts.
+  const content = canonicalizeContentLinks(db, rawContent, id)
 
   // Property-definition rename collision check. Property defs are
   // matched by name via `findOrCreatePropertyDefinition`; two defs
@@ -1459,7 +1532,14 @@ export function linkUnlinkedMention(
     throw AppError.notFound(sourceBlockId)
   }
 
-  const newContent = spliceFirstWholeWord(content, targetLabel, targetBlockId)
+  // The reference section lists a rendering per row, so the id arriving here
+  // can be a wrapper. Link the identity behind it.
+  const target = resolveCanonicalTarget(db, targetBlockId)
+  if (target === sourceBlockId) {
+    throw AppError.invalidInput('a block cannot link to itself')
+  }
+
+  const newContent = spliceFirstWholeWord(content, targetLabel, target)
   if (newContent === null) {
     throw AppError.invalidInput('no unlinked mention found in source block')
   }
@@ -2304,13 +2384,18 @@ export function rebindPropertyValueRef(
     throw AppError.notFound(newRefBlockId)
   }
 
-  ensureLibraryPlacement(ctx, newRefBlockId)
+  // A value field points at an identity. The suggestion list it is picked
+  // from is mention search, which also surfaces wrappers — resolve past them
+  // so the value doesn't bind to a rendering. See ./canonical.ts.
+  const refBlockId = resolveCanonicalTarget(db, newRefBlockId)
+
+  ensureLibraryPlacement(ctx, refBlockId)
 
   db.prepare(
     'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?',
-  ).run(newRefBlockId, label, now, valueId)
+  ).run(refBlockId, label, now, valueId)
 
-  if (oldRef !== null && oldRef !== newRefBlockId) {
+  if (oldRef !== null && oldRef !== refBlockId) {
     // Trash the abandoned ref only if it was a private orphan with no
     // placements, no children, no remaining property-value users —
     // otherwise it's still legitimately reachable somewhere.

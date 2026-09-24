@@ -28,6 +28,7 @@ import type {
 } from '@aleph/shared'
 import { flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
+import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
   reconcileTagFields,
@@ -514,7 +515,7 @@ export function getBacklinks(ctx: Ctx, blockId: string): BlockWithPlacement[] {
 export function convertToClone(
   ctx: Ctx,
   containerPlacementId: string,
-  referencedBlockId: string,
+  requestedBlockId: string,
   libraryPosition: string,
 ): BlockWithPlacement {
   const now = nowMs()
@@ -538,10 +539,20 @@ export function convertToClone(
       ctx,
       0,
       'SELECT COUNT(*) FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
-      referencedBlockId,
+      requestedBlockId,
     ) > 0
   if (!refExists) {
-    throw AppError.notFound(referencedBlockId)
+    throw AppError.notFound(requestedBlockId)
+  }
+
+  // 2b. A placement names an identity. The link that got us here may point at
+  // a wrapper — a block that is itself nothing but a link — in which case the
+  // placement has to be of the block behind it, or the row becomes a clone of
+  // a clone. Collapsing onto the container itself is the degenerate version of
+  // the same mistake and is refused outright. See ./canonical.ts.
+  const referencedBlockId = resolveCanonicalTarget(ctx.db, requestedBlockId)
+  if (referencedBlockId === containerBlockId) {
+    throw AppError.invalidInput('a block cannot be a clone of itself')
   }
 
   // 3. Pre-compute facts about the referenced block's existing placements
@@ -725,6 +736,37 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
   )
   if (canonicalContent === undefined) {
     throw AppError.notFound(canonicalId)
+  }
+
+  // Already a wrapper. Its children are already local, so there is nothing to
+  // make local; minting a second wrapper around it would produce a wrapper of
+  // a wrapper and strand the children on the inner one. Hand the row back as
+  // it is. See ./canonical.ts.
+  if (soleLinkTarget(canonicalContent) !== null) {
+    return {
+      block: toBlock({
+        id: canonicalId,
+        content: canonicalContent,
+        type: null,
+        kind: null,
+        created_at: now,
+        updated_at: now,
+        template_tag: null,
+      }),
+      placement: {
+        id: placementId,
+        blockId: canonicalId,
+        parentId,
+        position,
+        createdAt: now,
+        isReference,
+      },
+      placementCount: 1,
+      propValueRefCount: 0,
+      referenceCount: 1,
+      tags: [],
+      ancestors: [],
+    }
   }
 
   const label = flattenOrgLabel(canonicalContent)

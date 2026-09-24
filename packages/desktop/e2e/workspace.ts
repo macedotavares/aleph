@@ -254,3 +254,50 @@ export const VALUE_EDITING = `* Root
 `
 
 export const EDIT_IDS = { STATUS, STAGE, FIELDS, OPTIONS }
+
+const LARA = 'a1000000-0000-4000-a000-0000000000b1'
+const WRAPPER = 'a1000000-0000-4000-a000-0000000000b2'
+const MEETING = 'a1000000-0000-4000-a000-0000000000b3'
+
+/**
+ * A canonical block and a wrapper of it, both carrying the same label.
+ *
+ * `lara` is the identity. The heading under `Reunião` has a drawer of its own
+ * AND a child, which is what makes it a wrapper block rather than a bare
+ * placement: a local rendering of `lara` that owns its own children.
+ *
+ * Both contain the literal word `lara` — the wrapper inside its link label —
+ * so FTS matches both, and before `services/canonical.ts` the mention picker
+ * listed the two as identical rows. Picking the wrapper wrote a link to a
+ * rendering. That is how the real workspace grew a "lara" whose two halves
+ * pointed at each other with no canonical anywhere.
+ */
+export const CANONICAL_AND_WRAPPER = `* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: ${STAMP}
+:END:
+** Library
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000002
+:CREATED: ${STAMP}
+:END:
+*** lara
+:PROPERTIES:
+:ID: ${LARA}
+:CREATED: ${STAMP}
+:END:
+*** Reunião
+:PROPERTIES:
+:ID: ${MEETING}
+:CREATED: ${STAMP}
+:END:
+**** [[id:${LARA}][lara]]
+:PROPERTIES:
+:ID: ${WRAPPER}
+:CREATED: ${STAMP}
+:END:
+***** nem sempre sabemos
+`
+
+export const CLONE_IDS = { LARA, WRAPPER, MEETING }
