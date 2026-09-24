@@ -1,12 +1,16 @@
-import type { WorkspaceStatus } from '@aleph/shared'
+import type { RecentWorkspace, WorkspaceStatus } from '@aleph/shared'
 import * as tauri from '../lib/ipc.js'
 
 export interface WorkspaceService {
   getStatus(): Promise<WorkspaceStatus>
+  /** Switch to an existing workspace. Relaunches the app on success. */
   setPath(path: string): Promise<void>
-  create(dir: string, filename?: string): Promise<void>
+  /** Create an empty workspace at a full `.org` path. Relaunches on success. */
+  create(path: string): Promise<void>
+  listRecent(): Promise<RecentWorkspace[]>
+  forgetRecent(path: string): Promise<void>
   pickExisting(): Promise<string | null>
-  pickFolder(): Promise<string | null>
+  pickNewFile(): Promise<string | null>
 }
 
 class ElectronWorkspaceService implements WorkspaceService {
@@ -16,16 +20,22 @@ class ElectronWorkspaceService implements WorkspaceService {
   setPath(path: string) {
     return tauri.setWorkspacePath(path)
   }
-  create(dir: string, filename?: string) {
-    return tauri.createWorkspace(dir, filename)
+  create(path: string) {
+    return tauri.createWorkspace(path)
+  }
+  listRecent() {
+    return tauri.listRecentWorkspaces()
+  }
+  forgetRecent(path: string) {
+    return tauri.forgetRecentWorkspace(path)
   }
   // The native dialogs live in the main process; a sandboxed renderer cannot
   // open one itself.
   pickExisting(): Promise<string | null> {
     return window.aleph.pickExistingWorkspace()
   }
-  pickFolder(): Promise<string | null> {
-    return window.aleph.pickWorkspaceFolder()
+  pickNewFile(): Promise<string | null> {
+    return window.aleph.pickNewWorkspaceFile()
   }
 }
 

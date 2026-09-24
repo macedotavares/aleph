@@ -23,6 +23,7 @@ import type {
   TagSchemaProperty,
   ThemePreference,
   UnlinkedMentions,
+  RecentWorkspace,
   WorkspaceStatus,
 } from '@aleph/shared'
 
@@ -40,10 +41,12 @@ declare global {
       getOrgPath(): Promise<string>
       getWorkspaceStatus(): Promise<{ path: string | null; status: string }>
       setWorkspacePath(path: string): Promise<void>
-      createWorkspace(dir: string, filename: string | null): Promise<void>
+      createWorkspace(path: string): Promise<void>
+      listRecentWorkspaces(): Promise<RecentWorkspace[]>
+      forgetRecentWorkspace(path: string): Promise<void>
       openUrl(url: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
-      pickWorkspaceFolder(): Promise<string | null>
+      pickNewWorkspaceFile(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
       toggleMaximize(): Promise<void>
     }
@@ -66,8 +69,16 @@ export async function setWorkspacePath(path: string): Promise<void> {
   await window.aleph.setWorkspacePath(path)
 }
 
-export async function createWorkspace(dir: string, filename?: string): Promise<void> {
-  await window.aleph.createWorkspace(dir, filename ?? null)
+export async function createWorkspace(path: string): Promise<void> {
+  await window.aleph.createWorkspace(path)
+}
+
+export async function listRecentWorkspaces(): Promise<RecentWorkspace[]> {
+  return window.aleph.listRecentWorkspaces()
+}
+
+export async function forgetRecentWorkspace(path: string): Promise<void> {
+  await window.aleph.forgetRecentWorkspace(path)
 }
 
 // Open `url` in the OS default browser via the platform opener

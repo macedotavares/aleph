@@ -1,43 +1,18 @@
-import { useState } from 'react'
 import type { WorkspaceStatus } from '@aleph/shared'
-import { workspaceService } from '../services/workspace-service.js'
+import { RecentWorkspaceRow } from './RecentWorkspaceRow.js'
+import { useWorkspaceSwitcher } from '../hooks/useWorkspaceSwitcher.js'
 
 interface WorkspaceSetupProps {
   status: WorkspaceStatus
 }
 
 export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { recents, busy, error, switchTo, openExisting, createNew, forget } =
+    useWorkspaceSwitcher()
 
   const isMissing = status.status === 'missing'
-
-  async function handleOpenExisting() {
-    setError(null)
-    try {
-      const path = await workspaceService.pickExisting()
-      if (!path) return
-      setBusy(true)
-      await workspaceService.setPath(path)
-      // setPath restarts the app; if we get here without restart, surface as error.
-    } catch (e) {
-      setBusy(false)
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
-
-  async function handleCreateNew() {
-    setError(null)
-    try {
-      const dir = await workspaceService.pickFolder()
-      if (!dir) return
-      setBusy(true)
-      await workspaceService.create(dir)
-    } catch (e) {
-      setBusy(false)
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
+  // The missing workspace is already named in the text above the list.
+  const others = recents.filter(r => !r.current)
 
   return (
     <div className="workspace-setup">
@@ -63,19 +38,19 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
         <div className="workspace-setup-actions">
           <button
             className="workspace-setup-btn workspace-setup-btn--primary"
-            onClick={handleCreateNew}
+            onClick={createNew}
             disabled={busy}
           >
             <span className="material-symbols-rounded">create_new_folder</span>
             <span>
               <span className="workspace-setup-btn-title">Create new workspace</span>
-              <span className="workspace-setup-btn-sub">Pick a folder — we'll create workspace.org inside</span>
+              <span className="workspace-setup-btn-sub">Choose a folder and a name for a new .org file</span>
             </span>
           </button>
 
           <button
             className="workspace-setup-btn"
-            onClick={handleOpenExisting}
+            onClick={openExisting}
             disabled={busy}
           >
             <span className="material-symbols-rounded">folder_open</span>
@@ -85,6 +60,21 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
             </span>
           </button>
         </div>
+
+        {others.length > 0 && (
+          <div className="workspace-setup-recents">
+            <div className="app-menu-label">Recent workspaces</div>
+            {others.map(w => (
+              <RecentWorkspaceRow
+                key={w.path}
+                workspace={w}
+                disabled={busy}
+                onOpen={p => void switchTo(p)}
+                onForget={p => void forget(p)}
+              />
+            ))}
+          </div>
+        )}
 
         {error && <div className="workspace-setup-error">{error}</div>}
         {busy && <div className="workspace-setup-busy">Loading workspace…</div>}

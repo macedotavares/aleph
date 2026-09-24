@@ -15,9 +15,11 @@ import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import {
   createWorkspace,
+  forgetRecentWorkspace,
+  listRecentWorkspaces,
   openUrl,
   pickExistingWorkspace,
-  pickWorkspaceFolder,
+  pickNewWorkspaceFile,
   setWorkspacePath,
   type WorkspaceStatus,
 } from '../workspace.js'
@@ -56,12 +58,16 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:set_workspace_path', (_e, path: string) =>
     setWorkspacePath(deps.appDataDir, path),
   )
-  ipcMain.handle('aleph:create_workspace', (_e, dir: string, filename: string | null) =>
-    createWorkspace(deps.appDataDir, dir, filename),
+  ipcMain.handle('aleph:create_workspace', (_e, path: string) =>
+    createWorkspace(deps.appDataDir, path),
+  )
+  ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
+  ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
+    forgetRecentWorkspace(deps.appDataDir, path),
   )
   ipcMain.handle('aleph:open_url', (_e, url: string) => openUrl(url))
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
-  ipcMain.handle('aleph:pick_workspace_folder', () => pickWorkspaceFolder())
+  ipcMain.handle('aleph:pick_new_workspace_file', () => pickNewWorkspaceFile())
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium draws natively — scrollbars, and the popup a native

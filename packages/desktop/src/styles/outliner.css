@@ -1276,6 +1276,13 @@ body.outliner-dnd-active * {
   opacity: 0.7;
 }
 
+/* Recents under the actions. The rows are the switcher menu's own. */
+.workspace-setup-recents {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
 .workspace-setup-error {
   margin-top: 16px;
   padding: 10px 12px;
@@ -1314,6 +1321,12 @@ body.outliner-dnd-active * {
 
 .sidebar-workspace-trigger:hover:not(:disabled) {
   background: var(--surface-hover);
+  color: var(--ink);
+}
+
+/* While its menu is open, as the profile button does. */
+.sidebar-workspace-trigger.is-open {
+  background: var(--surface-active);
   color: var(--ink);
 }
 

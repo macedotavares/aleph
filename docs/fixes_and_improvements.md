@@ -120,7 +120,7 @@
 - [x] reference count of “caldo verde” should be 3, but none appears. 
 - [x] show “today” button at every level of the calendar (calendar root, year, month). Same layout as in Today node, just without the other two buttons
 - [x] whenever a day node appears in a references block (or anywhere else, for that matter), show its name in the format "Friday, 1 May" instead of just "1".
-- [ ] Workspace picker: allow Load / Create
+- [x] Workspace picker: allow Load / Create
 - [x] add calendar picker alongside “today” button on “previous day|today|next day” button group
 - [x] tags and reference counts are misaligned
 - [x] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
@@ -242,6 +242,24 @@
 Each entry has
 enough context to re-implement fresh on current main without consulting the
 abandoned branch.
+
+### Per-workspace index
+
+**What it is.** One SQLite index in the app data directory serves whichever
+workspace is open. Switching workspaces (the sidebar switcher, shipped
+2026-09-24, `docs/plans/workspace-switcher.md`) therefore deletes the index,
+relaunches the app and rebuilds from the org file, every time, including when
+going back to a workspace opened a minute ago.
+
+**Goal.** Keep one index per workspace, named by a hash of the org file's
+canonical path, so returning to a recent workspace opens its existing index
+and only has to catch up on what changed in the file. With the index no longer
+shared, the switch can also happen in place: close the current `Ctx`, open the
+other one, tell the renderer to reload, and skip the relaunch.
+
+**Touches.** `electron/main/index.ts` (bootstrap opens the index), `db/index.ts`
+(file naming), `workspace.ts` (`wipeDb`, `restart`), and cleanup of indexes
+whose workspace has left the recent list.
 
 ### Live reload of the org file
 

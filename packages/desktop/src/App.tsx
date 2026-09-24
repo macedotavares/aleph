@@ -20,6 +20,7 @@ import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
 import { useDataVersion } from './contexts/DataVersion.js'
 import { workspaceService } from './services/workspace-service.js'
+import { WorkspaceMenu } from './components/WorkspaceMenu.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
 import './styles/outliner.css'
@@ -178,48 +179,6 @@ function CalendarTodayButton() {
   )
 }
 
-function basename(path: string): string {
-  const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-  return i >= 0 ? path.slice(i + 1) : path
-}
-
-function WorkspaceHeader({ path }: { path: string | null }) {
-  const [busy, setBusy] = useState(false)
-
-  async function onPick() {
-    if (busy) return
-    setBusy(true)
-    try {
-      const next = await workspaceService.pickExisting()
-      if (!next) {
-        setBusy(false)
-        return
-      }
-      await workspaceService.setPath(next)
-      // App restarts on success.
-    } catch (e) {
-      setBusy(false)
-      console.error('Failed to change workspace:', e)
-    }
-  }
-
-  return (
-    <button
-      className="sidebar-workspace-trigger"
-      onClick={onPick}
-      disabled={busy}
-      title={path ? `Workspace: ${path}\nClick to switch` : 'Pick a workspace'}
-    >
-      <span className="sidebar-workspace-trigger-name">
-        {busy ? 'Loading…' : path ? basename(path) : 'No workspace'}
-      </span>
-      <span className="material-symbols-rounded sidebar-workspace-trigger-icon">
-        unfold_more
-      </span>
-    </button>
-  )
-}
-
 function Sidebar({
   open,
   onResizeStart,
@@ -237,7 +196,7 @@ function Sidebar({
           region. Buttons live in the main titlebar, not here. */}
       <div className="sidebar-titlebar" />
       <div className="sidebar-sections">
-        <WorkspaceHeader path={workspacePath} />
+        <WorkspaceMenu path={workspacePath} />
         {SECTIONS.map(s => {
           const className = `sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`
           // Calendar gets a secondary right-aligned button that jumps

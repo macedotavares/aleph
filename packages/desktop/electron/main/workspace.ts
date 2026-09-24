@@ -4,10 +4,13 @@
 // helper from lib.rs.
 
 import { app, dialog, shell } from 'electron'
+import type { RecentWorkspace } from '@aleph/shared'
 import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, extname, join } from 'node:path'
 import { DB_FILES } from './db/index.js'
 import { loadConfig, saveConfig } from './config.js'
+import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
 
 export type WorkspaceStatusKind = 'ready' | 'missing' | 'not_configured'
@@ -29,19 +32,43 @@ export interface WorkspaceStatus {
 export function resolveWorkspace(appDataDir: string): WorkspaceStatus {
   const cfg = loadConfig(appDataDir)
   if (cfg !== null) {
-    return existsSync(cfg.workspacePath)
-      ? { path: cfg.workspacePath, status: 'ready' }
-      : { path: cfg.workspacePath, status: 'missing' }
+    if (!existsSync(cfg.workspacePath)) return { path: cfg.workspacePath, status: 'missing' }
+    // Also back-fills the recent list for a config written before it existed,
+    // so the switcher never opens empty.
+    recordWorkspace(appDataDir, cfg.workspacePath)
+    return { path: cfg.workspacePath, status: 'ready' }
   }
 
   // Legacy: adopt a workspace.org sitting in the app data directory.
   const legacy = join(appDataDir, 'workspace.org')
   if (existsSync(legacy)) {
-    saveConfig(appDataDir, { workspacePath: legacy })
+    recordWorkspace(appDataDir, legacy)
     return { path: legacy, status: 'ready' }
   }
 
   return { path: null, status: 'not_configured' }
+}
+
+/** Make `path` the configured workspace and put it at the front of the recents. */
+function recordWorkspace(appDataDir: string, path: string): void {
+  const recents = loadConfig(appDataDir)?.recentWorkspaces ?? []
+  saveConfig(appDataDir, { workspacePath: path, recentWorkspaces: pushRecent(recents, path) })
+}
+
+export function listRecentWorkspaces(appDataDir: string): RecentWorkspace[] {
+  const cfg = loadConfig(appDataDir)
+  if (cfg === null) return []
+  return describeRecents(cfg.recentWorkspaces, cfg.workspacePath, homedir())
+}
+
+/** Drop one entry from the recents. Never touches the file itself. */
+export function forgetRecentWorkspace(appDataDir: string, path: string): void {
+  const cfg = loadConfig(appDataDir)
+  if (cfg === null) return
+  if (canonicalPath(path) === canonicalPath(cfg.workspacePath)) {
+    throw AppError.invalidInput('The open workspace cannot be removed from the recent list')
+  }
+  saveConfig(appDataDir, { ...cfg, recentWorkspaces: forgetRecent(cfg.recentWorkspaces, path) })
 }
 
 /** Remove the derived index so the next launch rebuilds it from the org file. */
@@ -68,25 +95,27 @@ export function setWorkspacePath(appDataDir: string, path: string): void {
   if (!statSync(path).isFile()) throw AppError.invalidInput(`Not a file: ${path}`)
   if (extname(path) !== '.org') throw AppError.invalidInput('Workspace must be a .org file')
 
-  saveConfig(appDataDir, { workspacePath: path })
+  recordWorkspace(appDataDir, path)
   wipeDb(appDataDir)
   restart()
 }
 
-export function createWorkspace(appDataDir: string, dir: string, filename?: string | null): void {
+/** Create an empty workspace at `target`, a full path ending in `.org`. */
+export function createWorkspace(appDataDir: string, target: string): void {
+  const dir = dirname(target)
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {
     throw AppError.invalidInput(`Not a directory: ${dir}`)
   }
-  const name = filename ?? 'workspace.org'
-  if (!name.endsWith('.org')) {
+  if (extname(target) !== '.org') {
     throw AppError.invalidInput('Workspace filename must end with .org')
   }
-  const target = join(dir, name)
+  // The macOS Save dialog offers to replace an existing file. Refusing here is
+  // what keeps "Replace" from emptying someone's notes.
   if (existsSync(target)) throw AppError.invalidInput(`File already exists: ${target}`)
 
   // Empty file — startup seeds the anchors and writes a fresh org.
   writeFileSync(target, '', 'utf8')
-  saveConfig(appDataDir, { workspacePath: target })
+  recordWorkspace(appDataDir, target)
   wipeDb(appDataDir)
   restart()
 }
@@ -117,12 +146,15 @@ export async function pickExistingWorkspace(): Promise<string | null> {
   return result.filePaths[0] ?? null
 }
 
-/** Native folder picker for a new workspace. Returns null if cancelled. */
-export async function pickWorkspaceFolder(): Promise<string | null> {
-  const result = await dialog.showOpenDialog({
-    title: 'Pick a folder for your new Aleph workspace',
-    properties: ['openDirectory', 'createDirectory'],
+/** Native Save dialog for a new workspace file. Returns null if cancelled. */
+export async function pickNewWorkspaceFile(): Promise<string | null> {
+  const result = await dialog.showSaveDialog({
+    title: 'Create a new Aleph workspace',
+    defaultPath: 'workspace.org',
+    buttonLabel: 'Create',
+    filters: [{ name: 'Org file', extensions: ['org'] }],
+    properties: ['createDirectory', 'showOverwriteConfirmation'],
   })
-  if (result.canceled || result.filePaths.length === 0) return null
-  return result.filePaths[0] ?? null
+  if (result.canceled || !result.filePath) return null
+  return result.filePath
 }

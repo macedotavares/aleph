@@ -1,6 +1,7 @@
 {
   "icons": [
     "account_circle",
+    "add",
     "arrow_back",
     "arrow_forward",
     "calendar_today",
@@ -29,7 +30,7 @@
     "today",
     "unfold_more"
   ],
-  "bytes": 31924,
+  "bytes": 32228,
   "source": "Material Symbols Rounded (Apache-2.0), subset via the Google Fonts icon_names API",
   "axes": "FILL 0..1, GRAD -50..200, opsz 20..48, wght 100..700"
 }

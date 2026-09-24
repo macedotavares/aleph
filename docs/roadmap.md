@@ -1059,7 +1059,7 @@ Settled questions, kept here so they aren't relitigated:
 Not outline-fundamental; revisit independently: dark mode [99], tag
 tint customisation [104], tooltip styling [158], transition
 animations and the hoist FLIP [39–41] (third attempt, deferred),
-workspace picker [122], random node [202], duplicate-merge
+workspace picker [122] (✅ shipped 2026-09-24 as the workspace switcher), random node [202], duplicate-merge
 brainstorm [204–206], link portals in references [184], Tier 3 editor
 tests [179], natural-language date handling [70].
 

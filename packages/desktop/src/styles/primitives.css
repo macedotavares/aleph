@@ -616,6 +616,114 @@
   color: var(--accent);
 }
 
+/* A rule between groups of items. */
+.app-menu-separator {
+  height: 1px;
+  margin: var(--space-2) 0;
+  background: var(--rule);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Workspace switcher  (design-system D16)
+
+   The sidebar trigger's menu. Wider than the profile menu because each row
+   carries a folder path, and it opens under a left-hand trigger, so it grows
+   from the top-left. Rows are `.app-menu-item`s with a second line; the
+   remove button is the one piece the shared item does not have.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.workspace-menu {
+  width: 300px;
+  transform-origin: top left;
+}
+
+.recent-workspace {
+  position: relative;
+}
+
+.recent-workspace-main.app-menu-item {
+  height: auto;
+  min-height: 30px;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  /* Leaves room for the remove button so a long name never runs under it. */
+  padding-right: calc(var(--space-4) + 22px);
+}
+
+.recent-workspace-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.recent-workspace-name,
+.recent-workspace-dir {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recent-workspace-dir {
+  color: var(--ink-faint);
+  font-size: var(--text-small);
+}
+
+.recent-workspace.is-current .recent-workspace-main {
+  cursor: default;
+}
+
+.recent-workspace.is-current .recent-workspace-name {
+  color: var(--accent);
+}
+
+.recent-workspace.is-missing .recent-workspace-main {
+  cursor: default;
+}
+
+.recent-workspace.is-missing .recent-workspace-name,
+.recent-workspace.is-missing .recent-workspace-dir {
+  color: var(--ink-ghost);
+}
+
+.recent-workspace-forget {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: var(--icon-sm);
+  cursor: pointer;
+  opacity: 0;
+}
+
+/* Shown for the row under the pointer and for the row with keyboard focus,
+   which is where Delete would act. */
+.recent-workspace:hover .recent-workspace-forget,
+.recent-workspace:focus-within .recent-workspace-forget {
+  opacity: 1;
+}
+
+.recent-workspace-forget:hover {
+  background: var(--surface-active);
+  color: var(--ink);
+}
+
+.workspace-menu-error {
+  padding: var(--space-2) var(--space-4);
+  color: var(--danger);
+  font-size: var(--text-small);
+}
+
 .titlebar-profile.is-open {
   background: var(--surface-active);
   color: var(--ink);
