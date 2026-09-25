@@ -156,7 +156,6 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 .input,
-.global-search-input,
 .search-clause-input,
 .search-clause-input-number,
 .block-tag-input {
@@ -176,14 +175,12 @@
 }
 
 .input::placeholder,
-.global-search-input::placeholder,
 .search-clause-input::placeholder,
 .block-tag-input::placeholder {
   color: var(--ink-faint);
 }
 
 .input:hover:not(:focus),
-.global-search-input:hover:not(:focus),
 .search-clause-input:hover:not(:focus),
 .block-tag-input:hover:not(:focus) {
   border-color: var(--rule-strong);
@@ -192,7 +189,6 @@
 /* Focus lifts the field to the raised surface as well as ringing it, so the
    active field reads as the thing in front even in a dense panel. */
 .input:focus,
-.global-search-input:focus,
 .search-clause-input:focus,
 .search-clause-input-number:focus,
 .block-tag-input:focus {

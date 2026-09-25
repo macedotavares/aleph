@@ -1402,41 +1402,58 @@ body.outliner-dnd-active * {
   max-width: 560px;
   background: var(--color-bg);
   border: 1px solid var(--color-border-soft);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
+/* One bar: the modal IS the field. The input carries no box of its own —
+   it used to share the form-field primitive (border, sunken fill, focus
+   ring), which drew a field inside the bar. */
 .global-search-input-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--rule);
+  gap: 10px;
+  padding: 0 18px;
+  height: 56px;
 }
 
 .global-search-icon {
   color: var(--ink-faint);
-  font-size: 20px;
+  font-size: 22px;
 }
 
 .global-search-input {
   flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
   border: none;
   outline: none;
   background: transparent;
-  font-size: 15px;
+  font-family: inherit;
+  font-size: 18px;
+  letter-spacing: var(--tracking-base);
   color: var(--ink);
 }
 
 .global-search-input::placeholder {
-  color: var(--ink-ghost);
+  color: var(--ink-faint);
 }
 
+/* No ring where there is a caret (global.css): the bar is the only field
+   on screen, and the blinking caret already says where focus is. */
+.global-search-input:focus-visible {
+  box-shadow: none;
+}
+
+/* The rule belongs to the results: with nothing typed the bar is one
+   uninterrupted surface. */
 .global-search-results {
   max-height: 50vh;
   overflow-y: auto;
-  padding: 4px;
+  padding: 4px 6px 6px;
+  border-top: 1px solid var(--rule);
 }
 
 .global-search-item {
