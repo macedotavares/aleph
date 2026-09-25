@@ -831,7 +831,10 @@ export function useFocusKeeper(
       if (all.length === 0) return titleFocusable(container!)
       const r = remembered
       if (r === null) return null
-      if (r.el.isConnected && container!.contains(r.el)) return r.el
+      // Still connected AND still a row focusable: React can reuse a node
+      // for a different element (the editor div becoming a pill's wrapper),
+      // and focusing that does nothing.
+      if (r.el.isConnected && container!.contains(r.el) && r.el.matches(ROW_FOCUSABLE)) return r.el
       const view = viewRef.current
       if (view.changed) {
         const left = view.left

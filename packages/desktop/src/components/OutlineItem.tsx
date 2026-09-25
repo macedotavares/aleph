@@ -314,6 +314,11 @@ export function OutlineItem({
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
+  // True when the input was opened by typing `#` on a pill-only row: it then
+  // renders inline after the pill and reads as the `#query` the user typed,
+  // the same as a first tag typed into text. The menu's "Add tag" keeps the
+  // boxed field beside the tags.
+  const [tagInputInline, setTagInputInline] = useState(false)
   // When the user opens the context menu on a row that is part of an active
   // marquee selection of >1 placement rows, capture those block IDs at
   // menu-open time so the "Add tag to N blocks" submit applies to the
@@ -1529,6 +1534,7 @@ export function OutlineItem({
     if (!target) return
     setTagInputValue('')
     setTagInputTargetIds([target])
+    setTagInputInline(true)
     setTagInputOpen(true)
   }, [isPill, item.block.id, item.block.content])
 
@@ -2013,6 +2019,72 @@ export function OutlineItem({
     )
   }
 
+  // The tag input: boxed beside the tags when opened from the menu, inline
+  // after the pill as `#query` when opened by typing `#` on a pill row.
+  const tagInputField = (
+    <span className={`block-tag-input-wrapper${tagInputInline ? ' block-tag-input-wrapper--inline' : ''}`}>
+      {tagInputInline && <span className="block-tag-input-hash" aria-hidden>#</span>}
+      <input
+        ref={tagInputRef}
+        className={`block-tag-input${tagInputInline ? ' block-tag-input--inline' : ''}`}
+        value={tagInputValue}
+        placeholder={
+          tagInputInline
+            ? ''
+            : tagInputTargetIds
+              ? `tag ${tagInputTargetIds.length} blocks…`
+              : 'tag name…'
+        }
+        onChange={(e) => setTagInputValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setSelectedTagInputIndex(i => Math.min(i + 1, tagInputResults.length - 1))
+            return
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setSelectedTagInputIndex(i => Math.max(i - 1, -1))
+            return
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            if (
+              selectedTagInputIndex >= 0
+              && tagInputResults[selectedTagInputIndex] !== undefined
+            ) {
+              applyTagInputResult(tagInputResults[selectedTagInputIndex]!)
+            } else {
+              createTagFromTagInput()
+            }
+            return
+          }
+          // Backspace on an empty inline query deletes the `#` it stands for.
+          if (e.key === 'Escape' || (e.key === 'Backspace' && tagInputInline && tagInputValue === '')) {
+            e.preventDefault()
+            setTagInputOpen(false)
+            setTagInputTargetIds(null)
+          }
+        }}
+        onBlur={() => {
+          // Defer so a click on an autocomplete row (which preventDefaults
+          // its mousedown) can still apply the chosen tag.
+          setTimeout(() => {
+            setTagInputOpen(false)
+            setTagInputTargetIds(null)
+          }, 0)
+        }}
+      />
+      <TagAutocomplete
+        results={tagInputResults}
+        selectedIndex={selectedTagInputIndex}
+        query={tagInputValue}
+        onSelect={applyTagInputResult}
+        onCreate={createTagFromTagInput}
+      />
+    </span>
+  )
+
   return (
     <>
     <BlockRowShell
@@ -2080,20 +2152,24 @@ export function OutlineItem({
                 onLinkMouseDown={handleLinkHoist}
               />
             ) : (
-              <PillWidget
-                content={liveBlockContent}
-                blockId={item.block.id}
-                onAddText={(char, side) =>
-                  char === '#' ? openTagInputOnPillTarget() : void handleReifyOnType(char, side)
-                }
-                onEditCanonical={handlePillDoubleClick}
-                onDetach={handleDeleteBlock}
-                onEnterSibling={(side) =>
-                  side === 'left' ? handleEnter('', liveBlockContent) : handleEnter(liveBlockContent, '')
-                }
-                onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
-                onLinkMouseDown={handleLinkHoist}
-              />
+              // Keyed so React never recycles the editor div into this one.
+              <div key="pill-slot" className={tagInputOpen && tagInputInline ? 'pill-with-tag-query' : 'pill-row-slot'}>
+                <PillWidget
+                  content={liveBlockContent}
+                  blockId={item.block.id}
+                  onAddText={(char, side) =>
+                    char === '#' ? openTagInputOnPillTarget() : void handleReifyOnType(char, side)
+                  }
+                  onEditCanonical={handlePillDoubleClick}
+                  onDetach={handleDeleteBlock}
+                  onEnterSibling={(side) =>
+                    side === 'left' ? handleEnter('', liveBlockContent) : handleEnter(liveBlockContent, '')
+                  }
+                  onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
+                  onLinkMouseDown={handleLinkHoist}
+                />
+                {tagInputOpen && tagInputInline && tagInputField}
+              </div>
             )
           ) : (
             <div
@@ -2155,64 +2231,7 @@ export function OutlineItem({
               ))}
             </div>
           )}
-          {tagInputOpen && (
-            <span className="block-tag-input-wrapper">
-              <input
-                ref={tagInputRef}
-                className="block-tag-input"
-                value={tagInputValue}
-                placeholder={
-                  tagInputTargetIds
-                    ? `tag ${tagInputTargetIds.length} blocks…`
-                    : 'tag name…'
-                }
-                onChange={(e) => setTagInputValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown') {
-                    e.preventDefault()
-                    setSelectedTagInputIndex(i => Math.min(i + 1, tagInputResults.length - 1))
-                    return
-                  }
-                  if (e.key === 'ArrowUp') {
-                    e.preventDefault()
-                    setSelectedTagInputIndex(i => Math.max(i - 1, -1))
-                    return
-                  }
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    if (
-                      selectedTagInputIndex >= 0
-                      && tagInputResults[selectedTagInputIndex] !== undefined
-                    ) {
-                      applyTagInputResult(tagInputResults[selectedTagInputIndex]!)
-                    } else {
-                      createTagFromTagInput()
-                    }
-                    return
-                  }
-                  if (e.key === 'Escape') {
-                    setTagInputOpen(false)
-                    setTagInputTargetIds(null)
-                  }
-                }}
-                onBlur={() => {
-                  // Defer so a click on an autocomplete row (which preventDefaults
-                  // its mousedown) can still apply the chosen tag.
-                  setTimeout(() => {
-                    setTagInputOpen(false)
-                    setTagInputTargetIds(null)
-                  }, 0)
-                }}
-              />
-              <TagAutocomplete
-                results={tagInputResults}
-                selectedIndex={selectedTagInputIndex}
-                query={tagInputValue}
-                onSelect={applyTagInputResult}
-                onCreate={createTagFromTagInput}
-              />
-            </span>
-          )}
+          {tagInputOpen && !tagInputInline && tagInputField}
           {tagQuery !== null && (
             <TagAutocomplete
               results={tagResults}
@@ -2383,6 +2402,7 @@ export function OutlineItem({
         y={menuPos.y}
         onClose={closeMenu}
         onAddTag={() => {
+          setTagInputInline(false)
           setTagInputOpen(true)
           setTagInputValue('')
           setTagInputTargetIds(menuMultiTagIds)
