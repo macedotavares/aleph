@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import type { FilterNode, PropertyOp, TypedValue } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { updateBlock } from '../services/blocks.js'
-import { executeSearchQuery } from '../services/search.js'
+import { executeSearchQuery, getPropertyValueCounts } from '../services/search.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
@@ -129,5 +129,30 @@ describe('a value typed into after it was made', () => {
     expect(drawer).toContain(`:idade: [[id:${v(3)}][45]]`)
     // A value whose block is empty too has nothing to take.
     expect(drawer).toContain(`:idade: [[id:${v(2)}][]]`)
+  })
+})
+
+describe('the value picker\'s counts', () => {
+  it('lists each filled value once, with the blocks carrying it', () => {
+    const [nat, age] = withCtx((ctx) => [
+      getPropertyValueCounts(ctx, NACIONALIDADE),
+      getPropertyValueCounts(ctx, IDADE),
+    ])
+    expect(nat).toEqual([
+      { text: 'Portuguesa', count: 2 },
+      { text: 'Francesa', count: 1 },
+    ])
+    // Bea's value points at an empty block and Caio has an empty row: neither
+    // is a value.
+    expect(age).toEqual([
+      { text: '30', count: 1 },
+      { text: '45', count: 1 },
+      { text: '52', count: 1 },
+    ])
+  })
+
+  it('each count is what picking that value returns', () => {
+    expect(people('nacionalidade', 'has-any', [text('Portuguesa')])).toHaveLength(2)
+    expect(people('idade', 'eq', [text('45')])).toHaveLength(1)
   })
 })

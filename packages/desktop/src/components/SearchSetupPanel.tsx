@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, TagOp, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, TimeField, TypedValue } from '@aleph/shared'
 import { tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -36,6 +36,17 @@ export type ClauseDraft =
        */
       unresolvedKey?: string
     }
+  | { id: string; kind: 'relation'; relation: SearchRelation; target: string; not: boolean }
+  | { id: string; kind: 'text'; text: string; exact: boolean; not: boolean }
+  | {
+      id: string
+      kind: 'time'
+      field: TimeField
+      op: 'before' | 'after' | 'within'
+      date: string
+      days: number
+      not: boolean
+    }
 
 interface PanelDraft {
   combinator: Combinator
@@ -60,6 +71,20 @@ function clauseToFilter(
     const takesTags = c.op === 'has-any' || c.op === 'has-all'
     if (takesTags && c.tags.length === 0) return null
     inner = { kind: 'tag', op: c.op, tags: takesTags ? c.tags : [] }
+  } else if (c.kind === 'relation') {
+    if (!c.target) return null
+    inner = { kind: 'relation', relation: c.relation, target: c.target }
+  } else if (c.kind === 'text') {
+    if (c.text.trim() === '') return null
+    inner = { kind: 'text', text: c.text.trim(), ...(c.exact ? { exact: true } : {}) }
+  } else if (c.kind === 'time') {
+    if (c.op === 'within') {
+      if (!(c.days > 0)) return null
+      inner = { kind: 'time', field: c.field, op: 'within', days: c.days }
+    } else {
+      if (!c.date) return null
+      inner = { kind: 'time', field: c.field, op: c.op, date: c.date }
+    }
   } else {
     // exists / not-exists ignore the values list; everything else needs at
     // least one value to be a meaningful filter.
@@ -138,6 +163,23 @@ function filterToClause(
   if (inner.kind === 'tag') {
     const { op, tags } = tagFilterParts(inner)
     return { id: nextDraftId(), kind: 'tag', op, tags, not }
+  }
+  if (inner.kind === 'relation') {
+    return { id: nextDraftId(), kind: 'relation', relation: inner.relation, target: inner.target, not }
+  }
+  if (inner.kind === 'text') {
+    return { id: nextDraftId(), kind: 'text', text: inner.text, exact: inner.exact ?? false, not }
+  }
+  if (inner.kind === 'time') {
+    return {
+      id: nextDraftId(),
+      kind: 'time',
+      field: inner.field,
+      op: inner.op,
+      date: inner.date ?? '',
+      days: inner.days ?? 7,
+      not,
+    }
   }
   if (inner.kind === 'property') {
     // `key` for queries written since the migration, `propertyId` for
@@ -542,6 +584,10 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     }))
   }
 
+  const addClause = (clause: ClauseDraft) => {
+    setDraft((prev) => ({ ...prev, clauses: [...prev.clauses, clause] }))
+  }
+
   const addPropertyClause = () => {
     setDraft((prev) => ({
       ...prev,
@@ -611,7 +657,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
             )}
             {draft.clauses.length === 0 && (
               <div className="search-setup-empty">
-                No filters yet. Add a tag or property below.
+                No filters yet. Add one below.
               </div>
             )}
             {draft.clauses.map((clause) => (
@@ -659,6 +705,33 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 }
               >
                 + Property
+              </DashedAddButton>
+              <DashedAddButton
+                onClick={() =>
+                  addClause({ id: nextDraftId(), kind: 'relation', relation: 'child-of', target: '', not: false })
+                }
+              >
+                + Node
+              </DashedAddButton>
+              <DashedAddButton
+                onClick={() => addClause({ id: nextDraftId(), kind: 'text', text: '', exact: false, not: false })}
+              >
+                + Text
+              </DashedAddButton>
+              <DashedAddButton
+                onClick={() =>
+                  addClause({
+                    id: nextDraftId(),
+                    kind: 'time',
+                    field: 'created',
+                    op: 'within',
+                    date: 'today',
+                    days: 7,
+                    not: false,
+                  })
+                }
+              >
+                + Date
               </DashedAddButton>
             </div>
           </div>

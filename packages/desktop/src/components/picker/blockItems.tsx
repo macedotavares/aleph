@@ -1,0 +1,32 @@
+import type { BlockWithPlacement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { localDataService } from '../../services/local-data-service.js'
+import { formatBlockLabel } from '../../lib/calendar.js'
+import { SuggestionRow } from '../SuggestionRow.js'
+import type { PickerItem } from './PickerPopover.js'
+
+/**
+ * Picker entries for every block matching `query`, drawn like the mention
+ * popup (title, tags, breadcrumb). Shared by `move to…` and the search
+ * node's node clause. Anchors other than the Library are never offered;
+ * `keep` narrows further.
+ */
+export async function searchBlockItems(
+  query: string,
+  keep: (hit: BlockWithPlacement) => boolean = () => true,
+): Promise<PickerItem[]> {
+  const q = query.trim()
+  if (q === '') return []
+  const hits = await localDataService.searchBlocks(q)
+  return hits
+    .filter((h) => !(ANCHOR_BLOCK_IDS.has(h.block.id) && h.block.id !== LIBRARY_BLOCK_ID))
+    .filter(keep)
+    .map((h) => {
+      const title = formatBlockLabel(h.block.content, h.ancestors)
+      return {
+        id: h.block.id,
+        label: title,
+        content: <SuggestionRow title={title} tags={h.tags} ancestors={h.ancestors} />,
+      }
+    })
+}

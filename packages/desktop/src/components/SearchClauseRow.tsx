@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PrimitiveType, PropertyDefinition, PropertyOp, TagOp, TypedValue } from '@aleph/shared'
+import type { PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { ChipPicker } from './picker/ChipPicker.js'
 import type { PickerItem } from './picker/PickerPopover.js'
+import { searchBlockItems } from './picker/blockItems.js'
+import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
+import { loadPropertyValueEntries } from '../lib/property-value-entries.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
@@ -32,10 +35,26 @@ const COMPARABLE_OPS: OpOption[] = [
   { value: 'not-exists', label: 'is empty' },
 ]
 
+// A number compares and also takes a set of values from the picker.
+const NUMBER_OPS: OpOption[] = [
+  { value: 'eq', label: 'is' },
+  { value: 'neq', label: 'is not' },
+  { value: 'has-any', label: 'is one of' },
+  { value: 'has-all', label: 'is all of' },
+  { value: 'lt', label: '<' },
+  { value: 'lte', label: '≤' },
+  { value: 'gt', label: '>' },
+  { value: 'gte', label: '≥' },
+  { value: 'exists', label: 'is set' },
+  { value: 'not-exists', label: 'is empty' },
+]
+
+// "is one of" / "is all of", as the tag clause says them.
 const STRINGY_OPS: OpOption[] = [
   { value: 'eq', label: 'is' },
   { value: 'neq', label: 'is not' },
-  { value: 'has-any', label: 'is any of' },
+  { value: 'has-any', label: 'is one of' },
+  { value: 'has-all', label: 'is all of' },
   { value: 'exists', label: 'is set' },
   { value: 'not-exists', label: 'is empty' },
 ]
@@ -49,6 +68,7 @@ const BOOLEAN_OPS: OpOption[] = [
 function opOptionsForType(propType: PrimitiveType): OpOption[] {
   switch (propType) {
     case 'number':
+      return NUMBER_OPS
     case 'date':
       return COMPARABLE_OPS
     case 'boolean':
@@ -70,6 +90,9 @@ const SINGLE_VALUE_OPS: ReadonlySet<PropertyOp> = new Set([
 ])
 
 const VALUELESS_OPS: ReadonlySet<PropertyOp> = new Set(['exists', 'not-exists'])
+
+// Range comparisons: one value, typed freely, with values in use offered.
+const RANGE_OPS: ReadonlySet<PropertyOp> = new Set(['lt', 'lte', 'gt', 'gte'])
 
 // What a tag clause can say. The select shows one entry per (op, not) pair
 // so the negation reads as part of the verb, as it does for properties.
@@ -216,7 +239,7 @@ export function SearchClauseRow({
           onChange={onChange}
           onValidate={onValidateTags}
         />
-      ) : (
+      ) : clause.kind === 'property' ? (
         <PropertyClauseEditor
           clause={clause}
           definitions={definitions}
@@ -224,6 +247,12 @@ export function SearchClauseRow({
           onChange={onChange}
           formatPropertyName={formatPropertyName}
         />
+      ) : clause.kind === 'relation' ? (
+        <RelationClauseEditor clause={clause} onChange={onChange} />
+      ) : clause.kind === 'text' ? (
+        <TextClauseEditor clause={clause} onChange={onChange} />
+      ) : (
+        <TimeClauseEditor clause={clause} onChange={onChange} />
       )}
       <RemoveButton onClick={onRemove} title="Remove clause" />
     </div>
@@ -305,6 +334,177 @@ function TagClauseEditor({
         />
       )}
       {error && <div className="search-clause-error">{error}</div>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Node clause (O2b): a relation to one picked block. Clones count as the
+// block itself, so the structure relations read every placement.
+// ---------------------------------------------------------------------------
+
+const RELATIONS: Array<{ value: SearchRelation; label: string }> = [
+  { value: 'child-of', label: 'child of' },
+  { value: 'parent-of', label: 'parent of' },
+  { value: 'descendant-of', label: 'descendant of' },
+  { value: 'ancestor-of', label: 'ancestor of' },
+  { value: 'links-to', label: 'links to' },
+  { value: 'linked-from', label: 'linked from' },
+  { value: 'references', label: 'references' },
+]
+
+function RelationClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'relation' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  // The target's title, looked up; null once it is known to be gone.
+  const [label, setLabel] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!clause.target) {
+      setLabel(undefined)
+      return
+    }
+    let cancelled = false
+    void Promise.all([
+      localDataService.getBlock(clause.target),
+      localDataService.isBlockTrashed(clause.target),
+    ]).then(([block, trashed]) => {
+      if (cancelled) return
+      setLabel(block && !trashed ? blockTitleText(block) : null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [clause.target])
+
+  const selected: PickerItem[] = clause.target
+    ? [
+        label === null
+          ? { id: clause.target, label: 'missing', muted: true, title: 'This node no longer exists' }
+          : { id: clause.target, label: label ?? '…' },
+      ]
+    : []
+
+  return (
+    <div className="search-clause-body">
+      <span className="search-clause-subject">Node</span>
+      <select
+        className="search-clause-op-select"
+        value={clause.relation}
+        onChange={(e) => onChange({ relation: e.target.value as SearchRelation })}
+      >
+        {RELATIONS.map((r) => (
+          <option key={r.value} value={r.value}>
+            {r.label}
+          </option>
+        ))}
+      </select>
+      <ChipPicker
+        single
+        noun="node"
+        placeholder="search nodes"
+        emptyText="Type to search."
+        selected={selected}
+        load={(q) => searchBlockItems(q)}
+        onPick={(item) => onChange({ target: item.id })}
+        onRemove={() => onChange({ target: '' })}
+      />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Text clause (O2b): every word as a prefix, or the exact phrase.
+// ---------------------------------------------------------------------------
+
+function TextClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'text' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  return (
+    <div className="search-clause-body">
+      <span className="search-clause-subject">Text</span>
+      <select
+        className="search-clause-op-select"
+        value={clause.exact ? 'exact' : 'words'}
+        onChange={(e) => onChange({ exact: e.target.value === 'exact' })}
+      >
+        <option value="words">contains</option>
+        <option value="exact">contains exactly</option>
+      </select>
+      <input
+        type="text"
+        className="search-clause-input"
+        value={clause.text}
+        placeholder={clause.exact ? 'a phrase' : 'words'}
+        onChange={(e) => onChange({ text: e.target.value })}
+      />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Date clause (O2b): created / edited before or after a day, or in the last
+// N days.
+// ---------------------------------------------------------------------------
+
+function TimeClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'time' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  const value: TypedValue | null =
+    clause.date === 'today'
+      ? { type: 'date', raw: '', dateConstant: 'today' }
+      : clause.date
+        ? { type: 'date', raw: clause.date }
+        : null
+  return (
+    <div className="search-clause-body">
+      <select
+        className="search-clause-op-select"
+        value={clause.field}
+        onChange={(e) => onChange({ field: e.target.value as 'created' | 'edited' })}
+      >
+        <option value="created">Created</option>
+        <option value="edited">Edited</option>
+      </select>
+      <select
+        className="search-clause-op-select"
+        value={clause.op}
+        onChange={(e) => onChange({ op: e.target.value as 'before' | 'after' | 'within' })}
+      >
+        <option value="before">before</option>
+        <option value="after">after</option>
+        <option value="within">in the last</option>
+      </select>
+      {clause.op === 'within' ? (
+        <>
+          <input
+            type="number"
+            min={1}
+            className="search-clause-input search-clause-input-number"
+            value={clause.days > 0 ? clause.days : ''}
+            onChange={(e) => onChange({ days: Math.floor(Number(e.target.value)) })}
+          />
+          <span className="search-clause-subject">days</span>
+        </>
+      ) : (
+        <DateClauseValue
+          value={value}
+          constants={['today']}
+          onChange={(v) => onChange({ date: v?.dateConstant === 'today' ? 'today' : v?.raw ?? '' })}
+          onSetConstant={() => onChange({ date: 'today' })}
+        />
+      )}
     </div>
   )
 }
@@ -398,16 +598,19 @@ function PropertyClauseEditor({
         ))}
       </select>
       {!isValueless && (
-        isSingle ? (
+        // Dates keep their calendar, booleans their select; everything else
+        // picks from the property's values.
+        propType === 'date' || propType === 'boolean' ? (
           <SingleValueEditor
             propType={propType}
             value={clause.values[0] ?? null}
             onChange={(v) => onChange({ values: v ? [v] : [] })}
           />
         ) : (
-          <MultiValuePicker
+          <ValuePicker
             propertyId={clause.propertyId}
             propType={propType}
+            mode={!isSingle ? 'multi' : RANGE_OPS.has(effectiveOp) ? 'free' : 'single'}
             values={clause.values}
             onChange={(values) => onChange({ values })}
           />
@@ -418,38 +621,95 @@ function PropertyClauseEditor({
 }
 
 // ---------------------------------------------------------------------------
-// Multi-value picker (used for has-any / has-all): the shared chip picker
-// over the values this property has.
+// Value picker (O2b): the property's Options and every value in use, each
+// with the number of blocks carrying it. Picked values are matched by text,
+// so the count is what the clause returns.
+//
+//   multi  — is one of / is all of: several chips
+//   single — is / is not: one chip, a pick replaces it
+//   free   — a range (<, ≥ …): one value, and whatever is typed can be used
 // ---------------------------------------------------------------------------
 
-function MultiValuePicker({
+const valueId = (text: string) => `v:${text}`
+
+function ValuePicker({
   propertyId,
   propType,
+  mode,
   values,
   onChange,
 }: {
   propertyId: string
   propType: PrimitiveType
+  mode: 'multi' | 'single' | 'free'
   values: TypedValue[]
   onChange: (values: TypedValue[]) => void
 }) {
-  const valueKey = (v: TypedValue) => v.refBlockId ?? v.raw
+  // The values in use, for marking a chip whose value no block has now.
+  const [known, setKnown] = useState<Set<string> | null>(null)
+  useEffect(() => {
+    if (!propertyId) return
+    let cancelled = false
+    void loadPropertyValueEntries(propertyId).then((entries) => {
+      if (!cancelled) setKnown(new Set(entries.filter((e) => e.count > 0 || e.isOption).map((e) => e.text)))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [propertyId, values])
+
   const load = async (query: string): Promise<PickerItem[]> => {
     if (!propertyId) return []
-    const blocks = await localDataService.getPropertyValueSuggestions(propertyId, query, null)
-    return blocks.map((b) => ({ id: b.id, label: b.content }))
+    const q = query.trim()
+    const needle = q.toLowerCase()
+    const entries = await loadPropertyValueEntries(propertyId)
+    const items: PickerItem[] = entries
+      .filter((e) => needle === '' || contentToPlainText(e.text).toLowerCase().includes(needle))
+      .map((e) => {
+        const label = contentToPlainText(e.text)
+        return {
+          id: valueId(e.text),
+          label,
+          content: (
+            <span className="picker-item-row">
+              <span>{label}</span>
+              <span className="picker-item-meta">{e.count}</span>
+            </span>
+          ),
+          ...(e.count === 0 ? { muted: true, title: 'An option no block uses yet' } : {}),
+        }
+      })
+    if (mode === 'free' && q !== '' && !items.some((i) => i.label === q)) {
+      items.unshift({ id: valueId(q), label: q, content: `Use “${q}”` })
+    }
+    return items
   }
+
+  // A legacy value names its block; the rest are matched by text.
+  const chipId = (v: TypedValue) => (v.refBlockId ? v.refBlockId : valueId(v.raw))
+  const selected: PickerItem[] = values.map((v) => {
+    const stale = known !== null && !v.refBlockId && !known.has(v.raw)
+    return {
+      id: chipId(v),
+      label: contentToPlainText(v.raw),
+      ...(stale ? { muted: true, title: 'No block has this value now' } : {}),
+    }
+  })
+
+  const textOf = (item: PickerItem) => item.id.slice(2)
   return (
     <ChipPicker
+      single={mode !== 'multi'}
       noun="value"
-      placeholder="search values"
+      placeholder={mode === 'free' ? 'type or pick a value' : 'search values'}
       emptyText="No values yet."
-      selected={values.map((v) => ({ id: valueKey(v), label: v.raw }))}
+      selected={selected}
       load={load}
-      onPick={(item) =>
-        onChange([...values, { type: propType, raw: item.label, refBlockId: item.id }])
-      }
-      onRemove={(item) => onChange(values.filter((v) => valueKey(v) !== item.id))}
+      onPick={(item) => {
+        const picked: TypedValue = { type: propType, raw: textOf(item) }
+        onChange(mode === 'multi' ? [...values, picked] : [picked])
+      }}
+      onRemove={(item) => onChange(values.filter((v) => chipId(v) !== item.id))}
     />
   )
 }
@@ -540,10 +800,13 @@ function DateClauseValue({
   value,
   onChange,
   onSetConstant,
+  constants = ['today', 'now'],
 }: {
   value: TypedValue | null
   onChange: (v: TypedValue | null) => void
   onSetConstant: (c: 'today' | 'now') => void
+  // The quick picks offered. A date clause has no use for "now".
+  constants?: Array<'today' | 'now'>
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
@@ -599,22 +862,17 @@ function DateClauseValue({
       >
         <span className="material-symbols-rounded">calendar_today</span>
       </button>
-      <button
-        type="button"
-        className="search-clause-quick-chip"
-        onClick={() => onSetConstant('today')}
-        disabled={value?.dateConstant === 'today'}
-      >
-        today
-      </button>
-      <button
-        type="button"
-        className="search-clause-quick-chip"
-        onClick={() => onSetConstant('now')}
-        disabled={value?.dateConstant === 'now'}
-      >
-        now
-      </button>
+      {constants.map((c) => (
+        <button
+          key={c}
+          type="button"
+          className="search-clause-quick-chip"
+          onClick={() => onSetConstant(c)}
+          disabled={value?.dateConstant === c}
+        >
+          {c}
+        </button>
+      ))}
       {pickerAnchor && (
         <CalendarDatePicker
           anchorRect={pickerAnchor}

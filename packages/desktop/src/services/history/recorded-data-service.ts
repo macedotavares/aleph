@@ -1,4 +1,5 @@
 import type {
+  PropertyValueCount,
   Block,
   BoundFieldRow,
   SettledTagChild,
@@ -74,6 +75,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getPlacementCount(blockId: string) { return this.raw.getPlacementCount(blockId) }
   getRenderingCount(blockId: string) { return this.raw.getRenderingCount(blockId) }
   getReferenceCount(blockId: string) { return this.raw.getReferenceCount(blockId) }
+  getPropertyValueCounts(propertyId: string): Promise<PropertyValueCount[]> { return this.raw.getPropertyValueCounts(propertyId) }
   getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null): Promise<Block[]> {
     return this.raw.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }

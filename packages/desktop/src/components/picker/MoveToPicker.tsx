@@ -1,8 +1,8 @@
-import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
-import { formatBlockLabel } from '../../lib/calendar.js'
 import { SuggestionRow } from '../SuggestionRow.js'
 import { PickerPopover, type PickerItem } from './PickerPopover.js'
+import { searchBlockItems } from './blockItems.js'
 
 // Stands in for today's day block until it is picked: the day is created on
 // the pick, so merely opening the picker never adds a day to the calendar.
@@ -36,23 +36,12 @@ export function MoveToPicker({
   const load = async (query: string): Promise<PickerItem[]> => {
     const q = query.trim()
     if (q === '') return DEFAULTS.filter((d) => d.id !== parentId)
-    const hits = await localDataService.searchBlocks(q)
-    return hits
-      .filter((h) => {
-        const id = h.block.id
-        if (id === blockId || id === parentId) return false
-        if (ANCHOR_BLOCK_IDS.has(id) && id !== LIBRARY_BLOCK_ID) return false
-        if (h.block.kind === 'search') return false
-        return !(h.ancestors ?? []).some((a) => a.blockId === blockId)
-      })
-      .map((h) => {
-        const title = formatBlockLabel(h.block.content, h.ancestors)
-        return {
-          id: h.block.id,
-          label: title,
-          content: <SuggestionRow title={title} tags={h.tags} ancestors={h.ancestors} />,
-        }
-      })
+    return searchBlockItems(q, (h) => {
+      const id = h.block.id
+      if (id === blockId || id === parentId) return false
+      if (h.block.kind === 'search') return false
+      return !(h.ancestors ?? []).some((a) => a.blockId === blockId)
+    })
   }
 
   return (

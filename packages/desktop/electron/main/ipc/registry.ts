@@ -74,6 +74,7 @@ export const HANDLERS: Record<string, Handler> = {
   add_block_property: (c, x) => blocks.addBlockProperty(c, a(x, 'blockId'), a(x, 'propertyId')),
   reorder_property_values: (c, x) =>
     blocks.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
+  get_property_value_counts: (c, x) => search.getPropertyValueCounts(c, a(x, 'propertyId')),
   get_property_value_suggestions: (c, x) =>
     blocks.getPropertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
   create_property_definition: (c, x) =>

@@ -9,6 +9,10 @@ export interface PickerItem {
   label: string
   /** Richer row content (a breadcrumb, a count). Defaults to `label`. */
   content?: ReactNode
+  /** Drawn subdued: an option nobody uses yet, a stale chip. */
+  muted?: boolean
+  /** Hover text, saying why an entry is muted. */
+  title?: string
 }
 
 // The one searchable picker (O2, rule §10): a search box over a list, in a
@@ -136,7 +140,8 @@ export function PickerPopover({
               data-picker-index={index}
               className={`picker-item${index === active ? ' is-active' : ''}${
                 selected ? ' is-selected' : ''
-              }`}
+              }${item.muted ? ' is-muted' : ''}`}
+              title={item.title}
               aria-selected={selected}
               onMouseEnter={() => setActive(index)}
               onMouseDown={(e) => {

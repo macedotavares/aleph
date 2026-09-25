@@ -3178,7 +3178,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .search-clause-tag,
-.search-clause-property {
+.search-clause-property,
+.search-clause-body {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -3345,6 +3346,31 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .picker-item.is-active {
   background: var(--color-accent-bg-faint);
   color: var(--color-accent-deep);
+}
+
+.picker-item.is-muted {
+  color: var(--ink-faint);
+}
+
+/* An entry with a note on its right: its label, then the count. */
+.picker-item-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* A count or other note on the right of an entry, in words, never a chip. */
+.picker-item-meta {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.search-clause-chip-label {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
 }
 
 .picker-item-check {

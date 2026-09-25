@@ -9,6 +9,11 @@ import { PickerPopover, type PickerItem } from './PickerPopover.js'
 // The picker stays open after a pick, so several can be taken in a row, and
 // a caller that refuses one (the tag clause does, when a tag would orphan a
 // property clause) leaves the user where they can choose another.
+//
+// `single` holds at most one item (a node clause's X, a property's "is"
+// value): a pick replaces it and closes, and the chip itself reopens the
+// picker. A `muted` chip is one the caller marks as stale — a value no block
+// has now, a node that no longer exists — and `title` says why.
 export function ChipPicker({
   selected,
   load,
@@ -17,6 +22,7 @@ export function ChipPicker({
   noun,
   placeholder,
   emptyText,
+  single = false,
 }: {
   selected: PickerItem[]
   load: (query: string) => Promise<PickerItem[]>
@@ -25,16 +31,33 @@ export function ChipPicker({
   noun: string
   placeholder?: string
   emptyText?: string
+  single?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const selectedIds = new Set(selected.map((s) => s.id))
+  const showTrigger = !single || selected.length === 0
 
   return (
-    <div className="search-clause-values">
+    <div className="search-clause-values" ref={wrapRef}>
       {selected.map((item) => (
-        <span key={item.id} className="search-clause-chip">
-          {item.label || '(empty)'}
+        <span
+          key={item.id}
+          className={`search-clause-chip${item.muted ? ' chip--muted' : ''}`}
+          title={item.title}
+        >
+          {single ? (
+            <button
+              type="button"
+              className="search-clause-chip-label"
+              onClick={() => setOpen((o) => !o)}
+            >
+              {item.label || '(empty)'}
+            </button>
+          ) : (
+            item.label || '(empty)'
+          )}
           <button
             type="button"
             className="search-clause-chip-remove"
@@ -45,20 +68,27 @@ export function ChipPicker({
           </button>
         </span>
       ))}
-      <button
-        ref={triggerRef}
-        type="button"
-        className="search-clause-add-value"
-        onClick={() => setOpen((o) => !o)}
-      >
-        + {noun}
-      </button>
+      {showTrigger && (
+        <button
+          ref={triggerRef}
+          type="button"
+          className="search-clause-add-value"
+          onClick={() => setOpen((o) => !o)}
+        >
+          + {noun}
+        </button>
+      )}
       {open && (
         <PickerPopover
-          anchorEl={triggerRef.current}
+          anchorEl={showTrigger ? triggerRef.current : wrapRef.current}
           load={load}
           isSelected={(item) => selectedIds.has(item.id)}
           onPick={(item) => {
+            if (single) {
+              setOpen(false)
+              if (!selectedIds.has(item.id)) onPick(item)
+              return
+            }
             if (selectedIds.has(item.id)) {
               onRemove(item)
               return

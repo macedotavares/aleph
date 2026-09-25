@@ -71,6 +71,39 @@ export type FilterNode =
       op: PropertyOp
       values: TypedValue[]
     }
+  | { kind: 'relation'; relation: SearchRelation; target: string }
+  | {
+      kind: 'text'
+      text: string
+      // false: every word, each as a prefix, anywhere in the block.
+      // true: the phrase as typed, case-insensitively.
+      exact?: boolean
+    }
+  | {
+      kind: 'time'
+      field: TimeField
+      // `before` / `after` a local day (`date`, `YYYY-MM-DD` or `today`),
+      // or `within` the last `days` × 24 hours.
+      op: 'before' | 'after' | 'within'
+      date?: string
+      days?: number
+    }
+
+// A relation between the matched block and a picked block X (O2b). The
+// structure relations read every placement, clones included: a clone is
+// the block itself, so a block cloned under X is a child of X. The link
+// relations match the References panel: `references` is links, the parents
+// of X's placements ("cloned in") and property values pointing at X.
+export type SearchRelation =
+  | 'child-of'
+  | 'parent-of'
+  | 'descendant-of'
+  | 'ancestor-of'
+  | 'links-to'
+  | 'linked-from'
+  | 'references'
+
+export type TimeField = 'created' | 'edited'
 
 export interface SearchQuery {
   filter: FilterNode | null
@@ -102,3 +135,13 @@ export function emptySearchQuery(): SearchQuery {
  * key the user types replaces it.
  */
 export const UNTITLED_SEARCH_LABEL = 'Untitled search'
+
+/**
+ * One value a property holds somewhere, as its cell shows it, with the
+ * number of live blocks carrying it. Feeds the property clause's value
+ * picker (O2b); a clause that picks `text` matches exactly `count` blocks.
+ */
+export interface PropertyValueCount {
+  text: string
+  count: number
+}

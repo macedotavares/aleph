@@ -161,13 +161,13 @@
 		- [ ] Tagging automatically clones to the library, but deleting tagged instances from everywhere *but* the library doesn’t automatically remove it from there. This is an asymmetry that may surprise, confuse and frustrate users.
 			- **Decided 2026-08-27**: keep the Library copy (deletion stays explicit, per the tag precedent); surface it as orphaned instead. Scheduled as roadmap Stage O7.
 			- Discuss and plan: consider auto-deleting nodes from the library when there are no clones left. Ask for confirmation?
-		- [ ] add new search node criteria (roadmap Stage O2b, 2026-09-25)
-			- [ ] matches text (“exactly” as an option)
-			- [ ] links to - show node picker with global search
-			- [ ] linked from, references (links, clones and property values)
-			- [ ] child of, parent of, descendant of, ancestor of
-			- [ ] created / edited before, after, in the last N days
-			- [ ] property clause values picked from the property’s options and the values in use, with counts
+		- [x] add new search node criteria (roadmap Stage O2b, 2026-09-25)
+			- [x] matches text (“exactly” as an option)
+			- [x] links to - show node picker with global search
+			- [x] linked from, references (links, clones and property values)
+			- [x] child of, parent of, descendant of, ancestor of
+			- [x] created / edited before, after, in the last N days
+			- [x] property clause values picked from the property’s options and the values in use, with counts
 			- [ ] later: X relative to the search node (“this node’s parent”, “the page this sits on”), so a search node in a tag template works on every tagged block
 			- [ ] later: has no tags, has children / has none, placed in more than one spot
 		- [x] a new search node’s title starts empty, with “Untitled search” in grey; the first key typed replaces it, and the space in “? ” is dropped (2026-09-25)

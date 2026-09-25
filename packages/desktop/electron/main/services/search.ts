@@ -3,12 +3,13 @@
 // turns a filter into a list of `BlockWithPlacement` rows for the
 // outliner to render as children of the search node.
 
-import type { BlockWithPlacement, FilterNode, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, TypedValue } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, TAGS_BLOCK_ID, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
+import { ftsPhrase } from './placements.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -70,6 +71,9 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
       resolvePropertyKeys(db, node.child)
       break
     case 'tag':
+    case 'relation':
+    case 'text':
+    case 'time':
       break
     case 'property': {
       if (node.propertyId === undefined || node.propertyId === null) {
@@ -196,7 +200,134 @@ export function translate(node: FilterNode, params: string[]): string {
           return compareValuesSql(propertyId, node.op, values, params)
       }
     }
+    case 'relation':
+      return relationSql(node.relation, node.target, params)
+    case 'text':
+      return textSql(node.text, node.exact ?? false, params)
+    case 'time':
+      return timeSql(node, params)
   }
+}
+
+// ---------------------------------------------------------------------------
+// Relation, text and time criteria (O2b)
+// ---------------------------------------------------------------------------
+
+/** `b` holds a link to the block bound here. Binds two `?`. */
+function linksToSql(target: string, params: string[]): string {
+  // The FTS phrase narrows by the id; `instr` confirms it is a link and not
+  // the id typed as text.
+  params.push(ftsPhrase(target), `[[id:${target}]`)
+  return '(b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) AND instr(b.content, ?) > 0)'
+}
+
+/** A placement of the bound block sits under `b`. Binds one `?`. */
+const PARENT_OF_SQL = 'EXISTS (SELECT 1 FROM placements rp WHERE rp.parent_id = b.id AND rp.block_id = ?)'
+
+/**
+ * Every placement counts, clones included — a clone is the block itself
+ * (decided 2026-09-25). Pins under Favorites need no exclusion: Favorites
+ * is an anchor, never a result, and the picker never offers it as X.
+ * The recursive CTEs use UNION, which drops repeats, so a cycle ends.
+ */
+function relationSql(relation: SearchRelation, target: string, params: string[]): string {
+  switch (relation) {
+    case 'child-of':
+      params.push(target)
+      return 'EXISTS (SELECT 1 FROM placements rp WHERE rp.block_id = b.id AND rp.parent_id = ?)'
+    case 'parent-of':
+      params.push(target)
+      return PARENT_OF_SQL
+    case 'descendant-of':
+      params.push(target)
+      return (
+        'b.id IN (WITH RECURSIVE below(id) AS (' +
+        'SELECT block_id FROM placements WHERE parent_id = ? ' +
+        'UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id' +
+        ') SELECT id FROM below)'
+      )
+    case 'ancestor-of':
+      params.push(target)
+      return (
+        'b.id IN (WITH RECURSIVE above(id) AS (' +
+        'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ' +
+        'UNION SELECT p.parent_id FROM placements p JOIN above ON p.block_id = above.id ' +
+        'WHERE p.parent_id IS NOT NULL' +
+        ') SELECT id FROM above)'
+      )
+    case 'links-to':
+      return linksToSql(target, params)
+    case 'linked-from':
+      params.push(target)
+      return "instr(COALESCE((SELECT content FROM blocks WHERE id = ?), ''), '[[id:' || b.id || ']') > 0"
+    case 'references': {
+      // The References panel's three groups, seen from the other side:
+      // mentioned in, cloned in, used as a value in.
+      const links = linksToSql(target, params)
+      params.push(target)
+      const clones = PARENT_OF_SQL
+      params.push(target)
+      const values =
+        'EXISTS (SELECT 1 FROM block_properties bp ' +
+        'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
+        'WHERE bp.block_id = b.id AND bpv.ref_block_id = ?)'
+      return `(${links} OR ${clones} OR ${values})`
+    }
+  }
+}
+
+/** Every word, each a prefix, in the global search's FTS form. */
+function ftsWords(text: string): string {
+  return text
+    .split(/\s+/)
+    .filter((w) => w !== '')
+    .map((w) => `${ftsPhrase(w)}*`)
+    .join(' ')
+}
+
+function textSql(text: string, exact: boolean, params: string[]): string {
+  const trimmed = text.trim()
+  if (trimmed === '') return '1=0'
+  if (exact) {
+    params.push(`%${trimmed.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
+    return "b.content LIKE ? ESCAPE '\\'"
+  }
+  params.push(ftsWords(trimmed))
+  return 'b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)'
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Local midnight at the start of `date` (`YYYY-MM-DD` or `today`), or null. */
+function localDayStart(date: string | undefined): number | null {
+  if (date === 'today') {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')
+  if (!m) return null
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime()
+}
+
+function timeSql(node: Extract<FilterNode, { kind: 'time' }>, params: string[]): string {
+  const column = node.field === 'created' ? 'b.created_at' : 'b.updated_at'
+  if (node.op === 'within') {
+    const days = node.days ?? 0
+    if (!(days > 0)) return '1=0'
+    params.push(String(Date.now() - days * DAY_MS))
+    return `${column} >= CAST(? AS INTEGER)`
+  }
+  const start = localDayStart(node.date)
+  if (start === null) return '1=0'
+  if (node.op === 'before') {
+    params.push(String(start))
+    return `${column} < CAST(? AS INTEGER)`
+  }
+  // After the day: from the start of the next one. Local midnights, so a
+  // DST change can make the day 23 or 25 hours; step by calendar date.
+  const d = new Date(start)
+  params.push(String(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()))
+  return `${column} >= CAST(? AS INTEGER)`
 }
 
 /**
@@ -319,6 +450,29 @@ function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
 // ---------------------------------------------------------------------------
 // Service functions
 // ---------------------------------------------------------------------------
+
+/**
+ * Every filled value of a property, as its cell shows it, with the number of
+ * live blocks carrying it (O2b's value picker). Grouped by text, the way a
+ * clause picked from this list matches, so each count is exactly what that
+ * clause returns: two cells each holding their own "Portuguesa" block are
+ * one entry of two.
+ */
+export function getPropertyValueCounts(ctx: Ctx, propertyId: string): PropertyValueCount[] {
+  const rows = ctx.db
+    .prepare(
+      `SELECT ${VALUE_TEXT_SQL} AS text, COUNT(DISTINCT bp.block_id) AS count
+         FROM block_properties bp
+         JOIN block_property_values bpv ON bpv.property_id = bp.id
+         LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
+        WHERE bp.property_id = ? AND ${VALUE_IS_FILLED_SQL}
+          AND bp.block_id NOT IN (SELECT block_id FROM trash)
+        GROUP BY text
+        ORDER BY count DESC, text`,
+    )
+    .all(propertyId) as PropertyValueCount[]
+  return rows
+}
 
 export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): void {
   const now = nowMs()

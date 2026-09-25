@@ -913,7 +913,17 @@ Implementation notes for the plan:
 clause value, `move to…`, link label) is the same component; a long
 result list near the window bottom flips above its anchor and scrolls.
 
-### Stage O2b — Search node criteria & value picker (M)
+### Stage O2b — Search node criteria & value picker (M) ✅ (shipped 2026-09-25)
+
+**Plan**: [`plans/o2b-search-criteria.md`](./plans/o2b-search-criteria.md)
+
+**Shipped**: node clauses (child / parent / descendant / ancestor of,
+links to, linked from, references), text clauses (every word as a prefix,
+or the exact phrase), date clauses (created / edited before, after, in the
+last N days), and a value picker listing a property's options and values
+in use with counts, matched by text so each count is what picking it
+returns. Links are read through the FTS index the backlinks already use;
+the sketched `block_links` table was not needed.
 
 **Goal**: search nodes can ask about structure, links, text and time,
 and a property clause offers the values a property has instead of a

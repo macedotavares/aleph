@@ -167,3 +167,44 @@ describe('tag ⇄ property constraints', () => {
     expect(allowedPropertiesFor([clause('has-any', ['album', 'film'])], schemaOf)).toBeNull()
   })
 })
+
+// Node, text and date clauses (O2b) survive hydrate → save unchanged, and
+// an unfinished one (no node picked, no text typed) is not written.
+describe('node, text and date clauses', () => {
+  const stored: SearchQuery = {
+    filter: {
+      kind: 'all',
+      children: [
+        { kind: 'relation', relation: 'descendant-of', target: 'aa000000-0000-4000-a000-000000000001' },
+        { kind: 'text', text: 'dune sea' },
+        { kind: 'text', text: 'the sea', exact: true },
+        { kind: 'time', field: 'created', op: 'within', days: 7 },
+        { kind: 'time', field: 'edited', op: 'before', date: 'today' },
+        { kind: 'not', child: { kind: 'relation', relation: 'links-to', target: 'aa000000-0000-4000-a000-000000000002' } },
+      ],
+    },
+  }
+
+  it('round-trips each kind as stored', () => {
+    const saved = draftToQuery(queryToDraft(stored, idByKey), keyById)
+    expect(saved).toEqual(stored)
+  })
+
+  it('drops an unfinished clause', () => {
+    const saved = draftToQuery(
+      {
+        combinator: 'all',
+        clauses: [
+          { id: 'a', kind: 'relation', relation: 'child-of', target: '', not: false },
+          { id: 'b', kind: 'text', text: '  ', exact: false, not: false },
+          { id: 'c', kind: 'time', field: 'created', op: 'within', date: '', days: 0, not: false },
+          { id: 'd', kind: 'time', field: 'created', op: 'after', date: '2026-09-01', days: 7, not: false },
+        ],
+      },
+      keyById,
+    )
+    expect((saved.filter as { children: unknown[] }).children).toEqual([
+      { kind: 'time', field: 'created', op: 'after', date: '2026-09-01' },
+    ])
+  })
+})

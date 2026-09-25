@@ -1,4 +1,5 @@
 import type {
+  PropertyValueCount,
   PromotedAdhocKey,
   FieldCandidates,
   AddedTagSlotRow,
@@ -393,6 +394,10 @@ export async function addBlockProperty(blockId: string, propertyId: string): Pro
 
 export async function reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void> {
   return invoke<void>('reorder_property_values', { propertyId, valueIds })
+}
+
+export async function getPropertyValueCounts(propertyId: string): Promise<PropertyValueCount[]> {
+  return invoke<PropertyValueCount[]>('get_property_value_counts', { propertyId })
 }
 
 export async function getPropertyValueSuggestions(

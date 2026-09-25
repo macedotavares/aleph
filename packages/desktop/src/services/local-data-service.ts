@@ -1,4 +1,5 @@
 import type {
+  PropertyValueCount,
   PromotedAdhocKey,
   FieldCandidates,
   AddedTagSlotRow,
@@ -135,6 +136,7 @@ export interface LocalDataService {
   removeBlockProperty(blockId: string, propertyId: string): Promise<void>
   addBlockProperty(blockId: string, propertyId: string): Promise<void>
   reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
+  getPropertyValueCounts(propertyId: string): Promise<PropertyValueCount[]>
   getPropertyValueSuggestions(
     propertyDefId: string,
     query: string,
@@ -263,6 +265,7 @@ class ElectronLocalDataService implements LocalDataService {
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return ipc.reorderPropertyValues(propertyId, valueIds)
   }
+  getPropertyValueCounts(propertyId: string) { return ipc.getPropertyValueCounts(propertyId) }
   getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null) {
     return ipc.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }

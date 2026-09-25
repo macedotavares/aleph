@@ -128,7 +128,7 @@ function splitTags(csv: string | null): string[] {
 }
 
 /** FTS5 phrase-quotes a value so it matches literally rather than as a query. */
-function ftsPhrase(value: string): string {
+export function ftsPhrase(value: string): string {
   return `"${value.replaceAll('"', '""')}"`
 }
 
