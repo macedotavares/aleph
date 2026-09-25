@@ -116,12 +116,10 @@
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);
 
   /* ── Type ──────────────────────────────────────────────────────────────
-     Instrument Sans: a contemporary grotesque drawn for interfaces. Chosen
-     over Inter, which has become the default rather than a decision, and over
-     a geometric face, whose narrow apertures blur at small UI sizes. The stack falls back through the system UI face so a failed font
-     load degrades to what the app used to be, not to Times. */
-  --font-ui: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont,
-    'Segoe UI', sans-serif;
+     One face everywhere: the platform's own UI font (SF on macOS). This token
+     is the only place a text face is named; everything else inherits it,
+     portaled popovers included, since they hang off <body>. */
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
 
   /* 12px is the floor: secondary UI (breadcrumbs, calendar navigation,

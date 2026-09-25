@@ -1287,7 +1287,7 @@ body.outliner-dnd-active * {
 }
 
 .workspace-setup-sub code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   background: var(--surface-hover);
   padding: 2px 5px;
@@ -1905,7 +1905,6 @@ body.outliner-dnd-active * {
 /* App layout — Finder-style full-bleed sidebar + main column. */
 .app-layout {
   min-height: 100vh;
-  font-family: system-ui, -apple-system, sans-serif;
   /* Deliberately unpainted — see .app-layout::before. A background here
      would cover the window edge to edge, which is the one thing a
      translucent sidebar cannot have behind it. */

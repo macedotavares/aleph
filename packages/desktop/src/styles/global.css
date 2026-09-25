@@ -1,5 +1,3 @@
-@import '../assets/fonts/instrument-sans.css';
-
 /* Icon font, self-hosted.
    The app used to fetch this from Google's CDN at runtime, so with no network
    every icon rendered as its own literal name ("library_books" in the
@@ -8,8 +6,7 @@
 
    `font-display: block` matters here: with `swap` or the default, there is a
    visible flash of literal ligature words while the font loads, which is
-   worse than a brief blank. The text face uses `swap` instead, because a
-   flash of fallback text is better than a flash of nothing. */
+   worse than a brief blank. */
 @font-face {
   font-family: 'Material Symbols Rounded';
   font-style: normal;
@@ -55,15 +52,11 @@ body {
      page, `.workspace-setup` for first run. See the sidebar in outliner.css. */
   background: transparent;
 
-  /* Instrument Sans is drawn with generous spacing; at UI sizes on a dark ground
-     the default rasterisation blooms. These two keep stems even in both
-     themes. */
+  /* At UI sizes on a dark ground the default rasterisation blooms. These two
+     keep stems even in both themes. */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* Contextual alternates carry the face's connected forms; without this the
-     'ti' and 'tt' pairs sit oddly at UI sizes. */
-  font-feature-settings: 'calt' 1;
 }
 
 /* Numbers in the interface are compared vertically — reference counts down a
