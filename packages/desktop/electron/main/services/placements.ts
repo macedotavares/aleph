@@ -136,22 +136,42 @@ export function ftsPhrase(value: string): string {
 // --- mention counting ------------------------------------------------------
 
 /**
+ * The value blocks that mention a block (O5): unplaced blocks a property value
+ * points at, whose content holds a pill of the target. "Directed by @Wong
+ * Kar-wai" on a film is one, and it mentions Chen Ka-wing on the film's
+ * behalf. A placed block's mentions are counted through its placements, so it
+ * is left out here. Binds two `?`: the target, twice.
+ */
+export const VALUE_BLOCKS_MENTIONING_SQL =
+  'SELECT w.id FROM blocks w ' +
+  "WHERE instr(w.content, '[[id:' || ? || ']') > 0 AND w.id != ? " +
+  'AND w.id NOT IN (SELECT block_id FROM trash) ' +
+  'AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = w.id)'
+
+/**
  * Count placements of other (non-trashed) blocks whose content links to
  * `blockId` via `[[id:…]]`. Each placement contributes one — a clone of
  * a mentioning block counts as a separate occurrence, matching what the
- * "Mentioned in" panel displays.
+ * "Mentioned in" panel displays. A value holding a pill of `blockId` beside
+ * text counts one for its (non-trashed) holder, matching "Appears as".
  */
 export function countBlockMentions(ctx: Ctx, blockId: string): number {
   const ftsQuery = ftsPhrase(blockId)
   return countOr(
     ctx,
     0,
-    `SELECT COUNT(*) FROM blocks b
+    `SELECT (SELECT COUNT(*) FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id != ?
-         AND b.id NOT IN (SELECT block_id FROM trash)`,
+         AND b.id NOT IN (SELECT block_id FROM trash))
+       + (SELECT COUNT(*) FROM block_property_values bpv
+         JOIN block_properties bp ON bp.id = bpv.property_id
+         WHERE bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
+         AND bp.block_id NOT IN (SELECT block_id FROM trash))`,
     ftsQuery,
+    blockId,
+    blockId,
     blockId,
   )
 }
@@ -168,7 +188,9 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
  * block contributes one to the target's count, regardless of how many
  * times the target id appears in that block's content (so a mention
  * repeated three times in the same content still counts as one — what
- * the original COUNT(*) over an FTS-matched JOIN computed).
+ * the original COUNT(*) over an FTS-matched JOIN computed). A value block
+ * with no placement contributes one per value pointing at it, as
+ * `countBlockMentions` counts it.
  */
 export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<string, number> {
   const counts = new Map<string, number>()
@@ -190,7 +212,18 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id NOT IN (SELECT block_id FROM trash)
+         GROUP BY b.id
+       UNION ALL
+       SELECT b.id, b.content, COUNT(bpv.id)
+         FROM blocks b
+         JOIN block_property_values bpv ON bpv.ref_block_id = b.id
+         JOIN block_properties bp ON bp.id = bpv.property_id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         AND bp.block_id NOT IN (SELECT block_id FROM trash)
+         AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = b.id)
          GROUP BY b.id`,
+      idTerms,
       idTerms,
     )
   } catch {
@@ -1343,10 +1376,13 @@ export function getBlockReferences(
   // --- 4. Property references. Anchor each property-holding block to
   // its canonical placement (Library if present, else oldest) so a
   // block with multiple clones produces one entry, not one per clone.
+  // A holder whose value holds a pill of the block beside text is listed
+  // under that property too (O5): "Directed by @Chen Ka-wing" on the film.
   //
   // Binding order follows the SQL text, not the original argument order:
   // the Library id appears first (inside the canonical-placement
-  // subquery), the target block id second.
+  // subquery), then the target block id, once for the direct reference and
+  // twice for `VALUE_BLOCKS_MENTIONING_SQL`.
   const propRows = rawAll(
     ctx,
     `SELECT bp.key, bp.property_id,
@@ -1364,10 +1400,12 @@ export function getBlockReferences(
              ORDER BY (parent_id = ?) DESC, created_at ASC
              LIMIT 1
          )
-         WHERE bpv.ref_block_id = ?
+         WHERE (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL}))
          AND b.id NOT IN (SELECT block_id FROM trash)
          ORDER BY bp.key, b.updated_at DESC`,
     LIBRARY_BLOCK_ID,
+    blockId,
+    blockId,
     blockId,
   ) as [
     string,

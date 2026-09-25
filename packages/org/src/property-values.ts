@@ -11,6 +11,8 @@
 // stay self-consistent. `walkLink` cannot, because it hands offsets across a
 // recursive boundary into a byte slice.
 
+import { unescapeOrgLabel } from './links.js'
+
 /** Every `[[id:uuid][label]]` in `s`, as (uuid, label) pairs. */
 export function extractInlineLinks(s: string): Array<[string, string]> {
   const out: Array<[string, string]> = []
@@ -30,10 +32,10 @@ export function extractInlineLinks(s: string): Array<[string, string]> {
       continue
     }
     const labelPart = afterUuid.slice(1)
-    const closeLabel = labelPart.indexOf(']')
+    const closeLabel = closingOf(labelPart)
     if (closeLabel === -1) break
-    out.push([uuid, labelPart.slice(0, closeLabel)])
-    rest = labelPart.slice(closeLabel + 1)
+    out.push([uuid, unescapeOrgLabel(labelPart.slice(0, closeLabel))])
+    rest = labelPart.slice(closeLabel + 2)
   }
   return out
 }
@@ -41,44 +43,52 @@ export function extractInlineLinks(s: string): Array<[string, string]> {
 /**
  * Split a drawer value into (displayText, refBlockId) pairs.
  *
- * The loop consumes one `[[id:…][…]]` at a time, trimming between them, which
- * is what makes the legacy space-joined multi-value form work — 32 such lines
- * in one backup file alone. Parsing only the first link drops every value
- * after it, and the writer then makes the loss permanent on the next save.
+ * A line that is nothing but links, separated by spaces, is a list of
+ * references: one per line today, several on one line in the legacy
+ * space-joined form (32 such lines in one backup file alone; parsing only the
+ * first link would drop the rest, and the next save would make that
+ * permanent). Anything else on the line makes it one value, whole: free text,
+ * or text holding pills ("Directed by [[id:X][Chen Ka-wing]]"), the same rule
+ * that tells a clone heading from a heading that mentions a block. The line
+ * is returned as written; the caller strips the links for its label.
  *
- * A value with no link yields `[text, null]`; the caller manufactures a
- * backing block so a stored row always has a ref.
+ * A whole-line value yields `[text, null]`; the caller manufactures a backing
+ * block so a stored row always has a ref.
  */
 export function parsePropertyValues(raw: string): Array<[string, string | null]> {
-  const results: Array<[string, string | null]> = []
-  let s = raw.trim()
-  while (s.length > 0) {
-    if (s.startsWith('[[id:')) {
-      const rest = s.slice(5)
-      const bracket = rest.indexOf(']')
-      if (bracket !== -1) {
-        const uuid = rest.slice(0, bracket)
-        const afterUuid = rest.slice(bracket + 1)
-        if (afterUuid.startsWith('[')) {
-          const labelPart = afterUuid.slice(1)
-          const end = labelPart.indexOf(']')
-          if (end !== -1) {
-            const label = labelPart.slice(0, end)
-            // 5 for "[[id:", the uuid, "]", "[", the label, "]", "]"
-            const consumed = 5 + bracket + 1 + 1 + end + 1 + 1
-            results.push([label, uuid])
-            s = s.slice(consumed).replace(/^\s+/u, '')
-            continue
-          }
-        }
-      }
-      // Looked like a link but is malformed — keep the whole remainder as
-      // free text rather than silently dropping it.
-      results.push([s, null])
-      break
-    }
-    results.push([s, null])
-    break
+  const s = raw.trim()
+  if (s === '') return []
+  return linkList(s) ?? [[s, null]]
+}
+
+/** `s` as the links it is made of, or null when anything else is on the line. */
+function linkList(s: string): Array<[string, string]> | null {
+  const out: Array<[string, string]> = []
+  let i = 0
+  while (i < s.length) {
+    if (!s.startsWith('[[id:', i)) return null
+    const closeUuid = s.indexOf(']', i + 5)
+    if (closeUuid === -1 || s[closeUuid + 1] !== '[') return null
+    const labelPart = s.slice(closeUuid + 2)
+    const closeLabel = closingOf(labelPart)
+    if (closeLabel === -1) return null
+    out.push([unescapeOrgLabel(labelPart.slice(0, closeLabel)), s.slice(i + 5, closeUuid)])
+    i = closeUuid + 2 + closeLabel + 2
+    while (i < s.length && /\s/u.test(s[i]!)) i += 1
   }
-  return results
+  return out
+}
+
+/**
+ * Where a link's label ends: at its closing `]]`, the way Org and `walkLink`
+ * read it. A run of further `]` belongs to the label: an older build wrote a
+ * label ending in `]` without `escapeOrgLabel`, and reading it the Org way
+ * split `Q1 [draft]` into `Q1 [draft` and a stray value `]`, one more on every
+ * restart. -1 when the label never closes.
+ */
+function closingOf(labelPart: string): number {
+  let end = labelPart.indexOf(']]')
+  if (end === -1) return -1
+  while (labelPart[end + 2] === ']') end += 1
+  return end
 }

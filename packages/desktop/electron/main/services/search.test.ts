@@ -50,14 +50,15 @@ describe('compareValuesSql', () => {
     expect(today.slice(7, 8)).toBe('-')
   })
 
-  it('ref value compares ref_block_id', () => {
+  it('ref value compares ref_block_id, or a pill of it beside text', () => {
     const params: string[] = []
     const values: TypedValue[] = [
       { type: 'text', raw: 'label', refBlockId: 'abc-123' },
     ]
     const sql = compareValuesSql('p1', 'eq', values, params)
     expect(sql).toContain('bpv.ref_block_id = ?')
-    expect(params).toEqual(['p1', 'abc-123'])
+    expect(sql).toContain("instr(vb.content, '[[id:' || ? || ']')")
+    expect(params).toEqual(['p1', 'abc-123', 'abc-123'])
   })
 
   it('multiple values or join', () => {

@@ -2270,9 +2270,9 @@ export function addPropertyValue(
  * "convert to clone" for outline rows. Used when a value's content reduces
  * to a single `[[id:UUID][label]]` link: instead of leaving the value as an
  * orphan block whose content happens to be a pill, we swap the value's
- * `ref_block_id` to the linked block (promoting it to a Library citizen so
- * it has a stable home), trash the abandoned orphan, and let the row
- * re-render against the canonical target.
+ * `ref_block_id` to the linked block (filing it in the Library when it is
+ * already placed or referenced elsewhere; see the gate below), trash the
+ * abandoned orphan, and let the row re-render against the canonical target.
  */
 export function rebindPropertyValueRef(
   ctx: Ctx,
@@ -2467,6 +2467,8 @@ const PROPERTY_VALUE_SUGGESTIONS_SQL = `SELECT DISTINCT b.id, b.content, b.type,
        AND (? IS NULL OR b.id != ?)
        AND b.id NOT IN (SELECT block_id FROM trash)
        AND TRIM(b.content) != ''
+       AND NOT (instr(b.content, '[[id:') > 0
+                AND NOT EXISTS (SELECT 1 FROM placements pb WHERE pb.block_id = b.id))
        AND (? = '' OR b.content LIKE '%' || ? || '%' COLLATE NOCASE)
      ORDER BY b.updated_at DESC
      LIMIT 8`
@@ -2501,8 +2503,11 @@ export function propertyValueSuggestions(
  * values for the same property definition anywhere in the workspace,
  * optionally filtered by a substring of the block's content. Drives the
  * "pick from prior values" picker; selecting a result rebinds this value's
- * ref_block_id to the chosen block via `rebindPropertyValueRef` (which
- * promotes the chosen block to Library and trashes the abandoned orphan).
+ * ref_block_id to the chosen block via `rebindPropertyValueRef`.
+ *
+ * Another cell's own mixed content ("Directed by @Chen Ka-wing", an unplaced
+ * block holding a pill) is left out: it is that cell's text, and picking it
+ * would share one block between two cells.
  */
 export function getPropertyValueSuggestions(
   ctx: Ctx,

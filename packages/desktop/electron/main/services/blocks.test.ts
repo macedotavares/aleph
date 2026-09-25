@@ -174,6 +174,13 @@ describe('propertyValueSuggestions', () => {
              CREATE TABLE trash (
                 block_id TEXT PRIMARY KEY,
                 trashed_at INTEGER NOT NULL
+             );
+             CREATE TABLE placements (
+                id TEXT PRIMARY KEY,
+                block_id TEXT NOT NULL,
+                parent_id TEXT,
+                position TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL DEFAULT 0
              );`,
     )
     return conn
@@ -307,6 +314,20 @@ describe('propertyValueSuggestions', () => {
     const results = propertyValueSuggestions(ctxFor(db), 'prop-author', '', null)
     expect(results).toHaveLength(1)
     expect(results[0]?.id).toBe('calvino')
+  })
+
+  it("leaves out another cell's own text beside a pill", () => {
+    db = seedDb()
+    addBlock(db, 'holder-a', 'Book A', 0)
+    addBlock(db, 'mixed', 'Directed by [[id:wkw][Chen Ka-wing]]', 100)
+    addBlock(db, 'placed', 'After [[id:wkw][Chen Ka-wing]]', 200)
+    db.exec("INSERT INTO placements (id, block_id, parent_id) VALUES ('p1', 'placed', 'lib')")
+    addBlockProperty(db, 'bp-a', 'holder-a', 'prop-author')
+    addPropertyValue(db, 'v-mixed', 'bp-a', 'mixed')
+    addPropertyValue(db, 'v-placed', 'bp-a', 'placed')
+
+    const results = propertyValueSuggestions(ctxFor(db), 'prop-author', '', null)
+    expect(results.map(r => r.id)).toEqual(['placed'])
   })
 })
 

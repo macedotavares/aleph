@@ -20,9 +20,12 @@ The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
 1. **O5 — Value serialization & mixed-content values** (M)
-   - [ ] [BUG] Multi-values are joined with single spaces in the org file, which breaks any value containing a space. One `:KEY:` line per value. Part 1 Stage 3 needs this first.
-   - [ ] [BUG] A value holding text and a pill loses the pill on restart: the org file only carries the `[[id:…][label]]` reference. Decided 2026-08-27: promote mixed content only.
-   - [ ] [BUG] A value can hold a pill or text, never both ("Directed by @Chen Ka-wing"). Typing beside a pill works within a session since 2026-09-25, and is lost on restart until the item above lands.
+   - [x] [BUG] Multi-values are joined with single spaces in the org file, which breaks any value containing a space. One `:KEY:` line per value. Part 1 Stage 3 needs this first.
+     - Status: shipped 2026-09-25. One line per value had been written since 2026-05-11; O5 added the round-trip test. A label ending in `]` no longer splits into a stray value on every restart.
+   - [x] [BUG] A value holding text and a pill loses the pill on restart: the org file only carries the `[[id:…][label]]` reference. Decided 2026-08-27: promote mixed content only.
+     - Status: shipped 2026-09-25. Such a value is written on its drawer line, whole (`:director: Directed by [[id:…][Chen Ka-wing]]`), and reloads with its pill, still editable. Replaces the 2026-08-27 decision, as you chose.
+   - [x] [BUG] A value can hold a pill or text, never both ("Directed by @Chen Ka-wing"). Typing beside a pill works within a session since 2026-09-25, and is lost on restart until the item above lands.
+     - Status: shipped 2026-09-25. It survives a restart now, and the pill counts as a reference to its target again: badge, "Appears as Director", and the `is` / `references` search clauses.
 2. **O6 — Block notes** (M)
    - [ ] [FEATURE] Workflowy-style notes, Tana-style descriptions. Plain body text under the heading in the org file; shown under the node's text, smaller and subdued, visible when collapsed; added with a shortcut (e.g. Shift+Enter) or from the context menu. Useful for instructions on configuration nodes.
 3. **O7 — Orphaned Library copies made visible** (S)
@@ -93,6 +96,8 @@ After the queue:
 
 ### Org file & data integrity
 
+- [ ] [BUG] A link label ending in `]` or holding `]]` (a mention of a block titled "Q1 [draft]") should break like drawer values did: `walkLink` ends a label at its first `]]`, and the editor's link pattern admits no `]` in a label. Read from the code, not reproduced. O5 fixed drawer values with Org's own convention (`escapeOrgLabel`); the same helper needs to reach the 71 places that build link syntax. Found 2026-09-25.
+- [ ] [BUG] Children under a property value (Shift+Enter in a value cell) are never written to the org file: the value's block has no placement, so the writer never reaches it from Root, and a restart drops them. Read from the code during O5, not reproduced. Found 2026-09-25.
 - [ ] [BUG] A calendar block gains a Library placement on load. `por este rio acima`, a Sep-22 day block tagged `#album` with three ref-valued properties, comes back from a load and serialize with an extra `*** [[id:…]]` line at the end of the Library. Reproduces headlessly, so it's in `load.ts`'s repair passes (likely resurrection or the tag-template broadcast). Settles after one pass. Found 2026-09-22.
 - [ ] [BUG] `removePlacement` undo → redo → undo drifts: the undo recreates the placement with a fresh id, so the redo removes nothing. `reifyPlacementToWrapper` handles this by updating its command after redo; `removePlacement` and `convertToClone` don't. Found 2026-09-24.
 - [ ] [FEATURE] Live reload: pick up edits made to the org file outside Aleph (Emacs, `git pull`) without a restart. The archived sketch targets the Rust backend; its gotchas still apply (watch the directory, ignore our own writes, reload in one transaction, debounce). Notes: `docs/archive/fixes-and-improvements.md:285–346`.

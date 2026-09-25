@@ -13,7 +13,9 @@ import {
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   buildPropertySlugIndex,
+  escapeOrgLabel,
   flattenOrgLabel,
+  parsePropertyValues,
   placementKey,
   propertyDrawerKey,
   type PropertyDef,
@@ -112,16 +114,23 @@ export function loadSerializeData(db: Database): SerializeData {
   // 4. Linked ids, scanned from content in memory — no extra query.
   const linkedIds = new Set<string>()
   for (const [content] of blocks.values()) collectLinkedIds(content, linkedIds)
+  // Before step 5 adds the value refs: which blocks another block's content
+  // points at. A value block in this set has to keep its id.
+  const contentLinked = new Set(linkedIds)
 
   // 5. Property values, bulk. Every ref target also counts as linked, with no
   //    trash filter: a value on a trashed block still keeps its target alive.
   const propValues = new Map<string, Array<[string, string | null]>>()
+  const valueRefCount = new Map<string, number>()
   for (const r of db
     .prepare(
       'SELECT property_id, value, ref_block_id FROM block_property_values ORDER BY property_id, position ASC',
     )
     .all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>) {
-    if (r.ref_block_id !== null) linkedIds.add(r.ref_block_id)
+    if (r.ref_block_id !== null) {
+      linkedIds.add(r.ref_block_id)
+      valueRefCount.set(r.ref_block_id, (valueRefCount.get(r.ref_block_id) ?? 0) + 1)
+    }
     const list = propValues.get(r.property_id)
     const entry: [string, string | null] = [r.value, r.ref_block_id]
     if (list) list.push(entry)
@@ -174,13 +183,38 @@ export function loadSerializeData(db: Database): SerializeData {
 
   // 6b. One drawer entry per VALUE. A property row with no values contributes
   //     nothing at all — not even an empty key line.
-  const blockProps = new Map<string, Array<readonly [string, string]>>()
-  for (const r of db
+  const propRows = db
     .prepare(
       'SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp ' +
         'ORDER BY bp.block_id, bp.created_at ASC',
     )
-    .all() as Array<{ block_id: string; id: string; key: string; property_id: string | null }>) {
+    .all() as Array<{ block_id: string; id: string; key: string; property_id: string | null }>
+  const holders = new Set(
+    propRows.filter(r => (propValues.get(r.id)?.length ?? 0) > 0).map(r => r.block_id),
+  )
+  const placed = new Set([...children.values()].flat())
+
+  // A value whose block holds text beside a pill is written on its line,
+  // whole: `:director: Directed by [[id:X][Chen Ka-wing]]` (O5). The block has
+  // no heading to carry that content, and a Library placement would count as
+  // a second rendering and turn the cell into a pill. So only when the line
+  // says everything the block holds: no placement, children, tags, properties
+  // or kind, one value pointing at it, nothing linking to it, and content the
+  // parser reads back as one whole value. Anything else keeps its id link.
+  const ownLine = (refId: string): string | null => {
+    const content = blocks.get(refId)?.[0]
+    if (content === undefined || !content.includes('[[id:') || content.includes('\n')) return null
+    if (placed.has(refId) || children.has(refId) || tags.has(refId) || holders.has(refId)) return null
+    if (blockKinds.has(refId) || templateTags.has(refId) || templateSources.has(refId)) return null
+    if (isTemplateSource.has(refId) || contentLinked.has(refId)) return null
+    if ((valueRefCount.get(refId) ?? 0) !== 1) return null
+    const line = content.trim()
+    const read = parsePropertyValues(line)
+    return read.length === 1 && read[0]![1] === null && read[0]![0] === line ? line : null
+  }
+
+  const blockProps = new Map<string, Array<readonly [string, string]>>()
+  for (const r of propRows) {
     const vals = propValues.get(r.id)
     if (vals === undefined || vals.length === 0) continue
 
@@ -193,10 +227,13 @@ export function loadSerializeData(db: Database): SerializeData {
 
     const entries = blockProps.get(r.block_id) ?? []
     for (const [value, refId] of vals) {
+      const line = refId !== null ? ownLine(refId) : null
       entries.push(
-        refId !== null
-          ? ([serializedKey, `[[id:${refId}][${flattenOrgLabel(value)}]]`] as const)
-          : ([serializedKey, value] as const),
+        line !== null
+          ? ([serializedKey, line] as const)
+          : refId !== null
+            ? ([serializedKey, `[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`] as const)
+            : ([serializedKey, value] as const),
       )
     }
     blockProps.set(r.block_id, entries)

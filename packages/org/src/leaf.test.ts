@@ -12,7 +12,7 @@ import {
   propertyDrawerKey,
   resolveDrawerKey,
 } from './slugify.js'
-import { parseOrgLink, flattenOrgLabel, parseSolePlacementHeading } from './links.js'
+import { escapeOrgLabel, parseOrgLink, flattenOrgLabel, parseSolePlacementHeading, unescapeOrgLabel } from './links.js'
 import { indexToKey } from './position.js'
 import { parseHeadingTags } from './heading-tags.js'
 import { extractInlineLinks, parsePropertyValues } from './property-values.js'
@@ -270,5 +270,33 @@ describe('drawer-value scanners', () => {
 
   it('extractInlineLinks survives multibyte labels', () => {
     expect(extractInlineLinks('a [[id:x][Reunião]] b')).toEqual([['x', 'Reunião']])
+  })
+
+  // O5 (docs/plans/o5-value-serialization.md). Not ported from Rust.
+  it('a line holding text beside a pill is one value, whole', () => {
+    expect(parsePropertyValues('Directed by [[id:x][Chen Ka-wing]]')).toEqual([
+      ['Directed by [[id:x][Chen Ka-wing]]', null],
+    ])
+    expect(parsePropertyValues('[[id:x][Chen Ka-wing]], restored')).toEqual([
+      ['[[id:x][Chen Ka-wing]], restored', null],
+    ])
+  })
+
+  it('a label ending in ] survives, escaped or as an older build wrote it', () => {
+    expect(parsePropertyValues(`[[id:w][${escapeOrgLabel('Q1 [draft]')}]]`)).toEqual([['Q1 [draft]', 'w']])
+    expect(parsePropertyValues('[[id:w][Q1 [draft]]]')).toEqual([['Q1 [draft]', 'w']])
+    expect(extractInlineLinks(`see [[id:w][${escapeOrgLabel('a]]b')}]] ok`)).toEqual([['w', 'a]]b']])
+  })
+})
+
+describe('escapeOrgLabel', () => {
+  it('breaks every ]] and a trailing ] the way Org does, and back', () => {
+    expect(escapeOrgLabel('Q1 [draft]')).toBe('Q1 [draft]​')
+    expect(escapeOrgLabel('a]]b')).toBe('a]​]b')
+    expect(escapeOrgLabel(']]]')).toBe(']​]​]​')
+    expect(escapeOrgLabel('plain [text] here')).toBe('plain [text] here')
+    for (const label of ['Q1 [draft]', 'a]]b', ']]]', 'plain']) {
+      expect(unescapeOrgLabel(escapeOrgLabel(label))).toBe(label)
+    }
   })
 })

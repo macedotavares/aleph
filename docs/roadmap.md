@@ -14,7 +14,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
 | **Part 1 — Tag & property layer** | Stages 1–2 shipped; 3–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
-| **Part 3 — Outliner fundamentals** | O1–O4 shipped. **O5 is next.** |
+| **Part 3 — Outliner fundamentals** | O1–O5 shipped. **O6 is next.** |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -155,12 +155,10 @@ per-tag type overrides are wanted, that's a separate scope.
    `referenceTagFilter?: string`, `inverseName?: string`,
    `inverseInline?: boolean`). Avoids forking the type enum across
    schema, search, and editors.
-2. **Org serialization.** Multi-values currently join with single
-   spaces (in the `packages/org` serializer). Lossy for any select option
-   containing a space, ambiguous for free text. Switch to one
-   `:KEY:` line per value (org-mode supports repeated drawer keys)
-   **before Stage 3 lands**. Forward-only migration; existing files
-   keep parsing.
+2. **Org serialization.** Settled: one `:KEY:` line per value has been
+   written since 2026-05-11, and O5 (2026-09-25) added the round-trip test
+   through SQLite. The legacy space-joined form still parses. A value that
+   holds text beside a pill is written on its line, whole.
 3. **Signed-block round-trip.** Whatever shape we land for typed
    values must serialize cleanly to canonical JSON (SPEC §9.3). Keep
    the wire shape on `TypedValue` in
@@ -606,6 +604,7 @@ under Next up.
 | O2b | Search node criteria & value picker | 2026-09-25 | [`o2b-search-criteria.md`](./plans/o2b-search-criteria.md) |
 | O3 | Selection model & batch operations | 2026-09-25 | [`o3-selection-batch.md`](./plans/o3-selection-batch.md) |
 | O4 | Focus continuity & titles as rows | 2026-09-25 | [`o4-titles-as-rows.md`](./plans/o4-titles-as-rows.md) |
+| O5 | Value serialization & mixed-content values | 2026-09-25 | [`o5-value-serialization.md`](./plans/o5-value-serialization.md) |
 
 ### Suggested order
 
@@ -637,71 +636,6 @@ Rationale:
   Part 3 and it's gated on O5's serializer work. Everything before it
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
-
-### Stage O5 — Value serialization & mixed-content values (M)
-
-**Three related problems, one concern: values that are more than a bare
-reference.** (1) and (2) share the value-writing code in `packages/org`; (3)
-is the UI half of the same story and can't ship correctly without (2).
-
-1. **Multi-value serialization** — values currently join with single
-   spaces, which is lossy for any value containing a space and
-   ambiguous for free text. Switch to one `:KEY:` line per value
-   (org-mode supports repeated drawer keys). This is cross-cutting
-   concern #2 in Part 1 and a **hard prereq for Stage 3**.
-2. **Orphan value blocks lose pills across restart** — the org
-   file encodes only `[[id:VALUE][label]]`, and an orphan value block
-   has no heading of its own to carry mixed text+pill content, so the
-   resurrect pass rebuilds it as plain text.
-3. **A value can't hold a pill *and* text**, moved here
-   from O1 on 2026-08-28. Picking a suggestion calls
-   `rebindPropertyValueRef`, which points the value's `ref_block_id` at
-   the target — the value *becomes* the reference and has no content of
-   its own, so nothing can be typed alongside the resulting clone pill.
-   A normal outline row has no such limit ("Directed by @Chen Ka-wing"),
-   and the backlog item asks for exactly that parity.
-
-   Likely shape: picking a suggestion inserts a *pill into the value's
-   own orphan content* (as `insertPillAtCursor` does in a normal row)
-   rather than hard-rebinding. A sole-link value still collapses to a
-   clone via the existing `handleBlur` ladder, so the common case is
-   unchanged; a value with text alongside stays an orphan with mixed
-   content — which is why this belongs with (2) rather than in O1: mixed
-   content doesn't survive a restart until (2) lands.
-
-   **Open for the planning pass**: the current hard rebind is what makes
-   a value count as a clone of its target (reference counts, "cloned in"
-   listings). Establish whether routing through pill-content preserves
-   those counts before changing the pick behaviour.
-
-**Decided 2026-08-27 — promote mixed content only.** A value
-block whose content is *mixed* text+pill gets a Library placement so
-its content survives serialization. Sole-link values are left exactly
-as they are — the rebind logic already round-trips those correctly, so
-promoting them would add Library noise for no fidelity gain.
-
-    "Directed by @Chen Ka-wing"  -> promoted (mixed)
-    "@Chen Ka-wing"              -> unchanged (sole link)
-
-The detection lives wherever the value block's content is parsed for
-pills; plan where the promotion fires (on write, not on read) so a
-reload can't create placements as a side effect.
-
-**Found 2026-09-25 — a Library placement makes the value a pill.** A
-row rests as a pill when its block has more than one rendering, and a
-promoted value has two: the Library placement and the value itself. So
-the promoted value would come back to its cell as an atomic pill that
-can't be typed into. The reify-on-type path did exactly this until
-2026-09-25: each keystroke beside a pill value made a Library wrapper,
-the cell showed the new wrapper as a pill, and the next key reified
-again. The planning pass has to settle this first: give mixed content
-a home that doesn't count as a rendering, or stop counting a value's
-own promotion in the pill rule.
-
-**Migration**: forward-only, existing files keep parsing (CLAUDE §6).
-
-**Verification**: round-trip a value containing spaces, a multi-value
-property, and a mixed text+pill value through a full app restart.
 
 ### Stage O6 — Block notes / descriptions (M)
 
@@ -773,8 +707,11 @@ Settled questions, kept here so they aren't relitigated:
 
 - **Search query storage** → keep JSON, store property key
   instead of `propertyId` UUID. See O2. *(2026-08-27)*
-- **Orphan value pills** → promote mixed text+pill content only.
-  See O5. *(2026-08-27)*
+- **Mixed text+pill values** → written on the value's drawer line, whole,
+  and a pill inside a value counts as a reference to its target. Replaces
+  "promote mixed content only" (2026-08-27). See
+  [`plans/o5-value-serialization.md`](./plans/o5-value-serialization.md).
+  *(2026-09-25)*
 - **Orphaned Library copies** → keep, make visible. See O7.
   *(2026-08-27)*
 - **Search results leave out the workspace's structure**: anchors,

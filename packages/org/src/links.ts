@@ -72,6 +72,23 @@ export function walkLink(
   return null
 }
 
+const ZWSP = '​'
+
+/**
+ * A link label as Org itself writes one (`org-link-make-string`): a zero-width
+ * space breaks every `]]` inside the label and follows a trailing `]`. Without
+ * it `[[id:W][Q1 [draft]]]` ends at the first `]]`, in Emacs as in every
+ * scanner here, and the last `]` spills out of the link.
+ */
+export function escapeOrgLabel(label: string): string {
+  return label.replace(/\](?=\])/gu, `]${ZWSP}`).replace(/\]$/u, `]${ZWSP}`)
+}
+
+/** The label `escapeOrgLabel` was given. */
+export function unescapeOrgLabel(label: string): string {
+  return label.replaceAll(`]${ZWSP}`, ']')
+}
+
 /**
  * Collapse every `[[id:UUID][LABEL]]`, recursively, to its plain-text label.
  * Nested links are flattened so the org file emits a single clean label.

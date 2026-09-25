@@ -385,3 +385,81 @@ planning; this may close an existing audit item.
 **Verification**: delete the last row in a view, hoist from a
 keyboard-only flow, and confirm focus lands somewhere sensible every
 time. Right-click a hoisted title and a normal row — same menu.
+
+### Stage O5 — Value serialization & mixed-content values (M) ✅ (shipped 2026-09-25)
+
+**Plan**: [`plans/o5-value-serialization.md`](../plans/o5-value-serialization.md)
+
+**Shipped**: item 1 had already shipped (one `:KEY:` line per value since
+2026-05-11); O5 added its round-trip test. A drawer label ending in `]` no
+longer splits into a stray value on every restart: labels are written the way
+Org writes them, and the older unescaped form still reads. A value holding
+text beside a pill is written on its drawer line, whole, and reloads with its
+pill, unplaced and editable. This replaced the 2026-08-27 "promote mixed
+content only" decision (user, 2026-09-25). A pill inside a value now counts as
+a reference to its target: the badge, "Appears as <Prop>", and search clauses
+(`references`, `is`) all see it, which undid a drop live since 2026-09-25.
+A hand-written free-text value is no longer filed in the Library on load.
+
+**Three related problems, one concern: values that are more than a bare
+reference.** (1) and (2) share the value-writing code in `packages/org`; (3)
+is the UI half of the same story and can't ship correctly without (2).
+
+1. **Multi-value serialization** — values currently join with single
+   spaces, which is lossy for any value containing a space and
+   ambiguous for free text. Switch to one `:KEY:` line per value
+   (org-mode supports repeated drawer keys). This is cross-cutting
+   concern #2 in Part 1 and a **hard prereq for Stage 3**.
+2. **Orphan value blocks lose pills across restart** — the org
+   file encodes only `[[id:VALUE][label]]`, and an orphan value block
+   has no heading of its own to carry mixed text+pill content, so the
+   resurrect pass rebuilds it as plain text.
+3. **A value can't hold a pill *and* text**, moved here
+   from O1 on 2026-08-28. Picking a suggestion calls
+   `rebindPropertyValueRef`, which points the value's `ref_block_id` at
+   the target — the value *becomes* the reference and has no content of
+   its own, so nothing can be typed alongside the resulting clone pill.
+   A normal outline row has no such limit ("Directed by @Chen Ka-wing"),
+   and the backlog item asks for exactly that parity.
+
+   Likely shape: picking a suggestion inserts a *pill into the value's
+   own orphan content* (as `insertPillAtCursor` does in a normal row)
+   rather than hard-rebinding. A sole-link value still collapses to a
+   clone via the existing `handleBlur` ladder, so the common case is
+   unchanged; a value with text alongside stays an orphan with mixed
+   content — which is why this belongs with (2) rather than in O1: mixed
+   content doesn't survive a restart until (2) lands.
+
+   **Open for the planning pass**: the current hard rebind is what makes
+   a value count as a clone of its target (reference counts, "cloned in"
+   listings). Establish whether routing through pill-content preserves
+   those counts before changing the pick behaviour.
+
+**Decided 2026-08-27 — promote mixed content only.** A value
+block whose content is *mixed* text+pill gets a Library placement so
+its content survives serialization. Sole-link values are left exactly
+as they are — the rebind logic already round-trips those correctly, so
+promoting them would add Library noise for no fidelity gain.
+
+    "Directed by @Chen Ka-wing"  -> promoted (mixed)
+    "@Chen Ka-wing"              -> unchanged (sole link)
+
+The detection lives wherever the value block's content is parsed for
+pills; plan where the promotion fires (on write, not on read) so a
+reload can't create placements as a side effect.
+
+**Found 2026-09-25 — a Library placement makes the value a pill.** A
+row rests as a pill when its block has more than one rendering, and a
+promoted value has two: the Library placement and the value itself. So
+the promoted value would come back to its cell as an atomic pill that
+can't be typed into. The reify-on-type path did exactly this until
+2026-09-25: each keystroke beside a pill value made a Library wrapper,
+the cell showed the new wrapper as a pill, and the next key reified
+again. The planning pass has to settle this first: give mixed content
+a home that doesn't count as a rendering, or stop counting a value's
+own promotion in the pill rule.
+
+**Migration**: forward-only, existing files keep parsing (CLAUDE §6).
+
+**Verification**: round-trip a value containing spaces, a multi-value
+property, and a mixed text+pill value through a full app restart.

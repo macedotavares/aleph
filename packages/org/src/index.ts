@@ -33,8 +33,10 @@ export {
   slugifyPropertyName,
 } from './slugify.js'
 export {
+  escapeOrgLabel,
   flattenOrgLabel,
   parseOrgLink,
   parseSolePlacementHeading,
+  unescapeOrgLabel,
   walkLink,
 } from './links.js'

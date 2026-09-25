@@ -251,13 +251,38 @@ test.describe('other keys beside a pill value', () => {
         await expect(row.locator('.block-editor-input .inline-link')).toHaveText('Anchor target')
         await expect(valuesOf(page, 'status')).toHaveCount(3)
         await page.locator('.hoist-title, .section-title').first().click()
-        await expect.poll(() => orgFile(ws)).toContain('Anchor target zzz')
+        // The text and the pill are the value's own content, on its drawer line.
+        await expect.poll(() => orgFile(ws)).toMatch(/^:status: \[\[id:[^\]]+\]\[Anchor target\]\] zzz$/m)
         // No wrapper heading in Library, and the shared block keeps its text.
         expect(orgFile(ws)).not.toMatch(/^\*+ \[\[id:[^\]]+\]\[Anchor target\]\]/m)
         expect(orgFile(ws)).toMatch(/^\*+ Anchor target$/m)
       })
     })
   }
+
+  // O5: the org file used to carry only the flattened label, so a restart
+  // brought the value back as plain text.
+  test('a restart keeps the pill and the text beside it, still editable', async () => {
+    await withDraft(async (page, ws) => {
+      await caretRightOf(page, 'status', 1)
+      await page.keyboard.type('zzz', { delay: 40 })
+      await page.locator('.hoist-title, .section-title').first().click()
+      await expect.poll(() => orgFile(ws)).toMatch(/\]\[Anchor target\]\] zzz$/m)
+
+      const reopened = await ws.reopen()
+      await openDraft(reopened)
+      const row = valuesOf(reopened, 'status').nth(1)
+      await expect(row.locator('.block-editor-input')).toHaveText('Anchor target zzz')
+      await expect(row.locator('.block-editor-input .inline-link')).toHaveText('Anchor target')
+      await expect(row.locator('.pill-widget')).toHaveCount(0)
+      await expect(valuesOf(reopened, 'status')).toHaveCount(3)
+
+      await row.locator('.block-editor-input').click()
+      await reopened.keyboard.press('End')
+      await reopened.keyboard.type('y')
+      await expect(row.locator('.block-editor-input')).toHaveText('Anchor target zzzy')
+    })
+  })
 
   test('undo takes the typed text back to the pill', async () => {
     await withDraft(async (page) => {

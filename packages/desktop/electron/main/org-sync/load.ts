@@ -629,7 +629,7 @@ function loadBlockTree(
         return true
       })
 
-      const legacyValue = parsedValues.map(([v]) => v).join(', ')
+      const legacyValue = parsedValues.map(([v, r]) => (r === null ? stripOrgLinks(v) : v)).join(', ')
       const displayKey =
         propertyId !== null ? (lookups.propDefNames.get(propertyId) ?? key) : key
 
@@ -644,19 +644,18 @@ function loadBlockTree(
         // Every value needs a backing block, so the UI always has an outline
         // item to render rather than a bare pill.
         let actualRefId = refId
+        let label = val
         if (actualRefId === null) {
+          // A whole-line value: free text, or text holding pills (O5). Its
+          // block holds the line as written, the label is its plain text, and
+          // it stays unplaced like every value block the app makes. It used to
+          // get a Library placement here, which counts as a second rendering
+          // and turned the cell into a pill that can't be typed into.
           actualRefId = randomUUID()
           insertValueBlock.run(actualRefId, val, now, now)
-          // PORT NOTE: `z<4 hex>` is not a valid fractional-index key either.
-          insertPlacement.run(
-            randomUUID(),
-            actualRefId,
-            LIBRARY_BLOCK_ID,
-            `z${actualRefId.slice(0, 4)}`,
-            now,
-          )
+          label = stripOrgLinks(val)
         }
-        insertValue.run(randomUUID(), actualPropId, val, actualRefId, pos, now, now)
+        insertValue.run(randomUUID(), actualPropId, label, actualRefId, pos, now, now)
       })
     }
 

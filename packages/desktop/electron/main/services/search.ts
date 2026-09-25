@@ -9,7 +9,7 @@ import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { ftsPhrase } from './placements.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, ftsPhrase } from './placements.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -116,9 +116,22 @@ const FILLED_VALUES_SQL =
  * A value's text, as its cell displays it: the content of the block it
  * points at, or the stored string when it points at none. The stored
  * `bpv.value` of a ref-backed value is only a label, and it has been seen
- * empty while the block held the text.
+ * empty while the block held the text. A block whose content holds pills
+ * reads through its label, which is that content with the links stripped:
+ * "Directed by Chen Ka-wing", without the `[[id:` markup.
  */
-const VALUE_TEXT_SQL = 'CASE WHEN bpv.ref_block_id IS NULL THEN bpv.value ELSE vb.content END'
+const VALUE_TEXT_SQL =
+  'CASE WHEN bpv.ref_block_id IS NULL THEN bpv.value ' +
+  "WHEN instr(vb.content, '[[id:') > 0 THEN bpv.value ELSE vb.content END"
+
+/**
+ * The value `vb` holds a pill of `?` beside text (O5): its block has no
+ * placement and links the target, so "director is Chen Ka-wing" matches
+ * "Directed by @Chen Ka-wing". Binds one `?`: the target.
+ */
+const VALUE_MENTIONS_SQL =
+  "(instr(vb.content, '[[id:' || ? || ']') > 0 " +
+  'AND NOT EXISTS (SELECT 1 FROM placements pv WHERE pv.block_id = vb.id))'
 
 /**
  * Render a filter node into a SQL fragment that evaluates to true/false for
@@ -266,11 +279,11 @@ function relationSql(relation: SearchRelation, target: string, params: string[])
       const links = linksToSql(target, params)
       params.push(target)
       const clones = PARENT_OF_SQL
-      params.push(target)
+      params.push(target, target, target)
       const values =
         'EXISTS (SELECT 1 FROM block_properties bp ' +
         'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
-        'WHERE bp.block_id = b.id AND bpv.ref_block_id = ?)'
+        `WHERE bp.block_id = b.id AND (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})))`
       return `(${links} OR ${clones} OR ${values})`
     }
   }
@@ -366,8 +379,8 @@ export function hasValuesSql(
 /** One value of a clause matched against `bpv` / `vb`, by reference or by text. */
 function valueMatchSql(v: TypedValue, params: string[]): string {
   if (v.refBlockId !== undefined && v.refBlockId !== null) {
-    params.push(v.refBlockId)
-    return 'bpv.ref_block_id = ?'
+    params.push(v.refBlockId, v.refBlockId)
+    return `(bpv.ref_block_id = ? OR ${VALUE_MENTIONS_SQL})`
   }
   params.push(resolvedValue(v))
   return `${VALUE_TEXT_SQL} = ?`
@@ -436,6 +449,8 @@ export function compareValuesSql(
  */
 function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
   if (v.refBlockId !== undefined && v.refBlockId !== null) {
+    // Equality, and `neq` through it, also sees a pill beside text.
+    if (sqlOp === '=') return valueMatchSql(v, params)
     params.push(v.refBlockId)
     return `bpv.ref_block_id ${sqlOp} ?`
   }
