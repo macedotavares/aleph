@@ -943,8 +943,10 @@ blank box. Decided 2026-09-25.
   marks it.
 - X is picked with O2's node picker.
 
-**Decide first**: whether `is_reference` placements count for the
-structure criteria.
+**Decided 2026-09-25: a clone counts.** A clone is the block itself, so
+every placement is a real position: a block cloned under X is a child of
+X, and `descendant of X` reaches the block's children through the clone.
+`is_reference` placements count exactly like the rest.
 
 **Deferred** (in `fixes_and_improvements.md`): X relative to the search
 node ("this node's parent", "the page this sits on"), and the shape
