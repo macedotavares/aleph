@@ -1071,8 +1071,16 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
     [LIBRARY_BLOCK_ID, ftsQuery, tagPattern],
   )
 
-  const items = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
+  return decorateSearchItems(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
+}
 
+/**
+ * Fill in what a mention / global-search row displays beyond the block
+ * itself: its reference count, its #tags and the breadcrumb of its
+ * canonical placement. Batched, one query per kind for the whole list.
+ */
+function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] {
+  const { db } = ctx
   const ids = items.map((i) => i.block.id)
   const mentionCounts = batchCountBlockMentions(ctx, ids)
 
@@ -1121,6 +1129,23 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
     }
   }
   return items
+}
+
+/**
+ * One block as a row: its canonical placement (Library first, else the
+ * oldest), decorated like a search hit. Null for a block that is gone or in
+ * the trash. The search node's node clause renders its target through this
+ * (O2b), as a real outline row.
+ */
+export function getBlockRow(ctx: Ctx, blockId: string): BlockWithPlacement | null {
+  const rows = rawRows(
+    ctx.db,
+    `${SEARCH_ROW_SELECT}
+         WHERE b.id = ? AND b.id NOT IN (SELECT block_id FROM trash)`,
+    [LIBRARY_BLOCK_ID, blockId],
+  )
+  if (rows.length === 0) return null
+  return decorateSearchItems(ctx, rows.map(toSearchItem))[0] ?? null
 }
 
 /**

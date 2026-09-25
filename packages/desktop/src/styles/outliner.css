@@ -3077,6 +3077,18 @@ body.outliner-dnd-active * {
   border-radius: var(--radius-md);
   padding: 4px 8px;
   position: relative;
+  /* The grip, the clause and the remove button stay on one line; the
+     clause wraps inside its own box. `.search-setup-row` wraps, which put
+     the grip on a line of its own whenever a long value overflowed. */
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+/* Grip and remove button sit on the first line of controls (28px). */
+.search-clause-row > .search-clause-drag-handle,
+.search-clause-row > .remove-button {
+  align-self: flex-start;
+  height: 28px;
 }
 
 /* Drag-reorder. The grip is a small icon on the row's left edge; only
@@ -3181,10 +3193,32 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .search-clause-property,
 .search-clause-body {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
   gap: 6px;
   flex: 1;
+  min-width: 0;
   position: relative;
+}
+
+/* Labels and selects keep the 28px control line; values below may wrap. */
+.search-clause-body > .search-clause-subject,
+.search-clause-tag > .search-clause-subject {
+  line-height: 28px;
+}
+
+/* The node clause's value: a small outline holding the picked node as a
+   real row, which wraps like any row. */
+.search-clause-nodes {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.search-clause-missing {
+  display: block;
+  line-height: 28px;
+  color: var(--ink-faint);
+  font-size: var(--text-small);
 }
 
 .search-clause-property-select,
@@ -3252,8 +3286,23 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   gap: 4px;
   flex-wrap: wrap;
   align-items: center;
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 28px;
   position: relative;
+}
+
+/* A value can be a paragraph. The chip primitive is one fixed-height line,
+   so here it grows downward and breaks inside the text, never past the
+   row. */
+.search-clause-values .search-clause-chip {
+  height: auto;
+  min-height: 19px;
+  max-width: 100%;
+  padding-block: 2px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .search-clause-chip {
@@ -3357,6 +3406,25 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+}
+
+/* The label gives way to the count, never the other way round. */
+.picker-item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-item-meta {
+  flex-shrink: 0;
+}
+
+/* A date threshold in a clause is drawn as a date pill, at the control
+   row's size. */
+.search-clause-single-value .inline-link {
+  font-size: var(--text-small);
 }
 
 /* A count or other note on the right of an entry, in words, never a chip. */
@@ -3370,6 +3438,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   border: none;
   padding: 0;
   color: inherit;
+  text-align: left;
   cursor: pointer;
 }
 

@@ -168,6 +168,8 @@
 			- [x] child of, parent of, descendant of, ancestor of
 			- [x] created / edited before, after, in the last N days
 			- [x] property clause values picked from the property’s options and the values in use, with counts
+			- [x] a node clause shows its node as a real outline row, and long values wrap inside the panel (2026-09-25)
+			- [ ] the node picker (node clause, `move to…`) is empty until something is typed; offer recent or nearby nodes
 			- [ ] later: X relative to the search node (“this node’s parent”, “the page this sits on”), so a search node in a tag template works on every tagged block
 			- [ ] later: has no tags, has children / has none, placed in more than one spot
 		- [x] a new search node’s title starts empty, with “Untitled search” in grey; the first key typed replaces it, and the space in “? ” is dropped (2026-09-25)

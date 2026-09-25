@@ -396,6 +396,10 @@ export async function reorderPropertyValues(propertyId: string, valueIds: string
   return invoke<void>('reorder_property_values', { propertyId, valueIds })
 }
 
+export async function getBlockRow(blockId: string): Promise<BlockWithPlacement | null> {
+  return invoke<BlockWithPlacement | null>('get_block_row', { blockId })
+}
+
 export async function getPropertyValueCounts(propertyId: string): Promise<PropertyValueCount[]> {
   return invoke<PropertyValueCount[]>('get_property_value_counts', { propertyId })
 }

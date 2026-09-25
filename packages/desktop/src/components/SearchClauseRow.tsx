@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import type { PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TypedValue } from '@aleph/shared'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { ChipPicker } from './picker/ChipPicker.js'
-import type { PickerItem } from './picker/PickerPopover.js'
+import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
+import { OutlineItem } from './OutlineItem.js'
+import { AddBlockRow } from './AddBlockRow.js'
+import { listingRow } from '../lib/decoration.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { searchBlockItems } from './picker/blockItems.js'
-import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
+import { contentToPlainText } from '../lib/render-links.js'
 import { loadPropertyValueEntries } from '../lib/property-value-entries.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
-import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
+import { dayContextFromAncestors, formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
 
 // Op options per property type. Each option's label is self-contained
@@ -360,33 +364,32 @@ function RelationClauseEditor({
   clause: Extract<ClauseDraft, { kind: 'relation' }>
   onChange: (patch: Partial<ClauseDraft>) => void
 }) {
-  // The target's title, looked up; null once it is known to be gone.
-  const [label, setLabel] = useState<string | null | undefined>(undefined)
+  const { navigateToBlock } = useNavigationContext()
+  // The target as a row; null once it is known to be gone.
+  const [row, setRow] = useState<BlockWithPlacement | null | undefined>(undefined)
+  const [picking, setPicking] = useState(false)
+  const addRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!clause.target) {
-      setLabel(undefined)
+      setRow(undefined)
       return
     }
     let cancelled = false
-    void Promise.all([
-      localDataService.getBlock(clause.target),
-      localDataService.isBlockTrashed(clause.target),
-    ]).then(([block, trashed]) => {
-      if (cancelled) return
-      setLabel(block && !trashed ? blockTitleText(block) : null)
+    void localDataService.getBlockRow(clause.target).then((next) => {
+      if (!cancelled) setRow(next)
     })
     return () => {
       cancelled = true
     }
   }, [clause.target])
 
-  const selected: PickerItem[] = clause.target
-    ? [
-        label === null
-          ? { id: clause.target, label: 'missing', muted: true, title: 'This node no longer exists' }
-          : { id: clause.target, label: label ?? '…' },
-      ]
-    : []
+  // The row's ancestors are absolute, so whatever path OutlineItem hands
+  // back is one too.
+  const hoist = useCallback(
+    (blockId: string, ancestorIds: string[], fullPath?: string[]) =>
+      navigateToBlock(blockId, fullPath ?? ancestorIds),
+    [navigateToBlock],
+  )
 
   return (
     <div className="search-clause-body">
@@ -402,16 +405,49 @@ function RelationClauseEditor({
           </option>
         ))}
       </select>
-      <ChipPicker
-        single
-        noun="node"
-        placeholder="search nodes"
-        emptyText="Type to search."
-        selected={selected}
-        load={(q) => searchBlockItems(q)}
-        onPick={(item) => onChange({ target: item.id })}
-        onRemove={() => onChange({ target: '' })}
-      />
+      {/* The picked node is a real outline row (rule §10, "everything is a
+          node"): it wraps like any row, and its bullet, menu and editor
+          work as they do in the outline. The query stores only its id. */}
+      <div className="search-clause-nodes">
+        {row ? (
+          <OutlineItem
+            item={row}
+            parentBlockId={row.placement.parentId ?? ''}
+            grandparentBlockId={null}
+            siblings={[row]}
+            selfIndex={0}
+            ancestorIds={(row.ancestors ?? []).map((a) => a.blockId)}
+            onHoist={hoist}
+            // A day node reads "Friday, 1 May", as in any listing.
+            calendarMeta={
+              /^\d+$/.test(row.block.content.trim()) ? dayContextFromAncestors(row.ancestors ?? []) ?? null : null
+            }
+            disableMorph
+            decorationOverrides={listingRow({ editors: true })}
+            menuExtras={[{ label: 'Remove from search', onSelect: () => onChange({ target: '' }) }]}
+          />
+        ) : row === null ? (
+          <span className="search-clause-missing">This node no longer exists.</span>
+        ) : null}
+        {!row && (
+          <div ref={addRef}>
+            <AddBlockRow label="Pick a node" onAdd={() => setPicking((p) => !p)} />
+          </div>
+        )}
+        {picking && (
+          <PickerPopover
+            anchorEl={addRef.current}
+            load={(q) => searchBlockItems(q)}
+            placeholder="search nodes"
+            emptyText="Type to search."
+            onPick={(item) => {
+              setPicking(false)
+              onChange({ target: item.id })
+            }}
+            onClose={() => setPicking(false)}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -672,7 +708,7 @@ function ValuePicker({
           label,
           content: (
             <span className="picker-item-row">
-              <span>{label}</span>
+              <span className="picker-item-label">{label}</span>
               <span className="picker-item-meta">{e.count}</span>
             </span>
           ),

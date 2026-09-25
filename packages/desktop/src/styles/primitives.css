@@ -176,6 +176,13 @@
     box-shadow var(--motion-quick) var(--ease-out);
 }
 
+/* A search clause's fields sit in a row of selects, which are at
+   --text-small; a field there matches them. */
+.search-clause-input,
+.search-clause-input-number {
+  font-size: var(--text-small);
+}
+
 .input::placeholder,
 .search-clause-input::placeholder,
 .block-tag-input::placeholder {

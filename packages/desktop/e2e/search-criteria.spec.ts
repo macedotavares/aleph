@@ -54,7 +54,8 @@ async function results(page: Page): Promise<string[]> {
     const item = own?.closest('.outline-item')
     const out = new Set<string>()
     for (const el of item?.querySelectorAll('.block-editor-input') ?? []) {
-      if (el === own) continue
+      // The panel's own rows (a node clause's picked node) aren't results.
+      if (el === own || el.closest('.search-setup-panel')) continue
       const t = (el.textContent ?? '').trim()
       if (t) out.add(t)
     }
@@ -75,12 +76,14 @@ test('node, text and date clauses', async () => {
     await addButton(page, '+ Node').click()
     const node = page.locator('.search-clause-row').last()
     await node.locator('.search-clause-op-select').selectOption('descendant-of')
-    await node.locator('.search-clause-add-value').click()
+    await node.locator('.search-clause-nodes .outline-item-add-row').click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('Reading')
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Reading list'])
     await page.keyboard.press('Enter')
-    await expect(node.locator('.search-clause-chip')).toHaveText(['Reading list×'])
+    // The picked node is a real outline row, not a chip.
+    await expect(node.locator('.search-clause-nodes .outline-item .block-editor-input').first()).toHaveText('Reading list')
+    await expect(node.locator('.search-clause-nodes .outline-item-add-row')).toHaveCount(0)
     expect(await results(page)).toEqual(['About the sea', 'Chapter one', 'Dune'])
     await expect.poll(() => org(ws.dir)).toContain(`{"kind":"relation","relation":"descendant-of","target":"${id(1)}"}`)
 

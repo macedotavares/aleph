@@ -137,6 +137,8 @@ export interface LocalDataService {
   addBlockProperty(blockId: string, propertyId: string): Promise<void>
   reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
   getPropertyValueCounts(propertyId: string): Promise<PropertyValueCount[]>
+  /** One block as a row, on its canonical placement; null when gone. */
+  getBlockRow(blockId: string): Promise<BlockWithPlacement | null>
   getPropertyValueSuggestions(
     propertyDefId: string,
     query: string,
@@ -266,6 +268,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.reorderPropertyValues(propertyId, valueIds)
   }
   getPropertyValueCounts(propertyId: string) { return ipc.getPropertyValueCounts(propertyId) }
+  getBlockRow(blockId: string) { return ipc.getBlockRow(blockId) }
   getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null) {
     return ipc.getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
   }
