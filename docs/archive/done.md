@@ -9,6 +9,12 @@ shipped stage write-ups.
 
 ## To 2026-09-25
 
+- [x] O5: [BUG] Multi-values are joined with single spaces in the org file, which breaks any value containing a space. One `:KEY:` line per value. Part 1 Stage 3 needs this first.
+  - Status: shipped 2026-09-25. One line per value had been written since 2026-05-11; O5 added the round-trip test. A label ending in `]` no longer splits into a stray value on every restart.
+- [x] O5: [BUG] A value holding text and a pill loses the pill on restart: the org file only carries the `[[id:…][label]]` reference. Decided 2026-08-27: promote mixed content only.
+  - Status: shipped 2026-09-25. Such a value is written on its drawer line, whole (`:director: Directed by [[id:…][Chen Ka-wing]]`), and reloads with its pill, still editable. Replaces the 2026-08-27 decision, as you chose.
+- [x] O5: [BUG] A value can hold a pill or text, never both ("Directed by @Chen Ka-wing"). Typing beside a pill works within a session since 2026-09-25, and is lost on restart until the item above lands.
+  - Status: shipped 2026-09-25. It survives a restart now, and the pill counts as a reference to its target again: badge, "Appears as Director", and the `is` / `references` search clauses.
 - [x] [BUG] [CRITICAL] In `showoff.org`, on the 25 September 2026 day node: after adding a date to a node tagged `diário` and clicking the date, the outline disappeared. On every visit back to that day, the original content briefly animated out of view, moving to the bottom right and scaling down. A workspace reload cleared it; the cause is unknown. Track it down and fix it.
   - Status: fixed 2026-09-25. Expanding the date value rendered the day's rows a second time inside the properties table, with the same motion `layoutId`s; motion made the copies the leads, so the real rows flew into the value cell and faded out. Rows under a value cell or listing entry now carry no `layoutId`.
 - [x] [BUG] An @-mention of a day, alone on its row, cloned the day and filed it in the Library. The Library placement counted as canonical: opening the day from a pill landed on "Library › 25", and the next save moved the day's body under the Library. Found 2026-09-25.

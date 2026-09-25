@@ -19,18 +19,11 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
-1. **O5 — Value serialization & mixed-content values** (M)
-   - [x] [BUG] Multi-values are joined with single spaces in the org file, which breaks any value containing a space. One `:KEY:` line per value. Part 1 Stage 3 needs this first.
-     - Status: shipped 2026-09-25. One line per value had been written since 2026-05-11; O5 added the round-trip test. A label ending in `]` no longer splits into a stray value on every restart.
-   - [x] [BUG] A value holding text and a pill loses the pill on restart: the org file only carries the `[[id:…][label]]` reference. Decided 2026-08-27: promote mixed content only.
-     - Status: shipped 2026-09-25. Such a value is written on its drawer line, whole (`:director: Directed by [[id:…][Chen Ka-wing]]`), and reloads with its pill, still editable. Replaces the 2026-08-27 decision, as you chose.
-   - [x] [BUG] A value can hold a pill or text, never both ("Directed by @Chen Ka-wing"). Typing beside a pill works within a session since 2026-09-25, and is lost on restart until the item above lands.
-     - Status: shipped 2026-09-25. It survives a restart now, and the pill counts as a reference to its target again: badge, "Appears as Director", and the `is` / `references` search clauses.
-2. **O6 — Block notes** (M)
+1. **O6 — Block notes** (M)
    - [ ] [FEATURE] Workflowy-style notes, Tana-style descriptions. Plain body text under the heading in the org file; shown under the node's text, smaller and subdued, visible when collapsed; added with a shortcut (e.g. Shift+Enter) or from the context menu. Useful for instructions on configuration nodes.
-3. **O7 — Orphaned Library copies made visible** (S)
+2. **O7 — Orphaned Library copies made visible** (S)
    - [ ] [IMPROVEMENT] Tagging clones a node into the Library. Deleting every tagged instance elsewhere leaves that copy behind, looking like a live clone. Decided 2026-08-27: keep the copy, make it read as orphaned.
-4. **O8 — Task blocks** (M)
+3. **O8 — Task blocks** (M)
    - [ ] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
 
 After the queue:
@@ -51,18 +44,20 @@ After the queue:
 - [ ] [BUG] A row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line. Seen on a search result and on an ordinary row.
 - [ ] [BUG] Clicking an empty "+" row: its highlighted background moves down with the "+", then back up to where the caret lands.
 - [ ] [BUG] Backspace skips a mention while the row has focus. In `showoff.org`, on today's node: @-mention Rafael (#pessoa), type a space and more text, then hold Backspace. Expected: the text goes, then the mention, then the caret moves to the row above. Actual: the mention stays and the caret jumps over it to the row above. Once the row loses focus, the mention deletes normally. Same surface as the pill caret rework (plan before code there).
+- [ ] [BUG] Cmd+Right doesn't expand all the way when a properties table is open. Seen on the 25 September 2026 day node in `showoff.org`.
 - [ ] [QUESTION] Should calendar year, month and day titles get the row's right-click menu? O4 left them out: they use the main sections' title style, and Calendar opens on Today.
 - [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
 - [ ] [FEATURE] Random node.
 - [ ] [FEATURE] Stacking headings while scrolling a long outline, the way VS Code does for Markdown: as you scroll down, headings stick to the top under their parents and are replaced by their siblings. Design it together with the sticky breadcrumbs below; both claim the top of the view.
 - [ ] [FEATURE] Sticky horizontal breadcrumbs at the top of every outline view, as in Tana. On load the trail runs up to the title's parent; once the title scrolls out of view, it joins the trail as the last level.
 - [ ] [QUESTION] What starts the breadcrumb trail: a root label, an icon, an image? Raised with the sticky breadcrumbs above.
+- [ ] [FEATURE] Honour the OS text expansion shortcuts and the spellchecking that work out of the box in other Electron apps. Four editors set `spellcheck=false` today, with no recorded reason.
 
 ### Properties & tags
 
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
 - [ ] [FEATURE] Default values and system variables in properties.
-- [ ] [FEATURE] Custom tag tint, on the tag and on the node's bullet.
+- [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
 
@@ -89,10 +84,17 @@ After the queue:
 
 - [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
 
+### App & settings
+
+- [ ] [BUG] macOS Mission Control: the window renders correctly at first, but dragged to another Desktop space it turns blank (invisible, transparent), with only its shadow showing.
+- [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
+- [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
+
 ### Styling
 
 - [ ] [IMPROVEMENT] The clone pill's outline sits too close to its text and looks cramped. Give it more room around the text, keeping the text's position and alignment exactly as they are; only the outline may fall out of line with its neighbours.
 - [ ] [IMPROVEMENT] Style the tooltips.
+- [ ] [FEATURE] A subtle tint for the app's chrome, picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
 
 ### Org file & data integrity
 
