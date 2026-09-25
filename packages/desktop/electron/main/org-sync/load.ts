@@ -34,6 +34,7 @@ import {
   type OrgBlock,
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
+import { stripOrgLinks } from '../services/placements.js'
 
 export interface LoadOptions {
   /**
@@ -1001,4 +1002,18 @@ function runRepairPasses(
   //     to file the definition there, which is how `difficulty` and `company`
   //     ended up listed between `Varatojo` and `Ethan Sorel`.
   dropSchemaBlocksFromLibrary(db)
+
+  // 13. Relabel values saved with an empty label. A value typed into after
+  //     `+` made it kept the empty label it was created with, so the drawer
+  //     read `[[id:X][]]` while X held the text. X is what the cell shows,
+  //     so X's text becomes the label, and the next save writes it out.
+  const unlabelled = db
+    .prepare(
+      'SELECT bpv.id AS id, b.content AS content FROM block_property_values bpv ' +
+        'JOIN blocks b ON b.id = bpv.ref_block_id ' +
+        "WHERE bpv.value = '' AND TRIM(b.content) != ''",
+    )
+    .all() as Array<{ id: string; content: string }>
+  const relabel = db.prepare('UPDATE block_property_values SET value = ? WHERE id = ?')
+  for (const { id, content } of unlabelled) relabel.run(stripOrgLinks(content), id)
 }

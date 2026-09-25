@@ -21,7 +21,7 @@ describe('compareValuesSql', () => {
       { type: 'number', raw: '2', refBlockId: null },
     ]
     const sql = compareValuesSql('p1', 'gte', values, params)
-    expect(sql).toContain('CAST(bpv.value AS REAL) >= CAST(? AS REAL)')
+    expect(sql).toContain('AS REAL) >= CAST(? AS REAL)')
     expect(params).toEqual(['p1', '2'])
   })
 
@@ -31,7 +31,8 @@ describe('compareValuesSql', () => {
       { type: 'date', raw: '2026-05-07', refBlockId: null },
     ]
     const sql = compareValuesSql('p1', 'lt', values, params)
-    expect(sql).toContain('bpv.value < ?')
+    expect(sql).toContain('END < ?')
+    expect(sql).not.toContain('AS REAL')
     expect(params).toEqual(['p1', '2026-05-07'])
   })
 
@@ -66,7 +67,9 @@ describe('compareValuesSql', () => {
       { type: 'number', raw: '2', refBlockId: null },
     ]
     const sql = compareValuesSql('p1', 'eq', values, params)
-    // Two clauses joined by OR (multi-value comparison = ANY satisfies).
-    expect(sql.split(' OR ').length - 1).toBe(1)
+    // One EXISTS, the two values OR-joined inside it (ANY value satisfies).
+    // Behaviour against real rows: org-sync/search-property-values.test.ts.
+    expect(sql.match(/EXISTS/g)).toHaveLength(1)
+    expect(params).toEqual(['p1', '1', '2'])
   })
 })

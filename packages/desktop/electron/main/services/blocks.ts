@@ -49,6 +49,7 @@ import {
 } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
+import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import {
   batchCountBlockMentions,
@@ -1476,13 +1477,14 @@ export function updateBlock(
   // should follow the canonical. Custom labels (where value.value
   // doesn't match the prior label) are preserved by the WHERE clause,
   // so a user-customized property-value label survives canonical
-  // renames.
+  // renames. An empty label is never a custom one: it is the label a
+  // value is created with before its first key, so it follows too.
   const valueNewLabel = stripOrgLinks(content)
   const valueOldLabel = stripOrgLinks(priorContent ?? '')
-  if (valueOldLabel !== '' && valueOldLabel !== valueNewLabel) {
+  if (valueOldLabel !== valueNewLabel) {
     db.prepare(
       `UPDATE block_property_values SET value = ?, updated_at = ?
-             WHERE ref_block_id = ? AND value = ?`,
+             WHERE ref_block_id = ? AND (value = ? OR value = '')`,
     ).run(valueNewLabel, now, id, valueOldLabel)
   }
 
@@ -2902,7 +2904,7 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
         'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
         'WHERE bt.tag = ? AND bp.property_id IS NOT NULL ' +
         'AND bp.block_id NOT IN (SELECT block_id FROM trash) ' +
-        'AND bp.id IN (SELECT property_id FROM block_property_values) ' +
+        `AND bp.id IN (${FILLED_PROPERTY_ROW_IDS_SQL}) ` +
         'GROUP BY bp.property_id',
       [tag],
     ).map(r => [r[0] as string, r[1] as number] as const),
@@ -2946,7 +2948,7 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
       'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
       'WHERE bt.tag = ? AND bp.property_id IS NULL ' +
       'AND bp.block_id NOT IN (SELECT block_id FROM trash) ' +
-      'AND bp.id IN (SELECT property_id FROM block_property_values) ' +
+      `AND bp.id IN (${FILLED_PROPERTY_ROW_IDS_SQL}) ` +
       'GROUP BY bp.key ORDER BY n DESC, bp.key ASC',
     [tag],
   )

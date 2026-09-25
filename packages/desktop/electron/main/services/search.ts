@@ -8,6 +8,7 @@ import { CONTAINER_KINDS, DEFAULT_SEARCH_LIMIT } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
+import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -97,6 +98,25 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
 // ---------------------------------------------------------------------------
 
 /**
+ * The value rows of one property on the outer `blocks b` row, each joined
+ * to the block it points at (`vb`), keeping only values that hold
+ * something (see `VALUE_IS_FILLED_SQL`). Binds one `?`: the property id.
+ */
+const FILLED_VALUES_SQL =
+  'FROM block_properties bp ' +
+  'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
+  'LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id ' +
+  `WHERE bp.block_id = b.id AND bp.property_id = ? AND ${VALUE_IS_FILLED_SQL}`
+
+/**
+ * A value's text, as its cell displays it: the content of the block it
+ * points at, or the stored string when it points at none. The stored
+ * `bpv.value` of a ref-backed value is only a label, and it has been seen
+ * empty while the block held the text.
+ */
+const VALUE_TEXT_SQL = 'CASE WHEN bpv.ref_block_id IS NULL THEN bpv.value ELSE vb.content END'
+
+/**
  * Render a filter node into a SQL fragment that evaluates to true/false for
  * the outer `blocks b` row, appending the positional bindings to feed into
  * it. Bindings are pushed in the order the `?` placeholders appear in the
@@ -138,10 +158,10 @@ export function translate(node: FilterNode, params: string[]): string {
       switch (node.op) {
         case 'exists':
           params.push(propertyId)
-          return 'EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id AND bp.property_id = ?)'
+          return `EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
         case 'not-exists':
           params.push(propertyId)
-          return 'NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id AND bp.property_id = ?)'
+          return `NOT EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
         case 'has-any':
           return hasValuesSql(propertyId, values, params, false)
         case 'has-all':
@@ -163,7 +183,7 @@ export function translate(node: FilterNode, params: string[]): string {
  * given property contains at least one (`requireAll = false`) or every
  * (`requireAll = true`) of `values`. Each TypedValue with a non-null
  * `refBlockId` matches against `bpv.ref_block_id`; otherwise against the
- * rendered string in `bpv.value`. An empty value list collapses to `1=0`
+ * value's text (`VALUE_TEXT_SQL`). An empty value list collapses to `1=0`
  * (has-any) / `1=1` (has-all) — consistent with set semantics.
  */
 export function hasValuesSql(
@@ -179,55 +199,34 @@ export function hasValuesSql(
   if (!requireAll) {
     // EXISTS (... AND (v1 OR v2 OR ...))
     params.push(propertyId)
-    const conds = values.map((v) => {
-      // PORT NOTE: set membership binds `raw` directly, so a date constant
-      // (`today` / `now`) is NOT resolved here — unlike the comparison ops.
-      // Ported unchanged.
-      if (v.refBlockId !== undefined && v.refBlockId !== null) {
-        params.push(v.refBlockId)
-        return 'bpv.ref_block_id = ?'
-      }
-      params.push(v.raw)
-      return 'bpv.value = ?'
-    })
-    return (
-      'EXISTS (SELECT 1 FROM block_properties bp ' +
-      'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
-      `WHERE bp.block_id = b.id AND bp.property_id = ? AND (${conds.join(' OR ')}))`
-    )
+    const conds = values.map((v) => valueMatchSql(v, params))
+    return `EXISTS (SELECT 1 ${FILLED_VALUES_SQL} AND (${conds.join(' OR ')}))`
   }
 
   // AND-chain of single-value EXISTS clauses.
   const parts = values.map((v) => {
     params.push(propertyId)
-    if (v.refBlockId !== undefined && v.refBlockId !== null) {
-      params.push(v.refBlockId)
-      return (
-        'EXISTS (SELECT 1 FROM block_properties bp ' +
-        'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
-        'WHERE bp.block_id = b.id AND bp.property_id = ? AND bpv.ref_block_id = ?)'
-      )
-    }
-    params.push(v.raw)
-    return (
-      'EXISTS (SELECT 1 FROM block_properties bp ' +
-      'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
-      'WHERE bp.block_id = b.id AND bp.property_id = ? AND bpv.value = ?)'
-    )
+    return `EXISTS (SELECT 1 ${FILLED_VALUES_SQL} AND ${valueMatchSql(v, params)})`
   })
   return `(${parts.join(' AND ')})`
+}
+
+/** One value of a clause matched against `bpv` / `vb`, by reference or by text. */
+function valueMatchSql(v: TypedValue, params: string[]): string {
+  if (v.refBlockId !== undefined && v.refBlockId !== null) {
+    params.push(v.refBlockId)
+    return 'bpv.ref_block_id = ?'
+  }
+  params.push(resolvedValue(v))
+  return `${VALUE_TEXT_SQL} = ?`
 }
 
 /**
  * Build `EXISTS (...)` for binary comparison ops (`eq`, `neq`, `lt`,
  * `lte`, `gt`, `gte`). Multi-value semantics: ANY value satisfies — the
- * inner clauses are OR-joined. Type coercion is per-value:
- *   - `number` → `CAST(bpv.value AS REAL) <op> CAST(? AS REAL)`
- *   - reference (any non-null `refBlockId`) → compare `bpv.ref_block_id`
- *     directly; only meaningful for `eq`/`neq`. Lt/gt against a ref id
- *     compares the UUID string, which is harmless but not useful.
- *   - everything else → string comparison on `bpv.value`. Dates stored
- *     in ISO `YYYY-MM-DD` form sort correctly under string compare.
+ * inner clauses are OR-joined — except `neq`, which needs NONE of the
+ * block's values to equal any of `values`. Only filled values take part
+ * (`FILLED_VALUES_SQL`); per-value coercion is in `comparisonSql`.
  * An empty values list collapses to `1=0` — no value to compare against
  * means the predicate cannot be satisfied.
  */
@@ -263,24 +262,37 @@ export function compareValuesSql(
   if (values.length === 0) {
     return '1=0'
   }
+  if (op === 'neq') {
+    // "Is not X": set, and none of its values is X. A multi-valued block
+    // holding X and Y is not "not X" because Y differs from X.
+    params.push(propertyId)
+    const set = `EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
+    params.push(propertyId)
+    const conds = values.map((v) => comparisonSql(v, '=', params))
+    return `(${set} AND NOT EXISTS (SELECT 1 ${FILLED_VALUES_SQL} AND (${conds.join(' OR ')})))`
+  }
   params.push(propertyId)
-  const conds = values.map((v) => {
-    if (v.refBlockId !== undefined && v.refBlockId !== null) {
-      params.push(v.refBlockId)
-      return `bpv.ref_block_id ${sqlOp} ?`
-    }
-    if (v.type === 'number') {
-      params.push(resolvedValue(v))
-      return `CAST(bpv.value AS REAL) ${sqlOp} CAST(? AS REAL)`
-    }
-    params.push(resolvedValue(v))
-    return `bpv.value ${sqlOp} ?`
-  })
-  return (
-    'EXISTS (SELECT 1 FROM block_properties bp ' +
-    'JOIN block_property_values bpv ON bpv.property_id = bp.id ' +
-    `WHERE bp.block_id = b.id AND bp.property_id = ? AND (${conds.join(' OR ')}))`
-  )
+  const conds = values.map((v) => comparisonSql(v, sqlOp, params))
+  return `EXISTS (SELECT 1 ${FILLED_VALUES_SQL} AND (${conds.join(' OR ')}))`
+}
+
+/**
+ * One value compared with `sqlOp`. A reference compares ids; a number
+ * compares numerically, and only against values that read as numbers (SQLite
+ * casts "abc" to 0); anything else compares text. Dates stored as ISO
+ * `YYYY-MM-DD` sort correctly as text.
+ */
+function comparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
+  if (v.refBlockId !== undefined && v.refBlockId !== null) {
+    params.push(v.refBlockId)
+    return `bpv.ref_block_id ${sqlOp} ?`
+  }
+  params.push(resolvedValue(v))
+  if (v.type === 'number') {
+    const text = `TRIM(${VALUE_TEXT_SQL})`
+    return `(${text} GLOB '*[0-9]*' AND ${text} NOT GLOB '*[^0-9.eE+-]*' AND CAST(${text} AS REAL) ${sqlOp} CAST(? AS REAL))`
+  }
+  return `${VALUE_TEXT_SQL} ${sqlOp} ?`
 }
 
 // ---------------------------------------------------------------------------

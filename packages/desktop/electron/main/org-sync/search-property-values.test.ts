@@ -1,0 +1,133 @@
+// A property clause answers about values, not about property rows.
+//
+// Reported 2026-09-25: "Idade is set" listed every #pessoa, none of which
+// had an age. A tag's schema gives each tagged block an empty row per field,
+// and `+` on a field makes a value pointing at an empty block; the query
+// counted both as set. The comparison ops read `bpv.value`, which a value
+// typed into after creation leaves empty, so they missed filled values too.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { FilterNode, PropertyOp, TypedValue } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { updateBlock } from '../services/blocks.js'
+import { executeSearchQuery } from '../services/search.js'
+import type { Ctx } from '../services/context.js'
+import { loadWorkspace } from './load.js'
+import { serializeWorkspace } from './sync.js'
+
+const STAMP = '[2026-09-25 Fri 10:00]'
+const IDADE = 'a1000000-0000-4000-a000-000000000031'
+const NACIONALIDADE = 'a1000000-0000-4000-a000-000000000032'
+const CAIO = 'aa000000-0000-4000-a000-000200000003'
+const SEARCH = 'aa000000-0000-4000-a000-000200000099'
+
+function heading(level: number, title: string, id: string, extra = ''): string {
+  return `${'*'.repeat(level)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+}
+
+const v = (n: number) => `aa000000-0000-4000-a000-0003000000${String(n).padStart(2, '0')}`
+
+// Ana: 30, Francesa + Portuguesa. Bea: a value pointing at an empty block,
+// Portuguesa. Caio: an empty schema row (added below). Duda: 45, stored with
+// an empty label. Eva: 52 as a plain string.
+const SOURCE =
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  heading(3, 'Ana  :pessoa:', 'aa000000-0000-4000-a000-000200000001',
+    `:idade: [[id:${v(1)}][30]]\n:nacionalidade: [[id:${v(10)}][Francesa]]\n:nacionalidade: [[id:${v(11)}][Portuguesa]]\n`) +
+  heading(3, 'Bea  :pessoa:', 'aa000000-0000-4000-a000-000200000002',
+    `:idade: [[id:${v(2)}][]]\n:nacionalidade: [[id:${v(11)}][Portuguesa]]\n`) +
+  heading(3, 'Caio  :pessoa:', CAIO) +
+  heading(3, 'Duda  :pessoa:', 'aa000000-0000-4000-a000-000200000004', `:idade: [[id:${v(3)}][]]\n`) +
+  heading(3, 'Eva  :pessoa:', 'aa000000-0000-4000-a000-000200000005', ':idade: 52\n') +
+  heading(3, '30', v(1)) +
+  heading(3, '', v(2)) +
+  heading(3, '45', v(3)) +
+  heading(3, 'Francesa', v(10)) +
+  heading(3, 'Portuguesa', v(11)) +
+  heading(3, 'people', SEARCH, ':KIND: search\n') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'idade', IDADE, ':TYPE: number\n') +
+  heading(3, 'nacionalidade', NACIONALIDADE, ':TYPE: text\n:MULTI: true\n')
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-searchvals-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      loadWorkspace(db, SOURCE)
+      // The row a tag's schema gives Caio: a property with no values.
+      db.prepare(
+        "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES ('bp-caio', ?, 'idade', '', 'tag', ?, 0, 0)",
+      ).run(CAIO, IDADE)
+      return fn(ctx)
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+function people(key: string, op: PropertyOp, values: TypedValue[] = []): string[] {
+  const filter: FilterNode = {
+    kind: 'all',
+    children: [
+      { kind: 'tag', tag: 'pessoa' },
+      { kind: 'property', key, op, values },
+    ],
+  }
+  return withCtx((ctx) =>
+    executeSearchQuery(ctx, SEARCH, { filter }).map((r) => r.block.content).sort(),
+  )
+}
+
+const num = (raw: string): TypedValue => ({ type: 'number', raw, refBlockId: null })
+const text = (raw: string): TypedValue => ({ type: 'text', raw, refBlockId: null })
+
+describe('a property clause', () => {
+  it('"is set" needs a value with something in it', () => {
+    expect(people('idade', 'exists')).toEqual(['Ana', 'Duda', 'Eva'])
+  })
+
+  it('"is not set" takes empty rows and empty values', () => {
+    expect(people('idade', 'not-exists')).toEqual(['Bea', 'Caio'])
+  })
+
+  it('compares numbers against what the cell shows, skipping empty values', () => {
+    expect(people('idade', 'gte', [num('40')])).toEqual(['Duda', 'Eva'])
+    expect(people('idade', 'lt', [num('40')])).toEqual(['Ana'])
+    expect(people('idade', 'eq', [num('45')])).toEqual(['Duda'])
+  })
+
+  it('"is not" is set and holds none of the values', () => {
+    expect(people('nacionalidade', 'neq', [text('Francesa')])).toEqual(['Bea'])
+    expect(people('idade', 'neq', [num('30')])).toEqual(['Duda', 'Eva'])
+  })
+
+  it('"is one of" / "is all of" match typed text', () => {
+    expect(people('nacionalidade', 'has-any', [text('Portuguesa')])).toEqual(['Ana', 'Bea'])
+    expect(people('nacionalidade', 'has-all', [text('Francesa'), text('Portuguesa')])).toEqual(['Ana'])
+  })
+})
+
+describe('a value typed into after it was made', () => {
+  it('takes its text as the label, so the drawer is not left empty', () => {
+    const drawer = withCtx((ctx) => {
+      updateBlock(ctx, v(2), '28', null)
+      return serializeWorkspace(ctx.db)
+    })
+    expect(drawer).toContain(`:idade: [[id:${v(2)}][28]]`)
+  })
+
+  it('an empty label already in the file is repaired on load', () => {
+    const drawer = withCtx((ctx) => serializeWorkspace(ctx.db))
+    expect(drawer).toContain(`:idade: [[id:${v(3)}][45]]`)
+    // A value whose block is empty too has nothing to take.
+    expect(drawer).toContain(`:idade: [[id:${v(2)}][]]`)
+  })
+})
