@@ -774,8 +774,8 @@ requires undoing what's built — the architecture is on rails.
 
 ## Part 3 — Outliner Fundamentals
 
-> ⚠️ **Frozen for the duration of the Electron port's Part A** (see Part
-> 0). O1 and O2 shipped. O2 stayed out of Part B's primitive pass
+> The queue was frozen during the Electron port's Part A, which closed
+> 2026-09-22. O1 and O2 shipped. O2 stayed out of Part B's primitive pass
 > (decided 2026-09-25): it is behaviour, and D8 is extraction with no
 > visual change.
 
