@@ -16,11 +16,6 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Next up
 
-**Critical, before the queue:**
-
-- [x] [BUG] [CRITICAL] In `showoff.org`, on the 25 September 2026 day node: after adding a date to a node tagged `diário` and clicking the date, the outline disappeared. On every visit back to that day, the original content briefly animated out of view, moving to the bottom right and scaling down. A workspace reload cleared it; the cause is unknown. Track it down and fix it.
-  - Status: fixed 2026-09-25. Expanding the date value rendered the day's rows a second time inside the properties table, with the same motion `layoutId`s; motion made the copies the leads, so the real rows flew into the value cell and faded out. Rows under a value cell or listing entry now carry no `layoutId`.
-
 The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
@@ -51,9 +46,14 @@ After the queue:
 - [ ] [BUG] Link portals don't work in references.
 - [ ] [BUG] Shift+Tab on a row nested under a bound field in a tag's `Fields` loses the caret about four times in five. Tab reifies the field into a wrapper and Shift+Tab moves the row back: the move lands, the focus doesn't. Likely `requestFocus` racing the remount. Predates the Fields picker.
 - [ ] [BUG] A row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line. Seen on a search result and on an ordinary row.
+- [ ] [BUG] Clicking an empty "+" row: its highlighted background moves down with the "+", then back up to where the caret lands.
+- [ ] [BUG] Backspace skips a mention while the row has focus. In `showoff.org`, on today's node: @-mention Rafael (#pessoa), type a space and more text, then hold Backspace. Expected: the text goes, then the mention, then the caret moves to the row above. Actual: the mention stays and the caret jumps over it to the row above. Once the row loses focus, the mention deletes normally. Same surface as the pill caret rework (plan before code there).
 - [ ] [QUESTION] Should calendar year, month and day titles get the row's right-click menu? O4 left them out: they use the main sections' title style, and Calendar opens on Today.
 - [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
 - [ ] [FEATURE] Random node.
+- [ ] [FEATURE] Stacking headings while scrolling a long outline, the way VS Code does for Markdown: as you scroll down, headings stick to the top under their parents and are replaced by their siblings. Design it together with the sticky breadcrumbs below; both claim the top of the view.
+- [ ] [FEATURE] Sticky horizontal breadcrumbs at the top of every outline view, as in Tana. On load the trail runs up to the title's parent; once the title scrolls out of view, it joins the trail as the last level.
+- [ ] [QUESTION] What starts the breadcrumb trail: a root label, an icon, an image? Raised with the sticky breadcrumbs above.
 
 ### Properties & tags
 
@@ -74,7 +74,6 @@ After the queue:
 
 - [ ] [BUG] Dragging a node fast makes the tooltip flash in and out, and the node and its edges drop to their inactive colour for a moment before going back to accent.
 - [ ] [IMPROVEMENT] More contrast between nodes, edges and the background. Remove the node outlines.
-- [ ] [BUG] A mouse wheel only zooms with Cmd held since trackpad pinch-to-zoom landed. That was the change's recorded trade-off: Chromium sends a wheel notch and a two-finger swipe as the same event, so wheel-pans was the price of swipe-to-pan. A fix has to guess the device from the deltas (mice send large whole steps, trackpads small fractional ones), and smooth-scrolling mice defeat the guess.
 
 ### Calendar & dates
 
@@ -94,8 +93,6 @@ After the queue:
 
 ### Org file & data integrity
 
-- [x] [BUG] An @-mention of a day, alone on its row, cloned the day and filed it in the Library. The Library placement counted as canonical: opening the day from a pill landed on "Library › 25", and the next save moved the day's body under the Library. Found 2026-09-25.
-  - Status: fixed 2026-09-25. A date mention stays a link, labelled with the day's title, and the row keeps a drawer so a reload keeps it a link. Each load drops a Library placement a calendar block carries.
 - [ ] [BUG] A calendar block gains a Library placement on load. `por este rio acima`, a Sep-22 day block tagged `#album` with three ref-valued properties, comes back from a load and serialize with an extra `*** [[id:…]]` line at the end of the Library. Reproduces headlessly, so it's in `load.ts`'s repair passes (likely resurrection or the tag-template broadcast). Settles after one pass. Found 2026-09-22.
 - [ ] [BUG] `removePlacement` undo → redo → undo drifts: the undo recreates the placement with a fresh id, so the redo removes nothing. `reifyPlacementToWrapper` handles this by updating its command after redo; `removePlacement` and `convertToClone` don't. Found 2026-09-24.
 - [ ] [FEATURE] Live reload: pick up edits made to the org file outside Aleph (Emacs, `git pull`) without a restart. The archived sketch targets the Rust backend; its gotchas still apply (watch the directory, ignore our own writes, reload in one transaction, debounce). Notes: `docs/archive/fixes-and-improvements.md:285–346`.

@@ -9,6 +9,10 @@ shipped stage write-ups.
 
 ## To 2026-09-25
 
+- [x] [BUG] [CRITICAL] In `showoff.org`, on the 25 September 2026 day node: after adding a date to a node tagged `diário` and clicking the date, the outline disappeared. On every visit back to that day, the original content briefly animated out of view, moving to the bottom right and scaling down. A workspace reload cleared it; the cause is unknown. Track it down and fix it.
+  - Status: fixed 2026-09-25. Expanding the date value rendered the day's rows a second time inside the properties table, with the same motion `layoutId`s; motion made the copies the leads, so the real rows flew into the value cell and faded out. Rows under a value cell or listing entry now carry no `layoutId`.
+- [x] [BUG] An @-mention of a day, alone on its row, cloned the day and filed it in the Library. The Library placement counted as canonical: opening the day from a pill landed on "Library › 25", and the next save moved the day's body under the Library. Found 2026-09-25.
+  - Status: fixed 2026-09-25. A date mention stays a link, labelled with the day's title, and the row keeps a drawer so a reload keeps it a link. Each load drops a Library placement a calendar block carries.
 - [x] Graph view: Alt+hovering a node displays a popover preview  its contents, limited to the first level.
   - Status: **Done.** Alt+hover on a block node (or pressing Alt while already hovering) opens `GraphNodePreview`, an overlay holding the node as a real `OutlineItem` (rule §10). The node is expanded and its children start collapsed, so you see the first level with deeper levels one click away. It stays open while the pointer is on the node or inside the preview, so you can let go of Alt and move in; it closes on leaving or Escape. Rows are live, so clicking a bullet navigates like a double-click on the node. Tag nodes keep their tooltip, since a tag's "contents" are its Fields/Template config; say if you'd rather see its tagged blocks there.
 - [x] Graph view: when using the trackpad, use pinch to zoom, and two-finger swiping to move around (while preserving click and drag).
