@@ -209,7 +209,7 @@
   align-items: center;
   justify-content: center;
   color: var(--ink-faint);
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 .graph-empty-message {

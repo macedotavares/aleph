@@ -31,6 +31,17 @@ body {
   box-sizing: border-box;
 }
 
+/* Form controls take the page's type. Chromium gives them their own font
+   (13.33px Arial), which is how the search clause selects ended up in a face
+   and size used nowhere else. A control that wants another size sets it. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -44,7 +55,7 @@ body {
      page, `.workspace-setup` for first run. See the sidebar in outliner.css. */
   background: transparent;
 
-  /* Instrument Sans is drawn with generous spacing; at 13px on a dark ground
+  /* Instrument Sans is drawn with generous spacing; at UI sizes on a dark ground
      the default rasterisation blooms. These two keep stems even in both
      themes. */
   -webkit-font-smoothing: antialiased;

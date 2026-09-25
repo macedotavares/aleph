@@ -118,16 +118,17 @@
   /* ── Type ──────────────────────────────────────────────────────────────
      Instrument Sans: a contemporary grotesque drawn for interfaces. Chosen
      over Inter, which has become the default rather than a decision, and over
-     a geometric face, whose narrow apertures blur at the 13px this outline
-     runs at. The stack falls back through the system UI face so a failed font
+     a geometric face, whose narrow apertures blur at small UI sizes. The stack falls back through the system UI face so a failed font
      load degrades to what the app used to be, not to Times. */
   --font-ui: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont,
     'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
 
-  --text-micro: 11px;   /* counts, badges */
+  /* 12px is the floor: secondary UI (breadcrumbs, calendar navigation,
+     metadata) may sit there, nothing goes below. Node text is 15px. */
+  --text-micro: 12px;   /* counts, badges */
   --text-small: 12px;   /* metadata, chips */
-  --text-base: 13px;    /* outline rows, all UI */
+  --text-base: 15px;    /* outline rows, all UI */
   --text-read: 15px;    /* emphasis, notes */
   --text-section: 19px; /* section headings */
   --text-title: 26px;   /* the one page title */

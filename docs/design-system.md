@@ -109,15 +109,21 @@ In use today: `paddingLeft: 'var(--space-gutter)'` for the
 
 | Token | Value |
 |---|---|
-| `--text-xs` | 11px |
+| `--text-xs` | 12px |
 | `--text-sm` | 12px |
-| `--text-base` | 13px |
+| `--text-base` | 15px |
 | `--text-md` | 15px |
 | `--text-xl` | 19px |
 | `--text-2xl` | 26px |
 | `--weight-normal` | 400 |
 | `--weight-medium` | 500 |
 | `--weight-bold` | 600 |
+
+Floors, set 2026-09-25: node text is 15px; secondary UI (breadcrumbs,
+calendar navigation, controls, metadata) may go to 12px and nothing goes
+below. Buttons and selects (`primitives.css`) sit at `--text-small`, beside
+the outline, never at its size. Form controls inherit the page font
+(`global.css`); Chromium's default for them is 13.33px Arial.
 
 Both tables above were stale from 2026-09-11 to 2026-09-15: they carried the
 pre-rebuild numbers, so anyone sizing something from this file got a value the

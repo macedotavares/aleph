@@ -39,7 +39,9 @@
   background: var(--surface);
   color: var(--ink);
   font-family: inherit;
-  font-size: var(--text-base);
+  /* Controls are secondary to the outline they sit beside: 12px, the floor,
+     so node text (15px) stays the largest thing in a row. */
+  font-size: var(--text-small);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-base);
   line-height: 1;
@@ -209,7 +211,7 @@
   background: var(--surface);
   color: var(--ink);
   font-family: inherit;
-  font-size: var(--text-base);
+  font-size: var(--text-small);
   cursor: pointer;
   /* The platform arrow cannot be recoloured, so it is replaced with one drawn
      in `currentColor` that follows the theme. */
