@@ -138,13 +138,14 @@ export function PortaledAutocomplete({
       if (anchorEl) return anchorEl
       const el = anchorRef.current
       if (!el) return null
-      // Prefer the active editor (contentEditable or named class) for
-      // alignment with the typed text. Fall back to the row.
+      // Prefer the field being typed into for alignment with the typed text:
+      // the tag input (it sits inside a row, so it has to be asked for
+      // before the row), then the editor. Fall back to the row.
       return (
+        el.closest('.block-tag-input-wrapper') ??
         el.closest('.block-editor-input') ??
         el.closest('.outline-item-row') ??
-        el.closest('.hoist-title-wrapper') ??
-        el.closest('.block-tag-input-wrapper')
+        el.closest('.hoist-title-wrapper')
       )
     }
     const target = findTarget()
