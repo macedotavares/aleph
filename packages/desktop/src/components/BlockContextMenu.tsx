@@ -36,6 +36,9 @@ interface BlockContextMenuProps {
   // Open the Graph view focused on this block. Hidden for anchor blocks
   // and transient placeholder rows that have no persistent identity.
   onShowInGraph?: (() => void) | undefined
+  // Open the `move to…` picker. Hidden for rows with no placement of their
+  // own (a property value) and for protected blocks.
+  onMoveTo?: (() => void) | undefined
   extraItems?: MenuExtra[] | undefined
 }
 
@@ -57,6 +60,7 @@ export function BlockContextMenu({
   onPin,
   onUnpin,
   onShowInGraph,
+  onMoveTo,
   extraItems,
 }: BlockContextMenuProps) {
   return (
@@ -79,6 +83,18 @@ export function BlockContextMenu({
           </button>
           <div className="block-context-menu-divider" />
         </>
+      )}
+      {onMoveTo && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onMoveTo()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Move to…</span>
+        </button>
       )}
       {onPin && (
         <button

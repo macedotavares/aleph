@@ -391,6 +391,26 @@ export function removePlacement(ctx: Ctx, placementId: string): void {
   ctx.requestOrgSync()
 }
 
+/**
+ * Is `parentId` the block itself, or somewhere below it? Walks up from the
+ * parent through every placement, since a cloned block has more than one
+ * way to the root and any of them can lead back to `blockId`.
+ */
+function isInsideItself(db: Ctx['db'], blockId: string, parentId: string): boolean {
+  const parentsOf = db
+    .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL')
+    .pluck()
+  const seen = new Set<string>()
+  const frontier = [parentId]
+  for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {
+    if (current === blockId) return true
+    if (seen.has(current)) continue
+    seen.add(current)
+    for (const next of parentsOf.all(current) as string[]) frontier.push(next)
+  }
+  return false
+}
+
 export function movePlacement(
   ctx: Ctx,
   placementId: string,
@@ -431,6 +451,11 @@ export function movePlacement(
     before.parent_id === requestedParentId
       ? requestedParentId
       : routeUnderTag(ctx, requestedParentId, blockShape(ctx, before.block_id))
+  if (newParentId !== null && isInsideItself(ctx.db, before.block_id, newParentId)) {
+    // A block placed under itself or one of its descendants is cut off from
+    // every root: nothing reaches it again, and the org file can't write it.
+    throw AppError.invalidInput('A block cannot move inside itself.')
+  }
   const newPosition =
     newParentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, newParentId as string)
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID

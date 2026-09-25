@@ -20,6 +20,7 @@ import type { Ctx } from './context.js'
 import {
   convertToClone,
   isWholeWordMatch,
+  movePlacement,
   pickCanonicalPlacement,
   stripOrgLinks,
 } from './placements.js'
@@ -202,5 +203,35 @@ describe('convertToClone and the Library', () => {
     expect(parents.map(r => r.parent_id)).not.toContain(LIBRARY_BLOCK_ID)
     // The reference itself is still made — only the filing is skipped.
     expect(parents.map(r => r.parent_id)).toContain('c-parent')
+  })
+})
+
+describe('movePlacement and cycles', () => {
+  // A > B > C, and C cloned under D at the top.
+  beforeEach(() => {
+    for (const [id, text] of [['A', 'a'], ['B', 'b'], ['C', 'c'], ['D', 'd']]) insertBlock(id!, text!)
+    insertPlacement('pA', 'A', LIBRARY_BLOCK_ID, 'a0', 1)
+    insertPlacement('pB', 'B', 'A', 'a0', 2)
+    insertPlacement('pC', 'C', 'B', 'a0', 3)
+    insertPlacement('pD', 'D', LIBRARY_BLOCK_ID, 'a1', 4)
+    insertPlacement('pC2', 'C', 'D', 'a0', 5)
+  })
+
+  it('refuses to put a block under itself', () => {
+    expect(() => movePlacement(ctx, 'pA', 'A', 'a0')).toThrow(/inside itself/)
+  })
+
+  it('refuses to put a block under its own descendant', () => {
+    expect(() => movePlacement(ctx, 'pA', 'C', 'a0')).toThrow(/inside itself/)
+  })
+
+  it('follows every placement of a clone on the way up', () => {
+    // D sits above C's second placement, so D under C is a cycle too.
+    expect(() => movePlacement(ctx, 'pD', 'C', 'a0')).toThrow(/inside itself/)
+  })
+
+  it('lets a block move anywhere else', () => {
+    const moved = movePlacement(ctx, 'pB', 'D', 'a1')
+    expect(moved.parentId).toBe('D')
   })
 })

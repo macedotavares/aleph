@@ -53,6 +53,8 @@ import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu, type MenuExtra } from './BlockContextMenu.js'
+import { MoveToPicker } from './picker/MoveToPicker.js'
+import { useMoveTo } from '../hooks/useMoveTo.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
@@ -312,6 +314,10 @@ export function OutlineItem({
     { tag: string; usage: TagUsage } | null
   >(null)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+  // The row the menu was opened on, so `move to…` can open its picker under
+  // it once the menu has closed.
+  const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
+  const menuRowRef = useRef<HTMLElement | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
   // True when the input was opened by typing `#` on a pill-only row: it then
@@ -1921,10 +1927,17 @@ export function OutlineItem({
   const [menuMultiTagIds, setMenuMultiTagIds] = useState<string[] | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
+    menuRowRef.current = e.currentTarget
     setMenuPos({ x: e.clientX, y: e.clientY })
     setMenuMultiTagIds(selectedTagTargets(rowKey, selectedIds))
   }, [rowKey, selectedIds])
   const closeMenu = useCallback(() => setMenuPos(null), [])
+  const moveTo = useMoveTo()
+  // `move to…` needs a placement to move: a property value has none, and
+  // protected blocks stay where they are.
+  const movablePlacement =
+    decoration.structural && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
+  const openMoveTo = movablePlacement ? () => setMoveToAnchor(menuRowRef.current) : undefined
   const canDelete = !PROTECTED_IDS.has(item.block.id)
   // The right-click menu comes from the BLOCK, through the same hook every
   // other surface uses. Deriving it per surface is what left a property
@@ -2410,6 +2423,23 @@ export function OutlineItem({
         // turns back into a plain block, which is this surface's own
         // business — so it overrides that one entry and takes the rest.
         onTurnIntoPlain={isSearchKind ? () => { void materializeSearchAsPlain() } : undefined}
+        onMoveTo={openMoveTo}
+      />
+    )}
+    {moveToAnchor && movablePlacement && (
+      <MoveToPicker
+        anchorEl={moveToAnchor}
+        blockId={item.block.id}
+        parentId={movablePlacement.parentId}
+        onClose={() => setMoveToAnchor(null)}
+        onMove={(destinationId) => {
+          moveTo(movablePlacement, destinationId).catch((err: unknown) => {
+            // The main process refuses a destination inside the block
+            // itself, reachable through a clone the picker's ancestor
+            // check can't see. Nothing moved.
+            console.error('move to… refused', err)
+          })
+        }}
       />
     )}
     </>
