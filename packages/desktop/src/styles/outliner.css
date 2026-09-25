@@ -396,6 +396,41 @@ body.outliner-dnd-active * {
   display: inline-block;
 }
 
+/* A block's note (O6): its own line under the row's text, in the text column
+   (20px toggle + 4px gap), smaller and subdued. A textarea dressed as text;
+   its height follows its lines (BlockNote). docs/design-system.md, "Note
+   text". */
+.block-note {
+  flex: 0 0 calc(100% - 24px);
+  margin: 0 0 var(--space-1) 24px;
+  box-sizing: border-box;
+  display: block;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--text-small);
+  line-height: var(--leading-base);
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.block-note::placeholder {
+  color: var(--ink-faint);
+}
+
+/* Under a hoisted or calendar title: the text size, flush with the title. */
+.block-note--title {
+  flex: none;
+  width: 100%;
+  margin: -6px 0 12px 0;
+  font-size: var(--text-base);
+}
+
 .block-editor-input.calendar-label {
   cursor: default;
   user-select: none;

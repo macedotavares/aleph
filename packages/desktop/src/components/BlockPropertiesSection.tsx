@@ -136,7 +136,9 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         ancestorIds={[PROPERTIES_BLOCK_ID]}
                         onHoist={onHoist}
                         calendarMeta={null}
-                        decorationOverrides={listingRow({ editors: true })}
+                        // A key cell names the property; its note would crowd
+                        // the table. The definition's note shows on its page.
+                        decorationOverrides={{ ...listingRow({ editors: true }), notes: false }}
                         asClonePill
                         onDetachOverride={() => { void removeProperty(defBlock.block.id) }}
                         // Cmd+Backspace and the menu's Delete mean the same as

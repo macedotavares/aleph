@@ -219,6 +219,7 @@ COMMIT;
 
 // V14 placements.is_reference, V15 blocks.template_tag,
 // V16 blocks.template_source_id, V17 property_definitions.options (unused;
-// kept as a no-op to avoid re-migration churn) and V18 tag_properties.required
+// kept as a no-op to avoid re-migration churn), V18 tag_properties.required,
+// V19/V20 property_definitions.values_mode / suggest_saved and V21 blocks.note
 // are applied by column probes rather than SQL constants, because SQLite has
 // no IF NOT EXISTS for ALTER TABLE. See migrations.ts.

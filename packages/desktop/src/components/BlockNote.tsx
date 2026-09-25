@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useBlockNote } from '../hooks/useBlockNote.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { setCursorAtEnd } from '../lib/editor-dom.js'
+
+// A block's note (O6, docs/plans/o6-block-notes.md): plain text under its
+// row, smaller and subdued, shown whether the row is open or collapsed.
+//
+// One component for every surface that shows a block's note, mounted in the
+// row's `note` slot by `OutlineItem` and under the hoisted title by
+// `HoistTitle` (rule §10). A textarea: the note is plain multi-line text, so
+// newlines, plain-text paste and caret movement come with the element, and
+// Cmd+Z inside it undoes typing natively. Leaving it commits the editing run
+// as one app undo step.
+//
+// Arrows skip notes on the way between rows (D2). Inside a note they leave it
+// at its edges: up from the first character to the row's text, down from the
+// last to the next row.
+interface BlockNoteProps {
+  blockId: string
+  /** The note as stored; '' for a note being added. */
+  note: string
+  /** Raised to put the caret in the note, at its end. 0 never focuses. */
+  focusRequest: number
+  /** Focus left with nothing written: the surface stops showing the note. */
+  onEmptied: () => void
+  /** The editor took or lost focus (`useNoteSlot` keeps a note being typed). */
+  onFocusChange?: (focused: boolean) => void
+  variant?: 'row' | 'title'
+}
+
+export function BlockNote({ blockId, note, focusRequest, onEmptied, onFocusChange, variant = 'row' }: BlockNoteProps) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const edit = useBlockNote(blockId)
+  const ctx = useOutlinerContext()
+
+  const fit = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [])
+
+  useLayoutEffect(fit, [fit])
+
+  // A change made elsewhere (undo, the same block rendered twice) reaches an
+  // editor that isn't being typed into.
+  useEffect(() => {
+    const el = ref.current
+    if (el && document.activeElement !== el && el.value !== note) {
+      el.value = note
+      fit()
+    }
+  }, [note, fit])
+
+  useEffect(() => {
+    if (focusRequest === 0) return
+    const el = ref.current
+    if (!el) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [focusRequest])
+
+  // Alt+Enter, Escape, ArrowUp at the start and Backspace in an empty note
+  // all go back to the text the note belongs to: the row's editor (or its
+  // pill), or the hoisted title, caret at the end.
+  const onLeave = useCallback(() => {
+    const owner = ref.current?.closest('.outline-item-row, .hoist-title-wrapper')
+    const text = owner?.querySelector<HTMLElement>('[data-block-id]')
+    if (!text) {
+      // A calendar day's label is not editable: just step out of the note.
+      ref.current?.blur()
+      return
+    }
+    text.focus()
+    if (text.isContentEditable) setCursorAtEnd(text)
+  }, [])
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const el = e.currentTarget
+    const atStart = el.selectionStart === 0 && el.selectionEnd === 0
+    const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length
+    if ((e.key === 'Enter' && e.altKey) || e.key === 'Escape') {
+      e.preventDefault()
+      onLeave()
+      return
+    }
+    if (e.key === 'Backspace' && el.value === '') {
+      e.preventDefault()
+      onLeave()
+      return
+    }
+    if (e.key === 'Tab') {
+      // Tab structures rows; in a note it does nothing, and it must not take
+      // focus somewhere else.
+      e.preventDefault()
+      return
+    }
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (e.key === 'ArrowUp' && atStart) {
+      e.preventDefault()
+      onLeave()
+      return
+    }
+    if (e.key === 'ArrowDown' && atEnd) {
+      e.preventDefault()
+      ctx.focusNext()
+    }
+  }, [onLeave, ctx])
+
+  return (
+    <textarea
+      ref={ref}
+      className={`block-note block-note--${variant}`}
+      data-note-for={blockId}
+      defaultValue={note}
+      rows={1}
+      placeholder="Note"
+      aria-label="Note"
+      onFocus={() => {
+        onFocusChange?.(true)
+        edit.begin(note)
+      }}
+      onInput={(e) => {
+        edit.change(e.currentTarget.value)
+        fit()
+      }}
+      onBlur={(e) => {
+        const empty = e.currentTarget.value.trim() === ''
+        onFocusChange?.(false)
+        void edit.end()
+        if (empty) onEmptied()
+      }}
+      onKeyDown={handleKeyDown}
+      // The row reacts to clicks (a pill row takes a side-click as a reify);
+      // a click in the note is the note's.
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    />
+  )
+}

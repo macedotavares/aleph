@@ -21,6 +21,8 @@ import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { BlockTitleText } from './BlockTitleText.js'
+import { BlockNote } from './BlockNote.js'
+import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -92,6 +94,12 @@ function HoistTitle({
 
   const { tags, addTag, removeTag } = useTags(blockId)
   const { navigateToTag } = useNavigationContext()
+
+  // The block's note (O6), under the title: the same component and the same
+  // rules as a row's.
+  const note = block?.note ?? ''
+  const noteSlot = useNoteSlot(note, true)
+  const openNote = noteSlot.openNote
 
   // # tag autocomplete state — non-null while the user is typing a query.
   const [tagQuery, setTagQuery] = useState<string | null>(null)
@@ -225,6 +233,12 @@ function HoistTitle({
         return
       }
     }
+    // Alt+Enter → the note under the title (O6).
+    if (e.key === 'Enter' && e.altKey) {
+      e.preventDefault()
+      openNote()
+      return
+    }
     // Titles are single-line; Enter must not insert a line break.
     if (e.key === 'Enter') {
       e.preventDefault()
@@ -243,7 +257,7 @@ function HoistTitle({
     // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —
     // contentEditable native undo is suppressed there via preventDefault in
     // the capture phase.
-  }, [tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag, ctx])
+  }, [tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
@@ -336,6 +350,16 @@ function HoistTitle({
           }}
         />
       </BlockTitleText>
+      {noteSlot.show && (
+        <BlockNote
+          blockId={blockId}
+          note={note}
+          focusRequest={noteSlot.focusRequest}
+          onEmptied={noteSlot.onEmptied}
+          onFocusChange={noteSlot.onFocusChange}
+          variant="title"
+        />
+      )}
       {decoration.editors && decoration.trailingChips.length > 0 && (
         <div className="block-decoration-chips hoist-title-chips">
           {decoration.trailingChips}
@@ -403,6 +427,8 @@ function HoistTitle({
           onTagPage={ancestorIds.includes(TAGS_BLOCK_ID)}
           onKindChanged={() => bump([`children:${parentId ?? 'null'}`])}
           onAddTag={() => setTagInputOpen(true)}
+          onEditNote={openNote}
+          hasNote={note !== ''}
           canDelete={row !== null}
           onDelete={() => { void handleDelete() }}
           pill={menuPill}
@@ -711,6 +737,16 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   return (
     <div>
       <div className="section-title">{titleText}</div>
+      {/* A day's note (O6), added from its row's menu in the month. */}
+      {hoistedBlock?.note && (
+        <BlockNote
+          blockId={hoistedBlockId}
+          note={hoistedBlock.note}
+          focusRequest={0}
+          onEmptied={() => {}}
+          variant="title"
+        />
+      )}
       {showNav && (
         <div className="calendar-nav">
           {isDay && (

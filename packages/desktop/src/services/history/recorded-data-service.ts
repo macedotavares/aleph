@@ -65,6 +65,8 @@ export class RecordedLocalDataService implements LocalDataService {
   findPropertyOwner(blockId: string) { return this.raw.findPropertyOwner(blockId) }
   listTrash(): Promise<Block[]> { return this.raw.listTrash() }
   isBlockTrashed(blockId: string) { return this.raw.isBlockTrashed(blockId) }
+  // Recorded by the note run in text-edit-coalesce, one step per editing run.
+  setBlockNote(id: string, note: string) { return this.raw.setBlockNote(id, note) }
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
   searchTags(query: string) { return this.raw.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }

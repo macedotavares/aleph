@@ -5,11 +5,13 @@
 // criterion, so this file follows docs/plans/a1-org-spec/write-path.md rule by
 // rule. Every deviation is a whole-file diff on the user's source of truth.
 //
-// Shape of the output: no preamble, no footer, no blank lines, no indentation.
-// The first byte is the `*` of the Root heading; the last is the newline of
-// the final line.
+// Shape of the output: no preamble, no footer, no indentation. The first byte
+// is the `*` of the Root heading; the last is the newline of the final line.
+// Blank lines appear only inside a block's note (O6), written as body lines
+// after its drawer.
 
 import { flattenOrgLabel, parseOrgLink } from './links.js'
+import { noteBodyLines } from './note.js'
 import { formatOrgTimestamp } from './timestamp.js'
 import {
   ANCHOR_IDS,
@@ -38,6 +40,7 @@ function isEmptyCalendarSubtree(
   data: SerializeData,
 ): boolean {
   if (data.linkedIds.has(blockId)) return false
+  if (data.notes.has(blockId)) return false
   if (data.clonedCanonical.has(blockId)) return false
   if ((data.tags.get(blockId)?.length ?? 0) > 0) return false
   if ((data.blockProps.get(blockId)?.length ?? 0) > 0) return false
@@ -135,10 +138,12 @@ function writeBlock(
   const templateSource = data.templateSources.get(blockId)
   const props = data.blockProps.get(blockId)
   const kids = data.children.get(blockId)
+  const note = data.notes.get(blockId) ?? ''
 
-  // Twelve-way disjunction. CLAUDE.md documents five of these; the rest are
-  // load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
-  // search blocks, template copies, template sources, date links and clones —
+  // Thirteen-way disjunction. CLAUDE.md documents five of these; the rest
+  // are load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
+  // search blocks, template copies, template sources, date links, noted links
+  // and clones —
   // each of which then loses data on the very next load.
   const needsDrawer =
     isAnchor ||
@@ -148,6 +153,9 @@ function writeBlock(
     (props?.length ?? 0) > 0 ||
     (kind !== undefined && kind !== '') ||
     ((kids?.length ?? 0) > 0 && parseOrgLink(content) !== null) || // is_wrapper
+    // A sole link with a note: written bare, it reads back as a placement of
+    // the target and the note is lost, the same reason a wrapper keeps its.
+    (note !== '' && parseOrgLink(content) !== null) ||
     isSecondRendering(content, parentId, data) ||
     isDateLink(content, data) ||
     (templateTag !== undefined && templateTag !== '') ||
@@ -187,6 +195,9 @@ function writeBlock(
     for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
     out.push(':END:\n')
   }
+  // The note: body lines after the drawer (or the heading), before the
+  // children. It earns no drawer of its own.
+  for (const line of noteBodyLines(note)) out.push(`${line}\n`)
 
   if (blockId === PROPERTIES_BLOCK_ID) {
     // A definition's heading and drawer are synthesised from
@@ -215,6 +226,7 @@ function writeBlock(
       if (def.valuesMode === 'fixed') out.push(':VALUES: fixed\n')
       if (!def.suggestSaved) out.push(':SUGGEST: false\n')
       out.push(':END:\n')
+      for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)
       // The subtree below a definition is ordinary user content — its
       // `Options` container, and anything else the user nested there. Only
       // the heading and the drawer are synthesised.
@@ -256,6 +268,7 @@ function writeBlock(
       // Tag blocks deliberately get no :ID: and no :CREATED: — their identity
       // is their name. Writing one produces a permanent diff.
       out.push(`${childStars} ${tagName}\n`)
+      for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
       // A tag's children are its `Fields` and `Template` containers, which
       // are ordinary blocks and recurse like any other. The `:SCHEMA:` drawer
       // this replaced held a bare uuid list: invisible to a human reading the

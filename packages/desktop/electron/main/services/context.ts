@@ -37,6 +37,7 @@ export interface BlockRow {
   updated_at: number
   template_tag?: string | null
   template_source_id?: string | null
+  note?: string | null
 }
 
 export interface PlacementRow {
@@ -69,6 +70,8 @@ export function toBlock(row: BlockRow): Block {
   if (row.template_tag !== undefined && row.template_tag !== null) {
     block.templateTag = row.template_tag
   }
+  // Only the queries that select it carry a note (`getBlock`, `getChildren`).
+  if (row.note !== undefined && row.note !== null && row.note !== '') block.note = row.note
   return block
 }
 

@@ -103,9 +103,56 @@ export function updateTextEdit(
   active.afterKind = afterKind
 }
 
-/** Force-commit the active run if any. */
+/** Force-commit the active runs, text and note, if any. */
 export function flushTextEdit(): void {
   commit()
+  commitNote()
+}
+
+// --- the note run (O6) -------------------------------------------------------
+//
+// A note is edited in its own element, so it keeps its own run: opened when
+// the note gains focus, committed as one `setBlockNote` step by the same
+// flushes that close a text run (blur, the next undo/redo, a structural
+// action). Only one editor holds focus, so the two runs never interleave.
+
+interface NoteRun {
+  blockId: string
+  before: string
+  after: string
+}
+
+let activeNote: NoteRun | null = null
+
+function commitNote() {
+  if (!activeNote) return
+  if (activeNote.before !== activeNote.after) {
+    historyStore.run(
+      { kind: 'setBlockNote', blockId: activeNote.blockId, before: activeNote.before, after: activeNote.after },
+      activeNote.blockId,
+    )
+  }
+  activeNote = null
+}
+
+/** Begin a note run from the note as it stood when the editor took focus. */
+export function beginNoteEdit(blockId: string, before: string): void {
+  if (suspended) return
+  if (activeNote && activeNote.blockId === blockId) return
+  commit()
+  commitNote()
+  activeNote = { blockId, before, after: before }
+}
+
+/** The note as it stands now. Opens a run if the focus event was missed. */
+export function updateNoteEdit(blockId: string, after: string): void {
+  if (suspended) return
+  if (!activeNote || activeNote.blockId !== blockId) {
+    commitNote()
+    activeNote = { blockId, before: after, after }
+    return
+  }
+  activeNote.after = after
 }
 
 /**

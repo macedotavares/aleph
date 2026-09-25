@@ -41,6 +41,7 @@ export const HANDLERS: Record<string, Handler> = {
   create_block: (c, x) =>
     blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position')),
   update_block: (c, x) => blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType')),
+  set_block_note: (c, x) => blocks.setBlockNote(c, a(x, 'id'), a(x, 'note')),
   get_block_tags: (c, x) => blocks.getBlockTags(c, a(x, 'blockId')),
   add_tag: (c, x) => blocks.addTag(c, a(x, 'blockId'), a(x, 'tag')),
   remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),

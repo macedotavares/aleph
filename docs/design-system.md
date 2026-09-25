@@ -125,6 +125,13 @@ below. Buttons and selects (`primitives.css`) sit at `--text-small`, beside
 the outline, never at its size. Form controls inherit the page font
 (`global.css`); Chromium's default for them is 13.33px Arial.
 
+**Note text** (added 2026-09-26, O6): a block's note is user content set
+below its row at `--text-small` in `--ink-muted`, the one place user content
+sits at 12px. It reads as a caption to the row above it, and it stays
+legible: `--ink-muted` measures 7.1:1 on light and 6.6:1 on dark, where
+`--ink-faint` is 3.3:1 on light, below the 4.5:1 12px text needs. Under a hoisted or calendar title it takes `--text-base`. `.block-note`
+in `outliner.css`.
+
 Both tables above were stale from 2026-09-11 to 2026-09-15: they carried the
 pre-rebuild numbers, so anyone sizing something from this file got a value the
 app does not have. Corrected against `tokens.css`; see the hygiene rule below.

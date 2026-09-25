@@ -46,6 +46,9 @@ export interface PillWidgetProps {
   // Cmd/Ctrl+Shift+↑/↓ → move this row among its siblings, the same chord
   // the editor uses. Omit on pills that have no order to change.
   onMove?: (direction: 'up' | 'down') => void
+  // Alt+Enter from any slot → the row's note (O6). Omit where the surface
+  // shows no notes.
+  onAltEnter?: () => void
   // Mousedown on an `[[id:…]]` link rendered INSIDE the pill. A link has to
   // behave the same wherever it appears, and a clone's content is still
   // content: without this the pill treated a click on one as a click on
@@ -79,6 +82,7 @@ export function PillWidget({
   onEnterSibling,
   onIndent,
   onMove,
+  onAltEnter,
   onLinkMouseDown,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
@@ -173,6 +177,13 @@ export function PillWidget({
         }
         return
       }
+      if (k === 'Enter' && e.altKey) {
+        if (onAltEnter) {
+          e.preventDefault()
+          onAltEnter()
+        }
+        return
+      }
       // Cmd/Ctrl+Backspace is "remove this rendering" in the editor, from
       // wherever the caret is. The pill used to read it as a plain Backspace,
       // which from a caret slot only selected.
@@ -257,7 +268,7 @@ export function PillWidget({
         if (onAddText) onAddText(e.key, 'left')
       }
     },
-    [slot, ctx, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onMove, readOnly],
+    [slot, ctx, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onMove, onAltEnter, readOnly],
   )
 
   return (

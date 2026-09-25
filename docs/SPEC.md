@@ -902,8 +902,9 @@ All keys listed below are intercepted at the outliner level via `keydown` on the
 | `Enter` | Block is empty, depth > 0 | Outdent block (Workflowy behaviour). Each subsequent Enter on empty block outdents one further level. |
 | `Enter` | Block is empty, depth = 0 | No-op (already at root level). |
 | `Shift+Enter` | Any | Create new child block (first child). Focus it. |
+| `Alt+Enter` | In a block, a pill or a title | Open the block's note (an empty one if it has none), caret at its end. In the note, `Alt+Enter` or `Escape` goes back to the block's text. |
 | `Backspace` | Cursor at start, block has content | Merge with block above: append this block's content to end of block above, delete this block, focus block above at join point. |
-| `Backspace` | Block is empty, no children | Delete block, focus block above at its end. |
+| `Backspace` | Block is empty, no children, no note | Delete block, focus block above at its end. |
 | `Backspace` | Block is empty, has children | No-op. Cannot delete a non-empty parent silently. |
 | `Delete` | Cursor at end of block | Merge next sibling's content into this block (inverse of Backspace merge). |
 | `Tab` | Single block focused | Indent: make child of block immediately above. If no block above, no-op. |

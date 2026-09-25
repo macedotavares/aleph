@@ -38,6 +38,9 @@ interface BlockMenuProps {
   onKindChanged?: (() => void) | undefined
   onAddTag?: (() => void) | undefined
   addTagMultiCount?: number | undefined
+  /** Opens this rendering's note (O6); omitted where the surface shows none. */
+  onEditNote?: (() => void) | undefined
+  hasNote?: boolean | undefined
   canDelete: boolean
   onDelete: () => void
   deleteLabel?: string | undefined
@@ -78,6 +81,8 @@ export function BlockMenu({
   onKindChanged,
   onAddTag,
   addTagMultiCount,
+  onEditNote,
+  hasNote,
   canDelete,
   onDelete,
   deleteLabel,
@@ -114,6 +119,9 @@ export function BlockMenu({
           onClose={onClose}
           onAddTag={onAddTag}
           addTagMultiCount={addTagMultiCount}
+          // A note belongs to one block: not offered on a multi-selection.
+          onEditNote={batch ? undefined : onEditNote}
+          hasNote={hasNote}
           canDelete={canDelete}
           // On a row of a multi-selection, Delete takes the whole selection.
           onDelete={batch ? batch.delete : onDelete}

@@ -46,6 +46,7 @@ import {
   TEMPLATE_KIND,
   flattenOrgLabel,
   indexToKey,
+  normalizeNote,
 } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
@@ -1210,13 +1211,13 @@ export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawRows(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
+    'SELECT id, content, type, created_at, updated_at, kind, note FROM blocks WHERE id = ?',
     [id],
   )[0]
   if (row === undefined) {
     throw AppError.notFound(id)
   }
-  return {
+  const block: Block = {
     id: row[0] as string,
     content: row[1] as string,
     type: row[2] as PrimitiveType | null,
@@ -1224,6 +1225,30 @@ export function getBlock(ctx: Ctx, id: string): Block {
     createdAt: row[3] as number,
     updatedAt: row[4] as number,
   }
+  const note = row[6] as string
+  if (note !== '') block.note = note
+  return block
+}
+
+/**
+ * Set a block's note (O6): plain text, stored as the file will hold it
+ * (`normalizeNote`), so the index and the org file agree. An empty note is
+ * no note. A block with no placement is refused: it has no heading in the
+ * file to carry one (an orphan value block's content lives on its drawer
+ * line). docs/plans/o6-block-notes.md.
+ */
+export function setBlockNote(ctx: Ctx, id: string, note: string): string {
+  const { db } = ctx
+  const normalized = normalizeNote(note)
+  const exists = scalar<number>(db, 'SELECT COUNT(*) FROM blocks WHERE id = ?', [id]) ?? 0
+  if (exists === 0) throw AppError.notFound(id)
+  const placed = scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+  if (placed === 0 && normalized !== '') {
+    throw AppError.invalidInput('a block with no place in the outline cannot hold a note')
+  }
+  db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, nowMs(), id)
+  ctx.requestOrgSync()
+  return normalized
 }
 
 export function createBlock(

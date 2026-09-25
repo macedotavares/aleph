@@ -1,8 +1,8 @@
 // org text -> OrgBlock[]
 //
 // A faithful port of the Rust `parse` (src-tauri/src/org/mod.rs:2227): a flat,
-// single-pass, line-oriented scanner. No tree, no body content, no org
-// features beyond headings and property drawers.
+// single-pass, line-oriented scanner. No tree, and no org features beyond
+// headings, property drawers and body lines, which are a block's note (O6).
 //
 // WHY A SCANNER RATHER THAN uniorg's AST. Aleph's format is a strict subset of
 // org with deliberately stricter rules, and `uniorg-parse` diverges from the
@@ -27,6 +27,7 @@
 // stars-only headings without a trailing space.
 
 import { parseHeadingTags } from './heading-tags.js'
+import { normalizeNote, unescapeNoteLine } from './note.js'
 import { parseCreatedValue } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock } from './types.js'
 
@@ -69,6 +70,7 @@ interface Accum {
   queryJson: string | null
   templateTag: string | null
   templateSourceId: string | null
+  noteLines: string[]
 }
 
 function emptyAccum(): Accum {
@@ -90,6 +92,7 @@ function emptyAccum(): Accum {
     queryJson: null,
     templateTag: null,
     templateSourceId: null,
+    noteLines: [],
   }
 }
 
@@ -124,6 +127,7 @@ export function parse(content: string): OrgBlock[] {
       queryJson: cur.queryJson,
       templateTag: cur.templateTag,
       templateSourceId: cur.templateSourceId,
+      note: normalizeNote(cur.noteLines.join('\n')),
     })
   }
 
@@ -221,7 +225,11 @@ export function parse(content: string): OrgBlock[] {
         }
       }
       // A line with no second ':' is dropped, as is anything not starting
-      // with ':'. Body content does not exist in Aleph's model.
+      // with ':'.
+    } else if (hasBlock) {
+      // Anything else under a heading is its note (O6). Lines before the
+      // first heading belong to no block and are dropped.
+      cur.noteLines.push(unescapeNoteLine(t))
     }
   }
 

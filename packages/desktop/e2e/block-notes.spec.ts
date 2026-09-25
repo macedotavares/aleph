@@ -1,0 +1,182 @@
+// Block notes (O6, docs/plans/o6-block-notes.md): plain text under a row,
+// written as body lines under its heading. Alt+Enter opens and leaves one.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-09-26 Sat 09:00]'
+const TARGET = 'ee000000-0000-4000-a000-000000000001'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+const NOTES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Plain row
+*** Parent row
+wraps a note already
+**** Child row
+*** Mentions [[id:${TARGET}][Target]]
+the mentioning row's note
+*** Target
+${drawer(TARGET)}*** Journal entry
+:PROPERTIES:
+:mood: calm
+:END:
+`
+
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+function row(page: Page, title: string) {
+  return page
+    .locator('.outline-item-row[data-row-key]', {
+      // A row ending in a pill keeps a zero-width space after it for the caret.
+      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}\u200B?$`) }),
+    })
+    .first()
+}
+
+const text = (page: Page, title: string) => row(page, title).locator('.block-editor-input').first()
+const noteOf = (page: Page, title: string) => row(page, title).locator('.block-note')
+
+/** What has focus: a note, a row's text, the title. */
+function focused(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null
+    if (!a || a === document.body) return 'body'
+    if (a.classList.contains('block-note')) return `note:${(a as HTMLTextAreaElement).value}`
+    if (a.classList.contains('hoist-title')) return `title:${a.textContent ?? ''}`
+    if (a.classList.contains('block-editor-input')) return `row:${(a.textContent ?? '').replace(/\u200B/g, '')}`
+    return a.tagName
+  })
+}
+
+async function withNotes(fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(NOTES)
+  try {
+    await gotoSection(ws.page, 'Library')
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
+async function openNoteOn(page: Page, title: string) {
+  await text(page, title).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Alt+Enter')
+  await expect.poll(() => focused(page)).toMatch(/^note:/)
+}
+
+test('Alt+Enter opens a note, saved as body text with no drawer, kept across a restart', async () => {
+  await withNotes(async (page, ws) => {
+    await openNoteOn(page, 'Plain row')
+    await page.keyboard.type('a first note', { delay: 20 })
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('* and a second line', { delay: 20 })
+    await page.keyboard.press('Escape')
+    expect(await focused(page)).toBe('row:Plain row')
+    await expect.poll(() => org(ws)).toContain('*** Plain row\na first note\n,* and a second line\n*** Parent row')
+
+    const reopened = await ws.reopen()
+    await gotoSection(reopened, 'Library')
+    await expect(noteOf(reopened, 'Plain row')).toHaveValue('a first note\n* and a second line')
+  })
+})
+
+test('a note shows on a collapsed row', async () => {
+  await withNotes(async (page) => {
+    await expect(noteOf(page, 'Parent row')).toHaveValue('wraps a note already')
+    await expect(row(page, 'Child row')).toHaveCount(0)
+  })
+})
+
+test('Alt+Enter goes back to the row, and ArrowDown at the end reaches the next row', async () => {
+  await withNotes(async (page) => {
+    await openNoteOn(page, 'Parent row')
+    expect(await focused(page)).toBe('note:wraps a note already')
+    await page.keyboard.press('Alt+Enter')
+    expect(await focused(page)).toBe('row:Parent row')
+
+    await page.keyboard.press('Alt+Enter')
+    await page.keyboard.press('ArrowDown')
+    expect(await focused(page)).toBe('row:Mentions Target')
+  })
+})
+
+test('Backspace in an empty note removes it', async () => {
+  await withNotes(async (page, ws) => {
+    await openNoteOn(page, 'Plain row')
+    await expect(noteOf(page, 'Plain row')).toHaveCount(1)
+    await page.keyboard.press('Backspace')
+    expect(await focused(page)).toBe('row:Plain row')
+    await expect(noteOf(page, 'Plain row')).toHaveCount(0)
+    await page.waitForTimeout(800)
+    expect(org(ws)).toContain('*** Plain row\n*** Parent row')
+  })
+})
+
+test('undo takes a note back', async () => {
+  await withNotes(async (page, ws) => {
+    await openNoteOn(page, 'Plain row')
+    await page.keyboard.type('undo me', { delay: 20 })
+    await page.keyboard.press('Escape')
+    await expect.poll(() => org(ws)).toContain('*** Plain row\nundo me\n')
+    await page.keyboard.press('Meta+z')
+    await expect(noteOf(page, 'Plain row')).toHaveCount(0)
+    await expect.poll(() => org(ws)).toContain('*** Plain row\n*** Parent row')
+  })
+})
+
+test('the menu adds a note, and edits one', async () => {
+  await withNotes(async (page) => {
+    await text(page, 'Parent row').click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Edit note' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await text(page, 'Plain row').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Add note' }).click()
+    await expect.poll(() => focused(page)).toBe('note:')
+  })
+})
+
+test('a value cell has no note', async () => {
+  await withNotes(async (page) => {
+    await row(page, 'Journal entry').locator('.outline-item-bullet').first().click()
+    const value = page.locator('.property-field-values .block-editor-input', { hasText: 'calm' }).first()
+    await expect(value).toBeVisible()
+    await value.click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Alt+Enter')
+    await page.waitForTimeout(300)
+    await expect(page.locator('.property-table .block-note')).toHaveCount(0)
+  })
+})
+
+test('the hoisted title shows the note, and takes Alt+Enter', async () => {
+  await withNotes(async (page, ws) => {
+    await row(page, 'Parent row').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Parent row')
+    await expect(page.locator('.block-note--title')).toHaveValue('wraps a note already')
+
+    await page.locator('.hoist-title').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Alt+Enter')
+    await expect.poll(() => focused(page)).toBe('note:wraps a note already')
+    await page.keyboard.type(', and more', { delay: 20 })
+    await page.keyboard.press('Escape')
+    expect(await focused(page)).toBe('title:Parent row')
+    await expect.poll(() => org(ws)).toContain('*** Parent row\nwraps a note already, and more\n')
+  })
+})
+
+test("a references entry shows the mentioning row's note", async () => {
+  await withNotes(async (page) => {
+    await row(page, 'Target').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Target')
+    // Target has no note of its own.
+    await expect(page.locator('.block-note--title')).toHaveCount(0)
+    await expect(noteOf(page, 'Mentions Target')).toHaveValue("the mentioning row's note")
+  })
+})

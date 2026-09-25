@@ -430,7 +430,8 @@ function RelationClauseEditor({
               /^\d+$/.test(row.block.content.trim()) ? dayContextFromAncestors(row.ancestors ?? []) ?? null : null
             }
             disableMorph
-            decorationOverrides={listingRow({ editors: true })}
+            // A clause's target is a control; the node's note shows on its row.
+            decorationOverrides={{ ...listingRow({ editors: true }), notes: false }}
             // A clone of the node, as a property value that names a block is:
             // the diamond pill, collapsed until opened, and every way of
             // removing it (Backspace on the pill, Cmd+Backspace, the menu's

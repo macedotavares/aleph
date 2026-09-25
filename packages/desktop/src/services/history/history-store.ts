@@ -186,6 +186,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'addTag':
     case 'removeTag':
     case 'setBlockKind':
+    case 'setBlockNote':
     case 'setSearchQuery':
     case 'linkUnlinkedMention':
       return cmd.blockId
@@ -364,6 +365,12 @@ async function applyCommand(
       await svc.setBlockKind(cmd.blockId, target)
       return
     }
+    case 'setBlockNote': {
+      const target = dir === 'undo' ? cmd.before : cmd.after
+      await svc.setBlockNote(cmd.blockId, target)
+      setNoteDomContent(cmd.blockId, target)
+      return
+    }
     case 'setSearchQuery': {
       const target = dir === 'undo' ? cmd.before : cmd.after
       if (target) await svc.setSearchQuery(cmd.blockId, target)
@@ -461,6 +468,21 @@ function setBlockDomContent(blockId: string, content: string): void {
   // Reset autosave timer with the new content. Don't focus here — the store
   // focuses the primary block once at the end of the batch.
   el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/**
+ * The note twin of `setBlockDomContent`: every open note editor of the block.
+ * Each is a textarea, whose shown text is its `value`: once typed into, it
+ * no longer follows `textContent`, and the input event below would save the
+ * old note straight back.
+ */
+function setNoteDomContent(blockId: string, note: string): void {
+  document
+    .querySelectorAll<HTMLTextAreaElement>(`textarea[data-note-for="${cssEscape(blockId)}"]`)
+    .forEach((el) => {
+      el.value = note
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
 }
 
 export const historyStore = new HistoryStore()

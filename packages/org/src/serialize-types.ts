@@ -53,6 +53,8 @@ export interface SerializeData {
   templateSources: Map<string, string>
   /** Blocks that are some other block's template_source_id. */
   isTemplateSource: Set<string>
+  /** blockId -> its note (O6), normalised. Blocks with no note are absent. */
+  notes: Map<string, string>
 }
 
 export function emptySerializeData(): SerializeData {
@@ -72,6 +74,7 @@ export function emptySerializeData(): SerializeData {
     templateTags: new Map(),
     templateSources: new Map(),
     isTemplateSource: new Set(),
+    notes: new Map(),
   }
 }
 

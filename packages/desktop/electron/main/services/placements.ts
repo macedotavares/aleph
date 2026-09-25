@@ -281,6 +281,7 @@ type ChildRow = [
   string | null,
   number,
   string | null,
+  string,
 ]
 
 export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlacement[] {
@@ -301,7 +302,8 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
                 b.kind,
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
                 p.is_reference,
-                b.template_tag
+                b.template_tag,
+                b.note
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?
@@ -322,6 +324,7 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
         created_at: row[3],
         updated_at: row[4],
         template_tag: row[15],
+        note: row[16],
       }),
       placement: toPlacement({
         id: row[5],
@@ -692,6 +695,15 @@ export function convertToClone(
   // ./calendar-blocks.ts.
   if (isCalendarBlock(ctx.db, referencedBlockId)) {
     throw AppError.invalidInput('a calendar date can only be linked')
+  }
+
+  // 2d. The conversion trashes the row, and a row with a note (O6) would take
+  // its note with it. It stays a block holding the link, as 2c's rows do.
+  const containerNote = rawGet(ctx, 'SELECT note FROM blocks WHERE id = ?', containerBlockId) as
+    | [string]
+    | undefined
+  if (containerNote !== undefined && containerNote[0] !== '') {
+    throw AppError.invalidInput('a row with a note stays a block of its own')
   }
 
   // 3. Pre-compute facts about the referenced block's existing placements

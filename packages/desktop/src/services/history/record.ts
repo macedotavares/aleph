@@ -201,6 +201,16 @@ export async function recordReifyPlacementToWrapper(
 }
 
 /**
+ * Set a block's note as its own undo step (O6). Used where a note changes as
+ * part of a structural action, such as a merge joining two notes; typing in a
+ * note is recorded by the note run in text-edit-coalesce.
+ */
+export async function recordSetBlockNote(blockId: string, before: string, after: string): Promise<void> {
+  const stored = await svc().setBlockNote(blockId, after)
+  historyStore.run({ kind: 'setBlockNote', blockId, before, after: stored }, blockId)
+}
+
+/**
  * Convert-to-clone: trashes the container block and adds a placement of the
  * referenced block at the container's slot. Pre-state is captured here so
  * undo can restore the container and peel off the new placement. The Rust

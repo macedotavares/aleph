@@ -17,6 +17,7 @@ import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useIsCalendarBlock } from '../hooks/useIsCalendarBlock.js'
+import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -40,7 +41,7 @@ import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
@@ -51,6 +52,7 @@ import { FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutoco
 import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
 import { BlockRowShell } from './BlockRowShell.js'
+import { BlockNote } from './BlockNote.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
@@ -184,6 +186,11 @@ interface OutlineItemProps {
   menuExtras?: MenuExtra[] | undefined
 }
 
+/** Two notes as one, when a merge keeps one block of two (O6). */
+function joinNotes(a: string, b: string): string {
+  return a !== '' && b !== '' ? `${a}\n\n${b}` : a || b
+}
+
 export function OutlineItem({
   item,
   parentBlockId,
@@ -292,6 +299,10 @@ export function OutlineItem({
   // Prevents concurrent keyboard operations on the same block (e.g. rapid Enter
   // presses that would otherwise each call createBlock with the same position).
   const isProcessing = useRef(false)
+  // The block's note (O6), for callbacks declared above `liveBlock`.
+  const noteRef = useRef('')
+  // Alt+Enter from the editor or the pill; set once the note's state exists.
+  const openNoteRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
@@ -786,7 +797,8 @@ export function OutlineItem({
       // rendering count so a clone whose other instances were just
       // deleted (references panel, marquee, …) is recognized as a
       // singleton on the very next backspace.
-      if (liveRenderingCount === 1 && !hasChildren) {
+      // A note is content too: a row holding one is kept.
+      if (liveRenderingCount === 1 && !hasChildren && noteRef.current === '') {
         await historyStore.batch('backspace-trash', async () => {
           await recordDeletePlacementOrTrash(
             rowKey,
@@ -837,6 +849,11 @@ export function OutlineItem({
         // records the placement moves with their old parent / position.
         await historyStore.batch('merge-prev', async () => {
           await localDataService.updateBlock(prevInfo.blockId, mergedContent, null)
+          // The row goes, its note stays: joined onto the survivor's.
+          if (noteRef.current !== '') {
+            const prevNote = (await localDataService.getBlock(prevInfo.blockId)).note ?? ''
+            await recordSetBlockNote(prevInfo.blockId, prevNote, joinNotes(prevNote, noteRef.current))
+          }
           await localDataService.trashBlock(item.block.id)
           if (hasChildren) {
             const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
@@ -888,6 +905,11 @@ export function OutlineItem({
 
       await historyStore.batch('merge-next', async () => {
         await localDataService.updateBlock(item.block.id, mergedContent, null)
+        // The next row goes, its note stays: joined onto this row's.
+        const nextNote = (await localDataService.getBlock(nextInfo.blockId)).note ?? ''
+        if (nextNote !== '') {
+          await recordSetBlockNote(item.block.id, noteRef.current, joinNotes(noteRef.current, nextNote))
+        }
         await localDataService.trashBlock(nextInfo.blockId)
         if (nextChildren.length > 0) {
           const currentExistingChildren = await localDataService.getChildren(item.block.id)
@@ -1220,6 +1242,7 @@ export function OutlineItem({
     onShiftEnter: rowGestures?.onShiftEnter
       ? () => rowGestures.onShiftEnter!(rowContextRef.current)
       : handleShiftEnter,
+    onAltEnter: () => openNoteRef.current(),
     onBackspaceEmpty: rowGestures?.onBackspaceEmpty ?? handleBackspaceEmpty,
     onMergeWithPrev: handleMergeWithPrev,
     onMergeWithNext: handleMergeWithNext,
@@ -1503,6 +1526,24 @@ export function OutlineItem({
   // reason. The cost is one extra `getBlock` per row on bumps; cheap.
   const { block: liveBlock } = useBlock(item.block.id)
   const liveBlockContent = liveBlock?.content ?? item.block.content
+
+  // The block's note (O6), under the row's text. Alt+Enter or the menu opens
+  // an empty one; it stays shown while it holds text, and goes when focus
+  // leaves it empty.
+  const blockNote = liveBlock?.note ?? item.block.note ?? ''
+  noteRef.current = blockNote
+  const note = useNoteSlot(blockNote, decoration.notes)
+  const openNote = note.openNote
+  openNoteRef.current = openNote
+  const noteSlot = note.show ? (
+    <BlockNote
+      blockId={item.block.id}
+      note={blockNote}
+      focusRequest={note.focusRequest}
+      onEmptied={note.onEmptied}
+      onFocusChange={note.onFocusChange}
+    />
+  ) : undefined
   rowContextRef.current = {
     children,
     hasChildren,
@@ -1728,7 +1769,7 @@ export function OutlineItem({
       // Uses the live rendering count so a clone whose other instances
       // were just deleted (in the references panel, marquee, …) is
       // correctly recognized as a singleton on the very next blur.
-      if (liveRenderingCount > 1 || hasChildren) return
+      if (liveRenderingCount > 1 || hasChildren || noteRef.current !== '') return
       // Batch the auto-trash with the wrapper-collapse check so single Cmd+Z
       // reverses both, and so the collapse fires immediately when this child
       // was the last one inside a sole-link wrapper. Without the collapse
@@ -1873,6 +1914,8 @@ export function OutlineItem({
     editorRef: divRef,
     parentBlockId,
     extraItems: menuExtras,
+    onEditNote: decoration.notes ? openNote : undefined,
+    hasNote: blockNote !== '',
   }
 
   // Calendar blocks get a simplified, non-editable render. The display
@@ -1907,6 +1950,7 @@ export function OutlineItem({
             />
           }
           content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
+          note={noteSlot}
           collapsed={collapsed}
           below={hasChildren ? children.map((child, index) => (
             <OutlineItem
@@ -2031,6 +2075,7 @@ export function OutlineItem({
                   }
                   onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
                   onMove={(direction) => (direction === 'up' ? onMoveUpRow() : onMoveDownRow())}
+                  onAltEnter={openNote}
                   onLinkMouseDown={handleLinkHoist}
                 />
                 {tagInputOpen && tagInputInline && tagInputField}
@@ -2063,6 +2108,7 @@ export function OutlineItem({
           )}
         </BlockTitleText>
       }
+      note={noteSlot}
       rowExtras={
         <>
           {decoration.editors && decoration.trailingChips.length > 0 && (

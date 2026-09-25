@@ -223,8 +223,8 @@ function loadPropertyDefinitions(
   now: number,
 ): Map<OrgBlock, string> {
   const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?) ' +
-      'ON CONFLICT(id) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at',
+    'INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?) ' +
+      'ON CONFLICT(id) DO UPDATE SET content = excluded.content, note = excluded.note, updated_at = excluded.updated_at',
   )
   const insertPlacement = db.prepare(
     'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
@@ -270,7 +270,7 @@ function loadPropertyDefinitions(
     const valuesMode = block.propValuesMode === 'fixed' ? 'fixed' : 'freeform'
     const suggestSaved = block.propSuggest ?? true
 
-    insertBlock.run(defId, block.content, createdAt, now)
+    insertBlock.run(defId, block.content, block.note, createdAt, now)
     insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
     insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, createdAt, now)
     defIdByBlock.set(block, defId)
@@ -427,12 +427,12 @@ function loadBlockTree(
   lookups: PropLookups,
 ): void {
   const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?) ' +
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
       'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
       'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
-      'updated_at = excluded.updated_at',
+      'note = excluded.note, updated_at = excluded.updated_at',
   )
   const insertSearchQuery = db.prepare(
     'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
@@ -548,8 +548,9 @@ function loadBlockTree(
     // A heading with no drawer whose whole content is a sole link is a
     // PLACEMENT of an existing block, not a block of its own. `ref:` persists
     // is_reference across reloads; without it the categorization-vs-reference
-    // distinction collapses on the next load.
-    if (block.id === null) {
+    // distinction collapses on the next load. One with a note under it is a
+    // block holding that note (O6): a placement has nowhere to keep it.
+    if (block.id === null && block.note === '') {
       const sole = parseSolePlacementHeading(block.content)
       if (sole !== null) {
         if (parentId !== null) {
@@ -580,6 +581,7 @@ function loadBlockTree(
       block.kind,
       block.templateTag,
       block.templateSourceId,
+      block.note,
       blockCreatedAt,
       now,
     )
@@ -784,12 +786,12 @@ function runRepairPasses(
   ).run()
 
   // 3. Trash empty template ghosts. DESTRUCTIVE, so the gates matter: the copy
-  //    must have no children, exactly one placement, and no inbound property
-  //    value. Those preserve anything the user actually built on.
+  //    must have no children, no note, exactly one placement, and no inbound
+  //    property value. Those preserve anything the user actually built on.
   db.prepare(
     'INSERT OR REPLACE INTO trash (block_id, trashed_at) ' +
       'SELECT b.id, ? FROM blocks b ' +
-      "WHERE b.template_tag IS NOT NULL AND b.content = '' " +
+      "WHERE b.template_tag IS NOT NULL AND b.content = '' AND b.note = '' " +
       '  AND b.id NOT IN (SELECT block_id FROM trash) ' +
       '  AND (SELECT COUNT(*) FROM placements WHERE block_id = b.id) = 1 ' +
       '  AND NOT EXISTS (' +

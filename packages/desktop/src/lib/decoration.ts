@@ -125,6 +125,12 @@ export interface Decoration {
    * manipulate, or a thing you are being shown".
    */
   draggable: boolean
+  /**
+   * Whether the row shows the block's note and lets Alt+Enter open one (O6).
+   * Off for value cells and the compact pills that stand for a block inside
+   * another control; a references entry or a search result shows it.
+   */
+  notes: boolean
 }
 
 /**
@@ -170,7 +176,7 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
  * would have shadowed that, quietly reintroducing the §10a case B gap that
  * `useBlockMenuActions` closed on 2026-09-23.
  *
- * So a value row is any block, on a surface that takes four capabilities away:
+ * So a value row is any block, on a surface that takes five capabilities away:
  *
  * - `structural` — Tab would reparent a placement the row does not have.
  * - `draggable` — values reorder through `onReorderValues`, by keyboard. It
@@ -180,6 +186,8 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
  *   motion between a field and the outline would animate across panels.
  * - `pillable` when a typed cell is in play: a date or a number renders its
  *   own editor, so there is nothing for the pill form to replace.
+ * - `notes` — a value block has no place in the outline, so no heading in the
+ *   org file to carry a note (O6).
  *
  * `editors` stays TRUE. A value row shows its subtree — children and the
  * references panel — so by `listingRow`'s own rule it is a place where the
@@ -194,6 +202,7 @@ export function propertyValueRow(opts: { pillable: boolean }): Partial<Decoratio
     pillable: opts.pillable,
     editors: true,
     belowSlots: ['children', 'references'],
+    notes: false,
   }
 }
 
@@ -219,6 +228,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         structural: true,
         pillable: true,
         draggable: true,
+        notes: true,
       }
     case 'search':
       return {
@@ -235,6 +245,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         structural: true,
         pillable: true,
         draggable: true,
+        notes: true,
       }
     case 'property-definition':
       return {
@@ -250,6 +261,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         structural: true,
         pillable: true,
         draggable: true,
+        notes: true,
       }
     case 'calendar':
       return {
@@ -271,6 +283,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         structural: true,
         pillable: true,
         draggable: true,
+        notes: true,
       }
     case 'anchor':
       return {
@@ -291,6 +304,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         structural: true,
         pillable: true,
         draggable: true,
+        notes: true,
       }
   }
 }

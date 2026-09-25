@@ -51,10 +51,11 @@ export function loadSerializeData(db: Database): SerializeData {
   const templateTags = new Map<string, string>()
   const templateSources = new Map<string, string>()
   const isTemplateSource = new Set<string>()
+  const notes = new Map<string, string>()
 
   for (const r of db
     .prepare(
-      'SELECT id, content, created_at, kind, template_tag, template_source_id FROM blocks ' +
+      'SELECT id, content, created_at, kind, template_tag, template_source_id, note FROM blocks ' +
         'WHERE id NOT IN (SELECT block_id FROM trash)',
     )
     .all() as Array<{
@@ -64,8 +65,10 @@ export function loadSerializeData(db: Database): SerializeData {
     kind: string | null
     template_tag: string | null
     template_source_id: string | null
+    note: string
   }>) {
     if (r.kind !== null && r.kind !== '') blockKinds.set(r.id, r.kind)
+    if (r.note !== '') notes.set(r.id, r.note)
     if (r.template_tag !== null && r.template_tag !== '') templateTags.set(r.id, r.template_tag)
     if (r.template_source_id !== null && r.template_source_id !== '') {
       templateSources.set(r.id, r.template_source_id)
@@ -206,7 +209,7 @@ export function loadSerializeData(db: Database): SerializeData {
     if (content === undefined || !content.includes('[[id:') || content.includes('\n')) return null
     if (placed.has(refId) || children.has(refId) || tags.has(refId) || holders.has(refId)) return null
     if (blockKinds.has(refId) || templateTags.has(refId) || templateSources.has(refId)) return null
-    if (isTemplateSource.has(refId) || contentLinked.has(refId)) return null
+    if (isTemplateSource.has(refId) || contentLinked.has(refId) || notes.has(refId)) return null
     if ((valueRefCount.get(refId) ?? 0) !== 1) return null
     const line = content.trim()
     const read = parsePropertyValues(line)
@@ -339,5 +342,6 @@ export function loadSerializeData(db: Database): SerializeData {
     templateTags,
     templateSources,
     isTemplateSource,
+    notes,
   }
 }

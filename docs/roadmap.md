@@ -14,7 +14,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
 | **Part 1 — Tag & property layer** | Stages 1–2 shipped; 3–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
-| **Part 3 — Outliner fundamentals** | O1–O5 shipped. **O6 is next.** |
+| **Part 3 — Outliner fundamentals** | O1–O6 shipped. **O7 is next.** |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -605,6 +605,7 @@ under Next up.
 | O3 | Selection model & batch operations | 2026-09-25 | [`o3-selection-batch.md`](./plans/o3-selection-batch.md) |
 | O4 | Focus continuity & titles as rows | 2026-09-25 | [`o4-titles-as-rows.md`](./plans/o4-titles-as-rows.md) |
 | O5 | Value serialization & mixed-content values | 2026-09-25 | [`o5-value-serialization.md`](./plans/o5-value-serialization.md) |
+| O6 | Block notes | 2026-09-26 | [`o6-block-notes.md`](./plans/o6-block-notes.md) |
 
 ### Suggested order
 
@@ -636,22 +637,6 @@ Rationale:
   Part 3 and it's gated on O5's serializer work. Everything before it
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
-
-### Stage O6 — Block notes / descriptions (M)
-
-**Goal**: Workflowy-style notes / Tana-style descriptions.
-
-- Org representation is plain body text under the node heading
-- Rendered under the node's main text at a smaller size (~12px) in a
-  subdued colour, always visible regardless of collapsed state
-- Added via shortcut (e.g. Shift+Enter) or the context menu
-
-Particularly useful for adding instructions and context to
-configuration nodes.
-
-**Why last**: it touches org serialization *and* the row primitive
-together, so it wants O3/O4 to have settled the row's focus and
-selection behaviour first.
 
 ### Stage O7 — Orphaned Library copies made visible (S)
 

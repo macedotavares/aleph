@@ -20,6 +20,11 @@ interface BlockRowShellProps {
   // after the content, so they flow into the row and wrap naturally.
   rowExtras?: ReactNode
 
+  // The block's note (O6), under the text on a line of its own. Inside the
+  // row, so it shows when the row is collapsed and belongs to the row for
+  // hover, selection, the marquee and the right-click menu.
+  note?: ReactNode
+
   // Rendered inside .outline-item-children when !collapsed. If undefined or
   // null, no children container is rendered (no guide line).
   below?: ReactNode
@@ -110,6 +115,7 @@ export function BlockRowShell({
   bullet,
   content,
   rowExtras,
+  note,
   below,
   collapsed = false,
   itemRef,
@@ -186,6 +192,7 @@ export function BlockRowShell({
         {bullet}
         {content}
         {rowExtras}
+        {note}
       </div>
       {/* Animate the children container's height + opacity so expand mirrors
           the collapse direction. AnimatePresence wraps only the container —

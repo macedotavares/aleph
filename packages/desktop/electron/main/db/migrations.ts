@@ -285,6 +285,9 @@ export function runMigrations(db: Database): void {
     'suggest_saved',
     'ALTER TABLE property_definitions ADD COLUMN suggest_saved INTEGER NOT NULL DEFAULT 1;',
   )
+  // V21: a block's note (O6), the body text under its heading. Empty is "no
+  // note", so every existing block starts without one.
+  addColumnIfMissing(db, 'blocks', 'note', "ALTER TABLE blocks ADD COLUMN note TEXT NOT NULL DEFAULT '';")
 
   if (version < schema.SCHEMA_VERSION) {
     db.prepare('DELETE FROM schema_version').run()

@@ -64,6 +64,11 @@ export interface Block {
   // the always-on-top ordering inside its parent. Persisted in the
   // org file as `:TEMPLATE_TAG: <tag>` in the block's drawer.
   templateTag?: string | null
+  // The block's note (O6): plain text shown under its row, written as body
+  // lines under its heading. Absent or empty means no note. Carried by
+  // `getBlock` and `getChildren`; other listings leave it out, and a row
+  // reads it through `useBlock`. docs/plans/o6-block-notes.md.
+  note?: string
 }
 
 export interface Placement {

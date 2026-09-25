@@ -463,3 +463,33 @@ own promotion in the pill rule.
 
 **Verification**: round-trip a value containing spaces, a multi-value
 property, and a mixed text+pill value through a full app restart.
+
+### Stage O6 — Block notes / descriptions (M) ✅ (shipped 2026-09-26)
+
+**Plan**: [`plans/o6-block-notes.md`](../plans/o6-block-notes.md)
+
+**Shipped**: a note is plain text under a block's row, 12px in `--ink-muted`,
+shown whether the row is open or collapsed, on every surface that shows the
+row (references entries and search results included; value cells, property
+key cells and a clause's target leave it out). Alt+Enter opens a note and
+goes back to the row, on rows, pills and the hoisted title (the user chose
+Alt+Enter; Shift+Enter keeps creating a first child). "Add note" / "Edit
+note" in the block menu. In the org file the note is body text after the
+drawer, with Org's comma escape, and earns no drawer of its own. A note is
+content: an empty row holding one is not trashed, a sole-link row holding one
+is not folded into a clone, and a merge joins the two notes. Notes stay out
+of search, hold plain text only, and the arrows skip them, as decided.
+
+**Goal**: Workflowy-style notes / Tana-style descriptions.
+
+- Org representation is plain body text under the node heading
+- Rendered under the node's main text at a smaller size (~12px) in a
+  subdued colour, always visible regardless of collapsed state
+- Added via shortcut (e.g. Shift+Enter) or the context menu
+
+Particularly useful for adding instructions and context to
+configuration nodes.
+
+**Why last**: it touches org serialization *and* the row primitive
+together, so it wants O3/O4 to have settled the row's focus and
+selection behaviour first.

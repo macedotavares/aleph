@@ -20,7 +20,8 @@ The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
 1. **O6 — Block notes** (M)
-   - [ ] [FEATURE] Workflowy-style notes, Tana-style descriptions. Plain body text under the heading in the org file; shown under the node's text, smaller and subdued, visible when collapsed; added with a shortcut (e.g. Shift+Enter) or from the context menu. Useful for instructions on configuration nodes.
+   - [x] [FEATURE] Workflowy-style notes, Tana-style descriptions. Plain body text under the heading in the org file; shown under the node's text, smaller and subdued, visible when collapsed; added with a shortcut (e.g. Shift+Enter) or from the context menu. Useful for instructions on configuration nodes.
+     - Status: shipped 2026-09-26. Alt+Enter opens a note and goes back to the row (Shift+Enter still makes a first child), on rows, pills and titles; "Add note" / "Edit note" in the menu. Body text after the drawer in the org file, no drawer of its own. Plain text, out of search, skipped by the arrows, as you chose. A day's page shows its note, but a new one is added from the day's row in the month.
 2. **O7 — Orphaned Library copies made visible** (S)
    - [ ] [IMPROVEMENT] Tagging clones a node into the Library. Deleting every tagged instance elsewhere leaves that copy behind, looking like a live clone. Decided 2026-08-27: keep the copy, make it read as orphaned.
 3. **O8 — Task blocks** (M)
@@ -52,6 +53,7 @@ After the queue:
 - [ ] [FEATURE] Sticky horizontal breadcrumbs at the top of every outline view, as in Tana. On load the trail runs up to the title's parent; once the title scrolls out of view, it joins the trail as the last level.
 - [ ] [QUESTION] What starts the breadcrumb trail: a root label, an icon, an image? Raised with the sticky breadcrumbs above.
 - [ ] [FEATURE] Honour the OS text expansion shortcuts and the spellchecking that work out of the box in other Electron apps. Four editors set `spellcheck=false` today, with no recorded reason.
+- [ ] [FEATURE] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision.
 
 ### Properties & tags
 
@@ -60,6 +62,7 @@ After the queue:
 - [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
+- [ ] [FEATURE] A property definition's note shown as help text in its value cells, as Tana does with field descriptions. Follows O6.
 
 ### Search
 
@@ -67,6 +70,7 @@ After the queue:
 - [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
 - [ ] [FEATURE] Shape clauses: has no tags, has children or none, placed in more than one spot.
 - [ ] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
+- [ ] [FEATURE] Global search finds text in notes, through an index of its own (the shared one would make "Link this" offer matches inside notes). Left out of O6 by decision.
 
 ### Graph
 

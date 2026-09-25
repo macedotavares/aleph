@@ -127,7 +127,7 @@
   --text-micro: 12px;   /* counts, badges */
   --text-small: 12px;   /* metadata, chips */
   --text-base: 15px;    /* outline rows, all UI */
-  --text-read: 15px;    /* emphasis, notes */
+  --text-read: 15px;    /* emphasis */
   --text-section: 19px; /* section headings */
   --text-title: 26px;   /* the one page title */
 

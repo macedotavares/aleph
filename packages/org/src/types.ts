@@ -47,6 +47,11 @@ export interface OrgBlock {
   templateTag: string | null
   /** `:TEMPLATE_SOURCE:`. */
   templateSourceId: string | null
+  /**
+   * The body lines under the heading, as the block's note (O6): unescaped and
+   * normalised by `normalizeNote`. Empty when there are none.
+   */
+  note: string
 }
 
 /**

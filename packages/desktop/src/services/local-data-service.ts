@@ -116,6 +116,7 @@ export interface LocalDataService {
   restoreBlock(blockId: string): Promise<void>
   listTrash(): Promise<Block[]>
   isBlockTrashed(blockId: string): Promise<boolean>
+  setBlockNote(id: string, note: string): Promise<string>
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
@@ -236,6 +237,7 @@ class ElectronLocalDataService implements LocalDataService {
   restoreBlock(blockId: string) { return touchesDefinitions(ipc.restoreBlock(blockId)) }
   listTrash() { return ipc.listTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
+  setBlockNote(id: string, note: string) { return ipc.setBlockNote(id, note) }
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }

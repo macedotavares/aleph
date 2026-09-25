@@ -30,6 +30,9 @@ interface UseBlockEditorProps {
   onEnterEmpty: () => void
   // Shift+Enter → create first child.
   onShiftEnter: () => void
+  // Alt+Enter → open the row's note, or go into it (O6). Absent where the
+  // surface shows no notes.
+  onAltEnter?: () => void
   onBackspaceEmpty: () => void
   onMergeWithPrev: (currentContent: string) => void
   onMergeWithNext: () => void
@@ -70,6 +73,7 @@ export function useBlockEditor({
   onEnter,
   onEnterEmpty,
   onShiftEnter,
+  onAltEnter,
   onBackspaceEmpty,
   onMergeWithPrev,
   onMergeWithNext,
@@ -154,6 +158,7 @@ export function useBlockEditor({
     onEnter,
     onEnterEmpty,
     onShiftEnter,
+    onAltEnter,
     onBackspaceEmpty,
     onMergeWithPrev,
     onMergeWithNext,
@@ -169,6 +174,7 @@ export function useBlockEditor({
       onEnter,
       onEnterEmpty,
       onShiftEnter,
+      onAltEnter,
       onBackspaceEmpty,
       onMergeWithPrev,
       onMergeWithNext,
@@ -377,6 +383,12 @@ export function useBlockEditor({
 
       if (e.key === 'Enter') {
         e.preventDefault()
+
+        // Alt+Enter → the row's note (O6).
+        if (e.altKey) {
+          handlersRef.current.onAltEnter?.()
+          return
+        }
 
         // Shift+Enter → create first child.
         if (e.shiftKey) {

@@ -1,6 +1,8 @@
 export { historyStore } from './history-store.js'
 export {
+  beginNoteEdit,
   beginTextEdit,
+  updateNoteEdit,
   updateTextEdit,
   flushTextEdit,
   snapshotActiveTextEdit,
@@ -19,6 +21,7 @@ export {
   recordReorderPropertyValues,
   recordRebindPropertyValueRef,
   recordConvertToClone,
+  recordSetBlockNote,
   recordReifyPlacementToWrapper,
 } from './record.js'
 export type { Command, Batch } from './types.js'

@@ -187,6 +187,8 @@ Two headings sharing an `:ID:` produce one block row whose content/kind/template
 
 ### R23. Content before the first heading, and any line inside a drawer that isn't recognised, is silently discarded
 
+> **Changed 2026-09-26 (O6, `docs/plans/o6-block-notes.md`)**: a non-heading line under a heading, outside its drawer, is now the block's note and round-trips. Content before the first heading, and unrecognised lines inside a drawer, are still discarded as described below.
+
 **Rust**: `parse, lines 2237-2404 (`has_block` guard) and the drawer if/else chain`
 
 `has_block` starts false; the first push only happens when a second heading is seen, and the final push at 2402 is guarded by `has_block`. So any prologue (`#+TITLE:`, file-local variables, free text) before the first `*` heading is read and thrown away. Inside a drawer, a line that starts with `:` but has no second `:` is dropped; a line that doesn't start with `:` is dropped. `:PROPERTIES:` and `:END:` are matched by EXACT equality on the trim_end'ed line — an indented drawer marker (Emacs's own default in some configs) is not recognised, which silently turns the whole drawer into discarded text and strips the block's ID, tags, and properties. A missing `:END:` leaves `in_props = true` until the next heading resets it, so every subsequent non-heading line is interpreted as a drawer entry until then.

@@ -98,8 +98,8 @@ from the org file. It is never the source of truth.
 
 These rules govern how the SQLite state is written back to the `.org` file.
 They exist to keep the org file clean and human-readable. Violating them
-causes noise and bloat. See `packages/desktop/src-tauri/src/org/mod.rs` for
-the format contract.
+causes noise and bloat. See `packages/org/src/serialize.ts` for the format
+contract.
 
 1. **Property drawers are written only when needed.** A block gets a
    `:PROPERTIES:` drawer (with `:ID:` and `:CREATED:`) only if at least one
@@ -116,11 +116,13 @@ the format contract.
      carries `:ID:` too.
 
    The serializer has further, internal reasons to keep a drawer (clones,
-   wrappers, date links, template sources and copies); see
+   wrappers, date links, noted links, template sources and copies); see
    `packages/org/src/serialize.ts`.
 
    Plain blocks with no links, tags, or properties must **not** receive a
    property drawer. They get a fresh UUID on each load — this is by design.
+   A note (body text under the heading, `docs/plans/o6-block-notes.md`)
+   earns no drawer either.
 
 2. **Never add `:ID:` "for safety" or "to ensure stable round-trips."**
    Giving every block a persistent ID defeats the purpose of the lazy-ID

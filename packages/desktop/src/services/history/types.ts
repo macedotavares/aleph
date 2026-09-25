@@ -107,6 +107,8 @@ export type Command =
       before: BlockKind | null
       after: BlockKind | null
     }
+  // A block's note (O6), one step per editing run.
+  | { kind: 'setBlockNote'; blockId: string; before: string; after: string }
   | {
       kind: 'setSearchQuery'
       blockId: string

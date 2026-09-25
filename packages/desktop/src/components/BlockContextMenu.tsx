@@ -18,6 +18,10 @@ interface BlockContextMenuProps {
   // applies the tag to all selected blocks. Caller passes the count;
   // anything > 1 flips the label.
   addTagMultiCount?: number | undefined
+  // Opens the rendering's note editor (O6). Omitted where the surface shows
+  // no notes. `hasNote` picks "Edit note" over "Add note".
+  onEditNote?: (() => void) | undefined
+  hasNote?: boolean | undefined
   // Disabled when the block is protected (Root, Library, Days, Properties).
   canDelete: boolean
   onDelete: () => void
@@ -58,6 +62,8 @@ export function BlockContextMenu({
   onClose,
   onAddTag,
   addTagMultiCount,
+  onEditNote,
+  hasNote,
   canDelete,
   onDelete,
   deleteLabel,
@@ -90,22 +96,36 @@ export function BlockContextMenu({
           <div className="block-context-menu-divider" />
         </>
       )}
-      {onAddTag && (
+      {(onAddTag || onEditNote) && (
         <>
-          <button
-            className="block-context-menu-item"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              onAddTag()
-              onClose()
-            }}
-          >
-            <span className="block-context-menu-label">
-              {addTagMultiCount && addTagMultiCount > 1
-                ? `Add tag to ${addTagMultiCount} blocks`
-                : 'Add tag'}
-            </span>
-          </button>
+          {onAddTag && (
+            <button
+              className="block-context-menu-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onAddTag()
+                onClose()
+              }}
+            >
+              <span className="block-context-menu-label">
+                {addTagMultiCount && addTagMultiCount > 1
+                  ? `Add tag to ${addTagMultiCount} blocks`
+                  : 'Add tag'}
+              </span>
+            </button>
+          )}
+          {onEditNote && (
+            <button
+              className="block-context-menu-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onEditNote()
+                onClose()
+              }}
+            >
+              <span className="block-context-menu-label">{hasNote ? 'Edit note' : 'Add note'}</span>
+            </button>
+          )}
           <div className="block-context-menu-divider" />
         </>
       )}

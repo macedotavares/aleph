@@ -100,9 +100,44 @@ describe('scanner semantics that uniorg does not share', () => {
     expect(blocks.map(b => b.content)).toEqual(['A', 'B'])
   })
 
-  it('body text is discarded entirely', () => {
+  // O6: body text under a heading is the block's note. It used to be dropped.
+  it('body text is the block\'s note', () => {
     const blocks = parse('* A\nsome body text\n** B\n')
     expect(blocks.map(b => b.content)).toEqual(['A', 'B'])
+    expect(blocks.map(b => b.note)).toEqual(['some body text', ''])
+  })
+
+  it('a note keeps its inner blank lines and loses the outer ones', () => {
+    const [a] = parse('* A\n\nfirst\n\n  indented second\n\n* B\n')
+    expect(a!.note).toBe('first\n\n  indented second')
+  })
+
+  it('a note after the drawer leaves the drawer whole', () => {
+    const [a] = parse('* A\n:PROPERTIES:\n:ID: x\n:END:\nthe note\n')
+    expect(a!.id).toBe('x')
+    expect(a!.note).toBe('the note')
+  })
+
+  it('a note written before the drawer still loads, drawer and all', () => {
+    const [a] = parse('* A\nthe note\n:PROPERTIES:\n:ID: x\n:END:\n')
+    expect(a!.id).toBe('x')
+    expect(a!.note).toBe('the note')
+  })
+
+  it('comma-escaped structure reads back as the note\'s text', () => {
+    const blocks = parse('* A\n,* not a heading\n,:END:\n,,** kept one comma\n')
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]!.note).toBe('* not a heading\n:END:\n,** kept one comma')
+  })
+
+  it('CRLF line endings leave no carriage returns in a note', () => {
+    const [a] = parse('* A\r\nline one\r\nline two\r\n')
+    expect(a!.note).toBe('line one\nline two')
+  })
+
+  it('text before the first heading belongs to no block', () => {
+    const blocks = parse('preamble\n* A\n')
+    expect(blocks.map(b => b.note)).toEqual([''])
   })
 })
 
