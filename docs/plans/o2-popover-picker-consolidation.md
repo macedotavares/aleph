@@ -107,17 +107,23 @@ left out of the list.
 
 ### 4. [151] editable link labels
 
-**Decision required before coding.** Labels are rewritten to the
-target's content whenever the target is renamed
-(`hooks/useAutoRenamePills.ts`). An edited label has to opt out of that,
-or the next rename undoes the edit. How a custom label is marked, and
-whether it survives when the target is renamed, is the user's call.
-Split into its own PR if the answer adds serializer work.
+**Decided 2026-09-25: right-click the pill → "Edit label".** A field opens
+under the pill; Enter or a click elsewhere saves, Escape cancels, empty
+goes back to the target's text. No serializer work: the org link already
+carries its label, and `useAutoRenamePills` already treats a label that
+differs from the target's text as custom and skips it on rename. The edit
+sets that classification on the pill so it holds in the live editor too.
+A clone row's pill is the block itself and is not offered the entry.
+
+Found on the way: the link hoist ran on mousedown of any button, so a
+right-click on a pill navigated away before the menu opened. It is
+primary-button only now.
 
 ## Verification
 
 - Search-clause tag, search-clause value and `move to…` are the same
-  component
+  component (`PickerPopover`); the label field sits on the same popover
+  primitive
 - A legacy `{kind:'tag',tag:'album'}` query opens as "is one of album"
   and returns the same rows
 - `is all of` / `is none of` / `has no tag` return the right rows (tests

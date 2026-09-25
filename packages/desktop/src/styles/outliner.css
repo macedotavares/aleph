@@ -3353,6 +3353,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--accent);
 }
 
+.link-label-editor {
+  /* "Edit label" under a link pill. Paint from `.overlay-surface`. */
+  z-index: 1000;
+  min-width: 220px;
+  padding: 4px;
+}
+
 .picker-empty {
   color: var(--color-text-subdued);
   font-size: var(--text-sm);

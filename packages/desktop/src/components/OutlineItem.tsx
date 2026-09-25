@@ -54,6 +54,8 @@ import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import { BlockContextMenu, type MenuExtra } from './BlockContextMenu.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
+import { LinkLabelEditor } from './LinkLabelEditor.js'
+import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
 import { useMoveTo } from '../hooks/useMoveTo.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
@@ -318,6 +320,9 @@ export function OutlineItem({
   // it once the menu has closed.
   const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
   const menuRowRef = useRef<HTMLElement | null>(null)
+  // The link pill the menu was opened on, if any, for "Edit label".
+  const [menuPill, setMenuPill] = useState<HTMLElement | null>(null)
+  const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
   const [tagInputValue, setTagInputValue] = useState('')
   // True when the input was opened by typing `#` on a pill-only row: it then
@@ -1928,11 +1933,16 @@ export function OutlineItem({
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     menuRowRef.current = e.currentTarget
+    // A pill inside the row's own text, not the pill a clone row is drawn
+    // as: that one is the block itself, and its name is the block's content.
+    const pill = e.target instanceof Element ? e.target.closest<HTMLElement>('.inline-link[data-link-id]') : null
+    setMenuPill(pill && !isVirtualPill && divRef.current?.contains(pill) ? pill : null)
     setMenuPos({ x: e.clientX, y: e.clientY })
     setMenuMultiTagIds(selectedTagTargets(rowKey, selectedIds))
-  }, [rowKey, selectedIds])
+  }, [rowKey, selectedIds, isVirtualPill, divRef])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const moveTo = useMoveTo()
+  const editLinkLabel = useEditLinkLabel(divRef, item.block.id, parentBlockId)
   // `move to…` needs a placement to move: a property value has none, and
   // protected blocks stay where they are.
   const movablePlacement =
@@ -2424,6 +2434,14 @@ export function OutlineItem({
         // business — so it overrides that one entry and takes the rest.
         onTurnIntoPlain={isSearchKind ? () => { void materializeSearchAsPlain() } : undefined}
         onMoveTo={openMoveTo}
+        onEditLinkLabel={menuPill ? () => setLabelPill(menuPill) : undefined}
+      />
+    )}
+    {labelPill && (
+      <LinkLabelEditor
+        pill={labelPill}
+        onSave={(label) => { void editLinkLabel(labelPill, label) }}
+        onClose={() => setLabelPill(null)}
       />
     )}
     {moveToAnchor && movablePlacement && (

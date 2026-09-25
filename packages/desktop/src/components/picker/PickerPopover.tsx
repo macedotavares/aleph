@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { PortaledAutocomplete } from '../AutocompletePopups.js'
+import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
 
 export interface PickerItem {
   id: string
@@ -83,24 +84,7 @@ export function PickerPopover({
     return () => document.removeEventListener('mousedown', onDown, true)
   }, [anchorEl])
 
-  // Focus the search box once the popover can take it. `PortaledAutocomplete`
-  // keeps the popup `visibility: hidden` until floating-ui has placed it, and
-  // a hidden input refuses focus, so `autoFocus` alone lands nowhere and the
-  // keyboard stays on the trigger. Retry per frame until placement lands.
-  useEffect(() => {
-    let frame = 0
-    let tries = 0
-    const attempt = () => {
-      const input = inputRef.current
-      if (!input) return
-      input.focus()
-      if (document.activeElement !== input && tries++ < 30) {
-        frame = requestAnimationFrame(attempt)
-      }
-    }
-    attempt()
-    return () => cancelAnimationFrame(frame)
-  }, [])
+  useFocusWhenPlaced(inputRef)
 
   // Keep the keyboard's row in view as it moves through a long list.
   useEffect(() => {

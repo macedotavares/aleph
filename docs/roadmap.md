@@ -775,10 +775,9 @@ requires undoing what's built — the architecture is on rails.
 ## Part 3 — Outliner Fundamentals
 
 > ⚠️ **Frozen for the duration of the Electron port's Part A** (see Part
-> 0). O1 shipped; O2 is planned at
-> `plans/o2-popover-picker-consolidation.md` but not started. When the
-> queue resumes, check whether O2 should fold into Part B's primitive
-> pass — they touch the same surface.
+> 0). O1 and O2 shipped. O2 stayed out of Part B's primitive pass
+> (decided 2026-09-25): it is behaviour, and D8 is extraction with no
+> visual change.
 
 Sourced from `fixes_and_improvements.md` (line numbers in brackets
 refer to that file). These are the open items that affect **basic
@@ -862,7 +861,16 @@ node and on a tagged one; reload and confirm both survive. Expand a
 node with properties — panel open; collapse the panel, expand another
 node, confirm the choice persisted.
 
-### Stage O2 — Popover & picker consolidation (M)
+### Stage O2 — Popover & picker consolidation (M) ✅ (shipped 2026-09-25)
+
+**Shipped**: one picker (`components/picker/`) behind the search clause's
+values and tags and behind `move to…`. A tag clause stores an op and a
+list (`{"kind":"tag","op":"has-any","tags":[…]}`); the legacy single-tag
+shape still parses. `move to…` sends a row to the end of any block's
+children, Today and the Library first; `movePlacement` now refuses a
+move into the block's own subtree. A link pill's label is edited from
+its right-click menu. [130] had already shipped with the 2026-09-24/25
+search work.
 
 **Plan**: [`plans/o2-popover-picker-consolidation.md`](./plans/o2-popover-picker-consolidation.md)
 

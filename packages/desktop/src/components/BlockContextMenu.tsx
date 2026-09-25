@@ -39,6 +39,8 @@ interface BlockContextMenuProps {
   // Open the `move to…` picker. Hidden for rows with no placement of their
   // own (a property value) and for protected blocks.
   onMoveTo?: (() => void) | undefined
+  // Right-clicked on an inline link pill: edit that link's label.
+  onEditLinkLabel?: (() => void) | undefined
   extraItems?: MenuExtra[] | undefined
 }
 
@@ -61,10 +63,26 @@ export function BlockContextMenu({
   onUnpin,
   onShowInGraph,
   onMoveTo,
+  onEditLinkLabel,
   extraItems,
 }: BlockContextMenuProps) {
   return (
     <ContextMenu x={x} y={y} onClose={onClose} className="block-context-menu">
+      {onEditLinkLabel && (
+        <>
+          <button
+            className="block-context-menu-item"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onEditLinkLabel()
+              onClose()
+            }}
+          >
+            <span className="block-context-menu-label">Edit label</span>
+          </button>
+          <div className="block-context-menu-divider" />
+        </>
+      )}
       {onAddTag && (
         <>
           <button

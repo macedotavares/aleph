@@ -31,6 +31,8 @@ async function openMoveTo(page: Page, title: string) {
   await rowOf(page, title).click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
   await expect(page.locator('.picker-popover')).toBeVisible()
+  // Focus lands a frame or two after the popover is placed.
+  await expect(page.locator('.picker-search')).toBeFocused()
 }
 
 test('moves a row under a searched block, and undo puts it back', async () => {

@@ -18,6 +18,10 @@ export function useLinkClickHoist(
 ) {
   return useCallback(
     async (e: ReactMouseEvent<HTMLElement>) => {
+      // Primary button only. A right-click is the row menu's, which offers
+      // "Edit label" on a pill; navigating on its mousedown left the row
+      // before the menu could open.
+      if (e.button !== 0) return
       const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
       if (!target) return
       const linkId = target.dataset.linkId
