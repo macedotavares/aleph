@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useRef } from 'react'
 import { setCursorAt } from '../lib/cursor.js'
+import { setCursorAtEnd } from '../lib/editor-dom.js'
 
 export interface EditorInfo {
   el: HTMLDivElement
@@ -61,12 +62,32 @@ export function useOutlinerContext() {
 // Focusable rows for keyboard navigation: contentEditable editors AND
 // non-editable pill widgets (resting clone / sole-link rows). Both carry
 // `data-block-id`; the widget additionally carries `data-pill-widget`.
+const FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]'
+
 function getFocusables(container: HTMLDivElement): HTMLDivElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLDivElement>(
-      '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]',
-    ),
-  )
+  return Array.from(container.querySelectorAll<HTMLDivElement>(FOCUSABLE))
+}
+
+/** The editor or pill widget of one row, given the row element. */
+export function rowFocusable(row: Element): HTMLDivElement | null {
+  return row.querySelector<HTMLDivElement>(FOCUSABLE)
+}
+
+/**
+ * Land on a row's editor or pill from one side: an editor takes the caret at
+ * that edge, a pill the matching drawn-caret slot. For a caller that holds
+ * the element itself, where `focusPrev` / `focusNext` only know a direction
+ * of travel from whatever has focus now.
+ */
+export function focusRowEdge(target: HTMLDivElement, side: 'left' | 'right'): void {
+  if (target.isContentEditable) {
+    target.focus()
+    if (side === 'right') setCursorAtEnd(target)
+    else setCursorAt(target, 0)
+  } else {
+    target.dataset.enterSlot = side
+    target.focus()
+  }
 }
 
 export function OutlinerProvider({

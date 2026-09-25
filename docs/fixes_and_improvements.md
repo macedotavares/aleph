@@ -91,6 +91,11 @@
 - [x] fix/change: some value fields have a “+” empty state below the values present there; some don’t. Let’s simplify these fields and remove the button from them. Keep them in the main outline.
 - [x] references section for properties is too different. Make it use the same component as everything else (outline-based instead of inline “#tagname)
 - [x] in regular outline, pressing backspace in an empty node correctly moves the cursor to the end of the node above; in value fields, it goes to the start.
+- [x] bug: a value picked from Options (Mike's `gender: female`) couldn't be corrected from the keyboard — Backspace and Cmd+Backspace did nothing, only the context menu worked. (✅ 2026-09-25) A value whose block also lives elsewhere rests as a `PillWidget`, and the widget was wired to the tree's handlers, which all no-op on a row with no placement. Now every pill takes the row's own gestures, and the same pass fixed what else went through that gap:
+	- Backspace twice, or Cmd+Backspace from any caret slot, removes the value; the caret moves to the value before it (else after it). Cmd+Backspace on a tree clone pill now detaches from a caret slot too.
+	- Enter beside a pill value adds a sibling value; Cmd+Shift+↑/↓ reorders the field, and moves a tree clone pill.
+	- Reordering values failed in the backend on any swap (`UNIQUE (property_id, position)` checked row by row), which also broke Enter in the middle of a multi-value field. Now written in two phases.
+	- Typing beside a pill value made a Library wrapper per keystroke and never showed the text — the wrapper had two renderings, came back as a pill, and the next key reified again. The wrapper is now an orphan like every value block, and keys typed while it is created are held and typed into it. The text + pill survives until a restart; persisting it is [81], Stage O5.
 - [x] allow creation of node by selecting text and using the “@“ shortcut
 - [x] visual graph. Check spec.md (## 12. Visual Graph) for details. It’s marked as post-map, but I’d really like to build that if it doesn’t take too long using claude code.
 - [x] search nodes
@@ -236,6 +241,7 @@
 			- [x] make sure something always has focus when viewing an outline, even after deletion, hoisting, etc. so as not to interrupt keyboard navigation. (✅ 2026-09-25, `docs/plans/keyboard-focus-continuity.md`)
 			- [ ] when we added preset options to properties, we did that on the “text” type, and now we’re left with no a way to enter free content in value fields.
 				- **Narrowed 2026-08-28**: typing free text into an *empty* value field works, and the popup list is advisory (prior values for the same property, not a configured option set). The actual defect: once a value has been bound to an existing block by picking a suggestion, it becomes a clone pill and nothing can be typed alongside it — a value can hold a pill *or* text, never both. Unlike a normal outline row.
+				- **2026-09-25**: typing beside the pill now works in the session (see the Options-value bug above). It does not survive a restart until [81] lands in Stage O5, so this stays open.
 				- The separate inferred-options trap (a def gaining children silently constrains its `text` property) moved to roadmap Part 1 Stage 3.
 				- [ ] let’s keep “text” as it was before — allow the creation or linking of nodes as in normal outline.
 				- [ ] create a new property type for selecting from a list (both single and multi)

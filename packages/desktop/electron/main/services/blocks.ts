@@ -2315,7 +2315,20 @@ export function rebindPropertyValueRef(
   // so the value doesn't bind to a rendering. See ./canonical.ts.
   const refBlockId = resolveCanonicalTarget(db, newRefBlockId)
 
-  ensureLibraryPlacement(ctx, refBlockId)
+  // A bound block is shared, so it gets a home in Library — unless nothing
+  // places or references it yet. Then it is private to this value, the way
+  // every value block starts (+, Enter, and the text typed beside a pill all
+  // make one): placing it would give it a second rendering, and the cell
+  // would rest as a pill that every further keystroke reifies again.
+  const placed =
+    (scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [refBlockId]) ?? 0) > 0
+  const referenced =
+    (scalar<number>(
+      db,
+      'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ? AND id != ?',
+      [refBlockId, valueId],
+    ) ?? 0) > 0
+  if (placed || referenced) ensureLibraryPlacement(ctx, refBlockId)
 
   db.prepare(
     'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?',
@@ -2444,9 +2457,15 @@ export function reorderPropertyValues(
   const update = db.prepare(
     'UPDATE block_property_values SET position = ?, updated_at = ? WHERE id = ? AND property_id = ?',
   )
-  valueIds.forEach((vid, i) => {
-    update.run(i, now, vid, propertyId)
-  })
+  // (property_id, position) is UNIQUE, and SQLite checks it row by row, so
+  // writing the final positions straight away collides on any swap: moving
+  // the second of three values down sets the third to 1 while the second
+  // still holds it. Park every row on a negative position first — no live
+  // row has one — then write the real order.
+  db.transaction(() => {
+    valueIds.forEach((vid, i) => { update.run(-1 - i, now, vid, propertyId) })
+    valueIds.forEach((vid, i) => { update.run(i, now, vid, propertyId) })
+  })()
   ctx.requestOrgSync()
 }
 

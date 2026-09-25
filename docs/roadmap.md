@@ -1052,6 +1052,17 @@ The detection lives wherever the value block's content is parsed for
 pills; plan where the promotion fires (on write, not on read) so a
 reload can't create placements as a side effect.
 
+**Found 2026-09-25 — a Library placement makes the value a pill.** A
+row rests as a pill when its block has more than one rendering, and a
+promoted value has two: the Library placement and the value itself. So
+the promoted value would come back to its cell as an atomic pill that
+can't be typed into. The reify-on-type path did exactly this until
+2026-09-25: each keystroke beside a pill value made a Library wrapper,
+the cell showed the new wrapper as a pill, and the next key reified
+again. The planning pass has to settle this first: give mixed content
+a home that doesn't count as a rendering, or stop counting a value's
+own promotion in the pill rule.
+
 **Migration**: forward-only, existing files keep parsing (CLAUDE §6).
 
 **Verification**: round-trip a value containing spaces, a multi-value

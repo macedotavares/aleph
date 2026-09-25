@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
 import {
   propertyValueSuggestions,
+  reorderPropertyValues,
   rewriteFilterField,
   spliceFirstWholeWord,
 } from './blocks.js'
@@ -306,5 +307,59 @@ describe('propertyValueSuggestions', () => {
     const results = propertyValueSuggestions(ctxFor(db), 'prop-author', '', null)
     expect(results).toHaveLength(1)
     expect(results[0]?.id).toBe('calvino')
+  })
+})
+
+describe('reorderPropertyValues', () => {
+  let db: Db | null = null
+
+  afterEach(() => {
+    db?.close()
+    db = null
+  })
+
+  // Just the table and the index that made a swap fail: the real schema's
+  // UNIQUE (property_id, position).
+  function seedValues(ids: string[]): Db {
+    const conn = new Database(':memory:')
+    conn.exec(
+      `CREATE TABLE block_property_values (
+                id TEXT PRIMARY KEY,
+                property_id TEXT NOT NULL,
+                value TEXT NOT NULL DEFAULT '',
+                ref_block_id TEXT,
+                position INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+             );
+             CREATE UNIQUE INDEX uq_block_property_values_property_position
+                ON block_property_values(property_id, position);`,
+    )
+    const insert = conn.prepare(
+      `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
+           VALUES (?, 'bp', '', NULL, ?, 0, 0)`,
+    )
+    ids.forEach((id, i) => insert.run(id, i))
+    return conn
+  }
+
+  function order(conn: Db): string[] {
+    return (conn
+      .prepare("SELECT id FROM block_property_values WHERE property_id = 'bp' ORDER BY position")
+      .all() as Array<{ id: string }>).map(r => r.id)
+  }
+
+  it('swaps two neighbours without tripping the position index', () => {
+    db = seedValues(['a', 'b', 'c'])
+    reorderPropertyValues({ db, requestOrgSync: () => {} }, 'bp', ['a', 'c', 'b'])
+    expect(order(db)).toEqual(['a', 'c', 'b'])
+  })
+
+  it('inserts a value in the middle of the field', () => {
+    // Enter beside the first of two values appends a new one, then asks for
+    // it to sit second.
+    db = seedValues(['a', 'b', 'new'])
+    reorderPropertyValues({ db, requestOrgSync: () => {} }, 'bp', ['a', 'new', 'b'])
+    expect(order(db)).toEqual(['a', 'new', 'b'])
   })
 })

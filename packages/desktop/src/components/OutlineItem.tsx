@@ -1300,6 +1300,17 @@ export function OutlineItem({
     tagActive: false,
   })
 
+  // A surface that owns a gesture wins; otherwise it means what it means in
+  // the tree. Each is spelled once and handed to all three places a row can
+  // take keys from — the editor, the pill hook and `PillWidget` — because a
+  // value row at rest is a pill, and a pill that skipped the surface's
+  // gestures fell through to tree handlers that no-op without a placement.
+  const onEnterRow = rowGestures?.onEnter
+    ? (head: string, tail: string) => rowGestures.onEnter!(head, tail, rowContextRef.current)
+    : handleEnter
+  const onMoveUpRow = rowGestures?.onMoveUp ?? handleMoveUp
+  const onMoveDownRow = rowGestures?.onMoveDown ?? handleMoveDown
+
   const {
     nameTaken,
     handleKeyDown,
@@ -1322,14 +1333,10 @@ export function OutlineItem({
     parentBlockId,
     initialContent: item.block.content,
     divRef,
-    // A surface that owns a gesture wins; otherwise it means what it means
-    // in the tree. Tab, Shift+Tab and the two merges are deliberately NOT
-    // overridable: there is no sensible field-level reading of "join this
-    // value to the one above", and the tree versions already no-op without
-    // a placement.
-    onEnter: rowGestures?.onEnter
-      ? (head: string, tail: string) => rowGestures.onEnter!(head, tail, rowContextRef.current)
-      : handleEnter,
+    // Tab, Shift+Tab and the two merges are deliberately NOT overridable:
+    // there is no sensible field-level reading of "join this value to the
+    // one above", and the tree versions already no-op without a placement.
+    onEnter: onEnterRow,
     onEnterEmpty: rowGestures?.onEnterEmpty ?? handleEnterEmpty,
     onShiftEnter: rowGestures?.onShiftEnter
       ? () => rowGestures.onShiftEnter!(rowContextRef.current)
@@ -1339,8 +1346,8 @@ export function OutlineItem({
     onMergeWithNext: handleMergeWithNext,
     onTab: handleTab,
     onShiftTab: handleShiftTab,
-    onMoveUp: rowGestures?.onMoveUp ?? handleMoveUp,
-    onMoveDown: rowGestures?.onMoveDown ?? handleMoveDown,
+    onMoveUp: onMoveUpRow,
+    onMoveDown: onMoveDownRow,
     onMultiLinePaste: handleMultiLinePaste,
     onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
       ? async () => {
@@ -1368,7 +1375,7 @@ export function OutlineItem({
     // and marquee Delete (handleDeleteBlock), so undo + focus restoration
     // are identical. Without this, Cmd+Backspace would clear the block's
     // content and propagate the erasure to every other rendering.
-    onDeleteInstance: rowGestures?.onDelete ?? handleDeleteBlock,
+    onDeleteInstance: onDeleteRow,
   })
 
   useAutoRenamePills(divRef, item.block.id, parentBlockId)
@@ -1596,6 +1603,41 @@ export function OutlineItem({
     },
     [rowKey, item.block.id, parentBlockId, bump, ctx],
   )
+  // A value reifies by rebinding the VALUE; the tree version above retargets
+  // a placement, which a value row does not have.
+  //
+  // Either way the pill that took the first key is on its way out, and the
+  // editor that replaces it mounts only once the new block is written. A key
+  // typed in between reached the old pill, which reified a second time, or
+  // the body, which dropped it. So keys are held at the window until the new
+  // editor has focus, then typed into it.
+  const reifyInFlight = useRef(false)
+  const onReifyOnTypeRow = useCallback(
+    async (char: string, side: 'left' | 'right') => {
+      if (reifyInFlight.current) return
+      reifyInFlight.current = true
+      const held: string[] = []
+      const hold = (e: KeyboardEvent) => {
+        if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return
+        e.preventDefault()
+        e.stopPropagation()
+        held.push(e.key)
+      }
+      window.addEventListener('keydown', hold, true)
+      try {
+        await (rowGestures?.onReifyOnType
+          ? rowGestures.onReifyOnType(char, side, rowContextRef.current)
+          : handleReifyOnType(char, side))
+        const editor = await editorFocusedAway(item.block.id)
+        window.removeEventListener('keydown', hold, true)
+        if (editor && held.length > 0) document.execCommand('insertText', false, held.join(''))
+      } finally {
+        window.removeEventListener('keydown', hold, true)
+        reifyInFlight.current = false
+      }
+    },
+    [rowGestures, handleReifyOnType, item.block.id],
+  )
 
   // Subscribe to the canonical block's content directly so a clone-pill
   // row stays in sync with edits made via OTHER clone rows (or edits
@@ -1674,12 +1716,9 @@ export function OutlineItem({
     blockContent: liveBlockContent,
     warningCount: liveRenderingCount,
     onDetach: onDeleteRow,
-    onReifyOnType: rowGestures?.onReifyOnType
-      ? (char: string, side: 'left' | 'right') =>
-          rowGestures.onReifyOnType!(char, side, rowContextRef.current)
-      : handleReifyOnType,
+    onReifyOnType: onReifyOnTypeRow,
     onTagKey: openTagInputOnPillTarget,
-    onEnter: handleEnter,
+    onEnter: onEnterRow,
     delegateKeyDown: handleKeyDownWithMention,
   })
 
@@ -2165,7 +2204,7 @@ export function OutlineItem({
                 content={liveBlockContent}
                 blockId={item.block.id}
                 onEditCanonical={handlePillDoubleClick}
-                onDetach={onDetachOverride ?? handleDeleteBlock}
+                onDetach={onDetachOverride ?? onDeleteRow}
                 onLinkMouseDown={handleLinkHoist}
               />
             ) : (
@@ -2175,14 +2214,15 @@ export function OutlineItem({
                   content={liveBlockContent}
                   blockId={item.block.id}
                   onAddText={(char, side) =>
-                    char === '#' ? openTagInputOnPillTarget() : void handleReifyOnType(char, side)
+                    char === '#' ? openTagInputOnPillTarget() : void onReifyOnTypeRow(char, side)
                   }
                   onEditCanonical={handlePillDoubleClick}
-                  onDetach={handleDeleteBlock}
+                  onDetach={onDeleteRow}
                   onEnterSibling={(side) =>
-                    side === 'left' ? handleEnter('', liveBlockContent) : handleEnter(liveBlockContent, '')
+                    side === 'left' ? onEnterRow('', liveBlockContent) : onEnterRow(liveBlockContent, '')
                   }
                   onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
+                  onMove={(direction) => (direction === 'up' ? onMoveUpRow() : onMoveDownRow())}
                   onLinkMouseDown={handleLinkHoist}
                 />
                 {tagInputOpen && tagInputInline && tagInputField}
@@ -2514,4 +2554,32 @@ function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
       )}
     </>
   )
+}
+
+/**
+ * Resolve with the editor that takes focus once a reify has swapped this row's
+ * block, or null if none does in time. It must not be `fromBlockId`'s own
+ * editor: while the swap settles, the row can briefly render the original
+ * block as plain text, and typing there would rename it everywhere it shows.
+ */
+function editorFocusedAway(fromBlockId: string, timeoutMs = 1000): Promise<HTMLElement | null> {
+  const deadline = performance.now() + timeoutMs
+  return new Promise((resolve) => {
+    const check = () => {
+      const el = document.activeElement
+      if (
+        el instanceof HTMLElement &&
+        el.isContentEditable &&
+        el.dataset.blockId !== undefined &&
+        el.dataset.blockId !== fromBlockId
+      ) {
+        resolve(el)
+      } else if (performance.now() > deadline) {
+        resolve(null)
+      } else {
+        requestAnimationFrame(check)
+      }
+    }
+    check()
+  })
 }

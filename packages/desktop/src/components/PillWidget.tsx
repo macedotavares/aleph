@@ -35,13 +35,17 @@ export interface PillWidgetProps {
   // content. Propagates to every clone (the consumer shows the warning).
   // Omit on read-only pills.
   onEditCanonical?: () => void
-  // Two-step Backspace/Delete on a selected pill → detach this rendering.
+  // Two-step Backspace/Delete on a selected pill, or Cmd/Ctrl+Backspace from
+  // any slot → detach this rendering.
   onDetach: () => void
   // Enter at a caret slot → create a sibling. side 'right' → below, 'left' → above.
   // Omit to let Enter fall through to the surrounding context.
   onEnterSibling?: (side: 'left' | 'right') => void
   // Tab / Shift+Tab → indent / outdent. Omit to let Tab move focus naturally.
   onIndent?: (outdent: boolean) => void
+  // Cmd/Ctrl+Shift+↑/↓ → move this row among its siblings, the same chord
+  // the editor uses. Omit on pills that have no order to change.
+  onMove?: (direction: 'up' | 'down') => void
   // Mousedown on an `[[id:…]]` link rendered INSIDE the pill. A link has to
   // behave the same wherever it appears, and a clone's content is still
   // content: without this the pill treated a click on one as a click on
@@ -74,6 +78,7 @@ export function PillWidget({
   onDetach,
   onEnterSibling,
   onIndent,
+  onMove,
   onLinkMouseDown,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
@@ -168,6 +173,21 @@ export function PillWidget({
         }
         return
       }
+      // Cmd/Ctrl+Backspace is "remove this rendering" in the editor, from
+      // wherever the caret is. The pill used to read it as a plain Backspace,
+      // which from a caret slot only selected.
+      if ((k === 'Backspace' || k === 'Delete') && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        onDetach()
+        return
+      }
+      if ((k === 'ArrowUp' || k === 'ArrowDown') && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+        if (onMove) {
+          e.preventDefault()
+          onMove(k === 'ArrowUp' ? 'up' : 'down')
+        }
+        return
+      }
       if (k === 'ArrowUp' && !(e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         ctx.focusPrev()
@@ -237,7 +257,7 @@ export function PillWidget({
         if (onAddText) onAddText(e.key, 'left')
       }
     },
-    [slot, ctx, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, readOnly],
+    [slot, ctx, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onMove, readOnly],
   )
 
   return (

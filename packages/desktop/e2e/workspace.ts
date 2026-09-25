@@ -331,3 +331,100 @@ export const CLONE_ROW = `* Root
 **** [[id:${ANTONIO}][António]]
 **** coisas
 `
+
+const PILL_DRAFT = 'aa000000-0000-4000-a000-000100000021'
+const PILL_ANCHOR = 'aa000000-0000-4000-a000-000100000022'
+const PILL_TODO = 'aa000000-0000-4000-a000-000100000023'
+const PILL_FIRST = 'aa000000-0000-4000-a000-000100000024'
+const PILL_LAST = 'aa000000-0000-4000-a000-000100000025'
+const PILL_STATUS = 'a1000000-0000-4000-a000-0000000000d1'
+const PILL_STAGE = 'a1000000-0000-4000-a000-0000000000d2'
+
+/**
+ * Values that render as pills: a value bound to a block that also lives
+ * somewhere else has two renderings, so its cell rests as `PillWidget`.
+ *
+ * `stage` is single and fixed, bound to the `Todo` option — a person's
+ * gender picked from its Options is the same shape. `status` is multi and
+ * holds text, then the shared `Anchor target`, then text, so a removal has a
+ * neighbour on each side and the pill sits between two editors.
+ *
+ * The text values are links to blocks the file never defines, which is how
+ * the app writes a value: the loader backs each with an orphan. A bare
+ * `:status: first` is the legacy form, and the loader places its backing
+ * block in Library — a second rendering, so it would rest as a pill too.
+ */
+export const VALUE_PILLS = `* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: ${STAMP}
+:END:
+** Library
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000002
+:CREATED: ${STAMP}
+:END:
+*** Draft  :task:
+:PROPERTIES:
+:ID: ${PILL_DRAFT}
+:CREATED: ${STAMP}
+:status: [[id:${PILL_FIRST}][first]]
+:status: [[id:${PILL_ANCHOR}][Anchor target]]
+:status: [[id:${PILL_LAST}][last]]
+:stage: [[id:${PILL_TODO}][Todo]]
+:END:
+*** Anchor target
+:PROPERTIES:
+:ID: ${PILL_ANCHOR}
+:CREATED: ${STAMP}
+:END:
+** Tags
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000004
+:CREATED: ${STAMP}
+:END:
+*** task
+**** Fields
+:PROPERTIES:
+:ID: cc000000-0000-4000-a000-0000000000f3
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
+***** [[ref:${PILL_STATUS}][status]]
+***** [[ref:${PILL_STAGE}][stage]]
+** Properties
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000005
+:CREATED: ${STAMP}
+:END:
+*** status
+:PROPERTIES:
+:ID: ${PILL_STATUS}
+:CREATED: ${STAMP}
+:TYPE: text
+:MULTI: true
+:END:
+*** stage
+:PROPERTIES:
+:ID: ${PILL_STAGE}
+:CREATED: ${STAMP}
+:TYPE: text
+:MULTI: false
+:VALUES: fixed
+:END:
+**** Options
+:PROPERTIES:
+:ID: cc000000-0000-4000-a000-0000000000f4
+:CREATED: ${STAMP}
+:KIND: options
+:END:
+***** Backlog
+***** Todo
+:PROPERTIES:
+:ID: ${PILL_TODO}
+:CREATED: ${STAMP}
+:END:
+***** Doing
+`
+
+export const PILL_IDS = { DRAFT: PILL_DRAFT, ANCHOR: PILL_ANCHOR, TODO: PILL_TODO }

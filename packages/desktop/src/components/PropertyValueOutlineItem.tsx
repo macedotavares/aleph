@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Block, PrimitiveType, PropertyValue, ValuesMode } from '@aleph/shared'
-import { LIBRARY_BLOCK_ID, generateKeyBetween, optionsApply, suggestionsApply } from '@aleph/shared'
+import { generateKeyBetween, optionsApply, suggestionsApply } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
-import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore, recordRebindPropertyValueRef } from '../services/history/index.js'
-import { setCursorAtEnd } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { propertyValueRow } from '../lib/decoration.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
@@ -117,33 +116,30 @@ function PropertyValueRow({
 
   // ---- gestures the field owns ------------------------------------------
 
-  const handleDeleteValue = useCallback(() => {
-    onRemoveValue(value.id, propertyId)
-  }, [onRemoveValue, value.id, propertyId])
-
-  // Remove the value and put the caret back where the user was. Shared by
-  // Enter-on-empty, Backspace-on-empty and Cmd/Ctrl+Backspace: without the
-  // last one, the browser's native line-delete would clear the BACKING
-  // block's content, and for a ref-valued property pointing at a block with
-  // other renderings (`Album.artist → [[Bowie]]`) that erasure propagates
-  // everywhere Bowie appears.
-  const removeAndFocusPrev = useCallback((restoreCaret: boolean) => {
+  // Remove the value and hand the caret to its neighbour in the same field:
+  // the value before it, else the one after. A field left empty keeps no
+  // caret; its + row is how the next value starts.
+  //
+  // Every removal routes here — Enter or Backspace on an empty cell,
+  // Cmd/Ctrl+Backspace, the pill's second Backspace and the context menu's
+  // Delete. Cmd/Ctrl+Backspace has to: the browser's native line-delete
+  // would clear the BACKING block's content, and for a ref-valued property
+  // pointing at a block with other renderings (`Album.artist → [[Bowie]]`)
+  // that erasure propagates everywhere Bowie appears.
+  const removeValue = useCallback(() => {
     if (isProcessing.current) return
     isProcessing.current = true
     try {
-      const prevInfo = ctx.getPrevEditorInfo(blockId)
+      const prev = siblingValues[selfIndex - 1]
+      const neighbour = prev ?? siblingValues[selfIndex + 1]
+      const target = neighbour ? siblingValueFocusable(value.id, neighbour.id) : null
       onRemoveValue(value.id, propertyId)
       bump()
-      if (prevInfo) {
-        requestAnimationFrame(() => {
-          prevInfo.el.focus()
-          if (restoreCaret) setCursorAtEnd(prevInfo.el)
-        })
-      }
+      if (target) requestAnimationFrame(() => focusRowEdge(target, prev ? 'right' : 'left'))
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [blockId, value.id, propertyId, onRemoveValue, ctx, bump])
+  }, [siblingValues, selfIndex, value.id, propertyId, onRemoveValue, bump])
 
   // Enter, read against the property instead of the tree.
   //  • caret at start        → empty sibling value above (multi only)
@@ -279,9 +275,12 @@ function PropertyValueRow({
   }, [blockId, value.id, propertyId, onRemoveValue, bump])
 
   // Typing against a pill. The tree reifies by retargeting the placement onto
-  // a new wrapper block; a field rebinds the VALUE at one. Library-placed so
-  // the wrapper is discoverable workspace-wide, and a single history batch so
-  // Cmd+Z reverses the create and the rebind as one operation.
+  // a new wrapper block; a field rebinds the VALUE at one. The wrapper is an
+  // orphan, like every value block: the pill came from the bound block having
+  // two renderings, and a wrapper placed in Library would have two as well —
+  // it came back as a pill, so each further key reified again and left one
+  // more wrapper in Library. A single history batch, so Cmd+Z reverses the
+  // create and the rebind as one operation.
   const handleReifyOnType = useCallback(
     async (char: string, side: 'left' | 'right', row: RowContext) => {
       await historyStore.batch('reify-property-value-on-type', async () => {
@@ -291,7 +290,7 @@ function PropertyValueRow({
         const wrapper = await localDataService.createBlock(
           wrapperContent,
           null,
-          LIBRARY_BLOCK_ID,
+          null,
           generateKeyBetween(null, null),
         )
         await recordRebindPropertyValueRef(
@@ -301,14 +300,18 @@ function PropertyValueRow({
           wrapper.block.id,
           contentToPlainText(wrapperContent),
         )
-        bump([`block:${wrapper.block.id}`, `block-property-values:${propertyId}`])
+        // Global, like every other rebind here. The field refetches on its
+        // holder's `properties:` topic, which this row cannot name; the
+        // `block-property-values:` topic it used to bump has no subscriber,
+        // so the rebind landed and the cell kept showing the old pill.
+        bump()
         // Prepend puts the caret at offset 1, right after the typed char;
         // append leaves it at the end. Folded into the registered focusFn at
         // mount time, so the caret lands atomically with focus.
         ctx.requestFocus(wrapper.block.id, side === 'left' ? 1 : undefined)
       }, value.id)
     },
-    [value.id, blockId, propertyId, bump, ctx],
+    [value.id, blockId, bump, ctx],
   )
 
   // The bullet hoists by the block's own ancestors, not this row's. A value's
@@ -424,12 +427,12 @@ function PropertyValueRow({
 
   const gestures: RowGestures = useMemo(() => ({
     onEnter: handleEnter,
-    onEnterEmpty: () => removeAndFocusPrev(false),
+    onEnterEmpty: removeValue,
     onShiftEnter: handleShiftEnter,
-    onBackspaceEmpty: () => removeAndFocusPrev(true),
+    onBackspaceEmpty: removeValue,
     onMoveUp: handleMoveUp,
     onMoveDown: handleMoveDown,
-    onDelete: handleDeleteValue,
+    onDelete: removeValue,
     onBlur: handleBlur,
     onReifyOnType: handleReifyOnType,
     onBulletHoist: handleBulletHoist,
@@ -445,8 +448,8 @@ function PropertyValueRow({
       document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '))
     },
   }), [
-    handleEnter, removeAndFocusPrev, handleShiftEnter, handleMoveUp, handleMoveDown,
-    handleDeleteValue, handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown,
+    handleEnter, removeValue, handleShiftEnter, handleMoveUp, handleMoveDown,
+    handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown,
   ])
 
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)
@@ -514,6 +517,18 @@ function PropertyValueRow({
       }
     />
   )
+}
+
+// The editor or pill of another value in this value's field. Found by VALUE
+// id, since a block id cannot say which rendering to land on: an Option is
+// also a row in its property's Options list, and a shared value renders in
+// every field that holds it. Starts from the focused rendering, so a holder
+// shown in two panels hands the caret along inside the one being edited.
+function siblingValueFocusable(valueId: string, siblingId: string): HTMLDivElement | null {
+  const byValue = (id: string) => `[data-property-value-id="${id}"]`
+  const self = document.activeElement?.closest(byValue(valueId)) ?? document.querySelector(byValue(valueId))
+  const row = self?.closest('.property-field-values')?.querySelector(byValue(siblingId))
+  return row ? rowFocusable(row) : null
 }
 
 // `boolean` is the one type with a genuinely different input: two states, no
