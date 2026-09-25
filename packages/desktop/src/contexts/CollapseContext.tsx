@@ -50,8 +50,12 @@ function tracksExpandedKeys(key: string, defaultCollapsed: boolean): boolean {
   //
   // propdef: — a property definition opens into its settings rows, and a
   // list of fields should read as a list of names until you ask about one.
+  //
+  // searchvalue: — the node a search clause names is the clause's value, a
+  // name to read; its subtree opens only on request (O2b, 2026-09-25).
   if (
     key.startsWith('propvalue:') ||
+    key.startsWith('searchvalue:') ||
     key.startsWith('cycle:') ||
     key.startsWith('propdef:')
   ) {

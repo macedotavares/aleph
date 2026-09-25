@@ -21,6 +21,9 @@ interface BlockContextMenuProps {
   // Disabled when the block is protected (Root, Library, Days, Properties).
   canDelete: boolean
   onDelete: () => void
+  // What Delete does here, when it leaves the block alone ("Remove from
+  // search"). Defaults to "Delete block".
+  deleteLabel?: string | undefined
   // "Turn into" submenu entries. Currently the only entry is Search node;
   // future block kinds can extend the array.
   onTurnIntoSearch?: (() => void) | undefined
@@ -55,6 +58,7 @@ export function BlockContextMenu({
   addTagMultiCount,
   canDelete,
   onDelete,
+  deleteLabel,
   onTurnIntoSearch,
   onTurnIntoPlain,
   onTurnIntoFields,
@@ -232,7 +236,7 @@ export function BlockContextMenu({
           onClose()
         }}
       >
-        <span className="block-context-menu-label">Delete block</span>
+        <span className="block-context-menu-label">{deleteLabel ?? 'Delete block'}</span>
       </button>
     </ContextMenu>
   )

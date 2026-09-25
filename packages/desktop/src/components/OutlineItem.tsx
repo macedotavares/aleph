@@ -2023,6 +2023,7 @@ export function OutlineItem({
             onClose={closeMenu}
             canDelete={canDelete}
             onDelete={onDeleteRow}
+            deleteLabel={rowGestures?.deleteLabel}
             {...menuActions}
             extraItems={menuExtras}
             // A calendar day is generated from the calendar, so it is the one
@@ -2427,6 +2428,7 @@ export function OutlineItem({
         addTagMultiCount={menuMultiTagIds?.length}
         canDelete={canDelete}
         onDelete={onDeleteRow}
+        deleteLabel={rowGestures?.deleteLabel}
         {...menuActions}
         extraItems={menuExtras}
         // A search node materialises its results as real children when it

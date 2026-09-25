@@ -81,9 +81,12 @@ test('node, text and date clauses', async () => {
     await page.keyboard.type('Reading')
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Reading list'])
     await page.keyboard.press('Enter')
-    // The picked node is a real outline row, not a chip.
-    await expect(node.locator('.search-clause-nodes .outline-item .block-editor-input').first()).toHaveText('Reading list')
-    await expect(node.locator('.search-clause-nodes .outline-item-add-row')).toHaveCount(0)
+    // The picked node is a real outline row, drawn as a clone pill and
+    // collapsed: its children (Dune, About the sea) aren't shown.
+    const value = node.locator('.search-clause-nodes')
+    await expect(value.locator('.clone-pill')).toHaveText('Reading list')
+    await expect(value.locator('.clone-pill')).toHaveCount(1)
+    await expect(value.locator('.outline-item-add-row')).toHaveCount(0)
     expect(await results(page)).toEqual(['About the sea', 'Chapter one', 'Dune'])
     await expect.poll(() => org(ws.dir)).toContain(`{"kind":"relation","relation":"descendant-of","target":"${id(1)}"}`)
 
@@ -129,6 +132,49 @@ test('a property clause picks from the options and the values in use, with count
     await items.nth(1).click()
     await page.keyboard.press('Escape')
     expect(await results(page)).toEqual(['About the sea', 'Dune'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a node clause\'s value comes out of the search, never out of the workspace', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await openShelf(page)
+    await addButton(page, '+ Node').click()
+    const value = page.locator('.search-clause-row').last().locator('.search-clause-nodes')
+    const pick = async () => {
+      await value.locator('.outline-item-add-row').click()
+      await expect(page.locator('.picker-search')).toBeFocused()
+      await page.keyboard.type('Ideas')
+      await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Ideas'])
+      await page.keyboard.press('Enter')
+      await expect(value.locator('.clone-pill')).toHaveText('Ideas')
+    }
+
+    // Backspace on the pill, twice: select, then remove.
+    await pick()
+    await value.locator('.pill-widget').click()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect(value.locator('.outline-item-add-row')).toHaveCount(1)
+
+    // Cmd+Backspace, which on a tree row deletes the block.
+    await pick()
+    await value.locator('.pill-widget').click()
+    await page.keyboard.press('Meta+Backspace')
+    await expect(value.locator('.outline-item-add-row')).toHaveCount(1)
+
+    // The menu's Delete says what it does here.
+    await pick()
+    await value.locator('.outline-item-row').first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Remove from search' }).click()
+    await expect(value.locator('.outline-item-add-row')).toHaveCount(1)
+
+    // Ideas is still in the Library, and still in the file.
+    await page.waitForTimeout(1500)
+    expect(org(ws.dir)).toContain('*** Ideas')
   } finally {
     await ws.close()
   }

@@ -139,6 +139,14 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         decorationOverrides={listingRow({ editors: true })}
                         asClonePill
                         onDetachOverride={() => { void removeProperty(defBlock.block.id) }}
+                        // Cmd+Backspace and the menu's Delete mean the same as
+                        // the pill's Backspace here: take the property off this
+                        // block. They used to fall through to the tree default
+                        // and delete the definition itself.
+                        rowGestures={{
+                          onDelete: () => { void removeProperty(defBlock.block.id) },
+                          deleteLabel: 'Remove from this block',
+                        }}
                         menuExtras={unbindingTags.map(tag => ({
                           label: `Add to #${tag} fields`,
                           onSelect: () => { void recordAddToTagFields(tag, { propertyId: defBlock.block.id }) },

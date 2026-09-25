@@ -66,6 +66,12 @@ export interface RowGestures {
    * the block it points at.
    */
   onDelete?: () => void
+  /**
+   * What the context menu calls `onDelete` on this surface. Defaults to
+   * "Delete block"; a surface whose Delete leaves the block alone says so
+   * ("Remove from search").
+   */
+  deleteLabel?: string
   /** Replaces the editor's paste handling. A single-cell surface collapses newlines. */
   onPaste?: (e: ClipboardEvent<HTMLDivElement>) => void
   /**

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
@@ -7,6 +7,7 @@ import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { OutlineItem } from './OutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { listingRow } from '../lib/decoration.js'
+import type { RowGestures } from '../lib/row-gestures.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { searchBlockItems } from './picker/blockItems.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -383,6 +384,12 @@ function RelationClauseEditor({
     }
   }, [clause.target])
 
+  const removeTarget = useCallback(() => onChange({ target: '' }), [onChange])
+  const removeGestures = useMemo<RowGestures>(
+    () => ({ onDelete: removeTarget, deleteLabel: 'Remove from search' }),
+    [removeTarget],
+  )
+
   // The row's ancestors are absolute, so whatever path OutlineItem hands
   // back is one too.
   const hoist = useCallback(
@@ -424,7 +431,14 @@ function RelationClauseEditor({
             }
             disableMorph
             decorationOverrides={listingRow({ editors: true })}
-            menuExtras={[{ label: 'Remove from search', onSelect: () => onChange({ target: '' }) }]}
+            // A clone of the node, as a property value that names a block is:
+            // the diamond pill, collapsed until opened, and every way of
+            // removing it (Backspace on the pill, Cmd+Backspace, the menu's
+            // Delete) takes it out of the search and leaves the node alone.
+            collapseKey={`searchvalue:${row.block.id}`}
+            asClonePill
+            onDetachOverride={removeTarget}
+            rowGestures={removeGestures}
           />
         ) : row === null ? (
           <span className="search-clause-missing">This node no longer exists.</span>

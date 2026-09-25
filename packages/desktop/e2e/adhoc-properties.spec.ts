@@ -115,6 +115,29 @@ test.describe('a property on a tagged block', () => {
   })
 })
 
+test.describe('a property name in the pane', () => {
+  test('the menu\'s Delete takes the property off the block and keeps the definition', async () => {
+    const ws = await launchWith(
+      WITH_MOOD.replace(':Mood: calm\n', ':notes: true\n'),
+    )
+    const { page } = ws
+    try {
+      await openProperties(page)
+      const key = page.locator('.property-table-key').filter({ hasText: 'notes' }).first()
+      await key.locator('.outline-item-row').first().click({ button: 'right' })
+      await expect(menuItem(page, 'Delete block')).toHaveCount(0)
+      await menuItem(page, 'Remove from this block').click()
+      await page.waitForTimeout(1500)
+      await expect(page.locator('.property-table-key').filter({ hasText: 'notes' })).toHaveCount(0)
+      // Off the block; the definition is still under Properties.
+      expect(org(ws)).not.toContain(':notes: true')
+      expect(org(ws)).toMatch(/\*\*\* notes\n:PROPERTIES:/)
+    } finally {
+      await ws.close()
+    }
+  })
+})
+
 test.describe('an ad-hoc key in the Fields picker', () => {
   test('is offered as Create property from …, and picking it binds', async () => {
     const ws = await launchWith(WITH_MOOD)
