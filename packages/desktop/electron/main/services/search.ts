@@ -4,7 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
-import { CONTAINER_KINDS, DEFAULT_SEARCH_LIMIT, tagFilterParts } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, TAGS_BLOCK_ID, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -399,6 +399,34 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
   ctx.requestOrgSync()
 }
 
+// The workspace's own structure, which no search lists: the anchors, the
+// calendar's year / month / day nodes, and the schema (tag blocks, property
+// definitions, and the Fields / Template / Options containers). A negated
+// clause ("is none of", "has no tag") matched all of them, since none
+// carries a tag. The children of a day node and the option values under a
+// definition are the user's blocks and stay searchable. Decided 2026-09-25;
+// the calendar nodes may come back when a criterion needs them.
+//
+// Every value inlined here is a fixed constant, never input.
+const quote = (v: string) => `'${v}'`
+const SYSTEM_BLOCK_EXCLUSION_SQL = `
+           AND b.id NOT IN (${[...ANCHOR_BLOCK_IDS].map(quote).join(', ')})
+           AND b.id NOT IN (
+             SELECT y.block_id FROM placements y WHERE y.parent_id = ${quote(DAYS_BLOCK_ID)}
+             UNION SELECT m.block_id FROM placements m
+               JOIN placements y ON m.parent_id = y.block_id
+               WHERE y.parent_id = ${quote(DAYS_BLOCK_ID)}
+             UNION SELECT d.block_id FROM placements d
+               JOIN placements m ON d.parent_id = m.block_id
+               JOIN placements y ON m.parent_id = y.block_id
+               WHERE y.parent_id = ${quote(DAYS_BLOCK_ID)}
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM placements tp WHERE tp.block_id = b.id AND tp.parent_id = ${quote(TAGS_BLOCK_ID)}
+           )
+           AND b.id NOT IN (SELECT id FROM property_definitions)
+           AND COALESCE(b.kind, '') NOT IN (${CONTAINER_KINDS.map(quote).join(', ')})`
+
 export function executeSearchQuery(
   ctx: Ctx,
   blockId: string,
@@ -469,7 +497,7 @@ export function executeSearchQuery(
              LIMIT 1
          )
          WHERE b.id NOT IN (${exclusionPlaceholders})
-           AND b.id NOT IN (SELECT block_id FROM trash)
+           AND b.id NOT IN (SELECT block_id FROM trash)${SYSTEM_BLOCK_EXCLUSION_SQL}
            AND (${whereSql})
          ORDER BY b.updated_at DESC
          LIMIT ?`

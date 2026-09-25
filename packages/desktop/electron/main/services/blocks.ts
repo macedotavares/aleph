@@ -2057,7 +2057,7 @@ export function searchTags(ctx: Ctx, query: string): string[] {
       'UNION ' +
       'SELECT tag FROM block_tags ' +
       ') WHERE LOWER(tag) LIKE ? ' +
-      'ORDER BY tag LIMIT 30',
+      'ORDER BY tag',
     [TAGS_BLOCK_ID, pattern],
   )
   return rows.map((row) => row[0] as string)

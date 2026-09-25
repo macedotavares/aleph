@@ -34,10 +34,10 @@ async function openShelf(page: Page) {
   await expect(page.locator('.search-clause-tag')).toHaveCount(1)
 }
 
-// Which of the three test rows the search node lists. The same blocks sit
-// in the Library beside it, so only rows inside the Shelf item count. The
-// negated ops also list the workspace's own structure (anchors, calendar
-// nodes, tag blocks), which this spec doesn't pin.
+// The rows the search node lists. The same blocks sit in the Library beside
+// it, so only rows inside the Shelf item count. The workspace's own
+// structure (anchors, calendar nodes, tag blocks) is never a result, so a
+// negated op lists nothing here.
 async function results(page: Page): Promise<string[]> {
   await page.waitForTimeout(1000)
   return page.evaluate(() => {
@@ -49,7 +49,7 @@ async function results(page: Page): Promise<string[]> {
     for (const el of item?.querySelectorAll('.block-editor-input') ?? []) {
       if (el === own) continue
       const t = (el.textContent ?? '').trim()
-      if (['Kind of Blue', 'Dune', 'Songbook'].includes(t)) out.add(t)
+      if (t) out.add(t)
     }
     return [...out].sort()
   })

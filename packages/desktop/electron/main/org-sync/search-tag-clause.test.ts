@@ -45,15 +45,10 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-// Only the four test rows: the Tags anchor's own tag blocks never carry a
-// tag, so "has no tag" would otherwise list them too.
-const ROWS = new Set(['Album', 'Book', 'Both', 'Plain'])
-
 function run(filter: FilterNode): string[] {
   return withCtx((ctx) =>
     executeSearchQuery(ctx, SEARCH, { filter })
       .map((r) => r.block.content)
-      .filter((c) => ROWS.has(c))
       .sort(),
   )
 }
@@ -86,6 +81,44 @@ describe('a tag clause', () => {
 
   it('the legacy single-tag shape still reads as "is one of"', () => {
     expect(run({ kind: 'tag', tag: 'book' })).toEqual(['Book', 'Both'])
+  })
+})
+
+// The workspace's own structure is never a result (decided 2026-09-25).
+const SYSTEM =
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  '*** Plain\n' +
+  heading(3, 'shelf', SEARCH, ':KIND: search\n') +
+  heading(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
+  '*** 2026\n**** September\n***** 25\n****** Written today\n' +
+  heading(2, 'Schema', '00000000-0000-0000-0000-000000000007') +
+  heading(3, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  '**** album\n' +
+  heading(5, 'Fields', 'cc000000-0000-4000-a000-000400000001', ':KIND: fields\n') +
+  heading(3, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(4, 'rating', 'a1000000-0000-4000-a000-000400000001', ':TYPE: number\n') +
+  heading(5, 'Options', 'cc000000-0000-4000-a000-000400000002', ':KIND: options\n') +
+  '****** five\n'
+
+describe('the workspace\'s own structure', () => {
+  it('is left out of results, and the user\'s blocks inside it are not', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-searchsys-'))
+    try {
+      const db = openDatabase(dir)
+      try {
+        const ctx: Ctx = { db, requestOrgSync: () => {} }
+        loadWorkspace(db, SYSTEM)
+        const hits = executeSearchQuery(ctx, SEARCH, { filter: tag('not-exists') })
+          .map((r) => r.block.content)
+          .sort()
+        expect(hits).toEqual(['Plain', 'Written today', 'five'])
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

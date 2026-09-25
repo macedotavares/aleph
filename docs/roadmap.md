@@ -1118,6 +1118,10 @@ Settled questions, kept here so they aren't relitigated:
   See O5. *(2026-08-27)*
 - **[159]** Orphaned Library copies → keep, make visible. See O7.
   *(2026-08-27)*
+- **Search results leave out the workspace's structure**: anchors,
+  calendar year/month/day nodes, tag blocks, property definitions and
+  their containers. Calendar nodes may come back when a criterion needs
+  them. The tag list behind pickers and `#` is uncapped. *(2026-09-25)*
 
 ### Deliberately out of scope for Part 3
 
