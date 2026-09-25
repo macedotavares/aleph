@@ -47,6 +47,7 @@ async function focused(page: Page): Promise<string> {
     if (!a || a === document.body) return 'body'
     if (a.classList.contains('hoist-title')) return `title:${a.textContent ?? ''}`
     if (a.classList.contains('block-editor-input')) return `row:${a.textContent ?? ''}`
+    if (a.classList.contains('outline-item-add-row')) return 'add-row'
     return a.tagName
   })
 }
@@ -88,6 +89,37 @@ test('ArrowUp from the first row reaches the title, and ArrowDown comes back', a
 
     await page.waitForTimeout(1200)
     expect(org(ws.dir)).toContain('*** Read-ing list\n**** Dune')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('under a childless title, ArrowDown reaches the + and typing starts the first row', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await text(page, 'Ideas').click()
+    await page.keyboard.press('Meta+.')
+    await expect(title(page)).toHaveText('Ideas')
+    await page.waitForTimeout(400)
+    expect(await focused(page)).toBe('title:Ideas')
+
+    await page.keyboard.press('ArrowDown')
+    expect(await focused(page)).toBe('add-row')
+    // Arriving writes nothing.
+    await expect(page.locator('.outline-item-row[data-row-key]')).toHaveCount(0)
+
+    await page.keyboard.press('ArrowUp')
+    expect(await focused(page)).toBe('title:Ideas')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.type('first thought')
+    await expect(text(page, 'first thought')).toBeVisible()
+    expect(await focused(page)).toBe('row:first thought')
+    // Leaving the row flushes its text.
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1500)
+    expect(org(ws.dir)).toContain('*** Ideas\n**** first thought')
   } finally {
     await ws.close()
   }

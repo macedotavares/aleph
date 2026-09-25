@@ -42,6 +42,11 @@ the results as children.
   keyboard hoist (Cmd+.) resumes on the title, because the view changed and
   the title is the first focusable. The keeper's `titleFocusable` special case
   becomes redundant and goes.
+- A childless view's + row is an arrow stop (`data-row-stop`, in
+  `FOCUSABLE`), using `AddBlockRow`'s existing typable mode: ArrowDown from
+  the title lands on it with the drawn caret, a key starts the first row with
+  that character, Enter adds an empty one. Arriving writes nothing. Found by
+  the user after the first pass: without it a childless title was a dead end.
 - Side effect, wanted: `history-store` finds a block's DOM by
   `[data-block-id]`, so undoing a title rename now repaints the title.
 

@@ -21,6 +21,13 @@ interface AddBlockRowProps {
   onType?: ((char: string) => void) | undefined
   /** Take focus on mount. Only meaningful with `onType`. */
   focusOnMount?: boolean | undefined
+  /**
+   * Makes the row one of the rows the arrow keys visit (`OutlinerContext`'s
+   * FOCUSABLE), so ↑/↓ from a neighbour land on it. For the + of an empty
+   * outline, which is the only place under a childless title to go. Only
+   * meaningful with `onType`.
+   */
+  arrowStop?: boolean | undefined
 }
 
 // Affordance for "create a new block at the end of this list". Mirrors the
@@ -28,7 +35,7 @@ interface AddBlockRowProps {
 // bullets — clicking the row creates an empty block and focuses it.
 // `layout="position"` matches BlockRowShell, so when a click inserts a
 // block above it the "+" slides down with the sibling rows.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
   const typable = onType !== undefined
@@ -72,6 +79,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount }: AddBlockRowP
         role="button"
         aria-label={label ?? 'Add block'}
         tabIndex={typable ? -1 : undefined}
+        data-row-stop={typable && arrowStop ? '' : undefined}
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => { e.stopPropagation(); void onAdd() }}
         onKeyDown={typable ? handleKeyDown : undefined}

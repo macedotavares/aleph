@@ -26,6 +26,7 @@ import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
+import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
@@ -463,6 +464,16 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
     ctx.requestFocus(newItem.block.id)
   }, [hoistedBlockId, items, bump, ctx])
 
+  // A key typed on the + of an empty outline starts its first row with it.
+  // The keys are held until that row's editor has focus.
+  const typeFirstChild = useCallback((char: string) => {
+    void typeHeldKeysInto(
+      (editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined,
+      handleAppendChild,
+      char,
+    )
+  }, [handleAppendChild])
+
   // A tag page's two add rows (C1). Each creates an empty row inside its
   // container, and the container itself the first time, so a bare tag has
   // nothing in the org file until the user asks for a field or a template.
@@ -549,7 +560,13 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
       {showAddRow && isTagPage && !hasTemplate && (
         <AddBlockRow label="Add template content" onAdd={() => handleAddSlotRow(TEMPLATE_KIND)} />
       )}
-      {showAddRow && !isTagPage && <AddBlockRow onAdd={handleAppendChild} />}
+      {showAddRow && !isTagPage && (
+        // With no rows, the + is where the caret goes from the title: an
+        // arrow stop that takes the first keystroke.
+        items.length === 0
+          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop />
+          : <AddBlockRow onAdd={handleAppendChild} />
+      )}
     </>
   )
 }

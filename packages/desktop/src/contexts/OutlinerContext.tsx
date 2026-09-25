@@ -63,8 +63,9 @@ export function useOutlinerContext() {
 // non-editable pill widgets (resting clone / sole-link rows). Both carry
 // `data-block-id`; the widget additionally carries `data-pill-widget`. The
 // hoisted title is one too (`data-title-row`), first in document order, so
-// ArrowUp from the first row reaches it.
-const FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]'
+// ArrowUp from the first row reaches it. So is the + of an empty outline
+// (`data-row-stop`), so ArrowDown from a childless title has somewhere to go.
+const FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id], [data-row-stop]'
 
 function getFocusables(container: HTMLDivElement): HTMLDivElement[] {
   return Array.from(container.querySelectorAll<HTMLDivElement>(FOCUSABLE))
