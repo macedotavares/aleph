@@ -1,0 +1,118 @@
+// A tag clause takes an op and a list of tags (O2, [190]), and the legacy
+// single-tag shape keeps meaning what it meant.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { FilterNode, TagOp } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { getTagUsage, renameTag } from '../services/blocks.js'
+import { executeSearchQuery, getSearchQuery, setSearchQuery } from '../services/search.js'
+import type { Ctx } from '../services/context.js'
+import { loadWorkspace } from './load.js'
+
+const STAMP = '[2026-09-25 Fri 10:00]'
+const SEARCH = 'aa000000-0000-4000-a000-000400000099'
+
+function heading(level: number, title: string, id: string, extra = ''): string {
+  return `${'*'.repeat(level)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+}
+
+// Album carries #album, Book #book, Both carries both, Plain carries none.
+const SOURCE =
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  heading(3, 'Album  :album:', 'aa000000-0000-4000-a000-000400000001') +
+  heading(3, 'Book  :book:', 'aa000000-0000-4000-a000-000400000002') +
+  heading(3, 'Both  :album:book:', 'aa000000-0000-4000-a000-000400000003') +
+  '*** Plain\n' +
+  heading(3, 'shelf', SEARCH, ':KIND: search\n')
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-searchtags-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      loadWorkspace(db, SOURCE)
+      return fn(ctx)
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// Only the four test rows: the Tags anchor's own tag blocks never carry a
+// tag, so "has no tag" would otherwise list them too.
+const ROWS = new Set(['Album', 'Book', 'Both', 'Plain'])
+
+function run(filter: FilterNode): string[] {
+  return withCtx((ctx) =>
+    executeSearchQuery(ctx, SEARCH, { filter })
+      .map((r) => r.block.content)
+      .filter((c) => ROWS.has(c))
+      .sort(),
+  )
+}
+
+const tag = (op: TagOp, tags: string[] = []): FilterNode => ({ kind: 'tag', op, tags })
+
+describe('a tag clause', () => {
+  it('"is one of" matches a block carrying any of the tags', () => {
+    expect(run(tag('has-any', ['album']))).toEqual(['Album', 'Both'])
+    expect(run(tag('has-any', ['album', 'book']))).toEqual(['Album', 'Book', 'Both'])
+  })
+
+  it('"is all of" needs every tag', () => {
+    expect(run(tag('has-all', ['album', 'book']))).toEqual(['Both'])
+  })
+
+  it('"is none of" is the negated "is one of"', () => {
+    expect(run({ kind: 'not', child: tag('has-any', ['album']) })).toEqual(['Book', 'Plain'])
+  })
+
+  it('"has a tag" / "has no tag" ignore the list', () => {
+    expect(run(tag('exists'))).toEqual(['Album', 'Book', 'Both'])
+    expect(run(tag('not-exists', ['album']))).toEqual(['Plain'])
+  })
+
+  it('an empty list matches nothing for "one of" and everything for "all of"', () => {
+    expect(run(tag('has-any'))).toEqual([])
+    expect(run(tag('has-all'))).toEqual(['Album', 'Book', 'Both', 'Plain'])
+  })
+
+  it('the legacy single-tag shape still reads as "is one of"', () => {
+    expect(run({ kind: 'tag', tag: 'book' })).toEqual(['Book', 'Both'])
+  })
+})
+
+describe('renaming or deleting a tag named in a list', () => {
+  it('rewrites every query naming it, in either shape', () => {
+    const [listed, legacy] = withCtx((ctx) => {
+      setSearchQuery(ctx, SEARCH, {
+        filter: { kind: 'all', children: [tag('has-all', ['album', 'book'])] },
+      })
+      renameTag(ctx, 'album', 'record')
+      const listed = getSearchQuery(ctx, SEARCH)
+      setSearchQuery(ctx, SEARCH, { filter: { kind: 'tag', tag: 'book' } })
+      renameTag(ctx, 'book', 'novel')
+      return [listed, getSearchQuery(ctx, SEARCH)]
+    })
+    expect(listed?.filter).toEqual({
+      kind: 'all',
+      children: [{ kind: 'tag', op: 'has-all', tags: ['record', 'book'] }],
+    })
+    expect(legacy?.filter).toEqual({ kind: 'tag', tag: 'novel' })
+  })
+
+  it('counts a query naming it in a list', () => {
+    const usage = withCtx((ctx) => {
+      setSearchQuery(ctx, SEARCH, { filter: tag('has-any', ['book', 'album']) })
+      return getTagUsage(ctx, 'album')
+    })
+    expect(usage.searchNodeCount).toBe(1)
+  })
+})

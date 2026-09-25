@@ -3292,32 +3292,39 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--color-accent);
 }
 
-.search-clause-suggestions {
+/* The shared picker (`components/picker/PickerPopover.tsx`, O2): search
+   clause values, search clause tags and `move to…`. */
+.picker-popover {
   /* Paint comes from `.overlay-surface` — `PortaledAutocomplete` puts it on
-     everything it renders. The background, border, radius and shadow
-     declared here were the floor's own four values, `--color-border` being
-     defined as `var(--rule)`, so deleting them changes no pixel in either
-     theme.
-
-     The positioning went too: this is portalled to <body> and pinned by
-     floating-ui with an inline `position: fixed` plus left/top, so the
-     `absolute; top: calc(100% + 4px); left: 0` it carried had not applied
-     since it stopped being an in-flow child of the row.
-
-     `z-index` stays: the floor says 1100 and this says 1000, and although
-     the inline style wins over both, the declaration records which layer
-     this popup belongs to. */
+     everything it renders. Positioning is floating-ui's inline
+     `position: fixed` plus left/top. `z-index` records which layer this
+     popup belongs to; the inline style wins over it and over the floor. */
   z-index: 1000;
   max-height: 240px;
   overflow-y: auto;
   min-width: 220px;
+  max-width: 360px;
   padding: 4px;
+}
+
+.picker-body {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.search-clause-suggestion {
+.picker-search {
+  /* Stays put while the list scrolls under it. */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-bottom: 4px;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   background: transparent;
   border: none;
   text-align: left;
@@ -3328,21 +3335,28 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--ink);
 }
 
-.search-clause-suggestion:hover,
-.search-clause-suggestion.is-selected {
+.picker-item-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-item.is-active {
   background: var(--color-accent-bg-faint);
   color: var(--color-accent-deep);
 }
 
-.search-clause-suggestion-empty {
+.picker-item-check {
+  font-size: var(--icon-sm);
+  color: var(--accent);
+}
+
+.picker-empty {
   color: var(--color-text-subdued);
   font-size: var(--text-sm);
   padding: 4px 8px;
-  font-style: italic;
-}
-
-.search-clause-suggestion-search {
-  margin-bottom: 4px;
 }
 
 /* .search-clause-remove removed — search clause rows use <RemoveButton>. */

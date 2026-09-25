@@ -31,7 +31,7 @@ function edgePadding() {
 const MIN_POPUP_HEIGHT = 80
 
 // The design cap comes from the popup's own class (`.mention-autocomplete`
-// is 200px, `.search-clause-suggestions` 240px). size() reports how much
+// is 200px, `.picker-popover` 240px). size() reports how much
 // room is actually available, which is often far more — so read the class's
 // cap once, before anything inline is written, and clamp to the smaller of
 // the two. Cached per element: after the first write, computed style would

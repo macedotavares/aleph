@@ -617,8 +617,10 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
   // Schema binding.
   db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(newName, oldName)
 
-  // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
+  // Search-node queries: rewrite tag-kind filter nodes naming the old tag,
+  // in the legacy single `tag` and in the `tags` list.
   rewriteSavedQueries(db, 'tag', 'tag', oldName, newName, now)
+  rewriteSavedQueries(db, 'tag', 'tags', oldName, newName, now)
 
   // Bump every block now carrying the renamed tag so the org rewriter
   // emits the new heading-tag string.
@@ -663,7 +665,9 @@ export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
       // A query we cannot parse is a query we cannot claim names this tag.
       continue
     }
-    if (filterNamesField(parsed, 'tag', 'tag', tag)) searchNodeCount += 1
+    if (filterNamesField(parsed, 'tag', 'tag', tag) || filterNamesField(parsed, 'tag', 'tags', tag)) {
+      searchNodeCount += 1
+    }
   }
 
   return { blockCount, searchNodeCount }
@@ -781,7 +785,8 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
  * if at least one node was rewritten.
  *
  * Used for both identities a query can name by string:
- *   - `{"kind":"tag","tag":"<name>"}` — tag rename
+ *   - `{"kind":"tag","tags":["<name>",…]}` — tag rename; a list field is
+ *     rewritten entry by entry, and the legacy `"tag":"<name>"` too
  *   - `{"kind":"property","key":"<name>"}` — property rename, since stored
  *     queries name properties by key rather than UUID (decision [130])
  *
@@ -797,7 +802,14 @@ export function rewriteFilterField(
   next: string,
 ): boolean {
   return visitFilterNodes(value, kind, field, (map) => {
-    if (map[field] !== old) return false
+    const current = map[field]
+    // A list field (a tag clause's `tags`) is rewritten entry by entry.
+    if (Array.isArray(current)) {
+      if (!current.includes(old)) return false
+      map[field] = current.map((entry) => (entry === old ? next : entry))
+      return true
+    }
+    if (current !== old) return false
     map[field] = next
     return true
   })
@@ -816,7 +828,10 @@ export function filterNamesField(
   field: string,
   old: string,
 ): boolean {
-  return visitFilterNodes(value, kind, field, (map) => map[field] === old)
+  return visitFilterNodes(value, kind, field, (map) => {
+    const current = map[field]
+    return Array.isArray(current) ? current.includes(old) : current === old
+  })
 }
 
 /**

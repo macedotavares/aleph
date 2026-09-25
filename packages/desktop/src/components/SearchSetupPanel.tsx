@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, TagOp, TypedValue } from '@aleph/shared'
+import { tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
@@ -19,7 +20,7 @@ import { formatPropertyName } from '../lib/property-display.js'
 type Combinator = 'all' | 'any'
 
 export type ClauseDraft =
-  | { id: string; kind: 'tag'; tag: string; not: boolean }
+  | { id: string; kind: 'tag'; op: TagOp; tags: string[]; not: boolean }
   | {
       id: string
       kind: 'property'
@@ -55,8 +56,10 @@ function clauseToFilter(
 ): FilterNode | null {
   let inner: FilterNode | null = null
   if (c.kind === 'tag') {
-    if (!c.tag) return null
-    inner = { kind: 'tag', tag: c.tag }
+    // A list op with no tags yet says nothing; the presence ops need none.
+    const takesTags = c.op === 'has-any' || c.op === 'has-all'
+    if (takesTags && c.tags.length === 0) return null
+    inner = { kind: 'tag', op: c.op, tags: takesTags ? c.tags : [] }
   } else {
     // exists / not-exists ignore the values list; everything else needs at
     // least one value to be a meaningful filter.
@@ -133,7 +136,8 @@ function filterToClause(
 ): ClauseDraft | null {
   const { not, inner } = unwrap(node)
   if (inner.kind === 'tag') {
-    return { id: nextDraftId(), kind: 'tag', tag: inner.tag, not }
+    const { op, tags } = tagFilterParts(inner)
+    return { id: nextDraftId(), kind: 'tag', op, tags, not }
   }
   if (inner.kind === 'property') {
     // `key` for queries written since the migration, `propertyId` for
@@ -158,6 +162,55 @@ function filterToClause(
   }
   // Nested groups aren't represented in the flat MVP UI — drop them.
   return null
+}
+
+// ---------------------------------------------------------------------------
+// Tag ⇄ property constraints (`all` mode only)
+// ---------------------------------------------------------------------------
+
+/** Tags a clause names positively, i.e. that a match must carry some of. */
+function positiveTagsOf(c: ClauseDraft): string[] {
+  if (c.kind !== 'tag' || c.not) return []
+  if (c.op !== 'has-any' && c.op !== 'has-all') return []
+  return c.tags
+}
+
+/**
+ * Which properties a block matching every clause can carry, as far as the
+ * positive tag clauses say: an `is all of` clause gives the intersection of
+ * its tags' schemas, an `is one of` clause the union, since a match carries
+ * at least one of them. Null when no clause constrains.
+ *
+ * `schemaOf` returning undefined means "not loaded yet", read as no
+ * constraint from that tag, so the property picker never empties on first
+ * paint.
+ */
+export function allowedPropertiesFor(
+  clauses: ClauseDraft[],
+  schemaOf: (tag: string) => Set<string> | undefined,
+): Set<string> | null {
+  let out: Set<string> | null = null
+  for (const c of clauses) {
+    const tags = positiveTagsOf(c)
+    if (c.kind !== 'tag' || tags.length === 0) continue
+    const schemas = tags.map(schemaOf)
+    let clauseSet: Set<string> | null = null
+    if (c.op === 'has-all') {
+      for (const ids of schemas) {
+        if (!ids) continue
+        if (clauseSet === null) clauseSet = new Set(ids)
+        else for (const v of clauseSet) if (!ids.has(v)) clauseSet.delete(v)
+      }
+    } else {
+      if (schemas.some((ids) => ids === undefined)) continue
+      clauseSet = new Set()
+      for (const ids of schemas) for (const v of ids!) clauseSet.add(v)
+    }
+    if (clauseSet === null) continue
+    if (out === null) out = clauseSet
+    else for (const v of out) if (!clauseSet.has(v)) out.delete(v)
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -276,10 +329,8 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
   // matching the filter (only relevant in `all` mode).
   const positiveTags = useMemo(() => {
     const out: string[] = []
-    for (const c of draft.clauses) {
-      if (c.kind === 'tag' && !c.not && c.tag.length > 0) out.push(c.tag)
-    }
-    return out
+    for (const c of draft.clauses) out.push(...positiveTagsOf(c))
+    return Array.from(new Set(out))
   }, [draft.clauses])
   const { schemas: tagSchemas } = useTagSchemas(positiveTags)
 
@@ -312,25 +363,12 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [propertyIdsKey, draft.combinator])
 
-  // Intersection of property IDs across positive tags, or null when no
-  // constraint applies (any-mode or no positive tags).
+  // Properties a match can carry given the positive tag clauses, or null
+  // when no constraint applies (any-mode or no positive tags).
   const allowedPropertyIds: Set<string> | null = useMemo(() => {
     if (draft.combinator !== 'all') return null
-    if (positiveTags.length === 0) return null
-    let out: Set<string> | null = null
-    for (const tag of positiveTags) {
-      const ids = tagSchemas.get(tag)
-      // While a tag's schema is still loading, treat it as the universe so
-      // we don't briefly empty the property dropdown on first paint.
-      if (!ids) continue
-      if (out === null) {
-        out = new Set(ids)
-      } else {
-        for (const v of out) if (!ids.has(v)) out.delete(v)
-      }
-    }
-    return out
-  }, [draft.combinator, positiveTags, tagSchemas])
+    return allowedPropertiesFor(draft.clauses, (tag) => tagSchemas.get(tag))
+  }, [draft.combinator, draft.clauses, tagSchemas])
 
   // Definitions to show in the property picker. When constrained, also keep
   // any propertyId that an existing clause currently references — so a
@@ -346,59 +384,62 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     )
   }, [definitions, allowedPropertyIds, draft.clauses])
 
-  // Compute prospective allowed set if `nextTag` were applied to the clause
-  // identified by `clauseId` (treating `nextTag` as a positive non-negated
-  // tag). Returns null when no constraint would apply.
-  const computeProspectiveAllowed = async (
-    clauseId: string,
-    nextTag: string,
-  ): Promise<Set<string> | null> => {
-    if (draft.combinator !== 'all') return null
-    const otherPositiveTags: string[] = []
-    for (const c of draft.clauses) {
-      if (c.id === clauseId) continue
-      if (c.kind === 'tag' && !c.not && c.tag.length > 0) {
-        otherPositiveTags.push(c.tag)
-      }
-    }
-    const newPositiveTags = nextTag ? [...otherPositiveTags, nextTag] : otherPositiveTags
-    if (newPositiveTags.length === 0) return null
-    // Reuse cached schemas, fall back to a fetch for unseen tags.
-    const idSets = await Promise.all(
-      newPositiveTags.map(async (tag) => {
+  // Every schema the given clauses name, cached ones first, the rest
+  // fetched — a check that decides whether to refuse an edit can't treat an
+  // unloaded schema as "no constraint".
+  const loadSchemas = async (clauses: ClauseDraft[]): Promise<Map<string, Set<string>>> => {
+    const tags = new Set<string>()
+    for (const c of clauses) for (const t of positiveTagsOf(c)) tags.add(t)
+    const out = new Map<string, Set<string>>()
+    await Promise.all(
+      [...tags].map(async (tag) => {
         const cached = tagSchemas.get(tag)
-        if (cached) return cached
+        if (cached) {
+          out.set(tag, cached)
+          return
+        }
         const rows = await localDataService.getTagSchema(tag)
-        const ids = new Set<string>()
-        for (const r of rows) ids.add(r.propertyId)
-        return ids
+        out.set(tag, new Set(rows.map((r) => r.propertyId)))
       }),
     )
-    let out: Set<string> | null = null
-    for (const ids of idSets) {
-      if (out === null) out = new Set(ids)
-      else for (const v of out) if (!ids.has(v)) out.delete(v)
-    }
     return out
+  }
+
+  // The first property clause `clauses` would leave with no possible match,
+  // as a message, or null when all of them still fit.
+  const firstOrphanedProperty = async (clauses: ClauseDraft[]): Promise<string | null> => {
+    const schemas = await loadSchemas(clauses)
+    const allowed = allowedPropertiesFor(clauses, (tag) => schemas.get(tag))
+    if (allowed === null) return null
+    for (const c of clauses) {
+      if (c.kind !== 'property' || !c.propertyId) continue
+      if (allowed.has(c.propertyId)) continue
+      const def = propertyById.get(c.propertyId)
+      return def ? formatPropertyName(def.name) : 'property'
+    }
+    return null
   }
 
   // Returns null on success, or an error string describing why the change
   // would be invalid (a property clause it would orphan).
   const validateTagChange = async (
     clauseId: string,
-    nextTag: string,
+    op: TagOp,
+    tags: string[],
   ): Promise<string | null> => {
-    if (!nextTag) return null
-    const allowed = await computeProspectiveAllowed(clauseId, nextTag)
-    if (allowed === null) return null
-    for (const c of draft.clauses) {
-      if (c.kind !== 'property' || !c.propertyId) continue
-      if (allowed.has(c.propertyId)) continue
-      const def = propertyById.get(c.propertyId)
-      const propName = def ? formatPropertyName(def.name) : 'property'
-      return `Adding tag "${nextTag}" would invalidate filter on "${propName}". Remove that filter first.`
-    }
-    return null
+    if (draft.combinator !== 'all') return null
+    const next = draft.clauses.map((c) =>
+      c.id === clauseId && c.kind === 'tag' ? { ...c, op, tags, not: false } : c,
+    )
+    const propName = await firstOrphanedProperty(next)
+    if (propName === null) return null
+    const added = tags.find((t) => {
+      const before = draft.clauses.find((c) => c.id === clauseId)
+      return !(before?.kind === 'tag' && before.tags.includes(t))
+    })
+    return added
+      ? `Adding tag "${added}" would invalidate filter on "${propName}". Remove that filter first.`
+      : `This would invalidate filter on "${propName}". Remove that filter first.`
   }
 
   const updateClause = (id: string, patch: Partial<ClauseDraft>) => {
@@ -496,7 +537,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
       ...prev,
       clauses: [
         ...prev.clauses,
-        { id: nextDraftId(), kind: 'tag', tag: '', not: false },
+        { id: nextDraftId(), kind: 'tag', op: 'has-any', tags: [], not: false },
       ],
     }))
   }
@@ -522,41 +563,14 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
     if (combinator === draft.combinator) return
     if (combinator === 'all') {
       // Verify the existing draft is consistent under all-mode before
-      // switching. We compute the intersection from scratch since cached
+      // switching. Computed from scratch since the cached
       // `allowedPropertyIds` was derived against the *current* combinator.
-      const positives: string[] = []
-      for (const c of draft.clauses) {
-        if (c.kind === 'tag' && !c.not && c.tag.length > 0) positives.push(c.tag)
-      }
-      if (positives.length > 0) {
-        const idSets = await Promise.all(
-          positives.map(async (tag) => {
-            const cached = tagSchemas.get(tag)
-            if (cached) return cached
-            const rows = await localDataService.getTagSchema(tag)
-            const ids = new Set<string>()
-            for (const r of rows) ids.add(r.propertyId)
-            return ids
-          }),
+      const propName = await firstOrphanedProperty(draft.clauses)
+      if (propName !== null) {
+        setCombinatorError(
+          `Cannot switch to "all": filter on "${propName}" is incompatible with the selected tags. Remove that filter first.`,
         )
-        let allowed: Set<string> | null = null
-        for (const ids of idSets) {
-          if (allowed === null) allowed = new Set(ids)
-          else for (const v of allowed) if (!ids.has(v)) allowed.delete(v)
-        }
-        if (allowed !== null) {
-          for (const c of draft.clauses) {
-            if (c.kind !== 'property' || !c.propertyId) continue
-            if (!allowed.has(c.propertyId)) {
-              const def = propertyById.get(c.propertyId)
-              const propName = def ? formatPropertyName(def.name) : 'property'
-              setCombinatorError(
-                `Cannot switch to "all": filter on "${propName}" is incompatible with the selected tags. Remove that filter first.`,
-              )
-              return
-            }
-          }
-        }
+        return
       }
     }
     setCombinatorError(null)
@@ -613,7 +627,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                   allowedTags={allowedTags}
                   onChange={(patch) => updateClause(clause.id, patch)}
                   onRemove={() => removeClause(clause.id)}
-                  onValidateTag={(tag) => validateTagChange(clause.id, tag)}
+                  onValidateTags={(op, tags) => validateTagChange(clause.id, op, tags)}
                   formatPropertyName={formatPropertyName}
                   isDragging={draggingId === clause.id}
                   onDragStart={() => beginDragging(clause.id)}

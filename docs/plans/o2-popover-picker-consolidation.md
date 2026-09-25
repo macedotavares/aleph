@@ -1,124 +1,141 @@
 # O2 — Popover & picker consolidation
 
 Roadmap: Part 3, Stage O2 (M). Source items:
-`fixes_and_improvements.md` [126], [151], [161]–[163], [190].
-Carries decision [130].
+`fixes_and_improvements.md` [126] (line 127), [151] (line 153),
+[190] (line 209). Carries decision [130]. The new search criteria
+[161]–[163] moved to O2b on 2026-09-25.
 
-Ships as its own PR.
+Ships as its own PR. Re-planned 2026-09-25 against the TypeScript main
+process: the first version of this plan pointed at `src-tauri`, which the
+Electron port deleted.
 
 ---
 
 ## Goal
 
-One searchable node/tag picker, used everywhere one is needed. Today the
-search-clause tag selector is a bare text input with is/is-not, while the
-property clause next to it is a chip picker — two components doing the
-same job, side by side in the same row. Rule §10.
+One searchable picker, used everywhere one is needed. Today the
+search-clause tag selector is a bare text input with an is/is-not toggle,
+while the property clause beside it is a chip picker: two components doing
+the same job in the same row. Rule §10.
 
-## Foundation already in place
+## Already done
 
-`PortaledAutocomplete` (`components/AutocompletePopups.tsx`) was rebuilt
-on `@floating-ui/dom` on 2026-08-28: portaled to `<body>`, `flip`/`shift`
-/`size` for viewport edges, `autoUpdate` for anything that resizes after
-placement, and anchoring to a trigger character via `anchorOffset`.
+**[130] property key instead of UUID** shipped with the search work of
+2026-09-24/25. `FilterNode`'s property variant carries `key`, the legacy
+`propertyId` still parses (`resolvePropertyKeys` in
+`electron/main/services/search.ts`), and a property rename rewrites stored
+queries (`rewriteSavedQueries(db, 'property', 'key', …)` in
+`services/blocks.ts`).
 
-**Build the picker on it, not beside it.** Every popover bug this stage
-could reintroduce — clipping, viewport cut-off, full-width blowout,
-scroll reset — was fixed there and should not be re-solved locally.
+## Foundation
+
+`PortaledAutocomplete` (`components/AutocompletePopups.tsx`) is portaled
+to `<body>` and placed by floating-ui (`flip` / `shift` / `size`,
+`autoUpdate`), and paints its surface through `.overlay-surface` (D15).
+The picker builds on it. Nothing re-solves clipping or flipping locally.
 
 ## Order of work
 
-Types → service → hook/UI (CLAUDE §3). Within the stage:
+Types → service → UI (CLAUDE §3).
 
-### 1. [130] — property key instead of UUID in stored queries
+### 1. The shared picker
 
-**Decided 2026-08-27.** Queries stay JSON in the `:QUERY:` drawer, but
-reference the property *key* rather than `propertyId`.
+Two layers, both in `components/picker/`:
 
-Touches, in order:
-- `packages/shared/src/types/search.ts` — `FilterNode`'s `property`
-  variant. Contract first.
-- `packages/desktop/src-tauri/src/commands/search.rs:80–92` — the mirror
-  `FilterNode` enum, `#[serde(rename = "propertyId")]`, and the AST→SQL
-  compiler that resolves it.
-- The `:QUERY:` drawer round-trip (`QUERY` is already a reserved key in
-  `org/mod.rs:77`).
+- **`PickerPopover`** — a search input over a list of `PickerItem`s
+  (`{ id, label, meta? }`), in a `PortaledAutocomplete`. Keyboard:
+  ArrowUp/Down move, Enter picks, Escape closes. Outside click closes.
+  The caller supplies `load(query)` and `onPick(item)`.
+- **`ChipPicker`** — chips for the selected items, each with a remove
+  button, then a `+ <noun>` trigger that opens a `PickerPopover` in
+  toggle mode (picked items show as selected; picking again removes).
 
-**Forward-only.** The parser must keep accepting UUID-keyed queries;
-existing files must not break (CLAUDE §6). Resolution is by key, falling
-back to UUID for legacy rows.
+The property clause's `MultiValuePicker` becomes a `ChipPicker`, with no
+behaviour change.
 
-**Rename hazard — treat as part of this step, not a follow-up.**
-Property keys are mutable where the UUID was not, so renaming a property
-silently breaks every stored query naming the old key. Renaming already
-rewrites pill labels (`hooks/useAutoRenamePills.ts`); extend that pass to
-rewrite `block_search_queries` too. If that proves messy, the fallback is
-storing both (`key` for humans, `propertyId` for resolution) — raise it
-before coding rather than shipping silent breakage.
+### 2. [190] the tag clause
 
-### 2. The shared picker
+**Shared type.** The tag variant of `FilterNode` gains an op and a list:
 
-Extract the property clause's chip picker (`MultiValuePicker` in
-`SearchClauseRow.tsx`) into a reusable searchable picker, then adopt it:
+    { kind: 'tag', op: 'has-any' | 'has-all' | 'exists' | 'not-exists', tags: string[] }
 
-- **[190] tag clause** — `+ tag` pill button opening the same searchable
-  list, populated with every tag on file. Replaces the free-text input.
-  Also replaces the is/is-not toggle with the property-style op set:
-  `is one of` / `is all of` / `is not set`, mapping onto the existing
-  `has-any` / `has-all` / `not-exists` `PropertyOp` values — no new op
-  vocabulary needed for tags.
-- **[126] `move to…`** — context-menu entry opening the picker over all
-  blocks, plus a few fixed destinations (today, library).
-- **[151] editable link labels** — the odd one out; it edits a pill's
-  label rather than picking a node. Included because it is the last
-  inline-editing affordance missing from the pill, and it shares the
-  popover primitive. Split it out if the stage runs long.
+The legacy `{ kind: 'tag', tag: 'x' }` keeps parsing as
+`has-any ['x']` (CLAUDE §6). New queries are written in the new shape.
+The ops reuse `PropertyOp` names, so there is no new op vocabulary.
 
-### 3. [161]–[163] New search criteria
+**Compiler** (`services/search.ts`, `translate`): `has-any` is one
+`EXISTS … bt.tag IN (…)`, `has-all` one `EXISTS` per tag, `exists` /
+`not-exists` test for any tag at all. An empty list follows the property
+convention (`has-any` → `1=0`, `has-all` → `1=1`).
 
-- **`matches text`, with an "exactly" option.** `blocks_fts` (FTS5, with
-  insert/delete/update triggers) already exists at `db/schema.rs:125`, so
-  the substring case is a `MATCH`; "exactly" is a plain equality on
-  `blocks.content`.
-- **`links to`, via the node picker.** No edge table exists — links live
-  as `[[id:…]]` inside `blocks.content`, which is why mention counts go
-  through FTS.
+**Rename and delete.** `renameTag` rewrites `tag` and every entry of
+`tags`; `getTagUsage` counts a query naming the tag in either.
+`rewriteFilterField` / `filterNamesField` learn to look inside an array
+field.
 
-  **Open — decide when planning the criterion**: does "links to" mean
-  inline links only, or also clones (a placement under the target) and
-  property-value refs (`block_property_values.ref_block_id`)? The three
-  are distinct relationships that the References panel already
-  distinguishes, and picking silently would make the criterion mean
-  something the user can't see. Match the References panel's vocabulary
-  rather than inventing a fourth.
+**UI.** `Tag` + an op select + a `ChipPicker` of tags (`+ tag`), listing
+every tag on file. The op select offers:
+
+| Label | Stored |
+|---|---|
+| is one of | `has-any` |
+| is all of | `has-all` |
+| is none of | `not` + `has-any` |
+| has a tag | `exists` |
+| has no tag | `not-exists` |
+
+"is none of" keeps what the old `is not` toggle could say. A stored
+combination the list can't name (`not` + `has-all`, hand-written) shows
+as an extra "is not all of" entry, so it is displayed and kept.
+
+**Tag ⇄ property constraints** (in `all` mode) keep working. A positive
+`has-all` clause contributes the intersection of its tags' schemas; a
+positive `has-any` clause contributes the union, since a match carries at
+least one of them. The candidate list still hides tags that a positive
+property clause rules out, and a pick that would orphan a property clause
+is still refused with the same message.
+
+### 3. [126] `move to…`
+
+A context-menu entry, from `useBlockMenuActions` so every surface that
+shows the block menu gets it. It opens a `PickerPopover` over all blocks
+(`searchBlocks`), headed by fixed destinations when the query is empty:
+**Today** and **Library**. Picking one moves the row's placement to the
+end of the destination's children through `movePlacement`, which already
+records undo. Rows the block can't go under (itself, a descendant) are
+left out of the list.
+
+### 4. [151] editable link labels
+
+**Decision required before coding.** Labels are rewritten to the
+target's content whenever the target is renamed
+(`hooks/useAutoRenamePills.ts`). An edited label has to opt out of that,
+or the next rename undoes the edit. How a custom label is marked, and
+whether it survives when the target is renamed, is the user's call.
+Split into its own PR if the answer adds serializer work.
 
 ## Verification
 
-- Every picker in the app is the same component: search-clause tag,
-  search-clause value, `move to…`, link label
-- A tag clause with `is one of` returns the same rows the old is/is-not
-  clause did for the single-tag case
-- Save a query, rename the property it references, reopen the search —
-  it still resolves
-- Open an existing `.org` file with UUID-keyed queries — still parses
+- Search-clause tag, search-clause value and `move to…` are the same
+  component
+- A legacy `{kind:'tag',tag:'album'}` query opens as "is one of album"
+  and returns the same rows
+- `is all of` / `is none of` / `has no tag` return the right rows (tests
+  in `services/search.test.ts`)
+- Renaming a tag rewrites it inside `tags`; the delete confirmation
+  counts it
 - A long picker list near the window bottom flips above its anchor and
-  scrolls (the floating-ui path, not a new one)
-- Round-trip the org file: `:QUERY:` lines readable, no drawer noise
+  scrolls
+- `move to…` a row into Today and into a searched node; undo restores it
 
 ## Risks
 
-- **The `:QUERY:` migration is the risky half.** It rewrites persisted
-  user data in the source-of-truth file. Land it behind the
-  accepts-both-shapes parser and verify against a copy of `ACME.org`
-  before touching the real one.
-- Replacing the tag clause's editor changes a component that has its own
-  validation path (`onValidate` rejecting unknown tags). Preserve the
-  rejection behaviour or move it into the picker.
-- `SearchClauseRow` is where the popover-clipping saga started; its two
-  popovers now carry `anchorEl` and outside-click exemptions. Consolidate
-  onto the picker rather than leaving a third variant behind.
+- The tag clause had its own validation path (`onValidate` rejecting a
+  tag that orphans a property clause). It moves into the picker's
+  `onPick`, and keeps its message.
+- `SearchClauseRow` is where the popover-clipping saga started. Both of
+  its popovers move onto the picker, so no third variant is left behind.
 
 ## Follow-on
 
-O3 (selection & batch operations) reuses this picker for batch-move.
-Nothing else in the queue depends on O2.
+O3 (selection & batch operations) reuses `PickerPopover` for batch move.

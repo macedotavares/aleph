@@ -18,6 +18,10 @@ export type PropertyOp =
   | 'gt'
   | 'gte'
 
+// The subset of `PropertyOp` a tag clause uses. See `FilterNode`'s tag
+// variant.
+export type TagOp = Extract<PropertyOp, 'has-any' | 'has-all' | 'exists' | 'not-exists'>
+
 // Built-in date constants for property filters. When a TypedValue carries
 // `dateConstant`, the SQL compiler resolves it at query time and the
 // `raw` field is ignored. Using a constant keeps a saved search "live" —
@@ -35,7 +39,19 @@ export type FilterNode =
   | { kind: 'all'; children: FilterNode[] }
   | { kind: 'any'; children: FilterNode[] }
   | { kind: 'not'; child: FilterNode }
-  | { kind: 'tag'; tag: string }
+  | {
+      kind: 'tag'
+      // Which blocks match, by the tags they carry: at least one of `tags`
+      // (`has-any`), every one of them (`has-all`), any tag at all
+      // (`exists`) or none (`not-exists`, `tags` ignored). The names are
+      // the property ops', so a tag clause reads like a property clause.
+      op?: TagOp
+      tags?: string[]
+      // Legacy shape: queries written before the op existed named a single
+      // tag, meaning `has-any [tag]`. Still parsed (CLAUDE §6), never
+      // written for new queries. See `tagFilterParts`.
+      tag?: string
+    }
   | {
       kind: 'property'
       // The property's key — the definition block's content, i.e.
@@ -62,6 +78,18 @@ export interface SearchQuery {
 }
 
 export const DEFAULT_SEARCH_LIMIT = 200
+
+/**
+ * A tag filter's op and tags, whichever shape it was stored in. The legacy
+ * `{ kind: 'tag', tag }` reads as `has-any [tag]`; a node with neither
+ * field reads as an empty `has-any`, which matches nothing.
+ */
+export function tagFilterParts(
+  node: Extract<FilterNode, { kind: 'tag' }>,
+): { op: TagOp; tags: string[] } {
+  const tags = node.tags ?? (node.tag !== undefined && node.tag !== '' ? [node.tag] : [])
+  return { op: node.op ?? 'has-any', tags }
+}
 
 export function emptySearchQuery(): SearchQuery {
   return { filter: null }

@@ -4,7 +4,7 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, SearchQuery, TypedValue } from '@aleph/shared'
-import { CONTAINER_KINDS, DEFAULT_SEARCH_LIMIT } from '@aleph/shared'
+import { CONTAINER_KINDS, DEFAULT_SEARCH_LIMIT, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -144,8 +144,29 @@ export function translate(node: FilterNode, params: string[]): string {
       return `NOT (${inner})`
     }
     case 'tag': {
-      params.push(node.tag)
-      return 'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag = ?)'
+      const { op, tags } = tagFilterParts(node)
+      switch (op) {
+        case 'exists':
+          return 'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)'
+        case 'not-exists':
+          return 'NOT EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)'
+        case 'has-any': {
+          // Empty set: nothing carries one of no tags — same as has-any
+          // on a property.
+          if (tags.length === 0) return '1=0'
+          params.push(...tags)
+          const holders = tags.map(() => '?').join(', ')
+          return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag IN (${holders}))`
+        }
+        case 'has-all': {
+          if (tags.length === 0) return '1=1'
+          const parts = tags.map((t) => {
+            params.push(t)
+            return 'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag = ?)'
+          })
+          return `(${parts.join(' AND ')})`
+        }
+      }
     }
     case 'property': {
       // Unresolvable property (deleted definition, or a key with no

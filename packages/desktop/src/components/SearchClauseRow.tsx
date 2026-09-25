@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
-import type { Block, PrimitiveType, PropertyDefinition, PropertyOp, TypedValue } from '@aleph/shared'
+import type { PrimitiveType, PropertyDefinition, PropertyOp, TagOp, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
-import { PortaledAutocomplete } from './AutocompletePopups.js'
+import { ChipPicker } from './picker/ChipPicker.js'
+import type { PickerItem } from './picker/PickerPopover.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
@@ -11,8 +11,8 @@ import type { ClauseDraft } from './SearchSetupPanel.js'
 // Op options per property type. Each option's label is self-contained
 // (it includes any negation directly: "is not", "is empty"), so the
 // property clause editor needs no separate verb toggle — the op chip
-// reads as the predicate verb. Tag clauses keep their is/is-not verb
-// because tags don't have ops.
+// reads as the predicate verb. Tag clauses work the same way (O2, [190]):
+// see TAG_CHOICES.
 //
 // Type-specific filtering keeps nonsensical ops out of the picker
 // (a text property like Author shouldn't offer `<`). When the user
@@ -71,6 +71,35 @@ const SINGLE_VALUE_OPS: ReadonlySet<PropertyOp> = new Set([
 
 const VALUELESS_OPS: ReadonlySet<PropertyOp> = new Set(['exists', 'not-exists'])
 
+// What a tag clause can say. The select shows one entry per (op, not) pair
+// so the negation reads as part of the verb, as it does for properties.
+// "is none of" is the old `is not` toggle, widened to a list.
+type TagChoice = { key: string; label: string; op: TagOp; not: boolean }
+
+const TAG_CHOICES: TagChoice[] = [
+  { key: 'one-of', label: 'is one of', op: 'has-any', not: false },
+  { key: 'all-of', label: 'is all of', op: 'has-all', not: false },
+  { key: 'none-of', label: 'is none of', op: 'has-any', not: true },
+  { key: 'set', label: 'has a tag', op: 'exists', not: false },
+  { key: 'not-set', label: 'has no tag', op: 'not-exists', not: false },
+]
+
+// A stored pair the list doesn't name (a hand-written `not` + `has-all`,
+// say) gets an entry of its own, so it is displayed and kept, never
+// silently rewritten into a neighbour.
+function tagChoicesFor(op: TagOp, not: boolean): { choices: TagChoice[]; current: TagChoice } {
+  const found = TAG_CHOICES.find((c) => c.op === op && c.not === not)
+  if (found) return { choices: TAG_CHOICES, current: found }
+  const labels: Record<TagOp, string> = {
+    'has-any': 'is one of',
+    'has-all': 'is all of',
+    exists: 'has a tag',
+    'not-exists': 'has no tag',
+  }
+  const extra: TagChoice = { key: 'stored', label: `not: ${labels[op]}`, op, not }
+  return { choices: [...TAG_CHOICES, extra], current: extra }
+}
+
 interface SearchClauseRowProps {
   clause: ClauseDraft
   propertyById: Map<string, PropertyDefinition>
@@ -78,7 +107,7 @@ interface SearchClauseRowProps {
   allowedTags?: Set<string> | null
   onChange: (patch: Partial<ClauseDraft>) => void
   onRemove: () => void
-  onValidateTag?: (tag: string) => Promise<string | null>
+  onValidateTags?: (op: TagOp, tags: string[]) => Promise<string | null>
   formatPropertyName: (name: string) => string
   // Drag-reorder: HTML5 DnD with continuous-reorder model. The grip
   // is the only `draggable` element so the row body can still receive
@@ -102,7 +131,7 @@ export function SearchClauseRow({
   allowedTags,
   onChange,
   onRemove,
-  onValidateTag,
+  onValidateTags,
   formatPropertyName,
   isDragging = false,
   onDragStart,
@@ -161,20 +190,6 @@ export function SearchClauseRow({
     const midpoint = rect.top + rect.height / 2
     onDragOverPosition(e.clientY < midpoint ? 'above' : 'below')
   }
-  // Verb toggle reads `is` / `is not` between subject and value, so the row
-  // scans as natural English ("Tag is album", "Rating is not 4"). It stays a
-  // visible affordance — subdued in the positive case, highlighted in the
-  // negative — so the negation is always one click away.
-  const verb = (
-    <button
-      className={`search-clause-verb${clause.not ? ' is-active' : ''}`}
-      title={clause.not ? 'Negated — click to include' : 'Click to negate'}
-      onClick={() => onChange({ not: !clause.not })}
-    >
-      {clause.not ? 'is not' : 'is'}
-    </button>
-  )
-
   return (
     <div
       ref={rowRef}
@@ -196,11 +211,10 @@ export function SearchClauseRow({
       </span>
       {clause.kind === 'tag' ? (
         <TagClauseEditor
-          tag={clause.tag}
+          clause={clause}
           allowedTags={allowedTags ?? null}
-          verb={verb}
-          onChange={(tag) => onChange({ tag })}
-          onValidate={onValidateTag}
+          onChange={onChange}
+          onValidate={onValidateTags}
         />
       ) : (
         <PropertyClauseEditor
@@ -216,148 +230,79 @@ export function SearchClauseRow({
   )
 }
 
-// Suggestion popovers are portaled to <body> (see PortaledAutocomplete) so the
-// collapse-animation wrapper around OutlineItem's `below` slot — which sets
-// `overflow: hidden` — can't clip them. That puts them outside the editors'
-// own wrapper refs, so outside-click handlers have to exempt them explicitly
-// or the first click on a suggestion would close the popover.
-function isInsideSuggestions(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    target.closest('.search-clause-suggestions') !== null
-  )
-}
-
 // ---------------------------------------------------------------------------
-// Tag clause: free-text input with debounced suggestions.
+// Tag clause: an op select and the shared chip picker over every tag.
 // ---------------------------------------------------------------------------
 
 function TagClauseEditor({
-  tag,
+  clause,
   allowedTags,
-  verb,
   onChange,
   onValidate,
 }: {
-  tag: string
+  clause: Extract<ClauseDraft, { kind: 'tag' }>
   allowedTags: Set<string> | null
-  verb: ReactNode
-  onChange: (tag: string) => void
-  onValidate?: ((tag: string) => Promise<string | null>) | undefined
+  onChange: (patch: Partial<ClauseDraft>) => void
+  onValidate?: ((op: TagOp, tags: string[]) => Promise<string | null>) | undefined
 }) {
-  const [draft, setDraft] = useState(tag)
-  const [suggestions, setSuggestions] = useState<string[]>([])
-  const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const { choices, current } = tagChoicesFor(clause.op, clause.not)
+  const takesTags = clause.op === 'has-any' || clause.op === 'has-all'
 
-  useEffect(() => {
-    setDraft(tag)
-  }, [tag])
-
-  useEffect(() => {
-    let cancelled = false
-    const timer = window.setTimeout(() => {
-      localDataService.searchTags(draft).then((tags) => {
-        if (cancelled) return
-        const filtered = allowedTags
-          ? tags.filter((t) => allowedTags.has(t))
-          : tags
-        setSuggestions(filtered)
-      })
-    }, 100)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [draft, allowedTags])
-
-  // Close on outside click.
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (isInsideSuggestions(e.target)) return
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
-  // Validate the proposed tag before propagating it. On rejection, surface
-  // the error and revert the local draft to the last committed tag so the
-  // user can see exactly what was rejected without the input silently
-  // swapping back.
-  const tryCommit = async (next: string) => {
-    const trimmed = next.trim()
-    if (trimmed === tag) {
-      setError(null)
-      return
-    }
-    if (onValidate) {
-      const err = await onValidate(trimmed)
+  // Validate before propagating: a positive tag can rule out a property
+  // clause beside it (see the panel's `validateTagChange`). A refused
+  // change is shown and not applied.
+  const tryChange = async (op: TagOp, not: boolean, tags: string[]) => {
+    if (onValidate && !not) {
+      const err = await onValidate(op, tags)
       if (err) {
         setError(err)
-        setDraft(tag)
         return
       }
     }
     setError(null)
-    onChange(trimmed)
+    onChange({ op, not, tags })
+  }
+
+  const load = async (query: string): Promise<PickerItem[]> => {
+    const tags = await localDataService.searchTags(query)
+    const shown = allowedTags ? tags.filter((t) => allowedTags.has(t) || clause.tags.includes(t)) : tags
+    return shown.map((t) => ({ id: t, label: t }))
   }
 
   return (
-    <div className="search-clause-tag" ref={wrapRef}>
+    <div className="search-clause-tag">
       <span className="search-clause-subject">Tag</span>
-      {verb}
-      <input
-        ref={inputRef}
-        type="text"
-        className="search-clause-input"
-        value={draft}
-        placeholder="tag name"
-        onFocus={() => setOpen(true)}
+      <select
+        className="search-clause-op-select"
+        value={current.key}
         onChange={(e) => {
-          setDraft(e.target.value)
-          setOpen(true)
-          if (error) setError(null)
+          const next = choices.find((c) => c.key === e.target.value)
+          if (!next) return
+          // A presence op ignores the list; keep it anyway, so switching
+          // back to "is one of" restores what was there.
+          void tryChange(next.op, next.not, clause.tags)
         }}
-        onBlur={() => {
-          void tryCommit(draft)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            void tryCommit(draft)
-            setOpen(false)
-          }
-          if (e.key === 'Escape') setOpen(false)
-        }}
-      />
-      {open && suggestions.length > 0 && (
-        <PortaledAutocomplete
-          className="search-clause-suggestions"
-          anchorEl={inputRef.current}
-        >
-          {suggestions.slice(0, 8).map((s) => (
-            <button
-              key={s}
-              className="search-clause-suggestion"
-              onMouseDown={(e) => {
-                // Use mousedown so this fires before the input's blur handler
-                // can swap a possibly empty draft back in.
-                e.preventDefault()
-                setDraft(s)
-                setOpen(false)
-                void tryCommit(s)
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </PortaledAutocomplete>
+      >
+        {choices.map((c) => (
+          <option key={c.key} value={c.key}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+      {takesTags && (
+        <ChipPicker
+          noun="tag"
+          placeholder="search tags"
+          emptyText="No tags."
+          selected={clause.tags.map((t) => ({ id: t, label: t }))}
+          load={load}
+          onPick={(item) => void tryChange(clause.op, clause.not, [...clause.tags, item.id])}
+          onRemove={(item) => {
+            setError(null)
+            onChange({ tags: clause.tags.filter((t) => t !== item.id) })
+          }}
+        />
       )}
       {error && <div className="search-clause-error">{error}</div>}
     </div>
@@ -473,8 +418,8 @@ function PropertyClauseEditor({
 }
 
 // ---------------------------------------------------------------------------
-// Multi-value picker (used for has-any / has-all). The original chip-based
-// picker, hoisted here unchanged so the op-aware shell can swap editors.
+// Multi-value picker (used for has-any / has-all): the shared chip picker
+// over the values this property has.
 // ---------------------------------------------------------------------------
 
 function MultiValuePicker({
@@ -488,117 +433,24 @@ function MultiValuePicker({
   values: TypedValue[]
   onChange: (values: TypedValue[]) => void
 }) {
-  const [picker, setPicker] = useState<{
-    candidates: Block[]
-    open: boolean
-    query: string
-  }>({ candidates: [], open: false, query: '' })
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!picker.open || !propertyId) return
-    let cancelled = false
-    localDataService
-      .getPropertyValueSuggestions(propertyId, picker.query, null)
-      .then((blocks) => {
-        if (!cancelled) setPicker((p) => ({ ...p, candidates: blocks }))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [propertyId, picker.open, picker.query])
-
-  useEffect(() => {
-    if (!picker.open) return
-    const onDown = (e: MouseEvent) => {
-      if (isInsideSuggestions(e.target)) return
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setPicker((p) => ({ ...p, open: false }))
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [picker.open])
-
-  const toggleValue = (block: Block) => {
-    const existing = values.find((v) => v.refBlockId === block.id)
-    if (existing) {
-      onChange(values.filter((v) => v.refBlockId !== block.id))
-    } else {
-      onChange([
-        ...values,
-        { type: propType, raw: block.content, refBlockId: block.id },
-      ])
-    }
+  const valueKey = (v: TypedValue) => v.refBlockId ?? v.raw
+  const load = async (query: string): Promise<PickerItem[]> => {
+    if (!propertyId) return []
+    const blocks = await localDataService.getPropertyValueSuggestions(propertyId, query, null)
+    return blocks.map((b) => ({ id: b.id, label: b.content }))
   }
-
   return (
-    <div className="search-clause-values" ref={wrapRef}>
-      {values.map((v) => (
-        <span key={v.refBlockId ?? v.raw} className="search-clause-chip">
-          {v.raw || '(empty)'}
-          <button
-            className="search-clause-chip-remove"
-            onClick={() =>
-              onChange(
-                values.filter(
-                  (x) => (x.refBlockId ?? x.raw) !== (v.refBlockId ?? v.raw),
-                ),
-              )
-            }
-          >
-            ×
-          </button>
-        </span>
-      ))}
-      <button
-        ref={triggerRef}
-        className="search-clause-add-value"
-        onClick={() => setPicker((p) => ({ ...p, open: !p.open, query: '' }))}
-      >
-        + value
-      </button>
-      {picker.open && (
-        <PortaledAutocomplete
-          className="search-clause-suggestions"
-          anchorEl={triggerRef.current}
-        >
-          <input
-            type="text"
-            className="search-clause-input search-clause-suggestion-search"
-            autoFocus
-            value={picker.query}
-            placeholder="search values"
-            onChange={(e) =>
-              setPicker((p) => ({ ...p, query: e.target.value }))
-            }
-          />
-          {picker.candidates.length === 0 && (
-            <div className="search-clause-suggestion-empty">
-              No values yet.
-            </div>
-          )}
-          {picker.candidates.map((c) => {
-            const selected = values.some((v) => v.refBlockId === c.id)
-            return (
-              <button
-                key={c.id}
-                className={`search-clause-suggestion${
-                  selected ? ' is-selected' : ''
-                }`}
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  toggleValue(c)
-                }}
-              >
-                {c.content}
-              </button>
-            )
-          })}
-        </PortaledAutocomplete>
-      )}
-    </div>
+    <ChipPicker
+      noun="value"
+      placeholder="search values"
+      emptyText="No values yet."
+      selected={values.map((v) => ({ id: valueKey(v), label: v.raw }))}
+      load={load}
+      onPick={(item) =>
+        onChange([...values, { type: propType, raw: item.label, refBlockId: item.id }])
+      }
+      onRemove={(item) => onChange(values.filter((v) => valueKey(v) !== item.id))}
+    />
   )
 }
 
