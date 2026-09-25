@@ -161,9 +161,16 @@
 		- [ ] Tagging automatically clones to the library, but deleting tagged instances from everywhere *but* the library doesn’t automatically remove it from there. This is an asymmetry that may surprise, confuse and frustrate users.
 			- **Decided 2026-08-27**: keep the Library copy (deletion stays explicit, per the tag precedent); surface it as orphaned instead. Scheduled as roadmap Stage O7.
 			- Discuss and plan: consider auto-deleting nodes from the library when there are no clones left. Ask for confirmation?
-		- [ ] add new search node criteria
+		- [ ] add new search node criteria (roadmap Stage O2b, 2026-09-25)
 			- [ ] matches text (“exactly” as an option)
 			- [ ] links to - show node picker with global search
+			- [ ] linked from, references (links, clones and property values)
+			- [ ] child of, parent of, descendant of, ancestor of
+			- [ ] created / edited before, after, in the last N days
+			- [ ] property clause values picked from the property’s options and the values in use, with counts
+			- [ ] later: X relative to the search node (“this node’s parent”, “the page this sits on”), so a search node in a tag template works on every tagged block
+			- [ ] later: has no tags, has children / has none, placed in more than one spot
+		- [x] a new search node’s title starts empty, with “Untitled search” in grey; the first key typed replaces it, and the space in “? ” is dropped (2026-09-25)
 		- [x] center the main content container (with the outline) in the available width between the sidebar (or left edge if sidebar hidden) and the right edge.
 		- [x] many nodes called “Today” are present across daily nodes. They were part of the mock org file used to test the app. These nodes called “Today”, placed inside the daily nodes, are tagged #journal, and don’t appear cloned in the library. If I create a tagged node, however, it immediately gets cloned to the library as per the spec. Why this inconsistency?
 		- [x] close the calendar popup when clicking the calendar button for a second time.

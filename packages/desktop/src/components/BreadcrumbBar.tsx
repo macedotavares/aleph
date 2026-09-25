@@ -6,7 +6,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
-import { contentToPlainText } from '../lib/render-links.js'
+import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
@@ -63,7 +63,7 @@ function Crumb({ blockId, rootId, yearLabel, monthLabel, onClick }: CrumbProps) 
     ) {
       label = formatDayLabel(dayNum, monthLabel, year)
     } else {
-      label = contentToPlainText(raw)
+      label = (block ? blockTitleText(block) : raw).trim() || '…'
     }
   }
 

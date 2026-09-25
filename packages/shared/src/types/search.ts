@@ -66,3 +66,11 @@ export const DEFAULT_SEARCH_LIMIT = 200
 export function emptySearchQuery(): SearchQuery {
   return { filter: null }
 }
+
+/**
+ * What a search node with no title of its own is called wherever it is
+ * displayed. The title stays empty in the block (and the org headline);
+ * this label is drawn in its place, greyed in the editors, so the first
+ * key the user types replaces it.
+ */
+export const UNTITLED_SEARCH_LABEL = 'Untitled search'

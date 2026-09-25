@@ -12,6 +12,7 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
+import { UNTITLED_SEARCH_LABEL } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 
 // URL detection runs in three branches (tried in regex-alternative order
@@ -179,6 +180,16 @@ function flattenLabel(content: string): string {
 /** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.). */
 export function contentToPlainText(content: string): string {
   return flattenLabel(content)
+}
+
+/**
+ * A block's title as plain text, for surfaces that name a block (crumbs,
+ * link labels). A search node with no title of its own is named
+ * `UNTITLED_SEARCH_LABEL`; every other block reads as its content.
+ */
+export function blockTitleText(block: { content: string; kind?: string | null }): string {
+  const text = flattenLabel(block.content)
+  return block.kind === 'search' && text.trim() === '' ? UNTITLED_SEARCH_LABEL : text
 }
 
 /** If content is exactly one org link and nothing else, return its id and label. */

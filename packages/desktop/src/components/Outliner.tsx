@@ -1,6 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { generateKeyBetween, DAYS_BLOCK_ID, FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, type TagContainerKind } from '@aleph/shared'
+import { generateKeyBetween, DAYS_BLOCK_ID, FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, type TagContainerKind } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -242,6 +242,7 @@ function HoistTitle({
         <div
           ref={ref}
           className="hoist-title"
+          data-placeholder={block?.kind === 'search' ? UNTITLED_SEARCH_LABEL : undefined}
           contentEditable
           suppressContentEditableWarning
           spellCheck={false}

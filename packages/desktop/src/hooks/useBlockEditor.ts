@@ -84,6 +84,9 @@ export function useBlockEditor({
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Set when `?` turns the row into a search node; read and cleared by the
+  // next beforeinput.
+  const searchPrefixJustFired = useRef(false)
 
   // Every save bumps the block's topic so pills pointing to this block in
   // other editors pick up the new label (auto-rename). The autosave path
@@ -538,6 +541,7 @@ export function useBlockEditor({
       cursorOffset === 1
     ) {
       el.textContent = ''
+      searchPrefixJustFired.current = true
       if (saveTimer.current) clearTimeout(saveTimer.current)
       // Don't await — flipping kind is fire-and-forget; the bump in the
       // OutlineItem callback re-renders the row with the search panel.
@@ -635,6 +639,16 @@ export function useBlockEditor({
   const handleBeforeInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
     const inputType = (e.nativeEvent as InputEvent).inputType
     if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+      e.preventDefault()
+    }
+    // "? " is how a search node is often typed. The `?` fires the trigger
+    // on its own, so the space that follows would open the new title with
+    // a blank. Drop it; any other first key starts the title. The typed
+    // text is read off React's event: for a space React builds it from
+    // `keypress`, whose native event has no `data`.
+    const afterSearchPrefix = searchPrefixJustFired.current
+    searchPrefixJustFired.current = false
+    if (afterSearchPrefix && (e as unknown as { data?: string }).data === ' ') {
       e.preventDefault()
     }
   }, [])

@@ -802,6 +802,9 @@ Rationale:
   key-pill work (2026-08-27).
 - **O2 next** — builds the node picker that O3's batch-move reuses,
   on the popover primitive rewritten 2026-08-27.
+- **O2b right after O2** — the new search criteria need a node to point
+  at ("descendant of X", "links to X"), and O2 is where that picker is
+  built. Split out of O2 on 2026-09-25 so O2 stays one PR.
 - **O3 → O4** — one continuous pass over selection, focus and
   keyboard. Splitting them means touching `SelectionContext` and the
   DnD hooks three separate times.
@@ -870,8 +873,7 @@ one is needed. Rule §10 consolidation.
   properties: a `+ tag` pill button opening the searchable list of
   all tags on file, with `is one of` / `is all of` / `is not set`
   rather than a bare is/is-not toggle [190]
-- New search criteria: `matches text` (with an "exactly" option) and
-  `links to`, the latter using the node picker [161–163]
+- New search criteria moved to Stage O2b (2026-09-25) [161–163]
 - `move to…` in the context menu — pop-over with search plus a few
   default destinations (today, library) [126]
 - Editable link labels [151]
@@ -902,6 +904,43 @@ Implementation notes for the plan:
 **Verification**: every picker in the app (search clause tag, search
 clause value, `move to…`, link label) is the same component; a long
 result list near the window bottom flips above its anchor and scrolls.
+
+### Stage O2b — Search node criteria & value picker (M)
+
+**Goal**: search nodes can ask about structure, links, text and time,
+and a property clause offers the values a property has instead of a
+blank box. Decided 2026-09-25.
+
+- **Structure**: `child of X`, `parent of X`, `descendant of X`,
+  `ancestor of X`. A clone has several parents: it matches if any of
+  its placements qualifies. Descendant/ancestor need a recursive CTE
+  (none exists outside the calendar query yet).
+- **Links**: `links to X`, `linked from X`, and `references X` (links,
+  clones and property values together, the set the References section
+  shows). There is no links table today: backlinks are an FTS phrase
+  match on the UUID. Add a derived `block_links` table, filled at index
+  time from the org file, so queries join it.
+- **Text**: `matches text`, with an "exactly" option, over the existing
+  `blocks_fts` index [161–162].
+- **Time**: `created` / `edited` before, after, or in the last N days.
+  `created_at` / `updated_at` are already stored; "last N days" is a
+  new relative date form alongside `today` / `now`.
+- **Value picker** for property clauses: one list per property, made of
+  its Options plus every value in use, each with its usage count,
+  searchable, uncapped (today's picker stops at 8 and only sees
+  ref-backed values). Used for `is` / `is not` / `is one of` /
+  `is all of`. Range ops (`<`, `>`, dates) keep free entry, with values
+  in use offered as suggestions. Options nobody uses yet stay in the
+  list, dimmed. A clause whose value falls out of use keeps it and
+  marks it.
+- X is picked with O2's node picker.
+
+**Decide first**: whether `is_reference` placements count for the
+structure criteria.
+
+**Deferred** (in `fixes_and_improvements.md`): X relative to the search
+node ("this node's parent", "the page this sits on"), and the shape
+criteria (has no tags, has children, placed in more than one spot).
 
 ### Stage O3 — Selection model & batch operations (M)
 

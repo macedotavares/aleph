@@ -56,7 +56,6 @@ export interface BlockMenuOptions {
 export function useBlockMenuActions(
   blockId: string,
   blockKind: string | null,
-  blockContent: string,
   opts: BlockMenuOptions = {},
 ): BlockMenuActions {
   const { bump } = useDataVersion()
@@ -78,15 +77,12 @@ export function useBlockMenuActions(
     await historyStore.batch('turn-into-search', async () => {
       await localDataService.setBlockKind(blockId, 'search')
       await localDataService.setSearchQuery(blockId, { filter: null })
-      // Preserve existing content as the title; only seed the placeholder
-      // when the row was empty.
-      if (blockContent.length === 0) {
-        await localDataService.updateBlock(blockId, '(Untitled Search)', null)
-      }
+      // Existing content becomes the title. An empty row stays empty and
+      // shows UNTITLED_SEARCH_LABEL as its placeholder.
     }, blockId)
     onKindChanged?.()
     bump([`block:${blockId}`, `search:${blockId}`])
-  }, [blockId, blockContent, bump, onKindChanged])
+  }, [blockId, bump, onKindChanged])
 
   const turnIntoPlain = useCallback(async () => {
     await historyStore.batch('turn-into-plain', async () => {

@@ -12,6 +12,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
+import { UNTITLED_SEARCH_LABEL } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 
 const NODE_LABEL_MAX_CHARS = 80
@@ -212,6 +213,7 @@ interface BlockTagRow {
 interface BlockContentRow {
   id: string
   content: string
+  kind: string | null
 }
 interface RefEdgeRow {
   block_id: string
@@ -264,10 +266,12 @@ export function getGraphData(ctx: Ctx): GraphData {
   // N+1 path that once held the connection for minutes on a 1k-block
   // workspace.
   const blockContent = new Map<string, string>()
+  const searchBlockIds = new Set<string>()
   {
-    const rows = conn.prepare('SELECT id, content FROM blocks').all() as BlockContentRow[]
-    for (const { id, content } of rows) {
+    const rows = conn.prepare('SELECT id, content, kind FROM blocks').all() as BlockContentRow[]
+    for (const { id, content, kind } of rows) {
       blockContent.set(id, content)
+      if (kind === 'search') searchBlockIds.add(id)
     }
   }
 
@@ -365,7 +369,8 @@ export function getGraphData(ctx: Ctx): GraphData {
     const raw = blockContent.get(id) ?? ''
     const rendered = renderInlineLinks(raw)
     const trimmed = rendered.trim()
-    const label = trimmed.length === 0 ? '(empty)' : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)
+    const empty = searchBlockIds.has(id) ? UNTITLED_SEARCH_LABEL : '(empty)'
+    const label = trimmed.length === 0 ? empty : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)
     blockLabels.set(id, label)
   }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, canonicalTagName } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -1336,13 +1336,10 @@ export function OutlineItem({
           await historyStore.batch('search-prefix', async () => {
             await localDataService.setBlockKind(item.block.id, 'search')
             await localDataService.setSearchQuery(item.block.id, { filter: null })
-            // Default placeholder title; the user can rename it later. We seed
-            // both the DB and the live editor DOM because useBlockEditor only
-            // initializes content on mount and the row is mid-edit when this
-            // fires (the `?` was just stripped from the contentEditable).
-            const defaultName = '(Untitled Search)'
-            await localDataService.updateBlock(item.block.id, defaultName, null)
-            if (divRef.current) setEditorContent(divRef.current, defaultName)
+            // The title stays empty: the editor draws UNTITLED_SEARCH_LABEL
+            // in grey until the first key replaces it. The `?` was stripped
+            // from the DOM on input; the store still holds it until this.
+            await localDataService.updateBlock(item.block.id, '', null)
           }, item.block.id)
           // Force the row open so the SearchSetupPanel below it actually
           // renders without a click — pairs with the `searchpanel:` key
@@ -1935,15 +1932,11 @@ export function OutlineItem({
   const menuActions = useBlockMenuActions(
     item.block.id,
     item.block.kind ?? null,
-    item.block.content,
     {
       protectedBlock: PROTECTED_IDS.has(item.block.id),
       onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
       onKindChanged: () => {
         ensureExpanded(rowKey)
-        if (item.block.content.length === 0 && divRef.current) {
-          setEditorContent(divRef.current, '(Untitled Search)')
-        }
       },
     },
   )
@@ -2176,6 +2169,7 @@ export function OutlineItem({
               ref={divRef}
               data-block-id={item.block.id}
               className="block-editor-input"
+              data-placeholder={isSearchKind ? UNTITLED_SEARCH_LABEL : undefined}
               contentEditable
               suppressContentEditableWarning
               spellCheck={false}

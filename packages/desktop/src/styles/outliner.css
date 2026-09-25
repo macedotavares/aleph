@@ -380,6 +380,16 @@ body.outliner-dnd-active * {
   flex: 1;
 }
 
+/* An untitled search node's name, drawn where its title would be. The
+   title itself is empty, so the first key typed replaces the words. Same
+   faint ink as the "Add field" label. */
+.block-editor-input[data-placeholder]:empty::before,
+.hoist-title[data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
 /* Title-side morph wrapper: sized by the title element it wraps, not by
    any flex sibling, so the morph captures the title's intrinsic bbox. */
 .hoist-title-morph {
