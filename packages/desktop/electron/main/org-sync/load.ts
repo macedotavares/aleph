@@ -34,6 +34,7 @@ import {
   type OrgBlock,
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
+import { dropCalendarBlocksFromLibrary } from '../services/calendar-blocks.js'
 import { stripOrgLinks } from '../services/placements.js'
 
 export interface LoadOptions {
@@ -1003,7 +1004,14 @@ function runRepairPasses(
   //     ended up listed between `Varatojo` and `Ethan Sorel`.
   dropSchemaBlocksFromLibrary(db)
 
-  // 13. Relabel values saved with an empty label. A value typed into after
+  // 13. Calendar years, months and days have one home, under Calendar. An
+  //     @-mention of a day used to clone it and file it in the Library, and
+  //     step 9 files a tagged day there too. The Library placement then
+  //     counted as canonical, so the next save moved the day's body under the
+  //     Library.
+  dropCalendarBlocksFromLibrary(db)
+
+  // 14. Relabel values saved with an empty label. A value typed into after
   //     `+` made it kept the empty label it was created with, so the drawer
   //     read `[[id:X][]]` while X held the text. X is what the cell shows,
   //     so X's text becomes the label, and the next save writes it out.

@@ -16,6 +16,7 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
+import { useIsCalendarBlock } from '../hooks/useIsCalendarBlock.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -1522,30 +1523,37 @@ export function OutlineItem({
   // initializer captures the mount-time value from `item.block.content`;
   // later content changes flow through the effect below (external
   // updates) and `refreshVirtualPill` (live DOM updates during typing).
-  const [isVirtualPill, setIsVirtualPill] = useState(() => {
-    if (!decoration.pillable) return false
+  //
+  // A link to a calendar date is the exception. A date stays a link
+  // (`convertToClone` refuses to clone it), so the row stays a plain link that
+  // navigates on click. It dresses as a pill only once its target is known
+  // NOT to be a date, which costs a regular sole link one round trip.
+  const [soleLinkTarget, setSoleLinkTarget] = useState<string | null>(() => {
+    if (!decoration.pillable) return null
     const link = parseSoleLink(item.block.content)
-    return link != null && link.id !== item.block.id
+    return link != null && link.id !== item.block.id ? link.id : null
   })
   useEffect(() => {
     if (!decoration.pillable || hasChildren) {
-      setIsVirtualPill(false)
+      setSoleLinkTarget(null)
       return
     }
     const link = parseSoleLink(liveBlockContent)
-    setIsVirtualPill(link != null && link.id !== item.block.id)
+    setSoleLinkTarget(link != null && link.id !== item.block.id ? link.id : null)
   }, [liveBlockContent, decoration.pillable, hasChildren, item.block.id])
   const refreshVirtualPill = useCallback(() => {
     if (!decoration.pillable || hasChildren) {
-      setIsVirtualPill(false)
+      setSoleLinkTarget(null)
       return
     }
     const el = divRef.current
     if (!el) return
     const live = serializeEditorDOM(el)
     const link = parseSoleLink(live)
-    setIsVirtualPill(link != null && link.id !== item.block.id)
+    setSoleLinkTarget(link != null && link.id !== item.block.id ? link.id : null)
   }, [decoration.pillable, hasChildren, item.block.id])
+  const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
+  const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
   // gestures that flow through it. We give it the data-derived `isPill`,
@@ -1915,7 +1923,7 @@ export function OutlineItem({
               onHoist={onHoist}
               calendarMeta={childCalendarMeta}
               parentIsCalendarBlock
-              disableMorph={disableMorph}
+              disableMorph={!decoration.motion}
             />
           )) : null}
         />
@@ -2216,7 +2224,15 @@ export function OutlineItem({
             // the result rows so motion doesn't bridge them with their
             // canonical-position renderings (which would visually teleport
             // those rows into the search node when it expands).
-            const childDisableMorph = disableMorph || isSearchKind
+            //
+            // The same holds under any row that is itself off motion: a
+            // value cell or a listing entry is a copy, so its subtree is too.
+            // A date value is the day, and expanding it rendered the day's
+            // rows a second time inside the properties table. Those copies
+            // mounted last, motion made them the lead of each `row:` id, and
+            // the real rows flew into the value cell and faded out, leaving
+            // their space empty on every visit to the day.
+            const childDisableMorph = !decoration.motion || isSearchKind
             return (
               <OutlineItem
                 key={child.block.id}

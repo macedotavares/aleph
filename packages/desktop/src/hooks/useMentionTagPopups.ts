@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { useSearchBlocks } from './useSearchBlocks.js'
 import { useSearchTags } from './useSearchTags.js'
+import { formatBlockLabel } from '../lib/calendar.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -121,7 +122,8 @@ export function useMentionTagPopups({
             void createAndMentionBlock()
           } else {
             const r = mentionResults[selectedMentionIndex]
-            if (r) insertMention(r.block.id, r.block.content || r.block.id.slice(0, 8))
+            // Same label as a click on the suggestion (`MentionAutocomplete`).
+            if (r) insertMention(r.block.id, formatBlockLabel(r.block.content, r.ancestors) || r.block.id.slice(0, 8))
           }
           return true
         }

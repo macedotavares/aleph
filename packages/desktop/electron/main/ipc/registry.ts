@@ -18,6 +18,7 @@ import * as graph from '../services/graph.js'
 import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as adhoc from '../services/adhoc-properties.js'
+import * as calendarBlocks from '../services/calendar-blocks.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -101,6 +102,7 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
   get_calendar_tree: c => blocks.getCalendarTree(c),
   get_day_child_counts: (c, x) => blocks.getDayChildCounts(c, a(x, 'year'), a(x, 'month')),
+  is_calendar_block: (c, x) => calendarBlocks.isCalendarBlock(c.db, a(x, 'blockId')),
 
   // --- placements -----------------------------------------------------------
   get_children: (c, x) => placements.getChildren(c, a(x, 'parentId')),

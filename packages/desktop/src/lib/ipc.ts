@@ -511,6 +511,12 @@ export async function getCalendarTree(): Promise<CalendarYear[]> {
   return invoke<CalendarYear[]>('get_calendar_tree')
 }
 
+// A calendar year, month or day. A link to one is a date, which stays a link
+// and never dresses as a clone pill.
+export async function isCalendarBlock(blockId: string): Promise<boolean> {
+  return invoke<boolean>('is_calendar_block', { blockId })
+}
+
 // Direct child counts for the day blocks of a given (year, month).
 // Returned as `[day, count]` pairs; days without children (or that don't
 // yet exist) are absent. Used by the date picker to render a content-

@@ -62,6 +62,34 @@ function isSecondRendering(content: string, parentId: string, data: SerializeDat
   return data.children.get(parentId)?.includes(link.uuid) ?? false
 }
 
+const calendarIdsCache = new WeakMap<SerializeData, Set<string>>()
+
+/** Years, months and days: the first three levels under the Days anchor. */
+function calendarIds(data: SerializeData): Set<string> {
+  let ids = calendarIdsCache.get(data)
+  if (ids !== undefined) return ids
+  ids = new Set()
+  let level = [DAYS_BLOCK_ID]
+  for (let depth = 0; depth < 3; depth += 1) {
+    level = level.flatMap(id => data.children.get(id) ?? [])
+    for (const id of level) ids.add(id)
+  }
+  calendarIdsCache.set(data, ids)
+  return ids
+}
+
+/**
+ * A block that is nothing but a link to a calendar year, month or day. A date
+ * stays a link, so this row is a block of its own holding the link.
+ * Written drawer-less it reads back as a placement of the day under this
+ * parent: the clone `convertToClone` refuses to make.
+ */
+function isDateLink(content: string, data: SerializeData): boolean {
+  const link = parseOrgLink(content)
+  if (link === null) return false
+  return calendarIds(data).has(link.uuid)
+}
+
 function writeBlock(
   blockId: string,
   level: number,
@@ -108,10 +136,10 @@ function writeBlock(
   const props = data.blockProps.get(blockId)
   const kids = data.children.get(blockId)
 
-  // Eleven-way disjunction. CLAUDE.md documents four of these; the other six are
+  // Twelve-way disjunction. CLAUDE.md documents five of these; the rest are
   // load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
-  // search blocks, template copies, template sources and clones — each of
-  // which then loses data on the very next load.
+  // search blocks, template copies, template sources, date links and clones —
+  // each of which then loses data on the very next load.
   const needsDrawer =
     isAnchor ||
     data.linkedIds.has(blockId) ||
@@ -121,6 +149,7 @@ function writeBlock(
     (kind !== undefined && kind !== '') ||
     ((kids?.length ?? 0) > 0 && parseOrgLink(content) !== null) || // is_wrapper
     isSecondRendering(content, parentId, data) ||
+    isDateLink(content, data) ||
     (templateTag !== undefined && templateTag !== '') ||
     (templateSource !== undefined && templateSource !== '') ||
     data.isTemplateSource.has(blockId)

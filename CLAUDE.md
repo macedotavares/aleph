@@ -116,7 +116,8 @@ the format contract.
      carries `:ID:` too.
 
    The serializer has further, internal reasons to keep a drawer (clones,
-   wrappers, template sources and copies); see `packages/org/src/serialize.ts`.
+   wrappers, date links, template sources and copies); see
+   `packages/org/src/serialize.ts`.
 
    Plain blocks with no links, tags, or properties must **not** receive a
    property drawer. They get a fresh UUID on each load — this is by design.

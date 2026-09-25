@@ -35,6 +35,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   reconcileTagFields,
 } from './blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
+import { isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, routeUnderTag } from './tag-containers.js'
 import { positionAfterLast } from './positions.js'
 import {
@@ -649,6 +650,15 @@ export function convertToClone(
   const referencedBlockId = resolveCanonicalTarget(ctx.db, requestedBlockId)
   if (referencedBlockId === containerBlockId) {
     throw AppError.invalidInput('a block cannot be a clone of itself')
+  }
+
+  // 2c. A date is linked. It is never cloned: the day under Calendar is the
+  // one original, and a row that mentions it stays a row holding the link. Every
+  // caller treats the throw as "leave the row as a link"; the serializer
+  // gives such a row a drawer so a reload keeps it one. See
+  // ./calendar-blocks.ts.
+  if (isCalendarBlock(ctx.db, referencedBlockId)) {
+    throw AppError.invalidInput('a calendar date can only be linked')
   }
 
   // 3. Pre-compute facts about the referenced block's existing placements

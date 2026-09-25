@@ -164,6 +164,7 @@ export interface LocalDataService {
   getOrCreateDate(year: number, month: number, day: number): Promise<CalendarPath>
   getCalendarTree(): Promise<CalendarYear[]>
   getDayChildCounts(year: number, month: number): Promise<Array<[number, number]>>
+  isCalendarBlock(blockId: string): Promise<boolean>
   getBlockAncestors(blockId: string): Promise<string[]>
   getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs>
   getGraphData(): Promise<GraphData>
@@ -297,6 +298,7 @@ class ElectronLocalDataService implements LocalDataService {
   getOrCreateDate(year: number, month: number, day: number) { return ipc.getOrCreateDate(year, month, day) }
   getCalendarTree() { return ipc.getCalendarTree() }
   getDayChildCounts(year: number, month: number) { return ipc.getDayChildCounts(year, month) }
+  isCalendarBlock(blockId: string) { return ipc.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return ipc.getBlockAncestors(blockId) }
   getBlockBreadcrumbs(blockId: string) { return ipc.getBlockBreadcrumbs(blockId) }
   getGraphData() { return ipc.getGraphData() }

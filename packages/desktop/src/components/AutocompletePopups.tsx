@@ -392,13 +392,13 @@ export function MentionAutocomplete({
         <div className="mention-autocomplete-empty">No results</div>
       )}
       {results.map((r, i) => {
-        // Display the formatted day-block label ("Friday, 8 May") in the
-        // suggestion row; insert the raw canonical content as the link
-        // label so the inserted link's text-content matches what
-        // useAutoRenamePills considers a "default-labeled" pill (label
-        // matches canonical → tracks future renames).
+        // The suggestion row and the inserted link carry the same label. A
+        // day reads as its title ("Friday, 8 May", no "Today"), since a date
+        // stays a link, and the link is all the row will show. Any
+        // other block inserts its plain content, which is what
+        // useAutoRenamePills treats as a "default-labeled" pill (label
+        // matches canonical → tracks future renames). A day is never renamed.
         const display = formatBlockLabel(r.block.content, r.ancestors)
-        const inserted = contentToPlainText(r.block.content)
         return (
           <button
             key={r.block.id}
@@ -406,7 +406,7 @@ export function MentionAutocomplete({
             className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
             onMouseDown={(e) => {
               e.preventDefault()
-              onSelect(r.block.id, inserted || r.block.id.slice(0, 8))
+              onSelect(r.block.id, display || r.block.id.slice(0, 8))
             }}
           >
             <SuggestionRow title={display} tags={r.tags} ancestors={r.ancestors} />

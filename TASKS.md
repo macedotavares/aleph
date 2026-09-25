@@ -18,7 +18,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 **Critical, before the queue:**
 
-- [ ] [BUG] [CRITICAL] In `showoff.org`, on the 25 September 2026 day node: after adding a date to a node tagged `diário` and clicking the date, the outline disappeared. On every visit back to that day, the original content briefly animated out of view, moving to the bottom right and scaling down. A workspace reload cleared it; the cause is unknown. Track it down and fix it.
+- [x] [BUG] [CRITICAL] In `showoff.org`, on the 25 September 2026 day node: after adding a date to a node tagged `diário` and clicking the date, the outline disappeared. On every visit back to that day, the original content briefly animated out of view, moving to the bottom right and scaling down. A workspace reload cleared it; the cause is unknown. Track it down and fix it.
+  - Status: fixed 2026-09-25. Expanding the date value rendered the day's rows a second time inside the properties table, with the same motion `layoutId`s; motion made the copies the leads, so the real rows flew into the value cell and faded out. Rows under a value cell or listing entry now carry no `layoutId`.
 
 The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
@@ -79,6 +80,8 @@ After the queue:
 
 - [ ] [FEATURE] Natural-language date input, auto-linked to the day node.
 - [ ] [FEATURE] A mentions section on day pages, as other hoisted nodes have.
+- [ ] [QUESTION] A date property's value still expands into the whole day under its bullet, the way a clone does. Should it stay a plain link, like a date @-mention?
+- [ ] [QUESTION] Day clones made before 2026-09-25 stay clones (`showoff.org`: the `25` row in 26 September). Convert them to date links on load?
 
 ### Sidebar
 
@@ -91,6 +94,8 @@ After the queue:
 
 ### Org file & data integrity
 
+- [x] [BUG] An @-mention of a day, alone on its row, cloned the day and filed it in the Library. The Library placement counted as canonical: opening the day from a pill landed on "Library › 25", and the next save moved the day's body under the Library. Found 2026-09-25.
+  - Status: fixed 2026-09-25. A date mention stays a link, labelled with the day's title, and the row keeps a drawer so a reload keeps it a link. Each load drops a Library placement a calendar block carries.
 - [ ] [BUG] A calendar block gains a Library placement on load. `por este rio acima`, a Sep-22 day block tagged `#album` with three ref-valued properties, comes back from a load and serialize with an extra `*** [[id:…]]` line at the end of the Library. Reproduces headlessly, so it's in `load.ts`'s repair passes (likely resurrection or the tag-template broadcast). Settles after one pass. Found 2026-09-22.
 - [ ] [BUG] `removePlacement` undo → redo → undo drifts: the undo recreates the placement with a fresh id, so the redo removes nothing. `reifyPlacementToWrapper` handles this by updating its command after redo; `removePlacement` and `convertToClone` don't. Found 2026-09-24.
 - [ ] [FEATURE] Live reload: pick up edits made to the org file outside Aleph (Emacs, `git pull`) without a restart. The archived sketch targets the Rust backend; its gotchas still apply (watch the directory, ignore our own writes, reload in one transaction, debounce). Notes: `docs/archive/fixes-and-improvements.md:285–346`.

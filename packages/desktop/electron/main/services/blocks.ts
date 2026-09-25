@@ -58,6 +58,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
+import { isCalendarBlock } from './calendar-blocks.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
@@ -126,18 +127,7 @@ export function ensureLibraryPlacement(ctx: Ctx, blockId: string): void {
   // ordinary content and gets its Library placement like any other. (This
   // used to walk every ancestor, so tagging a block in a day node made no
   // clone until the loader's backfill added one on the next launch.)
-  const isCalendarBlock =
-    scalar<number>(
-      db,
-      'WITH RECURSIVE cal(id, depth) AS ( ' +
-        'SELECT block_id, 1 FROM placements WHERE parent_id = ? ' +
-        'UNION ALL ' +
-        'SELECT p.block_id, c.depth + 1 FROM placements p JOIN cal c ON p.parent_id = c.id WHERE c.depth < 3 ' +
-        ') ' +
-        'SELECT EXISTS(SELECT 1 FROM cal WHERE id = ?)',
-      [DAYS_BLOCK_ID, blockId],
-    ) ?? 0
-  if (isCalendarBlock > 0) {
+  if (isCalendarBlock(db, blockId)) {
     return
   }
   const childCount =

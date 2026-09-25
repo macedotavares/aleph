@@ -476,7 +476,9 @@ The canonical layer of the workspace. Universal registry of all promoted blocks.
 
 ### 6.3 Days
 
-Built-in daily note nodes. Today's Day node is auto-created on app open; others on demand. Default home on launch (user-configurable post-MVP). Roles: capture/inbox, journal, task list, daily anchor. Tagged with system tag `#day` — not promoted to Library. In the org file, Days is a top-level heading (`* Days`) with each day as a dated subheading.
+Built-in daily note nodes. Today's Day node is auto-created on app open; others on demand. Default home on launch (user-configurable post-MVP). Roles: capture/inbox, journal, task list, daily anchor. Tagged with system tag `#day`, and never promoted to Library. In the org file, Days is a top-level heading (`* Days`) with each day as a dated subheading.
+
+The day node is the one original of its date. Every mention of a date is a link to it, labelled with the day's title (`Friday, 25 September`, without "Today"); a mention never makes a clone of the day, and a day never gets a Library placement.
 
 ### 6.4 Schema
 
