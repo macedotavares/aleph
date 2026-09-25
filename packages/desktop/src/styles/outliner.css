@@ -1890,6 +1890,24 @@ body.outliner-dnd-active * {
   color: var(--ink-muted);
 }
 
+/* A + row that can take the caret (an empty value field's) shows focus the
+   way every row does: with a caret where its text would start, the drawn one
+   `PillWidget` uses. The slot carries the editor's top padding and line box
+   so the caret sits on the text line. The + brightens as it does on hover. */
+.outline-item-add-row:focus {
+  outline: none;
+}
+.outline-item-add-row:focus .outline-item-add-toggle {
+  color: var(--ink-faint);
+}
+.outline-item-add-caret-slot {
+  padding-top: var(--row-text-pad);
+  line-height: var(--leading-base);
+}
+.outline-item-add-row:not(:focus) .outline-item-add-caret-slot {
+  display: none;
+}
+
 /* Registered so the calc below computes to a real length. An unregistered
    custom property hands JS back the literal string "calc(12px + 40px + 8px)";
    registered with a `<length>` syntax, `getComputedStyle` resolves it to
@@ -2651,8 +2669,14 @@ body.outliner-dnd-active * {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
 }
 
+/* The chips of fields removed from this block, above the table. A flow row:
+   its left edge is the table's (both indent 5px to the disclosure triangle),
+   and the chips sit 8px from the label above and from the table below — the
+   distance the label keeps from the table when there is no tray. The table
+   brings 4px of that as its own top margin. */
 .property-tray {
-  padding: 4px 0 8px 0;
+  margin-left: 5px;
+  padding: 4px 0;
 }
 
 /* Shared dashed-outline "add this" pill — used by every "+ Foo"
@@ -3523,6 +3547,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* The + row takes the cell's width, so its hover wash spans the empty field
+   the way a value row's would. A Required hint keeps its own width beside it. */
+.property-field-add-row > .outline-item {
+  flex: 1;
+  min-width: 0;
 }
 
 .property-field-required-hint {

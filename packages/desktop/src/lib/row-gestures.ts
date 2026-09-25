@@ -83,10 +83,10 @@ export interface RowGestures {
    * only sees what it leaves behind.
    */
   onEditorKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext) => boolean
-  /** Runs after the editor's own focus handling. */
-  onEditorFocus?: () => void
-  /** Runs after the editor's own input handling. */
-  onEditorInput?: () => void
+  /** Runs after the editor's own focus handling, with the editor's content. */
+  onEditorFocus?: (content: string) => void
+  /** Runs after the editor's own input handling, with the editor's live content. */
+  onEditorInput?: (content: string) => void
   /**
    * The surface's blur policy, replacing the tree's.
    *

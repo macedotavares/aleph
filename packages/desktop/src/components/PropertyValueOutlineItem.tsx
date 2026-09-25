@@ -61,6 +61,8 @@ interface PropertyValueOutlineItemProps {
   onReorderValues: (propertyId: string, valueIds: string[]) => void
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
+  /** This row removed the field's last value; the field decides where the caret goes. */
+  onLastValueRemoved?: () => void
 }
 
 export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
@@ -99,6 +101,7 @@ function PropertyValueRow({
   onReorderValues,
   onHoist,
   ancestorIds,
+  onLastValueRemoved,
   block,
 }: PropertyValueOutlineItemProps & { block: Block }) {
   const blockId = block.id
@@ -117,8 +120,8 @@ function PropertyValueRow({
   // ---- gestures the field owns ------------------------------------------
 
   // Remove the value and hand the caret to its neighbour in the same field:
-  // the value before it, else the one after. A field left empty keeps no
-  // caret; its + row is how the next value starts.
+  // the value before it, else the one after. A field left empty hands it to
+  // its own + row (see PropertyField).
   //
   // Every removal routes here — Enter or Backspace on an empty cell,
   // Cmd/Ctrl+Backspace, the pill's second Backspace and the context menu's
@@ -133,13 +136,14 @@ function PropertyValueRow({
       const prev = siblingValues[selfIndex - 1]
       const neighbour = prev ?? siblingValues[selfIndex + 1]
       const target = neighbour ? siblingValueFocusable(value.id, neighbour.id) : null
+      if (!neighbour) onLastValueRemoved?.()
       onRemoveValue(value.id, propertyId)
       bump()
       if (target) requestAnimationFrame(() => focusRowEdge(target, prev ? 'right' : 'left'))
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [siblingValues, selfIndex, value.id, propertyId, onRemoveValue, bump])
+  }, [siblingValues, selfIndex, value.id, propertyId, onRemoveValue, onLastValueRemoved, bump])
 
   // Enter, read against the property instead of the tree.
   //  • caret at start        → empty sibling value above (multi only)
@@ -437,8 +441,11 @@ function PropertyValueRow({
     onReifyOnType: handleReifyOnType,
     onBulletHoist: handleBulletHoist,
     onEditorKeyDown: handleEditorKeyDown,
-    onEditorFocus: () => setIsFocused(true),
-    onEditorInput: () => setIsFocused(true),
+    // The saved values and Options filter on what is typed. The fold into
+    // OutlineItem dropped this, so the list kept filtering on the text the
+    // value had when the row mounted.
+    onEditorFocus: (content) => { setIsFocused(true); setCurrentText(content) },
+    onEditorInput: (content) => { setIsFocused(true); setCurrentText(content) },
     // A value is one cell: strip formatting AND collapse newlines so a
     // multi-line paste lands as a single value.
     onPaste: (e) => {

@@ -349,11 +349,9 @@
    nearly half dead, is exactly why nobody noticed `.settings-popover` had
    never joined it.
 
-   `.property-tray` stays under protest — see design-system D16. It is an
-   inline flow row, so it should not be taking a floating surface and a pop
-   animation from this rule at all, but removing it is a visible change that
-   wants an eye on it first. */
-.property-tray,
+   `.property-tray` left on 2026-09-25 (design-system D16): it is an inline
+   flow row, and it now reads as one — a bare row of dashed chips, like the
+   search panel's. */
 .app-menu {
   animation: aleph-pop var(--motion-base) var(--ease-out);
   transform-origin: top left;
@@ -395,7 +393,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .property-tray,
   .app-menu {
     animation: none;
   }

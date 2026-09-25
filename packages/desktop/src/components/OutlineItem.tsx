@@ -43,6 +43,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordDeleteTag, recordConvertToClone, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
+import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
@@ -1606,33 +1607,26 @@ export function OutlineItem({
   // A value reifies by rebinding the VALUE; the tree version above retargets
   // a placement, which a value row does not have.
   //
-  // Either way the pill that took the first key is on its way out, and the
-  // editor that replaces it mounts only once the new block is written. A key
-  // typed in between reached the old pill, which reified a second time, or
-  // the body, which dropped it. So keys are held at the window until the new
-  // editor has focus, then typed into it.
+  // Either way the pill that took the first key is on its way out, so the
+  // keys that follow are held for the wrapper's editor (see held-keys.ts). It
+  // must be a different block's editor: while the swap settles, the row can
+  // briefly render the original block as plain text, and typing there would
+  // rename it everywhere it shows.
   const reifyInFlight = useRef(false)
   const onReifyOnTypeRow = useCallback(
     async (char: string, side: 'left' | 'right') => {
       if (reifyInFlight.current) return
       reifyInFlight.current = true
-      const held: string[] = []
-      const hold = (e: KeyboardEvent) => {
-        if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return
-        e.preventDefault()
-        e.stopPropagation()
-        held.push(e.key)
-      }
-      window.addEventListener('keydown', hold, true)
       try {
-        await (rowGestures?.onReifyOnType
-          ? rowGestures.onReifyOnType(char, side, rowContextRef.current)
-          : handleReifyOnType(char, side))
-        const editor = await editorFocusedAway(item.block.id)
-        window.removeEventListener('keydown', hold, true)
-        if (editor && held.length > 0) document.execCommand('insertText', false, held.join(''))
+        await typeHeldKeysInto(
+          (editor) => editor.dataset.blockId !== undefined && editor.dataset.blockId !== item.block.id,
+          async () => {
+            await (rowGestures?.onReifyOnType
+              ? rowGestures.onReifyOnType(char, side, rowContextRef.current)
+              : handleReifyOnType(char, side))
+          },
+        )
       } finally {
-        window.removeEventListener('keydown', hold, true)
         reifyInFlight.current = false
       }
     },
@@ -1729,7 +1723,7 @@ export function OutlineItem({
     nameAtFocusRef.current = divRef.current ? serializeEditorDOM(divRef.current) : item.block.content
     armCloneWarning()
     handleFocus()
-    rowGestures?.onEditorFocus?.()
+    rowGestures?.onEditorFocus?.(nameAtFocusRef.current)
     if (fieldPickerEnabled) fieldPicker.onFocus()
   }, [armCloneWarning, handleFocus, rowGestures, divRef, item.block.content, fieldPickerEnabled, fieldPicker])
 
@@ -1740,8 +1734,9 @@ export function OutlineItem({
     // into / out of the virtual-pill visual on the same input tick
     // — no waiting for the 300ms autosave roundtrip.
     refreshVirtualPill()
-    rowGestures?.onEditorInput?.()
-    if (fieldPickerEnabled && divRef.current) fieldPicker.onInput(serializeEditorDOM(divRef.current))
+    const live = divRef.current ? serializeEditorDOM(divRef.current) : ''
+    rowGestures?.onEditorInput?.(live)
+    if (fieldPickerEnabled) fieldPicker.onInput(live)
   }, [tickCloneWarning, handleInput, refreshVirtualPill, rowGestures, fieldPickerEnabled, fieldPicker, divRef])
 
   // Click on the empty space of a pill row (outside the pill content,
@@ -2554,32 +2549,4 @@ function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
       )}
     </>
   )
-}
-
-/**
- * Resolve with the editor that takes focus once a reify has swapped this row's
- * block, or null if none does in time. It must not be `fromBlockId`'s own
- * editor: while the swap settles, the row can briefly render the original
- * block as plain text, and typing there would rename it everywhere it shows.
- */
-function editorFocusedAway(fromBlockId: string, timeoutMs = 1000): Promise<HTMLElement | null> {
-  const deadline = performance.now() + timeoutMs
-  return new Promise((resolve) => {
-    const check = () => {
-      const el = document.activeElement
-      if (
-        el instanceof HTMLElement &&
-        el.isContentEditable &&
-        el.dataset.blockId !== undefined &&
-        el.dataset.blockId !== fromBlockId
-      ) {
-        resolve(el)
-      } else if (performance.now() > deadline) {
-        resolve(null)
-      } else {
-        requestAnimationFrame(check)
-      }
-    }
-    check()
-  })
 }

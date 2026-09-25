@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockProperty, PropertyValue } from '@aleph/shared'
 import { generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -6,6 +6,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { PropertyValueOutlineItem } from './PropertyValueOutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { typeHeldKeysInto } from '../lib/held-keys.js'
 
 interface PropertyFieldProps {
   property: BlockProperty
@@ -39,6 +40,17 @@ export function PropertyField({
   // the empty add-row instead of as an out-of-band prompt.
   const showRequiredHint = isEmpty && property.isRequired === true
 
+  // Removing a field's last value hands the caret to the field's + row, so
+  // the replacement can be typed straight away. The row above would be the
+  // key pill, where one more Backspace takes the property off the block.
+  // Consumed by the + row's mount, then cleared: a field that empties any
+  // other way (an empty value blurred away) must not pull focus here.
+  const [focusAddRow, setFocusAddRow] = useState(false)
+  useEffect(() => {
+    if (isEmpty && focusAddRow) setFocusAddRow(false)
+  }, [isEmpty, focusAddRow])
+  const valuesRef = useRef<HTMLDivElement>(null)
+
   const handleAddValue = useCallback(async () => {
     if (isCreating.current) return
     isCreating.current = true
@@ -60,8 +72,17 @@ export function PropertyField({
     }
   }, [property.id, onAddValue, bump, ctx])
 
+  // A key typed on the + row is the first character of the new value.
+  const handleTypeOnAddRow = useCallback((char: string) => {
+    void typeHeldKeysInto(
+      (editor) => valuesRef.current?.contains(editor) ?? false,
+      handleAddValue,
+      char,
+    )
+  }, [handleAddValue])
+
   return (
-    <div className="property-field-values">
+    <div className="property-field-values" ref={valuesRef}>
       {property.values.map((v, i) => (
         // Key includes refBlockId so the row remounts when the value is
         // retargeted (e.g. sole-link → clone conversion via
@@ -84,11 +105,12 @@ export function PropertyField({
           onReorderValues={onReorderValues}
           onHoist={onHoist}
           ancestorIds={ancestorIds}
+          onLastValueRemoved={() => setFocusAddRow(true)}
         />
       ))}
       {isEmpty && (
         <div className={`property-field-add-row${showRequiredHint ? ' property-field-add-row--required' : ''}`}>
-          <AddBlockRow onAdd={handleAddValue} />
+          <AddBlockRow onAdd={handleAddValue} onType={handleTypeOnAddRow} focusOnMount={focusAddRow} />
           {showRequiredHint && (
             <span className="property-field-required-hint" title="This property is required on one of the block's tags">
               Required

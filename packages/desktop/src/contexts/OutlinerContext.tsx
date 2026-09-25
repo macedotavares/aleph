@@ -68,6 +68,25 @@ function getFocusables(container: HTMLDivElement): HTMLDivElement[] {
   return Array.from(container.querySelectorAll<HTMLDivElement>(FOCUSABLE))
 }
 
+/**
+ * The rows either side of focus, as indexes into `focusables`. Focus is
+ * usually on a row; it can also be on something in the outline that is not
+ * one — the + row of a field whose last value was just removed — and then its
+ * neighbours are the rows around it in document order. Null when focus is
+ * outside the outline.
+ */
+function rowsAround(container: HTMLElement, focusables: HTMLDivElement[]): { prev: number; next: number } | null {
+  const active = document.activeElement
+  if (!active || !container.contains(active)) return null
+  const at = focusables.findIndex((el) => el === active || el.contains(active))
+  if (at >= 0) return { prev: at - 1, next: at + 1 }
+  const after = focusables.findIndex(
+    (el) => (el.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
+  )
+  const next = after < 0 ? focusables.length : after
+  return { prev: next - 1, next }
+}
+
 /** The editor or pill widget of one row, given the row element. */
 export function rowFocusable(row: Element): HTMLDivElement | null {
   return row.querySelector<HTMLDivElement>(FOCUSABLE)
@@ -182,15 +201,10 @@ export function OutlinerProvider({
     (col?: number) => {
       if (!containerRef.current) return
       const focusables = getFocusables(containerRef.current)
-      const current = focusables.findIndex(
-        (el) => el === document.activeElement || el.contains(document.activeElement),
-      )
-      if (current > 0) {
-        const target = focusables[current - 1]
-        if (!target) return
-        // Moving UP — we enter the target from below → its right edge.
-        focusTarget(target, col, 'right')
-      }
+      const around = rowsAround(containerRef.current, focusables)
+      const target = around ? focusables[around.prev] : undefined
+      // Moving UP — we enter the target from below → its right edge.
+      if (target) focusTarget(target, col, 'right')
     },
     [containerRef],
   )
@@ -199,15 +213,10 @@ export function OutlinerProvider({
     (col?: number) => {
       if (!containerRef.current) return
       const focusables = getFocusables(containerRef.current)
-      const current = focusables.findIndex(
-        (el) => el === document.activeElement || el.contains(document.activeElement),
-      )
-      if (current >= 0 && current < focusables.length - 1) {
-        const target = focusables[current + 1]
-        if (!target) return
-        // Moving DOWN — we enter the target from above → its left edge.
-        focusTarget(target, col, 'left')
-      }
+      const around = rowsAround(containerRef.current, focusables)
+      const target = around ? focusables[around.next] : undefined
+      // Moving DOWN — we enter the target from above → its left edge.
+      if (target) focusTarget(target, col, 'left')
     },
     [containerRef],
   )

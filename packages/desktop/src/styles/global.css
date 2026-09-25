@@ -100,6 +100,12 @@ input[type='number'],
   box-shadow: none;
 }
 
+/* And the + row of an empty value field, which takes the caret when the
+   field's last value is removed and draws it the same way. */
+.outline-item-add-row:focus-visible {
+  box-shadow: none;
+}
+
 /* Selection picks up the accent wash rather than the browser's blue, which
    clashes with every surface in the app. */
 ::selection {

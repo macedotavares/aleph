@@ -120,6 +120,92 @@ test.describe('removing a pill value', () => {
   })
 })
 
+test.describe('a field left empty', () => {
+  /** Remove `stage`'s only value from the keyboard. */
+  async function emptyStage(page: Page) {
+    await valuesOf(page, 'stage').first().locator('.clone-pill').click()
+    await page.keyboard.press('Backspace')
+    await expect(valuesOf(page, 'stage')).toHaveCount(0)
+  }
+  const addRowOf = (page: Page) => fieldOf(page, 'stage').locator('.outline-item-add-row')
+
+  test('hands the caret to its + row, and Backspace there leaves the property', async () => {
+    await withDraft(async (page) => {
+      await emptyStage(page)
+      await expect(addRowOf(page)).toBeFocused()
+      await expect(addRowOf(page).locator('.pill-caret')).toBeVisible()
+      // The row above is the key pill, where Backspace would take the
+      // property off the block. Here it does nothing.
+      await page.keyboard.press('Backspace')
+      await page.waitForTimeout(400)
+      await expect(fieldOf(page, 'stage')).toHaveCount(1)
+      await expect(addRowOf(page)).toBeFocused()
+    })
+  })
+
+  test('typing on the + row starts the value, and the Options filter on it', async () => {
+    await withDraft(async (page) => {
+      await emptyStage(page)
+      await page.keyboard.type('do', { delay: 40 })
+      const cell = valuesOf(page, 'stage').first().locator('.block-editor-input')
+      await expect(cell).toHaveText('do')
+      const popup = page.locator('.mention-autocomplete').first()
+      await expect(popup).toContainText('Todo')
+      await expect(popup).toContainText('Doing')
+      await expect(popup).not.toContainText('Backlog')
+    })
+  })
+
+  test('Enter on the + row adds an empty value with the caret in it', async () => {
+    await withDraft(async (page) => {
+      await emptyStage(page)
+      await page.keyboard.press('Enter')
+      await expect(valuesOf(page, 'stage')).toHaveCount(1)
+      await page.waitForTimeout(300)
+      await page.keyboard.type('x')
+      await expect(valuesOf(page, 'stage').first().locator('.block-editor-input')).toHaveText('x')
+    })
+  })
+
+  test('ArrowUp leaves the + row for the row above', async () => {
+    await withDraft(async (page) => {
+      await emptyStage(page)
+      await page.keyboard.press('ArrowUp')
+      await expect.poll(() => focused(page)).toMatchObject({ pill: true, text: 'stage' })
+    })
+  })
+
+  test('the + row spans the cell', async () => {
+    await withDraft(async (page) => {
+      await emptyStage(page)
+      const row = await addRowOf(page).boundingBox()
+      const cell = await fieldOf(page, 'stage').locator('.property-field-values').boundingBox()
+      expect(row && cell && Math.abs(row.width - cell.width)).toBeLessThanOrEqual(1)
+    })
+  })
+})
+
+test.describe('the removed-field tray', () => {
+  test('is a flow row whose chips line up with the table', async () => {
+    await withDraft(async (page) => {
+      await page.locator('.property-table-key .clone-pill', { hasText: /^status$/ }).click()
+      await page.keyboard.press('Backspace')
+      const chip = page.locator('.property-tray .dashed-add-button', { hasText: 'Status' })
+      await expect(chip).toBeVisible()
+      const chipBox = await chip.boundingBox()
+      const tableBox = await page.locator('.property-table').first().boundingBox()
+      expect(chipBox && tableBox && Math.abs(chipBox.x - tableBox.x)).toBeLessThanOrEqual(1)
+      // The table keeps the 8px it has from the label when there is no tray.
+      expect(chipBox && tableBox && Math.round(tableBox.y - (chipBox.y + chipBox.height))).toBe(8)
+      const paint = await page.locator('.property-tray').evaluate((el) => {
+        const cs = getComputedStyle(el)
+        return { shadow: cs.boxShadow, border: cs.borderTopStyle }
+      })
+      expect(paint).toEqual({ shadow: 'none', border: 'none' })
+    })
+  })
+})
+
 test.describe('removing a text value', () => {
   test('Cmd+Backspace hands the caret to the pill before it', async () => {
     await withDraft(async (page) => {

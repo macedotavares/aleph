@@ -88,9 +88,10 @@ properties section).
    560px dialog reads as a lurch in from the corner. **A design call, not
    a refactor** — decide whether the search dialog should animate in, and
    with what origin.
-2. **`.property-tray`** — the last member of the legacy list, taking a
-   floating surface and a pop animation it should not have. **Ask how the
-   tray should look** before changing it.
+2. ~~**`.property-tray`**~~ — resolved 2026-09-25. Asked, and the answer
+   was a bare chip row: no card, the chips' left edge on the property
+   table's, the same look as the search panel's `+ Tag / + Property` row.
+   It left the legacy list, which now holds only `.app-menu`.
 3. **`.workspace-setup-card`** — in-flow, 14px corners against the floor's
    10px. Low value; listed for completeness.
 

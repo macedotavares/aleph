@@ -1,5 +1,8 @@
+import { useLayoutEffect, useRef } from 'react'
+import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import { MOTION } from '../lib/motion.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 
 interface AddBlockRowProps {
   onAdd: () => void | Promise<void>
@@ -9,6 +12,15 @@ interface AddBlockRowProps {
    * row is the bare + every other list ends with.
    */
   label?: string | undefined
+  /**
+   * Makes the row a keyboard stop: a printable key typed on it starts the
+   * new row with that character, Enter or Space adds an empty one, and ↑/↓
+   * move on. For a list whose + row can be where the caret lands — an empty
+   * value field, after its last value was removed.
+   */
+  onType?: ((char: string) => void) | undefined
+  /** Take focus on mount. Only meaningful with `onType`. */
+  focusOnMount?: boolean | undefined
 }
 
 // Affordance for "create a new block at the end of this list". Mirrors the
@@ -16,7 +28,38 @@ interface AddBlockRowProps {
 // bullets — clicking the row creates an empty block and focuses it.
 // `layout="position"` matches BlockRowShell, so when a click inserts a
 // block above it the "+" slides down with the sibling rows.
-export function AddBlockRow({ onAdd, label }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount }: AddBlockRowProps) {
+  const ctx = useOutlinerContext()
+  const rowRef = useRef<HTMLDivElement>(null)
+  const typable = onType !== undefined
+
+  // A layout effect, so focus lands in the same commit that removed the row
+  // which had it — before the focus keeper sees the body holding focus and
+  // restores it to the row above.
+  useLayoutEffect(() => {
+    if (typable && focusOnMount) rowRef.current?.focus()
+    // Mount only: a later prop change must not pull focus back here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!onType) return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      void onAdd()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      ctx.focusPrev()
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      ctx.focusNext()
+    } else if (e.key.length === 1) {
+      e.preventDefault()
+      onType(e.key)
+    }
+  }
+
   return (
     <motion.div
       className="outline-item"
@@ -24,11 +67,14 @@ export function AddBlockRow({ onAdd, label }: AddBlockRowProps) {
       transition={{ duration: MOTION.base, ease: MOTION.ease }}
     >
       <div
+        ref={rowRef}
         className="outline-item-row outline-item-add-row"
         role="button"
         aria-label={label ?? 'Add block'}
+        tabIndex={typable ? -1 : undefined}
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => { e.stopPropagation(); void onAdd() }}
+        onKeyDown={typable ? handleKeyDown : undefined}
       >
         <span className="outline-item-toggle outline-item-add-toggle">
           <span className="outline-item-bullet outline-item-add-bullet">
@@ -44,6 +90,11 @@ export function AddBlockRow({ onAdd, label }: AddBlockRowProps) {
           </span>
         </span>
         {label !== undefined && <span className="outline-item-add-label">{label}</span>}
+        {typable && (
+          <span className="outline-item-add-caret-slot" aria-hidden="true">
+            <span className="pill-caret" />
+          </span>
+        )}
       </div>
     </motion.div>
   )

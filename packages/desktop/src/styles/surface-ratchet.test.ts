@@ -70,11 +70,12 @@ const ALLOWED = new Set([
   // --- real debt: not floating surfaces at all -------------------------
   // An in-flow card, 14px corners against the floor's 10px.
   '.workspace-setup-card',
-  // An inline flow row inside the properties section that has been taking
-  // a floating surface AND a pop animation from the legacy list. The last
-  // member of that list. Removing it is a visible change about how the
-  // tray should look, so it needs an answer rather than a refactor.
-  '.property-tray, .app-menu',
+
+  // --- real debt: a floating surface painted off the floor --------------
+  // The legacy membership list's last member: a real menu that paints
+  // itself, where the floor should. (`.property-tray` shared this rule until
+  // 2026-09-25, when it became the flow row it always was.)
+  '.app-menu',
 
   // --- not surfaces; they carry a shadow for another reason ------------
   // A drop indicator is a line.
