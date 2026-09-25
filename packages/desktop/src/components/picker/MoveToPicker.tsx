@@ -18,17 +18,19 @@ const DEFAULTS: PickerItem[] = [
  * The `move to…` picker: the shared `PickerPopover` over every block, with
  * Today and the Library offered first. A block can't go under itself, a
  * descendant, the parent it is already in, an anchor other than the
- * Library, or a search node, whose children are its results.
+ * Library, or a search node, whose children are its results. With several
+ * blocks (a selection, O3) none of them nor anything under them is offered.
  */
 export function MoveToPicker({
   anchorEl,
-  blockId,
+  blockIds,
   parentId,
   onMove,
   onClose,
 }: {
   anchorEl: HTMLElement | null
-  blockId: string
+  blockIds: string[]
+  /** The parent all of them share, if any: it is not offered. */
   parentId: string | null
   onMove: (destinationId: string) => void
   onClose: () => void
@@ -36,11 +38,12 @@ export function MoveToPicker({
   const load = async (query: string): Promise<PickerItem[]> => {
     const q = query.trim()
     if (q === '') return DEFAULTS.filter((d) => d.id !== parentId)
+    const moving = new Set(blockIds)
     return searchBlockItems(q, (h) => {
       const id = h.block.id
-      if (id === blockId || id === parentId) return false
+      if (moving.has(id) || id === parentId) return false
       if (h.block.kind === 'search') return false
-      return !(h.ancestors ?? []).some((a) => a.blockId === blockId)
+      return !(h.ancestors ?? []).some((a) => moving.has(a.blockId))
     })
   }
 

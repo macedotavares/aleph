@@ -6,6 +6,8 @@ import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
 import { chromeInset } from '../../lib/chrome.js'
+import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
+import { focusedRowKey, parentRow, rangeKeys, topMostSelected, visibleRows } from '../../lib/selection-rows.js'
 import {
   historyStore,
   recordRemovePropertyValue,
@@ -13,7 +15,9 @@ import {
   recordDeletePlacementOrTrash,
   recordReorderPropertyValues,
   recordMovePlacement,
+  recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
+import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
 
 // Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
 // drag; rows whose bounding box intersects the rectangle become selected.
@@ -30,13 +34,20 @@ interface MarqueeState {
 export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement>): MarqueeState {
   const [rect, setRect] = useState<MarqueeRect | null>(null)
   const [active, setActive] = useState(false)
-  const { setSelectedIds, clear } = useSelectionContext()
+  const { selectedIds, setSelectedIds, clear, anchorRef } = useSelectionContext()
+  // Read by the Cmd and Shift gestures, which start from what is selected.
+  const selectedRef = useRef(selectedIds)
+  selectedRef.current = selectedIds
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
-    let dragStart: { x: number; y: number } | null = null
+    // Where the drag started, in the scroller's CONTENT coordinates, so the
+    // rectangle stays pinned to the rows it began on while the view
+    // auto-scrolls under it.
+    let dragStart: { x: number; contentY: number } | null = null
+    let pointer = { x: 0, y: 0 }
     let dragging = false
     // When mousedown lands inside a contenteditable, we let native text
     // selection run as long as the cursor stays within that editor — this
@@ -45,7 +56,13 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     // can extend selection across multiple blocks.
     let originEditor: HTMLElement | null = null
     let inMarqueeMode = false
+    // A Cmd gesture adds to what was selected: a Cmd+drag unions its hits
+    // with `additiveBase`, a Cmd+click toggles `pendingToggle` in it.
+    let additiveBase: Set<string> | null = null
+    let pendingToggle: string | null = null
+    let scrollRaf: number | null = null
     const THRESHOLD = 4
+    const scroller = outlineScroller(container)
 
     function isClickableTarget(target: EventTarget | null): boolean {
       if (!(target instanceof HTMLElement)) return false
@@ -66,11 +83,40 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       )
     }
 
+    // Elements whose own Cmd / Shift click means something: Cmd+click on a
+    // URL opens it, on a link or a bullet it navigates. A modified click
+    // anywhere else on a row selects.
+    function keepsModifiedClick(target: HTMLElement): boolean {
+      return !!target.closest(
+        'button, a, input, textarea, select, label, [role="button"], .inline-link, .auto-link, .block-tag, .outline-item-bullet',
+      )
+    }
+
+    function rowAt(target: HTMLElement): HTMLElement | null {
+      const row = target.closest<HTMLElement>('.outline-item-row[data-row-key]')
+      if (!row || !container!.contains(row) || row.closest('.search-setup-panel')) return null
+      return row
+    }
+
+    function blurActive() {
+      if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+        document.activeElement.blur()
+      }
+    }
+
     function promoteToMarquee() {
       inMarqueeMode = true
       setActive(true)
       // Wipe whatever text the native selection grabbed before we took over.
       document.getSelection()?.removeAllRanges()
+    }
+
+    function beginTracking(e: MouseEvent) {
+      dragStart = { x: e.clientX, contentY: e.clientY + scroller.scrollTop }
+      pointer = { x: e.clientX, y: e.clientY }
+      dragging = false
+      window.addEventListener('mousemove', handleMouseMove)
+      window.addEventListener('mouseup', handleMouseUp)
     }
 
     function handleMouseDown(e: MouseEvent) {
@@ -82,14 +128,58 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // that happens to be behind it.
       if (e.target.closest('.sidebar')) return
       if (e.target.closest('.main-titlebar')) return
+      // Popovers are portaled to <body> and own their clicks.
+      if (e.target.closest('.overlay-surface')) return
+
+      const row = rowAt(e.target)
+      const modified = e.metaKey || e.ctrlKey
+
+      // Cmd: a click toggles the row, a drag adds a marquee's rows. With
+      // nothing selected yet, the row being edited joins first, so the
+      // gesture reads "this one too".
+      if (modified && !keepsModifiedClick(e.target)) {
+        const base = new Set(selectedRef.current)
+        const editing = focusedRowKey()
+        if (base.size === 0 && editing) base.add(editing)
+        additiveBase = base
+        pendingToggle = row?.dataset.rowKey ?? null
+        originEditor = null
+        blurActive()
+        promoteToMarquee()
+        e.preventDefault()
+        beginTracking(e)
+        return
+      }
+
+      // Shift+click on another row selects the range from the anchor. In
+      // the row being edited it stays the editor's: extend the text.
+      if (e.shiftKey && row && !keepsModifiedClick(e.target)) {
+        const key = row.dataset.rowKey!
+        const editing = focusedRowKey()
+        if (editing === key) return
+        const rows = visibleRows(container!)
+        const firstSelected = rows.find((r) => selectedRef.current.has(r.dataset.rowKey ?? ''))
+        const anchor = anchorRef.current ?? firstSelected?.dataset.rowKey ?? editing
+        e.preventDefault()
+        blurActive()
+        if (!anchor) {
+          anchorRef.current = key
+          setSelectedIds(new Set([key]))
+          return
+        }
+        anchorRef.current = anchor
+        setSelectedIds(new Set(rangeKeys(rows, anchor, key)))
+        return
+      }
+
       if (isClickableTarget(e.target)) {
         // Buttons / links / pills handle themselves. Drop any prior marquee
         // selection so the click feels clean.
         clear()
         return
       }
-      dragStart = { x: e.clientX, y: e.clientY }
-      dragging = false
+      additiveBase = null
+      pendingToggle = null
       inMarqueeMode = false
       originEditor = e.target.closest('[contenteditable="true"]') as HTMLElement | null
 
@@ -108,21 +198,66 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
         // state (isEditingPill, the `is-pill-editing` class, the
         // unwrapped clone-pill rendering) cleans up before marquee
         // takes over.
-        if (
-          document.activeElement instanceof HTMLElement &&
-          document.activeElement !== document.body
-        ) {
-          document.activeElement.blur()
-        }
+        blurActive()
         promoteToMarquee()
         e.preventDefault()
       }
-      window.addEventListener('mousemove', handleMouseMove)
-      window.addEventListener('mouseup', handleMouseUp)
+      beginTracking(e)
+    }
+
+    // Rectangle from the drag start (pinned to content) to the pointer, and
+    // the rows it crosses.
+    function updateMarquee() {
+      if (!dragStart) return
+      const startY = dragStart.contentY - scroller.scrollTop
+      // Rows scrolled under the titlebar are still laid out — they are just
+      // behind frosted glass. Clamping the POINTER to the first visible line
+      // keeps a marquee dragged up into the bar from picking up rows the
+      // user cannot see. The start is not clamped: it is pinned to the row
+      // the drag began on, which auto-scroll may have carried out of view,
+      // and the rows between still belong to the sweep.
+      const pointerY = Math.max(pointer.y, chromeInset())
+      const x = Math.min(pointer.x, dragStart.x)
+      const y = Math.min(pointerY, startY)
+      const w = Math.abs(pointer.x - dragStart.x)
+      const h = Math.abs(pointerY - startY)
+      setRect({ x, y, w, h })
+
+      const right = x + w
+      const bottom = y + h
+      const top = y
+      const hits = new Set<string>(additiveBase ?? [])
+      for (const row of visibleRows(container!)) {
+        const r = row.getBoundingClientRect()
+        if (r.right >= x && r.left <= right && r.bottom >= top && r.top <= bottom) {
+          const key = row.dataset.rowKey
+          if (key) hits.add(key)
+        }
+      }
+      setSelectedIds(hits)
+    }
+
+    // Near the top or bottom edge the view scrolls, and the marquee keeps
+    // selecting as rows pass under the pointer.
+    function autoScrollTick() {
+      const dy = edgeScrollDelta(pointer.y, scroller)
+      if (!dragging || dy === 0) {
+        scrollRaf = null
+        return
+      }
+      scroller.scrollBy(0, dy)
+      updateMarquee()
+      scrollRaf = requestAnimationFrame(autoScrollTick)
+    }
+
+    function stopAutoScroll() {
+      if (scrollRaf !== null) cancelAnimationFrame(scrollRaf)
+      scrollRaf = null
     }
 
     function handleMouseMove(e: MouseEvent) {
       if (!dragStart) return
+      pointer = { x: e.clientX, y: e.clientY }
 
       // If we started inside a text editor, decide whether the gesture has
       // become a multi-block drag yet. Once the cursor leaves the origin
@@ -137,53 +272,34 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
             return
           }
           promoteToMarquee()
-        } else {
-          // Whitespace gesture — already in marquee mode (set on mousedown).
         }
       }
 
-      const dx = e.clientX - dragStart.x
-      const dy = e.clientY - dragStart.y
-
       if (!dragging) {
-        if (Math.hypot(dx, dy) < THRESHOLD) return
+        const startY = dragStart.contentY - scroller.scrollTop
+        if (Math.hypot(e.clientX - dragStart.x, e.clientY - startY) < THRESHOLD) return
         dragging = true
         document.getSelection()?.removeAllRanges()
       }
       e.preventDefault()
-
-      const x = Math.min(e.clientX, dragStart.x)
-      const y = Math.min(e.clientY, dragStart.y)
-      const w = Math.abs(dx)
-      const h = Math.abs(dy)
-      setRect({ x, y, w, h })
-
-      const rows = container!.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
-      const right = x + w
-      const bottom = y + h
-      // Rows scrolled under the titlebar are still laid out — they are just
-      // behind frosted glass. Clamping the rectangle's top edge to the first
-      // visible line keeps a marquee dragged to the top of the window from
-      // silently picking up rows the user cannot see.
-      const top = Math.max(y, chromeInset())
-      const hits = new Set<string>()
-      rows.forEach((row) => {
-        const r = row.getBoundingClientRect()
-        if (r.right >= x && r.left <= right && r.bottom >= top && r.top <= bottom) {
-          const key = row.dataset.rowKey
-          if (key) hits.add(key)
-        }
-      })
-      setSelectedIds(hits)
+      updateMarquee()
+      if (scrollRaf === null && edgeScrollDelta(pointer.y, scroller) !== 0) {
+        scrollRaf = requestAnimationFrame(autoScrollTick)
+      }
     }
 
     function handleMouseUp() {
       const wasDragging = dragging
       const wasMarquee = inMarqueeMode
+      const base = additiveBase
+      const toggle = pendingToggle
       dragStart = null
       dragging = false
       inMarqueeMode = false
       originEditor = null
+      additiveBase = null
+      pendingToggle = null
+      stopAutoScroll()
       window.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('mouseup', handleMouseUp)
       if (!wasMarquee) {
@@ -193,11 +309,30 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       }
       setRect(null)
       setActive(false)
+      if (base !== null) {
+        if (!wasDragging) {
+          // Cmd+click: toggle the row in what was there.
+          const next = new Set(base)
+          if (toggle !== null) {
+            if (next.has(toggle)) next.delete(toggle)
+            else {
+              next.add(toggle)
+              anchorRef.current = toggle
+            }
+          }
+          setSelectedIds(next)
+        }
+        return
+      }
       if (!wasDragging) {
         // Marquee was armed but the user never crossed the threshold — treat
         // as a plain click on whitespace and clear any prior selection.
         clear()
+        return
       }
+      // A fresh marquee's first row is where Shift+click measures from.
+      const first = visibleRows(container!).find((r) => selectedRef.current.has(r.dataset.rowKey ?? ''))
+      anchorRef.current = first?.dataset.rowKey ?? null
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -210,12 +345,13 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     document.addEventListener('mousedown', handleMouseDown)
     window.addEventListener('keydown', handleKeyDown)
     return () => {
+      stopAutoScroll()
       document.removeEventListener('mousedown', handleMouseDown)
       window.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('mouseup', handleMouseUp)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [containerRef, setSelectedIds, clear])
+  }, [containerRef, setSelectedIds, clear, anchorRef])
 
   return { rect, active }
 }
@@ -225,7 +361,10 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
 // up/down within their parent (each one gets the existing single-block move
 // applied, processed in DOM order so a contiguous group migrates as a unit).
 export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
-  const { selectedIds, clear } = useSelectionContext()
+  const { selectedIds, clear, actionsRef } = useSelectionContext()
+  const { ensureExpanded } = useCollapseContext()
+  const ensureExpandedRef = useRef(ensureExpanded)
+  ensureExpandedRef.current = ensureExpanded
   const { bump } = useDataVersion()
   const outlinerCtx = useOutlinerContext()
   // Avoid reattaching the keydown listener on every selection change.
@@ -252,10 +391,9 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       const valueIds: string[] = []
       const placementIdsToDetach: string[] = []
       const lastPlacementIds: string[] = []
-      const rows = container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')
-      rows.forEach((row) => {
-        const key = row.dataset.rowKey
-        if (!key || !keys.has(key)) return
+      // A selected row inside a selected row goes with it: deleting both
+      // would remove the child twice (O3).
+      topMostSelected(container, keys).forEach((row) => {
         const valueId = row.dataset.propertyValueId
         if (valueId) {
           valueIds.push(valueId)
@@ -405,6 +543,135 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       })
     }
 
+    // Tree rows of the selection a structural batch acts on: top-most, with
+    // a placement (a value row has none), in visible order.
+    function structuralRows(): HTMLElement[] {
+      const container = containerRef.current
+      if (!container) return []
+      return topMostSelected(container, selectedIdsRef.current).filter(
+        (r) => !!r.dataset.placementId && !!r.dataset.parentBlockId && !r.dataset.propertyValueId,
+      )
+    }
+
+    // Tab on a selection (O3): each run of selected siblings goes to the end
+    // of the nearest unselected sibling above it, as single-row Tab does.
+    async function indentSelected() {
+      const rows = structuralRows()
+      if (rows.length === 0) return
+      const keys = selectedIdsRef.current
+      const touched = new Set<string>()
+      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
+        await historyStore.batch('selection-indent', async () => {
+          for (const row of rows) {
+            const placementId = row.dataset.placementId!
+            const parentId = row.dataset.parentBlockId!
+            const siblings = await localDataService.getChildren(parentId)
+            const idx = siblings.findIndex((c) => c.placement.id === placementId)
+            if (idx <= 0) continue
+            let targetIdx = idx - 1
+            while (targetIdx >= 0 && keys.has(siblings[targetIdx]!.placement.id)) targetIdx--
+            if (targetIdx < 0) continue
+            let target = siblings[targetIdx]!
+            // A reference clone as the new parent becomes a local wrapper
+            // first, so the moved rows don't appear under every placement
+            // of the canonical (single-row Tab's rule).
+            if (target.placementCount > 1 && target.placement.isReference) {
+              target = await recordReifyPlacementToWrapper(
+                target.placement.id,
+                target.block.id,
+                generateKeyBetween(null, null),
+              )
+            }
+            const kids = await localDataService.getChildren(target.block.id)
+            const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
+            await recordMovePlacement(placementId, parentId, siblings[idx]!.placement.position, target.block.id, position)
+            ensureExpandedRef.current(target.placement.id)
+            touched.add(parentId).add(target.block.id)
+          }
+        })
+        bump([...touched].map((id) => `children:${id}`))
+      })
+    }
+
+    // Shift+Tab on a selection (O3): each run moves to just after its
+    // parent, in order. Rows at the top of the view and rows inside a
+    // calendar day stay, as with single-row Shift+Tab.
+    async function outdentSelected() {
+      const rows = structuralRows()
+      if (rows.length === 0) return
+      const touched = new Set<string>()
+      // Where the last row taken out of each parent landed, so the next one
+      // goes after it and the run keeps its order.
+      const lastLanded = new Map<string, string>()
+      const emptied: Array<{ parentId: string; parentPlacementId: string; grandparentId: string }> = []
+      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
+        await historyStore.batch('selection-outdent', async () => {
+          for (const row of rows) {
+            const up = parentRow(row)
+            if (!up || up.querySelector('.calendar-label')) continue
+            const parentId = row.dataset.parentBlockId!
+            const grandparentId = up.dataset.parentBlockId
+            const parentPlacementId = up.dataset.placementId
+            if (!grandparentId || !parentPlacementId) continue
+            const outer = await localDataService.getChildren(grandparentId)
+            const afterPos =
+              lastLanded.get(parentId) ?? outer.find((c) => c.placement.id === parentPlacementId)?.placement.position
+            if (afterPos === undefined) continue
+            const next = outer.find((c) => c.placement.position > afterPos)
+            const position = generateKeyBetween(afterPos, next?.placement.position ?? null)
+            const own = (await localDataService.getChildren(parentId)).find(
+              (c) => c.placement.id === row.dataset.placementId,
+            )
+            if (!own) continue
+            await recordMovePlacement(own.placement.id, parentId, own.placement.position, grandparentId, position)
+            lastLanded.set(parentId, position)
+            touched.add(parentId).add(grandparentId)
+            emptied.push({ parentId, parentPlacementId, grandparentId })
+          }
+          // A sole-link wrapper left with no children goes back to being a
+          // clone, as after a single Shift+Tab.
+          const seen = new Set<string>()
+          for (const e of emptied) {
+            if (seen.has(e.parentId)) continue
+            seen.add(e.parentId)
+            await maybeCollapseWrapper(e.parentId, e.parentPlacementId, e.grandparentId, bump)
+          }
+        })
+        bump([...touched].map((id) => `children:${id}`))
+      })
+    }
+
+    // Move to… on a selection (O3): every top-most row to the end of the
+    // destination, in order.
+    async function moveSelectedTo(destinationId: string) {
+      const rows = structuralRows()
+      if (rows.length === 0) return
+      const touched = new Set<string>([destinationId])
+      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
+        await historyStore.batch('selection-move-to', async () => {
+          for (const row of rows) {
+            const parentId = row.dataset.parentBlockId!
+            const own = (await localDataService.getChildren(parentId)).find(
+              (c) => c.placement.id === row.dataset.placementId,
+            )
+            if (!own) continue
+            const kids = await localDataService.getChildren(destinationId)
+            const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
+            await recordMovePlacement(own.placement.id, parentId, own.placement.position, destinationId, position)
+            touched.add(parentId)
+          }
+        })
+        bump([...touched].map((id) => `children:${id}`))
+        clear()
+      })
+    }
+
+    actionsRef.current = {
+      deleteSelected,
+      moveSelectedTo,
+      selectedBlockIds: () => structuralRows().map((r) => r.dataset.rowBlockId!).filter(Boolean),
+    }
+
     function handleKeyDown(e: KeyboardEvent) {
       if (selectedIdsRef.current.size === 0) return
       // Real form fields keep their keys (tag input, property values). A
@@ -427,6 +694,10 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
         e.preventDefault()
         e.stopPropagation()
         void moveSelected('down')
+      } else if (e.key === 'Tab') {
+        e.preventDefault()
+        e.stopPropagation()
+        void (e.shiftKey ? outdentSelected() : indentSelected())
       }
     }
 
@@ -435,8 +706,11 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
     // also moving/deleting (which is what was leaking through and only
     // affecting the most recently focused row).
     window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [containerRef, clear, bump])
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true)
+      actionsRef.current = null
+    }
+  }, [containerRef, clear, bump, actionsRef])
 }
 
 // Read pre-state for a value row from the DOM. The selection delete path needs

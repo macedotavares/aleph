@@ -1,4 +1,16 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+
+/**
+ * What can be done to the whole selection, registered by the shell that
+ * owns the outline's container (`useSelectionActions`). A row's menu reads
+ * these to offer "Move N blocks to…" and "Delete N blocks".
+ */
+export interface SelectionActions {
+  deleteSelected: () => Promise<void>
+  moveSelectedTo: (destinationId: string) => Promise<void>
+  /** Block ids of the rows a batch acts on (top-most selected). */
+  selectedBlockIds: () => string[]
+}
 
 // IDs in this context are per-row keys (placementId or `value:<valueId>`),
 // not raw block IDs — a clone block has the same blockId at multiple rows
@@ -8,6 +20,12 @@ interface SelectionContextValue {
   setSelectedIds: (ids: Set<string>) => void
   clear: () => void
   isSelected: (rowKey: string) => boolean
+  /**
+   * The row Shift+click measures a range from: the last Cmd+clicked row, or
+   * the first row a marquee took. Not state — nothing renders from it.
+   */
+  anchorRef: React.MutableRefObject<string | null>
+  actionsRef: React.MutableRefObject<SelectionActions | null>
 }
 
 const SelectionContext = createContext<SelectionContextValue>({
@@ -15,17 +33,21 @@ const SelectionContext = createContext<SelectionContextValue>({
   setSelectedIds: () => {},
   clear: () => {},
   isSelected: () => false,
+  anchorRef: { current: null },
+  actionsRef: { current: null },
 })
 
 export function useSelectionContext() {
   return useContext(SelectionContext)
 }
 
-// Holds the set of block IDs covered by the active marquee selection.
-// Scoped per Outliner instance — selection clears naturally when the
-// provider unmounts (e.g. switching sections).
+// Holds the set of row keys in the active selection. Scoped per Outliner
+// instance — selection clears naturally when the provider unmounts (e.g.
+// switching sections).
 export function SelectionProvider({ children }: { children: ReactNode }) {
   const [selectedIds, setSelectedIdsState] = useState<Set<string>>(() => new Set())
+  const anchorRef = useRef<string | null>(null)
+  const actionsRef = useRef<SelectionActions | null>(null)
 
   const setSelectedIds = useCallback((ids: Set<string>) => {
     setSelectedIdsState((prev) => {
@@ -43,13 +65,14 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const clear = useCallback(() => {
+    anchorRef.current = null
     setSelectedIdsState((prev) => (prev.size === 0 ? prev : new Set()))
   }, [])
 
   const isSelected = useCallback((rowKey: string) => selectedIds.has(rowKey), [selectedIds])
 
   const value = useMemo(
-    () => ({ selectedIds, setSelectedIds, clear, isSelected }),
+    () => ({ selectedIds, setSelectedIds, clear, isSelected, anchorRef, actionsRef }),
     [selectedIds, setSelectedIds, clear, isSelected],
   )
 

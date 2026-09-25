@@ -43,6 +43,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordDeleteTag, recordConvertToClone, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
+import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
@@ -73,55 +74,6 @@ const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
 // when that copy unmounts on popover dismiss, the original outliner
 // copy is still mounted and hosts the open portal).
 const portalHostMountCount = new Map<string, number>()
-
-// If the parent of a just-mutated row is a sole-link wrapper (own content is
-// `[[id:X][label]]`) and the mutation left it with zero children, collapse it
-// back into a placement of canonical X. This is the inverse direction of
-// `reify_placement_to_wrapper` — together they implement Tana's dynamic
-// wrapper/clone model: wrappers exist while there are local children, and
-// collapse to placements when emptied.
-//
-// The collapse uses the existing `convert_to_clone` plumbing which already
-// handles ensure-Library and dedupe at the parent. Any failure (canonical
-// trashed, etc.) is swallowed — leaving the wrapper as a regular sole-link
-// block is a benign fallback.
-//
-// `grandparentBlockId` and `bumpFn` are wired through so the caller doesn't
-// have to know whether a collapse actually fired: when it does, we bump the
-// *grandparent's* children topic, because the wrapper's row is what changed
-// in that list (W trashed, replaced by a placement of X). Bumping the
-// wrapper's own children topic is a no-op — those children are gone.
-async function maybeCollapseWrapper(
-  parentBlockId: string | null,
-  parentPlacementId: string | null,
-  grandparentBlockId: string | null,
-  bumpFn: (topics?: string[]) => void,
-): Promise<void> {
-  if (!parentBlockId || !parentPlacementId) return
-  if (PROTECTED_IDS.has(parentBlockId)) return
-  try {
-    const parentBlock = await localDataService.getBlock(parentBlockId)
-    const soleLink = parseSoleLink(parentBlock.content)
-    if (!soleLink) return
-    if (soleLink.id === parentBlockId) return // self-link — never collapse
-    const remaining = await localDataService.getChildren(parentBlockId)
-    if (remaining.length > 0) return
-    const libPosition = generateKeyBetween(null, null)
-    await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id, libPosition)
-    // Refresh the wrapper's parent so the row swaps from "wrapper W" to
-    // "placement of X" without waiting for a stray blur to retrigger
-    // bumps. `block:${parentBlockId}` invalidates anything still keyed on
-    // W (the trashed wrapper) so it can repaint as the canonical instead.
-    if (grandparentBlockId) {
-      bumpFn([`children:${grandparentBlockId}`, `block:${parentBlockId}`])
-    } else {
-      // Hoist root level — bump everything so the top-level outliner refreshes.
-      bumpFn()
-    }
-  } catch {
-    // Stale parent / canonical trashed — leave the wrapper as-is.
-  }
-}
 
 interface OutlineItemProps {
   /**
@@ -336,7 +288,7 @@ export function OutlineItem({
   // menu-open time so the "Add tag to N blocks" submit applies to the
   // selection even if it shifts before they hit Enter.
   const [tagInputTargetIds, setTagInputTargetIds] = useState<string[] | null>(null)
-  const { selectedIds } = useSelectionContext()
+  const { selectedIds, actionsRef: selectionActionsRef } = useSelectionContext()
   const tagInputRef = useRef<HTMLInputElement>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
@@ -1964,6 +1916,10 @@ export function OutlineItem({
   // rows are skipped (they're not taggable as blocks). Null means single
   // mode — tag only this row's block.
   const [menuMultiTagIds, setMenuMultiTagIds] = useState<string[] | null>(null)
+  // The blocks a batch from this menu acts on, when it was opened on a row
+  // of a multi-selection (O3): the top-most selected rows.
+  const [menuBatch, setMenuBatch] = useState<string[] | null>(null)
+  const [batchMoveAnchor, setBatchMoveAnchor] = useState<HTMLElement | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     menuRowRef.current = e.currentTarget
@@ -1973,6 +1929,9 @@ export function OutlineItem({
     setMenuPill(pill && !isVirtualPill && divRef.current?.contains(pill) ? pill : null)
     setMenuPos({ x: e.clientX, y: e.clientY })
     setMenuMultiTagIds(selectedTagTargets(rowKey, selectedIds))
+    const batch =
+      selectedIds.size > 1 && selectedIds.has(rowKey) ? selectionActionsRef.current?.selectedBlockIds() ?? [] : []
+    setMenuBatch(batch.length > 1 ? batch : null)
   }, [rowKey, selectedIds, isVirtualPill, divRef])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   const moveTo = useMoveTo()
@@ -2462,16 +2421,31 @@ export function OutlineItem({
         }}
         addTagMultiCount={menuMultiTagIds?.length}
         canDelete={canDelete}
-        onDelete={onDeleteRow}
-        deleteLabel={rowGestures?.deleteLabel}
+        // On a row of a multi-selection, Delete takes the whole selection.
+        onDelete={menuBatch ? () => { void selectionActionsRef.current?.deleteSelected() } : onDeleteRow}
+        deleteLabel={menuBatch ? `Delete ${menuBatch.length} blocks` : rowGestures?.deleteLabel}
         {...menuActions}
         extraItems={menuExtras}
         // A search node materialises its results as real children when it
         // turns back into a plain block, which is this surface's own
         // business — so it overrides that one entry and takes the rest.
         onTurnIntoPlain={isSearchKind ? () => { void materializeSearchAsPlain() } : undefined}
-        onMoveTo={openMoveTo}
+        onMoveTo={menuBatch ? () => setBatchMoveAnchor(menuRowRef.current) : openMoveTo}
+        batchCount={menuBatch?.length}
         onEditLinkLabel={menuPill ? () => setLabelPill(menuPill) : undefined}
+      />
+    )}
+    {batchMoveAnchor && menuBatch && (
+      <MoveToPicker
+        anchorEl={batchMoveAnchor}
+        blockIds={menuBatch}
+        parentId={null}
+        onClose={() => setBatchMoveAnchor(null)}
+        onMove={(destinationId) => {
+          selectionActionsRef.current?.moveSelectedTo(destinationId).catch((err: unknown) => {
+            console.error('move to… refused', err)
+          })
+        }}
       />
     )}
     {labelPill && (
@@ -2484,7 +2458,7 @@ export function OutlineItem({
     {moveToAnchor && movablePlacement && (
       <MoveToPicker
         anchorEl={moveToAnchor}
-        blockId={item.block.id}
+        blockIds={[item.block.id]}
         parentId={movablePlacement.parentId}
         onClose={() => setMoveToAnchor(null)}
         onMove={(destinationId) => {

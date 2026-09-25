@@ -11,13 +11,11 @@ import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
-import { chromeInset } from '../../lib/chrome.js'
+import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
 
 const THRESHOLD = 4
 const INDENT_PX = 20
 const AUTO_EXPAND_DELAY = 500
-const AUTO_SCROLL_ZONE = 60
-const AUTO_SCROLL_MAX = 14
 // Drop-on (drop into a collapsed row) fires only after the cursor has
 // dwelled in the row's middle band for this long. Below this threshold,
 // a fluid up/down drag passes through cleanly without spurious nesting.
@@ -602,30 +600,14 @@ export function useOutlinerDnD({
         if (state) state.scrollRaf = null
         return
       }
-      const scroller = (container!.closest('.app-main') as HTMLElement | null) ?? container!
-      scroller.scrollBy(0, state.scrollDy)
+      outlineScroller(container!).scrollBy(0, state.scrollDy)
       state.scrollRaf = requestAnimationFrame(autoScrollTick)
     }
 
     function updateAutoScroll(clientY: number) {
       const state = stateRef.current
       if (!state) return
-      const scroller = (container!.closest('.app-main') as HTMLElement | null) ?? container!
-      const rect = scroller.getBoundingClientRect()
-      // The scroller runs to the top of the window, under the titlebar, so
-      // its own top edge is not where the user can see. Measuring the zone
-      // from there would put the whole of it behind the chrome — dragging
-      // upward would stop scrolling, because the only way to trigger it
-      // would be to drag into a band you cannot see through.
-      const visibleTop = rect.top + chromeInset()
-      let dy = 0
-      if (clientY < visibleTop + AUTO_SCROLL_ZONE) {
-        const t = (AUTO_SCROLL_ZONE - (clientY - visibleTop)) / AUTO_SCROLL_ZONE
-        dy = -Math.min(1, Math.max(0, t)) * AUTO_SCROLL_MAX
-      } else if (clientY > rect.bottom - AUTO_SCROLL_ZONE) {
-        const t = (AUTO_SCROLL_ZONE - (rect.bottom - clientY)) / AUTO_SCROLL_ZONE
-        dy = Math.min(1, Math.max(0, t)) * AUTO_SCROLL_MAX
-      }
+      const dy = edgeScrollDelta(clientY, outlineScroller(container!))
       state.scrollDy = dy
       if (dy !== 0 && state.scrollRaf === null) {
         state.scrollRaf = requestAnimationFrame(autoScrollTick)

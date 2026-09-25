@@ -42,6 +42,8 @@ interface BlockContextMenuProps {
   // Open the `move to…` picker. Hidden for rows with no placement of their
   // own (a property value) and for protected blocks.
   onMoveTo?: (() => void) | undefined
+  // Opened on a row of a multi-selection: how many blocks Move to… takes.
+  batchCount?: number | undefined
   // Right-clicked on an inline link pill: edit that link's label.
   onEditLinkLabel?: (() => void) | undefined
   extraItems?: MenuExtra[] | undefined
@@ -67,6 +69,7 @@ export function BlockContextMenu({
   onUnpin,
   onShowInGraph,
   onMoveTo,
+  batchCount,
   onEditLinkLabel,
   extraItems,
 }: BlockContextMenuProps) {
@@ -115,7 +118,9 @@ export function BlockContextMenu({
             onClose()
           }}
         >
-          <span className="block-context-menu-label">Move to…</span>
+          <span className="block-context-menu-label">
+            {batchCount && batchCount > 1 ? `Move ${batchCount} blocks to…` : 'Move to…'}
+          </span>
         </button>
       )}
       {onPin && (

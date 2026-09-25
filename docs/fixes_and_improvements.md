@@ -134,8 +134,8 @@
 - [x] tags and reference counts are misaligned
 - [x] “link this” button in unlinked mentions section is misaligned (half-outside the node’s bounding box)
 - [x] add “move to…” to contextual menu. Triggers a pop-over with search (clicking a result sends the node there) and a few default destination nodes (today, library).
-- [ ] Allow batch operation when multiple nodes are selected.
-	- [ ] delete, move, indent, outdent, etc.
+- [x] Allow batch operation when multiple nodes are selected.
+	- [x] delete, move, indent, outdent, etc.
 - [x] allow batch tagging via shortcut or context menu.
 - [ ] must we store search queries as json? Doesn’t org-mode have its own search capabilities and syntax? What’s keeping us from leveraging that?
 	- **Decided 2026-08-27**: keep JSON, but store the property key instead of the propertyId UUID. Org-native match syntax can't express `matches text` / `links to`. Scheduled as roadmap Stage O2.
@@ -191,7 +191,7 @@
 			- [x] no way to remove empty properties from untagged nodes.
 		- [x] visual bug: when double-clicking the Calendar sidebar item, the label text gets selected.
 		- [x] references panel overlay: replace with inline expansion panel like the one used for displaying the link pill content portal.
-		- [ ] auto-scroll when drag-selecting
+		- [x] auto-scroll when drag-selecting
 		- [x] fix scrollbar so that layout doesn’t shift when content grows larger than a screenful
 		- [x] make ref counts the rightmost item in node blocks.
 		- [x] library takes a while to populate. the bullet icons appear first and then the node contents. (Phase A: contentEditable seeded via dangerouslySetInnerHTML so text + pills paint in the first frame. Phase B: batched FTS for mention counts in `get_children` — one query for the whole list instead of N.)
@@ -225,9 +225,9 @@
 			- [x] replace “+ Add Property” button with a simple “+”, like the one at the end of every outliner block
 		- [x] when the active view is the today node, don’t show the “go to today” secondary button in the Calendar sidebar item.
 		- [ ] Selection
-			- [ ] Allow selecting non-consecutive rows by pressing cmd while dragging
-			- [ ] allow cmd+click to select multiple nodes one by one
-			- [ ] allow click+shift+click to select everything between two nodes.
+			- [x] Allow selecting non-consecutive rows by pressing cmd while dragging
+			- [x] allow cmd+click to select multiple nodes one by one
+			- [x] allow click+shift+click to select everything between two nodes.
 			- [ ] allow reordering of pinned nodes in the sidebar. Allow drag start from any part of the node block. Animate reordering in real time. Make it visually polished and rich. Check the work we’ve previously done for the rendering of search clauses.
 			- [x] BUG: can’t add new properties to tags, only choose from existing ones. Since this seems to be a regression and we’ve already too long messing around with this, UNLESS YOU’RE ABSOLUTELY SURE ABOUT THE CAUSE, you’d better hook up some logging tools and have me check the console for you.
 			- [ ] random node

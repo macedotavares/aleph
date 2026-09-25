@@ -962,7 +962,16 @@ X, and `descendant of X` reaches the block's children through the clone.
 node ("this node's parent", "the page this sits on"), and the shape
 criteria (has no tags, has children, placed in more than one spot).
 
-### Stage O3 — Selection model & batch operations (M)
+### Stage O3 — Selection model & batch operations (M) ✅ (shipped 2026-09-25)
+
+**Plan**: [`plans/o3-selection-batch.md`](./plans/o3-selection-batch.md)
+
+**Shipped**: Cmd+click toggles a row, Shift+click takes the visible range
+from the anchor, Cmd+drag adds a marquee, and a marquee near the top or
+bottom edge scrolls the view and keeps selecting. Tab, Shift+Tab, the
+menu's "Move N blocks to…" and "Delete N blocks" act on the top-most
+selected rows, each as one undo step. DnD and the marquee share one
+edge-scroll helper (`lib/edge-scroll.ts`).
 
 **Goal**: discrete selection, not just marquee. The most-used
 interaction in the app is currently half-built.
