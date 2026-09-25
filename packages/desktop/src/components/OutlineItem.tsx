@@ -16,7 +16,6 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useTags } from '../hooks/useTags.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
-import { useSearchTags } from '../hooks/useSearchTags.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
@@ -30,17 +29,17 @@ import { useReferencesContext } from '../contexts/ReferencesContext.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 
-import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
+import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
+import { materializeSearchAsPlain } from '../services/search-node.js'
 import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
-import type { TagUsage } from '@aleph/shared'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordRemovePlacement, recordDeletePlacementOrTrash, recordDeleteTag, recordConvertToClone, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
@@ -54,12 +53,9 @@ import { BlockRowShell } from './BlockRowShell.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
-import { BlockContextMenu, type MenuExtra } from './BlockContextMenu.js'
-import { MoveToPicker } from './picker/MoveToPicker.js'
-import { LinkLabelEditor } from './LinkLabelEditor.js'
-import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
-import { useMoveTo } from '../hooks/useMoveTo.js'
-import { ConfirmDialog } from './ConfirmDialog.js'
+import type { MenuExtra } from './BlockContextMenu.js'
+import { BlockMenu } from './BlockMenu.js'
+import { BlockTagInput } from './BlockTagInput.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 
@@ -264,20 +260,13 @@ export function OutlineItem({
   // onto its settings, so a new property shows at once what can be set.
   // Once it has a name it reads as a name, collapsed, like every other.
   const isUnnamedDefinition = hasSettingsRows && item.block.content.trim() === ''
-  // Set when the user asked to delete a tag and has not yet answered for it.
-  const [pendingTagDelete, setPendingTagDelete] = useState<
-    { tag: string; usage: TagUsage } | null
-  >(null)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   // The row the menu was opened on, so `move to…` can open its picker under
   // it once the menu has closed.
-  const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
   const menuRowRef = useRef<HTMLElement | null>(null)
   // The link pill the menu was opened on, if any, for "Edit label".
   const [menuPill, setMenuPill] = useState<HTMLElement | null>(null)
-  const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
-  const [tagInputValue, setTagInputValue] = useState('')
   // True when the input was opened by typing `#` on a pill-only row: it then
   // renders inline after the pill and reads as the `#query` the user typed,
   // the same as a first tag typed into text. The menu's "Add tag" keeps the
@@ -289,39 +278,16 @@ export function OutlineItem({
   // selection even if it shifts before they hit Enter.
   const [tagInputTargetIds, setTagInputTargetIds] = useState<string[] | null>(null)
   const { selectedIds, actionsRef: selectionActionsRef } = useSelectionContext()
-  const tagInputRef = useRef<HTMLInputElement>(null)
   // divRef is created here so merge handlers can reference it before useBlockEditor is called.
   const divRef = useRef<HTMLDivElement>(null)
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   const { navigateToTag, navigateToGraphFocused } = useNavigationContext()
 
-  useEffect(() => {
-    if (tagInputOpen) tagInputRef.current?.focus()
-  }, [tagInputOpen])
-
-  // Outside-click dismisses the menu-triggered tag input. The input's onBlur
-  // only fires when focus moves to another focusable element, so clicks on
-  // plain whitespace would otherwise leave the input open indefinitely.
-  useEffect(() => {
-    if (!tagInputOpen) return
-    function onPointerDown(e: PointerEvent) {
-      const target = e.target as Node | null
-      if (!target) return
-      const input = tagInputRef.current
-      if (input && input.contains(target)) return
-      // The autocomplete is rendered in the same wrapper, so the wrapper
-      // covers both elements. preventDefault on autocomplete buttons keeps
-      // focus on the input, so we'd never see this for legitimate selects —
-      // but we still want clicks on the autocomplete itself not to close.
-      const wrapper = input?.closest('.block-tag-input-wrapper')
-      if (wrapper && wrapper.contains(target)) return
-      setTagInputOpen(false)
-      setTagInputTargetIds(null)
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
-  }, [tagInputOpen])
+  const closeTagInput = useCallback(() => {
+    setTagInputOpen(false)
+    setTagInputTargetIds(null)
+  }, [])
   // Prevents concurrent keyboard operations on the same block (e.g. rapid Enter
   // presses that would otherwise each call createBlock with the same position).
   const isProcessing = useRef(false)
@@ -778,21 +744,8 @@ export function OutlineItem({
   // dynamic list of @mention-style links to canonical blocks elsewhere —
   // adding a child to one of them should reify locally, not propagate to the
   // canonical block.
-  const materializeSearchAsPlain = useCallback(async () => {
-    const query = await localDataService.getSearchQuery(item.block.id)
-    const results = query
-      ? await localDataService.executeSearchQuery(item.block.id, query)
-      : []
-    await historyStore.batch('search-to-plain', async () => {
-      let prevPos: string | null = null
-      for (const r of results) {
-        if (r.block.id === item.block.id) continue
-        prevPos = generateKeyBetween(prevPos, null)
-        await localDataService.createPlacement(r.block.id, item.block.id, prevPos, true)
-      }
-      await localDataService.setSearchQuery(item.block.id, { filter: null })
-      await localDataService.setBlockKind(item.block.id, null)
-    }, item.block.id)
+  const turnSearchPlain = useCallback(async () => {
+    await materializeSearchAsPlain(item.block.id)
     bump([
       `block:${item.block.id}`,
       `children:${parentBlockId}`,
@@ -816,7 +769,7 @@ export function OutlineItem({
     if (isSearchKind) {
       isProcessing.current = true
       try {
-        await materializeSearchAsPlain()
+        await turnSearchPlain()
       } finally {
         isProcessing.current = false
       }
@@ -853,7 +806,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, rowKey, item.placement?.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, materializeSearchAsPlain])
+  }, [item.block.id, rowKey, item.placement?.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, turnSearchPlain])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
@@ -1173,6 +1126,7 @@ export function OutlineItem({
     }
   }, [selfIndex, siblings, rowKey, item.placement?.position, item.block.id, parentBlockId, ctx, bump])
 
+  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering()
   const handleDeleteBlock = useCallback(async () => {
     // A property value has no placement, and every structural operation
     // below is expressed in placement terms. `decoration.structural` is
@@ -1181,56 +1135,27 @@ export function OutlineItem({
     const placement = item.placement
     if (placement === null) return
     if (PROTECTED_IDS.has(item.block.id)) return
-    // A row under the Tags anchor IS a tag. Deleting it has to delete the
-    // tag — strip it from every block carrying it — and not merely trash the
-    // heading, which is what the placement path below would do and what left
-    // the tag to be recreated by the loader on the next sync. It destroys
-    // something the user cannot see from here, so it asks first.
-    if (isTagBlock) {
-      const usage = await localDataService.getTagUsage(item.block.content)
-      setPendingTagDelete({ tag: item.block.content, usage })
-      return
-    }
     if (isProcessing.current) return
     isProcessing.current = true
     try {
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
-      // Clones have multiple placements — deleting *this rendering* must
-      // detach only the placement, not trash the underlying block (which
-      // would wipe every other rendering of the same block).
-      await historyStore.batch('delete-block', async () => {
-        if (item.placementCount > 1) {
-          // Multi-placement: detach this rendering. recordRemovePlacement
-          // captures the parent + position so undo can restore.
-          await recordRemovePlacement(
-            rowKey,
-            item.block.id,
-            parentBlockId,
-            placement.position,
-          )
-        } else {
-          // Last placement: trash only when nothing else references the
-          // block (other placements, property values, mentions). Otherwise
-          // detach the placement and let the block live as a private orphan.
-          await recordDeletePlacementOrTrash(
-            rowKey,
-            item.block.id,
-            parentBlockId,
-            placement.position,
-          )
-        }
-        await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
-      }, item.block.id)
-      // Refresh per-tag listings so a delete from a tag-page row removes
-      // the entry without a manual reload. The block's tags are local
-      // here (passed via item.tags / read into `tags`) — bump every one.
-      const tagTopics = tags.map((t) => `blocks-by-tag:${t}`)
-      bump([`children:${parentBlockId}`, `block:${item.block.id}`, ...tagTopics])
-      if (prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
+      const outcome = await deleteRendering({
+        blockId: item.block.id,
+        content: item.block.content,
+        placement: { ...placement, id: rowKey },
+        placementCount: item.placementCount,
+        parentBlockId,
+        parentPlacementId,
+        grandparentBlockId,
+        // The block's tags are local here (passed via item.tags / read
+        // into `tags`).
+        tags,
+      })
+      if (outcome === 'deleted' && prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, rowKey, item.placement?.position, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, tags])
+  }, [item.block.id, item.block.content, rowKey, item.placement, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, tags, deleteRendering])
 
   // "Remove this rendering". On a tree row that detaches the placement or
   // trashes the block; a value row removes the VALUE and leaves the block it
@@ -1374,15 +1299,6 @@ export function OutlineItem({
   )
 
 
-  // Menu-triggered tag input has its own parallel autocomplete state — the
-  // editor's `#`-driven autocomplete keys off `tagQuery`, but this input is
-  // a separate widget that needs its own results + selection bookkeeping.
-  const { tags: tagInputResults } = useSearchTags(tagInputOpen ? tagInputValue : null)
-  const [selectedTagInputIndex, setSelectedTagInputIndex] = useState(-1)
-  useEffect(() => {
-    setSelectedTagInputIndex(tagInputResults.length > 0 ? 0 : -1)
-  }, [tagInputResults])
-
 
   const applyTagInputResult = useCallback((tag: string) => {
     const targets = tagInputTargetIds
@@ -1403,16 +1319,8 @@ export function OutlineItem({
     } else {
       void addTag(tag)
     }
-    setTagInputValue('')
-    setTagInputOpen(false)
-    setTagInputTargetIds(null)
-  }, [addTag, tagInputTargetIds, bump, item.block.id])
-
-  const createTagFromTagInput = useCallback(() => {
-    const tag = canonicalTagName(tagInputValue)
-    if (!tag) return
-    applyTagInputResult(tag)
-  }, [tagInputValue, applyTagInputResult])
+    closeTagInput()
+  }, [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput])
 
   const applyTagAndAdd = useCallback(async (tag: string) => {
     isProcessing.current = true
@@ -1500,7 +1408,6 @@ export function OutlineItem({
   const openTagInputOnPillTarget = useCallback(() => {
     const target = isPill ? item.block.id : parseSoleLink(item.block.content)?.id
     if (!target) return
-    setTagInputValue('')
     setTagInputTargetIds([target])
     setTagInputInline(true)
     setTagInputOpen(true)
@@ -1919,7 +1826,6 @@ export function OutlineItem({
   // The blocks a batch from this menu acts on, when it was opened on a row
   // of a multi-selection (O3): the top-most selected rows.
   const [menuBatch, setMenuBatch] = useState<string[] | null>(null)
-  const [batchMoveAnchor, setBatchMoveAnchor] = useState<HTMLElement | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     menuRowRef.current = e.currentTarget
@@ -1934,28 +1840,32 @@ export function OutlineItem({
     setMenuBatch(batch.length > 1 ? batch : null)
   }, [rowKey, selectedIds, isVirtualPill, divRef])
   const closeMenu = useCallback(() => setMenuPos(null), [])
-  const moveTo = useMoveTo()
-  const editLinkLabel = useEditLinkLabel(divRef, item.block.id, parentBlockId)
   // `move to…` needs a placement to move: a property value has none, and
   // protected blocks stay where they are.
   const movablePlacement =
     decoration.structural && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
-  const openMoveTo = movablePlacement ? () => setMoveToAnchor(menuRowRef.current) : undefined
   const canDelete = !PROTECTED_IDS.has(item.block.id)
-  // The right-click menu comes from the BLOCK, through the same hook every
-  // other surface uses. Deriving it per surface is what left a property
-  // value cell offering three of the seven entries.
-  const menuActions = useBlockMenuActions(
-    item.block.id,
-    item.block.kind ?? null,
-    {
-      protectedBlock: PROTECTED_IDS.has(item.block.id),
-      onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
-      onKindChanged: () => {
-        ensureExpanded(rowKey)
-      },
+  // What every menu this row opens shares, whichever branch renders it.
+  const menuBase = {
+    at: menuPos,
+    onClose: closeMenu,
+    anchorRef: menuRowRef,
+    blockId: item.block.id,
+    blockKind: item.block.kind ?? null,
+    protectedBlock: PROTECTED_IDS.has(item.block.id),
+    onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
+    onKindChanged: () => {
+      ensureExpanded(rowKey)
+      // The row reads its kind from the parent's list.
+      bump([`children:${parentBlockId}`])
     },
-  )
+    canDelete,
+    onDelete: onDeleteRow,
+    deleteLabel: rowGestures?.deleteLabel,
+    editorRef: divRef,
+    parentBlockId,
+    extraItems: menuExtras,
+  }
 
   // Calendar blocks get a simplified, non-editable render. The display
   // label comes from the decoration's `contentLabel` field — for day
@@ -2009,22 +1919,13 @@ export function OutlineItem({
             />
           )) : null}
         />
-        {menuPos && (
-          <BlockContextMenu
-            x={menuPos.x}
-            y={menuPos.y}
-            onClose={closeMenu}
-            canDelete={canDelete}
-            onDelete={onDeleteRow}
-            deleteLabel={rowGestures?.deleteLabel}
-            {...menuActions}
-            extraItems={menuExtras}
-            // A calendar day is generated from the calendar, so it is the one
-            // row that cannot become a search node. Stated here, by name.
-            onTurnIntoSearch={undefined}
-            onTurnIntoPlain={undefined}
-          />
-        )}
+        <BlockMenu
+          {...menuBase}
+          movablePlacement={null}
+          // A calendar day is generated from the calendar, so it is the one
+          // row that cannot become a search node. Stated here, by name.
+          kindFixed
+        />
       </>
     )
   }
@@ -2032,67 +1933,12 @@ export function OutlineItem({
   // The tag input: boxed beside the tags when opened from the menu, inline
   // after the pill as `#query` when opened by typing `#` on a pill row.
   const tagInputField = (
-    <span className={`block-tag-input-wrapper${tagInputInline ? ' block-tag-input-wrapper--inline' : ''}`}>
-      {tagInputInline && <span className="block-tag-input-hash" aria-hidden>#</span>}
-      <input
-        ref={tagInputRef}
-        className={`block-tag-input${tagInputInline ? ' block-tag-input--inline' : ''}`}
-        value={tagInputValue}
-        placeholder={
-          tagInputInline
-            ? ''
-            : tagInputTargetIds
-              ? `tag ${tagInputTargetIds.length} blocks…`
-              : 'tag name…'
-        }
-        onChange={(e) => setTagInputValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault()
-            setSelectedTagInputIndex(i => Math.min(i + 1, tagInputResults.length - 1))
-            return
-          }
-          if (e.key === 'ArrowUp') {
-            e.preventDefault()
-            setSelectedTagInputIndex(i => Math.max(i - 1, -1))
-            return
-          }
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            if (
-              selectedTagInputIndex >= 0
-              && tagInputResults[selectedTagInputIndex] !== undefined
-            ) {
-              applyTagInputResult(tagInputResults[selectedTagInputIndex]!)
-            } else {
-              createTagFromTagInput()
-            }
-            return
-          }
-          // Backspace on an empty inline query deletes the `#` it stands for.
-          if (e.key === 'Escape' || (e.key === 'Backspace' && tagInputInline && tagInputValue === '')) {
-            e.preventDefault()
-            setTagInputOpen(false)
-            setTagInputTargetIds(null)
-          }
-        }}
-        onBlur={() => {
-          // Defer so a click on an autocomplete row (which preventDefaults
-          // its mousedown) can still apply the chosen tag.
-          setTimeout(() => {
-            setTagInputOpen(false)
-            setTagInputTargetIds(null)
-          }, 0)
-        }}
-      />
-      <TagAutocomplete
-        results={tagInputResults}
-        selectedIndex={selectedTagInputIndex}
-        query={tagInputValue}
-        onSelect={applyTagInputResult}
-        onCreate={createTagFromTagInput}
-      />
-    </span>
+    <BlockTagInput
+      inline={tagInputInline}
+      targetCount={tagInputTargetIds?.length}
+      onApply={applyTagInputResult}
+      onClose={closeTagInput}
+    />
   )
 
   return (
@@ -2394,133 +2240,23 @@ export function OutlineItem({
         </>
       ) : null}
     />
-    {pendingTagDelete && (
-      <ConfirmDialog
-        title={`Delete #${pendingTagDelete.tag}?`}
-        body={<TagDeleteWarning tag={pendingTagDelete.tag} usage={pendingTagDelete.usage} />}
-        confirmLabel="Delete tag"
-        destructive
-        onCancel={() => setPendingTagDelete(null)}
-        onConfirm={() => {
-          const tag = pendingTagDelete.tag
-          setPendingTagDelete(null)
-          void recordDeleteTag(tag).then(() => bump())
-        }}
-      />
-    )}
-    {menuPos && (
-      <BlockContextMenu
-        x={menuPos.x}
-        y={menuPos.y}
-        onClose={closeMenu}
-        onAddTag={() => {
-          setTagInputInline(false)
-          setTagInputOpen(true)
-          setTagInputValue('')
-          setTagInputTargetIds(menuMultiTagIds)
-        }}
-        addTagMultiCount={menuMultiTagIds?.length}
-        canDelete={canDelete}
-        // On a row of a multi-selection, Delete takes the whole selection.
-        onDelete={menuBatch ? () => { void selectionActionsRef.current?.deleteSelected() } : onDeleteRow}
-        deleteLabel={menuBatch ? `Delete ${menuBatch.length} blocks` : rowGestures?.deleteLabel}
-        {...menuActions}
-        extraItems={menuExtras}
-        // A search node materialises its results as real children when it
-        // turns back into a plain block, which is this surface's own
-        // business — so it overrides that one entry and takes the rest.
-        onTurnIntoPlain={isSearchKind ? () => { void materializeSearchAsPlain() } : undefined}
-        onMoveTo={menuBatch ? () => setBatchMoveAnchor(menuRowRef.current) : openMoveTo}
-        batchCount={menuBatch?.length}
-        onEditLinkLabel={menuPill ? () => setLabelPill(menuPill) : undefined}
-      />
-    )}
-    {batchMoveAnchor && menuBatch && (
-      <MoveToPicker
-        anchorEl={batchMoveAnchor}
-        blockIds={menuBatch}
-        parentId={null}
-        onClose={() => setBatchMoveAnchor(null)}
-        onMove={(destinationId) => {
-          selectionActionsRef.current?.moveSelectedTo(destinationId).catch((err: unknown) => {
-            console.error('move to… refused', err)
-          })
-        }}
-      />
-    )}
-    {labelPill && (
-      <LinkLabelEditor
-        pill={labelPill}
-        onSave={(label) => { void editLinkLabel(labelPill, label) }}
-        onClose={() => setLabelPill(null)}
-      />
-    )}
-    {moveToAnchor && movablePlacement && (
-      <MoveToPicker
-        anchorEl={moveToAnchor}
-        blockIds={[item.block.id]}
-        parentId={movablePlacement.parentId}
-        onClose={() => setMoveToAnchor(null)}
-        onMove={(destinationId) => {
-          moveTo(movablePlacement, destinationId).catch((err: unknown) => {
-            // The main process refuses a destination inside the block
-            // itself, reachable through a clone the picker's ancestor
-            // check can't see. Nothing moved.
-            console.error('move to… refused', err)
-          })
-        }}
-      />
-    )}
-    </>
-  )
-}
-/**
- * What deleting a tag costs, in sentences.
- *
- * Both counts appear because they are affected differently: the blocks lose
- * the tag, the search nodes keep a filter naming a tag nothing carries and go
- * on returning nothing until someone edits them. A zero drops its clause
- * entirely — "It is on 0 blocks" is a sentence about nothing.
- */
-function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
-  const { blockCount, searchNodeCount } = usage
-  const clauses: ReactNode[] = []
-  if (blockCount > 0) {
-    clauses.push(
-      <span key="blocks">
-        It is on <strong>{blockCount} {blockCount === 1 ? 'block' : 'blocks'}</strong>
-      </span>,
-    )
-  }
-  if (searchNodeCount > 0) {
-    clauses.push(
-      <span key="searches">
-        <strong>{searchNodeCount} {searchNodeCount === 1 ? 'search node' : 'search nodes'}</strong>
-        {' '}filter on it
-      </span>,
-    )
-  }
-  return (
-    <>
-      {clauses.length > 0 && (
-        <p>
-          {clauses.map((c, i) => (
-            <span key={i}>
-              {i > 0 && ', and '}
-              {c}
-            </span>
-          ))}
-          .
-        </p>
-      )}
-      <p>
-        {clauses.length === 0
-          ? `Nothing carries #${tag}.`
-          : 'The tag is removed everywhere. Property values are kept.'}
-      </p>
-      {searchNodeCount > 0 && (
-        <p>Those searches will stop matching until you edit them.</p>
-      )}
+    {tagDeleteDialog}
+    <BlockMenu
+      {...menuBase}
+      movablePlacement={movablePlacement}
+      onAddTag={() => {
+        setTagInputInline(false)
+        setTagInputOpen(true)
+        setTagInputTargetIds(menuMultiTagIds)
+      }}
+      addTagMultiCount={menuMultiTagIds?.length}
+      batch={menuBatch ? {
+        blockIds: menuBatch,
+        moveTo: (destinationId) => selectionActionsRef.current?.moveSelectedTo(destinationId) ?? Promise.resolve(),
+        delete: () => { void selectionActionsRef.current?.deleteSelected() },
+      } : null}
+      pill={menuPill}
+    />
     </>
   )
 }

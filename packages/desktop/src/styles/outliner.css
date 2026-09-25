@@ -742,6 +742,12 @@ body.outliner-dnd-active * {
   top: 100%;
 }
 
+/* Under a hoisted title the input is one more item in the tag line, whose
+   gap already spaces it. */
+.hoist-title-tags .block-tag-input-wrapper {
+  margin: 0;
+}
+
 /* `#` typed on a pill-only row. The pill and the query share one line, the
    pill sized to itself instead of filling the cell. */
 .pill-row-slot {

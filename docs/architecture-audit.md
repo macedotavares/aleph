@@ -508,8 +508,11 @@ the principle. Don't accidentally regress these.
   is context-driven (full conditional render with same primitive),
   not parallel.
 - **`BlockRowShell`** is genuinely layout-only. Good shape.
-- **Hoist titles** in `Outliner.tsx` and `TagView.tsx` now share the
-  `.hoist-title` contentEditable pattern (recently unified).
+- **Hoist titles**: `HoistTitle` in `Outliner.tsx` is the only one
+  (`TagView` is deleted). Since O4 (2026-09-25) it shares the row's menu
+  (`BlockMenu`), tag input (`BlockTagInput`) and delete
+  (`useDeleteRendering`), and sits in the row arrow order. It is still its
+  own renderer; see R12.
 - **Property values** route through `PropertyValueOutlineItem` →
   `OutlineItem` → `BlockRowShell` since 2026-09-24. The wrapper supplies
   the field's gestures and a decoration; everything else is the primitive.
@@ -560,6 +563,7 @@ evidence.
 | **R9**. Fix V9: remove or replace `BreadcrumbBar`'s `'Home'` fallback | minor | not started | Decide between asserting on unknown root (surfaces upstream routing bugs immediately) and deriving the label from block content (forgiving, but hides bugs). Either way the literal `'Home'` should not ship. Tag-anchor case already routed away in `GlobalSearch.tsx` (2026-05-12); this is the residual latent path. |
 | **R10**. Tag schema bindings should be child placements of the tag block | moderate | ✅ shipped 2026-09-22 | Done as stage 5 of the tag & property outline program (`plans/fields-template-containers.md`). Each binding is now a `ref:` clone under the tag's `:KIND: fields` container, so reorder and DnD move the binding placement itself and the `reorder_tag_properties` shim moves both in step. `tag_properties` remains as the derived index, which is CLAUDE.md's own division: the org file is the truth, SQLite is rebuilt from it. Original note follows. — Today `tag_properties.position` drives schema order, but TagSchemaList rows render OutlineItems whose canonical placement is under `PROPERTIES_BLOCK_ID`. The canvas-level reorder hooks (Cmd+↑/↓, DnD) move the *Properties* placement, not the tag's schema order, so a shim handler in `TagView.tsx` (2026-05-13) wires Cmd+↑/↓ to a new `reorder_tag_properties` command. Proper fix: represent each schema binding as an `is_reference=1` placement under the tag block — the existing reorder mechanism then "just works" and `tag_properties` becomes a derived index (or drops entirely). Same pattern as Stage 3's options-as-children redesign. Ship-ready follow-up to retire the shim. |
 | **R11**. Fix V10: extract a "pill-mode editor" decoration that any editable block surface can opt into | critical | ✅ shipped 2026-05-21 | `packages/desktop/src/hooks/usePillModeEditor.ts` owns the full contract (atomic-pill seed, `isPill` / `isEditingPill` / `isPillSelected` state, data-selected DOM mirror, double-click to edit, two-step Backspace/Delete + arrow-key pill selection, reify-on-type via consumer-supplied `onReifyOnType` callback, "editing in N places" badge state, canonical-content sync, auto-exit edit mode when count drops). Both `OutlineItem` and `PropertyValueOutlineItem` consume it; the surface-specific bits (placement-detach vs property-value-unbind, reify via `recordReifyPlacementToWrapper` vs library-placed-wrapper + `recordRebindPropertyValueRef`) live in the consumer and pass in as callbacks. Sidebar pinned tree now derives `isClone` from `placementCount + propValueRefCount > 1` instead of hardcoding false. Reference-section rows (`ListedBlockEntry`, `ClonedBlockEntry`, `TagView` schema rows) still pass `informational: true` to `OutlineItem`, which suppresses pill mode — recorded as an acceptable deviation. The pending instant pill ⇄ link transition rework (`project_pill_caret_revisit.md`) now has a clear extraction point: the hook is the natural home for both the focus-preservation and the auto-space refinements when that work lands. |
+| **R12**. `HoistTitle` is its own renderer of the hoisted block | moderate | filed 2026-09-25 | O4 gave the title the row's menu, tag input and delete through shared components (`BlockMenu`, `BlockTagInput`, `useDeleteRendering`), so those can no longer drift. The title still draws its own editor, tags and chips, so any row affordance added to `OutlineItem` alone (a new trailing decoration, a keyboard gesture) skips it. The full fix renders the title through `OutlineItem` with a title decoration. What that decoration has to switch off, found while planning O4: blur auto-trash of an empty row and sole-link → clone conversion (an emptied or link-only title would be deleted or turned into a pill), Enter-split, Tab/Shift+Tab, Backspace-merge and delete-on-empty, Cmd+Shift+↑/↓, drag, marquee selection, the bullet, the children / properties / references slots (the shell renders those below the title), and pill mode. It also has to keep the hoist morph (`BlockTitleText`), the search placeholder and single-line paste. |
 
 **Recommended sequencing:**
 - **R0 → R1 → R2** is the critical path. R0 is foundational; R1 closes
@@ -582,6 +586,8 @@ evidence.
   (tag inheritance) — that stage adds more `tag_properties` semantics,
   which would all need migrating once schema bindings become real
   placements.
+- **R12** is worth doing once the row's decoration contract settles after
+  O5/O6; each new row affordance until then is a place to check the title.
 - **R11** shipped 2026-05-21. `usePillModeEditor` is now the canonical
   home for pill behavior. Future surfaces that need pill semantics
   (e.g. future editable contexts that today fall back to the simpler

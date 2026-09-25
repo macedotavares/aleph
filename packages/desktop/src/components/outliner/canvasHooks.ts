@@ -1008,6 +1008,9 @@ export function useOutlinerShortcuts(
 // it was lost by accident, and lets ArrowUp/ArrowDown/Enter resume when
 // nothing holds focus.
 
+// The hoisted title matches too (it carries its block id), so it is a row
+// here like any other: the row above the first one, where a keyboard hoist
+// lands, and what a view with no children resumes on.
 const ROW_FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]'
 // Anything that owns the keyboard while it is open.
 const KEYBOARD_OWNER = '.overlay-surface, [role="dialog"], .global-search-modal'
@@ -1023,11 +1026,6 @@ interface RememberedRow {
 
 function rowFocusables(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(ROW_FOCUSABLE))
-}
-
-// A hoisted block with no children still has its editable title.
-function titleFocusable(container: HTMLElement): HTMLElement | null {
-  return container.querySelector<HTMLElement>('.hoist-title[contenteditable="true"]')
 }
 
 function focusRowAtEnd(target: HTMLElement): void {
@@ -1102,7 +1100,7 @@ export function useFocusKeeper(
     /** The remembered row if it is still here, else its nearest neighbour. */
     function resumeTarget(): HTMLElement | null {
       const all = rowFocusables(container!)
-      if (all.length === 0) return titleFocusable(container!)
+      if (all.length === 0) return null
       const r = remembered
       if (r === null) return null
       // Still connected AND still a row focusable: React can reuse a node
@@ -1194,8 +1192,7 @@ export function useFocusKeeper(
       const all = rowFocusables(container!)
       const target =
         resumeTarget() ??
-        (e.key === 'ArrowUp' ? all[all.length - 1] : all[0]) ??
-        titleFocusable(container!)
+        (e.key === 'ArrowUp' ? all[all.length - 1] : all[0])
       if (!target) return
       e.preventDefault()
       focusRowAtEnd(target)

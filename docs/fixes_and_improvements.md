@@ -239,9 +239,9 @@
 			- [x] BUG: double clicking 2026-07-31 (and many other value nodes) in the graph opens an empty page with “Home” as the sole breadcrumb. There’s no “Home” anywhere else. The node with that particular name is actually in Library > Customer Insights Pipeline > Deadline [which is a property]. Double clicking on these value nodes in the graph should take us to the same type of view that we get when we click on them inside value fields.
 			- [x] graph pan, zoom, filtering (and all panel options) should persist across visits to the section.
 			- [x] when searching the graph, the automatic zoom to fit should take into account the presence or absence of the sidebar. Currently, some matching nodes appear behind it.
-			- [ ] node titles
-				- [ ] make them reachable via keyboard (arrow up/down)
-				- [ ] add contextual right-click menu (except on main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
+			- [x] node titles (✅ 2026-09-25, `docs/plans/o4-titles-as-rows.md`)
+				- [x] make them reachable via keyboard (arrow up/down)
+				- [x] add contextual right-click menu (except on main sections, of course). allow the same operations. Make sure to use the same component, so that changes propagate to both.
 			- [x] make sure something always has focus when viewing an outline, even after deletion, hoisting, etc. so as not to interrupt keyboard navigation. (✅ 2026-09-25, `docs/plans/keyboard-focus-continuity.md`)
 			- [ ] when we added preset options to properties, we did that on the “text” type, and now we’re left with no a way to enter free content in value fields.
 				- **Narrowed 2026-08-28**: typing free text into an *empty* value field works, and the popup list is advisory (prior values for the same property, not a configured option set). The actual defect: once a value has been bound to an existing block by picking a suggestion, it becomes a clone pill and nothing can be typed alongside it — a value can hold a pill *or* text, never both. Unlike a normal outline row.

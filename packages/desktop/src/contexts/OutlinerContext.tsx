@@ -61,7 +61,9 @@ export function useOutlinerContext() {
 
 // Focusable rows for keyboard navigation: contentEditable editors AND
 // non-editable pill widgets (resting clone / sole-link rows). Both carry
-// `data-block-id`; the widget additionally carries `data-pill-widget`.
+// `data-block-id`; the widget additionally carries `data-pill-widget`. The
+// hoisted title is one too (`data-title-row`), first in document order, so
+// ArrowUp from the first row reaches it.
 const FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]'
 
 function getFocusables(container: HTMLDivElement): HTMLDivElement[] {
@@ -225,14 +227,16 @@ export function OutlinerProvider({
   // pill widget between two editors is the true neighbor — and merging text
   // INTO a clone would mutate canonical content for every rendering, so a
   // widget neighbor returns null (the merge no-ops at the pill boundary).
+  // The hoisted title is a neighbour for arrows but never for a merge: the
+  // first row's text does not belong in the block it sits under.
   const getPrevEditorInfo = useCallback(
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
       const focusables = getFocusables(containerRef.current)
-      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId)
+      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId && el.dataset.titleRow === undefined)
       if (idx <= 0) return null
       const el = focusables[idx - 1]
-      if (!el || !el.isContentEditable) return null
+      if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null
       return { el, blockId: el.dataset.blockId! }
     },
     [containerRef],
@@ -242,10 +246,10 @@ export function OutlinerProvider({
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
       const focusables = getFocusables(containerRef.current)
-      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId)
+      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId && el.dataset.titleRow === undefined)
       if (idx < 0 || idx >= focusables.length - 1) return null
       const el = focusables[idx + 1]
-      if (!el || !el.isContentEditable) return null
+      if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null
       return { el, blockId: el.dataset.blockId! }
     },
     [containerRef],

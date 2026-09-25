@@ -1,0 +1,157 @@
+import { useCallback, useState } from 'react'
+import type { ReactNode } from 'react'
+import { TAGS_BLOCK_ID, type Placement, type TagUsage } from '@aleph/shared'
+import { ConfirmDialog } from '../components/ConfirmDialog.js'
+import { useDataVersion } from '../contexts/DataVersion.js'
+import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
+import {
+  historyStore,
+  recordDeletePlacementOrTrash,
+  recordDeleteTag,
+  recordRemovePlacement,
+} from '../services/history/index.js'
+import { localDataService } from '../services/local-data-service.js'
+
+/** One rendering of a block, as much as deleting it needs. */
+export interface RenderingToDelete {
+  blockId: string
+  /** The block's text. For a tag block, the tag's name. */
+  content: string
+  placement: Placement
+  /** Every placement of the block; above one, only this one goes. */
+  placementCount: number
+  /** The block this rendering sits under, as the surface renders it. */
+  parentBlockId: string
+  /** For collapsing a sole-link wrapper parent the delete leaves empty. */
+  parentPlacementId: string | null
+  grandparentBlockId: string | null
+  /** The block's tags, whose listings drop the entry. */
+  tags: string[]
+}
+
+/**
+ * What "Delete block" means for one rendering, for every surface that offers
+ * it: an outline row, and a hoisted title standing for its row in the parent
+ * view.
+ *
+ * - A block with several placements loses only this one.
+ * - The last placement is trashed, unless something else references the
+ *   block, which then lives on as a private orphan.
+ * - A tag block deletes the TAG: it is stripped from every block carrying
+ *   it. Trashing only the heading left the loader to recreate the tag on the
+ *   next sync. That destroys something the user cannot see from here, so it
+ *   asks first, through the dialog this hook returns.
+ *
+ * `deleteRendering` resolves `'deleted'` once the delete has landed, or
+ * `'confirming'` when it opened the dialog. `onDeleted` runs after either
+ * path completes, the tag path included.
+ */
+export function useDeleteRendering(onDeleted?: () => void): {
+  deleteRendering: (r: RenderingToDelete) => Promise<'deleted' | 'confirming'>
+  confirmDialog: ReactNode
+} {
+  const { bump } = useDataVersion()
+  // Set when the user asked to delete a tag and has not yet answered for it.
+  const [pendingTagDelete, setPendingTagDelete] = useState<{ tag: string; usage: TagUsage } | null>(null)
+
+  const deleteRendering = useCallback(async (r: RenderingToDelete): Promise<'deleted' | 'confirming'> => {
+    if (r.placement.parentId === TAGS_BLOCK_ID) {
+      const usage = await localDataService.getTagUsage(r.content)
+      setPendingTagDelete({ tag: r.content, usage })
+      return 'confirming'
+    }
+    // Clones have multiple placements — deleting *this rendering* must
+    // detach only the placement, not trash the underlying block (which
+    // would wipe every other rendering of the same block).
+    await historyStore.batch('delete-block', async () => {
+      if (r.placementCount > 1) {
+        // Multi-placement: detach this rendering. recordRemovePlacement
+        // captures the parent + position so undo can restore.
+        await recordRemovePlacement(r.placement.id, r.blockId, r.parentBlockId, r.placement.position)
+      } else {
+        // Last placement: trash only when nothing else references the
+        // block (other placements, property values, mentions). Otherwise
+        // detach the placement and let the block live as a private orphan.
+        await recordDeletePlacementOrTrash(r.placement.id, r.blockId, r.parentBlockId, r.placement.position)
+      }
+      await maybeCollapseWrapper(r.parentBlockId, r.parentPlacementId, r.grandparentBlockId, bump)
+    }, r.blockId)
+    // Refresh per-tag listings so a delete from a tag-page row removes the
+    // entry without a manual reload.
+    const tagTopics = r.tags.map((t) => `blocks-by-tag:${t}`)
+    bump([`children:${r.parentBlockId}`, `block:${r.blockId}`, ...tagTopics])
+    onDeleted?.()
+    return 'deleted'
+  }, [bump, onDeleted])
+
+  const confirmDialog = pendingTagDelete && (
+    <ConfirmDialog
+      title={`Delete #${pendingTagDelete.tag}?`}
+      body={<TagDeleteWarning tag={pendingTagDelete.tag} usage={pendingTagDelete.usage} />}
+      confirmLabel="Delete tag"
+      destructive
+      onCancel={() => setPendingTagDelete(null)}
+      onConfirm={() => {
+        const tag = pendingTagDelete.tag
+        setPendingTagDelete(null)
+        void recordDeleteTag(tag).then(() => {
+          bump()
+          onDeleted?.()
+        })
+      }}
+    />
+  )
+
+  return { deleteRendering, confirmDialog }
+}
+
+/**
+ * What deleting a tag costs, in sentences.
+ *
+ * Both counts appear because they are affected differently: the blocks lose
+ * the tag, the search nodes keep a filter naming a tag nothing carries and go
+ * on returning nothing until someone edits them. A zero drops its clause
+ * entirely — "It is on 0 blocks" is a sentence about nothing.
+ */
+function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
+  const { blockCount, searchNodeCount } = usage
+  const clauses: ReactNode[] = []
+  if (blockCount > 0) {
+    clauses.push(
+      <span key="blocks">
+        It is on <strong>{blockCount} {blockCount === 1 ? 'block' : 'blocks'}</strong>
+      </span>,
+    )
+  }
+  if (searchNodeCount > 0) {
+    clauses.push(
+      <span key="searches">
+        <strong>{searchNodeCount} {searchNodeCount === 1 ? 'search node' : 'search nodes'}</strong>
+        {' '}filter on it
+      </span>,
+    )
+  }
+  return (
+    <>
+      {clauses.length > 0 && (
+        <p>
+          {clauses.map((c, i) => (
+            <span key={i}>
+              {i > 0 && ', and '}
+              {c}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+      <p>
+        {clauses.length === 0
+          ? `Nothing carries #${tag}.`
+          : 'The tag is removed everywhere. Property values are kept.'}
+      </p>
+      {searchNodeCount > 0 && (
+        <p>Those searches will stop matching until you edit them.</p>
+      )}
+    </>
+  )
+}

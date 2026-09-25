@@ -993,7 +993,21 @@ a working precedent to follow rather than invent.
 shift+click across nesting levels, then indent, outdent, move and
 delete it; confirm undo restores the whole batch as one step.
 
-### Stage O4 — Focus continuity & titles as rows (S)
+### Stage O4 — Focus continuity & titles as rows (S) ✅ (shipped 2026-09-25)
+
+**Plan**: [`plans/o4-titles-as-rows.md`](./plans/o4-titles-as-rows.md)
+
+**Shipped**: the hoisted title is a row focusable, first in the arrow order:
+ArrowUp from the first row reaches it, ArrowDown leaves it, and a keyboard
+hoist or deleting the first row lands the caret in it. Merges never reach it.
+Its right-click menu is the row's, through one new `BlockMenu` component
+(menu, Move to… picker, link-label editor) that rows and titles both mount.
+The title's entries act on the block's row in the parent view: Add tag opens
+the same `BlockTagInput`, Delete runs the same `useDeleteRendering` (a tag
+asks first) and returns to the parent, Move to… keeps the view and moves the
+breadcrumbs. Turning a search node plain keeps its results on every surface.
+Calendar titles are unchanged; the full §10 fix (the title rendered by
+`OutlineItem`) is audit item R12.
 
 **Goal**: keyboard navigation never dead-ends, and the hoisted title
 is a first-class row.

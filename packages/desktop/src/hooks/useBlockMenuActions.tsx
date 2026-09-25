@@ -13,6 +13,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { PINNED_BUMP_TOPIC, useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { materializeSearchAsPlain } from '../services/search-node.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -43,6 +44,11 @@ export interface BlockMenuActions {
 export interface BlockMenuOptions {
   /** Anchors and other protected blocks offer none of this. */
   protectedBlock?: boolean
+  /**
+   * The block's kind is not the user's to change here: a calendar day is
+   * generated from the calendar, so it cannot become a search node.
+   */
+  kindFixed?: boolean
   /** Called after a kind change, so the surface can reveal what appeared. */
   onKindChanged?: (() => void) | undefined
   /**
@@ -61,7 +67,7 @@ export function useBlockMenuActions(
   const { bump } = useDataVersion()
   const { navigateToGraphFocused } = useNavigationContext()
   const isPinned = useIsPinned(blockId)
-  const { protectedBlock = false, onKindChanged, onTagPage = false } = opts
+  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false } = opts
   const isSearchKind = blockKind === 'search'
   // A container (Fields, Template, Options) is identified by its kind, so
   // turning one into a search node would erase a tag's schema, its template
@@ -70,6 +76,7 @@ export function useBlockMenuActions(
   // offered the conversion; the main process refuses it as well.
   const definitionIds = usePropertyDefinitionIds()
   const kindIsFixed =
+    surfaceKindFixed ||
     (blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) ||
     (definitionIds?.has(blockId) ?? false)
 
@@ -84,12 +91,12 @@ export function useBlockMenuActions(
     bump([`block:${blockId}`, `search:${blockId}`])
   }, [blockId, bump, onKindChanged])
 
+  // The results become reference children, so a search turned plain keeps
+  // what it found — on every surface, since that is about the block.
   const turnIntoPlain = useCallback(async () => {
-    await historyStore.batch('turn-into-plain', async () => {
-      await localDataService.setBlockKind(blockId, null)
-    }, blockId)
+    await materializeSearchAsPlain(blockId)
     onKindChanged?.()
-    bump([`block:${blockId}`, `search:${blockId}`])
+    bump([`block:${blockId}`, `children:${blockId}`, `search:${blockId}`])
   }, [blockId, bump, onKindChanged])
 
   // "Turn into Fields / Template" (decision C3's menu half). Asked again on
@@ -133,7 +140,7 @@ export function useBlockMenuActions(
       : undefined,
     onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
     onTurnIntoSearch: !isSearchKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
-    onTurnIntoPlain: isSearchKind ? turnIntoPlain : undefined,
+    onTurnIntoPlain: isSearchKind && !surfaceKindFixed ? turnIntoPlain : undefined,
     onTurnIntoFields: promotions.includes(FIELDS_KIND) ? () => turnIntoContainer(FIELDS_KIND) : undefined,
     onTurnIntoTemplate: promotions.includes(TEMPLATE_KIND) ? () => turnIntoContainer(TEMPLATE_KIND) : undefined,
   }

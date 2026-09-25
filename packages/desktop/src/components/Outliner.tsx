@@ -1,6 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { generateKeyBetween, DAYS_BLOCK_ID, FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, type TagContainerKind } from '@aleph/shared'
+import { generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, type TagContainerKind } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -29,6 +29,10 @@ import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, s
 import { useTags } from '../hooks/useTags.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
+import { BlockMenu } from './BlockMenu.js'
+import { BlockTagInput } from './BlockTagInput.js'
+import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
+import { useRowUnder } from '../hooks/useRowUnder.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { formatDayLabel, parseDateFromCalendar, type CalendarMeta } from '../lib/calendar.js'
 import '../styles/outliner.css'
@@ -41,6 +45,8 @@ function HoistTitle({
   ancestorIds,
   morphSourceId,
   onHoist,
+  onDeleted,
+  onRelocated,
 }: {
   blockId: string
   // Hoist-stack ancestors of this block, root → parent order. Used to
@@ -56,10 +62,15 @@ function HoistTitle({
   // animation runs.
   morphSourceId: string | null
   onHoist: (id: string, ancestors: string[], fullPath?: string[]) => void
+  // The title's block was deleted from its menu: leave for the parent view.
+  onDeleted: () => void
+  // The title's block was moved from its menu: its breadcrumbs changed.
+  onRelocated: () => void
 }) {
   const { block } = useBlock(blockId)
   const ref = useRef<HTMLDivElement>(null)
   const { bump } = useDataVersion()
+  const ctx = useOutlinerContext()
 
   // Decoration for the hoisted block — surfaces trailing chips (e.g.
   // TypeChip + MultiFlag for a hoisted property def) in the title row,
@@ -218,22 +229,80 @@ function HoistTitle({
       e.preventDefault()
       return
     }
+    // The title is the row above the first one: plain ArrowUp / ArrowDown
+    // move between rows exactly as they do in a row's editor
+    // (`useBlockEditor`), caret column kept.
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      const col = ref.current ? getCursorOffset(ref.current) : undefined
+      if (e.key === 'ArrowUp') ctx.focusPrev(col)
+      else ctx.focusNext(col)
+      return
+    }
     // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —
     // contentEditable native undo is suppressed there via preventDefault in
     // the capture phase.
-  }, [tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag])
+  }, [tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag, ctx])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
   )
 
+  // The right-click menu: the row's menu, through the same component. The
+  // title stands for the block's row in the parent view — the placement
+  // under the breadcrumb parent, which is the canonical one for a clone — so
+  // Move to… and Delete act on that row. An anchor is a main section and has
+  // no menu, the same as its section title.
+  const parentId = ancestorIds[ancestorIds.length - 1] ?? null
+  const grandparentId = ancestorIds[ancestorIds.length - 2] ?? null
+  const row = useRowUnder(blockId, parentId)
+  const hasMenu = !ANCHOR_BLOCK_IDS.has(blockId)
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
+  const [menuPill, setMenuPill] = useState<HTMLElement | null>(null)
+  const [tagInputOpen, setTagInputOpen] = useState(false)
+  const closeMenu = useCallback(() => setMenuPos(null), [])
+  const closeTagInput = useCallback(() => setTagInputOpen(false), [])
+  const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted)
+
+  const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!hasMenu) return
+    // The settings rows of a hoisted definition are their own controls.
+    if (e.target instanceof Element && e.target.closest('.settings-rows')) return
+    e.preventDefault()
+    const pill = e.target instanceof Element ? e.target.closest<HTMLElement>('.inline-link[data-link-id]') : null
+    setMenuPill(pill && ref.current?.contains(pill) ? pill : null)
+    setMenuPos({ x: e.clientX, y: e.clientY })
+  }, [hasMenu])
+
+  const handleDelete = useCallback(async () => {
+    if (!row || !parentId) return
+    // What collapses a sole-link wrapper parent the delete leaves empty: its
+    // own placement, one level further up.
+    const parentRow = grandparentId
+      ? (await localDataService.getChildren(grandparentId)).find((c) => c.block.id === parentId)
+      : undefined
+    await deleteRendering({
+      blockId,
+      content: row.block.content,
+      placement: row.placement,
+      placementCount: row.placementCount,
+      parentBlockId: parentId,
+      parentPlacementId: parentRow?.placement.id ?? null,
+      grandparentBlockId: grandparentId,
+      tags,
+    })
+  }, [row, parentId, grandparentId, blockId, tags, deleteRendering])
+
   return (
     <motion.div
+      ref={wrapperRef}
       className="hoist-title-wrapper"
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: MOTION.base, ease: MOTION.ease }}
+      onContextMenu={handleContextMenu}
     >
       <BlockTitleText
         morphId={morphSourceId}
@@ -242,6 +311,10 @@ function HoistTitle({
         <div
           ref={ref}
           className="hoist-title"
+          // A row focusable (`OutlinerContext`'s FOCUSABLE), so the arrows
+          // reach it. `data-title-row` keeps it out of text merges.
+          data-block-id={blockId}
+          data-title-row=""
           data-placeholder={block?.kind === 'search' ? UNTITLED_SEARCH_LABEL : undefined}
           contentEditable
           suppressContentEditableWarning
@@ -274,7 +347,7 @@ function HoistTitle({
         // affordances: the rule the program exists to enforce.
         <PropertySettingsRows propertyId={blockId} />
       )}
-      {tags.length > 0 && (
+      {(tags.length > 0 || tagInputOpen) && (
         <div className="hoist-title-tags">
           {tags.map((tag) => (
             <span key={tag} className="block-tag">
@@ -294,6 +367,15 @@ function HoistTitle({
               </button>
             </span>
           ))}
+          {tagInputOpen && (
+            <BlockTagInput
+              onApply={(tag) => {
+                void addTag(tag)
+                closeTagInput()
+              }}
+              onClose={closeTagInput}
+            />
+          )}
         </div>
       )}
       {tagQuery !== null && (
@@ -305,6 +387,29 @@ function HoistTitle({
           onCreate={createTagFromQuery}
         />
       )}
+      {hasMenu && (
+        <BlockMenu
+          at={menuPos}
+          onClose={closeMenu}
+          anchorRef={wrapperRef}
+          blockId={blockId}
+          blockKind={block?.kind ?? null}
+          movablePlacement={row?.placement ?? null}
+          onMoved={onRelocated}
+          protectedBlock={false}
+          // The main process answers whether it can become Fields or
+          // Template; asking is only worth it somewhere under a tag.
+          onTagPage={ancestorIds.includes(TAGS_BLOCK_ID)}
+          onKindChanged={() => bump([`children:${parentId ?? 'null'}`])}
+          onAddTag={() => setTagInputOpen(true)}
+          canDelete={row !== null}
+          onDelete={() => { void handleDelete() }}
+          pill={menuPill}
+          editorRef={ref}
+          parentBlockId={parentId}
+        />
+      )}
+      {tagDeleteDialog}
     </motion.div>
   )
 }
@@ -837,6 +942,21 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
     [navigateTo],
   )
 
+  // The hoisted block moved (its title's Move to…): the view stays on it and
+  // the breadcrumbs follow it to where it now lives.
+  const refreshHoistPath = useCallback(async () => {
+    const blockId = hoistedRef.current
+    try {
+      const breadcrumbs = await localDataService.getBlockBreadcrumbs(blockId)
+      if (breadcrumbs.ancestors.length === 0) return
+      setHoistStack(breadcrumbs.ancestors)
+      setPropertyContext(breadcrumbs.propertyContext)
+      navigateToBlock(blockId, breadcrumbs.ancestors, breadcrumbs.propertyContext)
+    } catch {
+      // Gone meanwhile; nothing to follow.
+    }
+  }, [navigateToBlock])
+
   // Per-view collapse storage key. Each section root (calendar/library/
   // properties and any standalone block view) keeps its own expansion state
   // so a node expanded in one workspace view doesn't appear expanded
@@ -856,13 +976,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
         <div className="section-title">{title}</div>
       ) : title && hoistedBlockId !== rootId ? (
         <AnimatePresence mode="popLayout" initial={false}>
-          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
+          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
         </AnimatePresence>
       ) : showCalendarTitle ? (
         <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
       ) : showHoistTitle ? (
         <AnimatePresence mode="popLayout" initial={false}>
-          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} />
+          <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} morphSourceId={morphSourceId} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
         </AnimatePresence>
       ) : null}
       {hoistedBlockId !== rootId && (

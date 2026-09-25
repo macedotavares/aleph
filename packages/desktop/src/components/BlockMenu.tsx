@@ -1,0 +1,166 @@
+import { useState } from 'react'
+import type { Placement } from '@aleph/shared'
+import { BlockContextMenu, type MenuExtra } from './BlockContextMenu.js'
+import { LinkLabelEditor } from './LinkLabelEditor.js'
+import { MoveToPicker } from './picker/MoveToPicker.js'
+import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
+import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
+import { useMoveTo } from '../hooks/useMoveTo.js'
+
+/** A multi-selection the menu was opened on: the top-most selected rows. */
+export interface MenuBatch {
+  blockIds: string[]
+  moveTo: (destinationId: string) => Promise<void>
+  delete: () => void
+}
+
+interface BlockMenuProps {
+  /** Where the menu opened; null while it is closed. */
+  at: { x: number; y: number } | null
+  onClose: () => void
+  /** What the pickers open under, once the menu itself has closed. */
+  anchorRef: React.RefObject<HTMLElement | null>
+  blockId: string
+  blockKind: string | null
+  /**
+   * The placement this rendering stands for. Move to… moves it; null hides
+   * the entry (a property value has none, a protected block stays put).
+   */
+  movablePlacement: Placement | null
+  /** After Move to… has moved it. */
+  onMoved?: (() => void) | undefined
+  protectedBlock: boolean
+  /** The block's kind is not the user's to change here (a calendar day). */
+  kindFixed?: boolean | undefined
+  /** The rendering sits on a tag page: it may become the tag's Fields or Template. */
+  onTagPage?: boolean | undefined
+  /** After a kind change, so the surface can reveal what appeared. */
+  onKindChanged?: (() => void) | undefined
+  onAddTag?: (() => void) | undefined
+  addTagMultiCount?: number | undefined
+  canDelete: boolean
+  onDelete: () => void
+  deleteLabel?: string | undefined
+  batch?: MenuBatch | null | undefined
+  /** A link pill in the rendering's own text that the menu was opened on. */
+  pill?: HTMLElement | null | undefined
+  /** The editor holding the rendering's text, where that pill lives. */
+  editorRef: React.RefObject<HTMLElement | null>
+  /** The block the rendering sits under, refreshed after a label edit. */
+  parentBlockId: string | null
+  extraItems?: MenuExtra[] | undefined
+}
+
+/**
+ * A block's right-click menu, and everything the menu opens: the Move to…
+ * picker (for one placement or a selection) and the link-label editor.
+ *
+ * One component for every rendering of a block that has a menu — an outline
+ * row, a calendar row, a hoisted title — so an entry added here reaches all
+ * of them. The entries that come from the block itself are
+ * `useBlockMenuActions`; a surface passes only what it alone knows: where
+ * the rendering sits, whether it can be tagged, what Delete removes.
+ *
+ * Mount it for as long as the surface is mounted, not only while the menu is
+ * open: the pickers outlive the menu.
+ */
+export function BlockMenu({
+  at,
+  onClose,
+  anchorRef,
+  blockId,
+  blockKind,
+  movablePlacement,
+  onMoved,
+  protectedBlock,
+  kindFixed,
+  onTagPage,
+  onKindChanged,
+  onAddTag,
+  addTagMultiCount,
+  canDelete,
+  onDelete,
+  deleteLabel,
+  batch,
+  pill,
+  editorRef,
+  parentBlockId,
+  extraItems,
+}: BlockMenuProps) {
+  // The right-click menu comes from the BLOCK, through the same hook every
+  // surface uses. Deriving it per surface is what left a property value
+  // cell offering three of the seven entries.
+  const menuActions = useBlockMenuActions(blockId, blockKind, {
+    protectedBlock,
+    kindFixed: kindFixed ?? false,
+    onTagPage: onTagPage ?? false,
+    onKindChanged,
+  })
+  const moveTo = useMoveTo()
+  const editLinkLabel = useEditLinkLabel(editorRef, blockId, parentBlockId)
+  const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
+  // The selection the batch picker moves, kept past the menu's close.
+  const [batchMove, setBatchMove] = useState<{ anchor: HTMLElement | null; batch: MenuBatch } | null>(null)
+  const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
+
+  const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
+
+  return (
+    <>
+      {at && (
+        <BlockContextMenu
+          x={at.x}
+          y={at.y}
+          onClose={onClose}
+          onAddTag={onAddTag}
+          addTagMultiCount={addTagMultiCount}
+          canDelete={canDelete}
+          // On a row of a multi-selection, Delete takes the whole selection.
+          onDelete={batch ? batch.delete : onDelete}
+          deleteLabel={batch ? `Delete ${batch.blockIds.length} blocks` : deleteLabel}
+          {...menuActions}
+          extraItems={extraItems}
+          onMoveTo={batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo}
+          batchCount={batch?.blockIds.length}
+          onEditLinkLabel={pill ? () => setLabelPill(pill) : undefined}
+        />
+      )}
+      {batchMove && (
+        <MoveToPicker
+          anchorEl={batchMove.anchor}
+          blockIds={batchMove.batch.blockIds}
+          parentId={null}
+          onClose={() => setBatchMove(null)}
+          onMove={(destinationId) => {
+            batchMove.batch.moveTo(destinationId).catch((err: unknown) => {
+              console.error('move to… refused', err)
+            })
+          }}
+        />
+      )}
+      {labelPill && (
+        <LinkLabelEditor
+          pill={labelPill}
+          onSave={(label) => { void editLinkLabel(labelPill, label) }}
+          onClose={() => setLabelPill(null)}
+        />
+      )}
+      {moveToAnchor && movablePlacement && (
+        <MoveToPicker
+          anchorEl={moveToAnchor}
+          blockIds={[blockId]}
+          parentId={movablePlacement.parentId}
+          onClose={() => setMoveToAnchor(null)}
+          onMove={(destinationId) => {
+            moveTo(movablePlacement, destinationId).then(() => onMoved?.(), (err: unknown) => {
+              // The main process refuses a destination inside the block
+              // itself, reachable through a clone the picker's ancestor
+              // check can't see. Nothing moved.
+              console.error('move to… refused', err)
+            })
+          }}
+        />
+      )}
+    </>
+  )
+}

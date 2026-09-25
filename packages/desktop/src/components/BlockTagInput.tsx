@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'react'
+import { canonicalTagName } from '@aleph/shared'
+import { useSearchTags } from '../hooks/useSearchTags.js'
+import { TagAutocomplete } from './AutocompletePopups.js'
+
+interface BlockTagInputProps {
+  /**
+   * Inline after a pill, reading as the `#query` the user typed, the same as
+   * a first tag typed into text. Otherwise a boxed field beside the tags,
+   * which is how the menu's "Add tag" opens it.
+   */
+  inline?: boolean
+  /** How many blocks the tag goes to, when it is a selection. */
+  targetCount?: number | undefined
+  /** A tag was picked or typed. The owner applies it and closes the input. */
+  onApply: (tag: string) => void
+  onClose: () => void
+}
+
+/**
+ * The tag input a block's rendering opens for "Add tag". Mounted means open:
+ * it takes focus on mount and closes on Escape, blur or a click outside.
+ *
+ * One component for every rendering that can be tagged — an outline row and
+ * a hoisted title — so the two offer the same field.
+ */
+export function BlockTagInput({ inline = false, targetCount, onApply, onClose }: BlockTagInputProps) {
+  const [value, setValue] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const wrapperRef = useRef<HTMLSpanElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  // The input has its own autocomplete state: the editor's `#`-driven
+  // autocomplete keys off the editor's text, and this field is a separate
+  // widget with its own results and selection.
+  const { tags: results } = useSearchTags(value)
+  const [selectedIndex, setSelectedIndex] = useState(-1)
+  useEffect(() => {
+    setSelectedIndex(results.length > 0 ? 0 : -1)
+  }, [results])
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  // Outside-click dismisses the input. Its onBlur only fires when focus moves
+  // to another focusable element, so a click on plain whitespace would
+  // otherwise leave it open indefinitely. The autocomplete renders inside the
+  // wrapper, so a click on a suggestion is not outside.
+  useEffect(() => {
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node | null
+      if (!target) return
+      if (wrapperRef.current?.contains(target)) return
+      onCloseRef.current()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [])
+
+  const createFromValue = () => {
+    const tag = canonicalTagName(value)
+    if (!tag) return
+    onApply(tag)
+  }
+
+  return (
+    <span ref={wrapperRef} className={`block-tag-input-wrapper${inline ? ' block-tag-input-wrapper--inline' : ''}`}>
+      {inline && <span className="block-tag-input-hash" aria-hidden>#</span>}
+      <input
+        ref={inputRef}
+        className={`block-tag-input${inline ? ' block-tag-input--inline' : ''}`}
+        value={value}
+        placeholder={inline ? '' : targetCount ? `tag ${targetCount} blocks…` : 'tag name…'}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setSelectedIndex(i => Math.min(i + 1, results.length - 1))
+            return
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setSelectedIndex(i => Math.max(i - 1, -1))
+            return
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            const picked = selectedIndex >= 0 ? results[selectedIndex] : undefined
+            if (picked !== undefined) onApply(picked)
+            else createFromValue()
+            return
+          }
+          // Backspace on an empty inline query deletes the `#` it stands for.
+          if (e.key === 'Escape' || (e.key === 'Backspace' && inline && value === '')) {
+            e.preventDefault()
+            onClose()
+          }
+        }}
+        onBlur={() => {
+          // Defer so a click on an autocomplete row (which preventDefaults
+          // its mousedown) can still apply the chosen tag.
+          setTimeout(() => onCloseRef.current(), 0)
+        }}
+      />
+      <TagAutocomplete
+        results={results}
+        selectedIndex={selectedIndex}
+        query={value}
+        onSelect={onApply}
+        onCreate={createFromValue}
+      />
+    </span>
+  )
+}
