@@ -1,0 +1,387 @@
+# Roadmap — shipped write-ups
+
+Moved out of `docs/roadmap.md` verbatim on 2026-09-25, when the roadmap was
+slimmed to the work still ahead. Kept for provenance: nothing here is current
+guidance, and file paths in the older entries predate the Electron port
+(`src-tauri/…` is now `packages/desktop/electron/main/…` and `packages/org`).
+Bracketed numbers like `[81]` are line numbers in
+[`fixes-and-improvements.md`](./fixes-and-improvements.md), which moved here
+unchanged, so they still resolve.
+
+## Program log, to 2026-09-24
+
+> ⚠️ **Part A of the Electron port closed 2026-09-22** — Rust deleted,
+> differential parity abandoned, replaced by a no-data-loss-in-production
+> standard. Plan: [`plans/electron-port.md`](./plans/electron-port.md).
+>
+> 🔜 **The active program is the tag & property outline rebuild**:
+> [`plans/tag-property-outline.md`](./plans/tag-property-outline.md).
+> Eleven decisions are locked there. It supersedes audit item R10,
+> reshapes Part 1's Stages 3/4/6, and dissolves `TagView`. Part 3's
+> O-queue stays frozen while it runs. Stage 1 of its breakdown —
+> property options persisting through the org file — shipped 2026-09-22.
+> Stages 2, 3 and 5 shipped 2026-09-22 too: the value-mode declaration
+> ([`plans/property-value-modes.md`](./plans/property-value-modes.md)),
+> row capability fields
+> ([`plans/row-capability-fields.md`](./plans/row-capability-fields.md))
+> and the `Fields`/`Template` containers
+> ([`plans/fields-template-containers.md`](./plans/fields-template-containers.md)).
+> Stages 6 and 7 shipped 2026-09-23: `TagView` dissolved (a tag page is
+> the tag block, hoisted) and a property's settings became rows in the
+> outline ([`plans/settings-as-rows.md`](./plans/settings-as-rows.md)).
+> Stage 4, the `PropertyValueOutlineItem` fold, shipped 2026-09-24
+> ([`plans/property-value-fold.md`](./plans/property-value-fold.md)): the
+> 1,220-line parallel row renderer is a 582-line wrapper around
+> `OutlineItem`. Nine characterisation cases written before the refactor
+> passed unchanged through all four commits. Tag deletion shipped the same
+> day ([`plans/tag-deletion.md`](./plans/tag-deletion.md)) — deleting a tag
+> now deletes the tag, where before the heading was trashed and the loader
+> put it back. Undo coverage closed the program the same day
+> ([`plans/undo-coverage.md`](./plans/undo-coverage.md)): an audit of all 39
+> mutations found five gaps, every one on a screen this program had added.
+> **The tag & property outline program is complete.**
+>
+> 🔜 **Follow-on: creating and configuring tags and properties**
+> ([`plans/tag-property-creation.md`](./plans/tag-property-creation.md)).
+> The program built configuration for tags and definitions that already
+> existed; nothing in the app could create a `Fields` container, and a
+> property added under Properties was never saved. Four decisions locked
+> 2026-09-24. Five stages; S1 and S2 are integrity fixes and run first.
+> S1 shipped 2026-09-24: a row added under Properties is a definition from
+> the moment it exists and survives the file; the bullet no longer lies.
+> S2 shipped 2026-09-24: `#tag` seeds only Template content, new siblings get
+> their own positions, Fields edits reach tagged blocks at once, and
+> containers keep their kind.
+> S3 shipped 2026-09-24: a tag page offers + Add field and + Add template
+> content, typing "Fields" makes the container, and tag rows rename tags.
+> S4 shipped 2026-09-24: a row in Fields lists the properties the tag's blocks
+> already use, and binds the one picked.
+> S5 shipped 2026-09-24: an ad-hoc key can become a property, and a block's
+> property can join its tag's Fields. **The follow-on is complete.**
+
+## Part 1 — Tag & Property Layer
+
+### Baseline (as of 2026-05-07, pre-Stage-1)
+
+- Typed editors existed for `date` / `url` / `boolean`
+  (`packages/desktop/src/components/PropertyValueOutlineItem.tsx`,
+  `TypedValueEditor`). Other types fell through to `contentEditable`.
+- Reference-typed values worked at the data layer via
+  `block_property_values.ref_block_id` (`db/schema.rs`). Org round-trip
+  parsed and serialized `[[id:uuid][label]]` correctly
+  (`org/mod.rs:1851–1879`, `754–835`).
+- Inverse relations existed as `PropertyReferenceGroup` surfaced in the
+  "Appears as property" tab (`commands/placements.rs:1257–1289`,
+  `ReferencesSection.tsx:106–120`).
+- Multi-value storage solid: `block_property_values` rows with
+  sequential `position`. CRUD fully wired in `commands/blocks.rs`.
+- `tag_properties` table bound property defs to tags; `add_tag()`
+  seeded empty property rows.
+- **Missing**: no UI to set a property's *type*. Properties were always
+  text. Closed in Stage 1.
+
+### Stage 1 — Finish typed editors + type-aware search ✅ (shipped 2026-05-07)
+
+**What shipped**:
+- `PropertyOp` extended with `eq | neq | lt | lte | gt | gte`
+  (`packages/shared/src/types/search.ts`).
+- `DateConstant` (`now`/`today`) on `TypedValue` — resolves at SQL
+  compile time so saved searches stay live as time advances.
+- Type-aware comparison in the SQL compiler
+  (`packages/desktop/src-tauri/src/commands/search.rs`):
+  numbers `CAST AS REAL`, dates lex-compared, refs compared on
+  `ref_block_id`. New unit tests (6) cover the helper.
+- Number editor in `PropertyValueOutlineItem.tsx`
+  (`<input type="number">`, tabular numerals).
+- Op selector in `SearchClauseRow`:
+  `has any | is | < | ≤ | > | ≥ | exists`. Comparison ops collapse
+  to single-value editing; multi-chip picker preserved for
+  `has-any`/`has-all`. `Today`/`Now` quick-chips appear for
+  date-typed clauses.
+- **Property type setter in `TagView`'s schema editor**: type select
+  on the "+ Add property" row (creates the def with the chosen
+  type), and a clickable type chip on each existing property row
+  (re-types via `update_property_definition`).
+- Rust `add_schema_property` accepts optional `propType`; honored
+  only for fresh defs — existing defs matched by name keep their
+  current type, change explicitly via the chip.
+
+### Stage 2 — Tag templates: default child blocks ✅ (shipped 2026-05-08)
+
+**What shipped:** applying `#meeting` auto-creates the children
+authored under that tag's block. The killer Tana feature.
+
+**Architecture (chose B-shape, "everything is a node"):**
+
+Tag templates live as **children of the tag's own block under the
+Tags anchor**, not in a separate metadata table. This promotes tags
+to first-class blocks (one block per distinct tag, lazily created
+on first use). Sets up Stage 7 (tag inheritance) for free — tag
+blocks already exist, Stage 7 just extends them with an `extends`
+field.
+
+- Tag block under `Tags` anchor: content = tag name (canonical
+  lowercase-kebab), siblings under `TAGS_BLOCK_ID`.
+- Template = tag block's children (real blocks, real placements,
+  edited via the standard outliner).
+- `add_tag` lazy-creates the tag block, then deep-copies its
+  children onto the target block when target has no children of
+  its own. Skipping on non-empty targets matches Tana semantics.
+
+**Files (Rust):**
+- `commands/blocks.rs` — `find_or_create_tag_block` helper,
+  `deep_copy_subtree` helper (recursive — copies block + placement
+  with fresh UUIDs, preserves order). `add_tag` extended to call
+  both. New `get_or_create_tag_block` Tauri command for TagView's
+  authoring outliner to resolve the tag's block id.
+
+**Files (TypeScript):**
+- `lib/tauri.ts`, `services/local-data-service.ts`,
+  `services/history/recorded-data-service.ts` — `getOrCreateTagBlock`
+  threaded through.
+- `components/TagView.tsx` — new `TagTemplateOutliner` subcomponent,
+  rendered as the "Default content" section between Schema and
+  Tagged blocks. The outliner *is* the editor — no parallel
+  renderer. Reuses `OutlineItem` directly with the existing
+  `OutlinerProvider` + `CollapseProvider`.
+
+**Decision applied:** seeding skipped on already-populated targets.
+Tag templates are one-shot — editing the template later doesn't
+retroactively update existing tagged blocks.
+
+**Stage 7 implication:** tag blocks now exist as a registry. Stage 7
+becomes "add `extends` field + resolution logic," not "introduce tag
+blocks AND inheritance."
+
+### Files most touched (reference)
+
+- `packages/shared/src/types/block.ts` — PropertyDefinition,
+  BlockProperty, PropertyValue extensions.
+- `packages/shared/src/types/search.ts` — PropertyOp extensions,
+  TypedValue reuse.
+- `packages/desktop/src-tauri/src/db/schema.rs` — migration entries
+  v15+.
+- `packages/desktop/src-tauri/src/commands/blocks.rs` —
+  tag/template/property CRUD.
+- `packages/desktop/src-tauri/src/commands/search.rs` — type-aware
+  op compilation.
+- `packages/desktop/src-tauri/src/org/mod.rs` — serializer/parser
+  updates (one-line-per-value, options, references).
+- `packages/desktop/src/components/PropertyField.tsx`,
+  `PropertyValueOutlineItem.tsx`, `BlockPropertiesSection.tsx` —
+  editors.
+- `packages/desktop/src/components/TagView.tsx` — schema editor,
+  template authoring.
+- New: `TableSearchResults.tsx` (Stage 8),
+  `ReferenceValueEditor.tsx` (Stage 4),
+  `SelectValueEditor.tsx` (Stage 3).
+
+## Part 3 — Outliner Fundamentals
+
+### Stage O1 — Properties panel default state (S) ✅ (shipped 2026-08-28)
+
+**Plan**: [`plans/o1-value-field-text-semantics.md`](./plans/o1-value-field-text-semantics.md)
+
+**Re-scoped 2026-08-28 after verification.** This stage was going to
+restore free-text entry in value fields [215]/[216]. Checked against the
+running app first: free text already works, and the suggestion list is
+advisory — those entries are prior values for the same property
+(`get_property_value_suggestions`), not a configured option set. The
+reported regression does not reproduce.
+
+Two real defects came out of that check and both moved elsewhere:
+- A value can hold a pill *or* text, never both — picking a suggestion
+  binds the value to the target so it has no content of its own. That's
+  the genuine content of [215]/[216], and it went to **O5**, since mixed
+  content can't persist until O5's serializer work lands.
+- The options constraint is inferred from a def's children rather than
+  declared, so any `text` property can silently become a picker. That
+  went to **Part 1 Stage 3**, where the declaration belongs.
+
+**What remains**: properties panel expanded by default when a node
+expands, persisting the user-set state afterwards [218]. ✅
+
+**Shipped**: the main outliner runs `defaultCollapsed`, so the
+`${blockId}:props` key fell through to the generic branch and inherited
+*block* collapse semantics. `searchpanel:` already had the opposite
+default, so the fix was to give `:props` the same treatment — but the
+set-semantics mapping was written out separately in `isCollapsed`,
+`ensureExpanded` and `setManyCollapsed`, so it moved into one
+`tracksExpandedKeys()` helper first. That also fixed a latent bug where
+`ensureExpanded` collapsed a `searchpanel:` key it was asked to expand,
+under a defaultCollapsed view.
+
+**Files**: `PropertyField.tsx`, `PropertyValueOutlineItem.tsx`,
+`BlockPropertiesSection.tsx`, `useBlockCollapse`.
+
+**Verification**: type free text into a value field on an untagged
+node and on a tagged one; reload and confirm both survive. Expand a
+node with properties — panel open; collapse the panel, expand another
+node, confirm the choice persisted.
+
+### Stage O2 — Popover & picker consolidation (M) ✅ (shipped 2026-09-25)
+
+**Shipped**: one picker (`components/picker/`) behind the search clause's
+values and tags and behind `move to…`. A tag clause stores an op and a
+list (`{"kind":"tag","op":"has-any","tags":[…]}`); the legacy single-tag
+shape still parses. `move to…` sends a row to the end of any block's
+children, Today and the Library first; `movePlacement` now refuses a
+move into the block's own subtree. A link pill's label is edited from
+its right-click menu. [130] had already shipped with the 2026-09-24/25
+search work.
+
+**Plan**: [`plans/o2-popover-picker-consolidation.md`](./plans/o2-popover-picker-consolidation.md)
+
+**Goal**: one searchable node/tag picker component, used everywhere
+one is needed. Rule §10 consolidation.
+
+- Search-clause tag selector becomes the same component used for
+  properties: a `+ tag` pill button opening the searchable list of
+  all tags on file, with `is one of` / `is all of` / `is not set`
+  rather than a bare is/is-not toggle [190]
+- New search criteria moved to Stage O2b (2026-09-25) [161–163]
+- `move to…` in the context menu — pop-over with search plus a few
+  default destinations (today, library) [126]
+- Editable link labels [151]
+
+**Foundation already in place**: `PortaledAutocomplete`
+(`AutocompletePopups.tsx`) was rewritten 2026-08-27 — portaled to
+`<body>`, viewport-aware (flips above the anchor, clamps, scrolls),
+and placement writes straight to the DOM rather than through React
+state. New pickers should build on it, not beside it.
+
+**[130] decided 2026-08-27 — keep JSON, drop the UUIDs.** Queries stay
+JSON in the `:QUERY:` drawer, but store the property *key* rather than
+`propertyId`. Org's native match syntax (`+album+RATING>=4`) was the
+readable alternative but cannot express `matches text` or `links to`,
+which is exactly what this stage adds.
+
+Implementation notes for the plan:
+- Forward-only. The parser must keep accepting UUID-keyed queries;
+  existing files must not break (CLAUDE §6).
+- **Rename hazard**: property keys are mutable, `propertyId` was not.
+  Renaming a property silently breaks every stored query referencing
+  the old key. Renaming already rewrites pill labels
+  (`useAutoRenamePills`) — extend the same pass to rewrite stored
+  queries, and treat it as part of this stage rather than a follow-up.
+  If that proves messy, the fallback is storing both (`key` for
+  humans, `propertyId` for resolution) — raise it before coding.
+
+**Verification**: every picker in the app (search clause tag, search
+clause value, `move to…`, link label) is the same component; a long
+result list near the window bottom flips above its anchor and scrolls.
+
+### Stage O2b — Search node criteria & value picker (M) ✅ (shipped 2026-09-25)
+
+**Plan**: [`plans/o2b-search-criteria.md`](./plans/o2b-search-criteria.md)
+
+**Shipped**: node clauses (child / parent / descendant / ancestor of,
+links to, linked from, references), text clauses (every word as a prefix,
+or the exact phrase), date clauses (created / edited before, after, in the
+last N days), and a value picker listing a property's options and values
+in use with counts, matched by text so each count is what picking it
+returns. Links are read through the FTS index the backlinks already use;
+the sketched `block_links` table was not needed.
+
+**Goal**: search nodes can ask about structure, links, text and time,
+and a property clause offers the values a property has instead of a
+blank box. Decided 2026-09-25.
+
+- **Structure**: `child of X`, `parent of X`, `descendant of X`,
+  `ancestor of X`. A clone has several parents: it matches if any of
+  its placements qualifies. Descendant/ancestor need a recursive CTE
+  (none exists outside the calendar query yet).
+- **Links**: `links to X`, `linked from X`, and `references X` (links,
+  clones and property values together, the set the References section
+  shows). There is no links table today: backlinks are an FTS phrase
+  match on the UUID. Add a derived `block_links` table, filled at index
+  time from the org file, so queries join it.
+- **Text**: `matches text`, with an "exactly" option, over the existing
+  `blocks_fts` index [161–162].
+- **Time**: `created` / `edited` before, after, or in the last N days.
+  `created_at` / `updated_at` are already stored; "last N days" is a
+  new relative date form alongside `today` / `now`.
+- **Value picker** for property clauses: one list per property, made of
+  its Options plus every value in use, each with its usage count,
+  searchable, uncapped (today's picker stops at 8 and only sees
+  ref-backed values). Used for `is` / `is not` / `is one of` /
+  `is all of`. Range ops (`<`, `>`, dates) keep free entry, with values
+  in use offered as suggestions. Options nobody uses yet stay in the
+  list, dimmed. A clause whose value falls out of use keeps it and
+  marks it.
+- X is picked with O2's node picker.
+
+**Decided 2026-09-25: a clone counts.** A clone is the block itself, so
+every placement is a real position: a block cloned under X is a child of
+X, and `descendant of X` reaches the block's children through the clone.
+`is_reference` placements count exactly like the rest.
+
+**Deferred** (in `fixes_and_improvements.md`): X relative to the search
+node ("this node's parent", "the page this sits on"), and the shape
+criteria (has no tags, has children, placed in more than one spot).
+
+### Stage O3 — Selection model & batch operations (M) ✅ (shipped 2026-09-25)
+
+**Plan**: [`plans/o3-selection-batch.md`](./plans/o3-selection-batch.md)
+
+**Shipped**: Cmd+click toggles a row, Shift+click takes the visible range
+from the anchor, Cmd+drag adds a marquee, and a marquee near the top or
+bottom edge scrolls the view and keeps selecting. Tab, Shift+Tab, the
+menu's "Move N blocks to…" and "Delete N blocks" act on the top-most
+selected rows, each as one undo step. DnD and the marquee share one
+edge-scroll helper (`lib/edge-scroll.ts`).
+
+**Goal**: discrete selection, not just marquee. The most-used
+interaction in the app is currently half-built.
+
+- Cmd+click to select nodes one by one [198]
+- Click, then Shift+click, to select everything between [199]
+- Cmd+drag to marquee-select non-consecutive rows [197]
+- Auto-scroll while drag-selecting [172]
+- Batch operations on a multi-selection: delete, move, indent,
+  outdent [127–128] — `move` reuses O2's picker
+
+**Files**: `SelectionContext.tsx`, the marquee/DnD hooks,
+`OutlinerShell.tsx`, `OutlineItem.tsx`.
+
+**Note**: batch tagging already shipped, so the batch-op plumbing has
+a working precedent to follow rather than invent.
+
+**Verification**: build a mixed selection with cmd+click and
+shift+click across nesting levels, then indent, outdent, move and
+delete it; confirm undo restores the whole batch as one step.
+
+### Stage O4 — Focus continuity & titles as rows (S) ✅ (shipped 2026-09-25)
+
+**Plan**: [`plans/o4-titles-as-rows.md`](./plans/o4-titles-as-rows.md)
+
+**Shipped**: the hoisted title is a row focusable, first in the arrow order:
+ArrowUp from the first row reaches it, ArrowDown leaves it, and a keyboard
+hoist or deleting the first row lands the caret in it. Merges never reach it.
+Under a childless title, ArrowDown lands on the + row, where typing starts
+the first child.
+Its right-click menu is the row's, through one new `BlockMenu` component
+(menu, Move to… picker, link-label editor) that rows and titles both mount.
+The title's entries act on the block's row in the parent view: Add tag opens
+the same `BlockTagInput`, Delete runs the same `useDeleteRendering` (a tag
+asks first) and returns to the parent, Move to… keeps the view and moves the
+breadcrumbs. Turning a search node plain keeps its results on every surface.
+Calendar titles are unchanged; the full §10 fix (the title rendered by
+`OutlineItem`) is audit item R12.
+
+**Goal**: keyboard navigation never dead-ends, and the hoisted title
+is a first-class row.
+
+- Something is always focused when viewing an outline — after
+  deletion, hoisting, or any structural change [214]
+- Hoisted node titles reachable by arrow up/down [212]
+- Titles get the same right-click context menu component as any row,
+  so changes propagate to both (except main sections) [213]
+
+**Rule §10**: [213] is view-layer debt — the title currently can't
+surface row affordances. Cross-check `architecture-audit.md` when
+planning; this may close an existing audit item.
+
+**Verification**: delete the last row in a view, hoist from a
+keyboard-only flow, and confirm focus lands somewhere sensible every
+time. Right-click a hoisted title and a normal row — same menu.

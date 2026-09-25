@@ -113,7 +113,7 @@ test.describe('typing in Fields (characterisation)', () => {
       await page.waitForTimeout(600)
       // Found by its text, not by focus: Shift+Tab out from under a bound
       // field loses the caret about four times in five, on the build before
-      // the picker as well (fixes_and_improvements.md). That is its own bug;
+      // the picker as well (docs/archive/fixes-and-improvements.md). That is its own bug;
       // this case pins the indentation.
       expect(await x.evaluate(el => el.getBoundingClientRect().left)).toBe(startDepth)
     } finally {

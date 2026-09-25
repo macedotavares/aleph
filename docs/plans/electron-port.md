@@ -51,10 +51,10 @@ evidence is in the repo right now:
 
 - `ACME.org.pre-schema-recover.bak` sitting in the repo root — a
   recovery artefact from an org round-trip failure.
-- `fixes_and_improvements.md:224` — anchor blocks re-stamped with fresh
+- `docs/archive/fixes-and-improvements.md:224` — anchor blocks re-stamped with fresh
   `:CREATED:` on every launch, dirtying the source of truth with no
   user edit.
-- `fixes_and_improvements.md:81` — orphan value blocks lose pill
+- `docs/archive/fixes-and-improvements.md:81` — orphan value blocks lose pill
   content across restart, because the org format cannot encode it.
 
 None of these are WebKit bugs or Tauri bugs. They are bugs in the org
@@ -646,7 +646,7 @@ binary can reach them; that is the only production-code change.
 `ACME.org` through Rust is byte-identical on **4,092 of 4,098 lines**. The
 six differences are all `:CREATED:` on the six anchor blocks — Root,
 Library, Calendar, Tags, Properties, Favorites. This is
-`fixes_and_improvements.md:224`, now with a reproducible case.
+`docs/archive/fixes-and-improvements.md:224`, now with a reproducible case.
 
 *Root cause*: `load_into_sqlite` pre-creates the anchors with `now` to
 satisfy foreign keys from property definitions, then the real insert uses
@@ -1081,7 +1081,7 @@ still scattered.
 - **Restructure for theming**, which the current flat `:root` block
   cannot support.
 - **Dark mode** — an explicit open backlog item
-  (`fixes_and_improvements.md:100`) and a strong candidate for the
+  (`docs/archive/fixes-and-improvements.md:100`) and a strong candidate for the
   headline change. It requires semantic tokens (`--surface-raised`, not
   `--color-surface-2`), so it must be designed into the token layer
   from the start rather than retrofitted.
@@ -1101,13 +1101,13 @@ entrances, expand/collapse, and one clock shared between CSS and the
 `motion` components. The hoist morph turned out to be already implemented
 via shared `layoutId`s; its timing now matches the token scale.
 
-Not done: the remaining examples in `fixes_and_improvements.md:39`.
+Not done: the remaining examples in `docs/archive/fixes-and-improvements.md:39`.
 Deliberately — the interface already moves where movement explains
 something, and scattering more would cost the restraint the direction is
 built on.
 
 
-`fixes_and_improvements.md:39` already specifies this, including
+`docs/archive/fixes-and-improvements.md:39` already specifies this, including
 worked examples: hoisting animates the node from its position in the
 tree to the title position while size and weight change; expand and
 collapse animate content in and out of the parent.
@@ -1217,7 +1217,7 @@ Per project hygiene, in the same commits as the work:
 | `LICENSE` | Create with GPL-3.0 text; set `license` in every `package.json` (per D8) | A0 |
 | `architecture-audit.md` | No change from Part A. Part B marks items shipped | B2 |
 | `design-system.md` | Part B marks D1–D5 as they ship | B1–B4 |
-| `fixes_and_improvements.md` | Flip boxes for dark mode (:100), motion (:39) as Part B lands them | B1, B3 |
+| `docs/archive/fixes-and-improvements.md` | Flip boxes for dark mode (:100), motion (:39) as Part B lands them | B1, B3 |
 
 ---
 

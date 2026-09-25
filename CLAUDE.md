@@ -4,28 +4,44 @@ You are helping build Aleph, a block-based tool for thought and open knowledge n
 The full product specification is at `docs/spec.md`. Read it when you need
 deeper context on any feature or design decision.
 
-The forward-looking work plan lives at `docs/roadmap.md` — read this when
-the user asks "what's next", when picking up a new stage, or when deciding
-sequencing. It's the durable companion to this file: `CLAUDE.md` is *how*
-to build, `docs/spec.md` is *what* to build, `docs/roadmap.md` is *what's
-next and in what order*.
+**The backlog is `TASKS.md` at the repo root.** It is the one file the
+user writes bugs and ideas in, and the only place items live. It has:
+
+- an **Inbox** of raw entries, in whatever form the user wrote them;
+- **Next up**: any `[CRITICAL]` bug, then the Part 3 queue (O5 → O8) with
+  the items each stage takes;
+- open items grouped by area, each tagged `[BUG]`, `[IMPROVEMENT]`,
+  `[FEATURE]`, `[QUESTION]` or `[CHORE]`;
+- **Parked** items, each with what would bring it back.
+
+When the user asks "what's next?", file the Inbox first: move each entry
+under its area (or a stage), split an entry that holds two things, keep the
+user's facts and repro steps, and flag any entry that conflicts with an
+earlier decision or a recorded trade-off. Then answer with the first
+unchecked item under Next up, and say which one you're picking up before
+you start. When an item ships, check it and add a one-line `Status:` note
+under it in the same commit as the implementation. Checked items move to
+`docs/archive/done.md` at the next filing, once the user has seen them.
+
+The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
+and the design notes for stages still ahead. It holds no item lists.
+`CLAUDE.md` is *how* to build, `docs/spec.md` is *what* to build,
+`docs/roadmap.md` is *in what order and why*, `TASKS.md` is *what's open*.
 
 **Part 3 of the roadmap ("Outliner Fundamentals") is an ordered queue:
-O1 → O8.** When the user asks what to work on next and hasn't named
-something specific, take the lowest-numbered stage in Part 3 that isn't
-marked shipped, and say which one you're picking up before you start.
-Work the queue in order — the sequencing has explicit reasons written
+O1 → O8.** Work it in order. The sequencing has explicit reasons written
 next to it, so if a stage looks skippable, check its rationale before
-skipping rather than reordering silently. Some stages carry a
-"decide first" or "decision required" note: raise that question and get
-an answer before writing code for that stage.
+reordering, and never reorder silently. Some stages carry a "decide first"
+or "decision required" note: raise that question and get an answer before
+writing code for that stage.
 
 Per the roadmap's own conventions: **one stage per PR, don't batch
 stages**, and plan the stage in `docs/plans/<stage-name>.md` before
 coding. Mark stages `(✅ shipped <date>)` in `docs/roadmap.md` as they
-land, in the same commit as the implementation, and flip the matching
-`[ ]` boxes in `docs/fixes_and_improvements.md` — Part 3 stages cite
-their source line numbers in brackets.
+land, move the stage's write-up to `docs/archive/roadmap-shipped.md`, and
+check its items in `TASKS.md`, all in the same commit as the
+implementation. `docs/archive/` is frozen history; nothing there is
+current guidance.
 
 The structural-debt ledger for the view layer lives at
 `docs/architecture-audit.md`. Read this **before** adding any feature that

@@ -97,7 +97,7 @@ resolves to a property definition block with **empty content**. The
 artist and the rest are no longer bound to the tag, which is why the
 search node "My top rated albums" now refuses to switch back to
 `Match all`: its guard correctly reports that a filter on Rating is
-incompatible with `#album`. `docs/fixes_and_improvements.md:189` records
+incompatible with `#album`. `docs/archive/fixes-and-improvements.md:189` records
 this happening once before ("all the tags lost their schemas", marked
 fixed), and `ACME.org.pre-schema-recover.bak` is the artefact of that
 earlier recovery. It is a recurrence, not a first occurrence.
@@ -456,6 +456,6 @@ These were not settled in the recovered session:
   the surfaces this rebuilds; check each against the new shape before
   scheduling.
 - Roadmap **Part 0** Part B is the visual overhaul this rides on.
-- `docs/fixes_and_improvements.md:193` (search-clause tag selector) is
+- `docs/archive/fixes-and-improvements.md:193` (search-clause tag selector) is
   explicitly *out* of scope per decision #3, but wants the same popover
   component.

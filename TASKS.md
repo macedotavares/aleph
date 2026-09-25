@@ -1,24 +1,109 @@
-- [x] Graph view: Alt+hovering a node displays a popover preview  its contents, limited to the first level.
-  - Status: **Done.** Alt+hover on a block node (or pressing Alt while already hovering) opens `GraphNodePreview`, an overlay holding the node as a real `OutlineItem` (rule §10). The node is expanded and its children start collapsed, so you see the first level with deeper levels one click away. It stays open while the pointer is on the node or inside the preview, so you can let go of Alt and move in; it closes on leaving or Escape. Rows are live, so clicking a bullet navigates like a double-click on the node. Tag nodes keep their tooltip, since a tag's "contents" are its Fields/Template config; say if you'd rather see its tagged blocks there.
-- [x] Graph view: when using the trackpad, use pinch to zoom, and two-finger swiping to move around (while preserving click and drag).
-  - Status: **Done.** A pinch (Chromium reports it as a wheel event with ctrlKey) zooms around the pointer; a two-finger swipe pans on both axes. Click-drag still pans and node drag is unchanged. Trade-off: a plain mouse wheel now pans too, and ⌘/Ctrl + wheel zooms. That's the Figma convention, and it's the only way to get swipe-to-pan, since a swipe and a wheel notch arrive as the same event.
-- [x] Typography: make “References” section headers all caps, and reset the tracking in subsections like “Mentioned in” and “unlinked mentions” to the font’s default.
-  - Status: **Done.** The "References" heading is uppercase with 0.06em tracking (caps at 11px need it). The subsection labels ("Mentioned in", "Unlinked mentions", every DisclosureToggle) use `letter-spacing: normal`.
-- [x] when deleting a node, or pressing esc on an outline view, or changing from library to calendar or vice-versa, we get seemingly “locked out” of keyboard interaction; users need either to click somewhere, or tab multiple times until the outline gets focus again. It’s bad UX and I want to avoid it: under no circumstances should the outliner get in a state where the user can’t time or move the cursor around. Plan if needed.
-  - Status: **Done**, planned in `docs/plans/keyboard-focus-continuity.md`. A new `useFocusKeeper` on the outline shell (1) remembers the last focused row; (2) puts focus back when it was lost by accident, e.g. the row was deleted or re-rendered, or the tag input closed, choosing the same row, else the row above, else the first row or the hoist title; (3) makes ArrowUp/ArrowDown/Enter resume when nothing holds focus. Clicks elsewhere and Escape count as deliberate, so the marquee and Escape still leave editing, and one arrow press brings the caret back. Sidebar section buttons no longer take focus on click. Printable keys are not routed on purpose: after Escape or a section switch, a letter would otherwise edit a row you didn't pick. Probed: every path in the plan's verification list ends on a focused row.
-- [x] Breadcrumb alignment: make sure that the *labels*, not their containers (that become highlighted on hover), get aligned with the text above or below. Currently, in their default state, the first level of breadcrumbs always looks misaligned (too far to the right) because their container is invisible. This applies namely to the main breadcrumbs in outline navigation, but also to the smaller ones in the references.
-  - Status: **Done.** The main bar is pulled left by the crumbs' 4px hover padding, and the reference crumbs by their 3px. Measured in the DOM: the first label's text now starts at the same x as the title (380.5px) and as the row text (424.5px).
-- [x] [BUG] tagged nodes only get cloned into the library after reloading
-  - Status: **Done.** Two causes. (1) `ensureLibraryPlacement` skipped any block with the Calendar anchor among its ancestors, so a block written inside a day node got no clone until the loader's backfill added one on the next launch. It now excludes only the year/month/day blocks themselves. (2) The renderer never refreshed the Library after tagging; the service's `addTag` now bumps `children:Library` and the block's rendering count. Regression test: `org-sync/tag-library-clone.test.ts`. Probed live: tag a row in Today, open Library, the clone is there.
-- [x] [BUG] if I try to create a clone (@-mention and nothing else) in the same day node as the first, it gets immediately deleted when I press enter. On another day it sticks.
-  - Status: **Done.** A block can be placed under a parent only once, so `convertToClone` reused the day's existing placement of the block and trashed your row. It now refuses that case: the row stays a block whose content is the link, which renders as the same diamond pill. The serializer gives it a drawer, because written bare it would read back as a duplicate placement and the loader would collapse it. Tests: `org-sync/clone-same-parent.test.ts` (including a save and reload). Probed live: the second pill stays after Enter. Small leftover: the original row's reference count doesn't count this second rendering until the view refreshes.
-- [x] [BUG] Selectors in field configuration. 1. Clicking the selector button again should close the popover. 2. only one popover should be open at any given moment, regardless of where it’s placed.
-  - Status: **Done.** Fixed in the shared `ContextMenu` primitive, so every popover gets it. Outside-click now listens in the capture phase (triggers stopped mousedown, so a second trigger never closed the first); the trigger passes itself as `anchorRef` and toggles; a module-level registry keeps one menu open app-wide. Profile and Workspace menus moved to the same toggle. Probed: reclick closes, and a second trigger or a right-click replaces the first.
-- [x] [IMPROVEMENT] Tag configuration: 1. “Add field” should always be under the Fields node, never under “Template” when it exists. 2. Once the user clicks “Add template content” and the Template node is added, the button is no longer needed.
-  - Status: **Done.** "Add field" renders right after the Fields container (or first on the page when only Template exists, since Fields is created at the top). "Add template content" disappears once Template exists.
-- [x] UI fix: the “optional” / “required” toggle in field nodes is not correctly entered (too close to the top)
-  - Status: **Done.** The 12px word was top-aligned in a row laid out for 16px text. `align-self: center` puts its midline on the name's (measured to within 0.3px).
-- [x] UI fix: Properties tables. 1. There’s no left padding on property names, so their hovered bg touches the table outline. 2. Property value nodes are incorrectly aligned vertically, too close to the top. 3. Property names and values have differently sized containers (highlighted on hover) and the padding around them is inconsistent.
-  - Status: **Done.** Both cells share one 4px inset (`--property-cell-inset`), so the key's hover background clears the outline. I removed a stale 28px floor on value rows, so key and value rows are the same 23.5px primitive and their text tops match exactly. In multi-value rows the key now aligns with the first value.
-- [x] Once a node is tagged and cloned in the Library, it’s very easy for a user to simply place the cursor on it and add a new tag by typing #. However, since the node is now a clone, the new tag will not be added to the original, but will instead turn the cloned into a reference. That is extremely confusing and goes against the most obvious user intent. Let’s do what the user expects, and add the tag to the original, when there’s nothing else besides the clone pill.
-  - Status: **Done.** On a row holding only a pill, `#` opens the tag input aimed at the original block and skips the reify. On a clone row that's the row's own block (the canonical); on a link-only row it's the link target. Works in the pill widget and in the editor's pill mode, on outline rows and property-value rows alike. Probed: `#zzprobe` on the "Manel" clone in Today wrote `*** Manel  :zzprobe:` on the Library original, and the row stayed a clone. Typing any other character still reifies as before.
+# Tasks
+
+The one list of bugs, ideas and what's next for Aleph. Write anything in the
+**Inbox**, in any form. Claude files each entry under its area when you ask
+what's next, and moves finished items to [`docs/archive/done.md`](docs/archive/done.md)
+once you've read their status.
+
+Tags: **[BUG]** broken · **[IMPROVEMENT]** works, could be better ·
+**[FEATURE]** new · **[QUESTION]** needs your decision · **[CHORE]** tests,
+tooling, cleanup. Add **[CRITICAL]** to jump the queue. The order behind Next
+up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
+
+## Inbox
+
+- 
+
+## Next up
+
+**Critical, before the queue:**
+
+- [ ] [BUG] [CRITICAL] In `showoff.org`, on the 25 September 2026 day node: after adding a date to a node tagged `diário` and clicking the date, the outline disappeared. On every visit back to that day, the original content briefly animated out of view, moving to the bottom right and scaling down. A workspace reload cleared it; the cause is unknown. Track it down and fix it.
+
+The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
+first.
+
+1. **O5 — Value serialization & mixed-content values** (M)
+   - [ ] [BUG] Multi-values are joined with single spaces in the org file, which breaks any value containing a space. One `:KEY:` line per value. Part 1 Stage 3 needs this first.
+   - [ ] [BUG] A value holding text and a pill loses the pill on restart: the org file only carries the `[[id:…][label]]` reference. Decided 2026-08-27: promote mixed content only.
+   - [ ] [BUG] A value can hold a pill or text, never both ("Directed by @Chen Ka-wing"). Typing beside a pill works within a session since 2026-09-25, and is lost on restart until the item above lands.
+2. **O6 — Block notes** (M)
+   - [ ] [FEATURE] Workflowy-style notes, Tana-style descriptions. Plain body text under the heading in the org file; shown under the node's text, smaller and subdued, visible when collapsed; added with a shortcut (e.g. Shift+Enter) or from the context menu. Useful for instructions on configuration nodes.
+3. **O7 — Orphaned Library copies made visible** (S)
+   - [ ] [IMPROVEMENT] Tagging clones a node into the Library. Deleting every tagged instance elsewhere leaves that copy behind, looking like a live clone. Decided 2026-08-27: keep the copy, make it read as orphaned.
+4. **O8 — Task blocks** (M)
+   - [ ] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
+
+After the queue:
+
+- **Part 1, tag & property layer** (stages 3–9):
+  - [ ] [FEATURE] A property type for picking from a list, single and multi (Stage 3).
+  - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
+- **Part 2, publishing**: not started.
+- **Ledgers**: open items in [`architecture-audit.md`](docs/architecture-audit.md) (R3, R4, R5, R6, R9, R12) and [`design-system.md`](docs/design-system.md).
+
+## Open
+
+### Outliner
+
+- [ ] [BUG] Link portal: in `showoff.org`, on the 25 September 2026 day node, Alt+click "Mark Gerlach" to open its portal, then Alt+click "Rafael". The properties table updates; the node's text still reads "Mike".
+- [ ] [BUG] Link portals don't work in references.
+- [ ] [BUG] Shift+Tab on a row nested under a bound field in a tag's `Fields` loses the caret about four times in five. Tab reifies the field into a wrapper and Shift+Tab moves the row back: the move lands, the focus doesn't. Likely `requestFocus` racing the remount. Predates the Fields picker.
+- [ ] [BUG] A row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line. Seen on a search result and on an ordinary row.
+- [ ] [QUESTION] Should calendar year, month and day titles get the row's right-click menu? O4 left them out: they use the main sections' title style, and Calendar opens on Today.
+- [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
+- [ ] [FEATURE] Random node.
+
+### Properties & tags
+
+- [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
+- [ ] [FEATURE] Default values and system variables in properties.
+- [ ] [FEATURE] Custom tag tint, on the tag and on the node's bullet.
+- [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.
+- [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
+
+### Search
+
+- [ ] [IMPROVEMENT] The node picker (node clause, Move to…) is empty until you type. Offer recent or nearby nodes.
+- [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
+- [ ] [FEATURE] Shape clauses: has no tags, has children or none, placed in more than one spot.
+- [ ] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
+
+### Graph
+
+- [ ] [BUG] Dragging a node fast makes the tooltip flash in and out, and the node and its edges drop to their inactive colour for a moment before going back to accent.
+- [ ] [IMPROVEMENT] More contrast between nodes, edges and the background. Remove the node outlines.
+- [ ] [BUG] A mouse wheel only zooms with Cmd held since trackpad pinch-to-zoom landed. That was the change's recorded trade-off: Chromium sends a wheel notch and a two-finger swipe as the same event, so wheel-pans was the price of swipe-to-pan. A fix has to guess the device from the deltas (mice send large whole steps, trackpads small fractional ones), and smooth-scrolling mice defeat the guess.
+
+### Calendar & dates
+
+- [ ] [FEATURE] Natural-language date input, auto-linked to the day node.
+- [ ] [FEATURE] A mentions section on day pages, as other hoisted nodes have.
+
+### Sidebar
+
+- [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
+
+### Styling
+
+- [ ] [IMPROVEMENT] The clone pill's outline sits too close to its text and looks cramped. Give it more room around the text, keeping the text's position and alignment exactly as they are; only the outline may fall out of line with its neighbours.
+- [ ] [IMPROVEMENT] Style the tooltips.
+
+### Org file & data integrity
+
+- [ ] [BUG] A calendar block gains a Library placement on load. `por este rio acima`, a Sep-22 day block tagged `#album` with three ref-valued properties, comes back from a load and serialize with an extra `*** [[id:…]]` line at the end of the Library. Reproduces headlessly, so it's in `load.ts`'s repair passes (likely resurrection or the tag-template broadcast). Settles after one pass. Found 2026-09-22.
+- [ ] [BUG] `removePlacement` undo → redo → undo drifts: the undo recreates the placement with a fresh id, so the redo removes nothing. `reifyPlacementToWrapper` handles this by updating its command after redo; `removePlacement` and `convertToClone` don't. Found 2026-09-24.
+- [ ] [FEATURE] Live reload: pick up edits made to the org file outside Aleph (Emacs, `git pull`) without a restart. The archived sketch targets the Rust backend; its gotchas still apply (watch the directory, ignore our own writes, reload in one transaction, debounce). Notes: `docs/archive/fixes-and-improvements.md:285–346`.
+- [ ] [IMPROVEMENT] One SQLite index per workspace, so returning to a recent workspace skips the full rebuild and needs no relaunch. Notes: `docs/archive/fixes-and-improvements.md:267–283`.
+
+### Tests & tooling
+
+- [ ] [CHORE] Tier 3 editor tests for the blur-cleanup ladder, in `OutlineItem` and in a value's `RowGestures.onBlur`: an empty block is trashed; one with children, tags or other renderings is kept; a sole link becomes a clone. Needs a small `renderInOutliner` mock factory. Notes: `docs/archive/fixes-and-improvements.md:202`.
+- [ ] [CHORE] Performance tests for the org → SQLite pipeline: parse, load and serialize at 1k and 5k blocks, and round-trip counts. The archived sketch targets Rust; its matrix applies to `packages/org`. Notes: `docs/archive/fixes-and-improvements.md:350–399`.
+
+## Parked
+
+Deferred on purpose, each with what would bring it back.
+
+- [ ] [IMPROVEMENT] Virtualize the outliner. Trigger: thousands of Library items, or a slow first paint. Foundation first: DnD state out of per-row hooks, selection that survives unmount, a hoist morph whose source row isn't mounted. Notes: `docs/archive/fixes-and-improvements.md:198`.
+- [ ] [IMPROVEMENT] Hoist animation: the title morphing from the row's position. Three attempts failed; the next starts by measuring the morph's first-frame transform. Notes: `docs/archive/fixes-and-improvements.md:39–58`.

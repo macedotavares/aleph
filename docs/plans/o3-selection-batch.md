@@ -1,6 +1,6 @@
 # O3 — Selection model & batch operations
 
-Roadmap: Part 3, Stage O3 (M). Source items: `fixes_and_improvements.md`
+Roadmap: Part 3, Stage O3 (M). Source items: `docs/archive/fixes-and-improvements.md`
 lines 137–138 (batch operations), 194 (auto-scroll), 228–230 (Cmd+drag,
 Cmd+click, Shift+click).
 

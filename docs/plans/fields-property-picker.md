@@ -20,7 +20,7 @@ As planned, with these notes:
   caret about four times in five, a bug that predates S4. Verified by
   packaging the pre-picker code and running the same probe five times.
   Case 3 now finds the row by its text and pins the indentation; the
-  focus bug is filed in `fixes_and_improvements.md`.
+  focus bug is filed in `docs/archive/fixes-and-improvements.md`.
 - **The highlight reset moved from "results arrived" to "the user
   typed".** Resetting on arrival undid an arrow pressed while the query
   for the last keystroke was in flight — caught on the screenshot, pinned
@@ -238,4 +238,4 @@ value-cell fold did (nine cases, green before and after). These go in
 - Ad-hoc keys in the list (S5).
 - Fields in search nodes, or the search-clause property select — the
   popup is the right primitive for those too, and they are separate
-  surfaces (`fixes_and_improvements.md:193`).
+  surfaces (`docs/archive/fixes-and-improvements.md:193`).

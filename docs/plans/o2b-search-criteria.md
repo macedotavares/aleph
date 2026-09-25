@@ -1,6 +1,6 @@
 # O2b — Search node criteria & value picker
 
-Roadmap: Part 3, Stage O2b (M). Source items: `fixes_and_improvements.md`
+Roadmap: Part 3, Stage O2b (M). Source items: `docs/archive/fixes-and-improvements.md`
 lines 164–170. Builds on O2's picker (`components/picker/`).
 
 Ships as its own PR.
@@ -142,7 +142,7 @@ and `+ Property`.
   results of picking it; an unused option dimmed; a stale value muted
 - Stored queries readable on the `:QUERY:` line; a legacy query untouched
 
-## Deferred (already in `fixes_and_improvements.md`)
+## Deferred (already in `docs/archive/fixes-and-improvements.md`)
 
 X relative to the search node, and the shape criteria (has no tags, has
 children, placed in more than one spot).

@@ -1,6 +1,6 @@
 # Workspace switcher
 
-Source: `docs/fixes_and_improvements.md:123` ("Workspace picker: allow
+Source: `docs/archive/fixes-and-improvements.md:123` ("Workspace picker: allow
 Load / Create"), listed out of scope for Part 3 in `roadmap.md` [122].
 Lands on `claude/electron-port` alongside the other Part B work.
 
@@ -153,7 +153,7 @@ method.
 1. The "Workspace not found" screen shows the recents too, minus the missing
    workspace it already names. Same `RecentWorkspaceRow`, same hook.
 2. The list keeps 5.
-3. The per-workspace index is filed in `docs/fixes_and_improvements.md`
+3. The per-workspace index is filed in `docs/archive/fixes-and-improvements.md`
    under "Per-workspace index".
 
 ## Shipped 2026-09-24

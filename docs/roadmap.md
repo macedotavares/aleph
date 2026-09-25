@@ -1,129 +1,54 @@
 # Aleph Roadmap
 
-This document is the durable, forward-looking work plan for Aleph. It
-complements `SPEC.md` (which is the *what*) by laying out *what's next*
-and *in what order*. Update it as work lands.
+The program-level plan: which stages come next, in what order, and why.
+It complements `spec.md` (the *what*) and `TASKS.md` at the repo root (every
+bug, idea and queued item, and the one file the user writes in). This file
+holds no item lists. Shipped stage write-ups are archived verbatim in
+[`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md).
 
-> ⚠️ **Part A of the Electron port closed 2026-09-22** — Rust deleted,
-> differential parity abandoned, replaced by a no-data-loss-in-production
-> standard. Plan: [`plans/electron-port.md`](./plans/electron-port.md).
->
-> 🔜 **The active program is the tag & property outline rebuild**:
-> [`plans/tag-property-outline.md`](./plans/tag-property-outline.md).
-> Eleven decisions are locked there. It supersedes audit item R10,
-> reshapes Part 1's Stages 3/4/6, and dissolves `TagView`. Part 3's
-> O-queue stays frozen while it runs. Stage 1 of its breakdown —
-> property options persisting through the org file — shipped 2026-09-22.
-> Stages 2, 3 and 5 shipped 2026-09-22 too: the value-mode declaration
-> ([`plans/property-value-modes.md`](./plans/property-value-modes.md)),
-> row capability fields
-> ([`plans/row-capability-fields.md`](./plans/row-capability-fields.md))
-> and the `Fields`/`Template` containers
-> ([`plans/fields-template-containers.md`](./plans/fields-template-containers.md)).
-> Stages 6 and 7 shipped 2026-09-23: `TagView` dissolved (a tag page is
-> the tag block, hoisted) and a property's settings became rows in the
-> outline ([`plans/settings-as-rows.md`](./plans/settings-as-rows.md)).
-> Stage 4, the `PropertyValueOutlineItem` fold, shipped 2026-09-24
-> ([`plans/property-value-fold.md`](./plans/property-value-fold.md)): the
-> 1,220-line parallel row renderer is a 582-line wrapper around
-> `OutlineItem`. Nine characterisation cases written before the refactor
-> passed unchanged through all four commits. Tag deletion shipped the same
-> day ([`plans/tag-deletion.md`](./plans/tag-deletion.md)) — deleting a tag
-> now deletes the tag, where before the heading was trashed and the loader
-> put it back. Undo coverage closed the program the same day
-> ([`plans/undo-coverage.md`](./plans/undo-coverage.md)): an audit of all 39
-> mutations found five gaps, every one on a screen this program had added.
-> **The tag & property outline program is complete.**
->
-> 🔜 **Follow-on: creating and configuring tags and properties**
-> ([`plans/tag-property-creation.md`](./plans/tag-property-creation.md)).
-> The program built configuration for tags and definitions that already
-> existed; nothing in the app could create a `Fields` container, and a
-> property added under Properties was never saved. Four decisions locked
-> 2026-09-24. Five stages; S1 and S2 are integrity fixes and run first.
-> S1 shipped 2026-09-24: a row added under Properties is a definition from
-> the moment it exists and survives the file; the bullet no longer lies.
-> S2 shipped 2026-09-24: `#tag` seeds only Template content, new siblings get
-> their own positions, Fields edits reach tagged blocks at once, and
-> containers keep their kind.
-> S3 shipped 2026-09-24: a tag page offers + Add field and + Add template
-> content, typing "Fields" makes the container, and tag rows rename tags.
-> S4 shipped 2026-09-24: a row in Fields lists the properties the tag's blocks
-> already use, and binds the one picked.
-> S5 shipped 2026-09-24: an ad-hoc key can become a property, and a block's
-> property can join its tag's Fields. **The follow-on is complete.**
+## Where things stand (2026-09-25)
 
-**Seven workstreams live here.** Six are runnable in parallel; the
-seventh (the port) gates one of them.
+| Workstream | State |
+|---|---|
+| **Part 0 — Electron port** | Part A closed 2026-09-22 (Rust deleted). Part B, the visual overhaul, is ungated; A8 is open. |
+| **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
+| **Part 1 — Tag & property layer** | Stages 1–2 shipped; 3–9 open. |
+| **Part 2 — Publishing & MVP** | Not started. |
+| **Part 3 — Outliner fundamentals** | O1–O4 shipped. **O5 is next.** |
+| **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
+| **Design system** | [`design-system.md`](./design-system.md). |
+| **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
 
-0. **Electron port** — Part 0 below. Replaces the Tauri shell and its
-   11,290-line Rust backend with an Electron main process in
-   TypeScript. Two phases: **Part A** ports to parity against a frozen
-   UI, **Part B** is the visual overhaul. In progress; A0 shipped
-   2026-09-11. See [`plans/electron-port.md`](./plans/electron-port.md).
-1. **Tag & Property Layer** — most leveraged surface. Active. Stage 1
-   shipped 2026-05-07.
-2. **Publishing & MVP** — single largest remaining body of work to
-   reach the spec's MVP scope (§1.5 in `SPEC.md`). Not yet started.
-3. **View-layer consolidation** — see
-   [`architecture-audit.md`](./architecture-audit.md). Cross-cutting
-   debt at the *behavior* layer: parallel renderers, decoration
-   drift, formatting inconsistency. R0 + R1 shipped 2026-05-08.
+When the user asks "what's next?", the answer is the first stage under
+**Next up** in `TASKS.md`, which mirrors Part 3's queue below, unless they
+name something else. Check the audit and design-system ledgers alongside it.
 
-   **The standing invariant, and how it is held.** The same block shows
-   the same affordances on every surface that renders it. This has been
-   broken five separate times and found five times by screenshot, never
-   by a test: `TagsSection`, `TagView`, the hoisted title, the value
-   cell's context menu, and a tagged block's properties pane (which
-   rendered a definition's `Options` container while hiding its settings
-   rows). Two mechanisms now hold it:
-   - `packages/desktop/e2e/row-consistency.spec.ts` drives the packaged
-     app and asserts a property definition offers the same settings under
-     the Properties anchor, hoisted, in a block's properties pane, and
-     inside a tag's `Fields` container.
-   - `listingRow({ editors })` takes the decision as a REQUIRED argument,
-     so the compiler asks at every call site. A test only covers the
-     surfaces someone remembered; this reaches the one nobody thought of,
-     which is always the one that breaks.
+Each stage ships as its own PR with a planning pass first. **Don't batch
+stages.**
 
-   When adding a surface that renders blocks, add its case to that spec.
-   That is the cheapest place to keep this promise.
-4. **Surface consolidation** — one definition of a floating panel.
-   Ten rules across three stylesheets each painted their own background,
-   border and shadow, in three token names resolving to the same two
-   colours. That is why a popover shipped with no background at all and
-   why the date picker rendered at a radius it never asked for. The
-   mechanism is `:where(.overlay-surface)`, and
-   `src/styles/surface-ratchet.test.ts` fails if a new hand-painted
-   surface appears — or if the allow-list names one that no longer
-   exists, which is how the mechanism it replaced rotted into fiction.
-   **Mostly done 2026-09-24**: four genuine duplicates consolidated
-   pixel-identically, three documented as deliberate exceptions (frosted
-   glass, an inverted tooltip, a dragged row), two found not to be
-   floating surfaces at all. What remains needs a design answer rather
-   than a refactor — chiefly whether the global search dialog should
-   animate in, and how the property tray should look. Plan:
-   [`plans/surface-consolidation.md`](./plans/surface-consolidation.md).
-5. **Design system** — see [`design-system.md`](./design-system.md).
-   Cross-cutting debt at the *visual* layer: design tokens, primitive
-   components, ad-hoc CSS, magic numbers. D0 (token extraction)
-   planned at `plans/extract-design-tokens.md`.
+### The standing invariant
 
-6. **Outliner fundamentals** — Part 3 below. The open items from
-   `fixes_and_improvements.md` that affect basic outline features and
-   behaviour, grouped into an ordered queue (O1 → O8). Not started.
+The same block shows the same affordances on every surface that renders
+it. This has been broken five separate times and found five times by screenshot, never
+by a test: `TagsSection`, `TagView`, the hoisted title, the value
+cell's context menu, and a tagged block's properties pane (which
+rendered a definition's `Options` container while hiding its settings
+rows). Two mechanisms now hold it:
+- `packages/desktop/e2e/row-consistency.spec.ts` drives the packaged
+  app and asserts a property definition offers the same settings under
+  the Properties anchor, hoisted, in a block's properties pane, and
+  inside a tag's `Fields` container.
+- `listingRow({ editors })` takes the decision as a REQUIRED argument,
+  so the compiler asks at every call site. A test only covers the
+  surfaces someone remembered; this reaches the one nobody thought of,
+  which is always the one that breaks.
 
-When the user asks "what's next?", check **all six** — every one is a
-live agenda, but while the port's Part A is open it is the answer
-unless the user says otherwise. The forward roadmaps below add features; the audits
-consolidate what already exists.
-
-Each roadmap stage, audit item, and design-system item ships as its own
-PR with a focused planning pass before each. **Don't batch stages.**
+When adding a surface that renders blocks, add its case to that spec.
+That is the cheapest place to keep this promise.
 
 ---
 
-## Part 0 — Electron port *(in progress)*
+## Part 0 — Electron port
 
 The full plan, decisions log and risk register live in
 [`plans/electron-port.md`](./plans/electron-port.md). This is the index
@@ -169,7 +94,7 @@ pass, and a dangling reference.
 
 **Part B — the visual overhaul.** Ungated. Executes the existing
 `design-system.md` (D1–D5) and `architecture-audit.md` ledgers.
-Includes dark mode (`fixes_and_improvements.md:100`) and motion (`:39`).
+Includes dark mode (`archive/fixes-and-improvements.md:100`) and motion (`:39`).
 B0–B3 shipped 2026-09-11/14; window chrome and the icon scale (D11, D12)
 shipped 2026-09-22.
 
@@ -210,24 +135,15 @@ and (eventually) the shape of signed published blocks. Today it's
 roughly Notion-grade for the basics; the goal is to close the gap to a
 Tana-grade structured-graph experience, stage by stage.
 
-### Baseline (as of 2026-05-07, pre-Stage-1)
+Stages 1 and 2 shipped (2026-05-07, 2026-05-08); their write-ups and the
+pre-Stage-1 baseline are in the archive.
 
-- Typed editors existed for `date` / `url` / `boolean`
-  (`packages/desktop/src/components/PropertyValueOutlineItem.tsx`,
-  `TypedValueEditor`). Other types fell through to `contentEditable`.
-- Reference-typed values worked at the data layer via
-  `block_property_values.ref_block_id` (`db/schema.rs`). Org round-trip
-  parsed and serialized `[[id:uuid][label]]` correctly
-  (`org/mod.rs:1851–1879`, `754–835`).
-- Inverse relations existed as `PropertyReferenceGroup` surfaced in the
-  "Appears as property" tab (`commands/placements.rs:1257–1289`,
-  `ReferencesSection.tsx:106–120`).
-- Multi-value storage solid: `block_property_values` rows with
-  sequential `position`. CRUD fully wired in `commands/blocks.rs`.
-- `tag_properties` table bound property defs to tags; `add_tag()`
-  seeded empty property rows.
-- **Missing**: no UI to set a property's *type*. Properties were always
-  text. Closed in Stage 1.
+**Notes on shared definitions** (UX surprise to flag): Property
+definitions are workspace-global and matched by name. If `due-date`
+is already used by another tag, adding it to a new tag reuses the
+existing definition (and its type). Changing the type from any
+tag's schema panel changes it everywhere. The current model. If
+per-tag type overrides are wanted, that's a separate scope.
 
 ### Cross-cutting concerns (decide once, before Stage 3)
 
@@ -240,7 +156,7 @@ Tana-grade structured-graph experience, stage by stage.
    `inverseInline?: boolean`). Avoids forking the type enum across
    schema, search, and editors.
 2. **Org serialization.** Multi-values currently join with single
-   spaces (`org/mod.rs:808–831`). Lossy for any select option
+   spaces (in the `packages/org` serializer). Lossy for any select option
    containing a space, ambiguous for free text. Switch to one
    `:KEY:` line per value (org-mode supports repeated drawer keys)
    **before Stage 3 lands**. Forward-only migration; existing files
@@ -251,38 +167,14 @@ Tana-grade structured-graph experience, stage by stage.
    `packages/shared/src/types/search.ts` and reuse it as the
    "property value over the wire" type. Don't invent a parallel
    published shape later.
-4. **Migration discipline.** `db/schema.rs` is monolithic. CLAUDE
+4. **Migration discipline.** `electron/main/db/migrations.ts` holds every
+   migration in one file. CLAUDE
    rule §6 wants per-version files. Worth splitting before adding
    more tables. Not a hard blocker — call it out in the next
    schema-changing PR if not done by then.
 
-### Stage 1 — Finish typed editors + type-aware search ✅ (shipped 2026-05-07)
+### Carried over from Stage 1 (open)
 
-**What shipped**:
-- `PropertyOp` extended with `eq | neq | lt | lte | gt | gte`
-  (`packages/shared/src/types/search.ts`).
-- `DateConstant` (`now`/`today`) on `TypedValue` — resolves at SQL
-  compile time so saved searches stay live as time advances.
-- Type-aware comparison in the SQL compiler
-  (`packages/desktop/src-tauri/src/commands/search.rs`):
-  numbers `CAST AS REAL`, dates lex-compared, refs compared on
-  `ref_block_id`. New unit tests (6) cover the helper.
-- Number editor in `PropertyValueOutlineItem.tsx`
-  (`<input type="number">`, tabular numerals).
-- Op selector in `SearchClauseRow`:
-  `has any | is | < | ≤ | > | ≥ | exists`. Comparison ops collapse
-  to single-value editing; multi-chip picker preserved for
-  `has-any`/`has-all`. `Today`/`Now` quick-chips appear for
-  date-typed clauses.
-- **Property type setter in `TagView`'s schema editor**: type select
-  on the "+ Add property" row (creates the def with the chosen
-  type), and a clickable type chip on each existing property row
-  (re-types via `update_property_definition`).
-- Rust `add_schema_property` accepts optional `propType`; honored
-  only for fresh defs — existing defs matched by name keep their
-  current type, change explicitly via the chip.
-
-**Carry-over (deliberately deferred)**:
 - **Datetime variant** of the date editor — needs either a new
   `PrimitiveType` (`'datetime'`, with all the ripples), or a flag on
   `PropertyDefinition`. Recommendation: a flag, but defer the
@@ -293,60 +185,6 @@ Tana-grade structured-graph experience, stage by stage.
   file). Defer to its own micro-stage when needed.
 - **Number formatting** — locale-aware *display* (vs. the editing
   representation) on read-only views. Currently both are raw.
-
-**Notes on shared definitions** (UX surprise to flag): Property
-definitions are workspace-global and matched by name. If `due-date`
-is already used by another tag, adding it to a new tag reuses the
-existing definition (and its type). Changing the type from any
-tag's schema panel changes it everywhere. The current model. If
-per-tag type overrides are wanted, that's a separate scope.
-
-### Stage 2 — Tag templates: default child blocks ✅ (shipped 2026-05-08)
-
-**What shipped:** applying `#meeting` auto-creates the children
-authored under that tag's block. The killer Tana feature.
-
-**Architecture (chose B-shape, "everything is a node"):**
-
-Tag templates live as **children of the tag's own block under the
-Tags anchor**, not in a separate metadata table. This promotes tags
-to first-class blocks (one block per distinct tag, lazily created
-on first use). Sets up Stage 7 (tag inheritance) for free — tag
-blocks already exist, Stage 7 just extends them with an `extends`
-field.
-
-- Tag block under `Tags` anchor: content = tag name (canonical
-  lowercase-kebab), siblings under `TAGS_BLOCK_ID`.
-- Template = tag block's children (real blocks, real placements,
-  edited via the standard outliner).
-- `add_tag` lazy-creates the tag block, then deep-copies its
-  children onto the target block when target has no children of
-  its own. Skipping on non-empty targets matches Tana semantics.
-
-**Files (Rust):**
-- `commands/blocks.rs` — `find_or_create_tag_block` helper,
-  `deep_copy_subtree` helper (recursive — copies block + placement
-  with fresh UUIDs, preserves order). `add_tag` extended to call
-  both. New `get_or_create_tag_block` Tauri command for TagView's
-  authoring outliner to resolve the tag's block id.
-
-**Files (TypeScript):**
-- `lib/tauri.ts`, `services/local-data-service.ts`,
-  `services/history/recorded-data-service.ts` — `getOrCreateTagBlock`
-  threaded through.
-- `components/TagView.tsx` — new `TagTemplateOutliner` subcomponent,
-  rendered as the "Default content" section between Schema and
-  Tagged blocks. The outliner *is* the editor — no parallel
-  renderer. Reuses `OutlineItem` directly with the existing
-  `OutlinerProvider` + `CollapseProvider`.
-
-**Decision applied:** seeding skipped on already-populated targets.
-Tag templates are one-shot — editing the template later doesn't
-retroactively update existing tagged blocks.
-
-**Stage 7 implication:** tag blocks now exist as a registry. Stage 7
-becomes "add `extends` field + resolution logic," not "introduce tag
-blocks AND inheritance."
 
 ### Stage 3 — Select / multi-select property type (S)
 
@@ -369,7 +207,7 @@ from data rather than from a declaration:
 `resolveOptions` treats a def's *child placements* as its option set, so
 any `text` property whose def happens to gain a child silently becomes a
 constrained picker, with no way to declare the opposite. This is what
-[215]/[216] were reporting. It doesn't reproduce today only because no
+the value-field reports of 2026-08 were describing. It doesn't reproduce today only because no
 def in the workspace currently has children — the symptom vanished with
 the data, it was never fixed. **Why the data vanished is now known**: the
 org file could not hold a def's children in either direction, so every
@@ -576,29 +414,6 @@ Rationale:
   select type to already exist so the status mapping has real option
   values to point at.
 
-### Files most touched (reference)
-
-- `packages/shared/src/types/block.ts` — PropertyDefinition,
-  BlockProperty, PropertyValue extensions.
-- `packages/shared/src/types/search.ts` — PropertyOp extensions,
-  TypedValue reuse.
-- `packages/desktop/src-tauri/src/db/schema.rs` — migration entries
-  v15+.
-- `packages/desktop/src-tauri/src/commands/blocks.rs` —
-  tag/template/property CRUD.
-- `packages/desktop/src-tauri/src/commands/search.rs` — type-aware
-  op compilation.
-- `packages/desktop/src-tauri/src/org/mod.rs` — serializer/parser
-  updates (one-line-per-value, options, references).
-- `packages/desktop/src/components/PropertyField.tsx`,
-  `PropertyValueOutlineItem.tsx`, `BlockPropertiesSection.tsx` —
-  editors.
-- `packages/desktop/src/components/TagView.tsx` — schema editor,
-  template authoring.
-- New: `TableSearchResults.tsx` (Stage 8),
-  `ReferenceValueEditor.tsx` (Stage 4),
-  `SelectValueEditor.tsx` (Stage 3).
-
 ### Verification template (every stage)
 
 - **Round-trip test**: edit via UI → org file matches expected
@@ -772,22 +587,25 @@ requires undoing what's built — the architecture is on rails.
 
 ---
 
+> File paths in Part 2 were written against the Tauri backend. Main-process
+> code now lives in `packages/desktop/electron/main/`.
+
+---
+
 ## Part 3 — Outliner Fundamentals
 
-> The queue was frozen during the Electron port's Part A, which closed
-> 2026-09-22. O1 and O2 shipped. O2 stayed out of Part B's primitive pass
-> (decided 2026-09-25): it is behaviour, and D8 is extraction with no
-> visual change.
+The open items that affect **basic outline features and behaviour**, the
+interactions a user touches every session, grouped so each stage is one
+coherent pass over a shared surface. `TASKS.md` lists each stage's items
+under Next up.
 
-Sourced from `fixes_and_improvements.md` (line numbers in brackets
-refer to that file). These are the open items that affect **basic
-outline features and behaviour** — the interactions a user touches
-every session. Grouped so each stage is one coherent pass over a
-shared surface rather than repeated visits to the same files.
-
-Everything not listed here is either cosmetic, already deferred with
-explicit trigger conditions (virtualization), or belongs to another
-part. See "Deliberately out of scope" at the end of this part.
+| Stage | What | Shipped | Plan |
+|---|---|---|---|
+| O1 | Properties panel default state | 2026-08-28 | [`o1-value-field-text-semantics.md`](./plans/o1-value-field-text-semantics.md) |
+| O2 | Popover & picker consolidation | 2026-09-25 | [`o2-popover-picker-consolidation.md`](./plans/o2-popover-picker-consolidation.md) |
+| O2b | Search node criteria & value picker | 2026-09-25 | [`o2b-search-criteria.md`](./plans/o2b-search-criteria.md) |
+| O3 | Selection model & batch operations | 2026-09-25 | [`o3-selection-batch.md`](./plans/o3-selection-batch.md) |
+| O4 | Focus continuity & titles as rows | 2026-09-25 | [`o4-titles-as-rows.md`](./plans/o4-titles-as-rows.md) |
 
 ### Suggested order
 
@@ -820,216 +638,10 @@ Rationale:
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
 
-### Stage O1 — Properties panel default state (S) ✅ (shipped 2026-08-28)
-
-**Plan**: [`plans/o1-value-field-text-semantics.md`](./plans/o1-value-field-text-semantics.md)
-
-**Re-scoped 2026-08-28 after verification.** This stage was going to
-restore free-text entry in value fields [215]/[216]. Checked against the
-running app first: free text already works, and the suggestion list is
-advisory — those entries are prior values for the same property
-(`get_property_value_suggestions`), not a configured option set. The
-reported regression does not reproduce.
-
-Two real defects came out of that check and both moved elsewhere:
-- A value can hold a pill *or* text, never both — picking a suggestion
-  binds the value to the target so it has no content of its own. That's
-  the genuine content of [215]/[216], and it went to **O5**, since mixed
-  content can't persist until O5's serializer work lands.
-- The options constraint is inferred from a def's children rather than
-  declared, so any `text` property can silently become a picker. That
-  went to **Part 1 Stage 3**, where the declaration belongs.
-
-**What remains**: properties panel expanded by default when a node
-expands, persisting the user-set state afterwards [218]. ✅
-
-**Shipped**: the main outliner runs `defaultCollapsed`, so the
-`${blockId}:props` key fell through to the generic branch and inherited
-*block* collapse semantics. `searchpanel:` already had the opposite
-default, so the fix was to give `:props` the same treatment — but the
-set-semantics mapping was written out separately in `isCollapsed`,
-`ensureExpanded` and `setManyCollapsed`, so it moved into one
-`tracksExpandedKeys()` helper first. That also fixed a latent bug where
-`ensureExpanded` collapsed a `searchpanel:` key it was asked to expand,
-under a defaultCollapsed view.
-
-**Files**: `PropertyField.tsx`, `PropertyValueOutlineItem.tsx`,
-`BlockPropertiesSection.tsx`, `useBlockCollapse`.
-
-**Verification**: type free text into a value field on an untagged
-node and on a tagged one; reload and confirm both survive. Expand a
-node with properties — panel open; collapse the panel, expand another
-node, confirm the choice persisted.
-
-### Stage O2 — Popover & picker consolidation (M) ✅ (shipped 2026-09-25)
-
-**Shipped**: one picker (`components/picker/`) behind the search clause's
-values and tags and behind `move to…`. A tag clause stores an op and a
-list (`{"kind":"tag","op":"has-any","tags":[…]}`); the legacy single-tag
-shape still parses. `move to…` sends a row to the end of any block's
-children, Today and the Library first; `movePlacement` now refuses a
-move into the block's own subtree. A link pill's label is edited from
-its right-click menu. [130] had already shipped with the 2026-09-24/25
-search work.
-
-**Plan**: [`plans/o2-popover-picker-consolidation.md`](./plans/o2-popover-picker-consolidation.md)
-
-**Goal**: one searchable node/tag picker component, used everywhere
-one is needed. Rule §10 consolidation.
-
-- Search-clause tag selector becomes the same component used for
-  properties: a `+ tag` pill button opening the searchable list of
-  all tags on file, with `is one of` / `is all of` / `is not set`
-  rather than a bare is/is-not toggle [190]
-- New search criteria moved to Stage O2b (2026-09-25) [161–163]
-- `move to…` in the context menu — pop-over with search plus a few
-  default destinations (today, library) [126]
-- Editable link labels [151]
-
-**Foundation already in place**: `PortaledAutocomplete`
-(`AutocompletePopups.tsx`) was rewritten 2026-08-27 — portaled to
-`<body>`, viewport-aware (flips above the anchor, clamps, scrolls),
-and placement writes straight to the DOM rather than through React
-state. New pickers should build on it, not beside it.
-
-**[130] decided 2026-08-27 — keep JSON, drop the UUIDs.** Queries stay
-JSON in the `:QUERY:` drawer, but store the property *key* rather than
-`propertyId`. Org's native match syntax (`+album+RATING>=4`) was the
-readable alternative but cannot express `matches text` or `links to`,
-which is exactly what this stage adds.
-
-Implementation notes for the plan:
-- Forward-only. The parser must keep accepting UUID-keyed queries;
-  existing files must not break (CLAUDE §6).
-- **Rename hazard**: property keys are mutable, `propertyId` was not.
-  Renaming a property silently breaks every stored query referencing
-  the old key. Renaming already rewrites pill labels
-  (`useAutoRenamePills`) — extend the same pass to rewrite stored
-  queries, and treat it as part of this stage rather than a follow-up.
-  If that proves messy, the fallback is storing both (`key` for
-  humans, `propertyId` for resolution) — raise it before coding.
-
-**Verification**: every picker in the app (search clause tag, search
-clause value, `move to…`, link label) is the same component; a long
-result list near the window bottom flips above its anchor and scrolls.
-
-### Stage O2b — Search node criteria & value picker (M) ✅ (shipped 2026-09-25)
-
-**Plan**: [`plans/o2b-search-criteria.md`](./plans/o2b-search-criteria.md)
-
-**Shipped**: node clauses (child / parent / descendant / ancestor of,
-links to, linked from, references), text clauses (every word as a prefix,
-or the exact phrase), date clauses (created / edited before, after, in the
-last N days), and a value picker listing a property's options and values
-in use with counts, matched by text so each count is what picking it
-returns. Links are read through the FTS index the backlinks already use;
-the sketched `block_links` table was not needed.
-
-**Goal**: search nodes can ask about structure, links, text and time,
-and a property clause offers the values a property has instead of a
-blank box. Decided 2026-09-25.
-
-- **Structure**: `child of X`, `parent of X`, `descendant of X`,
-  `ancestor of X`. A clone has several parents: it matches if any of
-  its placements qualifies. Descendant/ancestor need a recursive CTE
-  (none exists outside the calendar query yet).
-- **Links**: `links to X`, `linked from X`, and `references X` (links,
-  clones and property values together, the set the References section
-  shows). There is no links table today: backlinks are an FTS phrase
-  match on the UUID. Add a derived `block_links` table, filled at index
-  time from the org file, so queries join it.
-- **Text**: `matches text`, with an "exactly" option, over the existing
-  `blocks_fts` index [161–162].
-- **Time**: `created` / `edited` before, after, or in the last N days.
-  `created_at` / `updated_at` are already stored; "last N days" is a
-  new relative date form alongside `today` / `now`.
-- **Value picker** for property clauses: one list per property, made of
-  its Options plus every value in use, each with its usage count,
-  searchable, uncapped (today's picker stops at 8 and only sees
-  ref-backed values). Used for `is` / `is not` / `is one of` /
-  `is all of`. Range ops (`<`, `>`, dates) keep free entry, with values
-  in use offered as suggestions. Options nobody uses yet stay in the
-  list, dimmed. A clause whose value falls out of use keeps it and
-  marks it.
-- X is picked with O2's node picker.
-
-**Decided 2026-09-25: a clone counts.** A clone is the block itself, so
-every placement is a real position: a block cloned under X is a child of
-X, and `descendant of X` reaches the block's children through the clone.
-`is_reference` placements count exactly like the rest.
-
-**Deferred** (in `fixes_and_improvements.md`): X relative to the search
-node ("this node's parent", "the page this sits on"), and the shape
-criteria (has no tags, has children, placed in more than one spot).
-
-### Stage O3 — Selection model & batch operations (M) ✅ (shipped 2026-09-25)
-
-**Plan**: [`plans/o3-selection-batch.md`](./plans/o3-selection-batch.md)
-
-**Shipped**: Cmd+click toggles a row, Shift+click takes the visible range
-from the anchor, Cmd+drag adds a marquee, and a marquee near the top or
-bottom edge scrolls the view and keeps selecting. Tab, Shift+Tab, the
-menu's "Move N blocks to…" and "Delete N blocks" act on the top-most
-selected rows, each as one undo step. DnD and the marquee share one
-edge-scroll helper (`lib/edge-scroll.ts`).
-
-**Goal**: discrete selection, not just marquee. The most-used
-interaction in the app is currently half-built.
-
-- Cmd+click to select nodes one by one [198]
-- Click, then Shift+click, to select everything between [199]
-- Cmd+drag to marquee-select non-consecutive rows [197]
-- Auto-scroll while drag-selecting [172]
-- Batch operations on a multi-selection: delete, move, indent,
-  outdent [127–128] — `move` reuses O2's picker
-
-**Files**: `SelectionContext.tsx`, the marquee/DnD hooks,
-`OutlinerShell.tsx`, `OutlineItem.tsx`.
-
-**Note**: batch tagging already shipped, so the batch-op plumbing has
-a working precedent to follow rather than invent.
-
-**Verification**: build a mixed selection with cmd+click and
-shift+click across nesting levels, then indent, outdent, move and
-delete it; confirm undo restores the whole batch as one step.
-
-### Stage O4 — Focus continuity & titles as rows (S) ✅ (shipped 2026-09-25)
-
-**Plan**: [`plans/o4-titles-as-rows.md`](./plans/o4-titles-as-rows.md)
-
-**Shipped**: the hoisted title is a row focusable, first in the arrow order:
-ArrowUp from the first row reaches it, ArrowDown leaves it, and a keyboard
-hoist or deleting the first row lands the caret in it. Merges never reach it.
-Its right-click menu is the row's, through one new `BlockMenu` component
-(menu, Move to… picker, link-label editor) that rows and titles both mount.
-The title's entries act on the block's row in the parent view: Add tag opens
-the same `BlockTagInput`, Delete runs the same `useDeleteRendering` (a tag
-asks first) and returns to the parent, Move to… keeps the view and moves the
-breadcrumbs. Turning a search node plain keeps its results on every surface.
-Calendar titles are unchanged; the full §10 fix (the title rendered by
-`OutlineItem`) is audit item R12.
-
-**Goal**: keyboard navigation never dead-ends, and the hoisted title
-is a first-class row.
-
-- Something is always focused when viewing an outline — after
-  deletion, hoisting, or any structural change [214]
-- Hoisted node titles reachable by arrow up/down [212]
-- Titles get the same right-click context menu component as any row,
-  so changes propagate to both (except main sections) [213]
-
-**Rule §10**: [213] is view-layer debt — the title currently can't
-surface row affordances. Cross-check `architecture-audit.md` when
-planning; this may close an existing audit item.
-
-**Verification**: delete the last row in a view, hoist from a
-keyboard-only flow, and confirm focus lands somewhere sensible every
-time. Right-click a hoisted title and a normal row — same menu.
-
 ### Stage O5 — Value serialization & mixed-content values (M)
 
 **Three related problems, one concern: values that are more than a bare
-reference.** (1) and (2) share a region of `org/mod.rs` (≈808–831); (3)
+reference.** (1) and (2) share the value-writing code in `packages/org`; (3)
 is the UI half of the same story and can't ship correctly without (2).
 
 1. **Multi-value serialization** — values currently join with single
@@ -1037,17 +649,17 @@ is the UI half of the same story and can't ship correctly without (2).
    ambiguous for free text. Switch to one `:KEY:` line per value
    (org-mode supports repeated drawer keys). This is cross-cutting
    concern #2 in Part 1 and a **hard prereq for Stage 3**.
-2. **Orphan value blocks lose pills across restart** [81] — the org
+2. **Orphan value blocks lose pills across restart** — the org
    file encodes only `[[id:VALUE][label]]`, and an orphan value block
    has no heading of its own to carry mixed text+pill content, so the
    resurrect pass rebuilds it as plain text.
-3. **A value can't hold a pill *and* text** [215]/[216], moved here
+3. **A value can't hold a pill *and* text**, moved here
    from O1 on 2026-08-28. Picking a suggestion calls
    `rebindPropertyValueRef`, which points the value's `ref_block_id` at
    the target — the value *becomes* the reference and has no content of
    its own, so nothing can be typed alongside the resulting clone pill.
    A normal outline row has no such limit ("Directed by @Chen Ka-wing"),
-   and [216] asks for exactly that parity.
+   and the backlog item asks for exactly that parity.
 
    Likely shape: picking a suggestion inserts a *pill into the value's
    own orphan content* (as `insertPillAtCursor` does in a normal row)
@@ -1062,7 +674,7 @@ is the UI half of the same story and can't ship correctly without (2).
    listings). Establish whether routing through pill-content preserves
    those counts before changing the pick behaviour.
 
-**[81] decided 2026-08-27 — promote mixed content only.** A value
+**Decided 2026-08-27 — promote mixed content only.** A value
 block whose content is *mixed* text+pill gets a Library placement so
 its content survives serialization. Sole-link values are left exactly
 as they are — the rebind logic already round-trips those correctly, so
@@ -1093,7 +705,7 @@ property, and a mixed text+pill value through a full app restart.
 
 ### Stage O6 — Block notes / descriptions (M)
 
-**Goal**: Workflowy-style notes / Tana-style descriptions [20–21].
+**Goal**: Workflowy-style notes / Tana-style descriptions.
 
 - Org representation is plain body text under the node heading
 - Rendered under the node's main text at a smaller size (~12px) in a
@@ -1109,7 +721,7 @@ selection behaviour first.
 
 ### Stage O7 — Orphaned Library copies made visible (S)
 
-**[159] decided 2026-08-27 — keep the copy, surface it.** Tagging
+**Decided 2026-08-27 — keep the copy, surface it.** Tagging
 auto-clones a node into the Library; deleting every tagged instance
 *outside* the Library leaves that copy behind. The copy stays —
 deletion remains explicit, consistent with the precedent already set
@@ -1137,7 +749,8 @@ task feature that is outline behaviour rather than tag behaviour.
 (`** TODO Buy milk` / `** DONE Buy milk`), not a bespoke property.
 Blocks already serialize as headings, so this is the idiomatic mapping
 and keeps the file meaningful in Emacs — the same "leverage org where
-org already has an answer" reasoning that settled [130] the other way.
+org already has an answer" reasoning that settled search-query storage
+the other way.
 Note `KIND`/`TYPE` are already reserved drawer keys; a TODO keyword sits
 outside the drawer entirely.
 
@@ -1158,31 +771,23 @@ block rendered in a references panel.
 
 Settled questions, kept here so they aren't relitigated:
 
-- **[130]** Search query storage → keep JSON, store property key
+- **Search query storage** → keep JSON, store property key
   instead of `propertyId` UUID. See O2. *(2026-08-27)*
-- **[81]** Orphan value pills → promote mixed text+pill content only.
+- **Orphan value pills** → promote mixed text+pill content only.
   See O5. *(2026-08-27)*
-- **[159]** Orphaned Library copies → keep, make visible. See O7.
+- **Orphaned Library copies** → keep, make visible. See O7.
   *(2026-08-27)*
 - **Search results leave out the workspace's structure**: anchors,
   calendar year/month/day nodes, tag blocks, property definitions and
   their containers. Calendar nodes may come back when a criterion needs
   them. The tag list behind pickers and `#` is uncapped. *(2026-09-25)*
 
-### Deliberately out of scope for Part 3
+### Parked
 
-Not outline-fundamental; revisit independently: dark mode [99], tag
-tint customisation [104], tooltip styling [158], transition
-animations and the hoist FLIP [39–41] (third attempt, deferred),
-workspace picker [122] (✅ shipped 2026-09-24 as the workspace switcher), random node [202], duplicate-merge
-brainstorm [204–206], link portals in references [184], Tier 3 editor
-tests [179], natural-language date handling [70].
-
-**Virtualization [176]** stays deferred on its own stated triggers
-(thousands of library items, or slow initial paint despite phase
-A+B). Note that O3 and O4 both assume mounted rows, so its listed
-foundation work would need redoing after them — another reason not to
-pull it forward.
+**Virtualization** stays deferred on its own stated triggers (thousands of
+library items, or slow initial paint despite phase A+B). O3 and O4 both
+assume mounted rows, so its foundation work would need redoing after them.
+The item and its notes are in `TASKS.md` under Parked.
 
 ---
 
@@ -1193,8 +798,11 @@ pull it forward.
   forward-only.
 - Shared types first (CLAUDE rule §3), service second, hook/UI
   last.
-- Mark items here `(✅ shipped <date>)` as they land. Don't delete
-  shipped items — they're useful provenance.
+- Mark stages here `(✅ shipped <date>)` as they land, in the same commit
+  as the implementation. Move a shipped stage's write-up to
+  `archive/roadmap-shipped.md` and leave its one-line row here.
+- Items (bugs, ideas, small fixes) live in `TASKS.md`, never here. A stage
+  names the items it takes; `TASKS.md` lists them under Next up.
 - When picking up a stage, plan it in
   `docs/plans/<stage-name>.md` before coding. The plan is for that
   PR; this roadmap is for the program.

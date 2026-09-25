@@ -1,7 +1,7 @@
 # O1 — Value-field text semantics restored
 
 Roadmap: Part 3, Stage O1 (S). Source items:
-`fixes_and_improvements.md` [215], [216], [218].
+`docs/archive/fixes-and-improvements.md` [215], [216], [218].
 
 Ships as its own PR.
 

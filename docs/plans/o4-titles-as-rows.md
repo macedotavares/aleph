@@ -1,7 +1,7 @@
 # O4 — Focus continuity & titles as rows
 
 Roadmap Part 3, Stage O4. Backlog lines [242–244] of
-`docs/fixes_and_improvements.md`.
+`docs/archive/fixes-and-improvements.md`.
 
 The first bullet ("something is always focused", [245]) shipped on
 2026-09-25 with `docs/plans/keyboard-focus-continuity.md`. What remains:

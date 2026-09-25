@@ -6,7 +6,7 @@ user has to click or tab repeatedly before typing or arrowing works again.
 The requirement: the outliner never gets into a state where the user can't
 type or move the cursor.
 
-Also covers `docs/fixes_and_improvements.md:226` ("make sure something always
+Also covers `docs/archive/fixes-and-improvements.md:226` ("make sure something always
 has focus when viewing an outline, even after deletion, hoisting, etc.").
 
 ## Why it happens

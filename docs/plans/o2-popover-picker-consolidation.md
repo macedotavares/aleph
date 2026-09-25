@@ -1,7 +1,7 @@
 # O2 — Popover & picker consolidation
 
 Roadmap: Part 3, Stage O2 (M). Source items:
-`fixes_and_improvements.md` [126] (line 127), [151] (line 153),
+`docs/archive/fixes-and-improvements.md` [126] (line 127), [151] (line 153),
 [190] (line 209). Carries decision [130]. The new search criteria
 [161]–[163] moved to O2b on 2026-09-25.
 

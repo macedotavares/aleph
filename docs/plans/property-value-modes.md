@@ -231,7 +231,7 @@ owes the same shape as `org-sync/tag-schema-roundtrip.test.ts` and
   options are blocks, the declaration is a drawer key.
 - Prerequisite for decision #6's synthesised rows at stage 6 — those
   render `Values` and `Suggest saved` alongside `Type` and `Multi`.
-- `docs/fixes_and_improvements.md:218` ("no way to enter free content in
+- `docs/archive/fixes-and-improvements.md:218` ("no way to enter free content in
   value fields") is the user-facing report this answers; :219 narrows it
   to a separate defect (a value can hold a pill *or* text, never both)
   which stays out of scope.
