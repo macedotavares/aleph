@@ -161,6 +161,7 @@
 		- [ ] Tagging automatically clones to the library, but deleting tagged instances from everywhere *but* the library doesn’t automatically remove it from there. This is an asymmetry that may surprise, confuse and frustrate users.
 			- **Decided 2026-08-27**: keep the Library copy (deletion stays explicit, per the tag precedent); surface it as orphaned instead. Scheduled as roadmap Stage O7.
 			- Discuss and plan: consider auto-deleting nodes from the library when there are no clones left. Ask for confirmation?
+		- [ ] a row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line: the tags take the width (seen on a search result, 2026-09-25; the ordinary outline row)
 		- [x] add new search node criteria (roadmap Stage O2b, 2026-09-25)
 			- [x] matches text (“exactly” as an option)
 			- [x] links to - show node picker with global search
