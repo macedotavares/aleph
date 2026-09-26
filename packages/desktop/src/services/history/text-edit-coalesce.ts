@@ -29,8 +29,22 @@ export function resumeCoalescing(): void {
   suspended = false
 }
 
+// Blocks whose typing never becomes an undo step: the draft a cell of a
+// fixed property types into (docs/plans/select-property-picker.md). The
+// draft is thrown away when the edit ends; the pick that ends it is the step.
+const untracked = new Set<string>()
+
+/** Keep `blockId`'s typing out of history from now on. */
+export function untrackTextEdits(blockId: string): void {
+  untracked.add(blockId)
+}
+
 function commit() {
   if (!active) return
+  if (untracked.has(active.blockId)) {
+    active = null
+    return
+  }
   if (active.before !== active.after || active.beforeKind !== active.afterKind) {
     historyStore.run(
       {

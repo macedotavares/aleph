@@ -18,12 +18,14 @@ Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
 
-1. **Part 1, Stage 3 — Select / multi-select property type** (S). Decide the roadmap's cross-cutting concerns first (Part 1, "decide once, before Stage 3").
-   - [ ] [FEATURE] A property type for picking from a list, single and multi.
+1. **Part 1, Stage 3 — Select / multi-select property type** (S). Planned in [`docs/plans/select-property-picker.md`](docs/plans/select-property-picker.md).
+   - [x] [FEATURE] A property type for picking from a list, single and multi.
+     Status: shipped 2026-09-26. The type and its options were already there (Values · Fixed options, and an `Options` container), so this stage made the cell a picker: typing filters the options and Enter picks the first match; a new name is offered as "Add … to options"; typing on a pick replaces it, and leaving without a pick puts it back; other text is dropped when you leave the cell. Picks are undoable now, in freeform properties too. Values saved before a property was fixed stay until edited.
+2. **Part 1, Stage 4 — Reference property type, scoped to a tag** (M). A value is a link to a block, optionally one carrying a given tag (`task.project` must be a `#project`).
 
 After the queue:
 
-- **Part 1, tag & property layer** (stages 4–9):
+- **Part 1, tag & property layer** (stages 5–9):
   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
 - **Part 2, publishing**: not started.
 - **Ledgers**: open items in [`architecture-audit.md`](docs/architecture-audit.md) (R3, R4, R5, R6, R9, R12) and [`design-system.md`](docs/design-system.md).

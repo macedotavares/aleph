@@ -7,10 +7,24 @@ import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
-import { historyStore, recordRebindPropertyValueRef } from '../services/history/index.js'
+import {
+  flushTextEdit,
+  historyStore,
+  recordRebindPropertyValueRef,
+  untrackTextEdits,
+} from '../services/history/index.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { propertyValueRow } from '../lib/decoration.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
+import {
+  addOptionAndPick,
+  draftOverPick,
+  isOptionName,
+  optionNamedBy,
+  pickValue,
+  restoreValue,
+  type ValueRef,
+} from '../services/property-picks.js'
 import { PropertyValueSuggestAutocomplete } from './AutocompletePopups.js'
 import { OutlineItem } from './OutlineItem.js'
 import { DatePropertyValue } from './DatePropertyValue.js'
@@ -33,7 +47,8 @@ import { DatePropertyValue } from './DatePropertyValue.js'
 //     keystrokes have nothing to act on.
 //   - A `date` value renders a picker and a `boolean` a checkbox, through the
 //     decoration's content-cell slot.
-//   - Saved values and a fixed Options list are offered as you type.
+//   - Saved values and a fixed Options list are offered as you type, and a
+//     fixed property keeps only a pick (docs/plans/select-property-picker.md).
 //   - A mismatch chip when the text does not parse as the declared type.
 //   - The bullet hoists by the block's canonical path, because this row's
 //     view ancestors run through whatever block holds the property.
@@ -42,6 +57,11 @@ import { DatePropertyValue } from './DatePropertyValue.js'
 // mention and tag popups, the reference badge, the references panel, the
 // context menu, the child outline — comes from `OutlineItem`, and arrives
 // here the day it is added there.
+
+// The pick each value held when typing on it began, by value id. Typing on
+// a pick rebinds the value onto a fresh draft, which remounts the row, so
+// this outlives the row that started it. Read when the edit ends.
+const replacing = new Map<string, ValueRef>()
 
 interface PropertyValueOutlineItemProps {
   value: PropertyValue
@@ -116,6 +136,20 @@ function PropertyValueRow({
   const isDate = propertyType === 'date'
   const isBoolean = propertyType === 'boolean'
   const typedCell = isDate || isBoolean
+
+  // Both constraints are DECLARED, and both are then gated on the TYPE. A
+  // declaration that does not bind is still stored — retyping a fixed
+  // property to `date` keeps `:VALUES: fixed` and its Options container — it
+  // simply stops being enforced, and comes back the moment the type does.
+  //
+  // They arrive as props rather than from `usePropertyDefinitions`, which
+  // would fetch every definition in the workspace once per value row and
+  // again on every data-version bump.
+  const optionsConstrained = propertyValuesMode === 'fixed' && optionsApply(propertyType)
+  const suggestSaved = (propertySuggestSaved ?? true) && suggestionsApply(propertyType)
+  // Typed into since the cell took focus. A fixed property checks only an
+  // edit, so a value saved before it was fixed stays until it is changed.
+  const edited = useRef(false)
 
   // ---- gestures the field owns ------------------------------------------
 
@@ -255,6 +289,25 @@ function PropertyValueRow({
     setIsFocused(false)
     if (isProcessing.current) return
     if (row.hasChildren) return
+    // A fixed property keeps only a pick. An edit that ends on an option's
+    // name, or on a link to one, picks it; anything else is dropped, and the
+    // value goes back to what it held before the edit.
+    const from = replacing.get(value.id)
+    if (optionsConstrained && propertyDefId !== null && (edited.current || from)) {
+      edited.current = false
+      replacing.delete(value.id)
+      isProcessing.current = true
+      try {
+        const option = await optionNamedBy(propertyDefId, content)
+        if (option) await pickValue(value.id, from, option)
+        else if (from) await restoreValue(value.id, from)
+        else if (row.tags.length === 0) onRemoveValue(value.id, propertyId)
+        bump()
+      } finally {
+        requestAnimationFrame(() => { isProcessing.current = false })
+      }
+      return
+    }
     // A tagged value is not auto-removed: a tag is meaningful state worth
     // keeping even with no text.
     if (content.length === 0 && row.tags.length === 0) {
@@ -276,7 +329,7 @@ function PropertyValueRow({
         // Target may be missing or trashed — leave the value as-is.
       }
     }
-  }, [blockId, value.id, propertyId, onRemoveValue, bump])
+  }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, onRemoveValue, bump])
 
   // Typing against a pill. The tree reifies by retargeting the placement onto
   // a new wrapper block; a field rebinds the VALUE at one. The wrapper is an
@@ -287,6 +340,18 @@ function PropertyValueRow({
   // create and the rebind as one operation.
   const handleReifyOnType = useCallback(
     async (char: string, side: 'left' | 'right', row: RowContext) => {
+      // On a fixed property a pick is replaced, never written beside: the
+      // character starts a draft with the list open, and the pick comes back
+      // if the edit ends without another.
+      if (optionsConstrained) {
+        if (!replacing.has(value.id)) {
+          replacing.set(value.id, { id: blockId, label: contentToPlainText(row.content) })
+        }
+        const draft = await draftOverPick(value.id, char)
+        bump()
+        ctx.requestFocus(draft.id, 1)
+        return
+      }
       await historyStore.batch('reify-property-value-on-type', async () => {
         const label = contentToPlainText(row.content)
         const link = `[[id:${blockId}][${label}]]`
@@ -315,7 +380,7 @@ function PropertyValueRow({
         ctx.requestFocus(wrapper.block.id, side === 'left' ? 1 : undefined)
       }, value.id)
     },
-    [value.id, blockId, bump, ctx],
+    [value.id, blockId, optionsConstrained, bump, ctx],
   )
 
   // The bullet hoists by the block's own ancestors, not this row's. A value's
@@ -331,16 +396,6 @@ function PropertyValueRow({
   const [isFocused, setIsFocused] = useState(false)
   const [currentText, setCurrentText] = useState(block.content)
 
-  // Both constraints are DECLARED, and both are then gated on the TYPE. A
-  // declaration that does not bind is still stored — retyping a fixed
-  // property to `date` keeps `:VALUES: fixed` and its Options container — it
-  // simply stops being enforced, and comes back the moment the type does.
-  //
-  // They arrive as props rather than from `usePropertyDefinitions`, which
-  // would fetch every definition in the workspace once per value row and
-  // again on every data-version bump.
-  const optionsConstrained = propertyValuesMode === 'fixed' && optionsApply(propertyType)
-  const suggestSaved = (propertySuggestSaved ?? true) && suggestionsApply(propertyType)
   const wantSuggestions = isFocused && parseSoleLink(currentText) === null
   const { options: resolvedOptions } = useResolvedOptions(
     wantSuggestions && optionsConstrained ? propertyDefId : null,
@@ -365,6 +420,20 @@ function PropertyValueRow({
     return [...options, ...ambientSuggestResults.filter(b => !seen.has(b.id))]
   }, [optionsConstrained, suggestSaved, ambientSuggestResults, resolvedOptions, currentText, blockId])
 
+  // A name typed into a fixed property that is not yet one of its options
+  // is offered as a new one, last in the list. Null when nothing is offered.
+  const typedName = contentToPlainText(currentText).trim()
+  const newOptionName =
+    optionsConstrained &&
+    propertyDefId !== null &&
+    typedName !== '' &&
+    parseSoleLink(currentText) === null &&
+    !isOptionName(resolvedOptions.map(ro => ro.block.block), typedName)
+      ? typedName
+      : null
+  // The rows the arrows walk: the matches, then the new option.
+  const suggestRowCount = suggestResults.length + (newOptionName !== null ? 1 : 0)
+
   const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
   // The popup captures Enter only once the user has moved into the list with
   // an arrow key. Without the gate, focusing an already-bound value — where
@@ -381,18 +450,44 @@ function PropertyValueRow({
   const applySuggestion = useCallback(async (b: Block) => {
     isProcessing.current = true
     try {
-      await localDataService.rebindPropertyValueRef(value.id, b.id, b.content)
+      // Undo goes back to the pick this replaced. With none, a freeform
+      // value gets its typed text back; a fixed one keeps no text.
+      const prior =
+        replacing.get(value.id) ?? (optionsConstrained ? undefined : { id: blockId, label: currentText })
+      // A freeform draft's typing is a step of its own, before the pick.
+      if (!optionsConstrained) flushTextEdit()
+      replacing.delete(value.id)
+      edited.current = false
+      await pickValue(value.id, prior, b)
       bump()
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [value.id, bump])
+  }, [value.id, blockId, currentText, optionsConstrained, bump])
+
+  const addOption = useCallback(async (name: string) => {
+    if (propertyDefId === null) return
+    isProcessing.current = true
+    try {
+      if (await addOptionAndPick(value.id, propertyDefId, name, replacing.get(value.id))) {
+        replacing.delete(value.id)
+        edited.current = false
+      }
+      bump()
+    } finally {
+      requestAnimationFrame(() => { isProcessing.current = false })
+    }
+  }, [propertyDefId, value.id, bump])
 
   const suggestOpen = useCallback(
     (row: RowContext) =>
-      isFocused && !row.mentionActive && !row.tagActive && suggestResults.length > 0,
-    [isFocused, suggestResults],
+      isFocused && !row.mentionActive && !row.tagActive && suggestRowCount > 0,
+    [isFocused, suggestRowCount],
   )
+
+  // A fixed property has nothing to keep but a pick, so once a name is typed
+  // Enter picks the highlighted row, with no arrow key first.
+  const enterPicks = optionsConstrained && typedName !== ''
 
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
@@ -400,7 +495,7 @@ function PropertyValueRow({
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         setSuggestNavigated(true)
-        setSelectedSuggestIndex(i => Math.min(i + 1, suggestResults.length - 1))
+        setSelectedSuggestIndex(i => Math.min(i + 1, suggestRowCount - 1))
         return true
       }
       if (e.key === 'ArrowUp') {
@@ -409,11 +504,16 @@ function PropertyValueRow({
         setSelectedSuggestIndex(i => Math.max(i - 1, 0))
         return true
       }
-      if (e.key === 'Enter' && suggestNavigated) {
+      if (e.key === 'Enter' && (suggestNavigated || enterPicks)) {
         const b = suggestResults[selectedSuggestIndex]
         if (b) {
           e.preventDefault()
           void applySuggestion(b)
+          return true
+        }
+        if (newOptionName !== null && selectedSuggestIndex === suggestResults.length) {
+          e.preventDefault()
+          void addOption(newOptionName)
           return true
         }
       }
@@ -424,7 +524,10 @@ function PropertyValueRow({
       }
       return false
     },
-    [suggestOpen, suggestResults, selectedSuggestIndex, suggestNavigated, applySuggestion],
+    [
+      suggestOpen, suggestResults, suggestRowCount, selectedSuggestIndex, suggestNavigated,
+      enterPicks, newOptionName, applySuggestion, addOption,
+    ],
   )
 
   // ---- the row ----------------------------------------------------------
@@ -444,8 +547,15 @@ function PropertyValueRow({
     // The saved values and Options filter on what is typed. The fold into
     // OutlineItem dropped this, so the list kept filtering on the text the
     // value had when the row mounted.
-    onEditorFocus: (content) => { setIsFocused(true); setCurrentText(content) },
-    onEditorInput: (content) => { setIsFocused(true); setCurrentText(content) },
+    onEditorFocus: (content) => {
+      setIsFocused(true)
+      setCurrentText(content)
+      edited.current = false
+      // What a fixed cell's editor holds is a draft, thrown away when the
+      // edit ends; the pick that ends it is the undo step.
+      if (optionsConstrained) untrackTextEdits(blockId)
+    },
+    onEditorInput: (content) => { setIsFocused(true); setCurrentText(content); edited.current = true },
     // A value is one cell: strip formatting AND collapse newlines so a
     // multi-line paste lands as a single value.
     onPaste: (e) => {
@@ -457,6 +567,7 @@ function PropertyValueRow({
   }), [
     handleEnter, removeValue, handleShiftEnter, handleMoveUp, handleMoveDown,
     handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown,
+    optionsConstrained, blockId,
   ])
 
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)
@@ -519,6 +630,8 @@ function PropertyValueRow({
             results={suggestResults}
             selectedIndex={selectedSuggestIndex}
             onSelect={applySuggestion}
+            newOption={newOptionName}
+            onAddOption={(name) => { void addOption(name) }}
           />
         ) : null
       }

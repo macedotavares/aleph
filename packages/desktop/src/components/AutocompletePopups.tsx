@@ -479,10 +479,15 @@ export function PropertyValueSuggestAutocomplete({
   results,
   selectedIndex,
   onSelect,
+  newOption = null,
+  onAddOption,
 }: {
   results: Block[]
   selectedIndex: number
   onSelect: (block: Block) => void
+  /** A typed name a fixed property does not have yet, offered last; its index is `results.length`. */
+  newOption?: string | null
+  onAddOption?: (name: string) => void
 }) {
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
@@ -507,6 +512,15 @@ export function PropertyValueSuggestAutocomplete({
           </button>
         )
       })}
+      {newOption !== null && (
+        <button
+          ref={el => { itemRefs.current[results.length] = el }}
+          className={`mention-autocomplete-create${selectedIndex === results.length ? ' mention-autocomplete-item--selected' : ''}`}
+          onMouseDown={(e) => { e.preventDefault(); onAddOption?.(newOption) }}
+        >
+          + Add "{newOption}" to options
+        </button>
+      )}
     </PortaledAutocomplete>
   )
 }

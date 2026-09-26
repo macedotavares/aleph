@@ -5,6 +5,7 @@ import {
   flushTextEdit,
   pushSnapshot,
   snapshotActiveTextEdit,
+  untrackTextEdits,
   updateTextEdit,
 } from './text-edit-coalesce.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -51,6 +52,18 @@ describe('text-edit coalescing', () => {
   it('drops a no-op run where before === after on flush', async () => {
     beginTextEdit('block-1', 'hello')
     updateTextEdit('block-1', 'hello')
+    flushTextEdit()
+
+    const replay = vi.spyOn(historyStore as any, 'replay')
+    await historyStore.undo()
+    expect(replay).not.toHaveBeenCalled()
+  })
+
+  it("keeps an untracked block's typing out of history", async () => {
+    // A fixed property's draft: only the pick that ends the edit is a step.
+    untrackTextEdits('draft-1')
+    beginTextEdit('draft-1', '')
+    updateTextEdit('draft-1', 'Nope')
     flushTextEdit()
 
     const replay = vi.spyOn(historyStore as any, 'replay')

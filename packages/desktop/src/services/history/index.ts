@@ -5,6 +5,7 @@ export {
   updateNoteEdit,
   updateTextEdit,
   flushTextEdit,
+  untrackTextEdits,
   snapshotActiveTextEdit,
   pushSnapshot,
 } from './text-edit-coalesce.js'

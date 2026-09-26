@@ -153,6 +153,63 @@ retroactively update existing tagged blocks.
 becomes "add `extends` field + resolution logic," not "introduce tag
 blocks AND inheritance."
 
+### Stage 3 — Select / multi-select property type (S) ✅ (shipped 2026-09-26)
+
+**Built** ([`plans/select-property-picker.md`](../plans/select-property-picker.md)):
+what was left was the picker. A fixed property keeps only a pick: typing
+filters its options and Enter picks the first match; a name that is not an
+option is offered as `+ Add "…" to options`; typing on a pick replaces it,
+and leaving without a pick puts it back; other text is dropped when the
+cell is left. A pick is one undo step. The write-up below is as planned.
+
+**Prereq**: org serialization migration (see cross-cutting #2).
+
+**Goal**: properties can declare a fixed set of options; values
+picked from a chip dropdown.
+
+**Type changes**: add `options?: string[]` to `PropertyDefinition`
+(don't extend `PrimitiveType`). When `options` is non-empty, the
+editor switches to a chip picker. `multi: true` + `options` =
+multi-select.
+
+**Must also fix the inferred-options trap** (moved here from O1,
+2026-08-28). Today `PropertyValueOutlineItem` derives the constraint
+from data rather than from a declaration:
+
+    const optionsConstrained = resolvedOptions.length > 0
+
+`resolveOptions` treats a def's *child placements* as its option set, so
+any `text` property whose def happens to gain a child silently becomes a
+constrained picker, with no way to declare the opposite. This is what
+the value-field reports of 2026-08 were describing. It doesn't reproduce today only because no
+def in the workspace currently has children — the symptom vanished with
+the data, it was never fixed. **Why the data vanished is now known**: the
+org file could not hold a def's children in either direction, so every
+option was destroyed on the next launch. Fixed 2026-09-22.
+
+**The trap is closed** (✅ 2026-09-22, `plans/property-value-modes.md`).
+`:VALUES:` on the definition declares `freeform` or `fixed`, options live
+only inside a `:KIND: options` container, and `optionsConstrained` reads
+the declaration. A definition that gains a child is no longer constrained
+by it, and `text` stays free-form regardless of its children. The
+`options?: string[]` / `options TEXT` design below is superseded —
+options are blocks, the declaration is a drawer key. What is left of this
+stage is the chip-picker editor itself.
+
+**Schema**: add `options TEXT` column to `property_definitions`
+storing a JSON array. Forward-only migration.
+
+**UI**: new `SelectValueEditor` in `PropertyValueOutlineItem.tsx` —
+chip + dropdown, keyboard-navigable. Reuse `TagAutocomplete`
+styling.
+
+**Search**: existing `has-any` / `has-all` already work because
+options are stored as plain strings.
+
+**Verification**: define `status` on `#task` with options
+`Backlog/Todo/Doing/Done`, set values across a few tasks, filter by
+`status has-any [Doing, Todo]`.
+
 ### Files most touched (reference)
 
 - `packages/shared/src/types/block.ts` — PropertyDefinition,
