@@ -14,7 +14,7 @@ import {
 } from './contexts/NavigationContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import type { Section } from './contexts/NavigationContext.js'
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
 import { historyStore } from './services/history/index.js'
@@ -107,15 +107,17 @@ function MainTitlebar({
 }
 
 const SECTION_LABELS: Record<Section, string> = {
+  home: 'Home',
   calendar: 'Calendar',
   library: 'Library',
   schema: 'Schema',
   graph: 'Graph',
 }
 
-const SECTIONS: Section[] = ['calendar', 'library', 'schema', 'graph']
+const SECTIONS: Section[] = ['home', 'calendar', 'library', 'schema', 'graph']
 
 const SECTION_ICONS: Record<Section, string> = {
+  home: 'home',
   calendar: 'calendar_today',
   library: 'library_books',
   schema: 'schema',
@@ -439,6 +441,8 @@ function AppContent() {
       // "Tags" heading under a selected "Tags" segment says it twice.
       const blockId = SEGMENT_ROOT[view.segment ?? 'tags']
       body = <Outliner key={`root:${blockId}`} rootId={blockId} />
+    } else if (section === 'home') {
+      body = <Outliner key={`root:${HOME_BLOCK_ID}`} rootId={HOME_BLOCK_ID} title={SECTION_LABELS[section]} />
     } else {
       body = (
         <Outliner

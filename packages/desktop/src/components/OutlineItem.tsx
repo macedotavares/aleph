@@ -41,7 +41,7 @@ import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordDeletePlacementOrTrash, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
@@ -62,7 +62,8 @@ import { BlockTagInput } from './BlockTagInput.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 
-const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
+// Every anchor: none is ever merged away, deleted or turned into something else.
+const PROTECTED_IDS = ANCHOR_BLOCK_IDS
 
 // Refcount of OutlineItem mounts per placement.id. Used by the
 // portal-cleanup effect below to distinguish a real unmount of the
@@ -234,8 +235,34 @@ export function OutlineItem({
     let d = roleDecoration
     if (disableMorph) d = { ...d, motion: false }
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
+    // A Library node nothing uses (O7): no place outside the Library, no
+    // link to it. The text stays at full strength; the chip says why it is
+    // worth a decision.
+    if (item.orphan === true) {
+      d = {
+        ...d,
+        trailingChips: [
+          ...d.trailingChips,
+          <span
+            key="orphan"
+            className="library-orphan-chip chip chip--muted row-inline-chip"
+            title="Nothing links here, and it has no place outside the Library."
+          >
+            Orphan
+          </span>,
+        ],
+      }
+    }
     return d
   })()
+  // The Library files itself (O7): a row at its top level takes no
+  // siblings and doesn't leave by keyboard. Enter, a merge, Tab and
+  // Shift+Tab do nothing there; hoist the node to add under it.
+  const atLibraryTop = parentBlockId === LIBRARY_BLOCK_ID
+  // This row shows the block through its Library entry: at the Library's top
+  // level, or as a search result or reference that picked that placement.
+  // Deleting it deletes the node.
+  const isLibraryEntry = item.placement?.parentId === LIBRARY_BLOCK_ID
   // This row's identity. Every rendering of a block needs one, and it is
   // NOT the block id — the same block renders many times. `OutlineItem`
   // used to spell this `rowKey` in 45 places, which is what
@@ -465,8 +492,7 @@ export function OutlineItem({
       const remaining = await localDataService.getChildren(item.block.id)
       if (cancelled || remaining.length > 0) return
       try {
-        const libPosition = generateKeyBetween(null, null)
-        await recordConvertToClone(rowKey, item.block.id, soleLink.id, libPosition)
+        await recordConvertToClone(rowKey, item.block.id, soleLink.id)
         // Refresh the parent so the row swaps from "wrapper W" to "clone of X".
         bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       } catch {
@@ -542,6 +568,7 @@ export function OutlineItem({
     // so to the compiler.
     const placement = item.placement
     if (placement === null) return
+      if (atLibraryTop) return
       if (isProcessing.current) return
       isProcessing.current = true
       try {
@@ -634,6 +661,7 @@ export function OutlineItem({
     // so to the compiler.
     const placement = item.placement
     if (placement === null) return
+      if (atLibraryTop) return
       if (isProcessing.current) return
       if (lines.length < 2) return
       isProcessing.current = true
@@ -720,11 +748,9 @@ export function OutlineItem({
         // Rust schema.
         let parent = item
         if (item.placementCount > 1 && placement.isReference) {
-          const libPosition = generateKeyBetween(null, null)
           parent = await recordReifyPlacementToWrapper(
             rowKey,
             item.block.id,
-            libPosition,
           )
         }
         // After reify, the wrapper has no children yet; fall through with a
@@ -766,6 +792,19 @@ export function OutlineItem({
     ])
   }, [item.block.id, parentBlockId, bump])
 
+  // An empty row going away, on Backspace or blur: the delete the main
+  // process decides, then the wrapper it may leave empty. A top-level
+  // Library row goes only when it is an orphan (O7): anything else there is
+  // used somewhere, and removing it is a decision with a warning.
+  const deleteEmptyRow = useCallback(async (position: string) => {
+    if (isLibraryEntry) {
+      if (item.orphan === true) await recordDissolveLibraryNode(item.block.id)
+      return
+    }
+    await recordDeleteRendering(rowKey, item.block.id, parentBlockId, position)
+    await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
+  }, [rowKey, item.block.id, item.orphan, isLibraryEntry, parentBlockId, parentPlacementId, grandparentBlockId, bump])
+
   const handleBackspaceEmpty = useCallback(async () => {
     // A property value has no placement, and every structural operation
     // below is expressed in placement terms. `decoration.structural` is
@@ -799,15 +838,7 @@ export function OutlineItem({
       // singleton on the very next backspace.
       // A note is content too: a row holding one is kept.
       if (liveRenderingCount === 1 && !hasChildren && noteRef.current === '') {
-        await historyStore.batch('backspace-trash', async () => {
-          await recordDeletePlacementOrTrash(
-            rowKey,
-            item.block.id,
-            parentBlockId,
-            placement.position,
-          )
-          await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
-        }, item.block.id)
+        await historyStore.batch('backspace-trash', () => deleteEmptyRow(placement.position), item.block.id)
         bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       }
       if (prevInfo) {
@@ -819,12 +850,13 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, rowKey, item.placement?.position, liveRenderingCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, isSearchKind, hasChildren, turnSearchPlain])
+  }, [item.block.id, item.placement?.position, liveRenderingCount, ctx, isSearchKind, hasChildren, turnSearchPlain, deleteEmptyRow])
 
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
     async (currentContent: string) => {
       if (PROTECTED_IDS.has(item.block.id)) return
+      if (atLibraryTop) return
       if (isProcessing.current) return
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       if (!prevInfo) return
@@ -888,6 +920,8 @@ export function OutlineItem({
     const nextInfo = ctx.getNextEditorInfo(item.block.id)
     if (!nextInfo) return
     if (PROTECTED_IDS.has(nextInfo.blockId)) return
+    // Merging would delete the next row: a Library node goes only by Delete.
+    if (nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.parentBlockId === LIBRARY_BLOCK_ID) return
     isProcessing.current = true
     try {
       const nextChildren = await localDataService.getChildren(nextInfo.blockId)
@@ -949,6 +983,7 @@ export function OutlineItem({
     // the structural op entirely; the editor still gets the focus
     // event, which is the only thing the user sees.
     if (!decoration.structural) return
+    if (atLibraryTop) return
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (selfIndex === 0) return // first sibling — nowhere to indent into
@@ -971,11 +1006,9 @@ export function OutlineItem({
       await historyStore.batch('tab-indent', async () => {
         let target = prevSibling
         if (prevSibling.placementCount > 1 && prevSibling.placement.isReference) {
-          const libPosition = generateKeyBetween(null, null)
           target = await recordReifyPlacementToWrapper(
             prevSibling.placement.id,
             prevSibling.block.id,
-            libPosition,
           )
         }
         const prevChildren = await localDataService.getChildren(target.block.id)
@@ -1030,6 +1063,8 @@ export function OutlineItem({
     if (placement === null) return
     if (isProcessing.current) return
     if (!decoration.structural) return // listing rows aren't tree positions — see handleTab
+    // Out of the Library, or into its top level: neither by keyboard (O7).
+    if (atLibraryTop || grandparentBlockId === LIBRARY_BLOCK_ID) return
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (grandparentBlockId === null) return // root level — can't dedent further
@@ -1166,7 +1201,6 @@ export function OutlineItem({
         blockId: item.block.id,
         content: item.block.content,
         placement: { ...placement, id: rowKey },
-        placementCount: item.placementCount,
         parentBlockId,
         parentPlacementId,
         grandparentBlockId,
@@ -1178,7 +1212,7 @@ export function OutlineItem({
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, item.block.content, rowKey, item.placement, item.placementCount, parentBlockId, parentPlacementId, grandparentBlockId, ctx, tags, deleteRendering])
+  }, [item.block.id, item.block.content, rowKey, item.placement, parentBlockId, parentPlacementId, grandparentBlockId, ctx, tags, deleteRendering])
 
   // "Remove this rendering". On a tree row that detaches the placement or
   // trashes the block; a value row removes the VALUE and leaves the block it
@@ -1251,6 +1285,7 @@ export function OutlineItem({
     onMoveUp: onMoveUpRow,
     onMoveDown: onMoveDownRow,
     onMultiLinePaste: handleMultiLinePaste,
+    singleRow: atLibraryTop,
     onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
       ? async () => {
           await historyStore.batch('search-prefix', async () => {
@@ -1305,12 +1340,8 @@ export function OutlineItem({
   const createAndSelectionMention = useCallback(async () => {
     if (selectionMention === null) return
     const label = selectionMention.label
-    const newBlock = await localDataService.createBlock(
-      label,
-      null,
-      LIBRARY_BLOCK_ID,
-      generateKeyBetween(null, null),
-    )
+    // A link target with no place: the Library files it (O7).
+    const newBlock = await localDataService.createLinkTarget(label)
     insertSelectionMention(newBlock.block.id, label)
   }, [selectionMention, insertSelectionMention])
 
@@ -1321,8 +1352,6 @@ export function OutlineItem({
     },
     [selectionMention, insertSelectionMention],
   )
-
-
 
   const applyTagInputResult = useCallback((tag: string) => {
     const targets = tagInputTargetIds
@@ -1366,12 +1395,8 @@ export function OutlineItem({
   const createAndMentionBlock = useCallback(async () => {
     if (mentionQuery === null) return
     const label = mentionQuery || 'Untitled'
-    const newBlock = await localDataService.createBlock(
-      label,
-      null,
-      LIBRARY_BLOCK_ID,
-      generateKeyBetween(null, null),
-    )
+    // A link target with no place: the Library files it (O7).
+    const newBlock = await localDataService.createLinkTarget(label)
     insertMention(newBlock.block.id, label)
   }, [mentionQuery, insertMention])
 
@@ -1447,11 +1472,9 @@ export function OutlineItem({
     async (char: string, side: 'left' | 'right') => {
       const insertBeforePill = side === 'left'
       await historyStore.batch('reify-on-type', async () => {
-        const libPosition = generateKeyBetween(null, null)
         const wrapper = await recordReifyPlacementToWrapper(
           rowKey,
           item.block.id,
-          libPosition,
         )
         // Write the wrapper's canonical content with the typed char in
         // its correct position BEFORE the bump so the new row mounts
@@ -1543,6 +1566,7 @@ export function OutlineItem({
   // puts one. An empty row's text can't say "at the end" (Enter at offset 0
   // makes the row above), so that one gets its sibling below directly.
   const handleNoteEnter = useCallback(async () => {
+    if (atLibraryTop) return
     if (liveBlockContent !== '') {
       await onEnterRow(liveBlockContent, '')
       return
@@ -1802,15 +1826,7 @@ export function OutlineItem({
       // was the last one inside a sole-link wrapper. Without the collapse
       // here, the wrapper sits as a stale wrapper-with-no-children until the
       // next blur on the wrapper itself happens to re-fire convert_to_clone.
-      await historyStore.batch('blur-auto-trash', async () => {
-        await recordDeletePlacementOrTrash(
-          rowKey,
-          item.block.id,
-          parentBlockId,
-          placement.position,
-        )
-        await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
-      }, item.block.id)
+      await historyStore.batch('blur-auto-trash', () => deleteEmptyRow(placement.position), item.block.id)
       bump([`children:${parentBlockId}`, `block:${item.block.id}`])
       return
     }
@@ -1819,8 +1835,7 @@ export function OutlineItem({
       const soleLink = parseSoleLink(content)
       if (soleLink && soleLink.id !== item.block.id) {
         try {
-          const libPosition = generateKeyBetween(null, null)
-          await recordConvertToClone(rowKey, item.block.id, soleLink.id, libPosition)
+          await recordConvertToClone(rowKey, item.block.id, soleLink.id)
           bump([`children:${parentBlockId}`])
           return
         } catch {
@@ -1828,7 +1843,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded])
+  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
@@ -1958,7 +1973,7 @@ export function OutlineItem({
           placementId={item.placement?.id}
           propertyValueId={propertyValueId}
           propertyId={propertyId}
-          placementCount={item.placementCount}
+          libraryEntry={isLibraryEntry}
           parentBlockId={parentBlockId}
           dndDisabled={!decoration.draggable}
           onRowContextMenu={handleRowContextMenu}
@@ -2027,7 +2042,7 @@ export function OutlineItem({
       placementId={item.placement?.id}
       propertyValueId={propertyValueId}
       propertyId={propertyId}
-      placementCount={item.placementCount}
+      libraryEntry={isLibraryEntry}
       parentBlockId={parentBlockId}
       dndDisabled={!decoration.draggable}
       pillMode={isPill || isVirtualPill}

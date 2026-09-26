@@ -5,6 +5,7 @@
 
 import {
   DAYS_BLOCK_ID,
+  HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
@@ -18,13 +19,14 @@ import { nowMs, type Ctx } from './context.js'
 const NODE_LABEL_MAX_CHARS = 80
 
 /**
- * The six structural anchors. Note this deliberately excludes Favorites:
+ * The structural anchors, Home among them (O7). Note this deliberately excludes Favorites:
  * the graph's anchor filter predates that anchor and still omits it, so a
  * Favorites node would be drawn like any other block.
  */
 export function isAnchor(id: string): boolean {
   return (
     id === ROOT_BLOCK_ID ||
+    id === HOME_BLOCK_ID ||
     id === LIBRARY_BLOCK_ID ||
     id === DAYS_BLOCK_ID ||
     id === TAGS_BLOCK_ID ||

@@ -1,5 +1,5 @@
 import type { AncestorEntry } from '@aleph/shared'
-import {
+import { ANCHOR_LABELS,
   DAYS_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
@@ -7,12 +7,8 @@ import {
 } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 
-const ROOT_LABELS: Record<string, string> = {
-  [LIBRARY_BLOCK_ID]: 'Library',
-  [DAYS_BLOCK_ID]: 'Calendar',
-  [PROPERTIES_BLOCK_ID]: 'Properties',
-  [TAGS_BLOCK_ID]: 'Tags',
-}
+// The anchors' names, one map for the app (`@aleph/shared`).
+const ROOT_LABELS = ANCHOR_LABELS
 
 function ancestorLabel(entry: AncestorEntry): string {
   const label = ROOT_LABELS[entry.blockId]

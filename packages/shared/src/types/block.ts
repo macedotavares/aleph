@@ -50,7 +50,7 @@ export type BlockRole =
   | { role: 'search' }
   | { role: 'property-definition' }
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
-  | { role: 'anchor'; anchor: 'root' | 'library' | 'days' | 'tags' | 'properties' | 'schema' }
+  | { role: 'anchor'; anchor: 'root' | 'home' | 'library' | 'days' | 'tags' | 'properties' | 'schema' }
 
 export interface Block {
   id: string           // UUID v4
@@ -106,6 +106,10 @@ export interface BlockWithPlacement {
   // shows `referenceCount - 1` (excluding the current rendering, whether
   // it's a placement or a property value).
   referenceCount: number
+  // An orphan (O7): untagged, in the Library, with no place outside it and
+  // nothing referencing it. Set by `getChildren` on the Library's own rows;
+  // absent elsewhere. The row shows an "Orphan" chip.
+  orphan?: boolean
   // Tags attached to this block, prefetched alongside the placement so
   // the row's first paint already has them. Optional so existing
   // construction paths that don't have a tag list (ReferenceEntry-shaped
@@ -341,6 +345,41 @@ export interface TagUsage {
  * Read BEFORE the delete, inside the same transaction: afterwards there is
  * nothing left to ask.
  */
+/**
+ * What deleting one rendering did (O7): only that placement went, or it was
+ * the node's last place outside the Library and the node went to the trash.
+ */
+export type DeletedRendering = { kind: 'detached' } | { kind: 'trashed' }
+
+/** What deleting a Library row would touch: the counts its warning gives. */
+export interface LibraryNodeUsage {
+  /** Places outside the Library, each left with a plain copy. */
+  places: number
+  /** Blocks whose text links to it, each left with the plain label. */
+  mentions: number
+  /** Property values that name it, each given a plain block. */
+  values: number
+}
+
+/**
+ * What deleting a Library row did (O7, `dissolveLibraryNode`), in enough
+ * detail to undo it exactly.
+ */
+export interface DissolvedLibraryNode {
+  blockId: string
+  /**
+   * A plain copy at each place the node held outside the Library. The place
+   * keeps its placement row, pointed at the copy, so undo points it back.
+   */
+  copies: Array<{ copyId: string; placementId: string; isReference: boolean }>
+  /** Rows that stood for it, with the text they had. */
+  standIns: Array<{ blockId: string; before: string }>
+  /** Blocks whose text linked to it, with the text they had. */
+  mentions: Array<{ blockId: string; before: string }>
+  /** Values that named it, and the plain block each now names. */
+  values: Array<{ valueId: string; plainId: string }>
+}
+
 export interface DeletedTag {
   /** Every block that carried the tag. */
   carriers: string[]

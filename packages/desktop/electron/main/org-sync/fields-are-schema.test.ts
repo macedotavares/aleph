@@ -21,6 +21,7 @@ const AUTHOR = 'a1000000-0000-4000-a000-000000000001'
 const RATING = 'a1000000-0000-4000-a000-000000000005'
 const FIELDS = 'cc000000-0000-4000-a000-000000000001'
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const HOME = '00000000-0000-0000-0000-000000000008'
 const STAMP = '[2026-09-23 Wed 09:00]'
 
 const SOURCE = `* Root
@@ -112,7 +113,7 @@ describe('editing the Fields outline edits the schema', () => {
   it('dragging a row out of Fields unbinds it', () => {
     const after = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      movePlacement(ctx, placementOf(ctx, AUTHOR, FIELDS), LIBRARY, 'a0')
+      movePlacement(ctx, placementOf(ctx, AUTHOR, FIELDS), HOME, 'a0')
       return bindings(ctx)
     })
     expect(after).toEqual([RATING])

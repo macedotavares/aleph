@@ -7,6 +7,7 @@
 import type { Block } from '@aleph/shared'
 import { fieldsParentsOfBlock, reconcileTagFields } from './blocks.js'
 import { AppError, nowMs, toBlock, type BlockRow, type Ctx } from './context.js'
+import { reconcileSubtree } from './library-filing.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   const now = nowMs()
@@ -22,6 +23,9 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   // Trashing a definition unbinds it from every tag that bound it — the
   // binding is a placement, and the placement's block is gone.
   for (const fields of fieldsParents) reconcileTagFields(ctx, fields)
+  // Everything below is gone from the outline with it: a clone with another
+  // place may leave the Library, whatever a row below stood in for too.
+  reconcileSubtree(ctx, blockId)
 
   ctx.requestOrgSync()
 }
@@ -117,6 +121,8 @@ export function restoreBlock(ctx: Ctx, blockId: string): void {
   // The inverse of `trashBlock`'s unbinding: a restored definition is bound
   // again by every `Fields` container that still holds it.
   for (const fields of fieldsParentsOfBlock(ctx, blockId)) reconcileTagFields(ctx, fields)
+  // And the subtree is back in the outline, with the places it brings.
+  reconcileSubtree(ctx, blockId)
 
   ctx.requestOrgSync()
 }

@@ -6,7 +6,7 @@ bug, idea and queued item, and the one file the user writes in). This file
 holds no item lists. Shipped stage write-ups are archived verbatim in
 [`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md).
 
-## Where things stand (2026-09-25)
+## Where things stand (2026-09-26)
 
 | Workstream | State |
 |---|---|
@@ -14,7 +14,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
 | **Part 1 — Tag & property layer** | Stages 1–2 shipped; 3–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
-| **Part 3 — Outliner fundamentals** | O1–O6 shipped. **O7 is next.** |
+| **Part 3 — Outliner fundamentals** | O1–O7 shipped. **O8 is next.** |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -606,6 +606,7 @@ under Next up.
 | O4 | Focus continuity & titles as rows | 2026-09-25 | [`o4-titles-as-rows.md`](./plans/o4-titles-as-rows.md) |
 | O5 | Value serialization & mixed-content values | 2026-09-25 | [`o5-value-serialization.md`](./plans/o5-value-serialization.md) |
 | O6 | Block notes | 2026-09-26 | [`o6-block-notes.md`](./plans/o6-block-notes.md) |
+| O7 | Home, and a Library that files itself | 2026-09-26 | [`o7-home-and-library.md`](./plans/o7-home-and-library.md) |
 
 ### Suggested order
 
@@ -636,37 +637,6 @@ Rationale:
   Part 3 and it's gated on O5's serializer work. Everything before it
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
-
-### Stage O7 — Home, and a Library that files itself (M)
-
-**Decided 2026-09-26 (user), replacing 2026-08-27's "keep the copy, make
-it visible".** The Library stops being a place the user writes to and
-becomes a registry the app keeps. It holds four kinds of node:
-
-- **Tagged nodes**, filed on tagging as today. Alone there, a node is
-  simply a node, no longer a clone.
-- **Clones**: untagged nodes in two or more places outside the Library.
-  Down to one, the Library placement goes and the node lives on where it is.
-- **Link targets with no place of their own**: nodes created from an
-  @-mention, and link targets the loader rebuilds. A node has to hang under
-  Root to be written to the file, and the Library is where these hang.
-- **Orphans**: untagged nodes with no place outside the Library that
-  nothing links to. They read differently and the Library can filter to
-  them, so the user can delete them or move them to Home. A node becomes one
-  when its last link or its tag is removed, or it is an old note written
-  straight into the Library. Nothing moves to Home by itself.
-
-Deleting a node's last place outside the Library sends it to the trash, as
-any delete does. **No manual writes to the Library**: no new rows in it,
-nothing moved, dragged, pasted or indented into it as a direct child;
-editing a Library node's text, tags, note and children stays allowed.
-**Home**, a new main section first in the sidebar, is where the user builds
-a permanent outline; the app still opens on Today.
-
-Replaces SPEC §7.2–7.3 (promotion and demotion) and §6.2's Library as "the
-universal registry of promoted blocks". The orphan marker and the Library
-filter are shown to the user before they are built. Plan:
-[`plans/o7-home-and-library.md`](./plans/o7-home-and-library.md).
 
 ### Stage O8 — Task blocks: checkbox + completion rollup (M)
 

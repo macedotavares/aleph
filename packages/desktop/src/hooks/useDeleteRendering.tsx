@@ -1,16 +1,18 @@
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
-import { TAGS_BLOCK_ID, type Placement, type TagUsage } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type Placement, type TagUsage } from '@aleph/shared'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
+import { contentToPlainText } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import {
   historyStore,
-  recordDeletePlacementOrTrash,
+  recordDeleteRendering,
   recordDeleteTag,
-  recordRemovePlacement,
+  recordDissolveLibraryNode,
 } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { useLibraryDissolve } from './useLibraryDissolve.js'
 
 /** One rendering of a block, as much as deleting it needs. */
 export interface RenderingToDelete {
@@ -18,8 +20,6 @@ export interface RenderingToDelete {
   /** The block's text. For a tag block, the tag's name. */
   content: string
   placement: Placement
-  /** Every placement of the block; above one, only this one goes. */
-  placementCount: number
   /** The block this rendering sits under, as the surface renders it. */
   parentBlockId: string
   /** For collapsing a sole-link wrapper parent the delete leaves empty. */
@@ -34,17 +34,19 @@ export interface RenderingToDelete {
  * it: an outline row, and a hoisted title standing for its row in the parent
  * view.
  *
- * - A block with several placements loses only this one.
- * - The last placement is trashed, unless something else references the
- *   block, which then lives on as a private orphan.
+ * - The main process decides the rest (`deleteRendering`, O7): another
+ *   place remains, or the node is tagged, or a property value uses it →
+ *   only this placement goes; otherwise the node is trashed.
+ * - A top-level Library row deletes the node, and what used it keeps plain
+ *   text (`useLibraryDissolve`); it asks first when anything does.
  * - A tag block deletes the TAG: it is stripped from every block carrying
  *   it. Trashing only the heading left the loader to recreate the tag on the
  *   next sync. That destroys something the user cannot see from here, so it
  *   asks first, through the dialog this hook returns.
  *
  * `deleteRendering` resolves `'deleted'` once the delete has landed, or
- * `'confirming'` when it opened the dialog. `onDeleted` runs after either
- * path completes, the tag path included.
+ * `'confirming'` when it opened a dialog. `onDeleted` runs after either
+ * path completes, the dialog paths included.
  */
 export function useDeleteRendering(onDeleted?: () => void): {
   deleteRendering: (r: RenderingToDelete) => Promise<'deleted' | 'confirming'>
@@ -53,6 +55,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
   const { bump } = useDataVersion()
   // Set when the user asked to delete a tag and has not yet answered for it.
   const [pendingTagDelete, setPendingTagDelete] = useState<{ tag: string; usage: TagUsage } | null>(null)
+  const { requestDissolve, confirmDialog: libraryDialog } = useLibraryDissolve()
 
   const deleteRendering = useCallback(async (r: RenderingToDelete): Promise<'deleted' | 'confirming'> => {
     if (r.placement.parentId === TAGS_BLOCK_ID) {
@@ -60,29 +63,27 @@ export function useDeleteRendering(onDeleted?: () => void): {
       setPendingTagDelete({ tag: r.content, usage })
       return 'confirming'
     }
-    // Clones have multiple placements — deleting *this rendering* must
-    // detach only the placement, not trash the underlying block (which
-    // would wipe every other rendering of the same block).
+    const refresh = () => {
+      // Refresh per-tag listings so a delete from a tag-page row removes the
+      // entry without a manual reload.
+      const tagTopics = r.tags.map((t) => `blocks-by-tag:${t}`)
+      bump([`children:${r.parentBlockId}`, `block:${r.blockId}`, ...tagTopics])
+      onDeleted?.()
+    }
+    if (r.placement.parentId === LIBRARY_BLOCK_ID) {
+      const outcome = await requestDissolve([r.blockId], [contentToPlainText(r.content)], async () => {
+        await historyStore.batch('delete-block', () => recordDissolveLibraryNode(r.blockId), r.blockId)
+        refresh()
+      })
+      return outcome === 'done' ? 'deleted' : 'confirming'
+    }
     await historyStore.batch('delete-block', async () => {
-      if (r.placementCount > 1) {
-        // Multi-placement: detach this rendering. recordRemovePlacement
-        // captures the parent + position so undo can restore.
-        await recordRemovePlacement(r.placement.id, r.blockId, r.parentBlockId, r.placement.position)
-      } else {
-        // Last placement: trash only when nothing else references the
-        // block (other placements, property values, mentions). Otherwise
-        // detach the placement and let the block live as a private orphan.
-        await recordDeletePlacementOrTrash(r.placement.id, r.blockId, r.parentBlockId, r.placement.position)
-      }
+      await recordDeleteRendering(r.placement.id, r.blockId, r.parentBlockId, r.placement.position)
       await maybeCollapseWrapper(r.parentBlockId, r.parentPlacementId, r.grandparentBlockId, bump)
     }, r.blockId)
-    // Refresh per-tag listings so a delete from a tag-page row removes the
-    // entry without a manual reload.
-    const tagTopics = r.tags.map((t) => `blocks-by-tag:${t}`)
-    bump([`children:${r.parentBlockId}`, `block:${r.blockId}`, ...tagTopics])
-    onDeleted?.()
+    refresh()
     return 'deleted'
-  }, [bump, onDeleted])
+  }, [bump, onDeleted, requestDissolve])
 
   const confirmDialog = pendingTagDelete && (
     <ConfirmDialog
@@ -102,7 +103,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
     />
   )
 
-  return { deleteRendering, confirmDialog }
+  return { deleteRendering, confirmDialog: confirmDialog || libraryDialog }
 }
 
 /**

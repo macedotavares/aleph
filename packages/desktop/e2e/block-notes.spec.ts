@@ -12,8 +12,8 @@ const TARGET = 'ee000000-0000-4000-a000-000000000001'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 const NOTES = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Plain row
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Plain row
 *** Parent row
 wraps a note already
 **** Child row
@@ -55,7 +55,7 @@ function focused(page: Page): Promise<string> {
 async function withNotes(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(NOTES)
   try {
-    await gotoSection(ws.page, 'Library')
+    await gotoSection(ws.page, 'Home')
     await fn(ws.page, ws)
   } finally {
     await ws.close()
@@ -79,7 +79,7 @@ test('Alt+Enter opens a note, saved as body text with no drawer, kept across a r
     await expect.poll(() => org(ws)).toContain('*** Plain row\n,* a first note\n*** Parent row')
 
     const reopened = await ws.reopen()
-    await gotoSection(reopened, 'Library')
+    await gotoSection(reopened, 'Home')
     await expect(noteOf(reopened, 'Plain row')).toHaveValue('* a first note')
   })
 })

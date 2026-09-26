@@ -1,13 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-// The first modal confirmation in the app, and deliberately the only one.
+// The app's modal confirmation, for a delete that reaches what the user
+// cannot see from where they are standing.
 //
-// It exists because tag deletion is the first gesture that destroys data the
-// user cannot see from where they are standing: deleting `#album` from the
-// Tags page strips it from twelve blocks somewhere else. Everything else
-// destructive in Aleph is either local and visible (a row you are looking at)
-// or undoable without explanation.
+// Tag deletion came first: deleting `#album` from the Tags page strips it
+// from twelve blocks somewhere else. Deleting a top-level Library row that
+// something uses is the second (O7): its places, mentions and values turn
+// to plain text elsewhere. Everything else destructive in Aleph is either
+// local and visible (a row you are looking at) or undoable without
+// explanation.
 //
 // It paints through `.overlay-surface`, like every other floating panel —
 // see `docs/plans/surface-consolidation.md`. The only thing this file's own
@@ -15,9 +17,9 @@ import { createPortal } from 'react-dom'
 // backdrop, a width. The `surface-ratchet` test enforces that boundary.
 //
 // Deliberately not a general modal system. No stacking, no focus trap beyond
-// the initial focus, no promise-returning `confirm()` helper. When a second
-// caller turns up, that is the moment to decide what a dialog means here —
-// not now, on the evidence of one.
+// the initial focus, no promise-returning `confirm()` helper. The second
+// caller has the first one's shape (a title, counts in sentences, one
+// destructive button), so that is still all a dialog means here.
 export function ConfirmDialog({
   title,
   body,

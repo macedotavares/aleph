@@ -1,4 +1,4 @@
-import type { BlockKind, BoundFieldRow, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { BlockKind, BoundFieldRow, DissolvedLibraryNode, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -93,6 +93,10 @@ export type Command =
   // Template. `unsettleTagChild` reverses the receipt by its ids; redo runs
   // the operation again and keeps the fresh receipt, like the bind above.
   | { kind: 'settleTagChild'; receipt: SettledTagChild }
+  // A top-level Library row deleted (O7): its places, mentions and values
+  // became plain text. Undo puts the node back by the receipt; redo
+  // dissolves again and keeps the fresh receipt.
+  | { kind: 'dissolveLibraryNode'; receipt: DissolvedLibraryNode }
   // A tag row renamed in the Tags outline. The rename moves every carrier,
   // binding, template copy and saved query; undo renames them back.
   | { kind: 'renameTag'; blockId: string; before: string; after: string }
@@ -143,11 +147,11 @@ export type Command =
       newRefBlockId: string
       newLabel: string
     }
-  // ConvertToClone: trashes the container block and adds a placement (and
-  // possibly a library placement) of the referenced block. Inverse:
+  // ConvertToClone: trashes the container block and adds a placement of the
+  // referenced block. Inverse:
   //   restoreBlock(containerBlockId)
   //   if newPlacementWasCreated: removePlacement(newPlacementId)
-  //   if libraryPlacementWasCreated: removePlacement(libraryPlacementId)
+  // The Library entry follows by the filing rule (O7).
   | {
       kind: 'convertToClone'
       containerPlacementId: string
@@ -155,9 +159,6 @@ export type Command =
       referencedBlockId: string
       newPlacementId: string
       newPlacementWasCreated: boolean
-      libraryPlacementId: string | null
-      libraryPlacementWasCreated: boolean
-      libraryPosition: string
     }
   | {
       kind: 'linkUnlinkedMention'
@@ -168,7 +169,7 @@ export type Command =
   // ReifyPlacementToWrapper: a placement that was pointing at canonical X is
   // swapped to point at a fresh wrapper block W with content `[[id:X][label]]`.
   // Inverse:
-  //   convertToClone(placementId, wrapperBlockId, libraryPosition) — collapses
+  //   convertToClone(placementId, canonicalBlockId) — collapses
   //   the empty wrapper back into a placement of X. Replay forward calls
   //   reifyPlacementToWrapper directly; the wrapper id is not the same on
   //   redo (Rust mints a fresh uuid), so we update `wrapperBlockId` after
@@ -178,7 +179,6 @@ export type Command =
       placementId: string
       canonicalBlockId: string
       wrapperBlockId: string
-      libraryPosition: string
     }
 
 /** A grouped sequence of commands that undo/redo together. */

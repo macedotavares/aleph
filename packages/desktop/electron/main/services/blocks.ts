@@ -59,7 +59,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { isCalendarBlock } from './calendar-blocks.js'
+import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
@@ -89,59 +89,6 @@ function rawRows(db: Database, sql: string, params: unknown[]): unknown[][] {
   return db.prepare<unknown[], unknown[]>(sql).raw().all(...params)
 }
 
-/**
- * Ensure `blockId` has a placement directly under Library. Idempotent —
- * no-op when one already exists. The new placement is appended at the end
- * of Library using a fractional-indexing key derived from the current
- * child count, matching the format used elsewhere (`indexToKey`). Used to
- * keep "any tagged block / any block referenced as a property value lives
- * in the Library" as a hard invariant — see `convertToClone` for the same
- * rule applied at clone time.
- */
-export function ensureLibraryPlacement(ctx: Ctx, blockId: string): void {
-  const { db } = ctx
-  const exists =
-    scalar<number>(
-      db,
-      'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?',
-      [blockId, LIBRARY_BLOCK_ID],
-    ) ?? 0
-  if (exists > 0) {
-    return
-  }
-  // Anchor blocks (Root, Library itself, Calendar, Schema, Tags, Properties,
-  // Favorites) must never be placed under Library — they are the tree's fixed
-  // points.
-  if (ANCHOR_BLOCK_IDS.has(blockId)) {
-    return
-  }
-  // Nor may a tag block or a property definition. They are configuration, they
-  // live under Schema, and the Library's child list is the user's own. See
-  // `schema-blocks.ts`.
-  if (isSchemaBlock(db, blockId)) {
-    return
-  }
-  // The calendar's own year/month/day blocks live under Days and shouldn't
-  // be cloned into Library — promoting a day block via a property-value
-  // rebind would create a misleading second "home" for it under the Library
-  // tree. Only those three levels: a block the user wrote INSIDE a day is
-  // ordinary content and gets its Library placement like any other. (This
-  // used to walk every ancestor, so tagging a block in a day node made no
-  // clone until the loader's backfill added one on the next launch.)
-  if (isCalendarBlock(db, blockId)) {
-    return
-  }
-  const childCount =
-    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', [
-      LIBRARY_BLOCK_ID,
-    ]) ?? 0
-  const position = indexToKey(childCount)
-  const placementId = randomUUID()
-  const now = nowMs()
-  db.prepare(
-    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(placementId, blockId, LIBRARY_BLOCK_ID, position, now)
-}
 
 // ---------------------------------------------------------------------------
 // Block CRUD
@@ -538,10 +485,8 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): void {
     deepCopySubtree(ctx, template, blockId, now, tag)
     promoteTemplateChildrenToTop(ctx, blockId)
   }
-  // Tagged blocks are canonically Library citizens — ensure a Library
-  // placement exists so breadcrumbs, references, and the bullet's
-  // clone indicator all agree on where the block lives.
-  ensureLibraryPlacement(ctx, blockId)
+  // A tag files the block in the Library (./library-filing.ts).
+  reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
 }
 
@@ -555,6 +500,9 @@ export function removeTag(ctx: Ctx, blockId: string, tag: string): void {
          AND property_id IN (SELECT property_id FROM tag_properties WHERE tag = ?)
          AND id NOT IN (SELECT property_id FROM block_property_values)`,
   ).run(blockId, tag)
+  // Untagged, it stays filed only on the rule's other terms. With no place
+  // outside the Library it stays there, as a link target or an orphan.
+  reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
 }
 
@@ -734,6 +682,8 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
 
   db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
   db.prepare('DELETE FROM block_tags WHERE tag = ?').run(tag)
+  // Every former carrier is filed on the rule's other terms now.
+  reconcileLibraryFiling(ctx, ...carriers)
 
   // The tag block and everything under it — `Fields`, `Template`, and the
   // binding rows inside them. Trashing only the root would leave their
@@ -1260,6 +1210,9 @@ export function createBlock(
 ): BlockWithPlacement {
   const { db } = ctx
 
+  // The Library files itself: new rows go to Home (./library-filing.ts).
+  assertNotIntoLibrary(null, requestedParentId)
+
   // Reject direct children under calendar-managed blocks.
   // Only calendar commands (getOrCreateToday) may create year/month/day blocks.
   // Users may only create children under day blocks.
@@ -1608,9 +1561,45 @@ export function updateBlock(
     'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?',
   ).run(content, now, id)
 
+  // A row that stood in for a block (its whole content one link) and no
+  // longer does, or starts to: that block's places changed.
+  const stoodFor = soleLinkTarget(priorContent ?? '')
+  const standsFor = soleLinkTarget(content)
+  if (stoodFor !== standsFor) {
+    reconcileLibraryFiling(ctx, ...[stoodFor, standsFor].filter((t): t is string => t !== null))
+  }
+
   ctx.requestOrgSync()
 
   return block
+}
+
+/**
+ * A node made from an @-mention ("Create …"): a link target with no place of
+ * its own, filed in the Library, where the rule keeps it while something
+ * links to it (./library-filing.ts).
+ */
+export function createLinkTarget(ctx: Ctx, content: string): BlockWithPlacement {
+  const { db } = ctx
+  const now = nowMs()
+  const id = randomUUID()
+  db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
+    id,
+    content,
+    now,
+    now,
+  )
+  const placement = fileInLibrary(db, id)
+  ctx.requestOrgSync()
+  return {
+    block: { id, content, type: null, kind: null, createdAt: now, updatedAt: now },
+    placement,
+    placementCount: 1,
+    propValueRefCount: 0,
+    referenceCount: 1,
+    tags: [],
+    ancestors: [],
+  }
 }
 
 /**
@@ -2330,20 +2319,10 @@ export function rebindPropertyValueRef(
   // so the value doesn't bind to a rendering. See ./canonical.ts.
   const refBlockId = resolveCanonicalTarget(db, newRefBlockId)
 
-  // A bound block is shared, so it gets a home in Library — unless nothing
-  // places or references it yet. Then it is private to this value, the way
-  // every value block starts (+, Enter, and the text typed beside a pill all
-  // make one): placing it would give it a second rendering, and the cell
-  // would rest as a pill that every further keystroke reifies again.
-  const placed =
-    (scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [refBlockId]) ?? 0) > 0
-  const referenced =
-    (scalar<number>(
-      db,
-      'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ? AND id != ?',
-      [refBlockId, valueId],
-    ) ?? 0) > 0
-  if (placed || referenced) ensureLibraryPlacement(ctx, refBlockId)
+  // Binding files nothing: a property value is not a place (O7,
+  // ./library-filing.ts). A block private to its value stays unplaced, the
+  // way every value block starts; placing it would give it a second rendering
+  // and the cell would rest as a pill.
 
   db.prepare(
     'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?',

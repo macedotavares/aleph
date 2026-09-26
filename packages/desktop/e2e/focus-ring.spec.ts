@@ -18,7 +18,7 @@ test.describe('a clone-only row', () => {
     const ws = await launchWith(CLONE_ROW)
     try {
       const { page } = ws
-      await gotoSection(page, 'Library')
+      await gotoSection(page, 'Home')
       await page.waitForTimeout(700)
 
       // `António` is placed twice, so its row is a pill.

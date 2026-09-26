@@ -42,63 +42,45 @@ export async function recordMovePlacement(
   })
 }
 
-export async function recordRemovePlacement(
+/**
+ * "Delete this row", for every surface that deletes a rendering. The main
+ * process decides what it means (`deleteRendering`, O7): another place
+ * remains, or the node is tagged, or a property value uses it → only this
+ * placement goes; otherwise it was the node's last place and the node is
+ * trashed. The one command that ran is recorded.
+ */
+export async function recordDeleteRendering(
   placementId: string,
   blockId: string,
   parentId: string | null,
   position: string,
 ): Promise<void> {
-  await svc().removePlacement(placementId)
-  historyStore.run({
-    kind: 'removePlacement',
-    placementId,
-    blockId,
-    parentId,
-    position,
-  }, blockId)
-  // Bump the target block's topic — renderingCount just dropped by one.
-  // Subscribers (pill-mode value cells, clone-bullet bullets) need to
-  // re-fetch so a demoted clone returns to its singleton appearance.
+  const done = await svc().deleteRendering(placementId)
+  if (done.kind === 'detached') {
+    historyStore.run({ kind: 'removePlacement', placementId, blockId, parentId, position }, blockId)
+  } else {
+    historyStore.run({ kind: 'trashBlock', blockId }, blockId)
+  }
+  // The rendering count dropped, so pill cells and clone bullets re-fetch.
   bridgeBump([`block:${blockId}`])
 }
 
 /**
- * Smart "delete this row" for the last placement of a block. When the block
- * is referenced from elsewhere — a property value (`block_property_values`),
- * an inline mention, or another placement — only the placement is removed and
- * the block survives as a private orphan. When this placement is the block's
- * last reference, the block is trashed (existing semantics).
- *
- * Without this split, deleting the sole Library placement of a block that is
- * also bound as a property value left an orphan placement row in the DB
- * (trash inserts don't cascade to placements) and the property field kept
- * rendering a clone-bullet because get_placement_count still returned 1.
+ * Delete a top-level Library row (O7): what used it keeps plain text. The
+ * receipt makes the undo; redo dissolves again.
  */
-export async function recordDeletePlacementOrTrash(
-  placementId: string,
-  blockId: string,
-  parentId: string | null,
-  position: string,
-): Promise<void> {
-  const refCount = await svc().getReferenceCount(blockId)
-  if (refCount > 1) {
-    await recordRemovePlacement(placementId, blockId, parentId, position)
-  } else {
-    // Raw call so the recorded-service decorator doesn't auto-push (we own
-    // the history entry here). Without this manual push, undo had no entry
-    // to invert — the block was lost forever. Symptomatic surface: marquee
-    // delete of a Library row with no other references.
-    await svc().trashBlock(blockId)
-    historyStore.run({ kind: 'trashBlock', blockId }, blockId)
-    bridgeBump([`block:${blockId}`])
-  }
+export async function recordDissolveLibraryNode(blockId: string): Promise<void> {
+  const receipt = await svc().dissolveLibraryNode(blockId)
+  historyStore.run({ kind: 'dissolveLibraryNode', receipt }, blockId)
+  // Copies, mentions and values anywhere in the workspace changed.
+  bridgeBump()
 }
 
 /**
  * Delete a tag, and record the inverse.
  *
  * One service call does the work in one transaction; the commands are pushed
- * afterwards as already-applied, the same shape `recordDeletePlacementOrTrash`
+ * afterwards as already-applied, the same shape `recordDeleteRendering`
  * uses. No new `Command` kind is needed — the store already inverts every
  * piece of a tag delete:
  *
@@ -187,7 +169,6 @@ export async function recordRebindPropertyValueRef(
 export async function recordReifyPlacementToWrapper(
   placementId: string,
   canonicalBlockId: string,
-  libraryPosition: string,
 ): Promise<BlockWithPlacement> {
   const result = await svc().reifyPlacementToWrapper(placementId)
   historyStore.run({
@@ -195,7 +176,6 @@ export async function recordReifyPlacementToWrapper(
     placementId,
     canonicalBlockId,
     wrapperBlockId: result.block.id,
-    libraryPosition,
   }, result.block.id)
   return result
 }
@@ -213,21 +193,16 @@ export async function recordSetBlockNote(blockId: string, before: string, after:
 /**
  * Convert-to-clone: trashes the container block and adds a placement of the
  * referenced block at the container's slot. Pre-state is captured here so
- * undo can restore the container and peel off the new placement. The Rust
- * call returns the new placement; library placement (if newly added by Rust)
- * persists as a clone reference — undo doesn't try to remove it.
+ * undo can restore the container and peel off the new placement. The
+ * Library entry, if the node gained one, is the filing rule's (O7): it
+ * follows the placements on undo by itself.
  */
 export async function recordConvertToClone(
   containerPlacementId: string,
   containerBlockId: string,
   referencedBlockId: string,
-  libraryPosition: string,
 ): Promise<void> {
-  const result = await svc().convertToClone(
-    containerPlacementId,
-    referencedBlockId,
-    libraryPosition,
-  )
+  const result = await svc().convertToClone(containerPlacementId, referencedBlockId)
   // The result placement may be a brand-new row at the container's slot or a
   // pre-existing placement under the same parent that the Rust side reused.
   // We can't distinguish without an extra read; treat as created for undo and
@@ -240,9 +215,6 @@ export async function recordConvertToClone(
     referencedBlockId,
     newPlacementId: result.placement.id,
     newPlacementWasCreated: true,
-    libraryPlacementId: null,
-    libraryPlacementWasCreated: false,
-    libraryPosition,
   }, containerBlockId)
   // The referenced block just gained a rendering — bump its topic so
   // subscribers tracking its renderingCount (e.g. property-value cells

@@ -1,4 +1,4 @@
-import {
+import { ANCHOR_LABELS,
   LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
   NON_NAVIGABLE_ANCHOR_IDS,
@@ -10,15 +10,8 @@ import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
 import { formatPropertyName } from '../lib/property-display.js'
 
-const ROOT_LABELS: Record<string, string> = {
-  [DAYS_BLOCK_ID]: 'Calendar',
-  [LIBRARY_BLOCK_ID]: 'Library',
-  [PROPERTIES_BLOCK_ID]: 'Properties',
-  // Missing until the Schema section landed, which sent every tag page
-  // through the unknown-anchor warn below and labelled the crumb from the
-  // anchor's own content.
-  [TAGS_BLOCK_ID]: 'Tags',
-}
+// The anchors' names, one map for the app (`@aleph/shared`).
+const ROOT_LABELS = ANCHOR_LABELS
 
 interface CrumbProps {
   blockId: string

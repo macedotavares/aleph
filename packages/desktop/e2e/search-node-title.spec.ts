@@ -28,7 +28,7 @@ test('"? " makes a search node whose title is typed straight in', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Library')
+    await gotoSection(page, 'Home')
     await page.locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(400)
 
@@ -63,7 +63,7 @@ test('a search node left untitled saves an empty headline and reloads with the p
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Library')
+    await gotoSection(page, 'Home')
     await page.locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(400)
     await page.keyboard.type('?')
@@ -75,7 +75,7 @@ test('a search node left untitled saves an empty headline and reloads with the p
     expect(org).toMatch(/\*\*\* \n:PROPERTIES:[\s\S]*?:KIND: search/)
 
     const next = await ws.reopen()
-    await gotoSection(next, 'Library')
+    await gotoSection(next, 'Home')
     const untitled = next.locator('.block-editor-input[data-placeholder="Untitled search"]')
     await expect(untitled).toHaveCount(1)
     await expect(untitled).toHaveText('')

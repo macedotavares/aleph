@@ -237,10 +237,14 @@ Native `<select>` with shared styling.
 
 ### `<ConfirmDialog>` 🟡 *(added 2026-09-24)*
 
-Exists as a component (`ConfirmDialog.tsx`). The app's first and, for now,
-only modal — tag deletion is the first gesture that destroys data the user
-cannot see from where they are standing (deleting `#album` on the Tags page
-strips it from twelve blocks elsewhere).
+Exists as a component (`ConfirmDialog.tsx`). The app's first modal — tag
+deletion is the first gesture that destroys data the user cannot see from
+where they are standing (deleting `#album` on the Tags page strips it from
+twelve blocks elsewhere). The second caller (O7, 2026-09-26) is deleting a
+top-level Library row that something uses: its places, mentions and values
+turn to plain text elsewhere. Same shape — a title, the counts in
+sentences, one destructive button — so it stayed a component and did not
+grow into a modal system.
 
 Paints through `.overlay-surface`, so it is not an eleventh hand-painted
 panel; its own CSS says only what makes it a dialog rather than a popover —
@@ -255,9 +259,9 @@ of two, not one.
 
 ### `<SegmentedControl>` ✅ *(added 2026-09-24)*
 
-`components/buttons/SegmentedControl.tsx`. One caller: the Schema
+`components/buttons/SegmentedControl.tsx`. Two callers: the Schema
 section's Tags / Properties switcher, which replaced two sidebar entries
-with one.
+with one, and the Library's "All · Orphans (N)" filter (O7).
 
 Generic on the option id, so a caller keeps its own union type through
 `value` and `onChange`. ARIA radiogroup: one tab stop for the group,
@@ -359,6 +363,7 @@ during inventory:
 | **D19**. Labelled add row | ✅ shipped 2026-09-24 | `AddBlockRow` gains an optional `label`: words beside the `+`, where a list has more than one place a row can go (a tag page's "Add field" / "Add template content"). The same row primitive, no new component; `.outline-item-add-label` takes the editor's top padding and leading so it sits where a row's text sits, in `--ink-faint`, darkening with the `+` on hover. `docs/plans/tag-property-creation.md`, S3. |
 | **D20**. Fields picker entries | ✅ shipped 2026-09-24 | On the mention popup's surface and item rules. Name left; type (and "on N #tag blocks") as a muted `--ink-faint` word on the right, never a chip — the revived `.property-name-suggestion` layout. A bound entry is greyed and inert (`.field-candidate.is-bound`); Create sits last in the accent. `docs/plans/fields-property-picker.md`. |
 | **D21**. The shared picker | ✅ shipped 2026-09-25 | `components/picker/`: `PickerPopover` (a search box over a list, on `PortaledAutocomplete`, so D15's floor paints it) and `ChipPicker` (chips plus a `+ <noun>` trigger). Search-clause values and tags use it, and so does `move to…`. `.search-clause-suggestions` / `.search-clause-suggestion` became `.picker-popover` / `.picker-item`; O2b added `.is-muted` entries (an option nobody uses), `.picker-item-row` / `.picker-item-meta` for a count on the right in `--ink-faint` (a word, never a chip), `single` mode, and `chip--muted` for a stale chip. Inside `.search-clause-values` a chip grows downward and breaks inside its text (a value can be a paragraph); a clause row keeps grip, clause and remove on one line and wraps inside the clause; clause fields and a clause's date pill sit at `--text-small`, like the selects beside them; a chosen entry takes a check mark, and the keyboard row is `.is-active`, so the two states no longer share one background. The empty line lost its italic. `docs/plans/o2-popover-picker-consolidation.md`. |
+| **D22**. Home, and the Library's orphans | ✅ shipped 2026-09-26 | O7, `docs/plans/o7-home-and-library.md`. No new primitive. **Home** is a sidebar destination, first, with Material Symbols `home`. **The orphan marker** is a trailing "Orphan" chip on the row (`chip chip--muted row-inline-chip`, class hook `.library-orphan-chip`), through the row's `trailingChips` decoration like the type-mismatch chip; the tooltip says why ("Nothing links here, and it has no place outside the Library"), and the row's text stays at full strength. **The filter** is `SegmentedControl` in `.library-filter` under the Library title; it scrolls with the list. An empty Orphans list is one `.outliner-empty` line, "No orphans.". **The Library root has no `+` row**, since the Library files itself. **Move to…** offers Today and Home by default and never the Library. Deleting a used Library row asks through `ConfirmDialog`. |
 | **D10**. Collapse the duplicated dark palette | open | The dark tokens are written twice: once under `[data-theme='dark']` and once under the `prefers-color-scheme` block, because a media condition cannot join a selector list. They are identical today and `src/styles/tokens.test.ts` fails if they drift. The real fix is the CSS `light-dark()` function, which states both values in the light block and collapses the other two, leaving one place to edit. Chromium has supported it since 123, so Electron can take it whenever this is worth the churn. |
 
 ### The direction

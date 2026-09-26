@@ -134,7 +134,7 @@ function ShellCanvasWithDnD({
 }) {
   const { clear } = useSelectionContext()
   const { rect, active } = useMarqueeSelection(containerRef)
-  useSelectionActions(containerRef)
+  const deleteDialog = useSelectionActions(containerRef)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
   useFocusKeeper(containerRef, hoistedBlockId)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
@@ -159,6 +159,7 @@ function ShellCanvasWithDnD({
         />
       )}
       <DnDOverlay state={dndOverlay} />
+      {deleteDialog}
     </div>
   )
 }
@@ -177,7 +178,7 @@ function ShellCanvasNoDnD({
   children: React.ReactNode
 }) {
   const { rect, active } = useMarqueeSelection(containerRef)
-  useSelectionActions(containerRef)
+  const deleteDialog = useSelectionActions(containerRef)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
   useFocusKeeper(containerRef, null)
 
@@ -191,6 +192,7 @@ function ShellCanvasNoDnD({
           style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
         />
       )}
+      {deleteDialog}
     </div>
   )
 }

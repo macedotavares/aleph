@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import {
+  HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
@@ -8,7 +9,7 @@ import {
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 
-export type Section = 'calendar' | 'library' | 'schema' | 'graph'
+export type Section = 'home' | 'calendar' | 'library' | 'schema' | 'graph'
 
 /**
  * The two halves of the Schema section.
@@ -64,6 +65,7 @@ const NavigationContext = createContext<NavigationContextValue | null>(null)
 // is trimmed from every ancestor path (`NON_NAVIGABLE_ANCHOR_IDS`), so it
 // should never arrive here — it is mapped anyway so a stray path is handled.
 function sectionForRoot(rootId: string): Section {
+  if (rootId === HOME_BLOCK_ID) return 'home'
   if (rootId === DAYS_BLOCK_ID) return 'calendar'
   if (rootId === LIBRARY_BLOCK_ID) return 'library'
   if (rootId === PROPERTIES_BLOCK_ID || rootId === TAGS_BLOCK_ID || rootId === SCHEMA_BLOCK_ID) {
@@ -193,6 +195,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (fullPath.length === 0) {
       if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [] })
       else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' })
+      else if (blockId === HOME_BLOCK_ID) pushView({ type: 'section', section: 'home' })
       else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'schema', segment: 'properties' })
       else if (blockId === TAGS_BLOCK_ID || blockId === SCHEMA_BLOCK_ID) {
         pushView({ type: 'section', section: 'schema', segment: 'tags' })

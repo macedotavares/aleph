@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { generateKeyBetween } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import {
   historyStore,
@@ -420,7 +420,20 @@ export function useOutlinerDnD({
       }
     }
 
+    // The Library files itself (O7): a drag neither lands a row at its top
+    // level nor takes one out of it. Reordering inside it is fine.
     function computeDropTarget(clientX: number, clientY: number): DropTarget | null {
+      const target = computeDropTargetAnywhere(clientX, clientY)
+      const state = stateRef.current
+      if (!target || !state || target.kind !== 'placement' || target.invalid) return target
+      const intoTop = target.newParentId === LIBRARY_BLOCK_ID
+      const fromTop = state.sourceKind === 'placement' && state.startParentBlockIds.includes(LIBRARY_BLOCK_ID)
+      const allFromTop = state.sourceKind === 'placement' && state.startParentBlockIds.every((p) => p === LIBRARY_BLOCK_ID)
+      if ((intoTop && !allFromTop) || (fromTop && !intoTop)) return { ...target, invalid: true }
+      return target
+    }
+
+    function computeDropTargetAnywhere(clientX: number, clientY: number): DropTarget | null {
       const state = stateRef.current
       if (!state) return null
       const rows = candidateRows()

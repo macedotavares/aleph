@@ -18,6 +18,7 @@
     "expand_less",
     "expand_more",
     "folder_open",
+    "home",
     "hub",
     "left_panel_close",
     "left_panel_open",
@@ -30,7 +31,7 @@
     "today",
     "unfold_more"
   ],
-  "bytes": 32228,
+  "bytes": 34000,
   "source": "Material Symbols Rounded (Apache-2.0), subset via the Google Fonts icon_names API",
   "axes": "FILL 0..1, GRAD -50..200, opsz 20..48, wght 100..700"
 }

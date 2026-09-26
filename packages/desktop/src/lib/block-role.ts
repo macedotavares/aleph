@@ -10,6 +10,7 @@ import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
 import {
   FIELDS_KIND,
   ROOT_BLOCK_ID,
+  HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
   TAGS_BLOCK_ID,
@@ -19,6 +20,7 @@ import {
 
 const ANCHOR_ROLE: Record<string, Extract<BlockRole, { role: 'anchor' }>> = {
   [ROOT_BLOCK_ID]: { role: 'anchor', anchor: 'root' },
+  [HOME_BLOCK_ID]: { role: 'anchor', anchor: 'home' },
   [LIBRARY_BLOCK_ID]: { role: 'anchor', anchor: 'library' },
   [DAYS_BLOCK_ID]: { role: 'anchor', anchor: 'days' },
   [TAGS_BLOCK_ID]: { role: 'anchor', anchor: 'tags' },

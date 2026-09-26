@@ -493,3 +493,51 @@ configuration nodes.
 **Why last**: it touches org serialization *and* the row primitive
 together, so it wants O3/O4 to have settled the row's focus and
 selection behaviour first.
+
+### Stage O7 — Home, and a Library that files itself (M) ✅ (shipped 2026-09-26)
+
+**Plan**: [`plans/o7-home-and-library.md`](../plans/o7-home-and-library.md)
+
+**Shipped**: Home is a new anchor, Root's first child and first in the
+sidebar; the app still opens on Today. The Library files itself through one
+main-process module (`library-filing.ts`): tagged nodes, clones (two or more
+places outside it), link targets with no place, and orphans, which carry a
+muted "Orphan" chip and can be listed alone ("All · Orphans (N)"). The rule
+re-runs on every placement, tag, trash and link change, and once over the
+whole file on load. Nothing is written into the Library by hand: no `+` row,
+and create, move, drag, Tab, Shift+Tab, merge and paste all stop at its top
+level; Move to… takes a row out, to Home. Deleting a row is decided in the
+main process (`deleteRendering`). Deleting a top-level Library row deletes
+the node, after a warning with counts when anything uses it, and leaves plain
+text behind: a copy with its own children at each place, labels for
+mentions, plain blocks for values. Undo puts everything back, byte for byte.
+Two serializer bugs found in planning shipped first (`29f516a`).
+
+**Decided 2026-09-26 (user), replacing 2026-08-27's "keep the copy, make
+it visible".** The Library stops being a place the user writes to and
+becomes a registry the app keeps. It holds four kinds of node:
+
+- **Tagged nodes**, filed on tagging as today. Alone there, a node is
+  simply a node, no longer a clone.
+- **Clones**: untagged nodes in two or more places outside the Library.
+  Down to one, the Library placement goes and the node lives on where it is.
+- **Link targets with no place of their own**: nodes created from an
+  @-mention, and link targets the loader rebuilds. A node has to hang under
+  Root to be written to the file, and the Library is where these hang.
+- **Orphans**: untagged nodes with no place outside the Library that
+  nothing links to. They read differently and the Library can filter to
+  them, so the user can delete them or move them to Home. A node becomes one
+  when its last link or its tag is removed, or it is an old note written
+  straight into the Library. Nothing moves to Home by itself.
+
+Deleting a node's last place outside the Library sends it to the trash, as
+any delete does. **No manual writes to the Library**: no new rows in it,
+nothing moved, dragged, pasted or indented into it as a direct child;
+editing a Library node's text, tags, note and children stays allowed.
+**Home**, a new main section first in the sidebar, is where the user builds
+a permanent outline; the app still opens on Today.
+
+Replaced SPEC §7.2–7.3 (promotion and demotion) and §6.2's Library as "the
+universal registry of promoted blocks" (now §6.2 Home, §6.3 Library). The orphan marker and the Library
+filter are shown to the user before they are built. Plan:
+[`plans/o7-home-and-library.md`](./plans/o7-home-and-library.md).

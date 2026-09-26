@@ -27,6 +27,9 @@ import type {
   BoundFieldRow,
   MissingRequiredProp,
   UnlinkedMentions,
+  DeletedRendering,
+  DissolvedLibraryNode,
+  LibraryNodeUsage,
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
@@ -44,13 +47,13 @@ async function touchesDefinitions<T>(call: Promise<T>): Promise<T> {
 }
 
 /**
- * Tagging gives a block a Library placement (`ensureLibraryPlacement`), so
- * the Library's child list and the block's rendering count change with it.
- * Bumped here so a mounted Library shows the clone without a reload.
+ * The Library files itself (O7, `library-filing.ts`): tagging, a second
+ * place, a delete or a trash can add or remove a Library row, or turn one
+ * into an orphan. Bumped here so a mounted Library follows without a reload.
  */
-async function touchesLibrary<T>(blockId: string, call: Promise<T>): Promise<T> {
+async function touchesLibrary<T>(call: Promise<T>, blockId?: string): Promise<T> {
   const result = await call
-  bridgeBump([`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`])
+  bridgeBump(blockId === undefined ? [`children:${LIBRARY_BLOCK_ID}`] : [`children:${LIBRARY_BLOCK_ID}`, `block:${blockId}`])
   return result
 }
 
@@ -82,6 +85,8 @@ export interface LocalDataService {
     newPosition: string,
     /** Only history replay sets this; see `movePlacement` in the main process. */
     undoingPromotion?: boolean,
+    /** Only history replay sets this: undo of a move out of the Library. */
+    restoringLibrary?: boolean,
   ): Promise<Placement>
   getBacklinks(blockId: string): Promise<BlockWithPlacement[]>
   getBlockReferences(
@@ -95,7 +100,6 @@ export interface LocalDataService {
   convertToClone(
     containerPlacementId: string,
     referencedBlockId: string,
-    libraryPosition: string,
   ): Promise<BlockWithPlacement>
   reifyPlacementToWrapper(placementId: string): Promise<BlockWithPlacement>
   getBlockTags(blockId: string): Promise<BlockTag[]>
@@ -110,6 +114,14 @@ export interface LocalDataService {
   findPropertyOwner(blockId: string): Promise<string | null>
   trashBlock(blockId: string): Promise<void>
   removePlacement(placementId: string): Promise<void>
+  /** Delete one rendering: detach it, or trash the node when it was the last place. */
+  deleteRendering(placementId: string): Promise<DeletedRendering>
+  /** Delete a top-level Library row, leaving plain text where it was used. */
+  dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode>
+  undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void>
+  libraryNodeUsage(blockId: string): Promise<LibraryNodeUsage>
+  /** A node made from an @-mention: filed in the Library as a link target. */
+  createLinkTarget(content: string): Promise<BlockWithPlacement>
   pinBlock(blockId: string): Promise<Placement>
   unpinBlock(blockId: string): Promise<void>
   getPinnedBlocks(): Promise<BlockWithPlacement[]>
@@ -187,18 +199,28 @@ class ElectronLocalDataService implements LocalDataService {
     const call = ipc.createBlock(content, blockType, parentId, position)
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
+  createLinkTarget(content: string) { return touchesLibrary(ipc.createLinkTarget(content)) }
   updateBlock(id: string, content: string, blockType: string | null) {
     return ipc.updateBlock(id, content, blockType)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
-    const call = ipc.createPlacement(blockId, parentId, position, isReference)
+    const call = touchesLibrary(ipc.createPlacement(blockId, parentId, position, isReference), blockId)
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
-  movePlacement(placementId: string, newParentId: string | null, newPosition: string, undoingPromotion?: boolean) {
+  movePlacement(
+    placementId: string,
+    newParentId: string | null,
+    newPosition: string,
+    undoingPromotion?: boolean,
+    restoringLibrary?: boolean,
+  ) {
     // Into Properties makes a definition, undo of that unmakes it; the
-    // old parent is not known here, so every move counts.
-    return touchesDefinitions(ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion))
+    // old parent is not known here, so every move counts. A move can also
+    // take a node's second place away, or give it one, so the Library too.
+    return touchesDefinitions(
+      touchesLibrary(ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)),
+    )
   }
   getBacklinks(blockId: string) { return ipc.getBacklinks(blockId) }
   getBlockReferences(
@@ -213,28 +235,34 @@ class ElectronLocalDataService implements LocalDataService {
   getUnlinkedMentions(blockId: string, limit: number, offset: number) {
     return ipc.getUnlinkedMentions(blockId, limit, offset)
   }
-  convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
-    return ipc.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
+  convertToClone(containerPlacementId: string, referencedBlockId: string) {
+    return touchesLibrary(ipc.convertToClone(containerPlacementId, referencedBlockId), referencedBlockId)
   }
   reifyPlacementToWrapper(placementId: string) {
-    return ipc.reifyPlacementToWrapper(placementId)
+    return touchesLibrary(ipc.reifyPlacementToWrapper(placementId))
   }
   getBlockTags(blockId: string) { return ipc.getBlockTags(blockId) }
-  addTag(blockId: string, tag: string) { return touchesLibrary(blockId, ipc.addTag(blockId, tag)) }
-  removeTag(blockId: string, tag: string) { return ipc.removeTag(blockId, tag) }
+  addTag(blockId: string, tag: string) { return touchesLibrary(ipc.addTag(blockId, tag), blockId) }
+  removeTag(blockId: string, tag: string) { return touchesLibrary(ipc.removeTag(blockId, tag), blockId) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
-  deleteTag(tag: string) { return ipc.deleteTag(tag) }
+  deleteTag(tag: string) { return touchesLibrary(ipc.deleteTag(tag)) }
   unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return ipc.searchBlocks(query) }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }
-  trashBlock(blockId: string) { return touchesDefinitions(ipc.trashBlock(blockId)) }
-  removePlacement(placementId: string) { return ipc.removePlacement(placementId) }
+  trashBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.trashBlock(blockId))) }
+  removePlacement(placementId: string) { return touchesLibrary(ipc.removePlacement(placementId)) }
+  deleteRendering(placementId: string) { return touchesDefinitions(touchesLibrary(ipc.deleteRendering(placementId))) }
+  dissolveLibraryNode(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.dissolveLibraryNode(blockId), blockId)) }
+  undissolveLibraryNode(receipt: DissolvedLibraryNode) {
+    return touchesDefinitions(touchesLibrary(ipc.undissolveLibraryNode(receipt), receipt.blockId))
+  }
+  libraryNodeUsage(blockId: string) { return ipc.libraryNodeUsage(blockId) }
   pinBlock(blockId: string) { return ipc.pinBlock(blockId) }
   unpinBlock(blockId: string) { return ipc.unpinBlock(blockId) }
   getPinnedBlocks() { return ipc.getPinnedBlocks() }
-  restoreBlock(blockId: string) { return touchesDefinitions(ipc.restoreBlock(blockId)) }
+  restoreBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.restoreBlock(blockId))) }
   listTrash() { return ipc.listTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
   setBlockNote(id: string, note: string) { return ipc.setBlockNote(id, note) }

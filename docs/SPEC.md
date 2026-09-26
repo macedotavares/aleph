@@ -6,7 +6,7 @@
 
 ## Changelog (Draft 18)
 
-- **Programmable functions design decided.** Section 6.6 expanded with full design. Key decisions: no custom language; no embedded runtime at MVP; the block tree is the AST (nesting = composition, LISP model); built-in primitive library defined (arithmetic, logic, string, block queries, date/time); user-defined functions compose primitives using `#function`, `#call`, `#bind`, `#ref` block types; named intermediates supported (`#bind`) for readability; last sibling in `body` is the return value; computed output is a system-owned read-only annotation, never authored by the user; functions stored as ordinary org headings; JS `#native` escape hatch deferred post-MVP. Evaluation model decided: local-only at MVP (Tauri desktop app), publishable functions evaluated locally by the embedder's client post-MVP, server-side evaluation never. Block query primitives in published functions resolve against the caller's local graph. See §6.6.
+- **Programmable functions design decided.** Section 6.8 expanded with full design. Key decisions: no custom language; no embedded runtime at MVP; the block tree is the AST (nesting = composition, LISP model); built-in primitive library defined (arithmetic, logic, string, block queries, date/time); user-defined functions compose primitives using `#function`, `#call`, `#bind`, `#ref` block types; named intermediates supported (`#bind`) for readability; last sibling in `body` is the return value; computed output is a system-owned read-only annotation, never authored by the user; functions stored as ordinary org headings; JS `#native` escape hatch deferred post-MVP. Evaluation model decided: local-only at MVP (Tauri desktop app), publishable functions evaluated locally by the embedder's client post-MVP, server-side evaluation never. Block query primitives in published functions resolve against the caller's local graph. See §6.8.
 
 ## Changelog (Draft 17)
 
@@ -314,7 +314,7 @@ The org file structure directly encodes the block hierarchy:
 - Org heading nesting encodes parent/child relationships
 - Org heading sequence encodes sibling order
 - Org IDs (`:PROPERTIES: :ID: <uuid> :END:`) are the stable block addresses
-- Library blocks live under the `* Library` heading; their presence elsewhere is a link/transclusion
+- The user's own outline lives under `** Home`, Root's first child. A node is written in full once, at its first place in the file; each other place, its Library entry included, is an `[[id:uuid][label]]` link line
 
 This means the org file is independently meaningful. A user can open it in Emacs, read it, edit it, sync it with Dropbox or git, and it remains a valid workspace file. Aleph never holds the user's knowledge hostage.
 
@@ -470,33 +470,46 @@ Both kinds are stored in the block's `:PROPERTIES:` drawer in the org file. Both
 
 One per workspace. The single top-level entry point of the workspace hierarchy. Represented as the first top-level heading in the org file.
 
-### 6.2 Library
+### 6.2 Home
 
-The canonical layer of the workspace. Universal registry of all promoted blocks. In the org file, Library is a top-level heading (`* Library`). Promoted blocks live as subheadings under it. Their presence in other locations in the file is represented as org ID links (`[[id:uuid][label]]`).
+The user's own outline, first in the sidebar: where a permanent, stable structure is built, as the day nodes hold what is captured day to day. In the org file, `** Home` is Root's first child. The app still opens on Today (§6.4).
 
-### 6.3 Days
+### 6.3 Library
 
-Built-in daily note nodes. Today's Day node is auto-created on app open; others on demand. Default home on launch (user-configurable post-MVP). Roles: capture/inbox, journal, task list, daily anchor. Tagged with system tag `#day`, and never promoted to Library. In the org file, Days is a top-level heading (`* Days`) with each day as a dated subheading.
+The workspace's registry, kept by the app. The user writes nothing into it directly: no new rows, and nothing moved, dragged, pasted or indented in as a direct child. Moving a row out of it (to Home, with Move to…) is allowed, and inside a Library node everything works as anywhere else. It holds four kinds of node:
+
+- **Tagged nodes**, while they carry a user tag.
+- **Clones**: untagged nodes in two or more places outside the Library. A pin in Favorites is not a place; a row whose whole content is a link to the node is.
+- **Link targets with no place of their own**: a node made from an @-mention, or one the loader rebuilds from a link.
+- **Orphans**: untagged nodes with no place outside the Library that nothing references (content links, property values, saved-search targets). Computed, never stored. An orphan's row carries an "Orphan" chip, and the Library can list only its orphans ("All · Orphans (N)"), for the user to delete them or move them to Home.
+
+In the org file, Library is `** Library` under Root. A filed node is written in full at its first place in the file, which is the Library only when the node has no place of its own elsewhere; otherwise the Library holds its link line. Anchors, the calendar and everything under Schema are never filed.
+
+Deleting a top-level Library row deletes the node. When anything uses it, a warning gives the counts first. What used it keeps plain text: each place outside the Library gets an ordinary row with the node's text, note and its own copy of the children (a child placed elsewhere too stays shared); each row that stood for it takes its text; each mention keeps its label as plain text; each property value that named it gets a plain block. Undo puts it all back. Enter on a top-level Library row does nothing (hoist the node to add under it), and a multi-line paste there joins into the row's text.
+
+### 6.4 Days
+
+Built-in daily note nodes. Today's Day node is auto-created on app open; others on demand. The app opens on Today (user-configurable post-MVP). Roles: capture/inbox, journal, task list, daily anchor. Tagged with system tag `#day`, and never filed in the Library. In the org file, Days is a top-level heading (`* Days`) with each day as a dated subheading.
 
 The day node is the one original of its date. Every mention of a date is a link to it, labelled with the day's title (`Friday, 25 September`, without "Today"); a mention never makes a clone of the day, and a day never gets a Library placement.
 
-### 6.4 Schema
+### 6.5 Schema
 
 The workspace's configuration home, and the parent of the Tags and Properties anchors (`** Schema` under Root, with `*** Tags` and `*** Properties` beneath it). It is structural only: the UI surfaces it as one sidebar entry whose two segments are Tags and Properties, and it never appears as a breadcrumb or a row of its own.
 
-Nothing under Schema is filed in the Library. A tag block and a property definition are configuration; they render in every properties table where they are used, and the Library's child list stays the user's own. Option blocks below a definition are the exception — they are ordinary value nodes and keep their Library entries.
+Nothing under Schema is filed in the Library. A tag block and a property definition are configuration; they render in every properties table where they are used, and the Library holds content only. Option blocks below a definition are the exception — they are ordinary value nodes and keep their Library entries.
 
-### 6.5 Properties
+### 6.6 Properties
 
 Schema-level field definitions. Defined on supertags or assigned ad hoc. Stored in `:PROPERTIES:` drawers. Queryable by Search nodes. The definitions live under the Properties anchor, which is a child of Schema.
 
-### 6.6 Search Nodes
+### 6.7 Search Nodes
 
 Live, reactive filtered views. Query by type, property values, full text, date ranges, relative queries, schema or ad hoc properties. List view only for MVP. Rendering layer decoupled from query layer. Post-MVP: semantic vector matching mode.
 
 **Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own.
 
-### 6.7 Functions *(post-MVP)*
+### 6.8 Functions *(post-MVP)*
 
 #### Design philosophy
 
@@ -701,24 +714,15 @@ There is no plan for a custom language.
 
 All instances of a block are identical clones. Edits propagate to all instances by default.
 
-### 7.2 Promotion Triggers
+### 7.2 Filing in the Library
 
-A block is automatically promoted to Library when any of the following occur:
+A node is filed in the Library (§6.3) when it is tagged with a user supertag, or when it is in two or more places outside the Library. Filing happens the moment either is true, and undo takes it back. The node's other places are unchanged: in the org file it is written in full at its first place, and every other place, the Library entry included, is an `[[id:uuid][label]]` link line. An @mention as the sole content of a row becomes, on blur, a placement of the referenced node, which counts as one of its places.
 
-1. **Tagged with a user supertag** — promoted to Library, original location becomes an ID link.
-2. **Embedded in a second location** — promoted to Library, both locations become ID links.
-3. **@mention as sole block content** — becomes a live embed of the referenced block, which is promoted to Library.
+### 7.3 Leaving the Library
 
-In the org file, promotion means the block's subtree moves under `* Library` and all previous inline locations become `[[id:uuid][label]]` links.
+An untagged node's Library entry goes when it is down to one place outside the Library; the node lives on there. A node with no place outside the Library stays filed: as a link target while something references it, as an orphan otherwise. Nothing moves to Home by itself.
 
-### 7.3 Demotion
-
-A block is demoted back to inline when all of the following are true:
-
-- It has no user supertag.
-- It exists in only one location.
-
-Demotion moves the block's subtree back to its single remaining inline location and removes the Library entry.
+Deleting a node's last place outside the Library trashes it, unless it is tagged (it stays in the Library) or a property value uses it (it lives on as that value).
 
 ### 7.4 Edit Propagation
 
@@ -744,7 +748,7 @@ A block emptied of all content and then blurred is automatically moved to trash.
 
 ### 8.3 Deleting a Block With Multiple Locations
 
-Deleting from one location detaches it from that location only. When deleting the last remaining location, the system warns the user before proceeding.
+Deleting from one location detaches it from that location only. When deleting the last remaining location, the system warns the user before proceeding. Deleting a top-level Library row deletes the node itself (§6.3).
 
 ### 8.4 Circular Embed Prevention
 
@@ -833,7 +837,7 @@ A plain contenteditable eliminates the framework entirely. All tree operations (
 
 ### 10.2 Block @ Mentions
 
-`@` triggers an autocomplete overlay. Fuzzy searches across all blocks in the SQLite index, with extra weight given to tagged and promoted blocks. `@alice@` (typing the two-part handle prefix) switches to searching another user's public blocks, resolved via the well-known endpoint. Selecting a result inserts an `[[id:uuid][label]]` org link inline. If the @mention is the sole content of the block when it loses focus, it is automatically converted to a live embed.
+`@` triggers an autocomplete overlay. Fuzzy searches across all blocks in the SQLite index, with extra weight given to tagged and promoted blocks. `@alice@` (typing the two-part handle prefix) switches to searching another user's public blocks, resolved via the well-known endpoint. Selecting a result inserts an `[[id:uuid][label]]` org link inline. Creating a new node from the typed text files it in the Library as a link target (§6.3). If the @mention is the sole content of the block when it loses focus, it is automatically converted to a live embed.
 
 ### 10.3 Collapsing & Hoisting
 
@@ -1005,7 +1009,7 @@ Blocks are draggable via the gutter (the bullet/chevron area). Supports reorderi
 
 ### 11.10 @ Mention Autocomplete
 
-Triggered by typing `@` in any block's contenteditable. Renders a floating autocomplete dropdown above or below the cursor. Fuzzy searches the SQLite index across all blocks, with extra weight to tagged/promoted blocks. Typing `@alice@` (the two-part handle prefix) switches to searching another user's public blocks, resolved via the well-known endpoint. Selecting a result inserts an org ID link inline. If the @mention is the sole content of the block on blur, it becomes a live embed.
+Triggered by typing `@` in any block's contenteditable. Renders a floating autocomplete dropdown above or below the cursor. Fuzzy searches the SQLite index across all blocks, with extra weight to tagged/promoted blocks. Typing `@alice@` (the two-part handle prefix) switches to searching another user's public blocks, resolved via the well-known endpoint. Selecting a result inserts an org ID link inline; creating a new node from the typed text files it in the Library as a link target (§6.3). If the @mention is the sole content of the block on blur, it becomes a live embed.
 
 ### 11.11 Embed Rendering
 
@@ -1359,7 +1363,7 @@ CREATE INDEX idx_block_tags_block   ON block_tags(block_id);
 | Published graph full schema                   | MVP stub in §18.5; extended as post-MVP features are built |
 | Sync conflict model (published graph)         | Post-MVP                         |
 | Archival export                               | Post-MVP                         |
-| Functions                                     | Design decided (§6.6); implementation post-MVP |
+| Functions                                     | Design decided (§6.8); implementation post-MVP |
 | Notification system                           | Post-MVP                         |
 
 ---

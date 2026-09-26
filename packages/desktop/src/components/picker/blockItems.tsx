@@ -1,5 +1,5 @@
 import type { BlockWithPlacement } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, HOME_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { formatBlockLabel } from '../../lib/calendar.js'
 import { SuggestionRow } from '../SuggestionRow.js'
@@ -19,7 +19,8 @@ export async function searchBlockItems(
   if (q === '') return []
   const hits = await localDataService.searchBlocks(q)
   return hits
-    .filter((h) => !(ANCHOR_BLOCK_IDS.has(h.block.id) && h.block.id !== LIBRARY_BLOCK_ID))
+    // Home and the Library are places to pick; the other anchors are structure.
+    .filter((h) => !(ANCHOR_BLOCK_IDS.has(h.block.id) && h.block.id !== LIBRARY_BLOCK_ID && h.block.id !== HOME_BLOCK_ID))
     .filter(keep)
     .map((h) => {
       const title = formatBlockLabel(h.block.content, h.ancestors)

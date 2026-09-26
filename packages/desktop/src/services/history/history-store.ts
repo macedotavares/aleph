@@ -1,6 +1,6 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
-import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { setEditorContent } from '../../lib/editor-dom.js'
 
 const CAPACITY = 500
@@ -214,6 +214,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'settleTagChild':
     case 'renameTag':
       return cmd.kind === 'settleTagChild' ? cmd.receipt.blockId : cmd.blockId
+    case 'dissolveLibraryNode':
+      return cmd.receipt.blockId
     case 'convertToClone':
       return cmd.containerBlockId
     case 'reifyPlacementToWrapper':
@@ -277,7 +279,11 @@ async function applyCommand(
       // that is the one move out of Properties the main process allows.
       const undoingPromotion =
         dir === 'undo' && cmd.newParentId === PROPERTIES_BLOCK_ID && cmd.oldParentId !== PROPERTIES_BLOCK_ID
-      await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion)
+      // A row moved out of the Library (an orphan to Home) goes back: the
+      // one move into the Library the main process allows.
+      const restoringLibrary =
+        dir === 'undo' && cmd.oldParentId === LIBRARY_BLOCK_ID && cmd.newParentId !== LIBRARY_BLOCK_ID
+      await svc.movePlacement(cmd.placementId, parent, pos, undoingPromotion, restoringLibrary)
       return
     }
     case 'addTag': {
@@ -340,6 +346,11 @@ async function applyCommand(
             : await svc.settleTagChild(r.blockId)
         if (again !== null) cmd.receipt = again
       }
+      return
+    }
+    case 'dissolveLibraryNode': {
+      if (dir === 'undo') await svc.undissolveLibraryNode(cmd.receipt)
+      else cmd.receipt = await svc.dissolveLibraryNode(cmd.receipt.blockId)
       return
     }
     case 'promoteAdhocKey': {
@@ -421,12 +432,9 @@ async function applyCommand(
         if (cmd.newPlacementWasCreated) {
           try { await svc.removePlacement(cmd.newPlacementId) } catch {}
         }
-        if (cmd.libraryPlacementWasCreated && cmd.libraryPlacementId) {
-          try { await svc.removePlacement(cmd.libraryPlacementId) } catch {}
-        }
       } else {
         // Replay forward via the raw API.
-        await svc.convertToClone(cmd.containerPlacementId, cmd.referencedBlockId, cmd.libraryPosition)
+        await svc.convertToClone(cmd.containerPlacementId, cmd.referencedBlockId)
       }
       return
     }
@@ -443,7 +451,7 @@ async function applyCommand(
         // that record `reifyPlacementToWrapper` always pair it with the
         // child-creation that follows, both inside the same batch, so undo
         // pops the child first and then runs this.
-        await svc.convertToClone(cmd.placementId, cmd.canonicalBlockId, cmd.libraryPosition)
+        await svc.convertToClone(cmd.placementId, cmd.canonicalBlockId)
       } else {
         // Redo mints a fresh wrapper id. Update the captured id so a future
         // undo targets the right block.

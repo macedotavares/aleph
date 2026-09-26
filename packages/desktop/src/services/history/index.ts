@@ -12,8 +12,8 @@ export type { TextEditSnapshot } from './text-edit-coalesce.js'
 export {
   setRawForRecord,
   recordMovePlacement,
-  recordRemovePlacement,
-  recordDeletePlacementOrTrash,
+  recordDeleteRendering,
+  recordDissolveLibraryNode,
   recordDeleteTag,
   recordPromoteAdhocKey,
   recordAddToTagFields,

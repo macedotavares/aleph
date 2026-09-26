@@ -30,6 +30,7 @@ import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const HOME = '00000000-0000-0000-0000-000000000008'
 const PROPERTIES = '00000000-0000-0000-0000-000000000005'
 const AUTHOR = 'a1000000-0000-4000-a000-000000000001'
 const FIELDS = 'cc000000-0000-4000-a000-000000000001'
@@ -41,14 +42,19 @@ const SOURCE = `* Root
 :ID: 00000000-0000-0000-0000-000000000001
 :CREATED: ${STAMP}
 :END:
-** Library
+** Home
 :PROPERTIES:
-:ID: ${LIBRARY}
+:ID: ${HOME}
 :CREATED: ${STAMP}
 :END:
 *** A note
 :PROPERTIES:
 :ID: ${NOTE}
+:CREATED: ${STAMP}
+:END:
+** Library
+:PROPERTIES:
+:ID: ${LIBRARY}
 :CREATED: ${STAMP}
 :END:
 ** Tags
@@ -260,14 +266,14 @@ describe('moving blocks in and out of Properties', () => {
   it('a plain block moved in becomes a definition, and undo makes it plain again', () => {
     withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      const pid = placementOf(ctx, NOTE, LIBRARY)
-      const libKey = ctx.db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(pid) as string
+      const pid = placementOf(ctx, NOTE, HOME)
+      const homeKey = ctx.db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(pid) as string
       movePlacement(ctx, pid, PROPERTIES, generateKeyBetween(lastKey(ctx, PROPERTIES), null))
       expect(getPropertyDefinitions(ctx).map(d => d.id)).toContain(NOTE)
       // Moving it back out by hand is refused, like any property…
-      expect(() => movePlacement(ctx, pid, LIBRARY, libKey)).toThrow(/keeps its place/)
+      expect(() => movePlacement(ctx, pid, HOME, homeKey)).toThrow(/keeps its place/)
       // …but the undo of the move that promoted it is allowed.
-      movePlacement(ctx, pid, LIBRARY, libKey, true)
+      movePlacement(ctx, pid, HOME, homeKey, true)
       expect(getPropertyDefinitions(ctx).map(d => d.id)).not.toContain(NOTE)
     })
   })
@@ -287,6 +293,10 @@ describe('moving blocks in and out of Properties', () => {
     withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       addTag(ctx, NOTE, 'book')
+      // Tagged, it is filed in the Library too: two places.
+      expect(() => movePlacement(ctx, placementOf(ctx, NOTE, HOME), PROPERTIES, 'zz')).toThrow(/more than one place/)
+      // Down to its Library entry, it is refused for the tag.
+      removePlacement(ctx, placementOf(ctx, NOTE, HOME))
       const pid = placementOf(ctx, NOTE, LIBRARY)
       expect(() => movePlacement(ctx, pid, PROPERTIES, 'zz')).toThrow(/tagged/)
       expect(getPropertyDefinitions(ctx).map(d => d.id)).not.toContain(NOTE)
@@ -297,7 +307,7 @@ describe('moving blocks in and out of Properties', () => {
     withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       const pid = placementOf(ctx, AUTHOR, PROPERTIES)
-      expect(() => movePlacement(ctx, pid, LIBRARY, 'zz')).toThrow(/keeps its place/)
+      expect(() => movePlacement(ctx, pid, HOME, 'zz')).toThrow(/keeps its place/)
       expect(getPropertyDefinitions(ctx).map(d => d.id)).toContain(AUTHOR)
       const parent = ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck().get(pid)
       expect(parent).toBe(PROPERTIES)
@@ -309,7 +319,7 @@ describe('moving blocks in and out of Properties', () => {
       loadWorkspace(ctx.db, SOURCE)
       const row = addRow(ctx, 'rating')
       updatePropertyDefinition(ctx, row.block.id, { type: 'number' })
-      expect(() => movePlacement(ctx, row.placement.id, LIBRARY, 'zz')).toThrow(/keeps its place/)
+      expect(() => movePlacement(ctx, row.placement.id, HOME, 'zz')).toThrow(/keeps its place/)
     })
   })
 

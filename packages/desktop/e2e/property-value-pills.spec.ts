@@ -312,7 +312,7 @@ test.describe('a clone pill in the tree', () => {
   async function withClone(fn: (page: Page) => Promise<void>) {
     const ws = await launchWith(CLONE_ROW)
     try {
-      await gotoSection(ws.page, 'Library')
+      await gotoSection(ws.page, 'Home')
       await ws.page.waitForTimeout(500)
       await fn(ws.page)
     } finally {
@@ -320,7 +320,7 @@ test.describe('a clone pill in the tree', () => {
     }
   }
 
-  // `António` is placed twice: at the top of Library and under the collapsed
+  // `António` is placed twice: at the top of Home and under the collapsed
   // `mais coisas`, so the one row on screen is the top-level pill.
   test('Cmd+Backspace from a caret slot detaches the placement', async () => {
     await withClone(async (page) => {

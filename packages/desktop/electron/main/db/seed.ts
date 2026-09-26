@@ -1,6 +1,6 @@
 // Anchor seeding — a faithful port of src-tauri/src/db/seed.rs.
 //
-// The seven anchors have hardcoded UUIDs and fixed positions in the tree. They
+// The eight anchors have hardcoded UUIDs and fixed positions in the tree. They
 // are restored from trash unconditionally on every run: an anchor must never
 // stay deleted.
 //
@@ -10,10 +10,12 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { ANCHOR_LABELS } from '@aleph/shared'
 import {
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
+  HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
@@ -24,6 +26,7 @@ import {
 export {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
+  HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
@@ -39,15 +42,7 @@ export {
  * it, and renaming the anchor to match would put two identical headings in the
  * user's file over something they never asked for.
  */
-export const ANCHOR_LABELS: Record<string, string> = {
-  [ROOT_BLOCK_ID]: 'Root',
-  [LIBRARY_BLOCK_ID]: 'Library',
-  [DAYS_BLOCK_ID]: 'Calendar',
-  [TAGS_BLOCK_ID]: 'Tags',
-  [PROPERTIES_BLOCK_ID]: 'Properties',
-  [FAVORITES_BLOCK_ID]: 'Favorites',
-  [SCHEMA_BLOCK_ID]: 'Schema',
-}
+export { ANCHOR_LABELS }
 
 /**
  * Every anchor below Root: its label, its one legal parent, and its position
@@ -60,6 +55,9 @@ export const ANCHOR_LABELS: Record<string, string> = {
  * (see {@link ensureSeedPlacements}). That move is the whole migration.
  */
 const CHILD_ANCHORS: ReadonlyArray<readonly [string, string, string]> = [
+  // Home is Root's first child, the first thing in the file (O7). 'Zz' sorts
+  // before 'a0', where a loaded file puts Root's first child.
+  [HOME_BLOCK_ID, ROOT_BLOCK_ID, 'Zz'],
   [LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, 'a0'],
   [DAYS_BLOCK_ID, ROOT_BLOCK_ID, 'a1'],
   [SCHEMA_BLOCK_ID, ROOT_BLOCK_ID, 'a2'],

@@ -1,6 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, type TagContainerKind } from '@aleph/shared'
+import { generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, type TagContainerKind } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -20,6 +20,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { AddBlockRow } from './AddBlockRow.js'
+import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
@@ -303,7 +304,6 @@ function HoistTitle({
       blockId,
       content: row.block.content,
       placement: row.placement,
-      placementCount: row.placementCount,
       parentBlockId: parentId,
       parentPlacementId: parentRow?.placement.id ?? null,
       grandparentBlockId: grandparentId,
@@ -477,7 +477,15 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   const { query: searchQuery } = useSearchQuery(isSearchKind ? hoistedBlockId : '')
   const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
   const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery)
-  const items = isSearchKind ? searchItems : storedItems
+  // The Library root (O7) can list only its orphans.
+  const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilterValue>('all')
+  const orphanCount = isLibraryRoot ? storedItems.filter((i) => i.orphan === true).length : 0
+  const items = isSearchKind
+    ? searchItems
+    : isLibraryRoot && libraryFilter === 'orphans'
+      ? storedItems.filter((i) => i.orphan === true)
+      : storedItems
   const loading = isSearchKind ? false : storedLoading
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
@@ -549,8 +557,9 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   // the affordance so the user can't manufacture stray calendar entries.
   // Search-kind children are computed from the filter, so the "+" doesn't
   // belong there either — adding rows to a search view would write blocks
-  // that the next refilter wouldn't recognize.
-  const showAddRow = !calendarMeta && !isSearchKind
+  // that the next refilter wouldn't recognize. The Library files itself
+  // (O7): new rows go to Home.
+  const showAddRow = !calendarMeta && !isSearchKind && !isLibraryRoot
   // A tag holds Fields and Template and nothing else, so its page offers
   // those two places to add a row in place of the bare +.
   const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0
@@ -568,6 +577,12 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
 
   return (
     <>
+      {isLibraryRoot && (
+        <LibraryFilter value={libraryFilter} onChange={setLibraryFilter} orphanCount={orphanCount} />
+      )}
+      {isLibraryRoot && libraryFilter === 'orphans' && items.length === 0 && (
+        <div className="outliner-empty">No orphans.</div>
+      )}
       {fieldsIndex === -1 && hasTemplate && addFieldRow}
       {items.map((item, index) => (
         <Fragment key={item.block.id}>

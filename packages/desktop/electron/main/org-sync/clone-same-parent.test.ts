@@ -86,7 +86,7 @@ describe('an @-mention alone, under a parent that already holds the block', () =
   it('stays in the list as a link block', () => {
     withDb(SOURCE, ctx => {
       const row = addMention(ctx, DAY)
-      expect(() => convertToClone(ctx, row.placement.id, MEXICO, 'z0')).toThrow()
+      expect(() => convertToClone(ctx, row.placement.id, MEXICO)).toThrow()
       expect(contents(ctx, DAY)).toEqual(['Mexico', `[[id:${MEXICO}][Mexico]]`])
     })
   })
@@ -106,7 +106,7 @@ describe('an @-mention alone, under a parent that already holds the block', () =
   it('under another parent it still becomes a clone', () => {
     withDb(SOURCE, ctx => {
       const row = addMention(ctx, OTHER_DAY)
-      convertToClone(ctx, row.placement.id, MEXICO, 'z0')
+      convertToClone(ctx, row.placement.id, MEXICO)
       const kids = getChildren(ctx, OTHER_DAY)
       expect(kids.map(k => k.block.id)).toContain(MEXICO)
       expect(kids.map(k => k.block.id)).not.toContain(row.block.id)

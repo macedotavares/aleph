@@ -1,4 +1,4 @@
-import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type DissolvedLibraryNode } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -18,12 +18,15 @@ function recordingService(): Recorder {
         calls.push({ method, args })
         // Some methods need a non-undefined return shape.
         if (method === 'addPropertyValue') return Promise.resolve({ id: 'pv-new' })
+        if (method === 'dissolveLibraryNode') return Promise.resolve({ ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] })
         return Promise.resolve(undefined)
       }
     },
   }
   return { service: new Proxy({} as LocalDataService, handler), calls }
 }
+
+const EMPTY_RECEIPT: DissolvedLibraryNode = { blockId: 'n1', copies: [], standIns: [], mentions: [], values: [] }
 
 function updateCommand(blockId: string, before: string, after: string): Command {
   return { kind: 'updateBlock', blockId, before, after, beforeKind: null, afterKind: null }
@@ -84,7 +87,7 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'parent-a', 'a0', false],
+        args: ['p1', 'parent-a', 'a0', false, false],
       })
     })
 
@@ -101,7 +104,43 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'movePlacement',
-        args: ['p1', 'parent-a', 'a0', true],
+        args: ['p1', 'parent-a', 'a0', true, false],
+      })
+    })
+
+    it('marks the undo of a move out of the Library as restoring it', async () => {
+      // The one move into the Library the main process allows (O7).
+      historyStore.run({
+        kind: 'movePlacement',
+        placementId: 'p1',
+        oldParentId: LIBRARY_BLOCK_ID,
+        oldPos: 'a0',
+        newParentId: 'home',
+        newPos: 'b0',
+      })
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'movePlacement',
+        args: ['p1', LIBRARY_BLOCK_ID, 'a0', false, true],
+      })
+      await historyStore.redo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'movePlacement',
+        args: ['p1', 'home', 'b0', false, false],
+      })
+    })
+
+    it('undoes a dissolved Library node by its receipt, and keeps the fresh one on redo', async () => {
+      const cmd: Command = { kind: 'dissolveLibraryNode', receipt: EMPTY_RECEIPT }
+      historyStore.run(cmd)
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({ method: 'undissolveLibraryNode', args: [EMPTY_RECEIPT] })
+      await historyStore.redo()
+      expect(recorder.calls.at(-1)).toEqual({ method: 'dissolveLibraryNode', args: ['n1'] })
+      await historyStore.undo()
+      expect(recorder.calls.at(-1)).toEqual({
+        method: 'undissolveLibraryNode',
+        args: [{ ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }],
       })
     })
   })

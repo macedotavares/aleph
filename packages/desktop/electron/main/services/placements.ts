@@ -34,10 +34,10 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   getTagContainer,
   reconcileTagFields,
 } from './blocks.js'
-import { isSchemaBlock } from './schema-blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, routeUnderTag } from './tag-containers.js'
 import { positionAfterLast } from './positions.js'
+import { assertNotIntoLibrary, libraryOrphans, reconcileLibraryFiling } from './library-filing.js'
 import {
   assertCanEnterProperties,
   assertCanPlaceUnderProperties,
@@ -312,10 +312,13 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
     parentId,
   ) as ChildRow[]
 
+  // The Library's own rows say which are orphans (./library-filing.ts).
+  const orphans = parentId === LIBRARY_BLOCK_ID ? libraryOrphans(ctx.db) : null
   const items: BlockWithPlacement[] = rows.map((row) => {
     const placementCount = row[10]
     const propValueRefs = row[11]
     return {
+      ...(orphans?.has(row[0]) ? { orphan: true } : {}),
       block: toBlock({
         id: row[0],
         content: row[1],
@@ -380,6 +383,7 @@ export function createPlacement(
   const position =
     parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId as string)
   if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
+  assertNotIntoLibrary(null, parentId)
   const now = nowMs()
   const placementId = randomUUID()
   const reference = isReference ?? false
@@ -402,6 +406,8 @@ export function createPlacement(
     createdAt: now,
     isReference: reference,
   }
+  // A second place files an untagged node in the Library (./library-filing.ts).
+  reconcileLibraryFiling(ctx, blockId)
 
   ctx.requestOrgSync()
 
@@ -417,13 +423,21 @@ export function createPlacement(
 export function removePlacement(ctx: Ctx, placementId: string): void {
   // Captured BEFORE the delete: afterwards there is no row to ask.
   const fieldsParent = fieldsParentOfPlacement(ctx, placementId)
-  const rows = ctx.db.prepare('DELETE FROM placements WHERE id = ?').run(placementId).changes
-  if (rows === 0) {
-    throw AppError.notFound(placementId)
+  const row = ctx.db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
+    | { block_id: string; parent_id: string | null }
+    | undefined
+  if (row === undefined) throw AppError.notFound(placementId)
+  // A Library entry is the rule's to add and remove; the rule would put it
+  // straight back. Deleting a Library row is `dissolveLibraryNode`.
+  if (row.parent_id === LIBRARY_BLOCK_ID) {
+    throw AppError.invalidInput('A Library entry is not removed on its own.')
   }
+  ctx.db.prepare('DELETE FROM placements WHERE id = ?').run(placementId)
   // Deleting the row inside a tag's `Fields` container IS unbinding the
   // property from the tag. No separate "remove from schema" command.
   if (fieldsParent !== null) reconcileTagFields(ctx, fieldsParent)
+  // One place fewer: an untagged node down to one place leaves the Library.
+  reconcileLibraryFiling(ctx, row.block_id)
 
   ctx.requestOrgSync()
 }
@@ -460,6 +474,11 @@ export function movePlacement(
    * to being what it was.
    */
   undoingPromotion = false,
+  /**
+   * Set only by undo of a move that took a row OUT of the Library (an orphan
+   * moved to Home): putting it back is the one move into the Library.
+   */
+  restoringLibrary = false,
 ): Placement {
   // Both ends matter: dragging a definition OUT of a Fields container
   // unbinds it, dragging one IN binds it, and reordering inside one changes
@@ -493,6 +512,7 @@ export function movePlacement(
     // every root: nothing reaches it again, and the org file can't write it.
     throw AppError.invalidInput('A block cannot move inside itself.')
   }
+  if (!restoringLibrary) assertNotIntoLibrary(before.parent_id, newParentId)
   const newPosition =
     newParentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, newParentId as string)
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
@@ -500,6 +520,13 @@ export function movePlacement(
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)
   if (leaving) leaveProperties(ctx.db, before.block_id, undoingPromotion)
 
+  // A tagged node or a clone moved out was filed again by the rule; the
+  // row coming back takes that entry's place.
+  if (restoringLibrary && newParentId === LIBRARY_BLOCK_ID) {
+    ctx.db
+      .prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ? AND id != ?')
+      .run(before.block_id, LIBRARY_BLOCK_ID, placementId)
+  }
   const rows = ctx.db
     .prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
     .run(newParentId, newPosition, placementId).changes
@@ -508,6 +535,9 @@ export function movePlacement(
     throw AppError.notFound(placementId)
   }
   if (entering) ensureDefinitionRow(ctx.db, before.block_id, nowMs())
+  // Out of the Library (to Home), or under a parent that is gone: where the
+  // node sits changed, so does whether it is filed.
+  if (!restoringLibrary) reconcileLibraryFiling(ctx, before.block_id)
   const toFields = fieldsParentOfPlacement(ctx, placementId)
   if (fromFields !== null) reconcileTagFields(ctx, fromFields)
   if (toFields !== null && toFields !== fromFields) reconcileTagFields(ctx, toFields)
@@ -643,7 +673,6 @@ export function convertToClone(
   ctx: Ctx,
   containerPlacementId: string,
   requestedBlockId: string,
-  libraryPosition: string,
 ): BlockWithPlacement {
   const now = nowMs()
 
@@ -706,25 +735,11 @@ export function convertToClone(
     throw AppError.invalidInput('a row with a note stays a block of its own')
   }
 
-  // 3. Pre-compute facts about the referenced block's existing placements
-  // so we can satisfy `UNIQUE(block_id, parent_id)` without two competing
-  // inserts. Two collisions historically caused the conversion to fail
-  // silently and leave the linking block looking like a regular link:
-  //   (a) container's parent IS Library and the ref had no Library
-  //       placement — "ensure Library" and "INSERT new placement" would
-  //       both target (ref, Library);
-  //   (b) container's parent IS the same parent that already holds an
-  //       existing placement of the ref (e.g. linking to a search node
-  //       that already lives in Today from another block in Today).
-  const hasLibraryPlacement =
-    countOr(
-      ctx,
-      0,
-      'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?',
-      referencedBlockId,
-      LIBRARY_BLOCK_ID,
-    ) > 0
-
+  // 3. The one collision to look for: the container's parent already holds a
+  // placement of the ref (e.g. linking to a search node that already lives
+  // in Today from another block in Today), which `UNIQUE(block_id,
+  // parent_id)` would refuse. (The other, a second Library placement, went
+  // with the Library filing itself: ./library-filing.ts.)
   // SQLite's `IS` matches NULL = NULL, mirroring the unique index's
   // semantics over a nullable parent_id. Null for orphan/root parents.
   const existingAtParent = rawGet(
@@ -734,7 +749,7 @@ export function convertToClone(
     parentId,
   ) as [string, string, number] | undefined
 
-  // (b) is refused. Reusing the existing placement folded the new row into
+  // It is refused. Reusing the existing placement folded the new row into
   // the old one and trashed it: an @-mention typed in a day that already
   // held the block vanished on Enter (TASKS.md, 2026-09-24). A block can be
   // placed under a parent only once, so the row stays what the user typed —
@@ -745,25 +760,10 @@ export function convertToClone(
     throw AppError.invalidInput('the referenced block is already placed under this parent')
   }
 
-  const parentIsLibrary = parentId === LIBRARY_BLOCK_ID
-
-  // A tag block or a property definition is configuration and keeps its one
-  // home under Schema. This is the path that filed `difficulty` and `company`
-  // in the Library: binding a property into a tag's `Fields` container is a
-  // reference, and every reference used to grant citizenship.
-  const isSchema = isSchemaBlock(ctx.db, referencedBlockId)
-
-  // Skip the explicit Library ensure when the container itself lives in
-  // Library — the new-placement insert below covers the invariant in one
-  // step and avoids the double-insert collision. The Library placement is
-  // a "filed under" entry, not a reference — keeps is_reference=0.
-  if (!hasLibraryPlacement && !parentIsLibrary && !isSchema) {
-    const libPlacementId = randomUUID()
-    ctx.db
-      .prepare(
-        'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)',
-      )
-      .run(libPlacementId, referencedBlockId, LIBRARY_BLOCK_ID, libraryPosition, now)
+  // A row at the Library's top level cannot become a placement there: the
+  // Library files itself (./library-filing.ts). It stays a link row.
+  if (parentId === LIBRARY_BLOCK_ID) {
+    throw AppError.invalidInput('The Library files itself.')
   }
 
   // 4. Insert a placement at the container's slot. New placements created
@@ -787,6 +787,8 @@ export function convertToClone(
     .run(containerBlockId, now)
   // A clone of a definition landing in a tag's `Fields` binds it.
   if (parentId !== null) reconcileTagFields(ctx, parentId)
+  // A new place: the rule files the block when it now has two.
+  reconcileLibraryFiling(ctx, referencedBlockId)
 
   // 6. Org sync.
   ctx.requestOrgSync()
@@ -854,7 +856,7 @@ export function convertToClone(
  * an independent block W whose only content is a link to X; the child becomes
  * W's local child.
  *
- * Inverse: `convertToClone(W.placement, X, libPos)` — collapses the empty
+ * Inverse: `convertToClone(W.placement, X)` — collapses the empty
  * wrapper back into a placement of X. The history layer uses this for undo.
  */
 export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWithPlacement {
@@ -875,6 +877,9 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
   const position = placementRow[1]
   const canonicalId = placementRow[2]
   const isReference = placementRow[3] !== 0
+  if (parentId === LIBRARY_BLOCK_ID) {
+    throw AppError.invalidInput('The Library files itself.')
+  }
 
   // 2. Read canonical content so we can derive the wrapper's label
   // server-side. Deriving here (not from the client) avoids label drift
@@ -937,6 +942,9 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
   // No UNIQUE(block_id, parent_id) collision risk: W is brand new with no
   // other placements.
   ctx.db.prepare('UPDATE placements SET block_id = ? WHERE id = ?').run(wrapperId, placementId)
+  // The wrapper stands for the canonical, so its places are unchanged; asked
+  // anyway, since the canonical lost a placement of its own.
+  reconcileLibraryFiling(ctx, canonicalId)
 
   // 5. Org sync.
   ctx.requestOrgSync()

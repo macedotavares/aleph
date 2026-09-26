@@ -89,6 +89,7 @@ export { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/shared'
 // Re-exported so the main process can keep importing them from `@aleph/org`.
 export {
   ROOT_BLOCK_ID,
+  HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
   TAGS_BLOCK_ID,

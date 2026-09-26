@@ -1,0 +1,190 @@
+// Home, and a Library that files itself (O7, docs/plans/o7-home-and-library.md).
+//
+// Home is the user's outline, first in the sidebar. The Library is kept by
+// the app: no rows are written into it by hand, a node in two places is
+// filed there and leaves when it is down to one, and an orphan carries a
+// chip and can be listed alone.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-09-26 Sat 09:00]'
+const DUNE = 'ab000000-0000-4000-a000-000000000001'
+const PERSON = 'ab000000-0000-4000-a000-000000000002'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+// Dune is in Home and under Reading list: two places, so the Library files
+// it on load. Lonely is an old untagged note written straight into the
+// Library, which nothing links to: an orphan. Ada is tagged.
+const SHELF = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Reading list
+**** [[id:${DUNE}][Dune]]
+*** Dune
+${drawer(DUNE)}*** Ideas
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Lonely
+*** Ada  :person:
+${drawer(PERSON)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** person
+`
+
+const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+
+/** The texts of the Library's own rows, in order. */
+function libraryRows(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.outline-item-row[data-parent-block-id="00000000-0000-0000-0000-000000000002"]')].map(
+      (row) => (row.querySelector('.block-editor-input, .pill-widget')?.textContent ?? '').replace(/\u200B/g, '').trim(),
+    ),
+  )
+}
+
+function rowOf(page: Page, title: string) {
+  return page
+    .locator('.outline-item-row[data-row-key]', {
+      has: page.locator('.block-editor-input, .pill-widget', { hasText: new RegExp(`^${title}\u200B?$`) }),
+    })
+    .first()
+}
+
+const menuItem = (page: Page, label: string) => page.locator('.block-context-menu-item', { hasText: label })
+
+test('Home comes first in the sidebar, and the app still opens on Today', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await expect(page.locator('.sidebar-item-label').first()).toHaveText('Home')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.section-title')).toHaveText('Home')
+    await expect(rowOf(page, 'Reading list')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the Library takes no rows by hand: no +, and Enter does nothing', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await expect(rowOf(page, 'Lonely')).toBeVisible()
+    await expect(page.locator('.outline-item-add-row')).toHaveCount(0)
+    const before = await page.locator('.outline-item-row[data-row-key]').count()
+
+    const lonely = rowOf(page, 'Lonely').locator('.block-editor-input').first()
+    await lonely.click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(600)
+    await expect(page.locator('.outline-item-row[data-row-key]')).toHaveCount(before)
+    await expect(lonely).toHaveText('Lonely')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a node in two places is filed; deleting one takes it out, and undo files it again', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await expect(rowOf(page, 'Dune')).toBeVisible()
+
+    // Delete the rendering under Reading list.
+    await gotoSection(page, 'Home')
+    await rowOf(page, 'Reading list').locator('.outline-item-toggle').first().click()
+    await page.waitForTimeout(400)
+    const clone = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.pill-widget, .block-editor-input', { hasText: /^Dune\u200B?$/ }) })
+    await expect(clone).toHaveCount(2)
+    await clone.first().click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    await page.waitForTimeout(800)
+    await expect(clone).toHaveCount(1)
+
+    await gotoSection(page, 'Library')
+    await expect(rowOf(page, 'Lonely')).toBeVisible()
+    await expect(page.locator('.block-editor-input', { hasText: /^Dune$/ })).toHaveCount(0)
+
+    await page.keyboard.press('Meta+z')
+    await page.waitForTimeout(800)
+    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Library')
+    await expect(rowOf(page, 'Dune')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('an orphan shows its chip, and the filter lists only orphans', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await expect(rowOf(page, 'Lonely').locator('.library-orphan-chip')).toHaveText('Orphan')
+    await expect(rowOf(page, 'Ada').locator('.library-orphan-chip')).toHaveCount(0)
+    await expect(rowOf(page, 'Dune').locator('.library-orphan-chip')).toHaveCount(0)
+
+    await page.locator('.library-filter .segmented-option', { hasText: 'Orphans (1)' }).click()
+    await page.waitForTimeout(400)
+    expect(await libraryRows(page)).toEqual(['Lonely'])
+    await page.locator('.library-filter .segmented-option', { hasText: 'All' }).click()
+    await page.waitForTimeout(400)
+    expect(await libraryRows(page)).toEqual(['Lonely', 'Ada', 'Dune'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Move to… Home takes an orphan out of the Library, and undo puts it back', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await rowOf(page, 'Lonely').click({ button: 'right' })
+    await menuItem(page, 'Move to…').click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    await expect(page.locator('.picker-item')).toHaveText(['Today', 'Home'])
+    await page.locator('.picker-item', { hasText: 'Home' }).click()
+    await page.waitForTimeout(1500)
+
+    await expect(page.locator('.block-editor-input', { hasText: /^Lonely$/ })).toHaveCount(0)
+    expect(org(ws.dir)).toMatch(/\*\*\* Ideas\n\*\*\* Lonely\n\*\* Library/)
+
+    await page.keyboard.press('Meta+z')
+    await page.waitForTimeout(1500)
+    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Library')
+    await expect(rowOf(page, 'Lonely')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('deleting a Library node that is used warns with the count, and leaves plain rows', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await rowOf(page, 'Dune').click({ button: 'right' })
+    await menuItem(page, 'Delete block').click()
+    const dialog = page.locator('.confirm-dialog')
+    await expect(dialog.locator('.confirm-title')).toHaveText('Delete “Dune”?')
+    await expect(dialog.locator('.confirm-body')).toContainText('appears in 2 places')
+    await dialog.getByRole('button', { name: 'Delete' }).click()
+    await page.waitForTimeout(1500)
+    await expect(page.locator('.block-editor-input', { hasText: /^Dune$/ })).toHaveCount(0)
+
+    // Both places keep a plain "Dune": no link, no drawer.
+    const text = org(ws.dir)
+    expect(text).not.toContain(DUNE)
+    expect(text).toMatch(/\*\*\* Reading list\n\*\*\*\* Dune\n\*\*\* Dune\n\*\*\* Ideas/)
+  } finally {
+    await ws.close()
+  }
+})

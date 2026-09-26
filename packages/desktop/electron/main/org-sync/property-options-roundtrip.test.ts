@@ -23,6 +23,7 @@ const STATUS = 'a1000000-0000-4000-a000-000000000011'
 const PRIORITY = 'a1000000-0000-4000-a000-000000000012'
 const DOING = 'a1000000-0000-4000-a000-0000000000d1'
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const HOME = '00000000-0000-0000-0000-000000000008'
 const STAMP = '[2026-09-11 Fri 14:07]'
 
 /**
@@ -119,9 +120,9 @@ const RICH_SOURCE = `* Root
 :ID: 00000000-0000-0000-0000-000000000001
 :CREATED: ${STAMP}
 :END:
-** Library
+** Home
 :PROPERTIES:
-:ID: 00000000-0000-0000-0000-000000000002
+:ID: ${HOME}
 :CREATED: ${STAMP}
 :END:
 *** Rock
@@ -177,8 +178,9 @@ describe('the other option sources survive the org file', () => {
         .prepare('SELECT parent_id, is_reference FROM placements WHERE block_id = ? ORDER BY rowid')
         .all(ROCK) as Array<{ parent_id: string; is_reference: number }>
     })
-    // Still in the Library, and still referenced by the definition — not moved.
-    expect(rows.map(r => r.parent_id).sort()).toEqual([LIBRARY, STATUS].sort())
+    // Still in Home, and still referenced by the definition — not moved. Two
+    // places, so the Library files it as well (O7).
+    expect(rows.map(r => r.parent_id).sort()).toEqual([HOME, LIBRARY, STATUS].sort())
     expect(rows.find(r => r.parent_id === STATUS)?.is_reference).toBe(1)
   })
 

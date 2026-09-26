@@ -35,6 +35,7 @@ import {
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary } from '../services/calendar-blocks.js'
+import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
 
 export interface LoadOptions {
@@ -948,45 +949,8 @@ function runRepairPasses(
     }
   }
 
-  // 9. Backfill Library citizenship for tagged blocks. Placements otherwise
-  //    come only from explicit org parents, so a heading tagged by hand in
-  //    Emacs would never reach the Library. Property-value-only references are
-  //    deliberately left as private orphans — only a tag grants citizenship.
-  {
-    const anchors = [
-      ROOT_BLOCK_ID,
-      LIBRARY_BLOCK_ID,
-      DAYS_BLOCK_ID,
-      TAGS_BLOCK_ID,
-      PROPERTIES_BLOCK_ID,
-      SCHEMA_BLOCK_ID,
-    ]
-    const placeholders = anchors.map(() => '?').join(',')
-    const needsLibrary = (
-      db
-        .prepare(
-          'SELECT DISTINCT bt.block_id AS block_id FROM block_tags bt ' +
-            'WHERE bt.block_id NOT IN (SELECT block_id FROM trash) ' +
-            `  AND bt.block_id NOT IN (${placeholders}) ` +
-            '  AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = bt.block_id AND p.parent_id = ?)',
-        )
-        .all(...anchors, LIBRARY_BLOCK_ID) as Array<{ block_id: string }>
-    ).map(r => r.block_id)
-
-    if (needsLibrary.length > 0) {
-      const countRow = db
-        .prepare('SELECT COUNT(*) AS n FROM placements WHERE parent_id = ?')
-        .get(LIBRARY_BLOCK_ID) as { n: number }
-      let childCount = countRow.n
-      const insert = db.prepare(
-        'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-      )
-      for (const blockId of needsLibrary) {
-        insert.run(randomUUID(), blockId, LIBRARY_BLOCK_ID, indexToKey(childCount), now)
-        childCount += 1
-      }
-    }
-  }
+  // 9. (Library citizenship for tagged blocks now comes from step 15, the
+  //    filing pass, which covers every kind of node the Library holds.)
 
   // 10. Collapse duplicate (block_id, parent_id) placements. A block cannot be
   //     a child of the same parent twice; duplicates make it render twice and
@@ -1025,4 +989,12 @@ function runRepairPasses(
     .all() as Array<{ id: string; content: string }>
   const relabel = db.prepare('UPDATE block_property_values SET value = ? WHERE id = ?')
   for (const { id, content } of unlabelled) relabel.run(stripOrgLinks(content), id)
+
+  // 15. The Library files itself (O7, ../services/library-filing.ts): tagged
+  //     nodes, clones in two or more places, link targets with no place, and
+  //     orphans. Last, so it sees every placement the passes above settled.
+  //     A file written before O7 changes once here: an untagged node with one
+  //     place outside the Library loses its Library entry, and the next save
+  //     writes its body at that place.
+  reconcileAllLibraryFiling(db)
 }

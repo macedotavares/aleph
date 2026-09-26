@@ -1,0 +1,374 @@
+// The Library files itself (O7, docs/plans/o7-home-and-library.md).
+//
+// Each row of the filing table, each trigger that re-runs it, the guards
+// that keep the user's writes out of the Library, what a delete decides,
+// deleting a Library row (and its undo), and the load pass on a file written
+// before O7.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { serializeWorkspace } from '../org-sync/sync.js'
+import { addTag, createBlock, createLinkTarget, getBlock, removeTag, updateBlock } from './blocks.js'
+import type { Ctx } from './context.js'
+import { deleteRendering } from './delete-rendering.js'
+import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
+import { libraryOrphans } from './library-filing.js'
+import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
+import { restoreBlock, trashBlock } from './trash.js'
+
+const STAMP = '[2026-09-26 Sat 09:00]'
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+const PERSON = 'ee000000-0000-4000-a000-000000000001'
+const LONELY = 'ee000000-0000-4000-a000-000000000002'
+const LINKED = 'ee000000-0000-4000-a000-000000000003'
+const VALUE = 'ee000000-0000-4000-a000-000000000004'
+const STALE = 'ee000000-0000-4000-a000-000000000005'
+const STATUS = 'ee000000-0000-4000-a000-000000000006'
+const TASK = 'ee000000-0000-4000-a000-000000000007'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+
+// Home holds the user's rows. The Library holds a tagged node, an orphan, a
+// link target, a node used as a property value, and — written before O7 —
+// an untagged node with one place outside it.
+const SOURCE = `* Root
+${drawer(ROOT)}** Home
+${drawer(HOME)}*** Alpha
+*** Beta
+*** Holder
+**** Mentions [[id:${LINKED}][Linked]]
+*** [[id:${STALE}][Stale]]
+*** Task
+${drawer(TASK, `:status: [[id:${VALUE}][Value]]\n`)}** Library
+${drawer(LIBRARY)}*** Person  :person:
+${drawer(PERSON)}*** Lonely
+${drawer(LONELY)}*** Linked
+${drawer(LINKED)}*** Value
+${drawer(VALUE)}*** Stale
+${drawer(STALE)}**** stale child
+** Properties
+${drawer(PROPERTIES)}*** status
+${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
+
+function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-library-filing-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const idOf = (ctx: Ctx, content: string) =>
+  ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(content) as string
+
+const inLibrary = (ctx: Ctx, blockId: string) =>
+  (ctx.db
+    .prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?')
+    .pluck()
+    .get(blockId, LIBRARY) as number) > 0
+
+const placementUnder = (ctx: Ctx, blockId: string, parentId: string) =>
+  ctx.db
+    .prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?')
+    .pluck()
+    .get(blockId, parentId) as string
+
+const isTrashed = (ctx: Ctx, blockId: string) =>
+  (ctx.db.prepare('SELECT COUNT(*) FROM trash WHERE block_id = ?').pluck().get(blockId) as number) > 0
+
+const libraryContents = (ctx: Ctx) => getChildren(ctx, LIBRARY).map(c => c.block.content)
+
+describe('the load pass on a file written before O7', () => {
+  it('drops the entry of an untagged node with one place outside, and keeps the rest', () => {
+    withCtx(ctx => {
+      expect(inLibrary(ctx, STALE)).toBe(false)
+      // The node lives on in Home, children and all.
+      expect(getChildren(ctx, HOME).map(c => c.block.id)).toContain(STALE)
+      expect(getChildren(ctx, STALE).map(c => c.block.content)).toEqual(['stale child'])
+      expect(libraryContents(ctx)).toEqual(['Person', 'Lonely', 'Linked', 'Value'])
+    })
+  })
+
+  it('writes the node where it lives once its entry is gone', () => {
+    const text = withCtx(ctx => serializeWorkspace(ctx.db))
+    // One place and nothing linking to it: no drawer either.
+    expect(text).toContain('*** Stale\n**** stale child\n*** Task')
+    expect(text).not.toContain('[[id:' + STALE)
+  })
+})
+
+describe('orphans', () => {
+  it('are the untagged Library nodes with no place outside and nothing referencing them', () => {
+    withCtx(ctx => {
+      expect([...libraryOrphans(ctx.db)]).toEqual([LONELY])
+      const flags = getChildren(ctx, LIBRARY).map(c => [c.block.content, c.orphan === true])
+      expect(flags).toEqual([
+        ['Person', false],
+        ['Lonely', true],
+        ['Linked', false],
+        ['Value', false],
+      ])
+    })
+  })
+
+  it('a link target becomes one when its last mention goes, and stops being one when a mention comes back', () => {
+    withCtx(ctx => {
+      const mention = idOf(ctx, `Mentions [[id:${LINKED}][Linked]]`)
+      updateBlock(ctx, mention, 'Mentions nothing', null)
+      expect(libraryOrphans(ctx.db).has(LINKED)).toBe(true)
+      updateBlock(ctx, mention, `Mentions [[id:${LINKED}][Linked]]`, null)
+      expect(libraryOrphans(ctx.db).has(LINKED)).toBe(false)
+    })
+  })
+
+  it('a tag and a property value each keep a node from being one', () => {
+    withCtx(ctx => {
+      removeTag(ctx, PERSON, 'person')
+      expect(inLibrary(ctx, PERSON)).toBe(true)
+      expect(libraryOrphans(ctx.db).has(PERSON)).toBe(true)
+      expect(libraryOrphans(ctx.db).has(VALUE)).toBe(false)
+    })
+  })
+})
+
+describe('the filing table', () => {
+  it('a second place files a node; down to one place, the entry goes', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      expect(inLibrary(ctx, alpha)).toBe(false)
+      const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', true)
+      expect(inLibrary(ctx, alpha)).toBe(true)
+      removePlacement(ctx, second.id)
+      expect(inLibrary(ctx, alpha)).toBe(false)
+    })
+  })
+
+  it('a pin is a bookmark, never a place', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      pinBlock(ctx, alpha)
+      expect(inLibrary(ctx, alpha)).toBe(false)
+    })
+  })
+
+  it('a row that is only a link to a node counts as one of its places', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      const beta = idOf(ctx, 'Beta')
+      updateBlock(ctx, beta, `[[id:${alpha}][Alpha]]`, null)
+      expect(inLibrary(ctx, alpha)).toBe(true)
+      updateBlock(ctx, beta, 'Beta', null)
+      expect(inLibrary(ctx, alpha)).toBe(false)
+    })
+  })
+
+  it('keeps the entry of a node whose one place is a row standing for it', () => {
+    // Without its own placement it would have nowhere to be written.
+    withCtx(ctx => {
+      updateBlock(ctx, idOf(ctx, 'Beta'), `[[id:${LONELY}][Lonely]]`, null)
+      expect(inLibrary(ctx, LONELY)).toBe(true)
+    })
+  })
+
+  it('tagging files a node and untagging lets it go', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      addTag(ctx, alpha, 'person')
+      expect(inLibrary(ctx, alpha)).toBe(true)
+      removeTag(ctx, alpha, 'person')
+      expect(inLibrary(ctx, alpha)).toBe(false)
+    })
+  })
+
+  it('a trashed parent takes its places with it, and restoring brings them back', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      const holder = idOf(ctx, 'Holder')
+      createPlacement(ctx, alpha, holder, 'z0', true)
+      expect(inLibrary(ctx, alpha)).toBe(true)
+      trashBlock(ctx, holder)
+      expect(inLibrary(ctx, alpha)).toBe(false)
+      restoreBlock(ctx, holder)
+      expect(inLibrary(ctx, alpha)).toBe(true)
+    })
+  })
+
+  it('a node made from an @-mention is filed as a link target', () => {
+    withCtx(ctx => {
+      const made = createLinkTarget(ctx, 'Brand new')
+      expect(made.placement.parentId).toBe(LIBRARY)
+      expect(libraryContents(ctx).at(-1)).toBe('Brand new')
+    })
+  })
+})
+
+describe('no manual writes to the Library', () => {
+  it('refuses a new row, a new placement and a move into it', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      expect(() => createBlock(ctx, 'x', null, LIBRARY, 'z0')).toThrow(/Library files itself/)
+      expect(() => createPlacement(ctx, alpha, LIBRARY, 'z0')).toThrow(/Library files itself/)
+      expect(() => movePlacement(ctx, placementUnder(ctx, alpha, HOME), LIBRARY, 'z0')).toThrow(/Library files itself/)
+    })
+  })
+
+  it('lets an orphan move out to Home, and undo put it back', () => {
+    withCtx(ctx => {
+      const pid = placementUnder(ctx, LONELY, LIBRARY)
+      const libraryPos = ctx.db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(pid) as string
+      movePlacement(ctx, pid, HOME, 'z9')
+      expect(inLibrary(ctx, LONELY)).toBe(false)
+      movePlacement(ctx, pid, LIBRARY, libraryPos, false, true)
+      expect(libraryContents(ctx)).toEqual(['Person', 'Lonely', 'Linked', 'Value'])
+    })
+  })
+
+  it('a tagged node moved out is filed again, and undo leaves one entry', () => {
+    withCtx(ctx => {
+      const pid = placementUnder(ctx, PERSON, LIBRARY)
+      const libraryPos = ctx.db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(pid) as string
+      movePlacement(ctx, pid, HOME, 'z9')
+      expect(inLibrary(ctx, PERSON)).toBe(true)
+      movePlacement(ctx, pid, LIBRARY, libraryPos, false, true)
+      const entries = ctx.db
+        .prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?')
+        .pluck()
+        .get(PERSON) as number
+      expect(entries).toBe(1)
+      expect(libraryContents(ctx)[0]).toBe('Person')
+    })
+  })
+})
+
+describe('deleteRendering', () => {
+  it('detaches a rendering when another place remains', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', true)
+      expect(deleteRendering(ctx, second.id)).toEqual({ kind: 'detached' })
+      expect(isTrashed(ctx, alpha)).toBe(false)
+      expect(inLibrary(ctx, alpha)).toBe(false)
+    })
+  })
+
+  it("trashes a node at its last place", () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'trashed' })
+      expect(isTrashed(ctx, alpha)).toBe(true)
+    })
+  })
+
+  it('keeps a tagged node, in the Library', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      addTag(ctx, alpha, 'person')
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached' })
+      expect(isTrashed(ctx, alpha)).toBe(false)
+      expect(inLibrary(ctx, alpha)).toBe(true)
+    })
+  })
+
+  it('refuses a Library row: that is a dissolve', () => {
+    withCtx(ctx => {
+      expect(() => deleteRendering(ctx, placementUnder(ctx, LONELY, LIBRARY))).toThrow(/dissolve/)
+    })
+  })
+})
+
+describe('deleting a Library row', () => {
+  // Alpha, placed in Home and under Holder, with a child of its own and a
+  // child it shares with Beta; mentioned once; used as a property value.
+  function setUp(ctx: Ctx) {
+    const alpha = idOf(ctx, 'Alpha')
+    const holder = idOf(ctx, 'Holder')
+    createPlacement(ctx, alpha, holder, 'z0', true)
+    const own = createBlock(ctx, 'own child', null, alpha, 'a0')
+    const shared = createBlock(ctx, 'shared child', null, alpha, 'a1')
+    createPlacement(ctx, shared.block.id, idOf(ctx, 'Beta'), 'a0')
+    const mention = createBlock(ctx, `see [[id:${alpha}][Alpha]] here`, null, HOME, 'z5')
+    ctx.db.prepare('UPDATE block_property_values SET ref_block_id = ? WHERE ref_block_id = ?').run(alpha, VALUE)
+    return { alpha, holder, own: own.block.id, shared: shared.block.id, mention: mention.block.id }
+  }
+
+  it('counts what it touches', () => {
+    withCtx(ctx => {
+      const { alpha } = setUp(ctx)
+      expect(libraryNodeUsage(ctx, alpha)).toEqual({ places: 2, mentions: 1, values: 1 })
+    })
+  })
+
+  it('leaves plain text: a copy at each place, mentions as labels, values as plain blocks', () => {
+    withCtx(ctx => {
+      const { alpha, holder, shared, mention } = setUp(ctx)
+      const receipt = dissolveLibraryNode(ctx, alpha)
+      expect(isTrashed(ctx, alpha)).toBe(true)
+      expect(receipt.copies).toHaveLength(2)
+      for (const parent of [HOME, holder]) {
+        const copy = getChildren(ctx, parent).find(c => c.block.content === 'Alpha')!
+        expect(copy.block.id).not.toBe(alpha)
+        const kids = getChildren(ctx, copy.block.id)
+        expect(kids.map(k => k.block.content)).toEqual(['own child', 'shared child'])
+        // The shared child is placed under each copy; the own child is copied.
+        expect(kids[1]!.block.id).toBe(shared)
+      }
+      expect(getBlock(ctx, mention).content).toBe('see Alpha here')
+      const valueRef = ctx.db
+        .prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?')
+        .pluck()
+        .get(receipt.values[0]!.valueId) as string
+      expect(valueRef).toBe(receipt.values[0]!.plainId)
+      expect(getBlock(ctx, valueRef).content).toBe('Alpha')
+    })
+  })
+
+  it('undo puts the node, its places, its mentions and its value back', () => {
+    withCtx(ctx => {
+      const { alpha, holder, mention, shared } = setUp(ctx)
+      const before = serializeWorkspace(ctx.db)
+      const placesOf = (id: string) =>
+        ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(id) as number
+      const sharedPlaces = placesOf(shared)
+      const receipt = dissolveLibraryNode(ctx, alpha)
+      undissolveLibraryNode(ctx, receipt)
+      expect(isTrashed(ctx, alpha)).toBe(false)
+      expect(getChildren(ctx, HOME).some(c => c.block.id === alpha)).toBe(true)
+      expect(getChildren(ctx, holder).some(c => c.block.id === alpha)).toBe(true)
+      expect(inLibrary(ctx, alpha)).toBe(true)
+      expect(getBlock(ctx, mention).content).toBe(`see [[id:${alpha}][Alpha]] here`)
+      for (const copy of receipt.copies) expect(isTrashed(ctx, copy.copyId)).toBe(true)
+      // The shared child is back to its places: under Alpha, under Beta, and
+      // its Library entry.
+      expect(placesOf(shared)).toBe(sharedPlaces)
+      expect(serializeWorkspace(ctx.db)).toBe(before)
+    })
+  })
+
+  it('an orphan goes without leaving anything', () => {
+    withCtx(ctx => {
+      expect(libraryNodeUsage(ctx, LONELY)).toEqual({ places: 0, mentions: 0, values: 0 })
+      const receipt = dissolveLibraryNode(ctx, LONELY)
+      expect(receipt).toEqual({ blockId: LONELY, copies: [], standIns: [], mentions: [], values: [] })
+      expect(isTrashed(ctx, LONELY)).toBe(true)
+    })
+  })
+
+  it('the Home anchor sits first under Root', () => {
+    withCtx(ctx => {
+      expect(getChildren(ctx, ROOT)[0]!.block.id).toBe(HOME)
+    })
+  })
+})

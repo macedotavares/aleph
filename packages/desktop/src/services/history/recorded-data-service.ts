@@ -22,6 +22,7 @@ import type {
   SearchQuery,
   TagSchemaProperty,
   UnlinkedMentions,
+  DissolvedLibraryNode,
 } from '@aleph/shared'
 import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -152,12 +153,24 @@ export class RecordedLocalDataService implements LocalDataService {
   unsettleTagChild(receipt: SettledTagChild) { return this.raw.unsettleTagChild(receipt) }
 
   // ---- bypass auto-record (callers use ./record.ts helpers when they want history) ----
-  movePlacement(placementId: string, newParentId: string | null, newPosition: string, undoingPromotion?: boolean) {
-    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion)
+  movePlacement(
+    placementId: string,
+    newParentId: string | null,
+    newPosition: string,
+    undoingPromotion?: boolean,
+    restoringLibrary?: boolean,
+  ) {
+    return this.raw.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)
   }
   removePlacement(placementId: string) {
     return this.raw.removePlacement(placementId)
   }
+  // Recorded by `recordDeleteRendering` and `recordDissolveLibraryNode`,
+  // which know which command ran.
+  deleteRendering(placementId: string) { return this.raw.deleteRendering(placementId) }
+  dissolveLibraryNode(blockId: string) { return this.raw.dissolveLibraryNode(blockId) }
+  undissolveLibraryNode(receipt: DissolvedLibraryNode) { return this.raw.undissolveLibraryNode(receipt) }
+  libraryNodeUsage(blockId: string) { return this.raw.libraryNodeUsage(blockId) }
   pinBlock(blockId: string) { return this.raw.pinBlock(blockId) }
   unpinBlock(blockId: string) { return this.raw.unpinBlock(blockId) }
   getPinnedBlocks() { return this.raw.getPinnedBlocks() }
@@ -184,8 +197,8 @@ export class RecordedLocalDataService implements LocalDataService {
   // Restore is the inverse of trash; only the history replay should call it.
   restoreBlock(blockId: string) { return this.raw.restoreBlock(blockId) }
   // Non-trivial inverse — single callsite wraps in a manual batch + record.
-  convertToClone(containerPlacementId: string, referencedBlockId: string, libraryPosition: string) {
-    return this.raw.convertToClone(containerPlacementId, referencedBlockId, libraryPosition)
+  convertToClone(containerPlacementId: string, referencedBlockId: string) {
+    return this.raw.convertToClone(containerPlacementId, referencedBlockId)
   }
   // Same shape as convertToClone — handlers use the explicit `record*` helper.
   reifyPlacementToWrapper(placementId: string) {
@@ -209,6 +222,21 @@ export class RecordedLocalDataService implements LocalDataService {
       position,
       content,
       blockType,
+    }, result.block.id)
+    return result
+  }
+
+  /** Undo trashes the new node and redo restores it, as for `createBlock`. */
+  async createLinkTarget(content: string): Promise<BlockWithPlacement> {
+    const result = await this.raw.createLinkTarget(content)
+    push({
+      kind: 'createBlock',
+      blockId: result.block.id,
+      placementId: result.placement.id,
+      parentId: result.placement.parentId,
+      position: result.placement.position,
+      content,
+      blockType: null,
     }, result.block.id)
     return result
   }

@@ -1,0 +1,308 @@
+// The Library files itself (O7, docs/plans/o7-home-and-library.md).
+//
+// The Library is a registry the app keeps. The user writes nothing into it:
+// their own outline is Home. It holds four kinds of node:
+//
+//   tagged          while it carries a user tag;
+//   clone           untagged, in two or more places outside the Library;
+//   link target     untagged, no place outside, and something links to it
+//                   (a node made from an @-mention, a target the loader
+//                   rebuilds): a node has to hang under Root to be written;
+//   orphan          untagged, no place outside, nothing references it. Shown
+//                   with a chip, filterable, for the user to delete or move.
+//
+// Down to one place outside, an untagged node's Library entry goes and it
+// lives on where it is. Deleting a node's last place outside the Library
+// trashes it, unless it is tagged (it stays in the Library) or a property
+// value uses it (it lives on as that value).
+//
+// Everything that writes a Library placement lives here and writes SQL
+// directly; the user-facing services refuse a write into the Library
+// (`assertNotIntoLibrary`).
+
+import type { Database } from 'better-sqlite3'
+import { randomUUID } from 'node:crypto'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, parseOrgLink } from '@aleph/org'
+import { ANCHOR_BLOCK_IDS, type Placement } from '@aleph/shared'
+import { AppError, nowMs, type Ctx } from './context.js'
+import { isCalendarBlock } from './calendar-blocks.js'
+import { isSchemaBlock } from './schema-blocks.js'
+import { positionAfterLast } from './positions.js'
+
+/** Every block reachable from Root through blocks that are not in the trash. */
+export function liveBlocks(db: Database): Set<string> {
+  const ids = db
+    .prepare(
+      'WITH RECURSIVE live(id) AS (' +
+        'SELECT ? ' +
+        'UNION SELECT p.block_id FROM placements p JOIN live l ON p.parent_id = l.id ' +
+        'WHERE p.block_id NOT IN (SELECT block_id FROM trash)' +
+        ') SELECT id FROM live',
+    )
+    .pluck()
+    .all(ROOT_BLOCK_ID) as string[]
+  return new Set(ids)
+}
+
+/** Anchors, schema and the calendar have homes of their own and are never filed. */
+function filedApart(db: Database, blockId: string): boolean {
+  return ANCHOR_BLOCK_IDS.has(blockId) || isSchemaBlock(db, blockId) || isCalendarBlock(db, blockId)
+}
+
+function isTrashed(db: Database, blockId: string): boolean {
+  return (db.prepare('SELECT COUNT(*) FROM trash WHERE block_id = ?').pluck().get(blockId) as number) > 0
+}
+
+function isTagged(db: Database, blockId: string): boolean {
+  return (db.prepare('SELECT COUNT(*) FROM block_tags WHERE block_id = ?').pluck().get(blockId) as number) > 0
+}
+
+function hasLibraryPlacement(db: Database, blockId: string): boolean {
+  return (
+    (db
+      .prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?')
+      .pluck()
+      .get(blockId, LIBRARY_BLOCK_ID) as number) > 0
+  )
+}
+
+/**
+ * The rows that stand for `blockId`: blocks whose whole content is one link
+ * to it (a wrapper, which holds children of its own under a clone, or a
+ * second rendering). Each of their places is a place of the block.
+ */
+export function standIns(db: Database, blockId: string): string[] {
+  const rows = db
+    .prepare(
+      "SELECT id, content FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 " +
+        'AND id != ? AND id NOT IN (SELECT block_id FROM trash)',
+    )
+    .all(blockId, blockId) as Array<{ id: string; content: string }>
+  return rows.filter(r => parseOrgLink(r.content.trim())?.uuid === blockId).map(r => r.id)
+}
+
+/**
+ * A node's places outside the Library: its placements under a live parent,
+ * and its stand-ins', other than the Library itself and Favorites (a pin is a
+ * bookmark). `exceptPlacementId` leaves one out, to ask what remains;
+ * `withStandIns: false` counts the node's own placements only.
+ */
+export function placesOutsideLibrary(
+  db: Database,
+  blockId: string,
+  live: Set<string> = liveBlocks(db),
+  exceptPlacementId: string | null = null,
+  withStandIns = true,
+): number {
+  const parentsOf = db.prepare('SELECT id, parent_id FROM placements WHERE block_id = ?')
+  let count = 0
+  for (const id of withStandIns ? [blockId, ...standIns(db, blockId)] : [blockId]) {
+    for (const p of parentsOf.all(id) as Array<{ id: string; parent_id: string | null }>) {
+      if (p.id === exceptPlacementId || p.parent_id === null) continue
+      if (p.parent_id === LIBRARY_BLOCK_ID || p.parent_id === FAVORITES_BLOCK_ID) continue
+      if (live.has(p.parent_id)) count += 1
+    }
+  }
+  return count
+}
+
+/** Some live block's content links to it. */
+function linkedFromContent(db: Database, blockId: string, live: Set<string>): boolean {
+  const rows = db
+    .prepare("SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ?")
+    .pluck()
+    .all(blockId, blockId) as string[]
+  return rows.some(id => live.has(id))
+}
+
+/** Content links, property values, and saved searches that name it. */
+function isReferenced(db: Database, blockId: string, live: Set<string>): boolean {
+  if (linkedFromContent(db, blockId, live)) return true
+  const values = db
+    .prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?')
+    .pluck()
+    .get(blockId) as number
+  if (values > 0) return true
+  const searches = db
+    .prepare('SELECT block_id FROM block_search_queries WHERE instr(query_json, ?) > 0')
+    .pluck()
+    .all(blockId) as string[]
+  return searches.some(id => live.has(id))
+}
+
+/** A Library placement for `blockId`, at the end: the rule's own write. */
+export function fileInLibrary(db: Database, blockId: string): Placement {
+  const placement: Placement = {
+    id: randomUUID(),
+    blockId,
+    parentId: LIBRARY_BLOCK_ID,
+    position: positionAfterLast(db, LIBRARY_BLOCK_ID),
+    createdAt: nowMs(),
+    isReference: false,
+  }
+  db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)',
+  ).run(placement.id, blockId, LIBRARY_BLOCK_ID, placement.position, placement.createdAt)
+  return placement
+}
+
+function addLibraryPlacement(db: Database, blockId: string): void {
+  fileInLibrary(db, blockId)
+}
+
+function removeLibraryPlacement(db: Database, blockId: string): void {
+  db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, LIBRARY_BLOCK_ID)
+}
+
+/**
+ * Bring one node's Library entry in line with the rule. Adds or removes the
+ * Library placement; never trashes and never moves anything to Home.
+ */
+function reconcileOne(db: Database, blockId: string, live: Set<string>): void {
+  if (filedApart(db, blockId) || isTrashed(db, blockId)) return
+  const filed = hasLibraryPlacement(db, blockId)
+  if (isTagged(db, blockId)) {
+    if (!filed) addLibraryPlacement(db, blockId)
+    return
+  }
+  const outside = placesOutsideLibrary(db, blockId, live)
+  if (outside >= 2) {
+    if (!filed) addLibraryPlacement(db, blockId)
+    return
+  }
+  // One place, and it is the node's own: it lives there. A stand-in's place
+  // is not enough to let the entry go — the node would have no placement to
+  // be written under.
+  if (outside === 1 && placesOutsideLibrary(db, blockId, live, null, false) === 1) {
+    if (filed) removeLibraryPlacement(db, blockId)
+    return
+  }
+  // No place of its own outside. A filed node stays, as a link target or an
+  // orphan. A node with no placement at all that something links to (a
+  // stand-in included) is filed: that is how a link target the loader
+  // rebuilt gets written.
+  if (!filed && linkedFromContent(db, blockId, live)) {
+    const placed = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(blockId) as number
+    if (placed === 0) addLibraryPlacement(db, blockId)
+  }
+}
+
+/**
+ * After a change to where `blockIds` sit or what they carry: each one, and
+ * the node each stands in for.
+ */
+export function reconcileLibraryFiling(ctx: Ctx, ...blockIds: string[]): void {
+  const { db } = ctx
+  const live = liveBlocks(db)
+  const seen = new Set<string>()
+  for (const id of blockIds) {
+    for (const target of [id, standInTarget(db, id)]) {
+      if (target === null || seen.has(target)) continue
+      seen.add(target)
+      reconcileOne(db, target, live)
+    }
+  }
+}
+
+/** The node a stand-in row stands for, or null. */
+function standInTarget(db: Database, blockId: string): string | null {
+  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId) as string | undefined
+  if (content === undefined) return null
+  return parseOrgLink(content.trim())?.uuid ?? null
+}
+
+/**
+ * After a block went into the trash or came back: everything under it
+ * changed whether it is live, so every node below with a place of its own
+ * elsewhere, and every node a row below stands in for, is looked at again.
+ */
+export function reconcileSubtree(ctx: Ctx, rootId: string): void {
+  const { db } = ctx
+  const childrenOf = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
+  const below = new Set<string>()
+  const frontier = [rootId]
+  while (frontier.length > 0) {
+    const id = frontier.pop()!
+    if (below.has(id)) continue
+    below.add(id)
+    for (const child of childrenOf.all(id) as string[]) frontier.push(child)
+  }
+  reconcileLibraryFiling(ctx, ...below)
+}
+
+/** The whole workspace, once, at load: a repair pass. */
+export function reconcileAllLibraryFiling(db: Database): void {
+  const live = liveBlocks(db)
+  // Library placements are "filed under", never references.
+  db.prepare('UPDATE placements SET is_reference = 0 WHERE parent_id = ?').run(LIBRARY_BLOCK_ID)
+  const candidates = db
+    .prepare(
+      'SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (' +
+        'id IN (SELECT block_id FROM block_tags) OR ' +
+        'id IN (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1) OR ' +
+        'id IN (SELECT block_id FROM placements WHERE parent_id = ?) OR ' +
+        "id IN (SELECT substr(content, 6, 36) FROM blocks WHERE content LIKE '[[id:%') OR " +
+        'id NOT IN (SELECT block_id FROM placements))',
+    )
+    .pluck()
+    .all(LIBRARY_BLOCK_ID) as string[]
+  for (const id of candidates) reconcileOne(db, id, live)
+}
+
+/**
+ * The Library's own rows that are orphans: untagged, no place outside the
+ * Library, nothing referencing them.
+ */
+export function libraryOrphans(db: Database): Set<string> {
+  const live = liveBlocks(db)
+  const filed = db
+    .prepare(
+      'SELECT block_id FROM placements WHERE parent_id = ? ' +
+        'AND block_id NOT IN (SELECT block_id FROM trash) ' +
+        'AND block_id NOT IN (SELECT block_id FROM block_tags)',
+    )
+    .pluck()
+    .all(LIBRARY_BLOCK_ID) as string[]
+  const orphans = new Set<string>()
+  for (const id of filed) {
+    if (placesOutsideLibrary(db, id, live) === 0 && !isReferenced(db, id, live)) orphans.add(id)
+  }
+  return orphans
+}
+
+/**
+ * The user writes nothing into the Library. Moving a row out of it is
+ * allowed (an orphan goes to Home that way); the rule files it again if it
+ * still belongs there.
+ */
+export function assertNotIntoLibrary(fromParentId: string | null, toParentId: string | null): void {
+  if (toParentId === LIBRARY_BLOCK_ID && fromParentId !== LIBRARY_BLOCK_ID) {
+    throw AppError.invalidInput('The Library files itself: new rows go to Home.')
+  }
+}
+
+/**
+ * What deleting one rendering does, decided here once: another place
+ * remains, or the node is tagged, or a property value uses it → only this
+ * placement goes; otherwise this was its last place and the node is trashed.
+ */
+export function deleteDecision(
+  db: Database,
+  placementId: string,
+): { blockId: string; parentId: string | null; outcome: 'detach' | 'trash' } {
+  const p = db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
+    | { block_id: string; parent_id: string | null }
+    | undefined
+  if (p === undefined) throw AppError.notFound(placementId)
+  if (p.parent_id === LIBRARY_BLOCK_ID) {
+    throw AppError.invalidInput('A Library row is deleted with dissolveLibraryNode.')
+  }
+  if (p.parent_id === FAVORITES_BLOCK_ID) return { blockId: p.block_id, parentId: p.parent_id, outcome: 'detach' }
+  const remaining = placesOutsideLibrary(db, p.block_id, liveBlocks(db), placementId)
+  const values = db
+    .prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?')
+    .pluck()
+    .get(p.block_id) as number
+  const keep = remaining > 0 || isTagged(db, p.block_id) || values > 0
+  return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
+}

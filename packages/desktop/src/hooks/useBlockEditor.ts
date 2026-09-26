@@ -60,6 +60,10 @@ interface UseBlockEditorProps {
   // for `lines[1..N-1]` (with `tail` appended to the last line). Single-line
   // pastes are handled internally as plain-text insertion at the cursor.
   onMultiLinePaste?: (params: { head: string; tail: string; lines: string[] }) => void
+  // A row that takes no siblings: a top-level Library row (O7), since the
+  // Library files itself. Enter does nothing there, and a multi-line paste
+  // joins its lines into the row's text.
+  singleRow?: boolean | undefined
 }
 
 /** The main process's refusal of a property name another one has. */
@@ -84,6 +88,7 @@ export function useBlockEditor({
   onSearchPrefix,
   onMultiLinePaste,
   onDeleteInstance,
+  singleRow = false,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
@@ -152,6 +157,9 @@ export function useBlockEditor({
   >(null)
   const isSelectionMentionOpenRef = useRef(false)
   useEffect(() => { isSelectionMentionOpenRef.current = selectionMention !== null }, [selectionMention])
+
+  const singleRowRef = useRef(singleRow)
+  singleRowRef.current = singleRow
 
   // Stable ref so keydown handler never needs to be recreated when callbacks change.
   const handlersRef = useRef({
@@ -396,6 +404,8 @@ export function useBlockEditor({
           return
         }
 
+        if (singleRowRef.current) return
+
         const canonical = serializeEditorDOM(el)
 
         // Empty block + Enter → outdent (or no-op at root).
@@ -604,11 +614,13 @@ export function useBlockEditor({
       const normalized = text.replace(/\r\n?/g, '\n')
       const lines = normalized.split('\n')
 
-      if (lines.length === 1) {
+      if (lines.length === 1 || singleRowRef.current) {
         // Single-line paste — strip formatting by inserting plain text at
         // the cursor. execCommand is deprecated but still the cleanest cross-
         // browser path that fires a proper input event so the autosave runs.
-        document.execCommand('insertText', false, lines[0])
+        // A single row takes several lines as one, joined by spaces.
+        const text = lines.length === 1 ? lines[0] : lines.map((l) => l.trim()).filter((l) => l !== '').join(' ')
+        document.execCommand('insertText', false, text)
         return
       }
 

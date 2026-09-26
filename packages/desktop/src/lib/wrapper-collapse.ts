@@ -1,10 +1,10 @@
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { recordConvertToClone } from '../services/history/index.js'
 import { parseSoleLink } from './render-links.js'
 
 // Anchors a wrapper can never be.
-const PROTECTED_IDS = new Set([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID])
+const PROTECTED_IDS = ANCHOR_BLOCK_IDS
 
 // If the parent of a just-mutated row is a sole-link wrapper (own content is
 // `[[id:X][label]]`) and the mutation left it with zero children, collapse it
@@ -38,8 +38,7 @@ export async function maybeCollapseWrapper(
     if (soleLink.id === parentBlockId) return // self-link — never collapse
     const remaining = await localDataService.getChildren(parentBlockId)
     if (remaining.length > 0) return
-    const libPosition = generateKeyBetween(null, null)
-    await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id, libPosition)
+    await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id)
     // Refresh the wrapper's parent so the row swaps from "wrapper W" to
     // "placement of X" without waiting for a stray blur to retrigger
     // bumps. `block:${parentBlockId}` invalidates anything still keyed on

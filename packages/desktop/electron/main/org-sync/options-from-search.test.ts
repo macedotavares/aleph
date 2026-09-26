@@ -150,7 +150,7 @@ describe('a search query supplies a property’s options', () => {
       setBlockKind(ctx, row.block.id, 'search')
       setSearchQuery(ctx, row.block.id, { filter: { kind: 'tag', tag: 'genre' } } as never)
       const before = resolveOptionNames(ctx, GENRE).length
-      const fresh = createBlock(ctx, 'Dub', null, '00000000-0000-0000-0000-000000000002', 'z0')
+      const fresh = createBlock(ctx, 'Dub', null, '00000000-0000-0000-0000-000000000008', 'z0')
       ctx.db
         .prepare('INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)')
         .run(fresh.block.id, 'genre', Date.now())

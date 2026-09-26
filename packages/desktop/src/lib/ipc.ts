@@ -1,5 +1,8 @@
 import type {
   PropertyValueCount,
+  DeletedRendering,
+  DissolvedLibraryNode,
+  LibraryNodeUsage,
   PromotedAdhocKey,
   FieldCandidates,
   AddedTagSlotRow,
@@ -175,13 +178,41 @@ export async function movePlacement(
   newParentId: string | null,
   newPosition: string,
   undoingPromotion = false,
+  restoringLibrary = false,
 ): Promise<Placement> {
   return invoke<Placement>('move_placement', {
     placementId,
     newParentId,
     newPosition,
     undoingPromotion,
+    restoringLibrary,
   })
+}
+
+// The Library files itself (O7, docs/plans/o7-home-and-library.md).
+
+/** Delete one rendering: detach it, or trash the node when it was its last place. */
+export async function deleteRendering(placementId: string): Promise<DeletedRendering> {
+  return invoke<DeletedRendering>('delete_rendering', { placementId })
+}
+
+/** Delete a Library row, leaving plain text where it was used. */
+export async function dissolveLibraryNode(blockId: string): Promise<DissolvedLibraryNode> {
+  return invoke<DissolvedLibraryNode>('dissolve_library_node', { blockId })
+}
+
+export async function undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void> {
+  return invoke<void>('undissolve_library_node', { receipt })
+}
+
+/** What deleting a Library row would touch, for its warning. */
+export async function libraryNodeUsage(blockId: string): Promise<LibraryNodeUsage> {
+  return invoke<LibraryNodeUsage>('library_node_usage', { blockId })
+}
+
+/** A node made from an @-mention, filed in the Library as a link target. */
+export async function createLinkTarget(content: string): Promise<BlockWithPlacement> {
+  return invoke<BlockWithPlacement>('create_link_target', { content })
 }
 
 export async function getBacklinks(
@@ -223,13 +254,8 @@ export async function getUnlinkedMentions(
 export async function convertToClone(
   containerPlacementId: string,
   referencedBlockId: string,
-  libraryPosition: string,
 ): Promise<BlockWithPlacement> {
-  return invoke<BlockWithPlacement>('convert_to_clone', {
-    containerPlacementId,
-    referencedBlockId,
-    libraryPosition,
-  })
+  return invoke<BlockWithPlacement>('convert_to_clone', { containerPlacementId, referencedBlockId })
 }
 
 export async function reifyPlacementToWrapper(

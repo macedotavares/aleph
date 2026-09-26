@@ -179,7 +179,7 @@ describe('convertToClone and the Library', () => {
     insertPlacement('p-elsewhere', 'elsewhere', LIBRARY_BLOCK_ID, 'a1', 2)
     insertBlock('target', 'an ordinary block')
     insertPlacement('p-target', 'target', 'elsewhere', 'a0', 3)
-    convertToClone(ctx, host, 'target', 'z0')
+    convertToClone(ctx, host, 'target')
     const parents = db
       .prepare('SELECT parent_id FROM placements WHERE block_id = ?')
       .all('target') as Array<{ parent_id: string | null }>
@@ -196,7 +196,7 @@ describe('convertToClone and the Library', () => {
       'INSERT INTO property_definitions (id, type, multi, created_at, updated_at) ' +
         "VALUES (?, 'text', 0, 0, 0)",
     ).run('def')
-    convertToClone(ctx, container(), 'def', 'z0')
+    convertToClone(ctx, container(), 'def')
     const parents = db
       .prepare('SELECT parent_id FROM placements WHERE block_id = ?')
       .all('def') as Array<{ parent_id: string | null }>

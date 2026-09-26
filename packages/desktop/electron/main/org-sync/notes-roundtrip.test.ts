@@ -17,6 +17,7 @@ import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
+const HOME = '00000000-0000-0000-0000-000000000008'
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const TARGET = 'dd000000-0000-4000-a000-000000000001'
 const CLONED = 'dd000000-0000-4000-a000-000000000002'
@@ -28,9 +29,9 @@ const HEAD = `* Root
 :ID: 00000000-0000-0000-0000-000000000001
 :CREATED: ${STAMP}
 :END:
-** Library
+** Home
 :PROPERTIES:
-:ID: ${LIBRARY}
+:ID: ${HOME}
 :CREATED: ${STAMP}
 :END:
 `
@@ -55,6 +56,12 @@ last line
 the clone's note
 *** Holder of [[id:${TARGET}][Target]]
 **** [[id:${CLONED}][Cloned]]
+** Library
+:PROPERTIES:
+:ID: ${LIBRARY}
+:CREATED: ${STAMP}
+:END:
+*** [[id:${CLONED}][Cloned]]
 ** Calendar
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000003
@@ -111,8 +118,8 @@ function withCtx<T>(source: string, fn: (ctx: Ctx) => T): T {
   }
 }
 
-/** A position after the Library's last row. */
-const libraryEnd = (ctx: Ctx) => generateKeyBetween(getChildren(ctx, LIBRARY).at(-1)?.placement.position ?? null, null)
+/** A position after Home's last row. */
+const homeEnd = (ctx: Ctx) => generateKeyBetween(getChildren(ctx, HOME).at(-1)?.placement.position ?? null, null)
 
 const idOf = (ctx: Ctx, content: string) =>
   ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(content) as string
@@ -122,7 +129,7 @@ describe('notes through the org file', () => {
     withCtx(SOURCE, ctx => {
       const plain = idOf(ctx, 'Plain with a note')
       expect(getBlock(ctx, plain).note).toBe('first line\n* not a heading\n\nlast line')
-      const row = getChildren(ctx, LIBRARY).find(c => c.block.id === plain)!
+      const row = getChildren(ctx, HOME).find(c => c.block.id === plain)!
       expect(row.block.note).toBe('first line\n* not a heading\n\nlast line')
       expect(getBlock(ctx, TARGET).note).toBeUndefined()
 
@@ -142,6 +149,8 @@ describe('notes through the org file', () => {
     const text = withCtx(SOURCE, ctx => serializeWorkspace(ctx.db))
     expect(text.split("the clone's note").length - 1).toBe(1)
     expect(text).toContain(`**** [[id:${CLONED}][Cloned]]\n`)
+    // Two places outside the Library: filed there too, as a link line.
+    expect(text).toContain(`*** [[id:${CLONED}][Cloned]]\n** Calendar`)
   })
 
   it('a day kept only by its note is not pruned', () => {
@@ -158,13 +167,13 @@ describe('notes through the org file', () => {
 
   it('a sole link with a note keeps a drawer, and reloads as a block with its note', () => {
     const text = withCtx(SOURCE, ctx => {
-      const row = createBlock(ctx, `[[id:${TARGET}][Target]]`, null, LIBRARY, libraryEnd(ctx))
+      const row = createBlock(ctx, `[[id:${TARGET}][Target]]`, null, HOME, homeEnd(ctx))
       setBlockNote(ctx, row.block.id, 'why this link is here')
       return serializeWorkspace(ctx.db)
     })
     expect(text).toMatch(/\*\*\* \[\[id:[^\]]+\]\[Target\]\]\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:END:\nwhy this link is here\n/)
     withCtx(text, ctx => {
-      const row = getChildren(ctx, LIBRARY).find(c => c.block.content === `[[id:${TARGET}][Target]]`)!
+      const row = getChildren(ctx, HOME).find(c => c.block.content === `[[id:${TARGET}][Target]]`)!
       expect(row.block.id).not.toBe(TARGET)
       expect(row.block.note).toBe('why this link is here')
     })
@@ -192,9 +201,9 @@ describe('setBlockNote', () => {
 describe('a note is content', () => {
   it('a sole-link row with a note is not folded into a clone', () => {
     withCtx(SOURCE, ctx => {
-      const row = createBlock(ctx, `[[id:${TARGET}][Target]]`, null, LIBRARY, libraryEnd(ctx))
+      const row = createBlock(ctx, `[[id:${TARGET}][Target]]`, null, HOME, homeEnd(ctx))
       setBlockNote(ctx, row.block.id, 'kept')
-      expect(() => convertToClone(ctx, row.placement.id, TARGET, 'a0')).toThrow()
+      expect(() => convertToClone(ctx, row.placement.id, TARGET)).toThrow()
       expect(getBlock(ctx, row.block.id).note).toBe('kept')
     })
   })

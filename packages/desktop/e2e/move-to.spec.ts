@@ -1,5 +1,5 @@
 // `move to…` in the block menu (O2, [126]): the shared picker over every
-// block, with Today and the Library first. Picking one sends the row to
+// block, with Today and Home first. Picking one sends the row to
 // the end of that block's children, as one undoable step.
 
 import { readFileSync } from 'node:fs'
@@ -12,8 +12,8 @@ const STAMP = '[2026-09-25 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 const SHELF = `* Root
-${drawer('00000000-0000-0000-0000-000000000001')}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Reading list
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Reading list
 *** Dune
 *** Ideas
 **** Dune sequel
@@ -39,10 +39,10 @@ test('moves a row under a searched block, and undo puts it back', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Library')
+    await gotoSection(page, 'Home')
     await openMoveTo(page, 'Dune')
 
-    // Empty query: the defaults. The row is already in the Library, so only
+    // Empty query: the defaults. The row is already in Home, so only
     // Today is offered.
     await expect(page.locator('.picker-item')).toHaveText(['Today'])
 
@@ -67,7 +67,7 @@ test('offers no destination inside the row itself, and moves to Today', async ()
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Library')
+    await gotoSection(page, 'Home')
     await openMoveTo(page, 'Ideas')
     await page.keyboard.type('Dune')
     // "Dune sequel" sits under Ideas, so only the top-level Dune is offered.

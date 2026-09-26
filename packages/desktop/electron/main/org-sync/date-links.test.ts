@@ -104,7 +104,7 @@ describe('an @-mention of a day, alone on its row', () => {
   it('stays a row holding the link, and files nothing in the Library', () => {
     withDb(SOURCE, ctx => {
       const row = addMention(ctx, NEXT_DAY)
-      expect(() => convertToClone(ctx, row.placement.id, DAY, 'a0')).toThrow()
+      expect(() => convertToClone(ctx, row.placement.id, DAY)).toThrow()
       expect(contents(ctx, NEXT_DAY)).toEqual(['a note', LINK])
       expect(parentsOf(ctx, DAY)).not.toContain(LIBRARY_BLOCK_ID)
       expect(parentsOf(ctx, DAY)).not.toContain(NEXT_DAY)
@@ -132,7 +132,7 @@ describe('an @-mention of a day, alone on its row', () => {
       const month = ctx.db.prepare("SELECT id FROM blocks WHERE content = 'September'").pluck().get() as string
       const last = getChildren(ctx, NEXT_DAY).at(-1)?.placement.position ?? null
       const row = createBlock(ctx, `[[id:${month}][September]]`, null, NEXT_DAY, generateKeyBetween(last, null))
-      expect(() => convertToClone(ctx, row.placement.id, month, 'a0')).toThrow()
+      expect(() => convertToClone(ctx, row.placement.id, month)).toThrow()
     })
   })
 })

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { generateKeyBetween } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -11,13 +11,14 @@ import { focusedRowKey, parentRow, rangeKeys, topMostSelected, visibleRows } fro
 import {
   historyStore,
   recordRemovePropertyValue,
-  recordRemovePlacement,
-  recordDeletePlacementOrTrash,
+  recordDeleteRendering,
+  recordDissolveLibraryNode,
   recordReorderPropertyValues,
   recordMovePlacement,
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
+import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
 
 // Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
 // drag; rows whose bounding box intersects the rectangle become selected.
@@ -360,8 +361,13 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
 // every selected block; Cmd/Ctrl+ArrowUp/Down shift the selected placements
 // up/down within their parent (each one gets the existing single-block move
 // applied, processed in DOM order so a contiguous group migrates as a unit).
-export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>) {
+// Returns the dialog a delete of Library rows may open, for the canvas to
+// render.
+export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>): React.ReactNode {
   const { selectedIds, clear, actionsRef } = useSelectionContext()
+  const { requestDissolve, confirmDialog } = useLibraryDissolve()
+  const requestDissolveRef = useRef(requestDissolve)
+  requestDissolveRef.current = requestDissolve
   const { ensureExpanded } = useCollapseContext()
   const ensureExpandedRef = useRef(ensureExpanded)
   ensureExpandedRef.current = ensureExpanded
@@ -382,15 +388,14 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       // Resolve each selected row-key to the action it implies:
       // - value rows  → removePropertyValue (trashing the underlying orphan
       //   leaves the value visible on next reload)
-      // - clone rows (placementCount > 1) → removePlacement (detach just
-      //   this rendering, leave the block and other placements intact)
-      // - last-placement rows → recordDeletePlacementOrTrash, which trashes
-      //   the block only when nothing else references it; otherwise just
-      //   removes the placement and the block survives as a private orphan
-      //   (e.g. still bound as a property value on another block).
+      // - Library entries (a top-level Library row, or a search result
+      //   showing one) → dissolve the node (O7): what used it keeps plain
+      //   text, after a warning when anything does
+      // - every other row → deleteRendering, where the main process decides
+      //   between detaching this placement and trashing the node
       const valueIds: string[] = []
-      const placementIdsToDetach: string[] = []
-      const lastPlacementIds: string[] = []
+      const renderings: HTMLElement[] = []
+      const libraryRows: HTMLElement[] = []
       // A selected row inside a selected row goes with it: deleting both
       // would remove the child twice (O3).
       topMostSelected(container, keys).forEach((row) => {
@@ -399,51 +404,51 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
           valueIds.push(valueId)
           return
         }
-        const blockId = row.dataset.rowBlockId
-        const placementId = row.dataset.placementId
-        const count = Number(row.dataset.placementCount ?? '1')
-        if (count > 1 && placementId) {
-          placementIdsToDetach.push(placementId)
-        } else if (placementId && blockId) {
-          lastPlacementIds.push(placementId)
-        }
+        if (!row.dataset.placementId || !row.dataset.rowBlockId) return
+        if (row.dataset.libraryEntry === 'true') libraryRows.push(row)
+        else renderings.push(row)
       })
-      // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
-      // doesn't auto-trash empty blocks or convert sole-link blocks to clones
-      // (which would multiply placements per action). One history batch so
-      // the whole multi-row delete reverses in a single Cmd+Z.
-      await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
-        await historyStore.batch('selection-delete', async () => {
-          // Capture pre-state for value rows and clone placements before we
-          // delete them — the recorded service can't read these on its own.
-          for (const valueId of valueIds) {
-            const meta = readValuePreState(container, valueId)
-            if (meta) {
-              await recordRemovePropertyValue(valueId, meta.propertyId, meta.value, meta.refBlockId)
-            } else {
-              await rawLocalDataService.removePropertyValue(valueId)
+      const run = async () => {
+        // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
+        // doesn't auto-trash empty blocks or convert sole-link blocks to clones
+        // (which would multiply placements per action). One history batch so
+        // the whole multi-row delete reverses in a single Cmd+Z.
+        await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
+          await historyStore.batch('selection-delete', async () => {
+            // Capture pre-state for value rows before we delete them — the
+            // recorded service can't read it on its own.
+            for (const valueId of valueIds) {
+              const meta = readValuePreState(container, valueId)
+              if (meta) {
+                await recordRemovePropertyValue(valueId, meta.propertyId, meta.value, meta.refBlockId)
+              } else {
+                await rawLocalDataService.removePropertyValue(valueId)
+              }
             }
-          }
-          for (const placementId of placementIdsToDetach) {
-            const meta = readPlacementPreState(container, placementId)
-            if (meta) {
-              await recordRemovePlacement(placementId, meta.blockId, meta.parentId, meta.position)
-            } else {
-              await rawLocalDataService.removePlacement(placementId)
+            for (const row of renderings) {
+              const placementId = row.dataset.placementId!
+              const parentId = row.dataset.parentBlockId ?? null
+              const position = parentId === null
+                ? ''
+                : (await localDataService.getChildren(parentId)).find((c) => c.placement.id === placementId)
+                    ?.placement.position ?? ''
+              await recordDeleteRendering(placementId, row.dataset.rowBlockId!, parentId, position)
             }
-          }
-          for (const placementId of lastPlacementIds) {
-            const meta = readPlacementPreState(container, placementId)
-            if (meta) {
-              await recordDeletePlacementOrTrash(placementId, meta.blockId, meta.parentId, meta.position)
-            } else {
-              await rawLocalDataService.removePlacement(placementId)
-            }
-          }
-        }, null)
-        bump()
-        clear()
-      })
+            for (const row of libraryRows) await recordDissolveLibraryNode(row.dataset.rowBlockId!)
+          }, null)
+          bump()
+          clear()
+        })
+      }
+      if (libraryRows.length === 0) {
+        await run()
+        return
+      }
+      await requestDissolveRef.current(
+        libraryRows.map((r) => r.dataset.rowBlockId!),
+        libraryRows.map((r) => r.querySelector<HTMLElement>('.block-editor-input')?.textContent ?? ''),
+        run,
+      )
     }
 
     async function moveSelected(direction: 'up' | 'down') {
@@ -565,6 +570,8 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
           for (const row of rows) {
             const placementId = row.dataset.placementId!
             const parentId = row.dataset.parentBlockId!
+            // The Library files itself (O7): its rows stay at its top level.
+            if (parentId === LIBRARY_BLOCK_ID) continue
             const siblings = await localDataService.getChildren(parentId)
             const idx = siblings.findIndex((c) => c.placement.id === placementId)
             if (idx <= 0) continue
@@ -579,7 +586,6 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
               target = await recordReifyPlacementToWrapper(
                 target.placement.id,
                 target.block.id,
-                generateKeyBetween(null, null),
               )
             }
             const kids = await localDataService.getChildren(target.block.id)
@@ -613,6 +619,8 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             const grandparentId = up.dataset.parentBlockId
             const parentPlacementId = up.dataset.placementId
             if (!grandparentId || !parentPlacementId) continue
+            // Nothing is written into the Library's top level (O7).
+            if (grandparentId === LIBRARY_BLOCK_ID) continue
             const outer = await localDataService.getChildren(grandparentId)
             const afterPos =
               lastLanded.get(parentId) ?? outer.find((c) => c.placement.id === parentPlacementId)?.placement.position
@@ -711,6 +719,8 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       actionsRef.current = null
     }
   }, [containerRef, clear, bump, actionsRef])
+
+  return confirmDialog
 }
 
 // Read pre-state for a value row from the DOM. The selection delete path needs
@@ -730,24 +740,6 @@ function readValuePreState(
   const editor = row.querySelector<HTMLElement>('.block-editor-input')
   const value = editor?.textContent ?? ''
   return { propertyId, value, refBlockId }
-}
-
-function readPlacementPreState(
-  container: HTMLElement,
-  placementId: string,
-): { blockId: string; parentId: string | null; position: string } | null {
-  const row = container.querySelector<HTMLElement>(
-    `.outline-item-row[data-placement-id="${CSS.escape(placementId)}"]`,
-  )
-  if (!row) return null
-  const blockId = row.dataset.rowBlockId
-  const parentId = row.dataset.parentBlockId ?? null
-  // Position isn't surfaced via dataset; fetch lazily through siblings.
-  // Best-effort: leave empty string and rely on undo-replay calling
-  // `createPlacement` with whatever position we captured. Without a real
-  // position, undo will fall through to creating at end of parent — accept
-  // this for v1.
-  return { blockId: blockId ?? '', parentId, position: '' }
 }
 
 // Keyboard shortcuts for the outliner. All operate on currently-rendered

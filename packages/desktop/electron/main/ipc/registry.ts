@@ -19,6 +19,8 @@ import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as adhoc from '../services/adhoc-properties.js'
 import * as calendarBlocks from '../services/calendar-blocks.js'
+import * as libraryDissolve from '../services/library-dissolve.js'
+import { deleteRendering } from '../services/delete-rendering.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -116,8 +118,15 @@ export const HANDLERS: Record<string, Handler> = {
       a(x, 'newParentId'),
       a(x, 'newPosition'),
       x['undoingPromotion'] === true,
+      x['restoringLibrary'] === true,
     ),
   remove_placement: (c, x) => placements.removePlacement(c, a(x, 'placementId')),
+  // The Library files itself (O7): deletes and link targets go through it.
+  delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
+  dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId')),
+  undissolve_library_node: (c, x) => libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')),
+  library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
+  create_link_target: (c, x) => blocks.createLinkTarget(c, a(x, 'content')),
   get_backlinks: (c, x) => placements.getBacklinks(c, a(x, 'blockId')),
   get_block_references: (c, x) =>
     placements.getBlockReferences(
@@ -134,7 +143,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_unlinked_mentions: (c, x) =>
     placements.getUnlinkedMentions(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
   convert_to_clone: (c, x) =>
-    placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'libraryPosition')),
+    placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId')),
   reify_placement_to_wrapper: (c, x) =>
     placements.reifyPlacementToWrapper(c, a(x, 'placementId')),
   get_block_ancestors: (c, x) => placements.getBlockAncestors(c, a(x, 'blockId')),

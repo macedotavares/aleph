@@ -1,7 +1,8 @@
 // Tagging a block gives it a Library placement at once, wherever it lives.
 //
 // TASKS.md, 2026-09-24: "tagged nodes only get cloned into the library after
-// reloading". `ensureLibraryPlacement` refused any block with the Calendar
+// reloading". The Library filing (then `ensureLibraryPlacement`, now
+// ./services/library-filing.ts) refused any block with the Calendar
 // anchor among its ancestors, meaning to exclude the year/month/day blocks
 // themselves, and so skipped every block written inside a day. The loader's
 // backfill has no such rule, so the clone appeared on the next launch.
@@ -11,7 +12,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
-import { addTag, ensureLibraryPlacement } from '../services/blocks.js'
+import { addTag } from '../services/blocks.js'
+import { reconcileLibraryFiling } from '../services/library-filing.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 
@@ -102,7 +104,7 @@ describe('tagging clones into the Library', () => {
     withCtx(ctx => {
       for (const label of ['2026', 'September', '24']) {
         const id = blockByContent(ctx, label)
-        ensureLibraryPlacement(ctx, id)
+        reconcileLibraryFiling(ctx, id)
         expect(inLibrary(ctx, id)).toBe(false)
       }
     })

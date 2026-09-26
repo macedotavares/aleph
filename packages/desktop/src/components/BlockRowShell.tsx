@@ -45,10 +45,11 @@ interface BlockRowShellProps {
   placementId?: string | undefined
   parentBlockId?: string
 
-  // Number of placements the underlying block currently has. Stamped on the
-  // row so marquee Delete can choose between detaching the placement
-  // (clones, count > 1) and trashing the block (count == 1).
-  placementCount?: number
+  // The row's placement is the block's Library entry (O7), wherever the row
+  // renders it (a search result can show a node by that entry). Stamped so
+  // marquee Delete deletes the node, as a Library row's delete does, where
+  // any other row only has its rendering deleted.
+  libraryEntry?: boolean
 
   // Property-value rows pass these so marquee Delete can remove the value
   // (via removePropertyValue) instead of trashing the underlying block —
@@ -122,7 +123,7 @@ export function BlockRowShell({
   blockId,
   placementId,
   parentBlockId,
-  placementCount,
+  libraryEntry = false,
   propertyValueId,
   propertyId,
   itemClassName,
@@ -178,7 +179,7 @@ export function BlockRowShell({
         data-row-key={rowKey}
         data-row-block-id={blockId}
         data-placement-id={placementId}
-        data-placement-count={placementCount}
+        data-library-entry={libraryEntry ? 'true' : undefined}
         data-parent-block-id={parentBlockId}
         data-property-value-id={propertyValueId}
         data-property-id={propertyId}

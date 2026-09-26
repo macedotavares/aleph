@@ -1,16 +1,13 @@
 import { useCallback } from 'react'
 import type { ClonedInEntry, BlockWithPlacement } from '@aleph/shared'
-import { LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { ANCHOR_LABELS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { dayContextFromAncestors, formatDayNodeLabel } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 
-const ROOT_LABELS: Record<string, string> = {
-  [DAYS_BLOCK_ID]: 'Calendar',
-  [LIBRARY_BLOCK_ID]: 'Library',
-  [PROPERTIES_BLOCK_ID]: 'Properties',
-}
+// The anchors' names, one map for the app (`@aleph/shared`).
+const ROOT_LABELS = ANCHOR_LABELS
 
 interface ClonedBlockEntryProps {
   entry: ClonedInEntry

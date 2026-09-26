@@ -210,7 +210,7 @@ describe('convertToClone', () => {
     insertBlock('lara', 'lara')
     insertBlock('w', link('lara', 'lara'))
     insertPlacement('p-w', 'w', 'parent', 'a1')
-    const result = convertToClone(ctx, placement, 'w', 'z0')
+    const result = convertToClone(ctx, placement, 'w')
     expect(result.block.id).toBe('lara')
     // The new placement under `parent` is of the identity. `w` keeps the one
     // placement it already had and gains nothing — a wrapper is never the
@@ -228,7 +228,7 @@ describe('convertToClone', () => {
   it('refuses to make a block a clone of itself', () => {
     const placement = host()
     insertBlock('w', link('host', 'host'))
-    expect(() => convertToClone(ctx, placement, 'w', 'z0')).toThrow()
+    expect(() => convertToClone(ctx, placement, 'w')).toThrow()
   })
 })
 
