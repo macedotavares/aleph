@@ -28,6 +28,16 @@ query: every `OutlineItem` calls the hook, and a plain row keeps to its own
 `search:<id>` topic, which nothing else bumps. A refresh that returns the
 same rows sets no state.
 
+### Collapsed search nodes (2026-09-26, follow-up)
+
+A collapsed search node shows no rows, and search results carry no task
+state, so it shows no "2/5" count either. Running it after every write,
+the typing autosave included, bought nothing. It listens to a second
+topic, `graph-settled`, bumped once the writes have paused for a second,
+and runs at once when it opens, so the rows it shows are current. The
+sidebar's pinned tree follows the same rule: its chevron still appears
+when a collapsed pinned search starts finding something.
+
 ## Rows that stop matching under you (decided 2026-09-26, user)
 
 Live results would pull a row out of the list the moment an edit inside the
@@ -56,11 +66,15 @@ replaces).
 
 ## Tests
 
+- **Unit:** an open search node runs after every write; a collapsed one
+  runs only on `graph-settled`, and at once when it opens; a row with no
+  query never runs.
 - **E2E:** unticking a task elsewhere on the screen adds it to an "open
   tasks" search with no reload; a ticked result stays struck through while
   the user is inside the search node, and leaves at the next click outside;
-  a new tag on a row outside the search adds that row to a tag search at
-  once.
+  text typed outside a search adds the row at once, and typed inside it
+  stays until the user moves on; a pinned search shows its chevron once
+  typing stops, and opens current.
 
 ## Docs
 

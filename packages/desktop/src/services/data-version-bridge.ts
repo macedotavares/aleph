@@ -35,3 +35,10 @@ export const PROPERTY_DEFINITIONS_TOPIC = 'property-definitions'
  * view's own `graph` topic is a different one.
  */
 export const GRAPH_CHANGED_TOPIC = 'graph-changed'
+
+/**
+ * The same writes, once they have paused for a second. A collapsed search
+ * node listens to this one, so it runs nothing while the user types and is
+ * current again when they stop.
+ */
+export const GRAPH_SETTLED_TOPIC = 'graph-settled'

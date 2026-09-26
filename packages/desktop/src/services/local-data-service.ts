@@ -34,7 +34,7 @@ import type {
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
-import { GRAPH_CHANGED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
+import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
 
 /**
  * Tell `PropertyDefinitionsContext` that the set of definitions may have
@@ -383,18 +383,30 @@ setRawForRecord(rawLocalDataService)
  */
 const GRAPH_CHANGED_SETTLE_MS = 50
 
+/** How long writes must pause before the collapsed search nodes catch up. */
+const GRAPH_SETTLED_MS = 1000
+
 /**
  * Bump `GRAPH_CHANGED_TOPIC` after every write, from any caller (history
  * replay and the typing autosave included): the main process sends one
- * signal for each. Called once, by the app's entry.
+ * signal for each. `GRAPH_SETTLED_TOPIC` follows once the writes pause.
+ * Called once, by the app's entry.
  */
 export function listenForGraphChanges(): void {
-  let timer: ReturnType<typeof setTimeout> | null = null
+  const debounced = (topic: string, ms: number) => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    return () => {
+      if (timer !== null) clearTimeout(timer)
+      timer = setTimeout(() => {
+        timer = null
+        bridgeBump([topic])
+      }, ms)
+    }
+  }
+  const changed = debounced(GRAPH_CHANGED_TOPIC, GRAPH_CHANGED_SETTLE_MS)
+  const settled = debounced(GRAPH_SETTLED_TOPIC, GRAPH_SETTLED_MS)
   ipc.onGraphChanged(() => {
-    if (timer !== null) clearTimeout(timer)
-    timer = setTimeout(() => {
-      timer = null
-      bridgeBump([GRAPH_CHANGED_TOPIC])
-    }, GRAPH_CHANGED_SETTLE_MS)
+    changed()
+    settled()
   })
 }

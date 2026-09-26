@@ -8,6 +8,7 @@ import { gotoSection, launchWith } from './workspace.js'
 const STAMP = '[2026-09-26 Sat 09:00]'
 const TASKS = 'ls000000-0000-4000-a000-000000000001'
 const PLUMBING = 'ls000000-0000-4000-a000-000000000002'
+const ROOFING = 'ls000000-0000-4000-a000-000000000003'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const query = (clause: string) => `:KIND: search\n:QUERY: {"filter":{"kind":"all","children":[${clause}]}}\n`
 
@@ -15,7 +16,8 @@ const HOME = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Open tasks
 ${drawer(TASKS, query('{"kind":"task","state":"todo"}'))}*** Plumbing
-${drawer(PLUMBING, query('{"kind":"text","text":"plumber"}'))}*** Project
+${drawer(PLUMBING, query('{"kind":"text","text":"plumber"}'))}*** Roofing
+${drawer(ROOFING, query('{"kind":"text","text":"roofer"}'))}*** Project
 **** TODO Draft the brief
 **** DONE Book the room
 *** Call the plumber
@@ -47,7 +49,7 @@ function results(page: Page, title: string): Promise<string[]> {
 }
 
 /**
- * A row outside every search node, by its text. Both search nodes sit first
+ * A row outside every search node, by its text. The search nodes sit first
  * under Home, so the last row with the text is the one outside them.
  */
 const homeEditor = (page: Page, text: string) =>
@@ -129,6 +131,31 @@ test('text typed outside a search adds a row at once; typed inside, it stays unt
     // Moving on lets it go.
     await homeEditor(page, 'Project').click()
     await expect.poll(() => results(page, 'Plumbing')).toEqual(['Pay the electrician and the plumber'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a collapsed search node catches up once typing stops, and is current when opened', async () => {
+  const ws = await launchWith(HOME)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    // Pinned, it shows the halo of hidden content only once it finds something.
+    await page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Roofing$/ }) }).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()
+    const pinned = page.locator('.sidebar-pinned-node', { has: page.locator('.sidebar-pinned-title', { hasText: /^Roofing$/ }) })
+    await expect(pinned).toBeVisible()
+    const halo = pinned.locator('.outline-item-bullet svg[width="14"]')
+    await expect(halo).toHaveCount(0)
+
+    await homeEditor(page, 'Pay the electrician').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' and the roofer')
+    await expect(halo).toHaveCount(1)
+
+    await open(page, 'Roofing')
+    await expect.poll(() => results(page, 'Roofing')).toEqual(['Pay the electrician and the roofer'])
   } finally {
     await ws.close()
   }

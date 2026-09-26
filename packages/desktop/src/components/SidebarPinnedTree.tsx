@@ -29,9 +29,10 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
 
   // Children resolution: regular blocks pull from useChildren; search
-  // nodes pull live results. Both hooks are called unconditionally so
-  // hook order stays stable across re-renders (the irrelevant call
-  // returns []). The counted result drives `hasHiddenContent` on the
+  // nodes pull live results (a collapsed one catches up once writes
+  // pause, so its chevron still follows). Both hooks are called
+  // unconditionally so hook order stays stable across re-renders (the
+  // irrelevant call returns []). The counted result drives `hasHiddenContent` on the
   // bullet — without this the chevron appears for every pinned block,
   // even childless ones, and clicking it cycles glyphs without
   // revealing anything.
@@ -41,6 +42,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   const { items: searchChildren } = useSearchResults(
     block.block.id,
     isSearch ? searchQuery : null,
+    { collapsed },
   )
   const childItems = isSearch ? searchChildren : storedChildren
   const hasChildren = childItems.length > 0

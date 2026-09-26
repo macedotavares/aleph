@@ -522,7 +522,7 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   const ctx = useOutlinerContext()
   // A hoisted search node is the whole page: its results hold while the
   // user works anywhere on it.
-  const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery, ctx.containerRef)
+  const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery, { holdWithin: ctx.containerRef })
   // The Library root (O7) can list only its orphans.
   const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilterValue>('all')

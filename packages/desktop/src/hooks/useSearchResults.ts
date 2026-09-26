@@ -1,28 +1,41 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { GRAPH_CHANGED_TOPIC } from '../services/data-version-bridge.js'
+import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
+
+interface SearchResultsOptions {
+  /**
+   * The search node on screen. While the last click or focus landed inside
+   * it, a result that stops matching stays where it was, and it leaves at
+   * the next click or focus outside.
+   */
+  holdWithin?: RefObject<HTMLElement | null>
+  /**
+   * Its results are out of sight. It runs again once the writes pause, and
+   * at once when it opens.
+   */
+  collapsed?: boolean
+}
 
 /**
  * A search node's results, live: the query runs again when it changes and
  * after any write, wherever it was made (docs/plans/live-search-results.md).
  *
- * `holdWithin` is the search node on screen. While the last click or focus
- * landed inside it, a result that stops matching stays where it was, and it
- * leaves at the next click or focus outside. A row never goes from under
- * the hand working on it, and a tick by mistake is undone where it happened.
- * A changed query drops those rows at once, and so does a trashed node.
+ * A row held by `holdWithin` never goes from under the hand working on it,
+ * and a tick by mistake is undone where it happened. A changed query drops
+ * those rows at once, and so does a trashed node.
  */
 export function useSearchResults(
   blockId: string,
   query: SearchQuery | null,
-  holdWithin?: RefObject<HTMLElement | null>,
+  { holdWithin, collapsed = false }: SearchResultsOptions = {},
 ) {
   const searchVersion = useTopicVersion(`search:${blockId}`)
   // Every row calls this hook. Only one with a query listens for writes; the
   // rest stay on their own topic, which only a search node's config bumps.
-  const graphVersion = useTopicVersion(query ? GRAPH_CHANGED_TOPIC : `search:${blockId}`)
+  const writeTopic = collapsed ? GRAPH_SETTLED_TOPIC : GRAPH_CHANGED_TOPIC
+  const graphVersion = useTopicVersion(query ? writeTopic : `search:${blockId}`)
   const [items, setItems] = useState<BlockWithPlacement[]>([])
   const [loading, setLoading] = useState(query !== null)
   const [releases, setReleases] = useState(0)
@@ -96,7 +109,7 @@ export function useSearchResults(
     return () => {
       cancelled = true
     }
-  }, [blockId, queryKey, searchVersion, graphVersion, releases])
+  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed])
 
   return { items, loading }
 }

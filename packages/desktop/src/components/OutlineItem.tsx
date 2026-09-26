@@ -466,7 +466,7 @@ export function OutlineItem({
   // The row and everything under it: while the user works in there, a
   // result that stops matching stays until they move on.
   const searchRegionRef = useRef<HTMLDivElement>(null)
-  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, searchRegionRef)
+  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, collapsed })
   const children = isSearchKind ? searchChildren : storedChildren
   const hasChildren = children.length > 0
   const { properties } = useBlockProperties(item.block.id)
