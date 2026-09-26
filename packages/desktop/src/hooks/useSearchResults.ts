@@ -1,50 +1,135 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { GRAPH_CHANGED_TOPIC } from '../services/data-version-bridge.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 
-// Refresh whenever the search config changes, the underlying graph mutates
-// (any block edit / tag / property write bumps the global topic), or the
-// owning block is invalidated. We deliberately don't subscribe to a tight
-// per-property topic — the filter shape is open-ended, so a coarse
-// "anything changed" signal is the simplest correct option.
-export function useSearchResults(blockId: string, query: SearchQuery | null) {
-  const searchTopic = `search:${blockId}`
-  const searchVersion = useTopicVersion(searchTopic)
+/**
+ * A search node's results, live: the query runs again when it changes and
+ * after any write, wherever it was made (docs/plans/live-search-results.md).
+ *
+ * `holdWithin` is the search node on screen. While the last click or focus
+ * landed inside it, a result that stops matching stays where it was, and it
+ * leaves at the next click or focus outside. A row never goes from under
+ * the hand working on it, and a tick by mistake is undone where it happened.
+ * A changed query drops those rows at once, and so does a trashed node.
+ */
+export function useSearchResults(
+  blockId: string,
+  query: SearchQuery | null,
+  holdWithin?: RefObject<HTMLElement | null>,
+) {
+  const searchVersion = useTopicVersion(`search:${blockId}`)
+  // Every row calls this hook. Only one with a query listens for writes; the
+  // rest stay on their own topic, which only a search node's config bumps.
+  const graphVersion = useTopicVersion(query ? GRAPH_CHANGED_TOPIC : `search:${blockId}`)
   const [items, setItems] = useState<BlockWithPlacement[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(query !== null)
+  const [releases, setReleases] = useState(0)
+  // What the list shows, and for which node and query: rows are held only
+  // across writes, so a new query starts from a clean list.
+  const shown = useRef({ key: '', items: [] as BlockWithPlacement[], json: '[]' })
+  const held = useRef(new Set<string>())
+  const inside = useRef(false)
 
   // Stable cache key so the effect doesn't fire when an equal query is
   // re-built each render.
   const queryKey = query ? JSON.stringify(query) : '__empty__'
+  const listKey = `${blockId}\n${queryKey}`
+  const holds = holdWithin !== undefined && query !== null
+
+  // Where the user works: inside the search node or elsewhere. A menu, a
+  // picker or a dialog renders in a portal outside the app's root and
+  // counts as neither, so a result's right-click menu keeps its row inside.
+  useEffect(() => {
+    if (!holds) return
+    const root = document.getElementById('root')
+    inside.current = holdWithin.current?.contains(document.activeElement) ?? false
+    const onActivity = (e: Event) => {
+      if (!(e.target instanceof Node)) return
+      if (root !== null && !root.contains(e.target)) return
+      const now = holdWithin.current?.contains(e.target) ?? false
+      if (inside.current && !now && held.current.size > 0) setReleases((n) => n + 1)
+      inside.current = now
+    }
+    document.addEventListener('pointerdown', onActivity, true)
+    document.addEventListener('focusin', onActivity, true)
+    return () => {
+      document.removeEventListener('pointerdown', onActivity, true)
+      document.removeEventListener('focusin', onActivity, true)
+    }
+  }, [holds, holdWithin])
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    if (!query || !blockId) {
-      setItems([])
+    const show = (next: BlockWithPlacement[], nextHeld: Set<string>) => {
+      held.current = nextHeld
+      // A refresh that finds the same rows leaves the list as it is.
+      const json = JSON.stringify(next)
+      if (shown.current.json !== json) setItems(next)
+      shown.current = { key: listKey, items: next, json }
       setLoading(false)
+    }
+    if (!query || !blockId) {
+      show([], new Set())
       return
     }
-    localDataService
-      .executeSearchQuery(blockId, query)
-      .then((results) => {
+    if (shown.current.key !== listKey) setLoading(true)
+    const previous = shown.current.key === listKey ? shown.current.items : []
+    const holding = holds && inside.current
+    void (async () => {
+      try {
+        const fresh = await localDataService.executeSearchQuery(blockId, query)
+        const next = holding ? await keepLeavers(previous, fresh) : { items: fresh, held: new Set<string>() }
         if (cancelled) return
-        setItems(results)
-        setLoading(false)
-      })
-      .catch((err) => {
+        // The user may have moved on while the query ran.
+        if (holding && !inside.current) show(fresh, new Set())
+        else show(next.items, next.held)
+      } catch (err) {
         if (cancelled) return
         // Surface the error to the console; the panel already renders the
         // current `items` and the user can edit the query to recover.
         console.error('[search] execute failed', err)
-        setItems([])
-        setLoading(false)
-      })
+        show([], new Set())
+      }
+    })()
     return () => {
       cancelled = true
     }
-  }, [blockId, queryKey, searchVersion])
+  }, [blockId, queryKey, searchVersion, graphVersion, releases])
 
   return { items, loading }
+}
+
+/**
+ * `fresh`, with each row of `previous` that dropped out of it put back where
+ * it was. Each is fetched again so it shows its new state (a tick struck
+ * through); a node that is gone or in the trash stays out.
+ */
+async function keepLeavers(
+  previous: BlockWithPlacement[],
+  fresh: BlockWithPlacement[],
+): Promise<{ items: BlockWithPlacement[]; held: Set<string> }> {
+  const freshIds = new Set(fresh.map((r) => r.block.id))
+  const leavers = previous.filter((r) => !freshIds.has(r.block.id))
+  if (leavers.length === 0) return { items: fresh, held: new Set() }
+  const rows = await Promise.all(leavers.map((r) => localDataService.getBlockRow(r.block.id)))
+  const kept = new Map<string, BlockWithPlacement>()
+  leavers.forEach((r, i) => {
+    const row = rows[i]
+    if (row) kept.set(r.block.id, row)
+  })
+  // Walk the old order: a kept row goes right after the last row seen.
+  const items = [...fresh]
+  let after = -1
+  for (const r of previous) {
+    const row = kept.get(r.block.id)
+    if (row) {
+      items.splice(++after, 0, row)
+      continue
+    }
+    const at = items.findIndex((i) => i.block.id === r.block.id)
+    if (at !== -1) after = at
+  }
+  return { items, held: new Set(kept.keys()) }
 }

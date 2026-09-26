@@ -34,7 +34,7 @@ import type {
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
-import { PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
+import { GRAPH_CHANGED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
 
 /**
  * Tell `PropertyDefinitionsContext` that the set of definitions may have
@@ -376,3 +376,25 @@ export const localDataService: LocalDataService = new RecordedLocalDataService(
 // backend directly.
 historyStore.setRawService(rawLocalDataService)
 setRawForRecord(rawLocalDataService)
+
+/**
+ * How long writes must pause before the search nodes on screen run again. A
+ * burst (a batch, an undo of many steps) runs them once, at its end.
+ */
+const GRAPH_CHANGED_SETTLE_MS = 50
+
+/**
+ * Bump `GRAPH_CHANGED_TOPIC` after every write, from any caller (history
+ * replay and the typing autosave included): the main process sends one
+ * signal for each. Called once, by the app's entry.
+ */
+export function listenForGraphChanges(): void {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  ipc.onGraphChanged(() => {
+    if (timer !== null) clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = null
+      bridgeBump([GRAPH_CHANGED_TOPIC])
+    }, GRAPH_CHANGED_SETTLE_MS)
+  })
+}

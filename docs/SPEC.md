@@ -519,7 +519,9 @@ Schema-level field definitions. Defined on supertags or assigned ad hoc. Stored 
 
 Live, reactive filtered views. Query by type, property values, full text, date ranges, relative queries, schema or ad hoc properties. List view only for MVP. Rendering layer decoupled from query layer. Post-MVP: semantic vector matching mode.
 
-**Tasks** (§5.6): the Task criterion reads "Task is open / is done / is a task / is not done / is not a task", and the Date criterion's "Done" field asks when a task was ticked ("Done in the last 7 days"). A task ticked in a result list stays there, struck through, until the view reloads, so a tick by mistake is undone where it happened.
+**Live results**: a search node on screen runs its query again after any write, wherever it was made, so a row joins or leaves the list with no reload. One exception keeps a row from leaving under the hand working on it: while the last click or focus landed inside the search node, a result that stops matching stays where it was, and leaves at the next click or focus outside. A menu, picker or dialog opened from a result counts as neither. A changed query and a deleted node take effect at once (`docs/plans/live-search-results.md`).
+
+**Tasks** (§5.6): the Task criterion reads "Task is open / is done / is a task / is not done / is not a task", and the Date criterion's "Done" field asks when a task was ticked ("Done in the last 7 days"). A task ticked in a result list stays there, struck through, until the user clicks or focuses outside that search node, so a tick by mistake is undone where it happened.
 
 **Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own.
 

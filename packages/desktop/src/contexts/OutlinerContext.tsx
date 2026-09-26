@@ -39,6 +39,9 @@ interface OutlinerContextValue {
   // Look up adjacent editors by DOM order — used by merge operations.
   getPrevEditorInfo: (blockId: string) => EditorInfo | null
   getNextEditorInfo: (blockId: string) => EditorInfo | null
+  // The outline's canvas. A hoisted search node holds its results while
+  // the user works anywhere on it (`useSearchResults`).
+  containerRef: React.RefObject<HTMLDivElement | null>
 }
 
 const OutlinerContext = createContext<OutlinerContextValue>({
@@ -53,6 +56,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   focusNext: () => {},
   getPrevEditorInfo: () => null,
   getNextEditorInfo: () => null,
+  containerRef: { current: null },
 })
 
 export function useOutlinerContext() {
@@ -270,6 +274,7 @@ export function OutlinerProvider({
         focusNext,
         getPrevEditorInfo,
         getNextEditorInfo,
+        containerRef,
       }}
     >
       {children}

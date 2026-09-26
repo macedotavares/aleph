@@ -77,6 +77,8 @@ After the queue:
 
 ### Search
 
+- [x] [FEATURE] Search nodes update live: a change anywhere shows in every search node on screen, with no reload. Asked for 2026-09-26; planned in [`docs/plans/live-search-results.md`](docs/plans/live-search-results.md).
+  Status: shipped 2026-09-26. Every write tells the window, and each search node on screen runs again, collapsed ones too (their done count stays right). A result you change from inside the search node (a tick, a removed tag, retyped text) stays where it was until your next click or focus outside it; a menu, picker or dialog opened from it keeps it inside. Replaces O8b's "until the view reloads".
 - [ ] [IMPROVEMENT] The node picker (node clause, Move to…) is empty until you type. Offer recent or nearby nodes.
 - [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
 - [ ] [FEATURE] Shape clauses: has no tags, has children or none, placed in more than one spot.

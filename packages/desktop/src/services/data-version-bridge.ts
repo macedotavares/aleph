@@ -28,3 +28,10 @@ export function bridgeBump(topics?: string[]): void {
  * Bumped by every call that can make or unmake one.
  */
 export const PROPERTY_DEFINITIONS_TOPIC = 'property-definitions'
+
+/**
+ * Any write the main process made, whoever made it. A search node on screen
+ * listens to it and runs its query again (`useSearchResults`). The graph
+ * view's own `graph` topic is a different one.
+ */
+export const GRAPH_CHANGED_TOPIC = 'graph-changed'

@@ -463,7 +463,10 @@ export function OutlineItem({
   // call useChildren above so hook order stays stable across renders.
   const { query: searchQuery } = useSearchQuery(isSearchKind ? item.block.id : '')
   const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
-  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery)
+  // The row and everything under it: while the user works in there, a
+  // result that stops matching stays until they move on.
+  const searchRegionRef = useRef<HTMLDivElement>(null)
+  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, searchRegionRef)
   const children = isSearchKind ? searchChildren : storedChildren
   const hasChildren = children.length > 0
   const { properties } = useBlockProperties(item.block.id)
@@ -2077,6 +2080,7 @@ export function OutlineItem({
   return (
     <>
     <BlockRowShell
+      {...(isSearchKind ? { itemRef: searchRegionRef } : {})}
       blockId={item.block.id}
       placementId={item.placement?.id}
       propertyValueId={propertyValueId}

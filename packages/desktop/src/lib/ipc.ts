@@ -48,6 +48,7 @@ declare global {
   interface Window {
     aleph: {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
+      onGraphChanged(callback: () => void): () => void
       getOrgPath(): Promise<string>
       getWorkspaceStatus(): Promise<{ path: string | null; status: string }>
       setWorkspacePath(path: string): Promise<void>
@@ -65,6 +66,11 @@ declare global {
 
 function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
   return window.aleph.invoke<T>(channel, args)
+}
+
+/** Called after any write in the main process. Returns the unsubscribe. */
+export function onGraphChanged(callback: () => void): () => void {
+  return window.aleph.onGraphChanged(callback)
 }
 
 export async function getOrgPath(): Promise<string> {

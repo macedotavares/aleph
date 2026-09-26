@@ -46,7 +46,7 @@ async function results(page: Page): Promise<string[]> {
 
 const addButton = (page: Page, label: string) => page.locator('.search-setup-actions button', { hasText: label })
 
-test('"Task is open" lists the open tasks, and a ticked one stays until the view reloads', async () => {
+test('"Task is open" lists the open tasks, and a ticked one stays until the next click outside', async () => {
   const ws = await launchWith(LIST)
   const { page } = ws
   try {
@@ -63,16 +63,15 @@ test('"Task is open" lists the open tasks, and a ticked one stays until the view
     await clause.selectOption({ label: 'is open' })
     expect(await results(page)).toEqual(['Draft the brief', 'Water the plants'])
 
-    // Tick one from the list: it stays, struck through, until the view reloads.
+    // Tick one from the list: it stays, struck through, while the user works
+    // in the search node (docs/plans/live-search-results.md).
     const panelItem = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Tasks$/ }) }).first()
     const water = panelItem.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Water the plants$/ }) })
     await water.locator(':scope > .task-checkbox').click()
     await expect(water).toHaveClass(/is-task-done/)
     expect(await results(page)).toEqual(['Draft the brief', 'Water the plants'])
-    // Away and back: the node stays open, and the list is fresh.
-    await gotoSection(page, 'Library')
-    await gotoSection(page, 'Home')
-    await expect(page.locator('.search-setup-panel')).toBeVisible()
+    // A click outside it lets the ticked one go, with no reload.
+    await page.locator('.block-editor-input', { hasText: /^Project$/ }).first().click()
     expect(await results(page)).toEqual(['Draft the brief'])
   } finally {
     await ws.close()

@@ -84,6 +84,9 @@ leaves it out.
 - **Q2. A ticked result. Decided: it stays until the view reloads.** It stays in the list, struck
   through, until the view reloads, so a tick by mistake is undone where it
   happened. The alternative drops it from the list at once.
+  **Replaced 2026-09-26** by live search results
+  ([`live-search-results.md`](live-search-results.md)): it stays until the
+  next click or focus outside the search node.
 - **Q3. When it was done. Decided: recorded, with Org's `CLOSED:` line.** Record it, with Org's `CLOSED:`
   line, and add "Done" to the Date criterion, so "done in the last 7 days"
   is a search. The alternative leaves dates out for now: the file stays as

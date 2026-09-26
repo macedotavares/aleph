@@ -519,7 +519,10 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
   // non-search nodes so it short-circuits.
   const { query: searchQuery } = useSearchQuery(isSearchKind ? hoistedBlockId : '')
   const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
-  const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery)
+  const ctx = useOutlinerContext()
+  // A hoisted search node is the whole page: its results hold while the
+  // user works anywhere on it.
+  const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery, ctx.containerRef)
   // The Library root (O7) can list only its orphans.
   const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilterValue>('all')
@@ -531,7 +534,6 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
       : storedItems
   const loading = isSearchKind ? false : storedLoading
   const { bump } = useDataVersion()
-  const ctx = useOutlinerContext()
 
   const handleAppendChild = useCallback(async () => {
     const lastPos = items[items.length - 1]?.placement.position ?? null

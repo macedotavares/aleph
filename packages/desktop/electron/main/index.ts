@@ -15,6 +15,7 @@ import { syncWorkspace } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
 import { registerIpc } from './ipc/index.js'
+import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { buildAppMenu } from './menu.js'
 import { resolveWorkspace, type WorkspaceStatus } from './workspace.js'
 
@@ -222,7 +223,13 @@ function bootstrap(): void {
     }
 
     const readDb = openReadonlyConnection(appDataDir)
-    const requestOrgSync = makeFlusher(readDb, orgPath)
+    const flush = makeFlusher(readDb, orgPath)
+    // A write that stales the org file changed the graph: the window hears
+    // it too, so a search node on screen runs again.
+    const requestOrgSync = () => {
+      flush()
+      notifyGraphChanged()
+    }
     ctx = { db, requestOrgSync }
   }
 

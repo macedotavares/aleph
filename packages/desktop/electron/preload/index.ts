@@ -17,6 +17,16 @@ const api = {
     return ipcRenderer.invoke('aleph:invoke', channel, args ?? {}) as Promise<T>
   },
 
+  /**
+   * Hear about every write the main process makes, whoever made it (see
+   * `main/ipc/graph-changed.ts`). Returns the unsubscribe.
+   */
+  onGraphChanged(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:graph-changed', listener)
+    return () => ipcRenderer.removeListener('aleph:graph-changed', listener)
+  },
+
   getOrgPath: (): Promise<string> => ipcRenderer.invoke('aleph:get_org_path'),
   getWorkspaceStatus: (): Promise<{ path: string | null; status: string }> =>
     ipcRenderer.invoke('aleph:get_workspace_status'),
