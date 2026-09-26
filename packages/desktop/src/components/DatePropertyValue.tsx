@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
+import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
 import { formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -19,8 +20,8 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 // primitive every other block clone uses. Clicking the pill navigates
 // to the day block (just like clicking any inline-link). A small
 // calendar-icon button next to the pill opens the picker for a
-// different date. When the value is empty, only the calendar trigger
-// is shown (with a "Pick a date" hint).
+// different date. When the value is empty, the trigger carries the words
+// "Pick a date" beside its icon, and the whole of it opens the picker.
 interface DatePropertyValueProps {
   valueId: string
   isoValue: string             // bpv.value — empty when no date picked yet
@@ -60,7 +61,7 @@ export function DatePropertyValue({
   const dayBlockId = label && refBlockId ? refBlockId : null
 
   return (
-    <span className="date-property-row">
+    <span className="date-property-row date-property-cell">
       {dayBlockId ? (
         <span
           className="inline-link"
@@ -73,19 +74,13 @@ export function DatePropertyValue({
         >
           {label}
         </span>
-      ) : (
-        <span className="date-property-empty">Pick a date</span>
-      )}
-      <button
-        ref={triggerRef}
-        type="button"
-        className="date-property-trigger"
+      ) : null}
+      <DatePickerTrigger
+        triggerRef={triggerRef}
         onClick={openPicker}
+        emptyLabel={dayBlockId ? null : 'Pick a date'}
         title={dayBlockId ? 'Pick another date' : 'Pick a date'}
-        aria-label={dayBlockId ? 'Pick another date' : 'Pick a date'}
-      >
-        <span className="material-symbols-rounded">calendar_today</span>
-      </button>
+      />
       {pickerAnchor && (
         <CalendarDatePicker
           anchorRect={pickerAnchor}

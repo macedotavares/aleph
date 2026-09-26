@@ -2902,6 +2902,34 @@ body.outliner-dnd-active * {
   font-size: var(--text-md);
 }
 
+/* A date value's cell stands where a value's editor would, so it takes the
+   editor's line box (`.block-editor-input`): same leading, same padding,
+   same minimum height. The words or the pill then sit on the bullet's
+   midline, and the row is as tall as every other value's. */
+.date-property-cell {
+  line-height: var(--leading-base);
+  padding: var(--row-text-pad) 0;
+  min-height: 1.5em;
+}
+
+/* With no date yet, the words are part of the trigger, so all of it opens
+   the picker. They start where a value's text starts, in the cell's own
+   type, and the icon keeps its gap from them. The value row already washes
+   on hover, so here the words only take the accent. */
+.date-property-trigger--empty {
+  font: inherit;
+  padding: 0;
+  gap: var(--space-2);
+}
+
+.date-property-trigger--empty:hover {
+  background: none;
+}
+
+.date-property-trigger--empty:hover .date-property-empty {
+  color: inherit;
+}
+
 /* References section — shown below outliner content for hoisted blocks */
 .references-section {
   margin-top: 32px;

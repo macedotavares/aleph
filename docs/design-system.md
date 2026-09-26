@@ -200,7 +200,7 @@ all of the above.
 ### `<EmptyState>` ⚪
 
 Today's parallel placeholders:
-- "Pick a date" (date property cell — `.date-property-value.is-empty`)
+- "Pick a date" (date property cell and search date clause — the words inside `DatePickerTrigger`, `.date-property-trigger--empty`)
 - "no properties yet" (search clause property select)
 - "No values yet" (search clause value picker)
 - "No blocks tagged X yet" (tag view, `.outliner-empty`)

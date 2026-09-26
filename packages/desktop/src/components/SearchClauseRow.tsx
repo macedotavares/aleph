@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
+import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
 import { ChipPicker } from './picker/ChipPicker.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -951,19 +952,13 @@ function DateClauseValue({
         <span className="inline-link" aria-readonly="true">
           {triggerLabel}
         </span>
-      ) : (
-        <span className="date-property-empty">{triggerLabel}</span>
-      )}
-      <button
-        ref={triggerRef}
-        type="button"
-        className="date-property-trigger"
+      ) : null}
+      <DatePickerTrigger
+        triggerRef={triggerRef}
         onClick={openPicker}
+        emptyLabel={isConstant || value?.raw ? null : 'Pick a date'}
         title="Pick a date"
-        aria-label="Pick a date"
-      >
-        <span className="material-symbols-rounded">calendar_today</span>
-      </button>
+      />
       {constants.map((c) => (
         <button
           key={c}
