@@ -9,6 +9,8 @@ shipped stage write-ups.
 
 ## 2026-09-26
 
+- [x] [FEATURE] Search nodes update live: a change anywhere shows in every search node on screen, with no reload. Asked for 2026-09-26; planned in [`live-search-results.md`](../plans/live-search-results.md).
+  - Status: shipped 2026-09-26. Every write tells the window, and each open search node on screen runs again. A collapsed one waits until the writes pause for a second (nothing runs while you type), and runs at once when you open it. A result you change from inside the search node (a tick, a removed tag, retyped text) stays where it was until your next click or focus outside it; a menu, picker or dialog opened from it keeps it inside. Replaces O8b's "until the view reloads".
 - [x] O8b: [FEATURE] A search node finds tasks: a "+ Task" criterion, "Task is any / open / done", with Not. A ticked result stays in the list until the view reloads.
   - Status: shipped 2026-09-26. "Task is open / is done / is a task / is not done / is not a task" (Not is one of the choices, as on the Tag row). A ticked result stays, struck through, until you leave the view and come back. Replaced the same day by live search results: it stays until your next click outside the search node.
 - [x] O8b: [FEATURE] Record when a task was done, as Org's `CLOSED: [date]` line under its heading, and add "Done" to the Date criterion, so "done in the last 7 days" is a search.
