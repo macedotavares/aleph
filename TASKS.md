@@ -18,9 +18,6 @@ Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
 
-- [x] [BUG] [CRITICAL] Removing a tag from a node inside a search result (test 1.4, 2026-09-26) emptied the node's row in Home, and the node was trashed; undo brought back an empty row, which was trashed again. Seen on "Ana Costa" in `showoff.org`; "Marcos Farrajota" only lost its row on screen.
-  Status: fixed 2026-09-26. Older than the search: any row that stops being a pill (a clone down to one place, as a tagged node is when its tag goes) got its editor back seeded with the text it had when the row first mounted, blank for a row made with "+"; the blur saved the blank and trashed the node. The editor is now seeded each time it comes back, every rendering of a node follows a tag added or removed in another (it kept showing the removed tag), and blur trashes an empty row only when you emptied it or it had no text: an editor that comes up blank by itself can't take its node with it. The lost text can't come back: "Ana Costa" was saved blank before the trash.
-
 1. **Part 1, Stage 4 — Reference property type, scoped to a tag** (M). Planned in [`docs/plans/tagged-reference-values.md`](docs/plans/tagged-reference-values.md).
    - [x] [FEATURE] A value is a link to a block, optionally one carrying a given tag (`task.project` must be a `#project`).
      Status: shipped 2026-09-26. A third Values choice, Nodes tagged: pick it, pick the tag, and the row reads "Values · Nodes tagged #project". The cell lists that tag's nodes and keeps only a pick; a new name is offered as `+ New #project "…"`, which makes a node with the tag (the Library files it) and picks it, as one undo step. Double-click a value's bullet to open its node. Values linked to a block without a tag worked already: an @-mention in any value.
