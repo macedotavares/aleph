@@ -35,6 +35,7 @@ import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useTags } from '../hooks/useTags.js'
+import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
 import { BlockMenu } from './BlockMenu.js'
@@ -99,6 +100,13 @@ function HoistTitle({
 
   const { tags, addTag, removeTag } = useTags(blockId)
   const { navigateToTag } = useNavigationContext()
+  // A tag that leaves a required field empty sends the caret to the field in
+  // the Properties under the title (Stage 6). A search node has none.
+  const { promptAfterTag } = useRequiredFieldPrompt()
+  const promptRequired = useCallback((tag: string | null) => {
+    if (tag === null || block?.kind === 'search') return
+    void promptAfterTag(blockId, tag, { collapseKey: null, placementId: undefined })
+  }, [promptAfterTag, blockId, block?.kind])
 
   // The block's note (O6), under the title: the same component and the same
   // rules as a row's.
@@ -214,8 +222,8 @@ function HoistTitle({
     closeTag()
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     await saveContent(serializeEditorDOM(el))
-    await addTag(tag)
-  }, [closeTag, saveContent, addTag])
+    promptRequired(await addTag(tag))
+  }, [closeTag, saveContent, addTag, promptRequired])
 
   const createTagFromQuery = useCallback(() => {
     if (tagQuery === null) return
@@ -440,7 +448,7 @@ function HoistTitle({
           {tagInputOpen && (
             <BlockTagInput
               onApply={(tag) => {
-                void addTag(tag)
+                void addTag(tag).then(promptRequired)
                 closeTagInput()
               }}
               onClose={closeTagInput}

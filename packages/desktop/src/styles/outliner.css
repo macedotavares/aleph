@@ -3579,9 +3579,9 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 /* ---------------------------------------------------------------------------
    Stage 6: required-but-empty hint, rendered inline on the property's
-   empty add-row in `PropertyField`. The auto-open prompt + indicator
-   chip earlier in Stage 6 development was replaced with this in-place
-   marker so the warning lives where the user would act on it.
+   empty add-row in `PropertyField`, where the user would act on it. A
+   tag that leaves the field empty opens the row and sends the caret to
+   this add-row (`useRequiredFieldPrompt`); the hint is all it draws.
 --------------------------------------------------------------------------- */
 
 .property-field-add-row {

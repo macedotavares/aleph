@@ -12,7 +12,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 |---|---|
 | **Part 0 — Electron port** | Part A closed 2026-09-22 (Rust deleted). Part B, the visual overhaul, is ungated; A8 is open. |
 | **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
-| **Part 1 — Tag & property layer** | Stages 1–4 shipped; 5–9 open. |
+| **Part 1 — Tag & property layer** | Stages 1–4 and 6 shipped; 5, 7–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
 | **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
 | **Part 4 — Semantic search** | Planned 2026-09-26 from a design brief; not sequenced. Five decisions first. |
@@ -219,31 +219,6 @@ presentation when reached.
 it; see a "Tasks" section listing the three blocks; click-to-
 navigate works.
 
-### Stage 6 — Required fields + apply-tag prompt (S)
-
-**Goal**: when you tag a block, missing required fields prompt for
-input immediately.
-
-**Schema**: add `required INTEGER DEFAULT 0` column to
-`tag_properties`.
-
-**UI**:
-- TagView's property schema editor gets a "required" checkbox per
-  row.
-- `add_tag()` flow: after seeding, the desktop client checks for
-  required fields with empty values; opens a small inline prompt
-  *under* the block (not a modal — modals interrupt outliner flow).
-- Visual indicator on missing required fields in `PropertyField`
-  (red dot or italicized "required").
-
-**Decision (recommendation)**: non-blocking. Yellow strip under the
-block until required fields are filled. Blocking modals fight the
-outliner's flow.
-
-**Verification**: mark `due-date` required on `#task`, apply
-`#task` to a block, see the prompt appear; fill it; prompt
-disappears.
-
 ### Stage 7 — Tag inheritance (M)
 
 **Goal**: `#engineering-task` extends `#task` and inherits its
@@ -319,7 +294,7 @@ prior value returns.
 ### Suggested order
 
 ```
-1, 2, 3, 4 (done) → 6 → 5 → 8 → 7 → 9
+1, 2, 3, 4, 6 (done) → 5 → 8 → 7 → 9
 ```
 
 Rationale:
@@ -331,7 +306,7 @@ Rationale:
   because it's smaller.
 - **6 before 5** — required fields adds discipline that the inline
   inverse view in (5) benefits from (clean data → useful inverse
-  views).
+  views). ✅ Shipped.
 - **5 before 8** — inverse relations inline is a small layout
   primitive that table view (8) reuses.
 - **8 before 7** — table view is more visible than inheritance and

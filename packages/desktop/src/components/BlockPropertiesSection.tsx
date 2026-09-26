@@ -14,6 +14,7 @@ import { AdhocKeyCell } from './AdhocKeyCell.js'
 import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow } from '../lib/decoration.js'
 import { formatPropertyName } from '../lib/property-display.js'
+import { propertiesCollapseKey } from '../lib/property-keys.js'
 
 export interface BlockPropertiesSectionProps {
   blockId: string
@@ -29,8 +30,7 @@ export interface BlockPropertiesSectionProps {
 
 export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestorIds }: BlockPropertiesSectionProps) {
   const { properties, addValue, removeValue, reorderValues, removeProperty, addProperty } = useBlockProperties(blockId)
-  const collapseKey = placementId ? `${blockId}:${placementId}:props` : `${blockId}:props`
-  const { collapsed, toggle } = useBlockCollapse(collapseKey)
+  const { collapsed, toggle } = useBlockCollapse(propertiesCollapseKey(blockId, placementId))
   // Property defs as real blocks under the Properties anchor — used to
   // render each property *name* as a read-only clone pill in the key
   // cell that points at the def. Falls back to a plain label if the
@@ -163,6 +163,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                   <div className="property-table-values">
                     <PropertyField
                       property={p}
+                      placementId={placementId}
                       onAddValue={addValue}
                       onRemoveValue={removeValue}
                       onReorderValues={reorderValues}

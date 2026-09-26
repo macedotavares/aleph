@@ -29,3 +29,25 @@ export function selectedTagTargets(
   })
   return ids.size > 1 ? Array.from(ids) : null
 }
+
+/**
+ * The selected rows among `blockIds`' renderings that stand for a placement,
+ * read the same way: the rows a tag applied to the selection opens when it
+ * leaves a required field empty (Stage 6). A value row has no placement and
+ * stays as it is.
+ */
+export function selectedPlacementRows(
+  blockIds: readonly string[],
+  selectedIds: ReadonlySet<string>,
+): Array<{ blockId: string; placementId: string }> {
+  const wanted = new Set(blockIds)
+  const rows: Array<{ blockId: string; placementId: string }> = []
+  document.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]').forEach((row) => {
+    const key = row.dataset.rowKey
+    const blockId = row.dataset.rowBlockId
+    const placementId = row.dataset.placementId
+    if (!key || !selectedIds.has(key) || !blockId || !wanted.has(blockId) || !placementId) return
+    rows.push({ blockId, placementId })
+  })
+  return rows
+}

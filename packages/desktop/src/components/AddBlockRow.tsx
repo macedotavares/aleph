@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import { MOTION } from '../lib/motion.js'
@@ -28,6 +28,20 @@ interface AddBlockRowProps {
    * meaningful with `onType`.
    */
   arrowStop?: boolean | undefined
+  /**
+   * Lets the caret be sent here: the row registers under this key with
+   * `OutlinerContext`, the way an editor registers under its block id, and
+   * `requestFocus(focusKey)` lands on it, now or once it mounts. The
+   * required-field prompt sends it to an empty field (Stage 6). Only
+   * meaningful with `onType`.
+   */
+  focusKey?: string | undefined
+  /**
+   * The block whose row Escape returns to, while the caret sits here because
+   * it was sent through `focusKey`. Once the row loses focus, Escape does
+   * nothing here again.
+   */
+  escapeTo?: string | undefined
 }
 
 // Affordance for "create a new block at the end of this list". Mirrors the
@@ -35,10 +49,21 @@ interface AddBlockRowProps {
 // bullets — clicking the row creates an empty block and focuses it.
 // `layout="position"` matches BlockRowShell, so when a click inserts a
 // block above it the "+" slides down with the sibling rows.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
   const typable = onType !== undefined
+  // True while the caret sits here because it was sent through `focusKey`.
+  const sentRef = useRef(false)
+
+  useEffect(() => {
+    if (!typable || focusKey === undefined) return
+    ctx.registerBlock(focusKey, () => {
+      sentRef.current = true
+      rowRef.current?.focus()
+    })
+    return () => ctx.unregisterBlock(focusKey)
+  }, [typable, focusKey, ctx])
 
   // A layout effect, so focus lands in the same commit that removed the row
   // which had it — before the focus keeper sees the body holding focus and
@@ -61,6 +86,11 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop }: A
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
       ctx.focusNext()
+    } else if (e.key === 'Escape') {
+      if (sentRef.current && escapeTo !== undefined && rowRef.current) {
+        e.preventDefault()
+        ctx.focusRowBefore(escapeTo, rowRef.current)
+      }
     } else if (e.key.length === 1) {
       e.preventDefault()
       onType(e.key)
@@ -83,6 +113,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop }: A
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => { e.stopPropagation(); void onAdd() }}
         onKeyDown={typable ? handleKeyDown : undefined}
+        onBlur={() => { sentRef.current = false }}
       >
         <span className="outline-item-toggle outline-item-add-toggle">
           <span className="outline-item-bullet outline-item-add-bullet">

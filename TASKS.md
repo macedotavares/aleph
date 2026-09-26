@@ -21,11 +21,14 @@ planned in `docs/plans/` first.
 1. **Part 1, Stage 4 — Reference property type, scoped to a tag** (M). Planned in [`docs/plans/tagged-reference-values.md`](docs/plans/tagged-reference-values.md).
    - [x] [FEATURE] A value is a link to a block, optionally one carrying a given tag (`task.project` must be a `#project`).
      Status: shipped 2026-09-26. A third Values choice, Nodes tagged: pick it, pick the tag, and the row reads "Values · Nodes tagged #project". The cell lists that tag's nodes and keeps only a pick; a new name is offered as `+ New #project "…"`, which makes a node with the tag (the Library files it) and picks it, as one undo step. Double-click a value's bullet to open its node. Values linked to a block without a tag worked already: an @-mention in any value.
-2. **Part 1, Stage 6 — Required fields + apply-tag prompt** (S). Tagging a block prompts at once for its missing required fields.
+2. **Part 1, Stage 6 — Required fields + apply-tag prompt** (S). Planned in [`docs/plans/required-fields-prompt.md`](docs/plans/required-fields-prompt.md).
+   - [x] [FEATURE] Tagging a block prompts at once for its missing required fields.
+     Status: shipped 2026-09-26. The flag and the "Required" marker were already there; the row stayed shut, so nobody saw them. Now a tag that leaves a required field empty opens the row and puts the caret on the field's + row: type the value, or press Escape to go back to the row's text. Same on a hoisted title. A tag applied to a selection opens each row that misses a field and leaves the caret. A tag with nothing required changes nothing.
+3. **Part 1, Stage 5 — Inline inverse relations on the referenced block** (S). A `#project` shows the tasks that point at it as a named section ("Tasks: …"), where today they sit in the generic "Appears as property" group. Plan first in `docs/plans/`.
 
 After the queue:
 
-- **Part 1, tag & property layer** (stages 5, 7–9):
+- **Part 1, tag & property layer** (stages 7–9):
   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
 - **Part 2, publishing**: not started.
 - **Part 4, semantic search**: planned in [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced, with five decisions to take first.
@@ -59,7 +62,8 @@ After the queue:
 ### Properties & tags
 
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
-- [ ] [BUG] Right-click → Add tag → picking a tag does nothing.
+- [x] [BUG] Right-click → Add tag → picking a tag does nothing.
+  Status: fixed 2026-09-26. Enter worked; a click on a suggestion closed the input before the pick landed, because the list sits in a portal outside the input's wrapper. Mouse picks work on rows and on hoisted titles.
 - [ ] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
 - [ ] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
 - [ ] [FEATURE] Default values and system variables in properties.
@@ -118,6 +122,7 @@ After the queue:
 
 ### Tests & tooling
 
+- [ ] [CHORE] `pnpm test` passes but reports 8 unhandled rejections: `SearchClauseRow`'s tests mock `localDataService` without `getOptionsContainer` and `getPropertyValueCounts`, which `loadPropertyValueEntries` calls. Found 2026-09-26.
 - [ ] [CHORE] Tier 3 editor tests for the blur-cleanup ladder, in `OutlineItem` and in a value's `RowGestures.onBlur`: an empty block is trashed; one with children, tags or other renderings is kept; a sole link becomes a clone. Needs a small `renderInOutliner` mock factory. Notes: `docs/archive/fixes-and-improvements.md:202`.
 - [ ] [CHORE] Performance tests for the org → SQLite pipeline: parse, load and serialize at 1k and 5k blocks, and round-trip counts. The archived sketch targets Rust; its matrix applies to `packages/org`. Notes: `docs/archive/fixes-and-improvements.md:350–399`.
 

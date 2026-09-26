@@ -36,6 +36,11 @@ interface OutlinerContextValue {
   // col: optional character offset to restore after navigating. Spec §11.3.
   focusPrev: (col?: number) => void
   focusNext: (col?: number) => void
+  // Land at the end of the nearest row of `blockId` above `from`, in document
+  // order: the row whose Properties hold `from`. The required-field prompt's
+  // Escape uses it (Stage 6). A row's editor, a clone's pill and a hoisted
+  // title are all rows here.
+  focusRowBefore: (blockId: string, from: Element) => void
   // Look up adjacent editors by DOM order — used by merge operations.
   getPrevEditorInfo: (blockId: string) => EditorInfo | null
   getNextEditorInfo: (blockId: string) => EditorInfo | null
@@ -54,6 +59,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   runWithBlurSuppressed: async (fn) => fn(),
   focusPrev: () => {},
   focusNext: () => {},
+  focusRowBefore: () => {},
   getPrevEditorInfo: () => null,
   getNextEditorInfo: () => null,
   containerRef: { current: null },
@@ -228,6 +234,21 @@ export function OutlinerProvider({
     [containerRef],
   )
 
+  const focusRowBefore = useCallback(
+    (blockId: string, from: Element) => {
+      if (!containerRef.current) return
+      const focusables = getFocusables(containerRef.current)
+      for (let i = focusables.length - 1; i >= 0; i--) {
+        const el = focusables[i]!
+        if (el.dataset.blockId !== blockId) continue
+        if ((el.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) continue
+        focusRowEdge(el, 'right')
+        return
+      }
+    },
+    [containerRef],
+  )
+
   // Adjacent editor for text-merge. We walk the full focusables list so a
   // pill widget between two editors is the true neighbor — and merging text
   // INTO a clone would mutate canonical content for every rendering, so a
@@ -272,6 +293,7 @@ export function OutlinerProvider({
         runWithBlurSuppressed,
         focusPrev,
         focusNext,
+        focusRowBefore,
         getPrevEditorInfo,
         getNextEditorInfo,
         containerRef,

@@ -7,9 +7,12 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { PropertyValueOutlineItem } from './PropertyValueOutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
+import { fieldFocusKey } from '../lib/property-keys.js'
 
 interface PropertyFieldProps {
   property: BlockProperty
+  /** The rendering this field sits in, for its + row's focus key. */
+  placementId?: string | undefined
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
   onRemoveValue: (valueId: string, propertyId: string) => void
   onReorderValues: (propertyId: string, valueIds: string[]) => void
@@ -19,6 +22,7 @@ interface PropertyFieldProps {
 
 export function PropertyField({
   property,
+  placementId,
   onAddValue,
   onRemoveValue,
   onReorderValues,
@@ -111,7 +115,16 @@ export function PropertyField({
       ))}
       {isEmpty && (
         <div className={`property-field-add-row${showRequiredHint ? ' property-field-add-row--required' : ''}`}>
-          <AddBlockRow onAdd={handleAddValue} onType={handleTypeOnAddRow} focusOnMount={focusAddRow} />
+          <AddBlockRow
+            onAdd={handleAddValue}
+            onType={handleTypeOnAddRow}
+            focusOnMount={focusAddRow}
+            // The required-field prompt sends the caret here when a tag
+            // leaves this field empty, and Escape hands it back to the
+            // block's own row (Stage 6).
+            focusKey={property.propertyId === null ? undefined : fieldFocusKey(property.blockId, placementId, property.propertyId)}
+            escapeTo={property.blockId}
+          />
           {showRequiredHint && (
             <span className="property-field-required-hint" title="This property is required on one of the block's tags">
               Required

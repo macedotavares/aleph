@@ -43,10 +43,12 @@ export function useTags(blockId: string, initialTags?: string[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blockId, version])
 
+  // Resolves to the tag as applied, after sanitising, or null when the name
+  // sanitised to nothing.
   const addTag = useCallback(
-    async (raw: string) => {
+    async (raw: string): Promise<string | null> => {
       const tag = sanitizeTag(raw)
-      if (!tag) return
+      if (!tag) return null
       await localDataService.addTag(blockId, tag)
       setTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]))
       // `children:` covers Stage 2's template-seeding side-effect (the
@@ -61,6 +63,7 @@ export function useTags(blockId: string, initialTags?: string[]) {
         // tagged block appears there without a manual reload.
         `blocks-by-tag:${tag}`,
       ])
+      return tag
     },
     [blockId, bump],
   )

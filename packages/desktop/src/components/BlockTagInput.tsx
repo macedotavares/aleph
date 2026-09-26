@@ -46,10 +46,19 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
 
   // Outside-click dismisses the input. Its onBlur only fires when focus moves
   // to another focusable element, so a click on plain whitespace would
-  // otherwise leave it open indefinitely. The autocomplete renders inside the
-  // wrapper, so a click on a suggestion is not outside.
+  // otherwise leave it open indefinitely.
+  //
+  // The suggestions render in a portal on `document.body`, outside the
+  // wrapper in the DOM, so a DOM check counted a press on one as outside and
+  // closed the input before the pick landed: a tag picked with the mouse did
+  // nothing. React's events bubble through portals, so the wrapper's own
+  // handler hears that press, and runs before this listener on the document.
+  const pressedInsideRef = useRef(false)
   useEffect(() => {
     function onPointerDown(e: PointerEvent) {
+      const inside = pressedInsideRef.current
+      pressedInsideRef.current = false
+      if (inside) return
       const target = e.target as Node | null
       if (!target) return
       if (wrapperRef.current?.contains(target)) return
@@ -66,7 +75,11 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
   }
 
   return (
-    <span ref={wrapperRef} className={`block-tag-input-wrapper${inline ? ' block-tag-input-wrapper--inline' : ''}`}>
+    <span
+      ref={wrapperRef}
+      className={`block-tag-input-wrapper${inline ? ' block-tag-input-wrapper--inline' : ''}`}
+      onPointerDown={() => { pressedInsideRef.current = true }}
+    >
       {inline && <span className="block-tag-input-hash" aria-hidden>#</span>}
       <input
         ref={inputRef}

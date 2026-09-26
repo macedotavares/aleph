@@ -39,7 +39,8 @@ import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
-import { selectedTagTargets } from '../lib/selected-tag-targets.js'
+import { selectedPlacementRows, selectedTagTargets } from '../lib/selected-tag-targets.js'
+import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
@@ -1394,6 +1395,18 @@ export function OutlineItem({
     [selectionMention, insertSelectionMention],
   )
 
+  // A tag that leaves a required field empty opens this row and sends the
+  // caret to the field (Stage 6). Only where the row shows the block's
+  // Properties: elsewhere there is no field to send it to.
+  const { promptAfterTag, openAfterTag } = useRequiredFieldPrompt()
+  const promptRequired = useCallback((tag: string | null) => {
+    if (tag === null || !decoration.belowSlots.includes('properties') || isSearchKind) return
+    void promptAfterTag(item.block.id, tag, {
+      collapseKey: effectiveCollapseKey,
+      placementId: item.placement?.id,
+    })
+  }, [promptAfterTag, decoration.belowSlots, isSearchKind, item.block.id, effectiveCollapseKey, item.placement?.id])
+
   const applyTagInputResult = useCallback((tag: string) => {
     const targets = tagInputTargetIds
     // Several blocks (a selection), or one that is not this row's own block
@@ -1409,22 +1422,25 @@ export function OutlineItem({
           for (const id of targets) {
             bump([`tags:${id}`, `properties:${id}`, `children:${id}`])
           }
+          // A selection opens the rows a required field is missing on, and
+          // leaves the caret. A link's target is not under this row: nothing.
+          if (targets.length > 1) void openAfterTag(selectedPlacementRows(targets, selectedIds), tag)
         })
     } else {
-      void addTag(tag)
+      void addTag(tag).then(promptRequired)
     }
     closeTagInput()
-  }, [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput])
+  }, [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput, openAfterTag, selectedIds, promptRequired])
 
   const applyTagAndAdd = useCallback(async (tag: string) => {
     isProcessing.current = true
     try {
       applyTag(tag)
-      await addTag(tag)
+      promptRequired(await addTag(tag))
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [applyTag, addTag])
+  }, [applyTag, addTag, promptRequired])
 
   const createTagFromQuery = useCallback(() => {
     if (tagQuery === null) return

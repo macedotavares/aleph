@@ -245,6 +245,43 @@ also already work via the Stage 1 ref-id branch.
 `referenceTagFilter: project`, pick a `#project` block, jump from a
 task's project property to the project page.
 
+### Stage 6 — Required fields + apply-tag prompt (S) ✅ (shipped 2026-09-26)
+
+**Built** ([`plans/required-fields-prompt.md`](../plans/required-fields-prompt.md)):
+the flag, its storage and the marker were already there. `required` is a
+word on the binding row in a tag's `Fields` (`:REQUIRED:` on the
+container), and an empty required field says "Required" in the block's
+Properties. A May prompt, a strip of inputs under the row, had been
+removed as the wrong shape. What shipped: a tag that leaves a required
+field empty opens the row it was applied on and sends the caret to the
+field's + row; Escape hands it back. A selection opens its rows and
+leaves the caret. The Properties pane is the prompt. The write-up below is
+as planned.
+
+
+**Goal**: when you tag a block, missing required fields prompt for
+input immediately.
+
+**Schema**: add `required INTEGER DEFAULT 0` column to
+`tag_properties`.
+
+**UI**:
+- TagView's property schema editor gets a "required" checkbox per
+  row.
+- `add_tag()` flow: after seeding, the desktop client checks for
+  required fields with empty values; opens a small inline prompt
+  *under* the block (not a modal — modals interrupt outliner flow).
+- Visual indicator on missing required fields in `PropertyField`
+  (red dot or italicized "required").
+
+**Decision (recommendation)**: non-blocking. Yellow strip under the
+block until required fields are filled. Blocking modals fight the
+outliner's flow.
+
+**Verification**: mark `due-date` required on `#task`, apply
+`#task` to a block, see the prompt appear; fill it; prompt
+disappears.
+
 ### Files most touched (reference)
 
 - `packages/shared/src/types/block.ts` — PropertyDefinition,
