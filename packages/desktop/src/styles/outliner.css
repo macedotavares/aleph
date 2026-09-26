@@ -3598,6 +3598,9 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .property-field-required-hint {
+  /* The row ends at the hint, and the dashed outline sits only 2px outside
+     it: the same room the + gets on the left keeps the word off the edge. */
+  padding-right: var(--space-4);
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   color: var(--color-warning, var(--warn));
