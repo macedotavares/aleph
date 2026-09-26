@@ -106,6 +106,12 @@ input[type='number'],
   box-shadow: none;
 }
 
+/* And a block's note (O6): a textarea, so it always matches :focus-visible,
+   with a native caret of its own. */
+.block-note:focus-visible {
+  box-shadow: none;
+}
+
 /* Selection picks up the accent wash rather than the browser's blue, which
    clashes with every surface in the app. */
 ::selection {

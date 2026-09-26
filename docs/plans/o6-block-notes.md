@@ -99,9 +99,13 @@ links at rest.
 ### Editing
 
 - A `textarea` whose height follows its lines (planned as a contentEditable
-  `div`; changed while building). Plain multi-line text, newlines and
-  plain-text paste come with the element, and Cmd+Z inside it undoes typing
-  natively; leaving it commits the run as one app undo step.
+  `div`; changed while building). Plain text that wraps, and Cmd+Z inside it
+  undoes typing natively; leaving it commits the run as one app undo step.
+- No line breaks in a note typed in Aleph (user, 2026-09-26): Enter makes a
+  new row below, where Enter at the end of the row's text would (under a
+  title, a new first row), and a paste joins its lines. Body text written
+  over several lines in Emacs keeps them. No focus ring: the note has a
+  caret, like the row editors.
 - Alt+Enter or Escape returns to the row's text. Backspace in an empty note
   removes it. One undo step per editing run, through the text-edit coalescer.
 - A note is content: an empty row with a note is not auto-trashed, a

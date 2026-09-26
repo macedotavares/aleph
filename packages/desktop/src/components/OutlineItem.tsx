@@ -1535,12 +1535,35 @@ export function OutlineItem({
   const note = useNoteSlot(blockNote, decoration.notes)
   const openNote = note.openNote
   openNoteRef.current = openNote
+  // Enter in the note: a new row where Enter at the end of the row's text
+  // puts one. An empty row's text can't say "at the end" (Enter at offset 0
+  // makes the row above), so that one gets its sibling below directly.
+  const handleNoteEnter = useCallback(async () => {
+    if (liveBlockContent !== '') {
+      await onEnterRow(liveBlockContent, '')
+      return
+    }
+    const placement = item.placement
+    if (placement === null) return
+    const next = siblings[selfIndex + 1]
+    const created = await historyStore.batch('note-enter', () =>
+      localDataService.createBlock(
+        '',
+        null,
+        parentBlockId,
+        generateKeyBetween(placement.position, next?.placement.position ?? null),
+      ),
+    )
+    bump([`children:${parentBlockId}`])
+    ctx.requestFocus(created.block.id)
+  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx])
   const noteSlot = note.show ? (
     <BlockNote
       blockId={item.block.id}
       note={blockNote}
       focusRequest={note.focusRequest}
       onEmptied={note.onEmptied}
+      onEnter={() => { void handleNoteEnter() }}
       onFocusChange={note.onFocusChange}
     />
   ) : undefined

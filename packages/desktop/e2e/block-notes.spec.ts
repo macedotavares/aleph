@@ -72,16 +72,15 @@ async function openNoteOn(page: Page, title: string) {
 test('Alt+Enter opens a note, saved as body text with no drawer, kept across a restart', async () => {
   await withNotes(async (page, ws) => {
     await openNoteOn(page, 'Plain row')
-    await page.keyboard.type('a first note', { delay: 20 })
-    await page.keyboard.press('Enter')
-    await page.keyboard.type('* and a second line', { delay: 20 })
+    // A line that would read as a heading goes into the file comma-escaped.
+    await page.keyboard.type('* a first note', { delay: 20 })
     await page.keyboard.press('Escape')
     expect(await focused(page)).toBe('row:Plain row')
-    await expect.poll(() => org(ws)).toContain('*** Plain row\na first note\n,* and a second line\n*** Parent row')
+    await expect.poll(() => org(ws)).toContain('*** Plain row\n,* a first note\n*** Parent row')
 
     const reopened = await ws.reopen()
     await gotoSection(reopened, 'Library')
-    await expect(noteOf(reopened, 'Plain row')).toHaveValue('a first note\n* and a second line')
+    await expect(noteOf(reopened, 'Plain row')).toHaveValue('* a first note')
   })
 })
 
@@ -102,6 +101,35 @@ test('Alt+Enter goes back to the row, and ArrowDown at the end reaches the next 
     await page.keyboard.press('Alt+Enter')
     await page.keyboard.press('ArrowDown')
     expect(await focused(page)).toBe('row:Mentions Target')
+  })
+})
+
+test('Enter in a note makes a new row below, and never a line break', async () => {
+  await withNotes(async (page, ws) => {
+    await openNoteOn(page, 'Parent row')
+    await page.keyboard.type(' plus', { delay: 20 })
+    await page.keyboard.press('Enter')
+    // The row is made asynchronously, and takes the caret when it mounts.
+    await expect.poll(() => focused(page)).toBe('row:')
+    await page.keyboard.type('the new row', { delay: 20 })
+    await expect(noteOf(page, 'Parent row')).toHaveValue('wraps a note already plus')
+    await expect.poll(() => org(ws)).toContain(
+      '*** Parent row\nwraps a note already plus\n**** Child row\n*** the new row\n*** Mentions',
+    )
+  })
+})
+
+test('Enter in a title\'s note makes a first row under it', async () => {
+  await withNotes(async (page) => {
+    await row(page, 'Parent row').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Parent row')
+    await page.locator('.hoist-title').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Alt+Enter')
+    await page.keyboard.press('Enter')
+    // The row is made asynchronously, and takes the caret when it mounts.
+    await expect.poll(() => focused(page)).toBe('row:')
+    await expect(page.locator('.outline-item-row .block-editor-input')).toHaveText(['', 'Child row'])
   })
 })
 

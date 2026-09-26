@@ -23,6 +23,7 @@ import { AddBlockRow } from './AddBlockRow.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
+import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -100,6 +101,7 @@ function HoistTitle({
   const note = block?.note ?? ''
   const noteSlot = useNoteSlot(note, true)
   const openNote = noteSlot.openNote
+  const addFirstChild = useAddFirstChild(blockId)
 
   // # tag autocomplete state — non-null while the user is typing a query.
   const [tagQuery, setTagQuery] = useState<string | null>(null)
@@ -356,6 +358,8 @@ function HoistTitle({
           note={note}
           focusRequest={noteSlot.focusRequest}
           onEmptied={noteSlot.onEmptied}
+          // A search node's rows are its results: nothing to add above them.
+          onEnter={block?.kind === 'search' ? undefined : () => { void addFirstChild() }}
           onFocusChange={noteSlot.onFocusChange}
           variant="title"
         />
@@ -649,6 +653,7 @@ interface CalendarTitleProps {
 /** Format the calendar title for the hoisted block. */
 function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }: CalendarTitleProps) {
   const { block: hoistedBlock } = useBlock(hoistedBlockId)
+  const addFirstChild = useAddFirstChild(hoistedBlockId)
   // Determine depth in calendar hierarchy
   const calendarDepth = hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1
 
@@ -744,6 +749,8 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
           note={hoistedBlock.note}
           focusRequest={0}
           onEmptied={() => {}}
+          // Only a day holds rows of its own; a year or a month holds the calendar.
+          onEnter={isDay ? () => { void addFirstChild() } : undefined}
           variant="title"
         />
       )}

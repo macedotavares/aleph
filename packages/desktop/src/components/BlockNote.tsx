@@ -8,10 +8,11 @@ import { setCursorAtEnd } from '../lib/editor-dom.js'
 //
 // One component for every surface that shows a block's note, mounted in the
 // row's `note` slot by `OutlineItem` and under the hoisted title by
-// `HoistTitle` (rule §10). A textarea: the note is plain multi-line text, so
-// newlines, plain-text paste and caret movement come with the element, and
-// Cmd+Z inside it undoes typing natively. Leaving it commits the editing run
-// as one app undo step.
+// `HoistTitle` (rule §10). A textarea: plain text that wraps, with caret
+// movement and native Cmd+Z inside it; leaving it commits the editing run as
+// one app undo step. A note typed here holds no line breaks: Enter makes a
+// new row below, as at the end of the row's text, and a paste joins its
+// lines. Body text written over several lines in Emacs keeps them.
 //
 // Arrows skip notes on the way between rows (D2). Inside a note they leave it
 // at its edges: up from the first character to the row's text, down from the
@@ -24,12 +25,14 @@ interface BlockNoteProps {
   focusRequest: number
   /** Focus left with nothing written: the surface stops showing the note. */
   onEmptied: () => void
+  /** Enter: a new row below, where the surface puts one. */
+  onEnter?: (() => void) | undefined
   /** The editor took or lost focus (`useNoteSlot` keeps a note being typed). */
   onFocusChange?: (focused: boolean) => void
   variant?: 'row' | 'title'
 }
 
-export function BlockNote({ blockId, note, focusRequest, onEmptied, onFocusChange, variant = 'row' }: BlockNoteProps) {
+export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onFocusChange, variant = 'row' }: BlockNoteProps) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const edit = useBlockNote(blockId)
   const ctx = useOutlinerContext()
@@ -80,7 +83,14 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onFocusChang
     const el = e.currentTarget
     const atStart = el.selectionStart === 0 && el.selectionEnd === 0
     const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length
-    if ((e.key === 'Enter' && e.altKey) || e.key === 'Escape') {
+    if (e.key === 'Enter') {
+      // Never a line break in a note.
+      e.preventDefault()
+      if (e.altKey) onLeave()
+      else if (!e.shiftKey && !e.metaKey && !e.ctrlKey) onEnter?.()
+      return
+    }
+    if (e.key === 'Escape') {
       e.preventDefault()
       onLeave()
       return
@@ -106,7 +116,7 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onFocusChang
       e.preventDefault()
       ctx.focusNext()
     }
-  }, [onLeave, ctx])
+  }, [onLeave, onEnter, ctx])
 
   return (
     <textarea
@@ -132,6 +142,13 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onFocusChang
         if (empty) onEmptied()
       }}
       onKeyDown={handleKeyDown}
+      onPaste={(e) => {
+        const pasted = e.clipboardData.getData('text/plain')
+        if (!/[\r\n]/u.test(pasted)) return
+        e.preventDefault()
+        // insertText keeps the paste on the textarea's own undo stack.
+        document.execCommand('insertText', false, pasted.replace(/\s*[\r\n]+\s*/gu, ' ').trim())
+      }}
       // The row reacts to clicks (a pill row takes a side-click as a reify);
       // a click in the note is the note's.
       onMouseDown={(e) => e.stopPropagation()}

@@ -1,0 +1,24 @@
+import { useCallback } from 'react'
+import { generateKeyBetween } from '@aleph/shared'
+import { useDataVersion } from '../contexts/DataVersion.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { localDataService } from '../services/local-data-service.js'
+import { historyStore } from '../services/history/index.js'
+
+/**
+ * A new empty row at the top of `parentId`'s children, with the caret in it:
+ * what Enter in the note under a hoisted or calendar title does (O6), since
+ * the row directly underneath is the first child.
+ */
+export function useAddFirstChild(parentId: string) {
+  const { bump } = useDataVersion()
+  const ctx = useOutlinerContext()
+  return useCallback(async () => {
+    const first = (await localDataService.getChildren(parentId))[0]
+    const created = await historyStore.batch('note-enter', () =>
+      localDataService.createBlock('', null, parentId, generateKeyBetween(null, first?.placement.position ?? null)),
+    )
+    bump([`children:${parentId}`])
+    ctx.requestFocus(created.block.id)
+  }, [parentId, bump, ctx])
+}
