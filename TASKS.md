@@ -18,13 +18,8 @@ Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
 
-1. **Part 1, Stage 4 — Reference property type, scoped to a tag** (M). Planned in [`docs/plans/tagged-reference-values.md`](docs/plans/tagged-reference-values.md).
-   - [x] [FEATURE] A value is a link to a block, optionally one carrying a given tag (`task.project` must be a `#project`).
-     Status: shipped 2026-09-26. A third Values choice, Nodes tagged: pick it, pick the tag, and the row reads "Values · Nodes tagged #project". The cell lists that tag's nodes and keeps only a pick; a new name is offered as `+ New #project "…"`, which makes a node with the tag (the Library files it) and picks it, as one undo step. Double-click a value's bullet to open its node. Values linked to a block without a tag worked already: an @-mention in any value.
-2. **Part 1, Stage 6 — Required fields + apply-tag prompt** (S). Planned in [`docs/plans/required-fields-prompt.md`](docs/plans/required-fields-prompt.md).
-   - [x] [FEATURE] Tagging a block prompts at once for its missing required fields.
-     Status: shipped 2026-09-26. The flag and the "Required" marker were already there; the row stayed shut, so nobody saw them. Now a tag that leaves a required field empty opens the row and puts the caret on the field's + row: type the value, or press Escape to go back to the row's text. Same on a hoisted title. A tag applied to a selection opens each row that misses a field and leaves the caret. A tag with nothing required changes nothing.
-3. **Part 1, Stage 5 — Inline inverse relations on the referenced block** (S). A `#project` shows the tasks that point at it as a named section ("Tasks: …"), where today they sit in the generic "Appears as property" group. Plan first in `docs/plans/`.
+1. **Part 1, Stage 5 — Inline inverse relations on the referenced block** (S). Plan first in `docs/plans/`.
+   - [ ] [FEATURE] A `#project` shows the tasks that point at it as a named section ("Tasks: …"), where today they sit in the generic "Appears as property" group.
 
 After the queue:
 
@@ -62,8 +57,7 @@ After the queue:
 ### Properties & tags
 
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
-- [x] [BUG] Right-click → Add tag → picking a tag does nothing.
-  Status: fixed 2026-09-26. Enter worked; a click on a suggestion closed the input before the pick landed, because the list sits in a portal outside the input's wrapper. Mouse picks work on rows and on hoisted titles.
+- [ ] [BUG] The "Add field" popover (the Fields picker on a tag page) stays open when you expand a neighbouring field that already existed.
 - [ ] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
 - [ ] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
 - [ ] [FEATURE] Default values and system variables in properties.
@@ -108,7 +102,7 @@ After the queue:
 
 - [ ] [IMPROVEMENT] The clone pill's outline sits too close to its text and looks cramped. Give it more room around the text, keeping the text's position and alignment exactly as they are; only the outline may fall out of line with its neighbours.
 - [ ] [IMPROVEMENT] Style the tooltips.
-- [ ] [FEATURE] A subtle tint for the app's chrome, picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
+- [ ] [FEATURE] Allow the user to choose a different subtle tint for the app's chrome (currently blue), picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
 
 ### Org file & data integrity
 

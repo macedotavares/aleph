@@ -9,6 +9,12 @@ shipped stage write-ups.
 
 ## 2026-09-26
 
+- [x] Part 1 Stage 6: [FEATURE] Tagging a block prompts at once for its missing required fields.
+  - Status: shipped 2026-09-26. The flag and the "Required" marker were already there; the row stayed shut, so nobody saw them. Now a tag that leaves a required field empty opens the row and puts the caret on the field's + row: type the value, or press Escape to go back to the row's text. Same on a hoisted title. A tag applied to a selection opens each row that misses a field and leaves the caret. A tag with nothing required changes nothing.
+- [x] [BUG] Right-click → Add tag → picking a tag does nothing.
+  - Status: fixed 2026-09-26. Enter worked; a click on a suggestion closed the input before the pick landed, because the list sits in a portal outside the input's wrapper. Mouse picks work on rows and on hoisted titles.
+- [x] Part 1 Stage 4: [FEATURE] A value is a link to a block, optionally one carrying a given tag (`task.project` must be a `#project`).
+  - Status: shipped 2026-09-26. A third Values choice, Nodes tagged: pick it, pick the tag, and the row reads "Values · Nodes tagged #project". The cell lists that tag's nodes and keeps only a pick; a new name is offered as `+ New #project "…"`, which makes a node with the tag (the Library files it) and picks it, as one undo step. Double-click a value's bullet to open its node. Values linked to a block without a tag worked already: an @-mention in any value.
 - [x] [BUG] [CRITICAL] Removing a tag from a node inside a search result (test 1.4, 2026-09-26) emptied the node's row in Home, and the node was trashed; undo brought back an empty row, which was trashed again. Seen on "Ana Costa" in `showoff.org`; "Marcos Farrajota" only lost its row on screen.
   - Status: fixed 2026-09-26. Older than the search: any row that stops being a pill (a clone down to one place, as a tagged node is when its tag goes) got its editor back seeded with the text it had when the row first mounted, blank for a row made with "+"; the blur saved the blank and trashed the node. The editor is now seeded each time it comes back, every rendering of a node follows a tag added or removed in another (it kept showing the removed tag), and blur trashes an empty row only when you emptied it or it had no text: an editor that comes up blank by itself can't take its node with it. The lost text can't come back: "Ana Costa" was saved blank before the trash.
 - [x] Part 1 Stage 3: [FEATURE] A property type for picking from a list, single and multi.
