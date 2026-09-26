@@ -15,6 +15,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Part 1 — Tag & property layer** | Stages 1–3 shipped; 4–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
 | **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
+| **Part 4 — Semantic search** | Planned 2026-09-26 from a design brief; not sequenced. Five decisions first. |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -624,6 +625,149 @@ assume mounted rows, so its foundation work would need redoing after them.
 The item and its notes are in `TASKS.md` under Parked.
 
 ---
+
+## Part 4 — Semantic search
+
+From a design brief written in a planning conversation, added 2026-09-26.
+Not yet sequenced against Parts 1 and 2. Model names, model-card details
+and library APIs below come from that conversation: check them against
+current documentation before implementing.
+
+### Goal
+
+Natural-language search over the private graph that matches on meaning.
+A node reading "i'm beat. off to bed" comes back for "tired", and for
+"cansado".
+
+### Constraints
+
+- **No generative models.** Retrieval by embeddings only; no LLM calls.
+- **Fully local.** No server and no API calls. It runs on the user's
+  machine and works offline.
+- **Ships inside the Electron app.** Nothing to install separately, so
+  Ollama, LM Studio and similar tools are out.
+- **Multilingual.** The author writes Portuguese and English, often mixed,
+  and Aleph should serve as many languages as it can. Cross-lingual
+  matching is expected: a Portuguese query finds an English note, and the
+  reverse.
+- **The future iOS app.** A SwiftUI app will reuse the JS parser through
+  JavaScriptCore. No platform-specific embeddings (Apple's `NLEmbedding`);
+  prefer a model available as ONNX, so iOS can run the same model through
+  ONNX Runtime for iOS or a Core ML conversion.
+
+### Approach
+
+**Runtime.** Transformers.js (Hugging Face) runs a quantized ONNX
+sentence-embedding model inside the app, in a utility process or worker
+thread, never on the main or renderer thread, so indexing never freezes
+the UI. In Node it uses `onnxruntime-node`, a native module: it has to be
+unpacked from asar (`asarUnpack` in `electron-builder.yml`) and built for
+arm64, and for x64 if that is shipped. The fallback is the WASM backend,
+slower and free of native binaries. Whether the model ships in the app or
+downloads on first run is open (below); either way the app works offline
+once the model is present.
+
+**Model**, chosen by the evaluation below:
+
+- **EmbeddingGemma-300M** (onnx-community build), the recommended default.
+  100+ languages, strong at multilingual and cross-lingual retrieval, made
+  for on-device use; about 200 MB quantized. Matryoshka truncation keeps
+  the first 256 or 128 of its 768 dimensions at a modest cost, and 256 is
+  the starting point. It needs task prefixes, one for queries and another
+  for documents: take the exact strings from the model card, since wrong
+  ones degrade results silently. **License:** the Gemma Terms of Use. It is
+  a custom license that allows commercial use and redistribution, provided
+  the terms and the prohibited-use policy are passed on. To be accepted by
+  the author before shipping.
+- **multilingual-e5-small**, the alternative. About 100 languages, about
+  120 MB quantized, MIT licensed; retrieval a step below EmbeddingGemma. It
+  needs the `"query: "` and `"passage: "` prefixes.
+- Larger models (bge-m3, Qwen3-Embedding, jina-embeddings-v3) are too heavy
+  to bundle.
+
+**Keep the model swappable**: embedding sits behind a small interface, and
+the model ID and dimension count are stored with the vectors. A new model
+means a full background re-index.
+
+**Storage and indexing.** A node is the unit of text, so no chunking unless
+nodes get very long. Vectors live outside the org file. Only nodes whose
+text changed are re-embedded; the first index builds in the background,
+and partial results are usable. No vector database at first: brute-force
+cosine similarity over 10k nodes at 256–384 dimensions takes milliseconds.
+Past that scale, sqlite-vec or Orama's vector index.
+
+**Hybrid search.** Embeddings miss exact terms: names, acronyms, codes,
+dates. Keyword search (BM25) and semantic search run side by side, and
+reciprocal rank fusion merges the two lists. Orama (pure JS) does
+full-text, vector and hybrid search, and is worth evaluating as the one
+dependency for both halves. No language-specific stemming, since a node's
+language is unknown and nodes mix languages: `Intl.Segmenter`, built into
+Electron, segments words across scripts (CJK and Thai included), and the
+embeddings absorb morphology ("cansado", "cansada").
+
+### Notes from the codebase (Claude, 2026-09-26)
+
+- **Key vectors by content, never by `:ID:`.** A plain block gets a fresh
+  UUID on every load (the lazy-ID rule in `CLAUDE.md`), and giving blocks
+  IDs to make them stable is ruled out there. The cache key is (model ID,
+  hash of the text), and a lookup joins blocks to it by hash.
+- **The cache must outlive the index.** `load.ts` empties `blocks`,
+  `placements` and the rest and rebuilds them from the org file at every
+  launch. Vectors in those tables would be re-embedded at every start.
+  They need their own store the rebuild leaves alone, per workspace,
+  which ties in with the "one SQLite index per workspace" item.
+- **The keyword half exists.** The index has an FTS5 table (`blocks_fts`),
+  which offers `bm25()`. It may make Orama unnecessary for keywords; the
+  catch is that FTS5's `unicode61` tokenizer doesn't segment CJK or Thai,
+  so `Intl.Segmenter` would need a pre-segmented shadow column. The
+  evaluation compares both.
+- **A new package.** `CLAUDE.md` adds capabilities as new packages
+  (`packages/embeddings`: the model interface and the worker), run by the
+  main process in an Electron `utilityProcess`.
+- **Conflicts with SPEC §16.** The spec lists semantic search as Tier 3 of
+  "AI Features", under a cloud provider layer with user-supplied keys, and
+  plans three LLM tiers beside it (inline AI, graph chat, agentic
+  functions). This brief keeps semantic search local and generative-free.
+  Open: does "no generative models" hold for Aleph as a whole, dropping
+  §16's Tiers 1, 2 and 4, or for this feature only?
+- **It overlaps open Search items**: global search's fuzziness, weighting
+  and grouping, and finding text in notes (`TASKS.md`, Search), and SPEC
+  §6.7's "semantic vector matching mode" for search nodes.
+
+### Evaluation (before choosing the model)
+
+A small evaluation script, kept in the repo so it can be rerun as better
+models come out:
+
+1. The author writes 20–30 queries against the real graph, each with the
+   node or nodes that should come back.
+2. They include Portuguese, English, cross-language pairs, slang and
+   idioms, and very short notes (the weakest case for embedding models).
+3. It runs both models, hybrid and semantic-only, and reports recall@5,
+   recall@10 and MRR, with indexing time and memory.
+
+### Decide first
+
+- Ship the model in the installer, or download it on first run?
+- Is the EmbeddingGemma license acceptable for how Aleph is distributed?
+- In the UI: a separate semantic mode, or one hybrid search box? The brief
+  suggests one box.
+- The scope of "no generative models" (SPEC §16, above).
+- Where Part 4 goes in the order.
+
+### Proposed stages
+
+1. **S1 — Evaluation and packaging spike** (M). The script and the query
+   set; both models; hybrid against semantic-only; FTS5 against Orama for
+   keywords; `onnxruntime-node` unpacked from asar in a packaged build.
+   Decides the model and the keyword engine.
+2. **S2 — The embedding package and its index** (M). `packages/embeddings`
+   behind its interface, in a utility process; the vector cache keyed by
+   (model, text hash), incremental, usable while it fills.
+3. **S3 — Hybrid global search** (M). Rank fusion in Cmd+F, as one box or a
+   mode (decided above). Takes in the open global-search items.
+4. **S4 — Meaning in search nodes** (S). A criterion that matches by
+   meaning, SPEC §6.7's semantic mode.
 
 ## Cross-roadmap conventions
 
