@@ -7,6 +7,11 @@ Older history: [`fixes-and-improvements.md`](./fixes-and-improvements.md), the
 backlog before 2026-09-25, and [`roadmap-shipped.md`](./roadmap-shipped.md), the
 shipped stage write-ups.
 
+## 2026-09-26
+
+- [x] O6: [FEATURE] Workflowy-style notes, Tana-style descriptions. Plain body text under the heading in the org file; shown under the node's text, smaller and subdued, visible when collapsed; added with a shortcut (e.g. Shift+Enter) or from the context menu. Useful for instructions on configuration nodes.
+  - Status: shipped 2026-09-26. Alt+Enter opens a note and goes back to the row (Shift+Enter still makes a first child), on rows, pills and titles; "Add note" / "Edit note" in the menu. Body text after the drawer in the org file, no drawer of its own. Plain text, out of search, skipped by the arrows, as you chose. A day's page shows its note, but a new one is added from the day's row in the month.
+
 ## To 2026-09-25
 
 - [x] O5: [BUG] Multi-values are joined with single spaces in the org file, which breaks any value containing a space. One `:KEY:` line per value. Part 1 Stage 3 needs this first.

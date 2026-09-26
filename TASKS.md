@@ -19,12 +19,11 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
-1. **O6 — Block notes** (M)
-   - [x] [FEATURE] Workflowy-style notes, Tana-style descriptions. Plain body text under the heading in the org file; shown under the node's text, smaller and subdued, visible when collapsed; added with a shortcut (e.g. Shift+Enter) or from the context menu. Useful for instructions on configuration nodes.
-     - Status: shipped 2026-09-26. Alt+Enter opens a note and goes back to the row (Shift+Enter still makes a first child), on rows, pills and titles; "Add note" / "Edit note" in the menu. Body text after the drawer in the org file, no drawer of its own. Plain text, out of search, skipped by the arrows, as you chose. A day's page shows its note, but a new one is added from the day's row in the month.
-2. **O7 — Orphaned Library copies made visible** (S)
+1. **O7 — Orphaned Library copies made visible** (S)
    - [ ] [IMPROVEMENT] Tagging clones a node into the Library. Deleting every tagged instance elsewhere leaves that copy behind, looking like a live clone. Decided 2026-08-27: keep the copy, make it read as orphaned.
-3. **O8 — Task blocks** (M)
+   - [ ] [QUESTION] Decide before planning. Your reading (2026-09-26): a node stays in the Library only while it sits in at least two other places; once it is down to one placement besides the Library, and nothing else links to it, the Library node is removed. Conflicts to settle: it reverses the 2026-08-27 decision above ("keep the copy"), and it differs from SPEC §7.3 (demotion), which keeps any block with a user tag in the Library and says nothing about links. So: does a tag still file a node in the Library?
+   - [ ] [QUESTION] Follows from the one above: nodes added to the Library by hand would have no rule for staying. Proposal: stop manual additions to the Library and add a main section for free-form content not tied to a date ("Scratchpad", "Desktop", name TBD). A new anchor section in the file and the sidebar; plan it with O7.
+2. **O8 — Task blocks** (M)
    - [ ] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
 
 After the queue:
@@ -46,6 +45,8 @@ After the queue:
 - [ ] [BUG] Clicking an empty "+" row: its highlighted background moves down with the "+", then back up to where the caret lands.
 - [ ] [BUG] Backspace skips a mention while the row has focus. In `showoff.org`, on today's node: @-mention Rafael (#pessoa), type a space and more text, then hold Backspace. Expected: the text goes, then the mention, then the caret moves to the row above. Actual: the mention stays and the caret jumps over it to the row above. Once the row loses focus, the mention deletes normally. Same surface as the pill caret rework (plan before code there).
 - [ ] [BUG] Cmd+Right doesn't expand all the way when a properties table is open. Seen on the 25 September 2026 day node in `showoff.org`.
+- [ ] [BUG] Cmd+Right blanks the outline below a point. In the calendar, start with 2026 collapsed and press Cmd+Right four times: everything below "Friday, 25 September" goes blank; scrolling a few pixels brings it all back. Maybe anywhere a large outline is fully expanded. Same gesture as the item above.
+- [ ] [IMPROVEMENT] A click anywhere on a title's line places the caret, including past the end of the text. On a short title you have to hit the end of the last word to add to it.
 - [ ] [QUESTION] Should calendar year, month and day titles get the row's right-click menu? O4 left them out: they use the main sections' title style, and Calendar opens on Today.
 - [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
 - [ ] [FEATURE] Random node.
@@ -58,6 +59,8 @@ After the queue:
 ### Properties & tags
 
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
+- [ ] [BUG] Right-click → Add tag → picking a tag does nothing.
+- [ ] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
 - [ ] [FEATURE] Default values and system variables in properties.
 - [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.

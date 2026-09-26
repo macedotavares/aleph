@@ -655,6 +655,16 @@ the row, a filter or section in the Library, or a count surfaced
 somewhere. Decide when planning; don't invent a new visual primitive
 without checking `design-system.md` first.
 
+**Decide first (raised 2026-09-26)**: the user's reading may replace the
+2026-08-27 decision. A node stays in the Library only while it sits in at
+least two other places; down to one placement besides the Library, with
+nothing else linking to it, the Library node is removed. That reverses
+"keep the copy", and differs from SPEC §7.3 (demotion), which keeps any
+block with a user tag in the Library and ignores links. Settle whether a
+tag still files a node in the Library, and what becomes of nodes added to
+the Library by hand (the proposal: no manual additions, and a new main
+section for free-form content). Both questions are under O7 in `TASKS.md`.
+
 ### Stage O8 — Task blocks: checkbox + completion rollup (M)
 
 **Goal**: any block can be a task with persisted state. The half of the
