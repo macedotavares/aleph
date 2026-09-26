@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Block, PrimitiveType, PropertyValue, ValuesMode } from '@aleph/shared'
-import { generateKeyBetween, optionsApply, suggestionsApply } from '@aleph/shared'
+import { generateKeyBetween, keepsOnlyAPick, optionsApply, suggestionsApply } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
@@ -18,6 +18,7 @@ import { propertyValueRow } from '../lib/decoration.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import {
   addOptionAndPick,
+  createTaggedAndPick,
   draftOverPick,
   isOptionName,
   optionNamedBy,
@@ -74,6 +75,8 @@ interface PropertyValueOutlineItemProps {
   propertyValuesMode?: ValuesMode
   /** Whether to offer values already used for this property. Absent means yes. */
   propertySuggestSaved?: boolean
+  /** For `tagged`: the tag a new name's node gets. */
+  propertyValuesTag?: string | null
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
@@ -114,6 +117,7 @@ function PropertyValueRow({
   propertyMulti,
   propertyValuesMode,
   propertySuggestSaved,
+  propertyValuesTag = null,
   siblingValues,
   selfIndex,
   onAddValue,
@@ -145,7 +149,10 @@ function PropertyValueRow({
   // They arrive as props rather than from `usePropertyDefinitions`, which
   // would fetch every definition in the workspace once per value row and
   // again on every data-version bump.
-  const optionsConstrained = propertyValuesMode === 'fixed' && optionsApply(propertyType)
+  // Fixed options and tagged nodes both keep only a pick; they differ in
+  // what a new name becomes.
+  const optionsConstrained = keepsOnlyAPick(propertyValuesMode) && optionsApply(propertyType)
+  const taggedValues = propertyValuesMode === 'tagged'
   const suggestSaved = (propertySuggestSaved ?? true) && suggestionsApply(propertyType)
   // Typed into since the cell took focus. A fixed property checks only an
   // edit, so a value saved before it was fixed stays until it is changed.
@@ -421,11 +428,14 @@ function PropertyValueRow({
   }, [optionsConstrained, suggestSaved, ambientSuggestResults, resolvedOptions, currentText, blockId])
 
   // A name typed into a fixed property that is not yet one of its options
-  // is offered as a new one, last in the list. Null when nothing is offered.
+  // is offered as a new one, last in the list: added to Options, or, for a
+  // tagged property, made a node with its tag. Null when nothing is offered
+  // (a tagged property with no tag chosen yet has nothing to make).
   const typedName = contentToPlainText(currentText).trim()
   const newOptionName =
     optionsConstrained &&
     propertyDefId !== null &&
+    (!taggedValues || propertyValuesTag !== null) &&
     typedName !== '' &&
     parseSoleLink(currentText) === null &&
     !isOptionName(resolvedOptions.map(ro => ro.block.block), typedName)
@@ -469,7 +479,12 @@ function PropertyValueRow({
     if (propertyDefId === null) return
     isProcessing.current = true
     try {
-      if (await addOptionAndPick(value.id, propertyDefId, name, replacing.get(value.id))) {
+      const prior = replacing.get(value.id)
+      if (taggedValues && propertyValuesTag !== null) {
+        await createTaggedAndPick(value.id, propertyValuesTag, name, prior)
+        replacing.delete(value.id)
+        edited.current = false
+      } else if (await addOptionAndPick(value.id, propertyDefId, name, prior)) {
         replacing.delete(value.id)
         edited.current = false
       }
@@ -477,7 +492,7 @@ function PropertyValueRow({
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [propertyDefId, value.id, bump])
+  }, [propertyDefId, value.id, taggedValues, propertyValuesTag, bump])
 
   const suggestOpen = useCallback(
     (row: RowContext) =>
@@ -630,8 +645,12 @@ function PropertyValueRow({
             results={suggestResults}
             selectedIndex={selectedSuggestIndex}
             onSelect={applySuggestion}
-            newOption={newOptionName}
-            onAddOption={(name) => { void addOption(name) }}
+            create={newOptionName === null ? null : {
+              label: taggedValues
+                ? `New #${propertyValuesTag} "${newOptionName}"`
+                : `Add "${newOptionName}" to options`,
+              onCreate: () => { void addOption(newOptionName) },
+            }}
           />
         ) : null
       }

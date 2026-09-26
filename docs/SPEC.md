@@ -464,6 +464,8 @@ Both kinds are stored in the block's `:PROPERTIES:` drawer in the org file. Both
 
 **Fixed options.** A definition set to Values · Fixed options (`:VALUES: fixed`) takes its options from its `Options` container, and its value cells keep only a pick: typing filters the options and Enter picks the first match; a name that is not an option is offered last as "Add … to options", which adds it and picks it; typing on a pick starts a new one, and the old pick comes back if the edit ends without one; any other text is dropped when the cell is left. A picked value is a reference to the option's block. A value saved before the property was fixed stays until it is edited (`docs/plans/select-property-picker.md`).
 
+**Nodes tagged.** Values · Nodes tagged #project (`:VALUES: tagged`) makes each value a reference to a node carrying the tag. The tag is a search the setting writes into the `Options` container, so the options are those nodes, a node tagged later joins them, and a clause added to the search narrows them. The cell keeps only a pick, like a fixed one; a name that matches no node is offered as "New #project …", which creates a node with the tag (filed in the Library by it) and picks it. A double-click on the value's bullet opens the node (`docs/plans/tagged-reference-values.md`).
+
 ### 5.6 Tasks
 
 Any content block can be a task: a checkbox between its bullet and its text, unticked or ticked. In the org file the state is Org's own keyword, first on the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`); only `TODO` and `DONE`, upper case, are read, and a task earns no drawer for it. A heading whose text starts with "TODO " is a task, so typing "TODO " or "[] " first on a row, or in a hoisted title, makes one.

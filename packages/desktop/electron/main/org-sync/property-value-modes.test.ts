@@ -14,7 +14,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
-import { getOptionsContainer, updatePropertyDefinition } from '../services/blocks.js'
+import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } from '../services/blocks.js'
+import { getSearchQuery, setSearchQuery } from '../services/search.js'
 import { PROPERTY_TYPE_CAPABILITIES, optionsApply, suggestionsApply } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
@@ -297,6 +298,84 @@ describe('declaring a property fixed, and taking it back', () => {
   })
 })
 
+
+describe('a property whose values are nodes with a tag (Part 1, Stage 4)', () => {
+  /** The search nodes in a definition's Options container, with their titles. */
+  function sources(db: ReturnType<typeof openDatabase>, defId: string) {
+    const container = getOptionsContainer(ctxFor(db), defId)
+    return db
+      .prepare(
+        "SELECT b.id AS id, b.content AS title FROM placements p JOIN blocks b ON b.id = p.block_id " +
+          "WHERE p.parent_id = ? AND b.kind = 'search' ORDER BY p.position ASC",
+      )
+      .all(container) as Array<{ id: string; title: string }>
+  }
+
+  it('writes the tag as a search in Options, and reports it', () => {
+    const { def, found } = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const def = updatePropertyDefinition(ctxFor(db), NOTES, { valuesMode: 'tagged', valuesTag: 'project' })
+      return { def, found: sources(db, NOTES).map((s) => ({ ...s, query: getSearchQuery(ctxFor(db), s.id) })) }
+    })
+    expect(def).toMatchObject({ valuesMode: 'tagged', valuesTag: 'project' })
+    expect(found).toEqual([
+      {
+        id: expect.any(String),
+        title: 'Nodes tagged project',
+        query: { filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['project'] }] } },
+      },
+    ])
+  })
+
+  it('survives the org file', () => {
+    const def = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      updatePropertyDefinition(ctxFor(db), NOTES, { valuesMode: 'tagged', valuesTag: 'project' })
+      const text = serializeWorkspace(db)
+      expect(text).toMatch(/:VALUES: tagged\n/)
+      loadWorkspace(db, text)
+      return getPropertyDefinition(ctxFor(db), NOTES)
+    })
+    expect(def).toMatchObject({ valuesMode: 'tagged', valuesTag: 'project' })
+  })
+
+  it('a new tag rewrites the tag clause and keeps the rest of the search', () => {
+    const { query, titles } = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      updatePropertyDefinition(ctx, NOTES, { valuesMode: 'tagged', valuesTag: 'project' })
+      const [source] = sources(db, NOTES)
+      // The user narrows the options with a clause of their own.
+      setSearchQuery(ctx, source!.id, {
+        filter: {
+          kind: 'all',
+          children: [{ kind: 'tag', op: 'has-any', tags: ['project'] }, { kind: 'task', state: 'todo' }],
+        },
+      })
+      updatePropertyDefinition(ctx, NOTES, { valuesTag: 'client' })
+      return { query: getSearchQuery(ctx, source!.id), titles: sources(db, NOTES).map((s) => s.title) }
+    })
+    expect(query).toEqual({
+      filter: {
+        kind: 'all',
+        children: [{ kind: 'tag', op: 'has-any', tags: ['client'] }, { kind: 'task', state: 'todo' }],
+      },
+    })
+    expect(titles).toEqual(['Nodes tagged client'])
+  })
+
+  it('reports no tag for the other modes, and none before one is chosen', () => {
+    const defs = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      const fixed = getPropertyDefinition(ctx, STATUS)
+      const untagged = updatePropertyDefinition(ctx, NOTES, { valuesMode: 'tagged' })
+      return { fixed, untagged }
+    })
+    expect(defs.fixed.valuesTag).toBeNull()
+    expect(defs.untagged).toMatchObject({ valuesMode: 'tagged', valuesTag: null })
+  })
+})
 
 describe('which types the declarations bind on', () => {
   // `:VALUES: fixed` and `:SUGGEST:` both put candidates in front of the user

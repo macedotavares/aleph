@@ -12,7 +12,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 |---|---|
 | **Part 0 — Electron port** | Part A closed 2026-09-22 (Rust deleted). Part B, the visual overhaul, is ungated; A8 is open. |
 | **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
-| **Part 1 — Tag & property layer** | Stages 1–3 shipped; 4–9 open. |
+| **Part 1 — Tag & property layer** | Stages 1–4 shipped; 5–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
 | **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
 | **Part 4 — Semantic search** | Planned 2026-09-26 from a design brief; not sequenced. Five decisions first. |
@@ -190,33 +190,6 @@ settled, and #3 and #4 wait for the stages that touch them.
 - **Number formatting** — locale-aware *display* (vs. the editing
   representation) on read-only views. Currently both are raw.
 
-### Stage 4 — Reference property type, scoped to a tag (M)
-
-**Goal**: a property's value can be a block link, optionally
-constrained to blocks carrying a particular tag (`task.project`
-must be `#project`). Turns properties from form fields into typed
-graph edges.
-
-**Already there**: `block_property_values.ref_block_id` storage;
-org serialization; `PropertyReferenceGroup` for inverse lookup.
-
-**Needed**:
-- `PropertyDefinition.referenceTagFilter?: string` — when set, the
-  picker scopes to blocks carrying that tag.
-- Schema: add `reference_tag_filter TEXT NULL` column to
-  `property_definitions`. Forward-only migration.
-- New `ReferenceValueEditor` — inline picker, fuzzy search over
-  blocks carrying the configured tag (or all blocks if
-  unconfigured). On select, writes the value with `ref_block_id`
-  set. Reuses `@`-mention's autocomplete machinery.
-
-**Search**: `has-any [refBlockId]` already works. Comparison ops
-also already work via the Stage 1 ref-id branch.
-
-**Verification**: define `project` on `#task` with
-`referenceTagFilter: project`, pick a `#project` block, jump from a
-task's project property to the project page.
-
 ### Stage 5 — Inline inverse relations on the referenced block (S)
 
 **Goal**: when you open a `#project`, its tasks appear *inline* as
@@ -346,7 +319,7 @@ prior value returns.
 ### Suggested order
 
 ```
-1, 2, 3 (done) → 4 → 6 → 5 → 8 → 7 → 9
+1, 2, 3, 4 (done) → 6 → 5 → 8 → 7 → 9
 ```
 
 Rationale:

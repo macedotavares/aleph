@@ -21,11 +21,14 @@ planned in `docs/plans/` first.
 - [x] [BUG] [CRITICAL] Removing a tag from a node inside a search result (test 1.4, 2026-09-26) emptied the node's row in Home, and the node was trashed; undo brought back an empty row, which was trashed again. Seen on "Ana Costa" in `showoff.org`; "Marcos Farrajota" only lost its row on screen.
   Status: fixed 2026-09-26. Older than the search: any row that stops being a pill (a clone down to one place, as a tagged node is when its tag goes) got its editor back seeded with the text it had when the row first mounted, blank for a row made with "+"; the blur saved the blank and trashed the node. The editor is now seeded each time it comes back, every rendering of a node follows a tag added or removed in another (it kept showing the removed tag), and blur trashes an empty row only when you emptied it or it had no text: an editor that comes up blank by itself can't take its node with it. The lost text can't come back: "Ana Costa" was saved blank before the trash.
 
-1. **Part 1, Stage 4 — Reference property type, scoped to a tag** (M). A value is a link to a block, optionally one carrying a given tag (`task.project` must be a `#project`).
+1. **Part 1, Stage 4 — Reference property type, scoped to a tag** (M). Planned in [`docs/plans/tagged-reference-values.md`](docs/plans/tagged-reference-values.md).
+   - [x] [FEATURE] A value is a link to a block, optionally one carrying a given tag (`task.project` must be a `#project`).
+     Status: shipped 2026-09-26. A third Values choice, Nodes tagged: pick it, pick the tag, and the row reads "Values · Nodes tagged #project". The cell lists that tag's nodes and keeps only a pick; a new name is offered as `+ New #project "…"`, which makes a node with the tag (the Library files it) and picks it, as one undo step. Double-click a value's bullet to open its node. Values linked to a block without a tag worked already: an @-mention in any value.
+2. **Part 1, Stage 6 — Required fields + apply-tag prompt** (S). Tagging a block prompts at once for its missing required fields.
 
 After the queue:
 
-- **Part 1, tag & property layer** (stages 5–9):
+- **Part 1, tag & property layer** (stages 5, 7–9):
   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
 - **Part 2, publishing**: not started.
 - **Part 4, semantic search**: planned in [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced, with five decisions to take first.
@@ -108,6 +111,7 @@ After the queue:
 
 ### Org file & data integrity
 
+- [ ] [BUG] Aleph writes tags Org can't read: typed names are sanitised to dashes (`nova-etiqueta`), and an Org tag allows letters, digits, `_`, `@`, `#` and `%` only, so Emacs and uniorg read `:nova-etiqueta:` as part of the heading's title. Found 2026-09-26 by the uniorg cross-check on `ACME.org` (heading 1246, "isto   :nova-etiqueta:"), which fails on `main` since.
 - [ ] [BUG] A link label ending in `]` or holding `]]` (a mention of a block titled "Q1 [draft]") should break like drawer values did: `walkLink` ends a label at its first `]]`, and the editor's link pattern admits no `]` in a label. Read from the code, not reproduced. O5 fixed drawer values with Org's own convention (`escapeOrgLabel`); the same helper needs to reach the 71 places that build link syntax. Found 2026-09-25.
 - [ ] [BUG] Children under a property value (Shift+Enter in a value cell) are never written to the org file: the value's block has no placement, so the writer never reaches it from Root, and a restart drops them. Read from the code during O5, not reproduced. Found 2026-09-25.
 - [ ] [BUG] A calendar block gains a Library placement on load. `por este rio acima`, a Sep-22 day block tagged `#album` with three ref-valued properties, comes back from a load and serialize with an extra `*** [[id:…]]` line at the end of the Library. Reproduces headlessly, so it's in `load.ts`'s repair passes (likely resurrection or the tag-template broadcast). Settles after one pass. Found 2026-09-22.

@@ -56,6 +56,24 @@ export async function addOptionAndPick(
 }
 
 /**
+ * A new node carrying `tag`, named `text`, picked, as one undo step: a
+ * name typed into a property whose values are nodes with that tag
+ * (docs/plans/tagged-reference-values.md). The tag files it in the Library.
+ */
+export async function createTaggedAndPick(
+  valueId: string,
+  tag: string,
+  text: string,
+  prior: ValueRef | undefined,
+): Promise<void> {
+  await historyStore.batch('new-tagged-value', async () => {
+    const node = await localDataService.createBlock(text, null, null, generateKeyBetween(null, null))
+    await localDataService.addTag(node.block.id, tag)
+    await pickValue(valueId, prior, node.block)
+  }, valueId)
+}
+
+/**
  * Typing on a pick starts over: a draft holding the typed character, bound
  * to the value outside history. Only the pick that ends the edit is an
  * undo step.

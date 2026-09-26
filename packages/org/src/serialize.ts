@@ -232,7 +232,7 @@ function writeBlock(
       // would add two lines to every definition in the file for no gain,
       // and CLAUDE.md's serialization rules are explicit that the org file
       // stays free of drawer noise nobody needs.
-      if (def.valuesMode === 'fixed') out.push(':VALUES: fixed\n')
+      if (def.valuesMode === 'fixed' || def.valuesMode === 'tagged') out.push(`:VALUES: ${def.valuesMode}\n`)
       if (!def.suggestSaved) out.push(':SUGGEST: false\n')
       out.push(':END:\n')
       for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)

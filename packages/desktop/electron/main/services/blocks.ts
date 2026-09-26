@@ -65,6 +65,7 @@ import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './l
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
+import { setValuesTag, valuesTagOf } from './tagged-values.js'
 
 const MONTH_NAMES: readonly string[] = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -2248,6 +2249,9 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
 
   return rows.map((row) => {
     const id = row[0] as string
+    // An ad-hoc property has no definition, so COALESCE supplies the
+    // defaults: accept anything, offer what has been used before.
+    const declaration = readDeclaration(row, 9)
     const values = valuesMap.get(id) ?? []
     valuesMap.delete(id)
     return {
@@ -2261,10 +2265,9 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       key: row[2] as string,
       propertyType: row[7] as PrimitiveType,
       propertyMulti: (row[8] as number) !== 0,
-      // An ad-hoc property has no definition, so COALESCE supplies the
-      // defaults: accept anything, offer what has been used before.
-      propertyValuesMode: (row[9] as string) === 'fixed' ? 'fixed' : 'freeform',
-      propertySuggestSaved: (row[10] as number) !== 0,
+      propertyValuesMode: declaration.valuesMode,
+      propertySuggestSaved: declaration.suggestSaved,
+      propertyValuesTag: row[4] === null ? null : valuesTagFor(ctx, row[4] as string, declaration.valuesMode),
       isRequired: (row[11] as number) !== 0,
       source: row[3] as PropertySource,
       values,
@@ -2611,10 +2614,16 @@ export function findOrCreatePropertyDefinition(
  * defaults, which are what every pre-declaration property relies on.
  */
 function readDeclaration(row: unknown[], at: number): Pick<PropertyDefinition, 'valuesMode' | 'suggestSaved'> {
+  const mode = row[at] as string
   return {
-    valuesMode: (row[at] as string) === 'fixed' ? 'fixed' : 'freeform',
+    valuesMode: mode === 'fixed' || mode === 'tagged' ? mode : 'freeform',
     suggestSaved: (row[at + 1] as number) !== 0,
   }
+}
+
+/** A `tagged` definition's tag, from its Options search; null for the other modes. */
+function valuesTagFor(ctx: Ctx, defId: string, mode: ValuesMode): string | null {
+  return mode === 'tagged' ? valuesTagOf(ctx, getOptionsContainer(ctx, defId)) : null
 }
 
 export function createPropertyDefinition(
@@ -2647,6 +2656,7 @@ export function createPropertyDefinition(
     // Constraining is a choice the user makes afterwards.
     valuesMode: 'freeform',
     suggestSaved: true,
+    valuesTag: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -2691,8 +2701,12 @@ export function updatePropertyDefinition(
   // Going back to freeform, or retyping to one of those, leaves the container
   // alone: it holds real user blocks, so it stays and simply stops being
   // enforced. Coming back finds the list intact.
-  if (valuesMode === 'fixed' && optionsApply(propType as PrimitiveType)) {
-    ensureOptionsContainer(ctx, id, now)
+  if ((valuesMode === 'fixed' || valuesMode === 'tagged') && optionsApply(propType as PrimitiveType)) {
+    const containerId = ensureOptionsContainer(ctx, id, now)
+    // A tagged property's tag is its Options search (`tagged-values.ts`).
+    if (patch.valuesTag !== undefined && valuesMode === 'tagged') {
+      setValuesTag(ctx, containerId, patch.valuesTag, now)
+    }
   }
   // Update block_properties.key for all properties referencing this definition
   db.prepare(
@@ -2714,6 +2728,7 @@ export function updatePropertyDefinition(
     multi,
     valuesMode,
     suggestSaved,
+    valuesTag: valuesTagFor(ctx, id, valuesMode),
     createdAt: before.createdAt,
     updatedAt: now,
   }
@@ -3152,15 +3167,19 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       'ORDER BY pd.created_at ASC',
     [],
   )
-  return rows.map((row) => ({
-    id: row[0] as string,
-    name: row[1] as string,
-    type: row[2] as PrimitiveType,
-    multi: (row[3] as number) !== 0,
-    ...readDeclaration(row, 4),
-    createdAt: row[6] as number,
-    updatedAt: row[7] as number,
-  }))
+  return rows.map((row) => {
+    const declaration = readDeclaration(row, 4)
+    return {
+      id: row[0] as string,
+      name: row[1] as string,
+      type: row[2] as PrimitiveType,
+      multi: (row[3] as number) !== 0,
+      ...declaration,
+      valuesTag: valuesTagFor(ctx, row[0] as string, declaration.valuesMode),
+      createdAt: row[6] as number,
+      updatedAt: row[7] as number,
+    }
+  })
 }
 
 export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition {
@@ -3176,12 +3195,14 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
   if (row === undefined) {
     throw AppError.notFound(id)
   }
+  const declaration = readDeclaration(row, 4)
   return {
     id: row[0] as string,
     name: row[1] as string,
     type: row[2] as PrimitiveType,
     multi: (row[3] as number) !== 0,
-    ...readDeclaration(row, 4),
+    ...declaration,
+    valuesTag: valuesTagFor(ctx, id, declaration.valuesMode),
     createdAt: row[6] as number,
     updatedAt: row[7] as number,
   }

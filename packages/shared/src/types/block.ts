@@ -144,12 +144,21 @@ export interface BlockTag {
  *
  * `freeform` — anything the user types.
  * `fixed` — only what the definition's `Options` container holds.
+ * `tagged` — nodes carrying a tag (Part 1 Stage 4,
+ *   docs/plans/tagged-reference-values.md). The tag is the one a search
+ *   node in the `Options` container asks for, so the options are those
+ *   nodes, and a new name becomes a node with that tag.
  *
  * Declared, never inferred. Before this existed the constraint was derived
  * as `resolvedOptions.length > 0`, so a definition that happened to gain a
  * child silently became a picker with no way to say otherwise.
  */
-export type ValuesMode = 'freeform' | 'fixed'
+export type ValuesMode = 'freeform' | 'fixed' | 'tagged'
+
+/** A property whose cells keep only a pick: fixed options, or tagged nodes. */
+export function keepsOnlyAPick(mode: ValuesMode | undefined): boolean {
+  return mode === 'fixed' || mode === 'tagged'
+}
 
 export interface PropertyDefinition {
   id: string           // block ID (it's a real block under * Properties)
@@ -167,6 +176,12 @@ export interface PropertyDefinition {
    * still want to surface values it held before the option list existed.
    */
   suggestSaved: boolean
+  /**
+   * For `tagged`: the tag its `Options` search asks for, read from that
+   * search node's first tag clause. Null when there is none yet, and for
+   * the other modes.
+   */
+  valuesTag: string | null
   createdAt: number
   updatedAt: number
 }
@@ -178,6 +193,8 @@ export interface PropertyDefinitionPatch {
   multi?: boolean
   valuesMode?: ValuesMode
   suggestSaved?: boolean
+  /** Point the `Options` search of a `tagged` property at this tag. */
+  valuesTag?: string
 }
 
 export interface TagSchemaProperty {
@@ -438,6 +455,8 @@ export interface BlockProperty {
   // fetching every definition per row would be one IPC call per value.
   propertyValuesMode: ValuesMode
   propertySuggestSaved: boolean
+  /** The definition's `valuesTag`: what a new name in a `tagged` cell is tagged with. */
+  propertyValuesTag: string | null
   // True when this property is marked required on at least one of the
   // block's tags (Stage 6). Empty value cells render with a "required"
   // affordance to surface the constraint in-place.

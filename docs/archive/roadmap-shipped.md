@@ -210,6 +210,41 @@ options are stored as plain strings.
 `Backlog/Todo/Doing/Done`, set values across a few tasks, filter by
 `status has-any [Doing, Todo]`.
 
+### Stage 4 — Reference property type, scoped to a tag (M) ✅ (shipped 2026-09-26)
+
+**Built** ([`plans/tagged-reference-values.md`](../plans/tagged-reference-values.md)):
+the column, the field and the new editor were superseded. A value was
+already a node, and a search in the `Options` container already scoped the
+options to a tag. What shipped is a third Values mode, Nodes tagged
+(`:VALUES: tagged`), that writes that search for you and reads "Values ·
+Nodes tagged #project"; and `+ New #project "…"` for a name that matches no
+node. The write-up below is as planned.
+
+**Goal**: a property's value can be a block link, optionally
+constrained to blocks carrying a particular tag (`task.project`
+must be `#project`). Turns properties from form fields into typed
+graph edges.
+
+**Already there**: `block_property_values.ref_block_id` storage;
+org serialization; `PropertyReferenceGroup` for inverse lookup.
+
+**Needed**:
+- `PropertyDefinition.referenceTagFilter?: string` — when set, the
+  picker scopes to blocks carrying that tag.
+- Schema: add `reference_tag_filter TEXT NULL` column to
+  `property_definitions`. Forward-only migration.
+- New `ReferenceValueEditor` — inline picker, fuzzy search over
+  blocks carrying the configured tag (or all blocks if
+  unconfigured). On select, writes the value with `ref_block_id`
+  set. Reuses `@`-mention's autocomplete machinery.
+
+**Search**: `has-any [refBlockId]` already works. Comparison ops
+also already work via the Stage 1 ref-id branch.
+
+**Verification**: define `project` on `#task` with
+`referenceTagFilter: project`, pick a `#project` block, jump from a
+task's project property to the project page.
+
 ### Files most touched (reference)
 
 - `packages/shared/src/types/block.ts` — PropertyDefinition,

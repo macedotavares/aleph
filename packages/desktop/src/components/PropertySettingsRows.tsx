@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
 import { capabilitiesFor } from '@aleph/shared'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
+import { useSearchTags } from '../hooks/useSearchTags.js'
 import { ContextMenu } from './ContextMenu.js'
 
 // A property definition's settings, as rows inside the outline.
@@ -42,6 +43,8 @@ const MULTI_CHOICES: Choice<boolean>[] = [
 const VALUES_CHOICES: Choice<ValuesMode>[] = [
   { value: 'freeform', label: 'Freeform' },
   { value: 'fixed', label: 'Fixed options' },
+  // Nodes carrying a tag (Part 1 Stage 4, docs/plans/tagged-reference-values.md).
+  { value: 'tagged', label: 'Nodes tagged' },
 ]
 
 const SUGGEST_CHOICES: Choice<boolean>[] = [
@@ -61,38 +64,49 @@ function SettingsBullet() {
 }
 
 /**
- * One setting. The VALUE is the affordance — click the word, pick from the
- * popover. Nothing is right-aligned, which is the whole point.
+ * A setting's value: the word, and the popover it opens. `autoOpen` opens
+ * it as it appears, for a choice that asks a question of its own (Nodes
+ * tagged asks which tag).
  */
-function SettingRow<T>({
+function ChoiceButton<T>({
   label,
   value,
   choices,
   onPick,
+  emptyLabel = '—',
+  autoOpen = false,
 }: {
   label: string
   value: T
   choices: Choice<T>[]
   onPick: (next: T) => void | Promise<void>
+  emptyLabel?: string
+  autoOpen?: boolean
 }) {
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const current = choices.find(c => c.value === value)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
+  // Anchored under the word rather than at the pointer: the word is what
+  // the user aimed at, and the list should line up with it.
+  const anchorAt = (el: HTMLElement) => {
+    const rect = el.getBoundingClientRect()
+    return { x: rect.left, y: rect.bottom + 4 }
+  }
+
   // A second press on the word closes the list.
   const toggle = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation()
-    const rect = e.currentTarget.getBoundingClientRect()
-    // Anchored under the word rather than at the pointer: the word is what
-    // the user aimed at, and the list should line up with it.
-    setMenuPos(prev => (prev ? null : { x: rect.left, y: rect.bottom + 4 }))
+    const pos = anchorAt(e.currentTarget)
+    setMenuPos(prev => (prev ? null : pos))
   }, [])
 
+  useEffect(() => {
+    if (autoOpen && triggerRef.current) setMenuPos(anchorAt(triggerRef.current))
+  }, [autoOpen])
+
   return (
-    <div className="settings-row">
-      <SettingsBullet />
-      <span className="settings-row-label">{label}</span>
-      <span className="settings-row-separator" aria-hidden="true">·</span>
+    <>
       <button
         type="button"
         ref={triggerRef}
@@ -102,7 +116,7 @@ function SettingRow<T>({
         aria-haspopup="listbox"
         aria-label={`${label}: ${current?.label ?? 'unset'}`}
       >
-        {current?.label ?? '—'}
+        {current?.label ?? emptyLabel}
       </button>
       {menuPos && (
         <ContextMenu
@@ -127,6 +141,35 @@ function SettingRow<T>({
           ))}
         </ContextMenu>
       )}
+    </>
+  )
+}
+
+/**
+ * One setting. The VALUE is the affordance — click the word, pick from the
+ * popover. Nothing is right-aligned, which is the whole point. `after`
+ * follows the value on the same line (the tag of Nodes tagged).
+ */
+function SettingRow<T>({
+  label,
+  value,
+  choices,
+  onPick,
+  after,
+}: {
+  label: string
+  value: T
+  choices: Choice<T>[]
+  onPick: (next: T) => void | Promise<void>
+  after?: ReactNode
+}) {
+  return (
+    <div className="settings-row">
+      <SettingsBullet />
+      <span className="settings-row-label">{label}</span>
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <ChoiceButton label={label} value={value} choices={choices} onPick={onPick} />
+      {after}
     </div>
   )
 }
@@ -141,6 +184,9 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
     },
     [update, propertyId],
   )
+
+  // The workspace's tags, for a property whose values are nodes with one.
+  const { tags } = useSearchTags(def?.valuesMode === 'tagged' ? '' : null)
 
   if (!def) return null
   // `Values` and `Suggest saved` only where they bind. A boolean already
@@ -168,6 +214,17 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           value={def.valuesMode}
           choices={VALUES_CHOICES}
           onPick={(valuesMode) => patch({ valuesMode })}
+          after={def.valuesMode === 'tagged' && (
+            <ChoiceButton
+              label="Tag"
+              value={def.valuesTag}
+              choices={tags.map(tag => ({ value: tag as string | null, label: `#${tag}` }))}
+              onPick={(tag) => (tag === null ? undefined : patch({ valuesTag: tag }))}
+              emptyLabel="a tag…"
+              // Nodes tagged asks which tag the moment it is chosen.
+              autoOpen={def.valuesTag === null && tags.length > 0}
+            />
+          )}
         />
       )}
       {caps.suggestions && (

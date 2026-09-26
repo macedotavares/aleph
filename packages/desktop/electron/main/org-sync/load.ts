@@ -268,7 +268,8 @@ function loadPropertyDefinitions(
     // pair that reproduces what every property did before the flags existed.
     // An unrecognised :VALUES: falls back to freeform: the safe direction is
     // the one that accepts what the user types.
-    const valuesMode = block.propValuesMode === 'fixed' ? 'fixed' : 'freeform'
+    const valuesMode =
+      block.propValuesMode === 'fixed' || block.propValuesMode === 'tagged' ? block.propValuesMode : 'freeform'
     const suggestSaved = block.propSuggest ?? true
 
     insertBlock.run(defId, block.content, block.note, createdAt, now)
