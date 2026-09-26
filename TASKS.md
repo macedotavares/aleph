@@ -12,29 +12,18 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- [IMPROVEMENT] when the usar deletes a tag that is in use, the warning modal should offer to replace it with another one.
-- [IMPROVEMENT] add a title to the Schema section. (like Home and Library)
-- [IMPROVEMENT] Let's make the app's architecure friendlier and simpler to new users, not by hiding the library altogether from hem, but by moving it from the sidebar to the user menu. same for Schema. The sidebar keeps Home|Calendar|Graph. push back if you disagree with something. warn me of pitfalls. I've deleted the related [QUESTION]] from the Outliner open issues.
-
 ## Next up
 
-The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
-first.
+Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
+order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
+planned in `docs/plans/` first.
 
-1. **O8 — Task blocks** (M)
-   - [x] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
-     Status: shipped 2026-09-26. `TODO` / `DONE` on the heading. Cmd+Enter cycles: a box, ticked, taken off; a click ticks it; "Add checkbox" / "Remove checkbox" in the menu; "[] " or "TODO " typed first on a row or a title makes one; Enter on a task makes another, and Enter on an empty task ends the list; Cmd+Enter on a selection works on every row. A finished task is struck and muted, and "2/5" follows the text of any row with tasks directly under it. Content only: anchors, calendar nodes, schema, search nodes and value cells take no box.
-
-2. **O8b — Tasks in search nodes** (M). Asked for 2026-09-26; planned in [`docs/plans/o8b-tasks-in-search.md`](docs/plans/o8b-tasks-in-search.md).
-   - [x] [FEATURE] A search node finds tasks: a "+ Task" criterion, "Task is any / open / done", with Not. A ticked result stays in the list until the view reloads.
-     Status: shipped 2026-09-26. "Task is open / is done / is a task / is not done / is not a task" (Not is one of the choices, as on the Tag row). A ticked result stays, struck through, until you leave the view and come back.
-   - [x] [FEATURE] Record when a task was done, as Org's `CLOSED: [date]` line under its heading, and add "Done" to the Date criterion, so "done in the last 7 days" is a search.
-     Status: shipped 2026-09-26. Written in local time, as Emacs does; unticking takes the line away. Tasks ticked before today have no date, so "Done" searches leave them out.
+1. **Part 1, Stage 3 — Select / multi-select property type** (S). Decide the roadmap's cross-cutting concerns first (Part 1, "decide once, before Stage 3").
+   - [ ] [FEATURE] A property type for picking from a list, single and multi.
 
 After the queue:
 
-- **Part 1, tag & property layer** (stages 3–9):
-  - [ ] [FEATURE] A property type for picking from a list, single and multi (Stage 3).
+- **Part 1, tag & property layer** (stages 4–9):
   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
 - **Part 2, publishing**: not started.
 - **Ledgers**: open items in [`architecture-audit.md`](docs/architecture-audit.md) (R3, R4, R5, R6, R9, R12) and [`design-system.md`](docs/design-system.md).
@@ -74,6 +63,8 @@ After the queue:
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
 - [ ] [FEATURE] A property definition's note shown as help text in its value cells, as Tana does with field descriptions. Follows O6.
+- [ ] [IMPROVEMENT] When a tag in use is deleted, the warning offers to replace it with another tag. Plan it: a replace is a merge, so it needs answers for nodes that already carry the other tag, for the fields the old tag bound, and for saved queries, which a rename rewrites and a delete leaves alone ([`docs/plans/tag-deletion.md`](docs/plans/tag-deletion.md)).
+- [ ] [IMPROVEMENT] A title on the Schema section, like Home's and Library's.
 
 ### Search
 
@@ -101,12 +92,15 @@ After the queue:
 ### Sidebar
 
 - [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
+- [ ] [IMPROVEMENT] Move the Library and Schema from the sidebar to the user menu, so the sidebar keeps Home, Calendar and Graph. The aim: an app friendlier and simpler for new users, with the Library still in reach. Replaces the Outliner [QUESTION] about hiding the Library.
+  Claude, 2026-09-26: agreed for Schema, which is configuration and sits well beside the theme and workspace switcher. The Library is content: every tagged node, clone, link target and orphan files itself there (O7), and it is the only place orphans show, with their count. In a menu that pile grows unseen, and a user menu is where people look for account and app settings. Proposed: Schema to the menu; the Library stays in the sidebar, last, under a divider. If it goes to the menu anyway, the entry shows the orphan count. Also: the e2e helper `gotoSection` opens sections from the sidebar, so the specs need another route.
 
 ### App & settings
 
 - [ ] [BUG] macOS Mission Control: the window renders correctly at first, but dragged to another Desktop space it turns blank (invisible, transparent), with only its shadow showing.
 - [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
+- [ ] [IMPROVEMENT] Workspace names without the ".org" extension, in the picker and in the recent files list.
 
 ### Styling
 

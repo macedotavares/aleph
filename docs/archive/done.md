@@ -9,6 +9,12 @@ shipped stage write-ups.
 
 ## 2026-09-26
 
+- [x] O8b: [FEATURE] A search node finds tasks: a "+ Task" criterion, "Task is any / open / done", with Not. A ticked result stays in the list until the view reloads.
+  - Status: shipped 2026-09-26. "Task is open / is done / is a task / is not done / is not a task" (Not is one of the choices, as on the Tag row). A ticked result stays, struck through, until you leave the view and come back. Replaced the same day by live search results: it stays until your next click outside the search node.
+- [x] O8b: [FEATURE] Record when a task was done, as Org's `CLOSED: [date]` line under its heading, and add "Done" to the Date criterion, so "done in the last 7 days" is a search.
+  - Status: shipped 2026-09-26. Written in local time, as Emacs does; unticking takes the line away. Tasks ticked before today have no date, so "Done" searches leave them out.
+- [x] O8: [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
+  - Status: shipped 2026-09-26. `TODO` / `DONE` on the heading. Cmd+Enter cycles: a box, ticked, taken off; a click ticks it; "Add checkbox" / "Remove checkbox" in the menu; "[] " or "TODO " typed first on a row or a title makes one; Enter on a task makes another, and Enter on an empty task ends the list; Cmd+Enter on a selection works on every row. A finished task is struck and muted, and "2/5" follows the text of any row with tasks directly under it. Content only: anchors, calendar nodes, schema, search nodes and value cells take no box.
 - [x] O7: [FEATURE] Home: a new main section, first in the sidebar, for the user's permanent outline. The Library takes no manual rows: nothing is created, moved, dragged, pasted or indented into it.
   - Status: shipped 2026-09-26. `** Home` is Root's first child, added to an existing file on load; the app still opens on Today. The Library has no `+` row; Enter, Tab, Shift+Tab, merges and drag stop at its top level, a multi-line paste there joins into the row's text, and Move to… offers Today and Home. The main process refuses any write into it (`assertNotIntoLibrary`).
 - [x] O7: [IMPROVEMENT] The Library files itself, and holds four kinds of node: tagged nodes; clones (untagged, in two or more places outside it; at one, the Library place goes); link targets with no place of their own (nodes made from an @-mention, link targets the loader rebuilds); and orphans. Deleting a node's last place outside the Library sends it to the trash. Nothing moves to Home by itself.

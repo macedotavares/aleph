@@ -20,8 +20,9 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
 
 When the user asks "what's next?", the answer is the first stage under
-**Next up** in `TASKS.md`, which mirrors Part 3's queue below, unless they
-name something else. Check the audit and design-system ledgers alongside it.
+**Next up** in `TASKS.md`, unless they name something else. It mirrored
+Part 3's queue until that completed; since 2026-09-26 it follows Part 1's
+suggested order. Check the audit and design-system ledgers alongside it.
 
 Each stage ships as its own PR with a planning pass first. **Don't batch
 stages.**
