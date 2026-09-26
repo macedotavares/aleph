@@ -71,8 +71,8 @@ describe('describeRecents', () => {
     const a = file('a.org')
     const gone = join(dir, 'gone.org')
     const [first, second] = describeRecents([a, gone], a, dir)
-    expect(first).toMatchObject({ name: 'a.org', displayDir: '~', exists: true, current: true })
-    expect(second).toMatchObject({ name: 'gone.org', exists: false, current: false })
+    expect(first).toMatchObject({ name: 'a', displayDir: '~', exists: true, current: true })
+    expect(second).toMatchObject({ name: 'gone', exists: false, current: false })
   })
 })
 

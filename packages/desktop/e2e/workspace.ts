@@ -89,18 +89,22 @@ export async function launchWith(org: string): Promise<Workspace> {
 }
 
 /**
- * Open a section by its sidebar label.
+ * Open a section by its label.
  *
- * `Tags` and `Properties` are no longer sidebar entries — they are the two
- * segments of the Schema section — so those two labels take the extra click
- * through the switcher. Call sites keep naming the destination they mean.
+ * The sidebar holds Home, Calendar and Graph; the Library and Schema open
+ * from the profile menu. `Tags` and `Properties` are the two segments of
+ * the Schema section, so those two labels take the extra click through the
+ * switcher. Call sites keep naming the destination they mean.
  */
 export async function gotoSection(page: Page, label: string): Promise<void> {
   const segment = label === 'Tags' || label === 'Properties'
-  await page
-    .locator('.sidebar-item-label', { hasText: segment ? 'Schema' : label })
-    .first()
-    .click()
+  const section = segment ? 'Schema' : label
+  if (section === 'Library' || section === 'Schema') {
+    await page.locator('.titlebar-profile').click()
+    await page.locator('.app-menu-item[role="menuitem"]', { hasText: section }).click()
+  } else {
+    await page.locator('.sidebar-item-label', { hasText: section }).first().click()
+  }
   await page.waitForTimeout(400)
   if (segment) {
     await page.locator('.segmented-option', { hasText: label }).first().click()

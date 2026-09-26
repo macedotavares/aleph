@@ -64,7 +64,8 @@ After the queue:
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
 - [ ] [FEATURE] A property definition's note shown as help text in its value cells, as Tana does with field descriptions. Follows O6.
 - [ ] [IMPROVEMENT] When a tag in use is deleted, the warning offers to replace it with another tag. Plan it: a replace is a merge, so it needs answers for nodes that already carry the other tag, for the fields the old tag bound, and for saved queries, which a rename rewrites and a delete leaves alone ([`docs/plans/tag-deletion.md`](docs/plans/tag-deletion.md)).
-- [ ] [IMPROVEMENT] A title on the Schema section, like Home's and Library's.
+- [x] [IMPROVEMENT] A title on the Schema section, like Home's and Library's.
+  Status: shipped 2026-09-26. "Schema" in the section-title style, above the Tags · Properties switcher, at the section's top level; inside a tag or a property the switcher and the node's own title show, as before.
 
 ### Search
 
@@ -92,15 +93,17 @@ After the queue:
 ### Sidebar
 
 - [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
-- [ ] [IMPROVEMENT] Move the Library and Schema from the sidebar to the user menu, so the sidebar keeps Home, Calendar and Graph. The aim: an app friendlier and simpler for new users, with the Library still in reach. Replaces the Outliner [QUESTION] about hiding the Library.
-  Claude, 2026-09-26: agreed for Schema, which is configuration and sits well beside the theme and workspace switcher. The Library is content: every tagged node, clone, link target and orphan files itself there (O7), and it is the only place orphans show, with their count. In a menu that pile grows unseen, and a user menu is where people look for account and app settings. Proposed: Schema to the menu; the Library stays in the sidebar, last, under a divider. If it goes to the menu anyway, the entry shows the orphan count. Also: the e2e helper `gotoSection` opens sections from the sidebar, so the specs need another route.
+- [x] [IMPROVEMENT] Move the Library and Schema from the sidebar to the user menu, so the sidebar keeps Home, Calendar and Graph. The aim: an app friendlier and simpler for new users, with the Library still in reach. Replaces the Outliner [QUESTION] about hiding the Library.
+  Claude, 2026-09-26: agreed for Schema, which is configuration and sits well beside the appearance settings. The Library is content: every tagged node, clone, link target and orphan files itself there (O7), and it is the only place orphans show, with their count. In a menu that pile grows unseen, and a user menu is where people look for account and app settings. Proposed: Schema to the menu; the Library stays in the sidebar, last, under a divider. If it goes to the menu anyway, the entry shows the orphan count. Also: the e2e helper `gotoSection` opens sections from the sidebar, so the specs need another route.
+  Status: shipped 2026-09-26, on trial: you chose to try it and revert if it gets in the way. The profile menu opens with Library and Schema, then Appearance; the open one is marked. The sidebar holds Home, Calendar and Graph. Not done: the orphan count on the Library entry, proposed above.
 
 ### App & settings
 
 - [ ] [BUG] macOS Mission Control: the window renders correctly at first, but dragged to another Desktop space it turns blank (invisible, transparent), with only its shadow showing.
 - [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
-- [ ] [IMPROVEMENT] Workspace names without the ".org" extension, in the picker and in the recent files list.
+- [x] [IMPROVEMENT] Workspace names without the ".org" extension, in the picker and in the recent files list.
+  Status: shipped 2026-09-26. The sidebar's workspace trigger and each recent row show the name alone; the full path stays in their tooltips.
 
 ### Styling
 

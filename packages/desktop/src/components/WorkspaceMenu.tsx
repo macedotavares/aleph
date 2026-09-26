@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { workspaceName } from '@aleph/shared'
 import { ContextMenu } from './ContextMenu.js'
 import { RecentWorkspaceRow } from './RecentWorkspaceRow.js'
 import { useWorkspaceSwitcher } from '../hooks/useWorkspaceSwitcher.js'
-
-function basename(path: string): string {
-  const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-  return i >= 0 ? path.slice(i + 1) : path
-}
 
 const ITEM = '[role="menuitem"]'
 
@@ -118,7 +114,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
         title={path ? `Workspace: ${path}` : 'Pick a workspace'}
       >
         <span className="sidebar-workspace-trigger-name">
-          {busy ? 'Loading…' : path ? basename(path) : 'No workspace'}
+          {busy ? 'Loading…' : path ? workspaceName(path) : 'No workspace'}
         </span>
         <span className="material-symbols-rounded sidebar-workspace-trigger-icon" aria-hidden="true">
           unfold_more

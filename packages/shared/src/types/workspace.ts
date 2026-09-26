@@ -8,7 +8,7 @@ export interface WorkspaceStatus {
 /** One entry in the workspace switcher's recent list. */
 export interface RecentWorkspace {
   path: string
-  /** The file name, e.g. `notes.org`. */
+  /** The workspace's name (`workspaceName`), e.g. `notes` for `notes.org`. */
   name: string
   /** The parent folder, with the home directory shown as `~`. */
   displayDir: string
@@ -16,4 +16,14 @@ export interface RecentWorkspace {
   exists: boolean
   /** The workspace this launch has open (or tried to, when it is missing). */
   current: boolean
+}
+
+/**
+ * A workspace as the app names it: the file name without `.org`, which
+ * every workspace has. The path stays in the tooltips.
+ */
+export function workspaceName(path: string): string {
+  const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  const file = i >= 0 ? path.slice(i + 1) : path
+  return file.length > 4 && file.toLowerCase().endsWith('.org') ? file.slice(0, -4) : file
 }

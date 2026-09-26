@@ -66,6 +66,27 @@ test('Home comes first in the sidebar, and the app still opens on Today', async 
   }
 })
 
+test('the sidebar keeps Home, Calendar and Graph; the Library and Schema open from the profile menu', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await expect(page.locator('.sidebar-item-label')).toHaveText(['Home', 'Calendar', 'Graph'])
+    // The workspace goes by its name, without the extension.
+    await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText('workspace')
+    await gotoSection(page, 'Library')
+    await expect(page.locator('.section-title')).toHaveText('Library')
+    await expect(page.locator('.sidebar-item--active')).toHaveCount(0)
+    // Schema has a title of its own now, above the switcher.
+    await gotoSection(page, 'Schema')
+    await expect(page.locator('.section-title')).toHaveText('Schema')
+    await expect(page.locator('.schema-switcher')).toBeVisible()
+    await page.locator('.titlebar-profile').click()
+    await expect(page.locator('.app-menu-item[aria-current="page"]')).toHaveText(/Schema/)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the Library takes no rows by hand: no +, and Enter does nothing', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws

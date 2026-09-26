@@ -13,7 +13,6 @@ import {
   useNavigationContext,
 } from './contexts/NavigationContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
-import type { Section } from './contexts/NavigationContext.js'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
@@ -23,6 +22,8 @@ import { workspaceService } from './services/workspace-service.js'
 import { WorkspaceMenu } from './components/WorkspaceMenu.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
+import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
+import { SectionIcon } from './components/SectionIcon.js'
 import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
@@ -106,28 +107,6 @@ function MainTitlebar({
   )
 }
 
-const SECTION_LABELS: Record<Section, string> = {
-  home: 'Home',
-  calendar: 'Calendar',
-  library: 'Library',
-  schema: 'Schema',
-  graph: 'Graph',
-}
-
-const SECTIONS: Section[] = ['home', 'calendar', 'library', 'schema', 'graph']
-
-const SECTION_ICONS: Record<Section, string> = {
-  home: 'home',
-  calendar: 'calendar_today',
-  library: 'library_books',
-  schema: 'schema',
-  graph: 'hub',
-}
-
-function SectionIcon({ section }: { section: Section }) {
-  return <span className="material-symbols-rounded">{SECTION_ICONS[section]}</span>
-}
-
 function CalendarTodayButton() {
   const { view, navigateToBlock } = useNavigationContext()
   // Hide the shortcut while we're already on today's day node — the
@@ -199,7 +178,7 @@ function Sidebar({
       <div className="sidebar-titlebar" />
       <div className="sidebar-sections">
         <WorkspaceMenu path={workspacePath} />
-        {SECTIONS.map(s => {
+        {SIDEBAR_SECTIONS.map(s => {
           const className = `sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`
           // Calendar gets a secondary right-aligned button that jumps
           // straight to today's day node, regardless of the section's
@@ -437,8 +416,9 @@ function AppContent() {
       // `Fields` / `Template` containers under it were unreachable. A tag is a
       // block; this renders it as one.
       //
-      // No `title`: the switcher above carries the screen's identity, and a
-      // "Tags" heading under a selected "Tags" segment says it twice.
+      // No `title` here: "Schema" sits above the switcher, which names the
+      // half, and a "Tags" heading under a selected "Tags" segment would say
+      // it twice.
       const blockId = SEGMENT_ROOT[view.segment ?? 'tags']
       body = <Outliner key={`root:${blockId}`} rootId={blockId} />
     } else if (section === 'home') {
@@ -456,6 +436,12 @@ function AppContent() {
 
   return (
     <>
+      {/* The section's name, as Home and the Library show theirs: at its top
+          level only, where a section view is what is open. It names the
+          section; the switcher below names the half, so neither repeats. */}
+      {view.type === 'section' && view.section === 'schema' && (
+        <div className="section-title">{SECTION_LABELS.schema}</div>
+      )}
       {/* Fixed chrome: present at every depth inside Schema, so drilling into
           a tag still shows which half of the configuration it belongs to. */}
       {activeSection === 'schema' && <SchemaSwitcher />}

@@ -1,9 +1,9 @@
 // The recent-workspaces list. Pure apart from the filesystem checks, so it
 // can be tested without Electron.
 
-import type { RecentWorkspace } from '@aleph/shared'
+import { workspaceName, type RecentWorkspace } from '@aleph/shared'
 import { existsSync, realpathSync } from 'node:fs'
-import { basename, dirname, resolve, sep } from 'node:path'
+import { dirname, resolve, sep } from 'node:path'
 
 export const MAX_RECENTS = 5
 
@@ -48,7 +48,7 @@ export function describeRecents(
   const current = currentPath === null ? null : canonicalPath(currentPath)
   return list.map(path => ({
     path,
-    name: basename(path),
+    name: workspaceName(path),
     displayDir: displayDir(path, home),
     exists: existsSync(path),
     current: canonicalPath(path) === current,

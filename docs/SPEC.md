@@ -488,7 +488,7 @@ The user's own outline, first in the sidebar: where a permanent, stable structur
 
 ### 6.3 Library
 
-The workspace's registry, kept by the app. The user writes nothing into it directly: no new rows, and nothing moved, dragged, pasted or indented in as a direct child. Moving a row out of it (to Home, with Move to…) is allowed, and inside a Library node everything works as anywhere else. It holds four kinds of node:
+The workspace's registry, kept by the app, opened from the profile menu (the sidebar holds Home, Calendar and Graph). The user writes nothing into it directly: no new rows, and nothing moved, dragged, pasted or indented in as a direct child. Moving a row out of it (to Home, with Move to…) is allowed, and inside a Library node everything works as anywhere else. It holds four kinds of node:
 
 - **Tagged nodes**, while they carry a user tag.
 - **Clones**: untagged nodes in two or more places outside the Library. A pin in Favorites is not a place; a row whose whole content is a link to the node is.
@@ -507,7 +507,7 @@ The day node is the one original of its date. Every mention of a date is a link 
 
 ### 6.5 Schema
 
-The workspace's configuration home, and the parent of the Tags and Properties anchors (`** Schema` under Root, with `*** Tags` and `*** Properties` beneath it). It is structural only: the UI surfaces it as one sidebar entry whose two segments are Tags and Properties, and it never appears as a breadcrumb or a row of its own.
+The workspace's configuration home, and the parent of the Tags and Properties anchors (`** Schema` under Root, with `*** Tags` and `*** Properties` beneath it). It is structural only: the UI surfaces it as one section, opened from the profile menu beside the Library, titled "Schema" above its two segments, Tags and Properties, and it never appears as a breadcrumb or a row of its own.
 
 Nothing under Schema is filed in the Library. A tag block and a property definition are configuration; they render in every properties table where they are used, and the Library holds content only. Option blocks below a definition are the exception — they are ordinary value nodes and keep their Library entries.
 

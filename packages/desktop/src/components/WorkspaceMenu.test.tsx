@@ -18,9 +18,9 @@ vi.mock('../services/workspace-service.js', () => ({ workspaceService: service }
 import { WorkspaceMenu } from './WorkspaceMenu.js'
 
 const RECENTS: RecentWorkspace[] = [
-  { path: '/u/a/ACME.org', name: 'ACME.org', displayDir: '~/a', exists: true, current: true },
-  { path: '/u/b/notes.org', name: 'notes.org', displayDir: '~/b', exists: true, current: false },
-  { path: '/u/c/gone.org', name: 'gone.org', displayDir: '~/c', exists: false, current: false },
+  { path: '/u/a/ACME.org', name: 'ACME', displayDir: '~/a', exists: true, current: true },
+  { path: '/u/b/notes.org', name: 'notes', displayDir: '~/b', exists: true, current: false },
+  { path: '/u/c/gone.org', name: 'gone', displayDir: '~/c', exists: false, current: false },
 ]
 
 function press(el: Element): void {
@@ -31,7 +31,7 @@ function press(el: Element): void {
 
 async function openMenu(): Promise<void> {
   render(<WorkspaceMenu path="/u/a/ACME.org" />)
-  await act(async () => press(screen.getByRole('button', { name: /ACME\.org/ })))
+  await act(async () => press(screen.getByRole('button', { name: /ACME/ })))
 }
 
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]')
@@ -56,8 +56,8 @@ describe('WorkspaceMenu', () => {
   it('lists the recents, then New and Open', async () => {
     await openMenu()
     const labels = screen.getAllByRole('menuitem').map(i => i.textContent ?? '')
-    expect(labels[0]).toContain('ACME.org')
-    expect(labels[1]).toContain('notes.org')
+    expect(labels[0]).toContain('ACME')
+    expect(labels[1]).toContain('notes')
     expect(labels[2]).toContain('Not found')
     expect(labels[3]).toContain('New workspace')
     expect(labels[4]).toContain('Open')
@@ -65,42 +65,42 @@ describe('WorkspaceMenu', () => {
 
   it('switches to another workspace', async () => {
     await openMenu()
-    await act(async () => press(row('notes.org')))
+    await act(async () => press(row('notes')))
     expect(service.setPath).toHaveBeenCalledWith('/u/b/notes.org')
   })
 
   it('does nothing for the current or a missing workspace', async () => {
     await openMenu()
-    await act(async () => press(row('ACME.org')))
-    await act(async () => press(row('gone.org')))
+    await act(async () => press(row('ACME')))
+    await act(async () => press(row('gone')))
     expect(service.setPath).not.toHaveBeenCalled()
   })
 
   it('offers no remove button on the current workspace', async () => {
     await openMenu()
-    expect(screen.queryByLabelText('Remove ACME.org from recent workspaces')).toBeNull()
-    expect(screen.getByLabelText('Remove notes.org from recent workspaces')).toBeTruthy()
+    expect(screen.queryByLabelText('Remove ACME from recent workspaces')).toBeNull()
+    expect(screen.getByLabelText('Remove notes from recent workspaces')).toBeTruthy()
   })
 
   it('removes an entry and keeps the menu open', async () => {
     await openMenu()
     await act(async () =>
-      press(screen.getByLabelText('Remove gone.org from recent workspaces')),
+      press(screen.getByLabelText('Remove gone from recent workspaces')),
     )
     expect(service.forgetRecent).toHaveBeenCalledWith('/u/c/gone.org')
-    expect(screen.queryByText('gone.org')).toBeNull()
+    expect(screen.queryByText('gone')).toBeNull()
     expect(menu()).not.toBeNull()
   })
 
   it('removes the focused entry on Delete and moves focus to the next row', async () => {
     await openMenu()
-    const notes = row('notes.org')
+    const notes = row('notes')
     notes.focus()
     await act(async () => {
       fireEvent.keyDown(notes, { key: 'Delete' })
     })
     expect(service.forgetRecent).toHaveBeenCalledWith('/u/b/notes.org')
-    expect(document.activeElement).toBe(row('gone.org'))
+    expect(document.activeElement).toBe(row('gone'))
   })
 
   it('creates a workspace from the Save dialog', async () => {
@@ -113,7 +113,7 @@ describe('WorkspaceMenu', () => {
   it('reopens with the error when a switch fails', async () => {
     service.setPath.mockRejectedValue(new Error('Workspace must be a .org file'))
     await openMenu()
-    await act(async () => press(row('notes.org')))
+    await act(async () => press(row('notes')))
     expect(menu()).not.toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('must be a .org file')
   })

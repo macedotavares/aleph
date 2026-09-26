@@ -1,5 +1,5 @@
-// The appearance menu: does it open, choose, dismiss, and stay usable from
-// the keyboard.
+// The profile menu: the Library and Schema, then the appearance. Does it
+// open, choose, dismiss, and stay usable from the keyboard.
 //
 // The toggle case is the one worth writing down. `ContextMenu` dismisses on
 // any outside mousedown, and the button that opened it is outside it, so a
@@ -8,8 +8,24 @@
 // the two are driven together.
 
 import { describe, expect, it, beforeEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render as renderUi, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { NavigationProvider, useNavigationContext } from '../contexts/NavigationContext.js'
 import { ProfileMenu } from './ProfileMenu.js'
+
+/** The section open, as the sidebar would light it. */
+function ActiveSection() {
+  return <output data-testid="active-section">{useNavigationContext().activeSection}</output>
+}
+
+function render(ui: ReactElement) {
+  return renderUi(
+    <NavigationProvider>
+      {ui}
+      <ActiveSection />
+    </NavigationProvider>,
+  )
+}
 
 /** A full press, as a pointer produces it. The mousedown is what matters. */
 function press(el: Element): void {
@@ -18,10 +34,13 @@ function press(el: Element): void {
   fireEvent.click(el)
 }
 
-const trigger = (): HTMLElement => screen.getByLabelText('Profile and settings')
+const trigger = (): HTMLElement => screen.getByRole('button', { name: 'Profile and settings' })
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]')
 const items = (): HTMLButtonElement[] => [
   ...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+]
+const sections = (): HTMLButtonElement[] => [
+  ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
 ]
 
 describe('ProfileMenu', () => {
@@ -110,28 +129,46 @@ describe('ProfileMenu', () => {
     }
   })
 
-  it('moves focus onto the current choice when it opens', () => {
+  it('opens the Library and Schema, which the sidebar leaves out', () => {
+    render(<ProfileMenu />)
+    press(trigger())
+    expect(sections().map(i => i.textContent)).toEqual(['library_booksLibrary', 'schemaSchema'])
+    press(sections()[0] as HTMLElement)
+    expect(screen.getByTestId('active-section')).toHaveTextContent('library')
+    expect(menu()).toBeNull()
+    press(trigger())
+    // The open one is marked as the page you are on.
+    expect(sections()[0]).toHaveAttribute('aria-current', 'page')
+    press(sections()[1] as HTMLElement)
+    expect(screen.getByTestId('active-section')).toHaveTextContent('schema')
+  })
+
+  it('moves focus onto the first entry when it opens', () => {
     // The menu portals to the end of <body>, so without this a keyboard user
     // would tab through the entire document to reach what they just opened.
     render(<ProfileMenu />)
     press(trigger())
-    expect(document.activeElement?.textContent).toContain('Match system')
+    expect(document.activeElement?.textContent).toContain('Library')
   })
 
-  it('walks the items with the arrow keys, wrapping at both ends', () => {
+  it('walks the entries with the arrow keys, across both groups, wrapping at both ends', () => {
     render(<ProfileMenu />)
     press(trigger())
     const menuEl = menu() as HTMLElement
+    fireEvent.keyDown(menuEl, { key: 'ArrowDown' })
+    expect(document.activeElement?.textContent).toContain('Schema')
+    fireEvent.keyDown(menuEl, { key: 'ArrowDown' })
+    expect(document.activeElement?.textContent).toContain('Match system')
     fireEvent.keyDown(menuEl, { key: 'ArrowDown' })
     expect(document.activeElement?.textContent).toContain('Light')
     fireEvent.keyDown(menuEl, { key: 'ArrowDown' })
     expect(document.activeElement?.textContent).toContain('Dark')
     fireEvent.keyDown(menuEl, { key: 'ArrowDown' })
-    expect(document.activeElement?.textContent).toContain('Match system')
+    expect(document.activeElement?.textContent).toContain('Library')
     fireEvent.keyDown(menuEl, { key: 'ArrowUp' })
     expect(document.activeElement?.textContent).toContain('Dark')
     fireEvent.keyDown(menuEl, { key: 'Home' })
-    expect(document.activeElement?.textContent).toContain('Match system')
+    expect(document.activeElement?.textContent).toContain('Library')
     fireEvent.keyDown(menuEl, { key: 'End' })
     expect(document.activeElement?.textContent).toContain('Dark')
   })
