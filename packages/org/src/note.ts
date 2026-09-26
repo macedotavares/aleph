@@ -1,10 +1,13 @@
 // A block's note: plain text written as body lines under its heading, after
 // the drawer and before the children (O6, docs/plans/o6-block-notes.md).
 
-/** A line the parser would read as a heading or a drawer marker. */
-const STRUCTURAL = /^,*(\*+( |$)|:PROPERTIES:$|:END:$)/u
+/**
+ * A line the parser would read as a heading, a drawer marker, or a task's
+ * `CLOSED:` planning line (O8b) when it lands directly under the heading.
+ */
+const STRUCTURAL = /^,*(\*+( |$)|:PROPERTIES:$|:END:$|CLOSED: )/u
 /** The same line with the comma `escapeNoteLine` put in front of it. */
-const ESCAPED = /^,+(\*+( |$)|:PROPERTIES:$|:END:$)/u
+const ESCAPED = /^,+(\*+( |$)|:PROPERTIES:$|:END:$|CLOSED: )/u
 
 /**
  * Org's comma escape: a note line that would read as structure (`* x`, a bare

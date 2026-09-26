@@ -1231,7 +1231,14 @@ export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): str
     if (row.kind !== null && row.kind !== '') throw AppError.invalidInput(`a ${row.kind} block cannot be a task`)
     if (parents.length === 0) throw AppError.invalidInput('a block with no place in the outline cannot be a task')
   }
-  db.prepare('UPDATE blocks SET task_state = ?, updated_at = ? WHERE id = ?').run(state, nowMs(), id)
+  // When it was done (O8b): stamped on ticking, kept while it stays done,
+  // cleared on anything else. Written as Org's `CLOSED:` line.
+  const now = nowMs()
+  db.prepare(
+    'UPDATE blocks SET task_state = ?, ' +
+      "closed_at = CASE WHEN ? = 'done' THEN (CASE WHEN task_state = 'done' THEN closed_at ELSE ? END) ELSE NULL END, " +
+      'updated_at = ? WHERE id = ?',
+  ).run(state, state, now, now, id)
   ctx.requestOrgSync()
   return parents
 }

@@ -3,7 +3,7 @@
 // turns a filter into a list of `BlockWithPlacement` rows for the
 // outliner to render as children of the search node.
 
-import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, TaskFilterState, TypedValue } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, TAGS_BLOCK_ID, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
@@ -74,6 +74,7 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
     case 'relation':
     case 'text':
     case 'time':
+    case 'task':
       break
     case 'property': {
       if (node.propertyId === undefined || node.propertyId === null) {
@@ -219,7 +220,19 @@ export function translate(node: FilterNode, params: string[]): string {
       return textSql(node.text, node.exact ?? false, params)
     case 'time':
       return timeSql(node, params)
+    case 'task':
+      return taskSql(node.state)
   }
+}
+
+/**
+ * Tasks (O8b): any task, the open ones, the done ones. Binds nothing. `IS`
+ * compares NULL as a value, so under Not a plain row counts as "not done".
+ */
+function taskSql(state: TaskFilterState): string {
+  if (state === 'todo') return "b.task_state IS 'todo'"
+  if (state === 'done') return "b.task_state IS 'done'"
+  return 'b.task_state IS NOT NULL'
 }
 
 // ---------------------------------------------------------------------------
@@ -323,7 +336,17 @@ function localDayStart(date: string | undefined): number | null {
 }
 
 function timeSql(node: Extract<FilterNode, { kind: 'time' }>, params: string[]): string {
-  const column = node.field === 'created' ? 'b.created_at' : 'b.updated_at'
+  // `done` reads when a task was ticked (O8b). A block with no such time
+  // fails the comparison outright, so wrapped in Not it matches: a plain row
+  // is "not done this week".
+  if (node.field === 'done') {
+    const inner = timeComparisonSql('b.closed_at', node, params)
+    return `(b.closed_at IS NOT NULL AND ${inner})`
+  }
+  return timeComparisonSql(node.field === 'created' ? 'b.created_at' : 'b.updated_at', node, params)
+}
+
+function timeComparisonSql(column: string, node: Extract<FilterNode, { kind: 'time' }>, params: string[]): string {
   if (node.op === 'within') {
     const days = node.days ?? 0
     if (!(days > 0)) return '1=0'

@@ -291,6 +291,10 @@ export function runMigrations(db: Database): void {
   // V22: a block's task state (O8): NULL on a plain block, 'todo' or 'done'
   // on a task. Every existing block starts plain.
   addColumnIfMissing(db, 'blocks', 'task_state', 'ALTER TABLE blocks ADD COLUMN task_state TEXT;')
+  // V23: when a task was ticked (O8b), epoch ms, kept as Org's `CLOSED:`
+  // line. NULL on anything that isn't a done task, and on a task ticked
+  // before this existed.
+  addColumnIfMissing(db, 'blocks', 'closed_at', 'ALTER TABLE blocks ADD COLUMN closed_at INTEGER;')
 
   if (version < schema.SCHEMA_VERSION) {
     db.prepare('DELETE FROM schema_version').run()

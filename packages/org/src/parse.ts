@@ -29,7 +29,7 @@
 import { parseHeadingTags } from './heading-tags.js'
 import { parseTaskKeyword } from './task-keyword.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
-import { parseCreatedValue } from './timestamp.js'
+import { parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock } from './types.js'
 import type { TaskState } from '@aleph/shared'
 
@@ -74,6 +74,9 @@ interface Accum {
   templateSourceId: string | null
   noteLines: string[]
   task: TaskState | null
+  closedAt: number | null
+  /** Lines read since the heading, to spot a planning line right under it. */
+  bodyLines: number
 }
 
 function emptyAccum(): Accum {
@@ -97,6 +100,8 @@ function emptyAccum(): Accum {
     templateSourceId: null,
     noteLines: [],
     task: null,
+    closedAt: null,
+    bodyLines: 0,
   }
 }
 
@@ -133,6 +138,7 @@ export function parse(content: string): OrgBlock[] {
       templateSourceId: cur.templateSourceId,
       note: normalizeNote(cur.noteLines.join('\n')),
       task: cur.task,
+      closedAt: cur.closedAt,
     })
   }
 
@@ -163,6 +169,19 @@ export function parse(content: string): OrgBlock[] {
         continue
       }
     }
+
+    // A task's `CLOSED: [...]` line (O8b) is Org's planning line: only
+    // directly under the heading. Anywhere else, or with more on the line
+    // (SCHEDULED, DEADLINE), it is note text as before.
+    if (hasBlock && cur.bodyLines === 0 && t.startsWith('CLOSED: ')) {
+      const closedAt = parseOrgLocalTimestamp(t.slice('CLOSED: '.length))
+      if (closedAt !== null) {
+        cur.closedAt = closedAt
+        cur.bodyLines += 1
+        continue
+      }
+    }
+    if (hasBlock) cur.bodyLines += 1
 
     // Exact equality on the trimmed-right line: an indented ":PROPERTIES:"
     // never opens a drawer. Matching Rust here is what keeps round-trips

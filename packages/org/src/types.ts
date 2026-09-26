@@ -57,6 +57,11 @@ export interface OrgBlock {
    * 'done'. Null on a plain heading. Stripped from `content`.
    */
   task: TaskState | null
+  /**
+   * When the task was done (O8b), epoch ms, from a `CLOSED: [...]` line
+   * directly under the heading. Null when there is none.
+   */
+  closedAt: number | null
 }
 
 /**

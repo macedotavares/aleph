@@ -80,6 +80,12 @@ export type FilterNode =
       exact?: boolean
     }
   | {
+      // Tasks (O8b): every task, the open ones (`todo`), or the done ones.
+      // Not + any finds plain rows.
+      kind: 'task'
+      state: TaskFilterState
+    }
+  | {
       kind: 'time'
       field: TimeField
       // `before` / `after` a local day (`date`, `YYYY-MM-DD` or `today`),
@@ -103,7 +109,12 @@ export type SearchRelation =
   | 'linked-from'
   | 'references'
 
-export type TimeField = 'created' | 'edited'
+// `done` is when a task was ticked (O8b), kept as Org's `CLOSED:` line; a
+// block that isn't a done task has no such time and never matches.
+export type TimeField = 'created' | 'edited' | 'done'
+
+/** Which tasks a task clause matches (O8b). */
+export type TaskFilterState = 'any' | 'todo' | 'done'
 
 export interface SearchQuery {
   filter: FilterNode | null

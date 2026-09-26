@@ -468,11 +468,11 @@ Any content block can be a task: a checkbox between its bullet and its text, unt
 
 - **Cmd/Ctrl+Enter** cycles, as Org's own key does: a plain row gets an unticked box, an unticked box is ticked, a ticked one is taken off. A click on the box ticks and unticks it. The row menu's "Add checkbox" / "Remove checkbox" adds or takes it off. On a selection, Cmd/Ctrl+Enter gives every plain row a box when all are plain, and otherwise ticks every box, or takes them all off when all are ticked.
 - **Enter on a task makes another task.** Enter on an empty task takes its box off and leaves the row where it is; the next Enter outdents it, the way a checklist ends.
-- **A finished task** is struck through and muted; what is under it is unchanged.
+- **A finished task** is struck through and muted; what is under it is unchanged. When it was ticked is kept as Org's planning line, `CLOSED: [2026-09-26 Sat 14:05]`, directly under the heading and in local time, as Emacs writes it; unticking takes the line away. A task ticked before this was kept has no date.
 - **Any row with tasks directly under it** shows how many are done, "2/5", right after its text, open or collapsed.
 - **Only content.** Anchors, calendar years, months and days, tag blocks, property definitions, containers, search nodes and value cells take no checkbox.
 
-The box appears wherever the block renders: outlines, references, search results and the hoisted title. A tag that makes its nodes tasks, with the box mapped onto a field, is Part 1 Stage 9.
+The box appears wherever the block renders: outlines, references, search results and the hoisted title. A search node finds tasks with its Task criterion, and when they were done with the Date criterion's "Done" field (§6.7). A tag that makes its nodes tasks, with the box mapped onto a field, is Part 1 Stage 9.
 
 ---
 
@@ -518,6 +518,8 @@ Schema-level field definitions. Defined on supertags or assigned ad hoc. Stored 
 ### 6.7 Search Nodes
 
 Live, reactive filtered views. Query by type, property values, full text, date ranges, relative queries, schema or ad hoc properties. List view only for MVP. Rendering layer decoupled from query layer. Post-MVP: semantic vector matching mode.
+
+**Tasks** (§5.6): the Task criterion reads "Task is open / is done / is a task / is not done / is not a task", and the Date criterion's "Done" field asks when a task was ticked ("Done in the last 7 days"). A task ticked in a result list stays there, struck through, until the view reloads, so a tick by mistake is undone where it happened.
 
 **Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own.
 

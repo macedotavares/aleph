@@ -13,7 +13,7 @@
 import { flattenOrgLabel, parseOrgLink } from './links.js'
 import { noteBodyLines } from './note.js'
 import { taskKeywordPrefix } from './task-keyword.js'
-import { formatOrgTimestamp } from './timestamp.js'
+import { formatOrgLocalTimestamp, formatOrgTimestamp } from './timestamp.js'
 import {
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
@@ -135,6 +135,10 @@ function writeBlock(
   // A task's keyword goes between the stars and the text (O8).
   const task = data.taskStates.get(blockId)
   out.push(`${'*'.repeat(level)} ${taskKeywordPrefix(task)}${content}${tagSuffix}\n`)
+  // When it was done (O8b): Org's planning line, directly under the heading
+  // and before the drawer, as Emacs writes it.
+  const closedAt = data.closedAt.get(blockId)
+  if (closedAt !== undefined) out.push(`CLOSED: ${formatOrgLocalTimestamp(closedAt)}\n`)
 
   const kind = data.blockKinds.get(blockId)
   const templateTag = data.templateTags.get(blockId)

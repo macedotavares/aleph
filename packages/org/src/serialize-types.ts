@@ -59,6 +59,8 @@ export interface SerializeData {
   notes: Map<string, string>
   /** blockId -> its task state (O8). Plain blocks are absent. */
   taskStates: Map<string, TaskState>
+  /** blockId -> when it was done (O8b), epoch ms. Written as `CLOSED:`. */
+  closedAt: Map<string, number>
 }
 
 export function emptySerializeData(): SerializeData {
@@ -80,6 +82,7 @@ export function emptySerializeData(): SerializeData {
     isTemplateSource: new Set(),
     notes: new Map(),
     taskStates: new Map(),
+    closedAt: new Map(),
   }
 }
 

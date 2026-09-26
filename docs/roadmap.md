@@ -14,7 +14,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
 | **Part 1 — Tag & property layer** | Stages 1–2 shipped; 3–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
-| **Part 3 — Outliner fundamentals** | O1–O8 shipped 2026-09-26. **O8b is next**: tasks in search nodes. |
+| **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -608,6 +608,7 @@ under Next up.
 | O6 | Block notes | 2026-09-26 | [`o6-block-notes.md`](./plans/o6-block-notes.md) |
 | O7 | Home, and a Library that files itself | 2026-09-26 | [`o7-home-and-library.md`](./plans/o7-home-and-library.md) |
 | O8 | Task blocks: checkbox and count | 2026-09-26 | [`o8-task-blocks.md`](./plans/o8-task-blocks.md) |
+| O8b | Tasks in search nodes | 2026-09-26 | [`o8b-tasks-in-search.md`](./plans/o8b-tasks-in-search.md) |
 
 ### Suggested order
 
@@ -638,16 +639,6 @@ Rationale:
   Part 3 and it's gated on O5's serializer work. Everything before it
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
-
-### Stage O8b — Tasks in search nodes (M)
-
-**Asked for 2026-09-26 (user), the day O8 shipped**, as O2b followed O2: a
-task that can't be found is half a feature. A search node gains a Task
-criterion ("Task is any / open / done", with Not), and Aleph records when a
-task was done, as Org's `CLOSED:` line, so the Date criterion can ask for
-"Done within 7 days". A ticked result stays in its list until the view
-reloads. All three decisions are in the plan:
-[`plans/o8b-tasks-in-search.md`](./plans/o8b-tasks-in-search.md).
 
 ### Decisions log
 

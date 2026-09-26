@@ -3,8 +3,9 @@
 A follow-on to O8, as O2b followed O2: the user asked, the day O8 shipped,
 to make tasks findable through search nodes (2026-09-26).
 
-**Status: planned 2026-09-26; the three questions answered the same day,
-each with the recommended option.**
+**Status: shipped 2026-09-26.** The three questions were answered the same
+day, each with the recommended option. What the build changed is under
+"Built" at the end.
 
 ## What it is
 
@@ -107,3 +108,23 @@ which will set the same state, so this criterion finds those tasks too.
 ## Docs
 
 SPEC §5.6 and §6.7 (search nodes); `TASKS.md` and the roadmap gain O8b.
+
+## Built (2026-09-26)
+
+- **Not is one of the row's choices**, as on the Tag row: "is open", "is
+  done", "is a task", "is not done", "is not a task". Clause rows have no
+  shared Not switch, which this plan had assumed. A query holding another
+  pairing ("not open") shows as itself.
+- **The clause is null-safe** (`task_state IS 'done'`), so "is not done"
+  includes plain rows. The Done field is guarded the same way: a block with
+  no done time fails the comparison and passes under Not.
+- **`CLOSED:` is written and read in local time**, as Emacs writes it;
+  `:CREATED:` stays UTC. A day name in another language, or no time, still
+  reads. A `CLOSED:` line with more on it (`SCHEDULED:`) stays note text.
+- **A note line starting with "CLOSED: "** is written with Org's comma
+  escape, so it can never be read back as a done time.
+- **A done time on a task that isn't done** (Emacs unticked it and kept the
+  line) is dropped on load. Ticking again stamps a new one; re-ticking an
+  already ticked task keeps the old one.
+- **A ticked result stays** because a tick refreshes the rows under the
+  task's own parents; the search's list refreshes when the view comes back.

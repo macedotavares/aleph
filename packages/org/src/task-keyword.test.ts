@@ -63,3 +63,48 @@ describe('a task through the writer (O8)', () => {
     expect(back).toMatchObject({ task: 'todo', content: '' })
   })
 })
+
+describe("a done task's CLOSED line (O8b)", () => {
+  it('reads it directly under the heading, in local time', () => {
+    const [, task] = parse('* Root\n** DONE Call the plumber\nCLOSED: [2026-09-26 Sat 14:05]\nbring the key\n')
+    expect(task?.closedAt).toBe(new Date(2026, 8, 26, 14, 5).getTime())
+    expect(task?.note).toBe('bring the key')
+  })
+
+  it('accepts a localised day name or no time; anything else stays note', () => {
+    const [, a] = parse('* Root\n** DONE x\nCLOSED: [2026-09-26 sáb]\n')
+    expect(a?.closedAt).toBe(new Date(2026, 8, 26).getTime())
+    const [, b] = parse('* Root\n** DONE x\nCLOSED: [2026-09-26 Sat 14:05] SCHEDULED: <2026-09-25>\n')
+    expect(b?.closedAt).toBeNull()
+    expect(b?.note).toBe('CLOSED: [2026-09-26 Sat 14:05] SCHEDULED: <2026-09-25>')
+    const [, c] = parse('* Root\n** DONE x\nfirst\nCLOSED: [2026-09-26 Sat 14:05]\n')
+    expect(c?.closedAt).toBeNull()
+  })
+
+  it('writes it under the heading and before the drawer, and reads it back', () => {
+    const data = emptySerializeData()
+    const at = new Date(2026, 8, 26, 14, 5).getTime()
+    data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
+    data.blocks.set('t', ['Call the plumber', 0])
+    data.children.set(ROOT_BLOCK_ID, ['t'])
+    data.taskStates.set('t', 'done')
+    data.closedAt.set('t', at)
+    data.tags.set('t', ['home'])
+    const text = serialize(data)
+    expect(text).toContain('** DONE Call the plumber  :home:\nCLOSED: [2026-09-26 Sat 14:05]\n:PROPERTIES:\n')
+    const [, back] = parse(text)
+    expect(back).toMatchObject({ task: 'done', closedAt: at, tags: ['home'] })
+  })
+
+  it('escapes a note line that would read as one', () => {
+    const data = emptySerializeData()
+    data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
+    data.blocks.set('t', ['plain', 0])
+    data.children.set(ROOT_BLOCK_ID, ['t'])
+    data.notes.set('t', 'CLOSED: [2026-09-26 Sat 14:05]')
+    const text = serialize(data)
+    expect(text).toContain('** plain\n,CLOSED: [2026-09-26 Sat 14:05]\n')
+    const [, back] = parse(text)
+    expect(back).toMatchObject({ closedAt: null, note: 'CLOSED: [2026-09-26 Sat 14:05]' })
+  })
+})

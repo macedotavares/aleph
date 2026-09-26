@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, TimeField, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -38,6 +38,7 @@ export type ClauseDraft =
     }
   | { id: string; kind: 'relation'; relation: SearchRelation; target: string; not: boolean }
   | { id: string; kind: 'text'; text: string; exact: boolean; not: boolean }
+  | { id: string; kind: 'task'; state: TaskFilterState; not: boolean }
   | {
       id: string
       kind: 'time'
@@ -77,6 +78,8 @@ function clauseToFilter(
   } else if (c.kind === 'text') {
     if (c.text.trim() === '') return null
     inner = { kind: 'text', text: c.text.trim(), ...(c.exact ? { exact: true } : {}) }
+  } else if (c.kind === 'task') {
+    inner = { kind: 'task', state: c.state }
   } else if (c.kind === 'time') {
     if (c.op === 'within') {
       if (!(c.days > 0)) return null
@@ -169,6 +172,9 @@ function filterToClause(
   }
   if (inner.kind === 'text') {
     return { id: nextDraftId(), kind: 'text', text: inner.text, exact: inner.exact ?? false, not }
+  }
+  if (inner.kind === 'task') {
+    return { id: nextDraftId(), kind: 'task', state: inner.state, not }
   }
   if (inner.kind === 'time') {
     return {
@@ -732,6 +738,11 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 }
               >
                 + Date
+              </DashedAddButton>
+              <DashedAddButton
+                onClick={() => addClause({ id: nextDraftId(), kind: 'task', state: 'todo', not: false })}
+              >
+                + Task
               </DashedAddButton>
             </div>
           </div>

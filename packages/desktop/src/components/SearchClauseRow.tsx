@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { ChipPicker } from './picker/ChipPicker.js'
@@ -256,6 +256,8 @@ export function SearchClauseRow({
         <RelationClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'text' ? (
         <TextClauseEditor clause={clause} onChange={onChange} />
+      ) : clause.kind === 'task' ? (
+        <TaskClauseEditor clause={clause} onChange={onChange} />
       ) : (
         <TimeClauseEditor clause={clause} onChange={onChange} />
       )}
@@ -501,8 +503,56 @@ function TextClauseEditor({
 }
 
 // ---------------------------------------------------------------------------
-// Date clause (O2b): created / edited before or after a day, or in the last
-// N days.
+// Task clause (O8b): which tasks match. Not is one of the choices, as on the
+// tag row, so the row reads as a sentence.
+// ---------------------------------------------------------------------------
+
+type TaskChoice = { key: string; label: string; state: TaskFilterState; not: boolean }
+
+const TASK_CHOICES: TaskChoice[] = [
+  { key: 'open', label: 'is open', state: 'todo', not: false },
+  { key: 'done', label: 'is done', state: 'done', not: false },
+  { key: 'any', label: 'is a task', state: 'any', not: false },
+  { key: 'not-done', label: 'is not done', state: 'done', not: true },
+  { key: 'not-any', label: 'is not a task', state: 'any', not: true },
+]
+
+function TaskClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'task' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  const current = TASK_CHOICES.find((c) => c.state === clause.state && c.not === clause.not)
+  // A query written by hand can hold a pairing the list doesn't offer
+  // ("not open"); it shows as itself and stays until changed.
+  const choices = current
+    ? TASK_CHOICES
+    : [...TASK_CHOICES, { key: 'stored', label: `is not ${clause.state === 'todo' ? 'open' : clause.state}`, state: clause.state, not: clause.not }]
+  const selected = current ?? choices[choices.length - 1]!
+  return (
+    <div className="search-clause-body">
+      <span className="search-clause-subject">Task</span>
+      <select
+        className="search-clause-op-select"
+        value={selected.key}
+        onChange={(e) => {
+          const pick = choices.find((c) => c.key === e.target.value)
+          if (pick) onChange({ state: pick.state, not: pick.not })
+        }}
+      >
+        {choices.map((c) => (
+          <option key={c.key} value={c.key}>{c.label}</option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Date clause (O2b): created / edited / done before or after a day, or in
+// the last N days.
 // ---------------------------------------------------------------------------
 
 function TimeClauseEditor({
@@ -523,10 +573,11 @@ function TimeClauseEditor({
       <select
         className="search-clause-op-select"
         value={clause.field}
-        onChange={(e) => onChange({ field: e.target.value as 'created' | 'edited' })}
+        onChange={(e) => onChange({ field: e.target.value as TimeField })}
       >
         <option value="created">Created</option>
         <option value="edited">Edited</option>
+        <option value="done">Done</option>
       </select>
       <select
         className="search-clause-op-select"

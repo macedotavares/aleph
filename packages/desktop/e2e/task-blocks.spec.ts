@@ -53,7 +53,8 @@ test('Cmd+Enter adds a box, ticks it, and takes it off; the parent counts it; th
     await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'true')
     await expect(row(page, 'Book flights')).toHaveClass(/is-task-done/)
     await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '1/1')
-    await expect.poll(() => org(ws.dir)).toContain('**** DONE Book flights\n**** Book hotel\n')
+    // Ticked, it carries when it was done (O8b).
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\*\* DONE Book flights\nCLOSED: \[[^\]]+\]\n\*\*\*\* Book hotel\n/)
 
     // The caret stayed in the row: a third Cmd+Enter takes the box off.
     await page.keyboard.press('Meta+Enter')

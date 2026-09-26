@@ -81,3 +81,32 @@ export function parseCreatedValue(raw: string): number | null {
 
   return null
 }
+
+/**
+ * A task's `CLOSED:` stamp (O8b), in LOCAL time: Emacs writes it that way,
+ * so a line written by either one reads the same in the other. `:CREATED:`
+ * stays UTC, its own long-standing contract.
+ */
+export function formatOrgLocalTimestamp(epochMs: number): string {
+  const d = new Date(Number.isFinite(epochMs) ? epochMs : 0)
+  return (
+    `[${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    ` ${DOW[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}]`
+  )
+}
+
+/**
+ * The inverse, lenient where Emacs varies: the day name may be localised
+ * and the time left out. Null for anything else.
+ */
+export function parseOrgLocalTimestamp(raw: string): number | null {
+  const m = /^\[(\d{4})-(\d{2})-(\d{2})(?: [^\s\]]+)?(?: (\d{2}):(\d{2}))?\]$/u.exec(raw.trim())
+  if (!m) return null
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3])
+  const h = m[4] !== undefined ? Number(m[4]) : 0
+  const min = m[5] !== undefined ? Number(m[5]) : 0
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || min > 59) return null
+  const dt = new Date(y, mo - 1, d, h, min)
+  if (dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null
+  return dt.getTime()
+}

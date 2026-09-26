@@ -14,6 +14,7 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 - [IMPROVEMENT] when the usar deletes a tag that is in use, the warning modal should offer to replace it with another one.
 - [IMPROVEMENT] add a title to the Schema section. (like Home and Library)
+- [IMPROVEMENT] Let's make the app's architecure friendlier and simpler to new users, not by hiding the library altogether from hem, but by moving it from the sidebar to the user menu. same for Schema. The sidebar keeps Home|Calendar|Graph. push back if you disagree with something. warn me of pitfalls. I've deleted the related [QUESTION]] from the Outliner open issues.
 
 ## Next up
 
@@ -25,8 +26,10 @@ first.
      Status: shipped 2026-09-26. `TODO` / `DONE` on the heading. Cmd+Enter cycles: a box, ticked, taken off; a click ticks it; "Add checkbox" / "Remove checkbox" in the menu; "[] " or "TODO " typed first on a row or a title makes one; Enter on a task makes another, and Enter on an empty task ends the list; Cmd+Enter on a selection works on every row. A finished task is struck and muted, and "2/5" follows the text of any row with tasks directly under it. Content only: anchors, calendar nodes, schema, search nodes and value cells take no box.
 
 2. **O8b — Tasks in search nodes** (M). Asked for 2026-09-26; planned in [`docs/plans/o8b-tasks-in-search.md`](docs/plans/o8b-tasks-in-search.md).
-   - [ ] [FEATURE] A search node finds tasks: a "+ Task" criterion, "Task is any / open / done", with Not. A ticked result stays in the list until the view reloads.
-   - [ ] [FEATURE] Record when a task was done, as Org's `CLOSED: [date]` line under its heading, and add "Done" to the Date criterion, so "done in the last 7 days" is a search.
+   - [x] [FEATURE] A search node finds tasks: a "+ Task" criterion, "Task is any / open / done", with Not. A ticked result stays in the list until the view reloads.
+     Status: shipped 2026-09-26. "Task is open / is done / is a task / is not done / is not a task" (Not is one of the choices, as on the Tag row). A ticked result stays, struck through, until you leave the view and come back.
+   - [x] [FEATURE] Record when a task was done, as Org's `CLOSED: [date]` line under its heading, and add "Done" to the Date criterion, so "done in the last 7 days" is a search.
+     Status: shipped 2026-09-26. Written in local time, as Emacs does; unticking takes the line away. Tasks ticked before today have no date, so "Done" searches leave them out.
 
 After the queue:
 
@@ -58,7 +61,6 @@ After the queue:
 - [ ] [QUESTION] What starts the breadcrumb trail: a root label, an icon, an image? Raised with the sticky breadcrumbs above.
 - [ ] [FEATURE] Honour the OS text expansion shortcuts and the spellchecking that work out of the box in other Electron apps. Four editors set `spellcheck=false` today, with no recorded reason.
 - [ ] [FEATURE] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision.
-- [ ] [QUESTION] Hide the Library and keep it for internal use only? Today, Home, search nodes and global search may be enough. The hard case: you write "i'm reading @Plato" in today's node and Plato is created there; how and where do you open it later to add content? As built in O7, Plato is a link target filed in the Library, and you reach it by its link or through search. Conflicts with O7: the "Orphan" chip and the "All · Orphans" filter assume a Library you can see, so orphans would need another way to be found. Raised 2026-09-26.
 - [ ] [IMPROVEMENT] Feedback when a gesture does nothing on purpose (Backspace at the start of a top-level Library row, Enter there, Tab on a first row): a visual bell such as the row wiggling, maybe with a short message that doesn't get in the way, a toast at the bottom right or a status-bar line. Most of these no-ops came with O7. A toast or a status bar is a new visual primitive, so it starts in `design-system.md`.
 
 ### Properties & tags

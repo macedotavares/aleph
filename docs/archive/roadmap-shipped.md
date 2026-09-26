@@ -586,3 +586,22 @@ after O5 if tasks become urgent, since O6/O7 don't block it.
 org file as a TODO keyword; nest tasks and confirm the parent rollup
 counts only direct children; confirm the checkbox appears on the same
 block rendered in a references panel.
+
+### Stage O8b — Tasks in search nodes (M) ✅ (shipped 2026-09-26)
+
+**Plan**: [`plans/o8b-tasks-in-search.md`](../plans/o8b-tasks-in-search.md)
+
+**Shipped**: a Task criterion in search nodes ("is open", "is done", "is a
+task", "is not done", "is not a task") and a "Done" field on the Date
+criterion. When a task is ticked, Aleph writes Org's `CLOSED:` line under
+its heading, in local time as Emacs does, and takes it away on unticking. A
+ticked result stays in its list until the view reloads.
+
+
+**Asked for 2026-09-26 (user), the day O8 shipped**, as O2b followed O2: a
+task that can't be found is half a feature. A search node gains a Task
+criterion ("Task is any / open / done", with Not), and Aleph records when a
+task was done, as Org's `CLOSED:` line, so the Date criterion can ask for
+"Done within 7 days". A ticked result stays in its list until the view
+reloads. All three decisions are in the plan:
+[`plans/o8b-tasks-in-search.md`](../plans/o8b-tasks-in-search.md).
