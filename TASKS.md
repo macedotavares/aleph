@@ -24,6 +24,10 @@ first.
    - [x] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
      Status: shipped 2026-09-26. `TODO` / `DONE` on the heading. Cmd+Enter cycles: a box, ticked, taken off; a click ticks it; "Add checkbox" / "Remove checkbox" in the menu; "[] " or "TODO " typed first on a row or a title makes one; Enter on a task makes another, and Enter on an empty task ends the list; Cmd+Enter on a selection works on every row. A finished task is struck and muted, and "2/5" follows the text of any row with tasks directly under it. Content only: anchors, calendar nodes, schema, search nodes and value cells take no box.
 
+2. **O8b — Tasks in search nodes** (M). Asked for 2026-09-26; planned in [`docs/plans/o8b-tasks-in-search.md`](docs/plans/o8b-tasks-in-search.md).
+   - [ ] [FEATURE] A search node finds tasks: a "+ Task" criterion, "Task is any / open / done", with Not. A ticked result stays in the list until the view reloads.
+   - [ ] [FEATURE] Record when a task was done, as Org's `CLOSED: [date]` line under its heading, and add "Done" to the Date criterion, so "done in the last 7 days" is a search.
+
 After the queue:
 
 - **Part 1, tag & property layer** (stages 3–9):
