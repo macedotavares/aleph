@@ -11,6 +11,7 @@ import type { Database } from 'better-sqlite3'
 import {
   FIELDS_KIND,
   PROPERTIES_BLOCK_ID,
+  ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   buildPropertySlugIndex,
   escapeOrgLabel,
@@ -42,6 +43,30 @@ function collectLinkedIds(content: string, into: Set<string>): void {
     into.add(rest.slice(0, end))
     search = rest.slice(end)
   }
+}
+
+/** Every block a saved search's JSON names: relation targets and ref values. */
+function collectQueryTargets(json: string, into: Set<string>): void {
+  let query: unknown
+  try {
+    query = JSON.parse(json)
+  } catch {
+    return
+  }
+  const walk = (node: unknown): void => {
+    if (node === null || typeof node !== 'object') return
+    const n = node as Record<string, unknown>
+    if (n.kind === 'relation' && typeof n.target === 'string') into.add(n.target)
+    if (Array.isArray(n.values)) {
+      for (const v of n.values) {
+        const ref = (v as { refBlockId?: unknown } | null)?.refBlockId
+        if (typeof ref === 'string' && ref !== '') into.add(ref)
+      }
+    }
+    if (Array.isArray(n.children)) n.children.forEach(walk)
+    if (n.child !== undefined) walk(n.child)
+  }
+  walk((query as { filter?: unknown } | null)?.filter)
 }
 
 export function loadSerializeData(db: Database): SerializeData {
@@ -120,6 +145,11 @@ export function loadSerializeData(db: Database): SerializeData {
   // Before step 5 adds the value refs: which blocks another block's content
   // points at. A value block in this set has to keep its id.
   const contentLinked = new Set(linkedIds)
+
+  // 4b. A saved search's targets are links too: a relation's target and a
+  //     clause value that names a block. Without a drawer such a block came
+  //     back under a fresh id and the clause found nothing.
+  for (const json of blockSearchQueries.values()) collectQueryTargets(json, linkedIds)
 
   // 5. Property values, bulk. Every ref target also counts as linked, with no
   //    trash filter: a value on a trashed block still keeps its target alive.
@@ -242,12 +272,28 @@ export function loadSerializeData(db: Database): SerializeData {
     blockProps.set(r.block_id, entries)
   }
 
-  // 7. Canonical placement: for a block with more than one placement, the
-  //    EARLIEST-inserted one (lowest rowid) renders full content; the rest
-  //    emit a one-line link. Ordering by created_at or position instead moves
-  //    which copy is canonical, relocating whole subtrees on every save.
+  // 7. Canonical placement: for a block with more than one placement, one
+  //    renders full content and the rest emit a one-line link. Only
+  //    placements the writer will reach count: under a parent reachable from
+  //    Root (a trashed block is never a child in `children`, so its subtree
+  //    is not reached). Counting a placement under a trashed parent, and
+  //    picking it, wrote the heading nowhere: the clone came back from the
+  //    next load as a bare label with no children.
+  //
+  //    Among the reachable ones, the EARLIEST-inserted (lowest rowid) wins,
+  //    which is the one that came first in the file. Ordering by created_at,
+  //    by position, or preferring the Library moves which copy is canonical,
+  //    relocating whole subtrees on the next save.
   const clonedCanonical = new Map<string, string>()
   {
+    const reachable = new Set<string>()
+    const stack = [ROOT_BLOCK_ID]
+    while (stack.length > 0) {
+      const id = stack.pop()!
+      if (reachable.has(id)) continue
+      reachable.add(id)
+      for (const child of children.get(id) ?? []) stack.push(child)
+    }
     const byBlock = new Map<string, string[]>()
     for (const r of db
       .prepare(
@@ -256,6 +302,7 @@ export function loadSerializeData(db: Database): SerializeData {
           'ORDER BY rowid ASC',
       )
       .all() as Array<{ block_id: string; parent_id: string }>) {
+      if (!reachable.has(r.parent_id)) continue
       const list = byBlock.get(r.block_id)
       if (list) list.push(r.parent_id)
       else byBlock.set(r.block_id, [r.parent_id])
@@ -263,7 +310,9 @@ export function loadSerializeData(db: Database): SerializeData {
     for (const [blockId, parents] of byBlock) {
       // Only multi-placed blocks are clones; a single-placement block renders
       // in full where it sits.
-      if (parents.length > 1) clonedCanonical.set(blockId, parents[0]!)
+      if (parents.length > 1) {
+        clonedCanonical.set(blockId, parents[0]!)
+      }
     }
     // A definition is written in full under Properties whatever its
     // placements say, so every other placement of it has to be a link.

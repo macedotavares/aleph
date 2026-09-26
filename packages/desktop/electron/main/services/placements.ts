@@ -1024,17 +1024,15 @@ export function stripOrgLinks(content: string): string {
 }
 
 /**
- * Pick the canonical placement for a block. Library is canonical: any
- * placement whose `parent_id == LIBRARY_BLOCK_ID` wins. Otherwise the
- * oldest placement is canonical so the result is deterministic; among
- * placements sharing a `created_at` the sort falls back to scan order,
- * i.e. the lowest rowid — the first one inserted.
+ * Pick the canonical placement for a block, as the app shows it (the
+ * breadcrumbs a clone's hoist follows). Library is canonical: any placement
+ * whose `parent_id == LIBRARY_BLOCK_ID` wins. Otherwise the oldest
+ * placement is canonical so the result is deterministic; among placements
+ * sharing a `created_at` the sort falls back to scan order, i.e. the lowest
+ * rowid — the first one inserted.
  *
- * The ORDER BY is load-bearing beyond this function: the canonical
- * placement is the copy that receives the block's full content when the
- * org file is written, every other placement being emitted as a link. Sort
- * by position, or by created_at DESC, and a save rewrites which copy holds
- * the body — a large structural diff for no semantic change.
+ * Not the copy the org file writes in full: that one is chosen by
+ * `serialize-data.ts` (step 7), the earliest placement the writer reaches.
  *
  * Returns null if the block has no placements.
  */
