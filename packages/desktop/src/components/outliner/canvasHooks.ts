@@ -675,10 +675,11 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       })
     }
 
-    // Cmd+Enter on a selection (O8). All plain: each row gets a box.
-    // Otherwise the rows with a box are ticked, or all unticked when every
-    // one already is; plain rows in a mixed selection stay as they are. A
-    // block shown twice in the selection counts once.
+    // Cmd+Enter on a selection (O8), the row's cycle for many rows. All
+    // plain: each gets a box. Otherwise the rows with a box are ticked, or
+    // their boxes taken off when every one is already ticked; plain rows in
+    // a mixed selection stay as they are. A block shown twice in the
+    // selection counts once.
     async function toggleSelectedTasks() {
       const container = containerRef.current
       if (!container) return
@@ -696,7 +697,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       const allDone = all.every((s) => s === null || s === 'done')
       await historyStore.batch('selection-task', async () => {
         for (const [blockId, state] of states) {
-          const next: TaskState | null = allPlain ? 'todo' : state === null ? null : allDone ? 'todo' : 'done'
+          const next: TaskState | null = allPlain ? 'todo' : state === null ? null : allDone ? null : 'done'
           if (next === state) continue
           // A block that can't be a task (an anchor, a calendar day) is
           // refused by the main process and stays as it was.

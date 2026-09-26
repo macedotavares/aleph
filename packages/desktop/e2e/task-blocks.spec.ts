@@ -39,7 +39,7 @@ async function openTrip(page: Page) {
   await page.waitForTimeout(400)
 }
 
-test('Cmd+Enter adds a box, then ticks it; the parent counts it; the file keeps it', async () => {
+test('Cmd+Enter adds a box, ticks it, and takes it off; the parent counts it; the file keeps it', async () => {
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
@@ -55,9 +55,11 @@ test('Cmd+Enter adds a box, then ticks it; the parent counts it; the file keeps 
     await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '1/1')
     await expect.poll(() => org(ws.dir)).toContain('**** DONE Book flights\n**** Book hotel\n')
 
-    // The caret stayed in the row: Cmd+Enter unticks it again.
+    // The caret stayed in the row: a third Cmd+Enter takes the box off.
     await page.keyboard.press('Meta+Enter')
-    await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'false')
+    await expect(box(page, 'Book flights')).toHaveCount(0)
+    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).not.toHaveAttribute('data-task-count')
+    await expect.poll(() => org(ws.dir)).toContain('**** Book flights\n**** Book hotel\n')
   } finally {
     await ws.close()
   }
@@ -129,13 +131,85 @@ test('"[] " or "TODO " typed first on a row makes it a task', async () => {
     await page.waitForTimeout(500)
     await page.keyboard.type('[] pack')
     await expect(box(page, 'pack')).toHaveAttribute('aria-checked', 'false')
+    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
+
+    // On a plain row, "TODO " does the same.
+    await text(page, 'Ideas').click()
+    await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(500)
-    await page.keyboard.type('TODO print tickets')
-    await expect(box(page, 'print tickets')).toHaveAttribute('aria-checked', 'false')
-    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/2')
+    await page.keyboard.type('TODO call mom')
+    await expect(box(page, 'call mom')).toHaveAttribute('aria-checked', 'false')
     await page.locator('.section-title').click()
-    await expect.poll(() => org(ws.dir)).toContain('**** TODO pack\n**** TODO print tickets\n')
+    await expect.poll(() => org(ws.dir)).toContain('**** TODO pack\n')
+    await expect.poll(() => org(ws.dir)).toContain('*** Ideas\n*** TODO call mom\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Enter on a task makes another task, and Enter on an empty one ends the list', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Finish Dune').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(500)
+    await page.keyboard.type('Read Hyperion')
+    await expect(box(page, 'Read Hyperion')).toHaveAttribute('aria-checked', 'false')
+
+    // An empty task loses its box and stays put; the next Enter outdents.
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(500)
+    const fresh = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input:focus') })
+    await expect(fresh.locator(':scope > .task-checkbox')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect(fresh.locator(':scope > .task-checkbox')).toHaveCount(0)
+    await page.keyboard.type('plain again')
+    await page.locator('.section-title').click()
+    await expect.poll(() => org(ws.dir)).toContain('*** TODO Read Hyperion\n*** plain again\n*** Ideas\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Cmd+Enter on a selection ticks every box, then takes them off', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await openTrip(page)
+    await text(page, 'Book flights').click({ modifiers: ['Meta'] })
+    await text(page, 'Book hotel').click({ modifiers: ['Meta'] })
+    await page.keyboard.press('Meta+Enter')
+    await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'false')
+    await expect(box(page, 'Book hotel')).toHaveAttribute('aria-checked', 'false')
+    await page.keyboard.press('Meta+Enter')
+    await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'true')
+    await expect(box(page, 'Book hotel')).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Meta+Enter')
+    await expect(box(page, 'Book flights')).toHaveCount(0)
+    await expect(box(page, 'Book hotel')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('"[] " typed first in a hoisted title makes the block a task', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'Ideas').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Ideas')
+    await page.locator('.hoist-title').click()
+    // To the start of the title. (Cmd+Left is the outline's collapse.)
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft')
+    await page.keyboard.type('[] ')
+    await expect(page.locator('.hoist-title-morph > .task-checkbox')).toHaveAttribute('aria-checked', 'false')
+    await expect(page.locator('.hoist-title')).toHaveText('Ideas')
+    await expect.poll(() => org(ws.dir)).toContain('*** TODO Ideas\n')
   } finally {
     await ws.close()
   }

@@ -87,7 +87,7 @@ writes the keyword.
 
 ## Questions (decided 2026-09-26, user)
 
-- **Q1. Cmd+Enter. Decided: add, then tick.** on a plain row it adds an unticked box;
+- **Q1. Cmd+Enter. Decided: add, then tick; changed the same day (user) to Org's cycle, below.** on a plain row it adds an unticked box;
   on a task it ticks and unticks; the menu's "Remove checkbox" takes it off
   (Tana's model). The alternative is Org's cycle: plain → unticked → ticked
   → plain, one key for everything, where a third press removes the box.
@@ -145,12 +145,21 @@ need no change, since a task earns no drawer.
   returns the parents the block sits under, so each one's count refreshes,
   clones' other parents included.
 - **Cmd+Enter on a selection:** all plain rows each get a box; otherwise the
-  rows with a box are ticked, or all unticked when every one already is,
-  and plain rows in a mixed selection stay as they are. One undo step.
+  rows with a box are ticked, or all taken off when every one already is
+  ticked, and plain rows in a mixed selection stay as they are. One undo
+  step.
 - **`[ ] `** (with a space) makes a task too, next to `[] `, for the Markdown
   habit.
-- **Typing a prefix in the hoisted title** does nothing special; Cmd+Enter
-  and the menu work there.
+- **Typing a prefix in the hoisted title** makes a task too (user, 2026-09-26).
 - **A day row in the calendar** shows the count of tasks written in that day.
 - **Empty template copies with a box** are kept by the loader's ghost
   cleanup, as copies with a note are.
+
+### Changed after review (user, 2026-09-26)
+
+- **Cmd+Enter cycles** like Org's own key: plain → unticked → ticked →
+  plain. A click still ticks and unticks; the menu still adds and removes.
+- **Enter on a task makes another task**, from the row's text or its note,
+  in the same undo step as the new row.
+- **Enter on an empty task takes its box off** and leaves the row where it
+  is; the next Enter outdents it, as Enter on any empty row does.

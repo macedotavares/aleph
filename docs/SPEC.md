@@ -464,9 +464,10 @@ Both kinds are stored in the block's `:PROPERTIES:` drawer in the org file. Both
 
 ### 5.6 Tasks
 
-Any content block can be a task: a checkbox between its bullet and its text, unticked or ticked. In the org file the state is Org's own keyword, first on the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`); only `TODO` and `DONE`, upper case, are read, and a task earns no drawer for it. A heading whose text starts with "TODO " is a task, so typing "TODO " or "[] " first on a row makes one.
+Any content block can be a task: a checkbox between its bullet and its text, unticked or ticked. In the org file the state is Org's own keyword, first on the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`); only `TODO` and `DONE`, upper case, are read, and a task earns no drawer for it. A heading whose text starts with "TODO " is a task, so typing "TODO " or "[] " first on a row, or in a hoisted title, makes one.
 
-- **Cmd/Ctrl+Enter** adds an unticked box to a plain row, and ticks or unticks a task; a click on the box does the same. The row menu's "Add checkbox" / "Remove checkbox" adds or takes it off. On a selection, Cmd/Ctrl+Enter gives every plain row a box when all are plain, and otherwise ticks every box, or unticks them all when all are ticked.
+- **Cmd/Ctrl+Enter** cycles, as Org's own key does: a plain row gets an unticked box, an unticked box is ticked, a ticked one is taken off. A click on the box ticks and unticks it. The row menu's "Add checkbox" / "Remove checkbox" adds or takes it off. On a selection, Cmd/Ctrl+Enter gives every plain row a box when all are plain, and otherwise ticks every box, or takes them all off when all are ticked.
+- **Enter on a task makes another task.** Enter on an empty task takes its box off and leaves the row where it is; the next Enter outdents it, the way a checklist ends.
 - **A finished task** is struck through and muted; what is under it is unchanged.
 - **Any row with tasks directly under it** shows how many are done, "2/5", right after its text, open or collapsed.
 - **Only content.** Anchors, calendar years, months and days, tag blocks, property definitions, containers, search nodes and value cells take no checkbox.
@@ -959,7 +960,7 @@ All keys listed below are intercepted at the outliner level via `keydown` on the
 | Key | Action |
 |-----|--------|
 | `Cmd/Ctrl+D` | Duplicate block (and all children) as next sibling. |
-| `Cmd/Ctrl+Enter` | Add a checkbox, or tick / untick it (§5.6). On a selection, every selected row. |
+| `Cmd/Ctrl+Enter` | Cycle the checkbox: add it, tick it, take it off (§5.6). On a selection, every selected row. |
 | `Cmd/Ctrl+Z` | Undo last operation. |
 | `Cmd/Ctrl+Shift+Z` / `Cmd/Ctrl+Y` | Redo. |
 | `Backspace` / `Delete` | On multi-block selection: delete all selected blocks (with confirmation if any have children). |

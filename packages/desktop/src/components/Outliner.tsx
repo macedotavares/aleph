@@ -25,7 +25,7 @@ import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
-import { countTasks } from '../lib/task.js'
+import { countTasks, typedTaskPrefix } from '../lib/task.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
@@ -108,6 +108,9 @@ function HoistTitle({
   const addFirstChild = useAddFirstChild(blockId)
   // Cmd+Enter on the title (O8), set once the row under the parent is known.
   const taskCmdEnterRef = useRef<() => void>(() => {})
+  // "[] " or "TODO " typed first in the title makes a task, as on a row;
+  // null while the block can't become one here.
+  const taskPrefixRef = useRef<(() => void) | null>(null)
 
   // # tag autocomplete state — non-null while the user is typing a query.
   const [tagQuery, setTagQuery] = useState<string | null>(null)
@@ -155,8 +158,17 @@ function HoistTitle({
     // Detect # query at the caret. Visible text is what the user sees and
     // typed (pills resolve to their labels); offsets line up with the
     // editor-dom helpers used to strip the trigger text on apply.
-    const visible = el.textContent ?? ''
-    const cursor = getCursorOffset(el)
+    let visible = el.textContent ?? ''
+    let cursor = getCursorOffset(el)
+    const makeTask = taskPrefixRef.current
+    const prefix = makeTask ? typedTaskPrefix(visible, cursor) : 0
+    if (prefix > 0 && makeTask) {
+      deleteVisibleRange(el, 0, prefix)
+      setCursorAt(el, 0)
+      makeTask()
+      visible = el.textContent ?? ''
+      cursor = 0
+    }
     const hashIdx = visible.slice(0, cursor).lastIndexOf('#')
     if (hashIdx !== -1) {
       setTagQuery(visible.slice(hashIdx + 1, cursor))
@@ -301,6 +313,7 @@ function HoistTitle({
   const taskState = taskable ? (block?.task ?? null) : null
   const taskActions = useTaskActions(blockId, taskState, taskable)
   taskCmdEnterRef.current = taskActions.cmdEnter
+  taskPrefixRef.current = taskable && taskState === null ? taskActions.typedPrefix : null
   // The count of finished tasks under it, as its row shows it.
   const { items: titleChildren } = useChildren(blockId)
   const taskCount = countTasks(titleChildren)

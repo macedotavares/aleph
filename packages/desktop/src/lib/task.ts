@@ -4,11 +4,14 @@
 import type { TaskState } from '@aleph/shared'
 
 /**
- * Cmd+Enter: a plain row gets an unticked box; a task is ticked or
- * unticked. Taking the box off is the menu's "Remove checkbox".
+ * Cmd+Enter cycles, as Org's own TODO key does: a plain row gets an
+ * unticked box, an unticked box is ticked, a ticked one is taken off.
+ * (User, 2026-09-26, replacing "add, then tick".)
  */
-export function afterCmdEnter(state: TaskState | null): TaskState {
-  return state === 'todo' ? 'done' : 'todo'
+export function afterCmdEnter(state: TaskState | null): TaskState | null {
+  if (state === null) return 'todo'
+  if (state === 'todo') return 'done'
+  return null
 }
 
 /** A click on the box ticks or unticks it. */

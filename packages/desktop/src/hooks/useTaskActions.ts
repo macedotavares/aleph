@@ -22,7 +22,7 @@ export function useTaskActions(blockId: string, state: TaskState | null, enabled
     [blockId, state],
   )
 
-  /** Cmd+Enter: add an unticked box, or tick / untick it. */
+  /** Cmd+Enter: add an unticked box, tick it, take it off. */
   const cmdEnter = useCallback(() => {
     if (enabled) set(afterCmdEnter(state))
   }, [enabled, state, set])
@@ -42,5 +42,10 @@ export function useTaskActions(blockId: string, state: TaskState | null, enabled
     if (enabled && state === null) set('todo')
   }, [enabled, state, set])
 
-  return { cmdEnter, click, toggleCheckbox, typedPrefix }
+  /** Enter on an empty task: the box goes, and the row stays where it is. */
+  const endList = useCallback(() => {
+    if (enabled && state !== null) set(null)
+  }, [enabled, state, set])
+
+  return { cmdEnter, click, toggleCheckbox, typedPrefix, endList }
 }

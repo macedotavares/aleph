@@ -41,7 +41,7 @@ import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
@@ -593,6 +593,11 @@ export function OutlineItem({
       if (atLibraryTop) return
       if (isProcessing.current) return
       isProcessing.current = true
+      // Enter on a task makes another task (O8, user 2026-09-26): the new
+      // row gets an unticked box, in the same undo step.
+      const carryTask = async (newBlockId: string) => {
+        if (taskState !== null) await recordSetTaskState(newBlockId, null, 'todo')
+      }
       try {
         await historyStore.batch('enter-split', async () => {
           // A1: cursor was at position 0 — create empty sibling above and
@@ -610,6 +615,7 @@ export function OutlineItem({
               parentBlockId,
               generateKeyBetween(prevSibling?.placement.position ?? null, placement.position),
             )
+            await carryTask(created.block.id)
             bump([`children:${parentBlockId}`])
             ctx.requestFocus(created.block.id)
             return
@@ -645,6 +651,7 @@ export function OutlineItem({
               ),
             )
           }
+          await carryTask(newItem.block.id)
           ctx.requestFocus(newItem.block.id)
           bump(hasChildren && !collapsed
             ? [`children:${item.block.id}`]
@@ -667,6 +674,7 @@ export function OutlineItem({
       bump,
       siblings,
       selfIndex,
+      taskState,
     ],
   )
 
@@ -746,10 +754,16 @@ export function OutlineItem({
   const shiftTabRef = useRef<() => void>(() => {})
 
   // A2: Enter on empty block → outdent (or no-op at root).
+  // An empty task loses its box first, and stays where it is; the next
+  // Enter outdents it (O8, user 2026-09-26), the way a checklist ends.
   const handleEnterEmpty = useCallback(() => {
+    if (taskState !== null) {
+      taskActions.endList()
+      return
+    }
     if (grandparentBlockId !== null) shiftTabRef.current()
     // else: at root depth, no-op
-  }, [grandparentBlockId])
+  }, [grandparentBlockId, taskState, taskActions])
 
   // A3: Shift+Enter → create first child.
   const handleShiftEnter = useCallback(async () => {
@@ -1589,17 +1603,20 @@ export function OutlineItem({
     const placement = item.placement
     if (placement === null) return
     const next = siblings[selfIndex + 1]
-    const created = await historyStore.batch('note-enter', () =>
-      localDataService.createBlock(
+    const created = await historyStore.batch('note-enter', async () => {
+      const row = await localDataService.createBlock(
         '',
         null,
         parentBlockId,
         generateKeyBetween(placement.position, next?.placement.position ?? null),
-      ),
-    )
+      )
+      // Enter on a task makes another task, from its note too (O8).
+      if (taskState !== null) await recordSetTaskState(row.block.id, null, 'todo')
+      return row
+    })
     bump([`children:${parentBlockId}`])
     ctx.requestFocus(created.block.id)
-  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx])
+  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx, taskState])
   const noteSlot = note.show ? (
     <BlockNote
       blockId={item.block.id}
