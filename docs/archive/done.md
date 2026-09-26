@@ -9,6 +9,13 @@ shipped stage write-ups.
 
 ## 2026-09-26
 
+- [x] [IMPROVEMENT] Move the Library and Schema from the sidebar to the user menu, so the sidebar keeps Home, Calendar and Graph. The aim: an app friendlier and simpler for new users, with the Library still in reach. Replaces the Outliner [QUESTION] about hiding the Library.
+  - Claude, 2026-09-26: agreed for Schema, which is configuration and sits well beside the appearance settings. The Library is content: every tagged node, clone, link target and orphan files itself there (O7), and it is the only place orphans show, with their count. In a menu that pile grows unseen, and a user menu is where people look for account and app settings. Proposed: Schema to the menu; the Library stays in the sidebar, last, under a divider. If it goes to the menu anyway, the entry shows the orphan count. Also: the e2e helper `gotoSection` opens sections from the sidebar, so the specs need another route.
+  - Status: shipped 2026-09-26, on trial: you chose to try it and revert if it gets in the way. The profile menu opens with Library and Schema, then Appearance; the open one is marked. The sidebar holds Home, Calendar and Graph. Not done: the orphan count on the Library entry, proposed above.
+- [x] [IMPROVEMENT] A title on the Schema section, like Home's and Library's.
+  - Status: shipped 2026-09-26. "Schema" in the section-title style, above the Tags · Properties switcher, at the section's top level; inside a tag or a property the switcher and the node's own title show, as before.
+- [x] [IMPROVEMENT] Workspace names without the ".org" extension, in the picker and in the recent files list.
+  - Status: shipped 2026-09-26. The sidebar's workspace trigger and each recent row show the name alone; the full path stays in their tooltips.
 - [x] [FEATURE] Search nodes update live: a change anywhere shows in every search node on screen, with no reload. Asked for 2026-09-26; planned in [`live-search-results.md`](../plans/live-search-results.md).
   - Status: shipped 2026-09-26. Every write tells the window, and each open search node on screen runs again. A collapsed one waits until the writes pause for a second (nothing runs while you type), and runs at once when you open it. A result you change from inside the search node (a tick, a removed tag, retyped text) stays where it was until your next click or focus outside it; a menu, picker or dialog opened from it keeps it inside. Replaces O8b's "until the view reloads".
 - [x] O8b: [FEATURE] A search node finds tasks: a "+ Task" criterion, "Task is any / open / done", with Not. A ticked result stays in the list until the view reloads.
