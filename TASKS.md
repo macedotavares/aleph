@@ -19,10 +19,11 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
-1. **O7 — Orphaned Library copies made visible** (S)
-   - [ ] [IMPROVEMENT] Tagging clones a node into the Library. Deleting every tagged instance elsewhere leaves that copy behind, looking like a live clone. Decided 2026-08-27: keep the copy, make it read as orphaned.
-   - [ ] [QUESTION] Decide before planning. Your reading (2026-09-26): a node stays in the Library only while it sits in at least two other places; once it is down to one placement besides the Library, and nothing else links to it, the Library node is removed. Conflicts to settle: it reverses the 2026-08-27 decision above ("keep the copy"), and it differs from SPEC §7.3 (demotion), which keeps any block with a user tag in the Library and says nothing about links. So: does a tag still file a node in the Library?
-   - [ ] [QUESTION] Follows from the one above: nodes added to the Library by hand would have no rule for staying. Proposal: stop manual additions to the Library and add a main section for free-form content not tied to a date ("Scratchpad", "Desktop", name TBD). A new anchor section in the file and the sidebar; plan it with O7.
+1. **O7 — Home, and a Library that files itself** (M). Decided 2026-09-26; replaces 2026-08-27's "keep the copy, make it visible".
+   - [ ] [FEATURE] Home: a new main section, first in the sidebar, for the user's permanent outline. The Library takes no manual rows: nothing is created, moved, dragged, pasted or indented into it.
+   - [ ] [IMPROVEMENT] The Library files itself. Tagged nodes stay in it (alone there, a node is simply a node). Untagged nodes keep a Library place only while in two or more places outside it: at one the Library place goes, at zero the node goes to the trash. Links don't count. Untagged nodes that sit only in the Library move to Home on load.
+   - [ ] [QUESTION] Provisional: a tagged node that lives only in the Library and loses its tag moves to Home. You're not convinced; brainstorm later.
+   - [ ] [QUESTION] Open, decide before building: where a node created from an @-mention ("Create …") lives, now that the Library is closed. Today it is filed in the Library. It needs a place in the outline to be written to the file at all. Same question for a link target the loader rebuilds from a hand-edited file.
 2. **O8 — Task blocks** (M)
    - [ ] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
 
@@ -47,6 +48,7 @@ After the queue:
 - [ ] [BUG] Cmd+Right doesn't expand all the way when a properties table is open. Seen on the 25 September 2026 day node in `showoff.org`.
 - [ ] [BUG] Cmd+Right blanks the outline below a point. In the calendar, start with 2026 collapsed and press Cmd+Right four times: everything below "Friday, 25 September" goes blank; scrolling a few pixels brings it all back. Maybe anywhere a large outline is fully expanded. Same gesture as the item above.
 - [ ] [IMPROVEMENT] A click anywhere on a title's line places the caret, including past the end of the text. On a short title you have to hit the end of the last word to add to it.
+- [ ] [IMPROVEMENT] ArrowDown on the last row, with the caret mid-text, should first move the caret to the end of that row, before leaving for the references below. It makes adding a row below by keyboard easier.
 - [ ] [QUESTION] Should calendar year, month and day titles get the row's right-click menu? O4 left them out: they use the main sections' title style, and Calendar opens on Today.
 - [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
 - [ ] [FEATURE] Random node.
@@ -61,6 +63,7 @@ After the queue:
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
 - [ ] [BUG] Right-click → Add tag → picking a tag does nothing.
 - [ ] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
+- [ ] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
 - [ ] [FEATURE] Default values and system variables in properties.
 - [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.

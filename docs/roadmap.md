@@ -630,40 +630,41 @@ Rationale:
   tag/property workstream moves first.
 - **O6 late** — foundational but standalone, and it wants the row
   primitive to have settled after O3/O4.
-- **O7** — smallest of the set, and its "what does visible mean"
-  question is easier to answer once the Library has been lived with
-  through the earlier stages.
+- **O7** — was the smallest of the set; the 2026-09-26 decisions grew it
+  into Home and a Library the app keeps (M).
 - **O8 last by number, not by value** — it's the only *new feature* in
   Part 3 and it's gated on O5's serializer work. Everything before it
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
 
-### Stage O7 — Orphaned Library copies made visible (S)
+### Stage O7 — Home, and a Library that files itself (M)
 
-**Decided 2026-08-27 — keep the copy, surface it.** Tagging
-auto-clones a node into the Library; deleting every tagged instance
-*outside* the Library leaves that copy behind. The copy stays —
-deletion remains explicit, consistent with the precedent already set
-for tags ("tags should only be explicitly deleted by the user").
+**Decided 2026-09-26 (user), replacing 2026-08-27's "keep the copy, make
+it visible".** The Library stops being a place the user writes to and
+becomes a registry the app keeps:
 
-**Goal**: remove the *surprise*, not the node. The Library copy should
-read as orphaned rather than looking identical to a live clone, so the
-user can find and delete it deliberately.
+- **Tagged nodes** are filed in the Library, as today. If every other
+  instance is removed, the Library one stays: the only placement left, it
+  is simply a node, no longer a clone.
+- **Untagged nodes** have a Library placement only while they sit in two
+  or more places outside it. Down to one, the Library placement goes and
+  the node lives on where it is; down to zero, the node goes to the trash.
+  Links do not count.
+- **No manual writes to the Library**: no new rows in it, nothing moved,
+  dragged, pasted or indented into it as a direct child. Editing a Library
+  node's text, tags, note and children stays allowed.
+- **Home**, a new main section first in the sidebar, is where the user
+  builds a permanent outline. The app still opens on Today. Untagged nodes
+  that sit only in the Library move to Home on load.
+- **Open, decide before building**: where a node created from an @-mention
+  lives (it is filed in the Library today), and a link target the loader
+  rebuilds. It needs a place in the outline to be written to the file.
+- **Provisional**: a tagged node that lives only in the Library and loses
+  its tag moves to Home. The user is not convinced; to brainstorm later.
 
-**Open for the planning pass**: what "visible" is — a decoration on
-the row, a filter or section in the Library, or a count surfaced
-somewhere. Decide when planning; don't invent a new visual primitive
-without checking `design-system.md` first.
-
-**Decide first (raised 2026-09-26)**: the user's reading may replace the
-2026-08-27 decision. A node stays in the Library only while it sits in at
-least two other places; down to one placement besides the Library, with
-nothing else linking to it, the Library node is removed. That reverses
-"keep the copy", and differs from SPEC §7.3 (demotion), which keeps any
-block with a user tag in the Library and ignores links. Settle whether a
-tag still files a node in the Library, and what becomes of nodes added to
-the Library by hand (the proposal: no manual additions, and a new main
-section for free-form content). Both questions are under O7 in `TASKS.md`.
+Replaces SPEC §7.2–7.3 (promotion and demotion) and §6.2's Library as "the
+universal registry of promoted blocks". Plan:
+[`plans/o7-home-and-library.md`](./plans/o7-home-and-library.md).
 
 ### Stage O8 — Task blocks: checkbox + completion rollup (M)
 
@@ -707,8 +708,10 @@ Settled questions, kept here so they aren't relitigated:
   "promote mixed content only" (2026-08-27). See
   [`plans/o5-value-serialization.md`](./plans/o5-value-serialization.md).
   *(2026-09-25)*
-- **Orphaned Library copies** → keep, make visible. See O7.
-  *(2026-08-27)*
+- **The Library files itself** → tagged nodes stay; untagged ones only
+  while in two or more other places; no manual writes; a new Home section
+  for the user's outline. Replaces "orphaned Library copies → keep, make
+  visible" (2026-08-27). See O7. *(2026-09-26)*
 - **Search results leave out the workspace's structure**: anchors,
   calendar year/month/day nodes, tag blocks, property definitions and
   their containers. Calendar nodes may come back when a criterion needs
