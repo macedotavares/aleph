@@ -1,0 +1,113 @@
+// A row that stops being a pill gets its editor back with the text it has
+// now. Found 2026-09-26: a row created empty, tagged (so the Library filed
+// it and it became a pill) and untagged came back blank; its blur then saved
+// the blank and trashed the node. The editor's seed was taken once, at the
+// row's first mount, when the row was empty.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-09-26 Sat 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+
+const HOME = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Pessoas
+${drawer('pe000000-0000-4000-a000-000000000001', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["pessoa"]}]}}\n')}*** José Alves  :pessoa:
+${drawer('pe000000-0000-4000-a000-000000000002')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
+`
+
+/** Everything above the Library: Home's own rows. */
+const homeOf = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8').split('** Library')[0] ?? ''
+
+const pessoas = (page: Page) =>
+  page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Pessoas$/ }) }).first()
+
+/** Ana's row in Home itself: the last one, below the search node. */
+const anaInHome = (page: Page) =>
+  page.locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' }).last()
+
+async function addAna(page: Page) {
+  await gotoSection(page, 'Home')
+  await page.locator('.outline-item-add-row').last().click()
+  await page.waitForTimeout(400)
+  await page.keyboard.type('Ana Costa #pessoa', { delay: 30 })
+  await page.waitForTimeout(400)
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1200)
+}
+
+async function removeTagIn(row: ReturnType<Page['locator']>) {
+  await row.locator('.block-tag').first().hover()
+  await row.getByLabel('Remove tag pessoa').click({ force: true })
+}
+
+test('a pill that loses its second place gets its editor back with its text', async () => {
+  const ws = await launchWith(HOME)
+  const { page } = ws
+  try {
+    await addAna(page)
+    await expect(anaInHome(page).locator('.clone-pill')).toHaveText(/Ana Costa/)
+    await removeTagIn(anaInHome(page))
+    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1500)
+    expect(homeOf(ws)).toMatch(/^\*\*\* Ana Costa\s*$/m)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('removing a tag inside a search result leaves the node, and its row, intact', async () => {
+  const ws = await launchWith(HOME)
+  const { page } = ws
+  try {
+    await addAna(page)
+    await pessoas(page).locator('.outline-item-toggle').first().click()
+    const inSearch = pessoas(page).locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' }).first()
+    await removeTagIn(inSearch)
+    // The row in Home follows: its text, and no tag.
+    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
+    await expect(anaInHome(page).locator('.block-tag')).toHaveCount(0)
+    // Moving on lets the search drop it; the node stays in Home.
+    await page.locator('.clone-pill', { hasText: /^José Alves$/ }).last().click()
+    await expect(pessoas(page).locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' })).toHaveCount(0)
+    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
+    await page.waitForTimeout(1500)
+    expect(homeOf(ws)).toMatch(/^\*\*\* Ana Costa\s*$/m)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('blur trashes a row the user emptied, never one that came up blank by itself', async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Keep me
+*** Drop me
+*** Anchor
+`)
+  const { page } = ws
+  const row = (text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
+  try {
+    await gotoSection(page, 'Home')
+    // Blank the editor from outside, as the pill seed did: no typing.
+    await row('Keep me').click()
+    await row('Keep me').evaluate((el) => { el.textContent = '' })
+    await row('Anchor').click()
+    // The user empties this one.
+    await row('Drop me').click()
+    await page.keyboard.press('End')
+    for (let i = 0; i < 'Drop me'.length; i++) await page.keyboard.press('Backspace')
+    await row('Anchor').click()
+    await page.waitForTimeout(1500)
+    const home = homeOf(ws)
+    expect(home).toContain('*** Keep me')
+    expect(home).not.toContain('Drop me')
+  } finally {
+    await ws.close()
+  }
+})

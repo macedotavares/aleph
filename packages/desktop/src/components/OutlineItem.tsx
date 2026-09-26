@@ -1713,7 +1713,11 @@ export function OutlineItem({
   // A tag row's name when the user started editing it. On blur, a change is
   // a rename of the tag everywhere it is used, not just of this row.
   const nameAtFocusRef = useRef('')
+  // Typed into since it took focus. An empty row is trashed on blur only when
+  // the user emptied it, or it had no text to begin with.
+  const editedSinceFocusRef = useRef(false)
   const handleFocusWithCloneWarning = useCallback(() => {
+    editedSinceFocusRef.current = false
     nameAtFocusRef.current = divRef.current ? serializeEditorDOM(divRef.current) : item.block.content
     armCloneWarning()
     handleFocus()
@@ -1722,6 +1726,7 @@ export function OutlineItem({
   }, [armCloneWarning, handleFocus, rowGestures, divRef, item.block.content, fieldPickerEnabled, fieldPicker])
 
   const handleInputWithCloneWarning = useCallback(() => {
+    editedSinceFocusRef.current = true
     tickCloneWarning()
     handleInput()
     // Re-evaluate the sole-link state from live DOM so the row flips
@@ -1856,6 +1861,10 @@ export function OutlineItem({
       // were just deleted (in the references panel, marquee, …) is
       // correctly recognized as a singleton on the very next blur.
       if (liveRenderingCount > 1 || hasChildren || noteRef.current !== '') return
+      // An editor that came up blank by itself, over a block that still has
+      // text, is not the user emptying it. Trashing it lost a node's text for
+      // good (the pill seed, 2026-09-26).
+      if (!editedSinceFocusRef.current && liveBlockContent !== '') return
       // Batch the auto-trash with the wrapper-collapse check so single Cmd+Z
       // reverses both, and so the collapse fires immediately when this child
       // was the last one inside a sole-link wrapper. Without the collapse
@@ -1878,7 +1887,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow])
+  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh

@@ -18,6 +18,9 @@ Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
 
+- [x] [BUG] [CRITICAL] Removing a tag from a node inside a search result (test 1.4, 2026-09-26) emptied the node's row in Home, and the node was trashed; undo brought back an empty row, which was trashed again. Seen on "Ana Costa" in `showoff.org`; "Marcos Farrajota" only lost its row on screen.
+  Status: fixed 2026-09-26. Older than the search: any row that stops being a pill (a clone down to one place, as a tagged node is when its tag goes) got its editor back seeded with the text it had when the row first mounted, blank for a row made with "+"; the blur saved the blank and trashed the node. The editor is now seeded each time it comes back, every rendering of a node follows a tag added or removed in another (it kept showing the removed tag), and blur trashes an empty row only when you emptied it or it had no text: an editor that comes up blank by itself can't take its node with it. The lost text can't come back: "Ana Costa" was saved blank before the trash.
+
 1. **Part 1, Stage 3 — Select / multi-select property type** (S). Planned in [`docs/plans/select-property-picker.md`](docs/plans/select-property-picker.md).
    - [x] [FEATURE] A property type for picking from a list, single and multi.
      Status: shipped 2026-09-26. The type and its options were already there (Values · Fixed options, and an `Options` container), so this stage made the cell a picker: typing filters the options and Enter picks the first match; a new name is offered as "Add … to options"; typing on a pick replaces it, and leaving without a pick puts it back; other text is dropped when you leave the cell. Picks are undoable now, in freeform properties too. Values saved before a property was fixed stay until edited.
@@ -34,6 +37,7 @@ After the queue:
 
 ### Outliner
 
+- [ ] [BUG] Tagging by typing keeps the space before the tag in the text: "Ana Costa #pessoa" saves "Ana Costa " (`*** Ana Costa   :pessoa:` in the file, three spaces). Found 2026-09-26.
 - [ ] [BUG] Link portal: in `showoff.org`, on the 25 September 2026 day node, Alt+click "Mark Gerlach" to open its portal, then Alt+click "Rafael". The properties table updates; the node's text still reads "Mike".
 - [ ] [BUG] Link portals don't work in references.
 - [ ] [BUG] Shift+Tab on a row nested under a bound field in a tag's `Fields` loses the caret about four times in five. Tab reifies the field into a wrapper and Shift+Tab moves the row back: the move lands, the focus doesn't. Likely `requestFocus` racing the remount. Predates the Fields picker.

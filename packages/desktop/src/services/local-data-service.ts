@@ -58,6 +58,18 @@ async function touchesLibrary<T>(call: Promise<T>, blockId?: string): Promise<T>
   return result
 }
 
+/**
+ * Every rendering of a block reads its tags on `tags:<id>`. Bumped here, so
+ * a tag added or removed in one place (a search result, the menu, undo)
+ * shows in the others. It was the caller's job, and `useTags` bumped only
+ * its own neighbours, so another rendering kept a removed tag.
+ */
+async function touchesTags<T>(call: Promise<T>, blockId: string): Promise<T> {
+  const result = await call
+  bridgeBump([`tags:${blockId}`])
+  return result
+}
+
 // Interface — hooks program against this, never against ipc.ts directly.
 export interface LocalDataService {
   getBlock(id: string): Promise<Block>
@@ -245,8 +257,8 @@ class ElectronLocalDataService implements LocalDataService {
     return touchesLibrary(ipc.reifyPlacementToWrapper(placementId))
   }
   getBlockTags(blockId: string) { return ipc.getBlockTags(blockId) }
-  addTag(blockId: string, tag: string) { return touchesLibrary(ipc.addTag(blockId, tag), blockId) }
-  removeTag(blockId: string, tag: string) { return touchesLibrary(ipc.removeTag(blockId, tag), blockId) }
+  addTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.addTag(blockId, tag), blockId), blockId) }
+  removeTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.removeTag(blockId, tag), blockId), blockId) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   deleteTag(tag: string) { return touchesLibrary(ipc.deleteTag(tag)) }
   unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }

@@ -155,18 +155,34 @@ export function usePillModeEditor({
   // select the atomic unit, two-step Backspace/Delete detaches.
   const pillModeActive = (isPill || isVirtualPill) && !isEditingPill
 
-  // Seed the contentEditable's HTML once on mount. The object identity
-  // must stay stable across renders or React would re-apply
-  // dangerouslySetInnerHTML on every render — that wipes the live DOM
+  // Seed the contentEditable's HTML each time the editor element is
+  // created, and keep it stable while it lives: a changed seed would make
+  // React re-apply dangerouslySetInnerHTML, which wipes the live DOM
   // mid-typing and resets the caret to the start.
+  //
+  // The editor is a new element each time it comes back from a resting
+  // pill (a clone down to one rendering, or a double-click into edit mode),
+  // and the text may have changed while it was a pill. A seed taken once,
+  // at the row's first mount, brought that old text back: a row created
+  // empty, tagged (a pill, filed in the Library) and untagged came back
+  // blank, and its blur saved the blank and trashed the node.
   //
   // Always seed as plain renderEditorHtml. Real clones in their resting
   // state are rendered by PillWidget (not the editor), and clones in
   // edit mode want unwrapped canonical content — so the editor never
   // needs the .clone-pill wrap.
-  const [initialEditorHtml] = useState(() => ({
-    __html: renderEditorHtml(blockContent),
+  const editorShown = !(isPill && !isEditingPill)
+  const [seed, setSeed] = useState(() => ({
+    shown: editorShown,
+    html: { __html: renderEditorHtml(blockContent) },
   }))
+  if (seed.shown !== editorShown) {
+    setSeed({
+      shown: editorShown,
+      html: editorShown ? { __html: renderEditorHtml(blockContent) } : seed.html,
+    })
+  }
+  const initialEditorHtml = seed.html
 
   // When the row stops being any kind of pill (rendering count dropped
   // back to 1, or content stopped being a sole link), exit any open
