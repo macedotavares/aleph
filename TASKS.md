@@ -21,9 +21,8 @@ first.
 
 1. **O7 — Home, and a Library that files itself** (M). Decided 2026-09-26; replaces 2026-08-27's "keep the copy, make it visible".
    - [ ] [FEATURE] Home: a new main section, first in the sidebar, for the user's permanent outline. The Library takes no manual rows: nothing is created, moved, dragged, pasted or indented into it.
-   - [ ] [IMPROVEMENT] The Library files itself. Tagged nodes stay in it (alone there, a node is simply a node). Untagged nodes keep a Library place only while in two or more places outside it: at one the Library place goes, at zero the node goes to the trash. Links don't count. Untagged nodes that sit only in the Library move to Home on load.
-   - [ ] [QUESTION] Provisional: a tagged node that lives only in the Library and loses its tag moves to Home. You're not convinced; brainstorm later.
-   - [ ] [QUESTION] Open, decide before building: where a node created from an @-mention ("Create …") lives, now that the Library is closed. Today it is filed in the Library. It needs a place in the outline to be written to the file at all. Same question for a link target the loader rebuilds from a hand-edited file.
+   - [ ] [IMPROVEMENT] The Library files itself, and holds four kinds of node: tagged nodes; clones (untagged, in two or more places outside it; at one, the Library place goes); link targets with no place of their own (nodes made from an @-mention, link targets the loader rebuilds); and orphans. Deleting a node's last place outside the Library sends it to the trash. Nothing moves to Home by itself.
+   - [ ] [FEATURE] Orphans: untagged nodes with no place outside the Library that nothing links to. They read differently and the Library can filter to them, so they are easy to delete or move to Home. A node becomes one when its last link or its tag is removed, or it is an old note written straight into the Library. Marker and filter to be shown before building.
 2. **O8 — Task blocks** (M)
    - [ ] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
 

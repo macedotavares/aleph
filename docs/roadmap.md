@@ -641,29 +641,31 @@ Rationale:
 
 **Decided 2026-09-26 (user), replacing 2026-08-27's "keep the copy, make
 it visible".** The Library stops being a place the user writes to and
-becomes a registry the app keeps:
+becomes a registry the app keeps. It holds four kinds of node:
 
-- **Tagged nodes** are filed in the Library, as today. If every other
-  instance is removed, the Library one stays: the only placement left, it
-  is simply a node, no longer a clone.
-- **Untagged nodes** have a Library placement only while they sit in two
-  or more places outside it. Down to one, the Library placement goes and
-  the node lives on where it is; down to zero, the node goes to the trash.
-  Links do not count.
-- **No manual writes to the Library**: no new rows in it, nothing moved,
-  dragged, pasted or indented into it as a direct child. Editing a Library
-  node's text, tags, note and children stays allowed.
-- **Home**, a new main section first in the sidebar, is where the user
-  builds a permanent outline. The app still opens on Today. Untagged nodes
-  that sit only in the Library move to Home on load.
-- **Open, decide before building**: where a node created from an @-mention
-  lives (it is filed in the Library today), and a link target the loader
-  rebuilds. It needs a place in the outline to be written to the file.
-- **Provisional**: a tagged node that lives only in the Library and loses
-  its tag moves to Home. The user is not convinced; to brainstorm later.
+- **Tagged nodes**, filed on tagging as today. Alone there, a node is
+  simply a node, no longer a clone.
+- **Clones**: untagged nodes in two or more places outside the Library.
+  Down to one, the Library placement goes and the node lives on where it is.
+- **Link targets with no place of their own**: nodes created from an
+  @-mention, and link targets the loader rebuilds. A node has to hang under
+  Root to be written to the file, and the Library is where these hang.
+- **Orphans**: untagged nodes with no place outside the Library that
+  nothing links to. They read differently and the Library can filter to
+  them, so the user can delete them or move them to Home. A node becomes one
+  when its last link or its tag is removed, or it is an old note written
+  straight into the Library. Nothing moves to Home by itself.
+
+Deleting a node's last place outside the Library sends it to the trash, as
+any delete does. **No manual writes to the Library**: no new rows in it,
+nothing moved, dragged, pasted or indented into it as a direct child;
+editing a Library node's text, tags, note and children stays allowed.
+**Home**, a new main section first in the sidebar, is where the user builds
+a permanent outline; the app still opens on Today.
 
 Replaces SPEC §7.2–7.3 (promotion and demotion) and §6.2's Library as "the
-universal registry of promoted blocks". Plan:
+universal registry of promoted blocks". The orphan marker and the Library
+filter are shown to the user before they are built. Plan:
 [`plans/o7-home-and-library.md`](./plans/o7-home-and-library.md).
 
 ### Stage O8 — Task blocks: checkbox + completion rollup (M)
@@ -708,10 +710,11 @@ Settled questions, kept here so they aren't relitigated:
   "promote mixed content only" (2026-08-27). See
   [`plans/o5-value-serialization.md`](./plans/o5-value-serialization.md).
   *(2026-09-25)*
-- **The Library files itself** → tagged nodes stay; untagged ones only
-  while in two or more other places; no manual writes; a new Home section
-  for the user's outline. Replaces "orphaned Library copies → keep, make
-  visible" (2026-08-27). See O7. *(2026-09-26)*
+- **The Library files itself** → it holds tagged nodes, clones (two or
+  more other places), link targets with no place, and orphans, which are
+  marked and filterable; no manual writes; a new Home section for the
+  user's outline. Replaces "orphaned Library copies → keep, make visible"
+  (2026-08-27). See O7. *(2026-09-26)*
 - **Search results leave out the workspace's structure**: anchors,
   calendar year/month/day nodes, tag blocks, property definitions and
   their containers. Calendar nodes may come back when a criterion needs
