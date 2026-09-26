@@ -125,7 +125,7 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
       data-note-for={blockId}
       defaultValue={note}
       rows={1}
-      placeholder="Note"
+      placeholder="Add a note…"
       aria-label="Note"
       onFocus={() => {
         onFocusChange?.(true)

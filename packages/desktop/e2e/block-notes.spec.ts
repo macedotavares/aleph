@@ -133,6 +133,19 @@ test('Enter in a title\'s note makes a first row under it', async () => {
   })
 })
 
+// Seen on a note loaded with the outline: emptied, it stayed as a blank
+// editor, because the row fell back to the note the list was loaded with.
+test('a note loaded from the file, emptied, goes away', async () => {
+  await withNotes(async (page, ws) => {
+    await noteOf(page, 'Parent row').click()
+    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+    await expect(noteOf(page, 'Parent row')).toHaveCount(0)
+    await expect.poll(() => org(ws)).toContain('*** Parent row\n**** Child row')
+  })
+})
+
 test('Backspace in an empty note removes it', async () => {
   await withNotes(async (page, ws) => {
     await openNoteOn(page, 'Plain row')

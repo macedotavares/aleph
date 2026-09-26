@@ -1530,7 +1530,11 @@ export function OutlineItem({
   // The block's note (O6), under the row's text. Alt+Enter or the menu opens
   // an empty one; it stays shown while it holds text, and goes when focus
   // leaves it empty.
-  const blockNote = liveBlock?.note ?? item.block.note ?? ''
+  // Once the block has been fetched it is the answer, and a block with no
+  // note carries no `note` field. Falling back to the list's copy then kept a
+  // note that was loaded with the list and later emptied: the editor stayed,
+  // blank, until the parent refetched its children.
+  const blockNote = liveBlock !== undefined && liveBlock !== null ? (liveBlock.note ?? '') : (item.block.note ?? '')
   noteRef.current = blockNote
   const note = useNoteSlot(blockNote, decoration.notes)
   const openNote = note.openNote
