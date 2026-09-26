@@ -12,21 +12,14 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- [DISCUSS] Hide the library from the user and keep it for internal use only? with Today, Home, search nodes and global search, users could be able to do well without it. Some real-life cases could be problematic, though. If i write "i'm reading @Plato" in today's node, and Plato is first created there, how and where would i open it later to add content?
+- 
 
 ## Next up
 
 The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
-1. **O7 — Home, and a Library that files itself** (M). Decided 2026-09-26; replaces 2026-08-27's "keep the copy, make it visible".
-   - [x] [FEATURE] Home: a new main section, first in the sidebar, for the user's permanent outline. The Library takes no manual rows: nothing is created, moved, dragged, pasted or indented into it.
-     Status: shipped 2026-09-26. `** Home` is Root's first child, added to an existing file on load; the app still opens on Today. The Library has no `+` row; Enter, Tab, Shift+Tab, merges and drag stop at its top level, a multi-line paste there joins into the row's text, and Move to… offers Today and Home. The main process refuses any write into it (`assertNotIntoLibrary`).
-   - [x] [IMPROVEMENT] The Library files itself, and holds four kinds of node: tagged nodes; clones (untagged, in two or more places outside it; at one, the Library place goes); link targets with no place of their own (nodes made from an @-mention, link targets the loader rebuilds); and orphans. Deleting a node's last place outside the Library sends it to the trash. Nothing moves to Home by itself.
-     Status: shipped 2026-09-26. One module, `library-filing.ts`, applies the rule on every placement, tag, trash and link change, and once over the whole file on load. Deleting a top-level Library row deletes the node, after a warning with counts when anything uses it; what used it keeps plain text, and undo puts it all back.
-   - [x] [FEATURE] Orphans: untagged nodes with no place outside the Library that nothing links to. They read differently and the Library can filter to them, so they are easy to delete or move to Home. A node becomes one when its last link or its tag is removed, or it is an old note written straight into the Library. Marker and filter to be shown before building.
-     Status: shipped 2026-09-26. A muted "Orphan" chip on the row, and "All · Orphans (N)" under the Library title. Computed on read, never stored.
-2. **O8 — Task blocks** (M)
+1. **O8 — Task blocks** (M)
    - [ ] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
 
 After the queue:
@@ -59,6 +52,8 @@ After the queue:
 - [ ] [QUESTION] What starts the breadcrumb trail: a root label, an icon, an image? Raised with the sticky breadcrumbs above.
 - [ ] [FEATURE] Honour the OS text expansion shortcuts and the spellchecking that work out of the box in other Electron apps. Four editors set `spellcheck=false` today, with no recorded reason.
 - [ ] [FEATURE] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision.
+- [ ] [QUESTION] Hide the Library and keep it for internal use only? Today, Home, search nodes and global search may be enough. The hard case: you write "i'm reading @Plato" in today's node and Plato is created there; how and where do you open it later to add content? As built in O7, Plato is a link target filed in the Library, and you reach it by its link or through search. Conflicts with O7: the "Orphan" chip and the "All · Orphans" filter assume a Library you can see, so orphans would need another way to be found. Raised 2026-09-26.
+- [ ] [IMPROVEMENT] Feedback when a gesture does nothing on purpose (Backspace at the start of a top-level Library row, Enter there, Tab on a first row): a visual bell such as the row wiggling, maybe with a short message that doesn't get in the way, a toast at the bottom right or a status-bar line. Most of these no-ops came with O7. A toast or a status bar is a new visual primitive, so it starts in `design-system.md`.
 
 ### Properties & tags
 
@@ -84,6 +79,7 @@ After the queue:
 
 - [ ] [BUG] Dragging a node fast makes the tooltip flash in and out, and the node and its edges drop to their inactive colour for a moment before going back to accent.
 - [ ] [IMPROVEMENT] More contrast between nodes, edges and the background. Remove the node outlines.
+- [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
 
 ### Calendar & dates
 
