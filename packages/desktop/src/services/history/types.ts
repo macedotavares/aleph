@@ -1,4 +1,4 @@
-import type { BlockKind, BoundFieldRow, DissolvedLibraryNode, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -113,6 +113,8 @@ export type Command =
     }
   // A block's note (O6), one step per editing run.
   | { kind: 'setBlockNote'; blockId: string; before: string; after: string }
+  // A block's checkbox added, ticked, unticked or taken off (O8).
+  | { kind: 'setTaskState'; blockId: string; before: TaskState | null; after: TaskState | null }
   | {
       kind: 'setSearchQuery'
       blockId: string

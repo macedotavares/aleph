@@ -22,6 +22,7 @@ export {
   recordRebindPropertyValueRef,
   recordConvertToClone,
   recordSetBlockNote,
+  recordSetTaskState,
   recordReifyPlacementToWrapper,
 } from './record.js'
 export type { Command, Batch } from './types.js'

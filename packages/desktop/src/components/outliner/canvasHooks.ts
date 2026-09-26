@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, generateKeyBetween, type TaskState } from '@aleph/shared'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -13,6 +13,7 @@ import {
   recordRemovePropertyValue,
   recordDeleteRendering,
   recordDissolveLibraryNode,
+  recordSetTaskState,
   recordReorderPropertyValues,
   recordMovePlacement,
   recordReifyPlacementToWrapper,
@@ -674,6 +675,36 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       })
     }
 
+    // Cmd+Enter on a selection (O8). All plain: each row gets a box.
+    // Otherwise the rows with a box are ticked, or all unticked when every
+    // one already is; plain rows in a mixed selection stay as they are. A
+    // block shown twice in the selection counts once.
+    async function toggleSelectedTasks() {
+      const container = containerRef.current
+      if (!container) return
+      const keys = selectedIdsRef.current
+      const states = new Map<string, TaskState | null>()
+      for (const row of container.querySelectorAll<HTMLElement>('.outline-item-row[data-row-key]')) {
+        const blockId = row.dataset.rowBlockId
+        if (!keys.has(row.dataset.rowKey ?? '') || !blockId || !row.dataset.placementId || row.dataset.propertyValueId) continue
+        const box = row.querySelector<HTMLElement>(':scope > .task-checkbox')
+        states.set(blockId, box === null ? null : box.classList.contains('is-done') ? 'done' : 'todo')
+      }
+      if (states.size === 0) return
+      const all = [...states.values()]
+      const allPlain = all.every((s) => s === null)
+      const allDone = all.every((s) => s === null || s === 'done')
+      await historyStore.batch('selection-task', async () => {
+        for (const [blockId, state] of states) {
+          const next: TaskState | null = allPlain ? 'todo' : state === null ? null : allDone ? 'todo' : 'done'
+          if (next === state) continue
+          // A block that can't be a task (an anchor, a calendar day) is
+          // refused by the main process and stays as it was.
+          await recordSetTaskState(blockId, state, next).catch(() => {})
+        }
+      }, null)
+    }
+
     actionsRef.current = {
       deleteSelected,
       moveSelectedTo,
@@ -706,6 +737,10 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
         e.preventDefault()
         e.stopPropagation()
         void (e.shiftKey ? outdentSelected() : indentSelected())
+      } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault()
+        e.stopPropagation()
+        void toggleSelectedTasks()
       }
     }
 

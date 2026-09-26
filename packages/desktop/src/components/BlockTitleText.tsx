@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import { motion, type MotionStyle } from 'motion/react'
 import type { ReactNode, Ref } from 'react'
 import { MOTION } from '../lib/motion.js'
 
@@ -21,6 +21,10 @@ interface BlockTitleTextProps {
   // for cursor management.
   innerRef?: Ref<HTMLDivElement>
   className?: string | undefined
+  // "2/5": the finished tasks directly under the row (O8). Drawn by CSS
+  // right after the text, so it wraps with the words and is never part of
+  // what the editor holds.
+  taskCount?: string | undefined
 }
 
 /**
@@ -42,6 +46,7 @@ export function BlockTitleText({
   children,
   innerRef,
   className,
+  taskCount,
 }: BlockTitleTextProps) {
   // `layout="position"` (not full `layout`) is deliberate: the morph
   // crosses a font-size boundary (small row text → large title text), and
@@ -53,6 +58,10 @@ export function BlockTitleText({
     <motion.div
       ref={innerRef}
       className={className}
+      data-task-count={taskCount}
+      // The text inside draws it (`::after`), and `attr()` only reads the
+      // element's own attributes: a custom property reaches the children.
+      {...(taskCount !== undefined ? { style: { '--task-count': JSON.stringify(taskCount) } as MotionStyle } : {})}
       {...(morphId !== null ? { layoutId: `hoist:${morphId}` } : {})}
       layout="position"
       transition={{ duration: MOTION.flow, ease: MOTION.ease }}

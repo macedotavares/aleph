@@ -38,6 +38,7 @@ export interface BlockRow {
   template_tag?: string | null
   template_source_id?: string | null
   note?: string | null
+  task_state?: string | null
 }
 
 export interface PlacementRow {
@@ -72,6 +73,8 @@ export function toBlock(row: BlockRow): Block {
   }
   // Only the queries that select it carry a note (`getBlock`, `getChildren`).
   if (row.note !== undefined && row.note !== null && row.note !== '') block.note = row.note
+  // The same two queries carry the task state (O8).
+  if (row.task_state === 'todo' || row.task_state === 'done') block.task = row.task_state
   return block
 }
 

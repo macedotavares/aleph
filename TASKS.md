@@ -12,7 +12,7 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- 
+- [IMPROVEMENT] when the usar deletes a tag that is in use, the warning modal should offer to replace it with another one.
 
 ## Next up
 
@@ -20,7 +20,8 @@ The outliner queue, in order. Each stage is one PR, planned in `docs/plans/`
 first.
 
 1. **O8 — Task blocks** (M)
-   - [ ] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
+   - [x] [FEATURE] A checkbox on any block, persisted as an org TODO keyword. Parents show child completion (3/7).
+     Status: shipped 2026-09-26. `TODO` / `DONE` on the heading. Cmd+Enter adds a box, then ticks it; a click ticks it; "Add checkbox" / "Remove checkbox" in the menu; "[] " or "TODO " typed first on a row makes one; Cmd+Enter on a selection works on every row. A finished task is struck and muted, and "2/5" follows the text of any row with tasks directly under it. Content only: anchors, calendar nodes, schema, search nodes and value cells take no box.
 
 After the queue:
 

@@ -22,6 +22,10 @@ interface BlockContextMenuProps {
   // no notes. `hasNote` picks "Edit note" over "Add note".
   onEditNote?: (() => void) | undefined
   hasNote?: boolean | undefined
+  // Adds the row's checkbox, or takes it off (O8). Omitted where the block
+  // cannot be a task. `hasCheckbox` picks "Remove checkbox".
+  onToggleCheckbox?: (() => void) | undefined
+  hasCheckbox?: boolean | undefined
   // Disabled when the block is protected (Root, Library, Days, Properties).
   canDelete: boolean
   onDelete: () => void
@@ -64,6 +68,8 @@ export function BlockContextMenu({
   addTagMultiCount,
   onEditNote,
   hasNote,
+  onToggleCheckbox,
+  hasCheckbox,
   canDelete,
   onDelete,
   deleteLabel,
@@ -96,7 +102,7 @@ export function BlockContextMenu({
           <div className="block-context-menu-divider" />
         </>
       )}
-      {(onAddTag || onEditNote) && (
+      {(onAddTag || onEditNote || onToggleCheckbox) && (
         <>
           {onAddTag && (
             <button
@@ -124,6 +130,18 @@ export function BlockContextMenu({
               }}
             >
               <span className="block-context-menu-label">{hasNote ? 'Edit note' : 'Add note'}</span>
+            </button>
+          )}
+          {onToggleCheckbox && (
+            <button
+              className="block-context-menu-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onToggleCheckbox()
+                onClose()
+              }}
+            >
+              <span className="block-context-menu-label">{hasCheckbox ? 'Remove checkbox' : 'Add checkbox'}</span>
             </button>
           )}
           <div className="block-context-menu-divider" />

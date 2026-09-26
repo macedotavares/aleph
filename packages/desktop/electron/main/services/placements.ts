@@ -263,7 +263,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
 // b.id, b.content, b.type, b.created_at, b.updated_at,
 // p.id, p.block_id, p.parent_id, p.position, p.created_at,
 // placement_count, prop_value_refs, b.kind, tags_csv, p.is_reference,
-// b.template_tag
+// b.template_tag, b.note, b.task_state
 type ChildRow = [
   string,
   string,
@@ -282,6 +282,7 @@ type ChildRow = [
   number,
   string | null,
   string,
+  string | null,
 ]
 
 export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlacement[] {
@@ -303,7 +304,8 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
                 p.is_reference,
                 b.template_tag,
-                b.note
+                b.note,
+                b.task_state
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?
@@ -328,6 +330,7 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
         updated_at: row[4],
         template_tag: row[15],
         note: row[16],
+        task_state: row[17],
       }),
       placement: toPlacement({
         id: row[5],
@@ -733,6 +736,13 @@ export function convertToClone(
     | undefined
   if (containerNote !== undefined && containerNote[0] !== '') {
     throw AppError.invalidInput('a row with a note stays a block of its own')
+  }
+  // So does a task (O8): "TODO @Plato" is a task that links to Plato.
+  const containerTask = rawGet(ctx, 'SELECT task_state FROM blocks WHERE id = ?', containerBlockId) as
+    | [string | null]
+    | undefined
+  if (containerTask !== undefined && containerTask[0] !== null) {
+    throw AppError.invalidInput('a task stays a block of its own')
   }
 
   // 3. The one collision to look for: the container's parent already holds a

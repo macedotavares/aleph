@@ -8,6 +8,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
+import type { TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   PROPERTIES_BLOCK_ID,
@@ -77,10 +78,11 @@ export function loadSerializeData(db: Database): SerializeData {
   const templateSources = new Map<string, string>()
   const isTemplateSource = new Set<string>()
   const notes = new Map<string, string>()
+  const taskStates = new Map<string, TaskState>()
 
   for (const r of db
     .prepare(
-      'SELECT id, content, created_at, kind, template_tag, template_source_id, note FROM blocks ' +
+      'SELECT id, content, created_at, kind, template_tag, template_source_id, note, task_state FROM blocks ' +
         'WHERE id NOT IN (SELECT block_id FROM trash)',
     )
     .all() as Array<{
@@ -91,9 +93,11 @@ export function loadSerializeData(db: Database): SerializeData {
     template_tag: string | null
     template_source_id: string | null
     note: string
+    task_state: string | null
   }>) {
     if (r.kind !== null && r.kind !== '') blockKinds.set(r.id, r.kind)
     if (r.note !== '') notes.set(r.id, r.note)
+    if (r.task_state === 'todo' || r.task_state === 'done') taskStates.set(r.id, r.task_state)
     if (r.template_tag !== null && r.template_tag !== '') templateTags.set(r.id, r.template_tag)
     if (r.template_source_id !== null && r.template_source_id !== '') {
       templateSources.set(r.id, r.template_source_id)
@@ -392,5 +396,6 @@ export function loadSerializeData(db: Database): SerializeData {
     templateSources,
     isTemplateSource,
     notes,
+    taskStates,
   }
 }

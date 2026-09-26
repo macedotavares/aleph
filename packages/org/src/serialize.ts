@@ -12,6 +12,7 @@
 
 import { flattenOrgLabel, parseOrgLink } from './links.js'
 import { noteBodyLines } from './note.js'
+import { taskKeywordPrefix } from './task-keyword.js'
 import { formatOrgTimestamp } from './timestamp.js'
 import {
   ANCHOR_IDS,
@@ -131,7 +132,9 @@ function writeBlock(
   // Note the unconditional single space: empty content emits a trailing
   // space. Stripping it breaks byte identity on every empty block, and Aleph
   // creates empty blocks routinely (a fresh bullet has empty content).
-  out.push(`${'*'.repeat(level)} ${content}${tagSuffix}\n`)
+  // A task's keyword goes between the stars and the text (O8).
+  const task = data.taskStates.get(blockId)
+  out.push(`${'*'.repeat(level)} ${taskKeywordPrefix(task)}${content}${tagSuffix}\n`)
 
   const kind = data.blockKinds.get(blockId)
   const templateTag = data.templateTags.get(blockId)
@@ -140,10 +143,10 @@ function writeBlock(
   const kids = data.children.get(blockId)
   const note = data.notes.get(blockId) ?? ''
 
-  // Thirteen-way disjunction. CLAUDE.md documents five of these; the rest
+  // Fourteen-way disjunction. CLAUDE.md documents five of these; the rest
   // are load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
-  // search blocks, template copies, template sources, date links, noted links
-  // and clones —
+  // search blocks, template copies, template sources, date links, noted and
+  // task links, and clones —
   // each of which then loses data on the very next load.
   const needsDrawer =
     isAnchor ||
@@ -156,6 +159,8 @@ function writeBlock(
     // A sole link with a note: written bare, it reads back as a placement of
     // the target and the note is lost, the same reason a wrapper keeps its.
     (note !== '' && parseOrgLink(content) !== null) ||
+    // A task whose text is a sole link, for the same reason (O8).
+    (task !== undefined && parseOrgLink(content) !== null) ||
     isSecondRendering(content, parentId, data) ||
     isDateLink(content, data) ||
     (templateTag !== undefined && templateTag !== '') ||

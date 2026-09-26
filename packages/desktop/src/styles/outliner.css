@@ -3693,3 +3693,101 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .workspace-setup-card {
   -webkit-app-region: no-drag;
 }
+
+/* --- Task blocks (O8) ------------------------------------------------------
+   The checkbox sits between the bullet and the text, its centre on the
+   row's first text line, as the reference badge and the tag pills are. It is
+   a control, drawn in CSS with the `check` glyph for the tick; the bullet
+   beside it stays the custom SVG. docs/design-system.md, D23. */
+.task-checkbox {
+  flex: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin: calc(var(--row-first-line-center) - 7px) 6px 0 2px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--ink-faint);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent-on);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-quick) var(--ease-out),
+    background var(--motion-quick) var(--ease-out);
+}
+
+.task-checkbox:hover {
+  border-color: var(--accent);
+}
+
+.task-checkbox.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.task-checkbox-check {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* A finished task: its text struck through and muted. What is under it is
+   left as it is. */
+.outline-item-row.is-task-done > .block-title-cell .block-editor-input,
+.outline-item-row.is-task-done > .block-title-cell .pill-widget,
+.hoist-title-morph.is-task-done .hoist-title {
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-faint);
+  color: var(--ink-muted);
+}
+
+/* The hoisted title of a task: the box on the title's line. */
+.hoist-title-morph.has-task {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.hoist-title-morph.has-task > .task-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 9px 10px 0 0;
+}
+
+.hoist-title-morph.has-task > .task-checkbox .task-checkbox-check {
+  font-size: 15px;
+}
+
+/* "2/5": how many of the tasks directly under the row are done, right after
+   the text and wrapping with it. Drawn from `data-task-count` (a row's text
+   cell passes it down as `--task-count`), like the placeholder, so the
+   editor never holds it. A word in the
+   faint ink, never a chip. Inline-block, so a struck-through row doesn't
+   strike its count. */
+.block-title-cell[data-task-count] > .block-editor-input::after,
+.block-title-cell[data-task-count] .pill-widget::after {
+  content: var(--task-count);
+}
+
+.calendar-label[data-task-count]::after,
+.hoist-title[data-task-count]::after {
+  content: attr(data-task-count);
+}
+
+.block-title-cell[data-task-count] > .block-editor-input::after,
+.block-title-cell[data-task-count] .pill-widget::after,
+.calendar-label[data-task-count]::after,
+.hoist-title[data-task-count]::after {
+  display: inline-block;
+  margin-left: var(--space-3);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular, 400);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  user-select: none;
+  pointer-events: none;
+}

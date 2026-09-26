@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, PromotedAdhocKey } from '@aleph/shared'
+import type { BlockWithPlacement, PromotedAdhocKey, TaskState } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { bridgeBump } from '../data-version-bridge.js'
@@ -40,6 +40,20 @@ export async function recordMovePlacement(
     newParentId,
     newPos,
   })
+}
+
+/**
+ * A block's checkbox (O8): added, ticked, unticked or taken off, as one
+ * undo step. The caller passes the state the row showed.
+ */
+export async function recordSetTaskState(
+  blockId: string,
+  before: TaskState | null,
+  after: TaskState | null,
+): Promise<void> {
+  if (before === after) return
+  await svc().setTaskState(blockId, after)
+  historyStore.run({ kind: 'setTaskState', blockId, before, after }, blockId)
 }
 
 /**

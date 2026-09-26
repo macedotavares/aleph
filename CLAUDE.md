@@ -116,7 +116,7 @@ contract.
      carries `:ID:` too.
 
    The serializer has further, internal reasons to keep a drawer (clones,
-   wrappers, date links, noted links, template sources and copies); see
+   wrappers, date links, noted and task links, template sources and copies); see
    `packages/org/src/serialize.ts`.
 
    Plain blocks with no links, tags, or properties must **not** receive a

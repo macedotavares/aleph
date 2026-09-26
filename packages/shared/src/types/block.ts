@@ -52,6 +52,12 @@ export type BlockRole =
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
   | { role: 'anchor'; anchor: 'root' | 'home' | 'library' | 'days' | 'tags' | 'properties' | 'schema' }
 
+/**
+ * A task's state (O8, docs/plans/o8-task-blocks.md): unticked or ticked.
+ * Written as Org's own keyword on the heading, `TODO` or `DONE`.
+ */
+export type TaskState = 'todo' | 'done'
+
 export interface Block {
   id: string           // UUID v4
   content: string
@@ -69,6 +75,10 @@ export interface Block {
   // `getBlock` and `getChildren`; other listings leave it out, and a row
   // reads it through `useBlock`. docs/plans/o6-block-notes.md.
   note?: string
+  // Set when the block is a task (O8): its checkbox, unticked or ticked.
+  // Absent on a plain block. Carried by `getBlock` and `getChildren`, like
+  // the note.
+  task?: TaskState
 }
 
 export interface Placement {

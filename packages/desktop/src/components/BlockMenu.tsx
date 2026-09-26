@@ -41,6 +41,9 @@ interface BlockMenuProps {
   /** Opens this rendering's note (O6); omitted where the surface shows none. */
   onEditNote?: (() => void) | undefined
   hasNote?: boolean | undefined
+  /** Adds or takes off the block's checkbox (O8); omitted where it can't be a task. */
+  onToggleCheckbox?: (() => void) | undefined
+  hasCheckbox?: boolean | undefined
   canDelete: boolean
   onDelete: () => void
   deleteLabel?: string | undefined
@@ -83,6 +86,8 @@ export function BlockMenu({
   addTagMultiCount,
   onEditNote,
   hasNote,
+  onToggleCheckbox,
+  hasCheckbox,
   canDelete,
   onDelete,
   deleteLabel,
@@ -122,6 +127,9 @@ export function BlockMenu({
           // A note belongs to one block: not offered on a multi-selection.
           onEditNote={batch ? undefined : onEditNote}
           hasNote={hasNote}
+          // One block's checkbox: a selection takes Cmd+Enter instead.
+          onToggleCheckbox={batch ? undefined : onToggleCheckbox}
+          hasCheckbox={hasCheckbox}
           canDelete={canDelete}
           // On a row of a multi-selection, Delete takes the whole selection.
           onDelete={batch ? batch.delete : onDelete}

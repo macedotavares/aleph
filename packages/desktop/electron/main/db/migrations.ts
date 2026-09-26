@@ -288,6 +288,9 @@ export function runMigrations(db: Database): void {
   // V21: a block's note (O6), the body text under its heading. Empty is "no
   // note", so every existing block starts without one.
   addColumnIfMissing(db, 'blocks', 'note', "ALTER TABLE blocks ADD COLUMN note TEXT NOT NULL DEFAULT '';")
+  // V22: a block's task state (O8): NULL on a plain block, 'todo' or 'done'
+  // on a task. Every existing block starts plain.
+  addColumnIfMissing(db, 'blocks', 'task_state', 'ALTER TABLE blocks ADD COLUMN task_state TEXT;')
 
   if (version < schema.SCHEMA_VERSION) {
     db.prepare('DELETE FROM schema_version').run()

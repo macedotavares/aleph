@@ -14,6 +14,7 @@ import {
   setEditorContent,
   splitAtCursor,
 } from '../lib/editor-dom.js'
+import { typedTaskPrefix } from '../lib/task.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -64,6 +65,11 @@ interface UseBlockEditorProps {
   // Library files itself. Enter does nothing there, and a multi-line paste
   // joins its lines into the row's text.
   singleRow?: boolean | undefined
+  // Cmd+Enter (O8): add a checkbox, or tick / untick it.
+  onToggleTask?: (() => void) | undefined
+  // "[] " or "TODO " typed first on the row (O8): the prefix is already
+  // gone from the text when this runs.
+  onTaskPrefix?: (() => void) | undefined
 }
 
 /** The main process's refusal of a property name another one has. */
@@ -89,6 +95,8 @@ export function useBlockEditor({
   onMultiLinePaste,
   onDeleteInstance,
   singleRow = false,
+  onToggleTask,
+  onTaskPrefix,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
@@ -176,6 +184,7 @@ export function useBlockEditor({
     onMoveDown,
     onMultiLinePaste,
     onDeleteInstance,
+    onToggleTask,
   })
   useEffect(() => {
     handlersRef.current = {
@@ -192,6 +201,7 @@ export function useBlockEditor({
       onMoveDown,
       onMultiLinePaste,
       onDeleteInstance,
+      onToggleTask,
     }
   })
 
@@ -392,6 +402,12 @@ export function useBlockEditor({
       if (e.key === 'Enter') {
         e.preventDefault()
 
+        // Cmd+Enter → the row's checkbox (O8).
+        if (e.metaKey || e.ctrlKey) {
+          handlersRef.current.onToggleTask?.()
+          return
+        }
+
         // Alt+Enter → the row's note (O6).
         if (e.altKey) {
           handlersRef.current.onAltEnter?.()
@@ -570,7 +586,17 @@ export function useBlockEditor({
       void onSearchPrefix()
       return
     }
-    const beforeCursor = visible.slice(0, cursorOffset)
+    // "[] " or "TODO " typed first on a row makes it a task (O8); the
+    // prefix leaves the text, and the rest of the row stays as it was.
+    const prefix = onTaskPrefix ? typedTaskPrefix(visible, cursorOffset) : 0
+    if (prefix > 0 && onTaskPrefix) {
+      deleteVisibleRange(el, 0, prefix)
+      setCursorAt(el, 0)
+      void onTaskPrefix()
+    }
+    // With a prefix just removed, the caret sits at the start: nothing is
+    // before it to open a popup on.
+    const beforeCursor = prefix > 0 ? '' : visible.slice(0, cursorOffset)
     const atIdx = beforeCursor.lastIndexOf('@')
     const hashIdx = beforeCursor.lastIndexOf('#')
     if (hashIdx !== -1 && hashIdx > atIdx) {
@@ -600,7 +626,7 @@ export function useBlockEditor({
     saveTimer.current = setTimeout(() => {
       saveContent(serialized)
     }, 300)
-  }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix])
+  }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix, onTaskPrefix])
 
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {

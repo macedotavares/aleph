@@ -52,6 +52,11 @@ export interface OrgBlock {
    * normalised by `normalizeNote`. Empty when there are none.
    */
   note: string
+  /**
+   * The task keyword first on the heading (O8): `TODO` → 'todo', `DONE` →
+   * 'done'. Null on a plain heading. Stripped from `content`.
+   */
+  task: TaskState | null
 }
 
 /**
@@ -100,6 +105,7 @@ export {
 } from '@aleph/shared'
 
 import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
+import type { TaskState } from '@aleph/shared'
 
 /** Blocks that always get an `:ID:` drawer regardless of link status. */
 export const ANCHOR_IDS: readonly string[] = [...ANCHOR_BLOCK_IDS]

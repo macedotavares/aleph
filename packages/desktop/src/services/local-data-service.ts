@@ -30,6 +30,7 @@ import type {
   DeletedRendering,
   DissolvedLibraryNode,
   LibraryNodeUsage,
+  TaskState,
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
@@ -129,6 +130,8 @@ export interface LocalDataService {
   listTrash(): Promise<Block[]>
   isBlockTrashed(blockId: string): Promise<boolean>
   setBlockNote(id: string, note: string): Promise<string>
+  /** Give a block a checkbox, tick or untick it, or take it off with `null` (O8). */
+  setTaskState(id: string, state: TaskState | null): Promise<void>
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
@@ -266,6 +269,11 @@ class ElectronLocalDataService implements LocalDataService {
   listTrash() { return ipc.listTrash() }
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
   setBlockNote(id: string, note: string) { return ipc.setBlockNote(id, note) }
+  async setTaskState(id: string, state: TaskState | null) {
+    // Every parent it sits under counts its finished tasks again.
+    const parents = await ipc.setTaskState(id, state)
+    bridgeBump([`block:${id}`, ...parents.map((p) => `children:${p}`)])
+  }
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
   searchTags(query: string) { return ipc.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return ipc.getTagsWithProperties(propertyIds) }

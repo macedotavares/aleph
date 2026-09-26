@@ -27,9 +27,11 @@
 // stars-only headings without a trailing space.
 
 import { parseHeadingTags } from './heading-tags.js'
+import { parseTaskKeyword } from './task-keyword.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
 import { parseCreatedValue } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock } from './types.js'
+import type { TaskState } from '@aleph/shared'
 
 /**
  * Rust's `str::lines()`: split on \n, drop one trailing \r per line, and do
@@ -71,6 +73,7 @@ interface Accum {
   templateTag: string | null
   templateSourceId: string | null
   noteLines: string[]
+  task: TaskState | null
 }
 
 function emptyAccum(): Accum {
@@ -93,6 +96,7 @@ function emptyAccum(): Accum {
     templateTag: null,
     templateSourceId: null,
     noteLines: [],
+    task: null,
   }
 }
 
@@ -128,6 +132,7 @@ export function parse(content: string): OrgBlock[] {
       templateTag: cur.templateTag,
       templateSourceId: cur.templateSourceId,
       note: normalizeNote(cur.noteLines.join('\n')),
+      task: cur.task,
     })
   }
 
@@ -145,11 +150,14 @@ export function parse(content: string): OrgBlock[] {
         if (hasBlock) push()
 
         const raw = trimStart(t.slice(stars))
-        const { content: headingContent, tags } = parseHeadingTags(raw)
+        const { content: headingText, tags } = parseHeadingTags(raw)
+        // The task keyword comes first on the heading, before its text (O8).
+        const { task, content: headingContent } = parseTaskKeyword(headingText)
         cur = emptyAccum()
         cur.level = stars
         cur.content = headingContent
         cur.tags = tags
+        cur.task = task
         inProps = false
         hasBlock = true
         continue

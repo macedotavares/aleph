@@ -23,6 +23,7 @@ import type {
   TagSchemaProperty,
   UnlinkedMentions,
   DissolvedLibraryNode,
+  TaskState,
 } from '@aleph/shared'
 import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
@@ -68,6 +69,8 @@ export class RecordedLocalDataService implements LocalDataService {
   isBlockTrashed(blockId: string) { return this.raw.isBlockTrashed(blockId) }
   // Recorded by the note run in text-edit-coalesce, one step per editing run.
   setBlockNote(id: string, note: string) { return this.raw.setBlockNote(id, note) }
+  // Recorded by `recordSetTaskState`: the row knows the state it had.
+  setTaskState(id: string, state: TaskState | null) { return this.raw.setTaskState(id, state) }
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
   searchTags(query: string) { return this.raw.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }

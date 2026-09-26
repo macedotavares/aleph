@@ -14,7 +14,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](./plans/tag-property-outline.md), [`tag-property-creation.md`](./plans/tag-property-creation.md). |
 | **Part 1 — Tag & property layer** | Stages 1–2 shipped; 3–9 open. |
 | **Part 2 — Publishing & MVP** | Not started. |
-| **Part 3 — Outliner fundamentals** | O1–O7 shipped. **O8 is next.** |
+| **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 shipped. |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -607,6 +607,7 @@ under Next up.
 | O5 | Value serialization & mixed-content values | 2026-09-25 | [`o5-value-serialization.md`](./plans/o5-value-serialization.md) |
 | O6 | Block notes | 2026-09-26 | [`o6-block-notes.md`](./plans/o6-block-notes.md) |
 | O7 | Home, and a Library that files itself | 2026-09-26 | [`o7-home-and-library.md`](./plans/o7-home-and-library.md) |
+| O8 | Task blocks: checkbox and count | 2026-09-26 | [`o8-task-blocks.md`](./plans/o8-task-blocks.md) |
 
 ### Suggested order
 
@@ -637,37 +638,6 @@ Rationale:
   Part 3 and it's gated on O5's serializer work. Everything before it
   repairs or completes behaviour that already exists, which is why they
   sort ahead.
-
-### Stage O8 — Task blocks: checkbox + completion rollup (M)
-
-**Goal**: any block can be a task with persisted state. The half of the
-task feature that is outline behaviour rather than tag behaviour.
-
-- A checkbox on the block, state persisted across restarts
-- Parents display aggregate child completion (e.g. `3/7`)
-- Toggle by click and by keyboard
-
-**Org representation**: use org's own TODO keywords on the heading
-(`** TODO Buy milk` / `** DONE Buy milk`), not a bespoke property.
-Blocks already serialize as headings, so this is the idiomatic mapping
-and keeps the file meaningful in Emacs — the same "leverage org where
-org already has an answer" reasoning that settled search-query storage
-the other way.
-Note `KIND`/`TYPE` are already reserved drawer keys; a TODO keyword sits
-outside the drawer entirely.
-
-**Rule §10**: the checkbox is a *decoration on the existing row*, keyed
-off task-ness — not a parallel `TaskRow` component. It must surface
-automatically wherever a block appears (outline, references, search
-results, value fields).
-
-**Depends on O5** for serializer discipline; pull it forward directly
-after O5 if tasks become urgent, since O6/O7 don't block it.
-
-**Verification**: check a task, restart, confirm state survives in the
-org file as a TODO keyword; nest tasks and confirm the parent rollup
-counts only direct children; confirm the checkbox appears on the same
-block rendered in a references panel.
 
 ### Decisions log
 

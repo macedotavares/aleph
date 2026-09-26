@@ -541,3 +541,48 @@ Replaced SPEC §7.2–7.3 (promotion and demotion) and §6.2's Library as "the
 universal registry of promoted blocks" (now §6.2 Home, §6.3 Library). The orphan marker and the Library
 filter are shown to the user before they are built. Plan:
 [`plans/o7-home-and-library.md`](./plans/o7-home-and-library.md).
+
+### Stage O8 — Task blocks: checkbox + completion rollup (M) ✅ (shipped 2026-09-26)
+
+**Plan**: [`plans/o8-task-blocks.md`](../plans/o8-task-blocks.md)
+
+**Shipped**: any content block can be a task, kept as Org's `TODO` / `DONE`
+keyword on the heading and a `task_state` column in the index. The checkbox
+sits between the bullet and the text on every rendering of the row (outline,
+references, search results, the hoisted title). Cmd+Enter adds a box and then
+ticks it; a click ticks it; the menu adds or removes it; "[] " or "TODO "
+typed first on a row makes one; Cmd+Enter on a selection works on every
+row. A finished task is struck through and muted, and any row with tasks
+under it shows "2/5" right after its text. Structure (anchors, calendar
+nodes, schema, search nodes, value cells) takes no box. The four questions
+were answered with the recommended options.
+
+
+**Goal**: any block can be a task with persisted state. The half of the
+task feature that is outline behaviour rather than tag behaviour.
+
+- A checkbox on the block, state persisted across restarts
+- Parents display aggregate child completion (e.g. `3/7`)
+- Toggle by click and by keyboard
+
+**Org representation**: use org's own TODO keywords on the heading
+(`** TODO Buy milk` / `** DONE Buy milk`), not a bespoke property.
+Blocks already serialize as headings, so this is the idiomatic mapping
+and keeps the file meaningful in Emacs — the same "leverage org where
+org already has an answer" reasoning that settled search-query storage
+the other way.
+Note `KIND`/`TYPE` are already reserved drawer keys; a TODO keyword sits
+outside the drawer entirely.
+
+**Rule §10**: the checkbox is a *decoration on the existing row*, keyed
+off task-ness — not a parallel `TaskRow` component. It must surface
+automatically wherever a block appears (outline, references, search
+results, value fields).
+
+**Depends on O5** for serializer discipline; pull it forward directly
+after O5 if tasks become urgent, since O6/O7 don't block it.
+
+**Verification**: check a task, restart, confirm state survives in the
+org file as a TODO keyword; nest tasks and confirm the parent rollup
+counts only direct children; confirm the checkbox appears on the same
+block rendered in a references panel.

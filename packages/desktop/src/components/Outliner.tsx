@@ -23,6 +23,9 @@ import { AddBlockRow } from './AddBlockRow.js'
 import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
+import { TaskCheckbox } from './TaskCheckbox.js'
+import { useTaskActions } from '../hooks/useTaskActions.js'
+import { countTasks } from '../lib/task.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
@@ -103,6 +106,8 @@ function HoistTitle({
   const noteSlot = useNoteSlot(note, true)
   const openNote = noteSlot.openNote
   const addFirstChild = useAddFirstChild(blockId)
+  // Cmd+Enter on the title (O8), set once the row under the parent is known.
+  const taskCmdEnterRef = useRef<() => void>(() => {})
 
   // # tag autocomplete state — non-null while the user is typing a query.
   const [tagQuery, setTagQuery] = useState<string | null>(null)
@@ -236,6 +241,12 @@ function HoistTitle({
         return
       }
     }
+    // Cmd+Enter → the checkbox, as on the row (O8).
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      taskCmdEnterRef.current()
+      return
+    }
     // Alt+Enter → the note under the title (O6).
     if (e.key === 'Enter' && e.altKey) {
       e.preventDefault()
@@ -283,6 +294,17 @@ function HoistTitle({
   const closeTagInput = useCallback(() => setTagInputOpen(false), [])
   const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering(onDeleted)
 
+  // The checkbox (O8), on the same terms as the row the title stands for:
+  // content with a place of its own. A tag block and a container take none.
+  const taskable =
+    decoration.task && row !== null && (block?.kind ?? null) === null && parentId !== TAGS_BLOCK_ID
+  const taskState = taskable ? (block?.task ?? null) : null
+  const taskActions = useTaskActions(blockId, taskState, taskable)
+  taskCmdEnterRef.current = taskActions.cmdEnter
+  // The count of finished tasks under it, as its row shows it.
+  const { items: titleChildren } = useChildren(blockId)
+  const taskCount = countTasks(titleChildren)
+
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!hasMenu) return
     // The settings rows of a hoisted definition are their own controls.
@@ -323,8 +345,13 @@ function HoistTitle({
     >
       <BlockTitleText
         morphId={morphSourceId}
-        className="hoist-title-morph"
+        className={[
+          'hoist-title-morph',
+          taskState !== null ? 'has-task' : null,
+          taskState === 'done' ? 'is-task-done' : null,
+        ].filter(Boolean).join(' ')}
       >
+        {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
         <div
           ref={ref}
           className="hoist-title"
@@ -332,6 +359,7 @@ function HoistTitle({
           // reach it. `data-title-row` keeps it out of text merges.
           data-block-id={blockId}
           data-title-row=""
+          data-task-count={taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined}
           data-placeholder={block?.kind === 'search' ? UNTITLED_SEARCH_LABEL : undefined}
           contentEditable
           suppressContentEditableWarning
@@ -433,6 +461,8 @@ function HoistTitle({
           onAddTag={() => setTagInputOpen(true)}
           onEditNote={openNote}
           hasNote={note !== ''}
+          onToggleCheckbox={taskable ? taskActions.toggleCheckbox : undefined}
+          hasCheckbox={taskState !== null}
           canDelete={row !== null}
           onDelete={() => { void handleDelete() }}
           pill={menuPill}

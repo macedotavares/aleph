@@ -2,8 +2,9 @@
 
 Roadmap Part 3, Stage O8. The item under "Next up" in `TASKS.md`.
 
-**Status: planned 2026-09-26; the four questions answered the same day,
-each with the recommended option.**
+**Status: shipped 2026-09-26.** The four questions were answered the same
+day, each with the recommended option. What the build changed or added is
+under "Built" at the end.
 
 ## What it is
 
@@ -124,3 +125,32 @@ shape clauses under Search); due dates and Org planning lines; priorities
 SPEC gains a task section (§5 or §11); `design-system.md` records the
 checkbox and the count (a new visual primitive); the CLAUDE.md drawer rules
 need no change, since a task earns no drawer.
+
+## Built (2026-09-26)
+
+- **The count is computed in the renderer.** Every row already loads its
+  own children, so "2/5" is counted from them; `taskCount` on the row type
+  and its grouped query were not needed. It is drawn as `::after` on the
+  row's text (from `data-task-count`, passed down as `--task-count`), so it
+  follows the last word and wraps with it. Shown first at the row's right
+  edge with the tags and the reference badge, it read as detached from the
+  text Q3 put it after.
+- **A task whose text is a sole link keeps a drawer** (`TODO [[id:…][Plato]]`):
+  written bare, it would reload as a placement of Plato and lose the
+  keyword, the same reason a noted link keeps one. For the same reason a
+  task row is never folded into a clone on blur.
+- **The main process refuses a box on structure** (`setTaskState`): anchors,
+  calendar years, months and days, schema blocks, search nodes, containers,
+  and a block with no placement. Taking a box off is never refused. It
+  returns the parents the block sits under, so each one's count refreshes,
+  clones' other parents included.
+- **Cmd+Enter on a selection:** all plain rows each get a box; otherwise the
+  rows with a box are ticked, or all unticked when every one already is,
+  and plain rows in a mixed selection stay as they are. One undo step.
+- **`[ ] `** (with a space) makes a task too, next to `[] `, for the Markdown
+  habit.
+- **Typing a prefix in the hoisted title** does nothing special; Cmd+Enter
+  and the menu work there.
+- **A day row in the calendar** shows the count of tasks written in that day.
+- **Empty template copies with a box** are kept by the loader's ghost
+  cleanup, as copies with a note are.

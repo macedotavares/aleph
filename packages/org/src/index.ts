@@ -26,6 +26,7 @@ export {
 export { parseHeadingTags } from './heading-tags.js'
 export { extractInlineLinks, parsePropertyValues } from './property-values.js'
 export { escapeNoteLine, normalizeNote, noteBodyLines, unescapeNoteLine } from './note.js'
+export { parseTaskKeyword, taskKeywordPrefix } from './task-keyword.js'
 export { formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
 export { indexToKey } from './position.js'
 export {

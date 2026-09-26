@@ -1,0 +1,142 @@
+// Task blocks (O8, docs/plans/o8-task-blocks.md): a checkbox on a row, kept
+// as Org's TODO / DONE keyword, and a count of finished tasks on the parent.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-09-26 Sat 09:00]'
+const DUNE = 'tb000000-0000-4000-a000-000000000001'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+const TRIP = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Plan the trip
+**** Book flights
+**** Book hotel
+*** Dune
+${drawer(DUNE)}*** TODO Finish [[id:${DUNE}][Dune]]
+*** Ideas
+`
+
+const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+
+function row(page: Page, title: string) {
+  return page
+    .locator('.outline-item-row[data-row-key]', {
+      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}​?$`) }),
+    })
+    .first()
+}
+
+const text = (page: Page, title: string) => row(page, title).locator('.block-editor-input').first()
+const box = (page: Page, title: string) => row(page, title).locator(':scope > .task-checkbox')
+
+async function openTrip(page: Page) {
+  await gotoSection(page, 'Home')
+  await row(page, 'Plan the trip').locator('.outline-item-toggle').first().click()
+  await page.waitForTimeout(400)
+}
+
+test('Cmd+Enter adds a box, then ticks it; the parent counts it; the file keeps it', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await openTrip(page)
+    await text(page, 'Book flights').click()
+    await page.keyboard.press('Meta+Enter')
+    await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'false')
+    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
+
+    await page.keyboard.press('Meta+Enter')
+    await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'true')
+    await expect(row(page, 'Book flights')).toHaveClass(/is-task-done/)
+    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '1/1')
+    await expect.poll(() => org(ws.dir)).toContain('**** DONE Book flights\n**** Book hotel\n')
+
+    // The caret stayed in the row: Cmd+Enter unticks it again.
+    await page.keyboard.press('Meta+Enter')
+    await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'false')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a click ticks the box, undo unticks it, and a restart keeps what is left', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await box(page, 'Finish Dune').click()
+    await expect(box(page, 'Finish Dune')).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => org(ws.dir)).toContain(`*** DONE Finish [[id:${DUNE}][Dune]]`)
+    await page.keyboard.press('Meta+z')
+    await expect(box(page, 'Finish Dune')).toHaveAttribute('aria-checked', 'false')
+    await box(page, 'Finish Dune').click()
+    await page.waitForTimeout(1500)
+
+    const next = await ws.reopen()
+    await gotoSection(next, 'Home')
+    await expect(box(next, 'Finish Dune')).toHaveAttribute('aria-checked', 'true')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the same task shows its box in a references panel', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'Dune').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Dune')
+    const section = page.locator('.references-section')
+    await expect(section).toContainText('Finish')
+    await expect(section.locator('.task-checkbox')).toHaveCount(1)
+    await expect(section.locator('.task-checkbox')).toHaveAttribute('aria-checked', 'false')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the menu adds and removes the box', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'Ideas').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Add checkbox' }).click()
+    await expect(box(page, 'Ideas')).toHaveCount(1)
+    await row(page, 'Ideas').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Remove checkbox' }).click()
+    await expect(box(page, 'Ideas')).toHaveCount(0)
+    await expect.poll(() => org(ws.dir)).toContain('*** Ideas\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('"[] " or "TODO " typed first on a row makes it a task', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await openTrip(page)
+    await text(page, 'Book hotel').click()
+    await page.keyboard.press('End')
+    // The new row takes the caret a moment after Enter.
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(500)
+    await page.keyboard.type('[] pack')
+    await expect(box(page, 'pack')).toHaveAttribute('aria-checked', 'false')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(500)
+    await page.keyboard.type('TODO print tickets')
+    await expect(box(page, 'print tickets')).toHaveAttribute('aria-checked', 'false')
+    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/2')
+    await page.locator('.section-title').click()
+    await expect.poll(() => org(ws.dir)).toContain('**** TODO pack\n**** TODO print tickets\n')
+  } finally {
+    await ws.close()
+  }
+})

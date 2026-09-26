@@ -462,6 +462,17 @@ Both kinds are stored in the block's `:PROPERTIES:` drawer in the org file. Both
 
 **Creating and configuring a property.** A property definition is a row under the Properties anchor, created by typing that row or by naming a field in a tag's Fields. It opens onto its settings (Type, Multi, Values, Suggest saved). A row under Properties is always a definition, and a definition does not leave Properties by a move. An ad-hoc key (a drawer key no definition's name matches) is marked "ad hoc" in a block's properties. "Turn into property" gives it a definition, and "Add to #tag fields" does that and binds it to the tag in one step. The same entry appears on a definition's key for any of the block's tags that do not bind it yet.
 
+### 5.6 Tasks
+
+Any content block can be a task: a checkbox between its bullet and its text, unticked or ticked. In the org file the state is Org's own keyword, first on the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`); only `TODO` and `DONE`, upper case, are read, and a task earns no drawer for it. A heading whose text starts with "TODO " is a task, so typing "TODO " or "[] " first on a row makes one.
+
+- **Cmd/Ctrl+Enter** adds an unticked box to a plain row, and ticks or unticks a task; a click on the box does the same. The row menu's "Add checkbox" / "Remove checkbox" adds or takes it off. On a selection, Cmd/Ctrl+Enter gives every plain row a box when all are plain, and otherwise ticks every box, or unticks them all when all are ticked.
+- **A finished task** is struck through and muted; what is under it is unchanged.
+- **Any row with tasks directly under it** shows how many are done, "2/5", right after its text, open or collapsed.
+- **Only content.** Anchors, calendar years, months and days, tag blocks, property definitions, containers, search nodes and value cells take no checkbox.
+
+The box appears wherever the block renders: outlines, references, search results and the hoisted title. A tag that makes its nodes tasks, with the box mapped onto a field, is Part 1 Stage 9.
+
 ---
 
 ## 6. Special Block Types
@@ -948,6 +959,7 @@ All keys listed below are intercepted at the outliner level via `keydown` on the
 | Key | Action |
 |-----|--------|
 | `Cmd/Ctrl+D` | Duplicate block (and all children) as next sibling. |
+| `Cmd/Ctrl+Enter` | Add a checkbox, or tick / untick it (§5.6). On a selection, every selected row. |
 | `Cmd/Ctrl+Z` | Undo last operation. |
 | `Cmd/Ctrl+Shift+Z` / `Cmd/Ctrl+Y` | Redo. |
 | `Backspace` / `Delete` | On multi-block selection: delete all selected blocks (with confirmation if any have children). |

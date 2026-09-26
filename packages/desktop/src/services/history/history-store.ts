@@ -187,6 +187,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'removeTag':
     case 'setBlockKind':
     case 'setBlockNote':
+    case 'setTaskState':
     case 'setSearchQuery':
     case 'linkUnlinkedMention':
       return cmd.blockId
@@ -380,6 +381,10 @@ async function applyCommand(
       const target = dir === 'undo' ? cmd.before : cmd.after
       await svc.setBlockNote(cmd.blockId, target)
       setNoteDomContent(cmd.blockId, target)
+      return
+    }
+    case 'setTaskState': {
+      await svc.setTaskState(cmd.blockId, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'setSearchQuery': {

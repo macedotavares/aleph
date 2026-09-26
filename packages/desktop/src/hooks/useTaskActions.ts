@@ -1,0 +1,46 @@
+import { useCallback } from 'react'
+import type { TaskState } from '@aleph/shared'
+import { afterClick, afterCmdEnter } from '../lib/task.js'
+import { flushTextEdit, recordSetTaskState } from '../services/history/index.js'
+
+/**
+ * What the task gestures do to one block (O8, docs/plans/o8-task-blocks.md),
+ * for every rendering that offers them: an outline row and a hoisted title.
+ * Each is one undo step, after the typing that came before it.
+ *
+ * `state` is what the rendering shows; `enabled` is whether the block may be
+ * a task there (`decoration.task`). With it off, every gesture does nothing.
+ */
+export function useTaskActions(blockId: string, state: TaskState | null, enabled: boolean) {
+  const set = useCallback(
+    (next: TaskState | null) => {
+      flushTextEdit()
+      recordSetTaskState(blockId, state, next).catch((err: unknown) => {
+        console.error('task state refused', err)
+      })
+    },
+    [blockId, state],
+  )
+
+  /** Cmd+Enter: add an unticked box, or tick / untick it. */
+  const cmdEnter = useCallback(() => {
+    if (enabled) set(afterCmdEnter(state))
+  }, [enabled, state, set])
+
+  /** A click on the box. */
+  const click = useCallback(() => {
+    if (enabled && state !== null) set(afterClick(state))
+  }, [enabled, state, set])
+
+  /** The menu's "Add checkbox" / "Remove checkbox". */
+  const toggleCheckbox = useCallback(() => {
+    if (enabled) set(state === null ? 'todo' : null)
+  }, [enabled, state, set])
+
+  /** "[] " or "TODO " typed first on the row. */
+  const typedPrefix = useCallback(() => {
+    if (enabled && state === null) set('todo')
+  }, [enabled, state, set])
+
+  return { cmdEnter, click, toggleCheckbox, typedPrefix }
+}

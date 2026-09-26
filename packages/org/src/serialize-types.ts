@@ -1,3 +1,5 @@
+import type { TaskState } from '@aleph/shared'
+
 /**
  * Everything the writer needs, already gathered.
  *
@@ -55,6 +57,8 @@ export interface SerializeData {
   isTemplateSource: Set<string>
   /** blockId -> its note (O6), normalised. Blocks with no note are absent. */
   notes: Map<string, string>
+  /** blockId -> its task state (O8). Plain blocks are absent. */
+  taskStates: Map<string, TaskState>
 }
 
 export function emptySerializeData(): SerializeData {
@@ -75,6 +79,7 @@ export function emptySerializeData(): SerializeData {
     templateSources: new Map(),
     isTemplateSource: new Set(),
     notes: new Map(),
+    taskStates: new Map(),
   }
 }
 

@@ -35,6 +35,7 @@ import type {
   DeletedTag,
   BoundFieldRow,
   FieldCandidates,
+  TaskState,
 } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
@@ -59,6 +60,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
+import { isCalendarBlock } from './calendar-blocks.js'
 import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
@@ -1161,7 +1163,7 @@ export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawRows(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind, note FROM blocks WHERE id = ?',
+    'SELECT id, content, type, created_at, updated_at, kind, note, task_state FROM blocks WHERE id = ?',
     [id],
   )[0]
   if (row === undefined) {
@@ -1177,6 +1179,8 @@ export function getBlock(ctx: Ctx, id: string): Block {
   }
   const note = row[6] as string
   if (note !== '') block.note = note
+  const task = row[7] as string | null
+  if (task === 'todo' || task === 'done') block.task = task
   return block
 }
 
@@ -1199,6 +1203,37 @@ export function setBlockNote(ctx: Ctx, id: string, note: string): string {
   db.prepare('UPDATE blocks SET note = ?, updated_at = ? WHERE id = ?').run(normalized, nowMs(), id)
   ctx.requestOrgSync()
   return normalized
+}
+
+/**
+ * Give a block a checkbox, tick or untick it, or take it off (`null`) (O8,
+ * docs/plans/o8-task-blocks.md). Only content can be a task: anchors, the
+ * calendar's years, months and days, schema blocks, search nodes, option
+ * containers, and a block with no place in the outline (a value's block,
+ * whose text lives on a drawer line) are refused. Returns the parents the
+ * block sits under, whose counts of finished tasks just changed.
+ */
+export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): string[] {
+  const { db } = ctx
+  if (state !== null && state !== 'todo' && state !== 'done') {
+    throw AppError.invalidInput(`unknown task state: ${String(state)}`)
+  }
+  const row = db.prepare('SELECT kind FROM blocks WHERE id = ?').get(id) as { kind: string | null } | undefined
+  if (row === undefined) throw AppError.notFound(id)
+  const parents = db
+    .prepare('SELECT DISTINCT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL')
+    .pluck()
+    .all(id) as string[]
+  if (state !== null) {
+    if (ANCHOR_BLOCK_IDS.has(id) || isCalendarBlock(db, id) || isSchemaBlock(db, id)) {
+      throw AppError.invalidInput('only content can be a task')
+    }
+    if (row.kind !== null && row.kind !== '') throw AppError.invalidInput(`a ${row.kind} block cannot be a task`)
+    if (parents.length === 0) throw AppError.invalidInput('a block with no place in the outline cannot be a task')
+  }
+  db.prepare('UPDATE blocks SET task_state = ?, updated_at = ? WHERE id = ?').run(state, nowMs(), id)
+  ctx.requestOrgSync()
+  return parents
 }
 
 export function createBlock(

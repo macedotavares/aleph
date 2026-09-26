@@ -1,4 +1,5 @@
 import type {
+  TaskState,
   PropertyValueCount,
   DeletedRendering,
   DissolvedLibraryNode,
@@ -295,6 +296,11 @@ export async function listTrash(): Promise<Block[]> {
 /** Set a block's note (O6). Returns the note as stored, normalised. */
 export async function setBlockNote(id: string, note: string): Promise<string> {
   return invoke<string>('set_block_note', { id, note })
+}
+
+/** A block's checkbox (O8). Resolves to the parents it sits under. */
+export async function setTaskState(id: string, state: TaskState | null): Promise<string[]> {
+  return invoke<string[]>('set_task_state', { id, state })
 }
 
 export async function isBlockTrashed(blockId: string): Promise<boolean> {

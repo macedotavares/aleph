@@ -59,6 +59,9 @@ import { BlockReferenceBadge } from './BlockReferenceBadge.js'
 import type { MenuExtra } from './BlockContextMenu.js'
 import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
+import { TaskCheckbox } from './TaskCheckbox.js'
+import { useTaskActions } from '../hooks/useTaskActions.js'
+import { countTasks } from '../lib/task.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 
@@ -274,6 +277,25 @@ export function OutlineItem({
   // under them can tell which tag they configure.
   const isTagBlock = item.placement?.parentId === TAGS_BLOCK_ID
   const childTagContext = isTagBlock ? item.block.content : (tagContext ?? null)
+
+  // Subscribe to the canonical block's content directly so a clone-pill
+  // row stays in sync with edits made via OTHER clone rows (or edits
+  // made by anyone else). `useChildren` only refetches on
+  // `children:<parent>` bumps, so a sibling-clone-elsewhere editing the
+  // canonical bumps `block:X` but never re-triggers this row's children
+  // fetch — without this subscription the pill label would stay stale
+  // until the parent's children list happens to refetch for some other
+  // reason. The cost is one extra `getBlock` per row on bumps; cheap.
+  // Early, because the task state below reads it too (O8).
+  const { block: liveBlock } = useBlock(item.block.id)
+
+  // A task's checkbox (O8). Content only, and only where the row has a
+  // placement: a tag block and a container (`Fields`, `Template`, `Options`)
+  // are schema, and a value cell's block has no heading for the keyword.
+  const taskable = decoration.task && item.placement !== null && (item.block.kind ?? null) === null && !isTagBlock
+  const liveLoaded = liveBlock !== undefined && liveBlock !== null
+  const taskState = taskable ? ((liveLoaded ? liveBlock.task : item.block.task) ?? null) : null
+  const taskActions = useTaskActions(item.block.id, taskState, taskable)
 
   // A property definition opens into its settings rows, which are drawn from
   // the block itself — so the role has to be known before the collapse key
@@ -1286,6 +1308,8 @@ export function OutlineItem({
     onMoveDown: onMoveDownRow,
     onMultiLinePaste: handleMultiLinePaste,
     singleRow: atLibraryTop,
+    onToggleTask: taskActions.cmdEnter,
+    onTaskPrefix: taskable && taskState === null ? taskActions.typedPrefix : undefined,
     onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
       ? async () => {
           await historyStore.batch('search-prefix', async () => {
@@ -1539,15 +1563,6 @@ export function OutlineItem({
     [rowGestures, handleReifyOnType, item.block.id],
   )
 
-  // Subscribe to the canonical block's content directly so a clone-pill
-  // row stays in sync with edits made via OTHER clone rows (or edits
-  // made by anyone else). `useChildren` only refetches on
-  // `children:<parent>` bumps, so a sibling-clone-elsewhere editing the
-  // canonical bumps `block:X` but never re-triggers this row's children
-  // fetch — without this subscription the pill label would stay stale
-  // until the parent's children list happens to refetch for some other
-  // reason. The cost is one extra `getBlock` per row on bumps; cheap.
-  const { block: liveBlock } = useBlock(item.block.id)
   const liveBlockContent = liveBlock?.content ?? item.block.content
 
   // The block's note (O6), under the row's text. Alt+Enter or the menu opens
@@ -1958,7 +1973,14 @@ export function OutlineItem({
     extraItems: menuExtras,
     onEditNote: decoration.notes ? openNote : undefined,
     hasNote: blockNote !== '',
+    onToggleCheckbox: taskable ? taskActions.toggleCheckbox : undefined,
+    hasCheckbox: taskState !== null,
   }
+
+  // How many of the tasks directly under this row are done (O8), on any row
+  // that has some, open or collapsed: "2/5", right after the text.
+  const taskCount = countTasks(children)
+  const taskCountLabel = taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined
 
   // Calendar blocks get a simplified, non-editable render. The display
   // label comes from the decoration's `contentLabel` field — for day
@@ -1991,7 +2013,7 @@ export function OutlineItem({
               passive={isInNonCollapsibleHost}
             />
           }
-          content={<div className="block-editor-input calendar-label">{displayLabel}</div>}
+          content={<div className="block-editor-input calendar-label" data-task-count={taskCountLabel}>{displayLabel}</div>}
           note={noteSlot}
           collapsed={collapsed}
           below={hasChildren ? children.map((child, index) => (
@@ -2046,11 +2068,12 @@ export function OutlineItem({
       parentBlockId={parentBlockId}
       dndDisabled={!decoration.draggable}
       pillMode={isPill || isVirtualPill}
-      {...((isPill && isEditingPill) || isVirtualPill
+      {...((isPill && isEditingPill) || isVirtualPill || taskState === 'done'
         ? {
             rowClassName: [
               isPill && isEditingPill ? 'is-pill-editing' : null,
               isVirtualPill ? 'is-virtual-pill' : null,
+              taskState === 'done' ? 'is-task-done' : null,
             ].filter(Boolean).join(' '),
           }
         : {})}
@@ -2072,7 +2095,9 @@ export function OutlineItem({
         />
       }
       content={
-        <BlockTitleText morphId={decoration.motion ? rowKey : null} className="block-title-cell">
+        <>
+        {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
+        <BlockTitleText morphId={decoration.motion ? rowKey : null} className="block-title-cell" taskCount={taskCountLabel}>
           {decoration.contentCell !== null ? (
             // A typed cell — a date picker, a number field. The hidden
             // editable beside it is load-bearing, not vestigial:
@@ -2149,6 +2174,7 @@ export function OutlineItem({
             />
           )}
         </BlockTitleText>
+        </>
       }
       note={noteSlot}
       rowExtras={
