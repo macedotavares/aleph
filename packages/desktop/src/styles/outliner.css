@@ -466,6 +466,15 @@ body.outliner-dnd-active * {
   display: none;
 }
 
+/* Where the property table and the removed-field tray above it start, one
+   value so they line up. 8px left of the disclosure triangle's column,
+   where they sat until 2026-09-27: under the Properties heading they read
+   as indented one step too far. Both are blocks, so their right edges stay
+   put. */
+.block-properties-item {
+  --properties-inset: -3px;
+}
+
 .outliner-empty {
   color: var(--rule-strong);
   cursor: text;
@@ -2661,10 +2670,7 @@ body.outliner-dnd-active * {
   border-radius: var(--radius-lg);
   margin-top: 4px;
   margin-bottom: 4px;
-  /* 8px left of the disclosure triangle's column, where it sat until
-     2026-09-27: under its Properties heading it read as indented one step
-     too far. The table is a block, so its right edge stays put. */
-  margin-left: -3px;
+  margin-left: var(--properties-inset);
   /* Intentionally no `overflow: hidden` — the mention/tag autocomplete
      is rendered inside a value cell and needs to escape the table. The
      last row already drops its border, so corner clipping isn't needed. */
@@ -2717,7 +2723,7 @@ body.outliner-dnd-active * {
    distance the label keeps from the table when there is no tray. The table
    brings 4px of that as its own top margin. */
 .property-tray {
-  margin-left: 5px;
+  margin-left: var(--properties-inset);
   padding: 4px 0;
 }
 
