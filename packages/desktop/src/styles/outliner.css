@@ -59,7 +59,8 @@
 /* Subtle hover surface spanning the bullet, content (even when wrapped),
    and any inline row extras (tags, tag input). The row is a wrapping flex
    container, so the colored area grows naturally with the node. */
-.outline-item-row:hover {
+.outline-item-row:hover,
+.outline-item-row[data-hover-held] {
   background: var(--surface-hover);
 }
 
@@ -1941,8 +1942,9 @@ body.outliner-dnd-active * {
 }
 
 /* Just clicked, and sliding down past the row it added: the pointer belongs
-   to the new row, which takes the wash (AddBlockRow's `settling`). */
-.outline-item-add-row.is-settling {
+   to the new row, which holds the wash until real hover reaches it
+   (AddBlockRow's hand-off). */
+.outline-item-add-row[data-settling] {
   pointer-events: none;
   background: none;
 }

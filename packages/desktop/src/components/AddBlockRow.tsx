@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import { MOTION } from '../lib/motion.js'
@@ -62,26 +62,77 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
   // True while the caret sits here because it was sent through `focusKey`.
   const sentRef = useRef(false)
 
-  // From a click until this row has slid down past the row it added. The
-  // slide is a transform, and hit-testing follows transforms, so the row
-  // stayed under the pointer, hovered, and carried its wash down with it;
-  // the new row only lit up once the slide ended. While settling the row
-  // lets the pointer through to the new row and shows no wash. Ended by the
-  // slide finishing, or by the timer if nothing slides.
-  const [settling, setSettling] = useState(false)
-  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const endSettling = useCallback(() => {
-    if (settleTimer.current) clearTimeout(settleTimer.current)
-    settleTimer.current = null
-    setSettling(false)
+  // A click's wash stays where the pointer is. The + slides down past the
+  // row it adds with a transform, and Chromium doesn't re-check hover under
+  // a still pointer until the slide ends, so the wash rode down with the +,
+  // or went out for a fifth of a second and came back on the new row. Now
+  // the + keeps its wash until the new row is under the pointer, and in that
+  // frame hands it over: the + lets the pointer through (`data-settling`)
+  // and the new row paints the wash (`data-hover-held`, which mirrors
+  // :hover). The held wash goes when real hover arrives, the pointer moves,
+  // or after a second. Data attributes, set on the elements directly: the
+  // handover has to land within one frame, and React leaves attributes it
+  // doesn't render alone.
+  //
+  // `handoffRef` undoes a hand-off still in flight: the next click, or unmount.
+  const handoffRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => handoffRef.current?.(), [])
+  const handOffWash = useCallback((x: number, y: number) => {
+    handoffRef.current?.()
+    const self = rowRef.current
+    if (!self) return
+    let held: HTMLElement | null = null
+    let raf = 0
+    let settleTimer: ReturnType<typeof setTimeout> | null = null
+    const started = performance.now()
+    // The + steps aside for as long as its slide lasts (180ms), whatever the
+    // pointer does: back under the pointer mid-slide, it would take the
+    // hover again and carry it down.
+    const stopSettling = () => {
+      if (settleTimer) clearTimeout(settleTimer)
+      settleTimer = null
+      delete self.dataset.settling
+    }
+    // The new row is looked for as soon as the DOM changes, before the
+    // frame paints, so the wash moves in the very frame the row appears.
+    const observer = new MutationObserver(() => hold())
+    const end = () => {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+      window.removeEventListener('pointermove', end, true)
+      if (held) delete held.dataset.hoverHeld
+      handoffRef.current = settleTimer ? stopSettling : null
+    }
+    const hold = () => {
+      if (held !== null) return
+      const under = document.elementsFromPoint(x, y)
+        .map((el) => el.closest<HTMLElement>('.outline-item-row'))
+        .find((r) => r !== null && r !== self && !r.classList.contains('outline-item-add-row'))
+      if (!under) return
+      held = under
+      held.dataset.hoverHeld = ''
+      self.dataset.settling = ''
+      settleTimer = setTimeout(stopSettling, 400)
+      observer.disconnect()
+    }
+    const step = () => {
+      if (held === null) {
+        hold()
+      } else if (held.matches(':hover') || !held.isConnected) {
+        end()
+        return
+      }
+      if (performance.now() - started > 1000) {
+        end()
+        return
+      }
+      raf = requestAnimationFrame(step)
+    }
+    observer.observe(self.closest('.outliner') ?? document.body, { childList: true, subtree: true })
+    window.addEventListener('pointermove', end, true)
+    raf = requestAnimationFrame(step)
+    handoffRef.current = end
   }, [])
-  useEffect(() => () => { if (settleTimer.current) clearTimeout(settleTimer.current) }, [])
-  const add = useCallback(() => {
-    setSettling(true)
-    if (settleTimer.current) clearTimeout(settleTimer.current)
-    settleTimer.current = setTimeout(endSettling, 600)
-    void onAdd()
-  }, [onAdd, endSettling])
 
   useEffect(() => {
     if (!typable || focusKey === undefined) return
@@ -106,7 +157,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
     if (e.metaKey || e.ctrlKey || e.altKey) return
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      add()
+      void onAdd()
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       ctx.focusPrev()
@@ -129,17 +180,20 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
       className="outline-item"
       layout="position"
       transition={{ duration: MOTION.base, ease: MOTION.ease }}
-      onLayoutAnimationComplete={endSettling}
     >
       <div
         ref={rowRef}
-        className={`outline-item-row outline-item-add-row${settling ? ' is-settling' : ''}`}
+        className="outline-item-row outline-item-add-row"
         role="button"
         aria-label={label ?? 'Add block'}
         tabIndex={typable ? -1 : undefined}
         data-row-stop={typable && arrowStop ? '' : undefined}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => { e.stopPropagation(); add() }}
+        onClick={(e) => {
+          e.stopPropagation()
+          handOffWash(e.clientX, e.clientY)
+          void onAdd()
+        }}
         onKeyDown={typable ? handleKeyDown : undefined}
         onBlur={() => { sentRef.current = false }}
       >
