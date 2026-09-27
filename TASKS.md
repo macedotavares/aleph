@@ -93,7 +93,8 @@ After the queue:
 ### Calendar & dates
 
 - [ ] [FEATURE] Natural-language date input, auto-linked to the day node.
-- [ ] [FEATURE] A mentions section on day pages, as other hoisted nodes have.
+- [x] [FEATURE] A mentions section on day pages, as other hoisted nodes have.
+  Status: already there, checked 2026-09-27 in a copy of `showoff.org`: Saturday, 26 September lists "Mentioned in (1)" (José Alves's row) under References, as any hoisted node does. If you meant something else, such as a day's mentions in the month view, reopen it with that.
 - [ ] [QUESTION] A date property's value still expands into the whole day under its bullet, the way a clone does. Should it stay a plain link, like a date @-mention?
 - [ ] [QUESTION] Day clones made before 2026-09-25 stay clones (`showoff.org`: the `25` row in 26 September). Convert them to date links on load?
 
