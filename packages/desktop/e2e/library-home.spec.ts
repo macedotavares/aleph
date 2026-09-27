@@ -4,8 +4,9 @@
 // Found 2026-09-27: a tagged node written in Home drew as a clone pill, the
 // same as its @-mention on a day, yet Tab under the one in Home added a child
 // to the node and Tab under the one on the day made a local wrapper. Now the
-// row where the node was written draws as the node, a row made by an
-// @-mention draws as a clone, and the Library entry stays out of counts.
+// Library entry is the node's home. With one place outside it, that place is
+// the node too; with two or more, every one of them is a clone, in look and
+// in behaviour. The Library entry stays out of counts.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -118,7 +119,7 @@ test("a tagged node written in Home draws as the node, and a child typed under i
   }
 })
 
-test('an @-mention of it draws as a clone, and a child typed under that stays in the meeting', async () => {
+test('in two places outside the Library, both are clones: a pill each, and a child typed under either stays there', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -129,16 +130,24 @@ test('an @-mention of it draws as a clone, and a child typed under that stays in
     const mention = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill') }).first()
     await expect(mention.locator('.clone-pill')).toHaveText(/Alice/)
     await expect(diamond(mention)).toHaveCount(1)
-    // Her own row stays the node, and now counts one other place.
+    // The row where she was written looks the same now, and counts the other.
     const alice = homeRow(page, 'Alice')
-    await expect(alice.locator('.block-editor-input')).toHaveText(/^Alice/)
-    await expect(diamond(alice)).toHaveCount(0)
+    await expect(alice.locator('.clone-pill')).toHaveText(/Alice/)
+    await expect(diamond(alice)).toHaveCount(1)
     await expect(alice.locator('.block-reference-count')).toHaveCount(1)
 
     // The empty row below the mention: Tab, and what she says.
     await page.keyboard.press('Tab')
     await page.waitForTimeout(600)
     await page.keyboard.type('what she said', { delay: 20 })
+    // And under her row in Home: a new row after the pill, Tab, a note.
+    await alice.locator('.clone-pill').click()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(600)
+    await page.keyboard.type('a note in Home', { delay: 20 })
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
 
@@ -146,7 +155,9 @@ test('an @-mention of it draws as a clone, and a child typed under that stays in
     const library = section(text, '** Library', '** Tags')
     expect(library).toContain(`*** Alice  :person:\n${drawer(ALICE)}`)
     expect(library).not.toContain('what she said')
+    expect(library).not.toContain('a note in Home')
     expect(section(text, '*** Leads Weekly', '** Library')).toContain('what she said')
+    expect(section(text, '** Home', '*** Leads Weekly')).toContain('a note in Home')
   } finally {
     await ws.close()
   }

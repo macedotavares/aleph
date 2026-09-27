@@ -580,10 +580,10 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             while (targetIdx >= 0 && keys.has(siblings[targetIdx]!.placement.id)) targetIdx--
             if (targetIdx < 0) continue
             let target = siblings[targetIdx]!
-            // A reference clone as the new parent becomes a local wrapper
-            // first, so the moved rows don't appear under every placement
-            // of the canonical (single-row Tab's rule).
-            if (target.placementCount > 1 && target.placement.isReference) {
+            // A clone as the new parent becomes a local wrapper first, so the
+            // moved rows don't appear under every place of the node
+            // (single-row Tab's rule, docs/plans/library-home-clones.md, D4).
+            if (await localDataService.isClonePlacement(target.placement.id)) {
               target = await recordReifyPlacementToWrapper(
                 target.placement.id,
                 target.block.id,

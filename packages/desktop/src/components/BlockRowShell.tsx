@@ -104,8 +104,8 @@ interface BlockRowShellProps {
   //
   // Rule §10: this is a decoration on the existing row primitive, not a
   // parallel "pill component". Pill mode is the visual treatment for a
-  // clone: a reference placement of a block that renders elsewhere too
-  // (docs/plans/library-home-clones.md, D4).
+  // clone: a place outside the Library of a node with two or more such
+  // places (docs/plans/library-home-clones.md, D4).
   pillMode?: boolean | undefined
 }
 

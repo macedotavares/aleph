@@ -33,12 +33,20 @@ two kinds apart.
   placement is a link line. Reverses O7's "a node filed in the Library keeps
   its full heading where the user put it"
   ([`o7-home-and-library.md`](./o7-home-and-library.md)).
-- **D2. Behaviour stays.** Children added under the row where a node was
-  written go into the node ("Leads Weekly #meeting" typed on a day: the
-  notes go into the meeting). Children added under a clone made by an
-  @-mention are contextual: a local wrapper, as today (Alice mentioned in a
-  meeting: what she says stays in the meeting). Real children are added by
-  opening the node, or on its Library entry.
+- **D2. Only the Library entry is special** (revised the same day, after
+  the first build). Once a node has two or more places outside the Library,
+  every one of them is a clone, in look and in behaviour: the row where it
+  was written gets no special treatment. Children added under any of them
+  are contextual, a local wrapper (Alice mentioned in a meeting: what she
+  says stays in the meeting). Real children are added by opening the node,
+  or on its Library entry. With one place outside the Library, that row is
+  the node: children typed under it go into the node ("Leads Weekly
+  #meeting" typed on a day: the notes go into the meeting).
+  - The first build kept the row where a node was written special: it drew
+    as the node and took children into it, while the @-mention clones drew
+    as pills. The user's answer: "as soon as it's in the library and in 2+
+    other places, the first non-library placement should be exactly like any
+    other. that means same bullet style, same behaviour."
 - **D3. The Library entry leaves counts and lists.** Filing makes it
   automatically; the user never placed it. It leaves the reference badge,
   the References panel's "Cloned in", and the Shape criterion's "in more
@@ -46,13 +54,19 @@ two kinds apart.
 
 ## What follows from them
 
-- **D4. The look follows the kind of placement** (derived; it is what makes
-  D2 visible). A row draws as a clone (pill, diamond bullet) when it is a
-  reference placement. The node's own placements, where it was written and
-  its Library entry, draw as the node: a plain row, a round bullet, its text
-  edited in place. Dropping the Library from the count alone is not enough:
-  a node written in Home and @-mentioned once still has two renderings
-  outside the Library, so its own row would stay a pill.
+- **D4. One clone rule, for look and behaviour.** A placement is a clone
+  when it is outside the Library and its node has two or more places
+  outside the Library. A place is one of the node's placements, or one of a
+  stand-in's (a row whose whole content is a link to it, such as the wrapper
+  an indent under a clone makes), as the Library's filing counts them. Pins
+  and trashed parents are no place. A clone draws as a pill with a diamond
+  bullet, and Tab, Shift+Enter or a multi-row indent under it makes a local
+  wrapper first. Every other row draws as the node: a plain row, a round
+  bullet, its text edited in place, children into the node.
+  - A node never filed, such as a property definition or a day, keeps the
+    older rule: only its reference placements are clones. A definition's
+    Fields bindings are pills; its row under Properties takes children into
+    the definition.
   - Property value cells, a sole-link row before it becomes a clone, and a
     property's key cell keep their own rules.
 - **Guards for the node's own row.** A plain row merges with Backspace at
@@ -67,20 +81,23 @@ two kinds apart.
   node's Library placement when it has one reachable, else, as now, to the
   earliest one inserted. Definitions stay forced under Properties. A link
   line keeps its scheme (`id:` for the node's own placement, `ref:` for a
-  reference), so D2 survives a reload. Fixes the heading-swap bug filed the
-  same morning, which came from the earliest-inserted rule.
+  reference), which the rule still reads for nodes never filed. Fixes the
+  heading-swap bug filed the same morning, which came from the
+  earliest-inserted rule.
 - **Counts**: `referenceCount` leaves out a Library placement wherever it is
   computed (rows, search hits, References entries, the live count), in the
   same batched pass that adds mentions. The raw placement count is kept for
-  structure and cleanup: whether an emptied row is trashed, and whether Tab
-  under a reference makes a wrapper, still see every placement. On a row in
+  structure and cleanup: whether an emptied row is trashed still sees every
+  placement. On a row in
   the Library view, which is itself not counted, every counted place is an
   "other" place.
 - **References**: "Cloned in" skips a parent that is the Library anchor.
 - **Search**: Shape's "in more than one place" counts placements outside the
   Library.
-- **Row look**: `OutlineItem`'s `isPill` and bullet take `isReference` from
-  the placement.
+- **Clone rule**: `isClonePlacement` in `placements.ts`, the one place it is
+  decided. Listing rows carry it as `isClone` (set in the pass that finishes
+  their counts); a row keeps it live beside its counts, and the three indent
+  gestures ask it before they move anything.
 
 ## Found while building
 
@@ -88,29 +105,35 @@ two kinds apart.
   and undoing it made the placement again without its kind, so an
   @-mention clone came back as an own placement (Tab under it then went into
   the node). `deleteRendering` now returns the kind it removed, and the undo
-  replays it. D4 would have made the slip visible: the row came back plain.
-- **Search results draw as the node.** A result row carries its block's own
-  placement, and children typed under it already went into the node, so a
-  filed node in a search node is a plain row now, the same as an unfiled
-  one.
-- **Old clones written with `id:`.** A link line from before the `ref:`
-  scheme loads as an own placement, and draws plain. Children typed under
-  it went into the node already.
+  replays it. Under the revised rule the kind decides only for a node never
+  filed, which is where the fix still matters.
+- **Search results draw as the node.** A result row carries the node's
+  Library entry when it has one, so under the rule it is the node: a plain
+  row, children into the node.
+- **A wrapper is still a place.** An indent under a clone turns that place
+  into a wrapper, a block of its own. Counting placements alone, the node's
+  other row went back to being the node the moment the first child was
+  typed. The rule counts stand-ins, as filing does.
 
 ## Out of scope
 
-Pins (a placement under Favorites) still count as a place; the sidebar's
-pinned rows keep their own clone rule (R4).
+Pins (a placement under Favorites) still count in the reference badge; the
+sidebar's pinned rows keep their own clone rule (R4).
 
 ## Tests
 
 - **Unit**: the writer puts a filed node's full heading in the Library and a
   second pass changes nothing (the `elsa marchesi` shape); counts leave the
   Library out; Shape leaves it out.
+- **Unit**: the clone rule, for a node in two places outside the Library
+  (both clones, the Library entry the node), in one (the node), after a
+  place became a wrapper (still a clone), and for a definition (its Fields
+  binding a clone, its row under Properties the node).
 - **E2E**: a tagged node written in Home draws as a plain row with no badge,
-  and a child typed under it goes into the node; an @-mention of it draws as
-  a pill, and a child under that makes a wrapper; Backspace at the start of
-  the node's own row doesn't swallow it; References lists no Library entry.
+  and a child typed under it goes into the node; once it is @-mentioned,
+  both rows are pills with a diamond, and a child typed under either stays
+  where it was typed; Backspace at the start of the node's only row doesn't
+  swallow it; References lists no Library entry.
 
 ## Docs
 

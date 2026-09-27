@@ -1,10 +1,10 @@
 // The Library is a node's home (docs/plans/library-home-clones.md).
 //
 // D1: once a node is filed, its full heading is written in the Library and
-// its other places are link lines, and a second save changes nothing. D2:
-// a link line keeps its scheme, so the node's own row and an @-mention clone
-// come back from a reload as what they were. D3: the Library entry stays out
-// of reference counts, "Cloned in" and "Mentioned in".
+// its other places are link lines, and a second save changes nothing. A link
+// line keeps its scheme across a reload. D3: the Library entry stays out of
+// reference counts, "Cloned in" and "Mentioned in". D4: a node with two or
+// more places outside the Library is a clone in every one of them.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -15,7 +15,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { getReferenceCount } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getBlockReferences, getChildren } from './placements.js'
+import { getBlockReferences, getChildren, isClonePlacement, reifyPlacementToWrapper } from './placements.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -67,6 +67,9 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
 
 const idOf = (ctx: Ctx, content: string) =>
   ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(content) as string
+
+const placementUnder = (ctx: Ctx, blockId: string, parentId: string) =>
+  ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
 
 const isReferenceUnder = (ctx: Ctx, blockId: string, parentId: string) =>
   ctx.db
@@ -127,5 +130,68 @@ describe('the Library entry in counts and lists', () => {
       const refs = getBlockReferences(ctx, ALICE, 50, 0, 50, 0, 50, 0, null)
       expect(refs.mentionedIn.map(e => [e.block.id, e.placement.parentId])).toEqual([[BOB, HOME]])
     })
+  })
+})
+
+describe('the clone rule', () => {
+  it('makes every place outside the Library a clone once there are two, the row where it was written included', () => {
+    withCtx(ctx => {
+      const meeting = idOf(ctx, 'Meeting')
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(true)
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, meeting))).toBe(true)
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, LIBRARY))).toBe(false)
+      // The rows the outline lists carry the same answer.
+      expect(getChildren(ctx, HOME).find(c => c.block.id === ALICE)?.isClone).toBe(true)
+      expect(getChildren(ctx, meeting).find(c => c.block.id === ALICE)?.isClone).toBe(true)
+      expect(getChildren(ctx, LIBRARY).find(c => c.block.id === ALICE)?.isClone).toBe(false)
+    })
+  })
+
+  it("keeps counting a place that became a wrapper, so the node's other rows stay clones", () => {
+    withCtx(ctx => {
+      const meeting = idOf(ctx, 'Meeting')
+      reifyPlacementToWrapper(ctx, placementUnder(ctx, ALICE, meeting))
+      expect(placementUnder(ctx, ALICE, meeting)).toBeUndefined()
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(true)
+    })
+  })
+
+  it('leaves a node with one place outside the Library the node, there and in the Library', () => {
+    withCtx(ctx => {
+      expect(isClonePlacement(ctx, placementUnder(ctx, CAROL, HOME))).toBe(false)
+      expect(getChildren(ctx, HOME).find(c => c.block.id === CAROL)?.isClone).toBe(false)
+      expect(getChildren(ctx, LIBRARY).find(c => c.block.id === CAROL)?.isClone).toBe(false)
+    })
+  })
+
+  it("keeps a definition the node under Properties, and its Fields binding a clone", () => {
+    const TAGS = '00000000-0000-0000-0000-000000000004'
+    const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+    const STATUS = 'lh000000-0000-4000-a000-000000000011'
+    const FIELDS = 'lh000000-0000-4000-a000-000000000012'
+    const source = `* Root
+${drawer(ROOT)}** Library
+${drawer(LIBRARY)}** Tags
+${drawer(TAGS)}*** task
+**** Fields
+:PROPERTIES:
+:ID: ${FIELDS}
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
+***** [[ref:${STATUS}][status]]
+** Properties
+${drawer(PROPERTIES)}*** status
+:PROPERTIES:
+:ID: ${STATUS}
+:CREATED: ${STAMP}
+:TYPE: text
+:MULTI: false
+:END:
+`
+    withCtx(ctx => {
+      expect(isClonePlacement(ctx, placementUnder(ctx, STATUS, PROPERTIES))).toBe(false)
+      expect(isClonePlacement(ctx, placementUnder(ctx, STATUS, FIELDS))).toBe(true)
+    }, source)
   })
 })

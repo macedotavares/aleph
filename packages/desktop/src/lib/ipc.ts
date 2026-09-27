@@ -127,6 +127,10 @@ export async function getReferenceCount(id: string): Promise<number> {
   return invoke<number>('get_reference_count', { id })
 }
 
+export async function isClonePlacement(placementId: string): Promise<boolean> {
+  return invoke<boolean>('is_clone_placement', { placementId })
+}
+
 export async function getBlock(id: string): Promise<Block> {
   return invoke<Block>('get_block', { id })
 }

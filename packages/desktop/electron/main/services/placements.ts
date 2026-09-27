@@ -200,22 +200,111 @@ export function batchLibraryFiled(ctx: Ctx, blockIds: string[]): Set<string> {
 }
 
 /**
- * Finish a batch of rows' reference counts, which start as placements plus
- * values: add the links mentioning each block, and take out its Library
- * entry, which filing makes and the user never placed
- * (docs/plans/library-home-clones.md, D3). The raw placement count is left
- * alone: structure and cleanup still see every placement.
+ * The clone rule (docs/plans/library-home-clones.md, D4, revised
+ * 2026-09-27). A node's Library entry is its home. Once the node has two or
+ * more places outside the Library, every one of them is a clone, the row
+ * where it was written included: a pill with a diamond bullet, and children
+ * typed under it stay local. With one place outside, that row is the node.
+ * A node never filed (a property definition, a day) keeps the older rule:
+ * only its reference placements are clones, as a definition's Fields
+ * bindings are.
  */
-export function finishReferenceCounts<T extends { block: { id: string }; referenceCount: number }>(
-  ctx: Ctx,
-  rows: T[],
-): void {
+function cloneRule(parentId: string | null, isReference: boolean, places: number, filed: boolean): boolean {
+  if (parentId === LIBRARY_BLOCK_ID || places < 2) return false
+  return filed || isReference
+}
+
+/**
+ * Each block's places outside the Library, and whether it is filed there. A
+ * place is one of the block's placements, or one of a stand-in's: a row
+ * whose whole content is a link to it, such as the wrapper an indent under a
+ * clone makes. A pin is a bookmark and a trashed parent is no place, so
+ * neither counts. The same places the Library's filing counts
+ * (`placesOutsideLibrary`), found through the text index in one query.
+ */
+function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
+  const out = new Map<string, { places: number; filed: boolean }>()
+  if (blockIds.length === 0) return out
+  const marks = blockIds.map(() => '?').join(',')
+  const rows = rawAll(
+    ctx,
+    `SELECT block_id,
+            SUM(CASE WHEN parent_id IS NOT ? AND parent_id IS NOT ?
+                      AND parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END),
+            MAX(CASE WHEN parent_id = ? THEN 1 ELSE 0 END)
+       FROM placements WHERE block_id IN (${marks}) GROUP BY block_id`,
+    LIBRARY_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
+    LIBRARY_BLOCK_ID,
+    ...new Set(blockIds),
+  ) as unknown[][]
+  for (const [id, places, filed] of rows) {
+    out.set(id as string, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })
+  }
+  // Block ids are uuids, so no FTS escaping beyond the quotes is needed.
+  const idTerms = [...new Set(blockIds)].map((id) => `"${id}"`).join(' OR ')
+  let standIns: unknown[][] = []
+  try {
+    standIns = rawAll(
+      ctx,
+      `SELECT b.id, b.content,
+              SUM(CASE WHEN p.parent_id IS NOT ? AND p.parent_id IS NOT ?
+                        AND p.parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
+         FROM blocks b
+         JOIN placements p ON p.block_id = b.id
+         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         GROUP BY b.id`,
+      LIBRARY_BLOCK_ID,
+      FAVORITES_BLOCK_ID,
+      idTerms,
+    ) as unknown[][]
+  } catch {
+    // A malformed FTS expression counts no stand-ins; the placements stand.
+  }
+  for (const [standInId, content, places] of standIns) {
+    const target = soleLinkTarget(content as string)
+    if (target === null || target === standInId) continue
+    const entry = out.get(target)
+    if (entry !== undefined) entry.places += Number(places ?? 0)
+  }
+  return out
+}
+
+/** Whether one placement renders as a clone, by the rule above. */
+export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
+  const p = ctx.db
+    .prepare('SELECT block_id, parent_id, is_reference FROM placements WHERE id = ?')
+    .get(placementId) as { block_id: string; parent_id: string | null; is_reference: number } | undefined
+  if (p === undefined) return false
+  const counts = batchPlaceCounts(ctx, [p.block_id]).get(p.block_id)
+  return cloneRule(p.parent_id, p.is_reference === 1, counts?.places ?? 0, counts?.filed ?? false)
+}
+
+/**
+ * Finish a batch of rows. Reference counts start as placements plus values:
+ * add the links mentioning each block, and take out its Library entry, which
+ * filing makes and the user never placed (docs/plans/library-home-clones.md,
+ * D3). Mark each row a clone or not, by the rule above. The raw placement
+ * count is left alone: structure and cleanup still see every placement.
+ */
+export function finishRows<
+  T extends {
+    block: { id: string }
+    placement: { parentId: string | null; isReference?: boolean }
+    referenceCount: number
+    isClone?: boolean
+  },
+>(ctx: Ctx, rows: T[]): void {
   const ids = rows.map((r) => r.block.id)
   const mentions = batchCountBlockMentions(ctx, ids)
   const filed = batchLibraryFiled(ctx, ids)
+  const places = batchPlaceCounts(ctx, ids)
   for (const row of rows) {
     row.referenceCount += mentions.get(row.block.id) ?? 0
     if (filed.has(row.block.id)) row.referenceCount -= 1
+    const c = places.get(row.block.id)
+    row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c?.places ?? 0, c?.filed ?? false)
   }
 }
 
@@ -396,7 +485,7 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
   // path; with hundreds of children the saving is the user-visible
   // difference between row data appearing progressively and landing in one
   // frame.
-  finishReferenceCounts(ctx, items)
+  finishRows(ctx, items)
   return items
 }
 
@@ -696,7 +785,7 @@ export function getBacklinks(ctx: Ctx, blockId: string): BlockWithPlacement[] {
     }
   })
 
-  finishReferenceCounts(ctx, items)
+  finishRows(ctx, items)
   return items
 }
 
@@ -880,6 +969,7 @@ export function convertToClone(
     propValueRefCount: propValueRefs,
     referenceCount:
       placementCount + propValueRefs + mentionsCount - (batchLibraryFiled(ctx, [referencedBlockId]).size > 0 ? 1 : 0),
+    isClone: isClonePlacement(ctx, newPlacementId),
     tags: [],
     ancestors: [],
   }
@@ -1327,7 +1417,7 @@ export function getBlockReferences(
       referenceCount: placementCount + propValueRefs,
     }
   })
-  finishReferenceCounts(ctx, mentions)
+  finishRows(ctx, mentions)
 
   // --- 2. Clones: every other placement of this same block, surfaced
   // as the *parent* it lives under (not the clone itself, which the
@@ -1514,7 +1604,7 @@ export function getBlockReferences(
       referenceCount: placementCount + propValueRefs,
     }
   })
-  finishReferenceCounts(ctx, allProps)
+  finishRows(ctx, allProps)
 
   // Group by property name
   const propGroups: [string, string, PropRow[]][] = []
@@ -2009,6 +2099,6 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
     }
   })
 
-  finishReferenceCounts(ctx, items)
+  finishRows(ctx, items)
   return items
 }

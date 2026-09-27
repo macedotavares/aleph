@@ -756,8 +756,9 @@ Deleting a node's last place outside the Library trashes it, unless it is tagged
 
 All edits to a node's text propagate to all instances. Children depend on the row they are typed under (`docs/plans/library-home-clones.md`):
 
-- **The node's own rows**, where it was written and its Library entry, draw as the node: a plain row with a round bullet, its text edited in place. Children typed under them go into the node.
-- **A clone made by an @mention** draws as a pill with a diamond bullet. Children typed under it are contextual: the row becomes a local wrapper around the node, and the children stay where they were typed (Alice mentioned in a meeting: what she says stays in the meeting). To add children to the node itself, open it, or add them on its Library entry.
+- **The node's Library entry** draws as the node: a plain row with a round bullet, its text edited in place. Children typed under it go into the node. So does the node's one place outside the Library, while it has only one.
+- **Once a node has two or more places outside the Library**, every one of them is a clone, the row where it was written included: a pill with a diamond bullet. Children typed under a clone are contextual: the row becomes a local wrapper around the node, and the children stay where they were typed (Alice mentioned in a meeting: what she says stays in the meeting). To add children to the node itself, open it, or add them on its Library entry.
+- A node never filed in the Library, such as a property definition, is a clone only where it was placed as a reference: a definition's bindings in a tag's Fields.
 
 ### 7.5 Backlinks
 

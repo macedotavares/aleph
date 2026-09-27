@@ -88,9 +88,11 @@ export interface Placement {
   position: string     // fractional index key (lexicographic string)
   createdAt: number
   // True when this placement was created as a *reference* — the user
-  // @-mentioned the canonical block here, or drag-cloned it. Adding a child
-  // at a reference placement triggers reify-into-wrapper so the child
-  // doesn't propagate to the canonical's other placements. False for
+  // @-mentioned the canonical block here, or drag-cloned it. The writer
+  // keeps it as `[[ref:…]]`. For a filed node the clone rule no longer reads
+  // it: every place outside the Library is a clone once there are two
+  // (docs/plans/library-home-clones.md, D4). It still decides for a node
+  // never filed, such as a definition's Fields bindings. False for
   // categorization placements (Library entries from #tag, fresh blocks at
   // their first home, pinned/sidebar entries). Optional in the type to
   // allow legacy code paths and tests to keep working without the field;
@@ -126,6 +128,11 @@ export interface BlockWithPlacement {
   // shims, in-memory builds in tests) keep compiling — useTags falls
   // back to an async fetch when this is absent.
   tags?: string[]
+  // This placement is a clone: a pill with a diamond bullet, and children
+  // typed under it stay local (docs/plans/library-home-clones.md, D4). Set
+  // by the outline's listing queries; absent on rows built elsewhere, which
+  // fetch it (`isClonePlacement`).
+  isClone?: boolean
   // Ancestor chain (root → parent) for breadcrumb display in search /
   // mention surfaces. Populated only by callers that need it
   // (e.g. searchBlocks); omitted elsewhere to avoid the breadcrumb

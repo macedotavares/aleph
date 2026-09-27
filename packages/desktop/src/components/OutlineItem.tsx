@@ -571,22 +571,26 @@ export function OutlineItem({
     item.placementCount + (item.propValueRefCount ?? 0),
   )
   const [liveReferenceCount, setLiveReferenceCount] = useState(item.referenceCount)
+  const [liveIsClone, setLiveIsClone] = useState(item.isClone ?? false)
+  const placementId = item.placement?.id ?? null
   useEffect(() => {
     let cancelled = false
     Promise.all([
       localDataService.getRenderingCount(item.block.id),
       localDataService.getReferenceCount(item.block.id),
+      placementId === null ? Promise.resolve(false) : localDataService.isClonePlacement(placementId),
     ])
-      .then(([rendering, refs]) => {
+      .then(([rendering, refs, clone]) => {
         if (cancelled) return
         setLiveRenderingCount(rendering)
         setLiveReferenceCount(refs)
+        setLiveIsClone(clone)
       })
       .catch(() => {
         // Block missing — leave snapshots as-is; the row is on its way out.
       })
     return () => { cancelled = true }
-  }, [item.block.id, blockTopicVersion])
+  }, [item.block.id, placementId, blockTopicVersion])
 
   // A1 + normal Enter: create sibling above (cursor at start) or split block.
   const handleEnter = useCallback(
@@ -784,13 +788,12 @@ export function OutlineItem({
     isProcessing.current = true
     try {
       await historyStore.batch('shift-enter-create-child', async () => {
-        // Reify only when this row is a *reference* placement (placementCount
-        // > 1 AND placement.isReference). Tag-clones / categorization
-        // placements share placementCount > 1 but their children should
-        // propagate, not become local. See `placements.is_reference` in the
-        // Rust schema.
+        // Under a clone the child is local: the row becomes a wrapper first
+        // (the clone rule, docs/plans/library-home-clones.md, D4). The
+        // node's Library entry, and its one place outside it, take the
+        // child into the node.
         let parent = item
-        if (item.placementCount > 1 && placement.isReference) {
+        if (await localDataService.isClonePlacement(placement.id)) {
           parent = await recordReifyPlacementToWrapper(
             rowKey,
             item.block.id,
@@ -1045,16 +1048,12 @@ export function OutlineItem({
       // The snapshot is pushed AFTER the move command so Cmd+Z still
       // reverts the typing first.
       const preTabTypingSnapshot = snapshotActiveTextEdit()
-      // If the previous sibling renders as a *reference* placement of a
-      // canonical (placementCount > 1 AND placement.isReference), reify it
-      // into a local wrapper so the indented row becomes local instead of
-      // propagating to every other placement of the canonical. Tag-clones
-      // (isReference=false) have placementCount > 1 too but represent
-      // categorization — children should propagate, so we skip reify there.
-      // See `placements.is_reference` in the Rust schema for the full model.
+      // Indented under a clone, the row stays local: the clone becomes a
+      // wrapper first (the clone rule, docs/plans/library-home-clones.md,
+      // D4), so the row doesn't appear under every place of the node.
       await historyStore.batch('tab-indent', async () => {
         let target = prevSibling
-        if (prevSibling.placementCount > 1 && prevSibling.placement.isReference) {
+        if (await localDataService.isClonePlacement(prevSibling.placement.id)) {
           target = await recordReifyPlacementToWrapper(
             prevSibling.placement.id,
             prevSibling.block.id,
@@ -1514,14 +1513,12 @@ export function OutlineItem({
   // semantically treats this rendering as a clone (property-table key
   // cells), independent of the actual rendering count. Bullet shape
   // and detach routing are forced to match below.
-  // A row draws as a clone (pill, diamond bullet) when it is one: a
-  // reference placement, where children typed under it stay local
-  // (docs/plans/library-home-clones.md, D4). A node's own placements, where
-  // it was written and its Library entry, draw as the node, though it has
-  // other renderings. A value cell has no placement and keeps the count.
-  const isCloneRendering = item.placement
-    ? item.placement.isReference === true && liveRenderingCount > 1
-    : liveRenderingCount > 1
+  // A row draws as a clone (pill, diamond bullet) when the clone rule says
+  // it is one, the rule its Tab and Shift+Enter follow
+  // (docs/plans/library-home-clones.md, D4): a place outside the Library of
+  // a node with two or more such places. A value cell has no placement and
+  // keeps the count.
+  const isCloneRendering = item.placement ? liveIsClone : liveRenderingCount > 1
   const isPill = asClonePill || (isCloneRendering && decoration.pillable)
   // The badge shows every counted place but this one. A Library entry isn't
   // counted (library-home-clones.md, D3), so on a row in the Library every

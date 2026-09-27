@@ -4,9 +4,10 @@
 // the blank and trashed the node. The editor's seed was taken once, at the
 // row's first mount, when the row was empty.
 //
-// Since 2026-09-27 a node's own row draws as the node, tagged or not
-// (docs/plans/library-home-clones.md, D4), so the row that goes from pill to
-// editor is a clone made by an @-mention: it too starts as an empty row.
+// Since 2026-09-27 a tagged node with one place outside the Library draws as
+// the node (docs/plans/library-home-clones.md, D4), so tagging no longer
+// makes a pill. Here a node in two places loses one, and its other row goes
+// from pill to editor: a clone made by an @-mention, which starts empty too.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -95,10 +96,16 @@ test('a clone that loses its other place gets its editor back with its text', as
     // Leaving the row makes the lone mention a clone.
     await page.locator('.section-title').click()
     await page.waitForTimeout(1000)
-    await expect(page.locator('.clone-pill', { hasText: /Bruno/ })).toHaveCount(1)
+    // Both of his rows are clones while he is in two places.
+    await expect(page.locator('.clone-pill', { hasText: /Bruno/ })).toHaveCount(2)
 
-    // Delete Bruno's own row: the clone is his one place now.
-    await editorRow(/^Bruno$/).first().click({ button: 'right' })
+    // Delete the row where Bruno was written: the clone is his one place now.
+    await page
+      .locator('.outline-item-row[data-row-key][data-parent-block-id="00000000-0000-0000-0000-000000000008"]', {
+        has: page.locator('.clone-pill', { hasText: /Bruno/ }),
+      })
+      .first()
+      .click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
     await page.waitForTimeout(800)
     await expect(page.locator('.clone-pill')).toHaveCount(0)
