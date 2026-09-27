@@ -17,3 +17,13 @@ export function canonicalTagName(raw: string): string {
     .replace(/_+/g, '_')
     .replace(/^_|_$/g, '')
 }
+
+/**
+ * A tag's name as the UI shows it: every `_` read as a space. The org file
+ * keeps `_` (`canonicalTagName`), since a tag can hold no space; the user
+ * typed a space, and sees one. A tag typed with a real underscore shows a
+ * space too, the trade-off chosen on 2026-09-27.
+ */
+export function displayTagName(name: string): string {
+  return name.replaceAll('_', ' ')
+}

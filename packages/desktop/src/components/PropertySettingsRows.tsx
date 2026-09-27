@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinitionPatch, ValuesMode } from '@aleph/shared'
-import { capabilitiesFor } from '@aleph/shared'
+import { capabilitiesFor, displayTagName } from '@aleph/shared'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { ContextMenu } from './ContextMenu.js'
@@ -218,7 +218,7 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
             <ChoiceButton
               label="Tag"
               value={def.valuesTag}
-              choices={tags.map(tag => ({ value: tag as string | null, label: `#${tag}` }))}
+              choices={tags.map(tag => ({ value: tag as string | null, label: `#${displayTagName(tag)}` }))}
               onPick={(tag) => (tag === null ? undefined : patch({ valuesTag: tag }))}
               emptyLabel="a tag…"
               // Nodes tagged asks which tag the moment it is chosen.

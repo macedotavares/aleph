@@ -4,6 +4,7 @@ import { ANCHOR_LABELS,
   NON_NAVIGABLE_ANCHOR_IDS,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
+  displayTagName,
 } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
@@ -21,9 +22,11 @@ interface CrumbProps {
   yearLabel: string | null
   monthLabel: string | null
   onClick: () => void
+  /** The crumb is a tag's block, directly under the Tags anchor. */
+  isTag?: boolean
 }
 
-function Crumb({ blockId, rootId, yearLabel, monthLabel, onClick }: CrumbProps) {
+function Crumb({ blockId, rootId, yearLabel, monthLabel, isTag = false, onClick }: CrumbProps) {
   const { block } = useBlock(blockId)
   const raw = block?.content?.trim() || '…'
 
@@ -57,6 +60,8 @@ function Crumb({ blockId, rootId, yearLabel, monthLabel, onClick }: CrumbProps) 
       label = formatDayLabel(dayNum, monthLabel, year)
     } else {
       label = (block ? blockTitleText(block) : raw).trim() || '…'
+      // A tag's page: its name, with spaces.
+      if (isTag) label = displayTagName(label)
     }
   }
 
@@ -112,6 +117,7 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext 
               rootId={rootId}
               yearLabel={isDayCrumb ? yearBlock?.content ?? null : null}
               monthLabel={isDayCrumb ? monthBlock?.content ?? null : null}
+              isTag={hoistStack[c.index - 1] === TAGS_BLOCK_ID}
               onClick={() => onNavigate(c.index)}
             />
             <span className="breadcrumb-sep">›</span>

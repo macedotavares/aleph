@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
-import { LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type Placement, type TagUsage } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type Placement, type TagUsage, displayTagName } from '@aleph/shared'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -87,7 +87,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
 
   const confirmDialog = pendingTagDelete && (
     <ConfirmDialog
-      title={`Delete #${pendingTagDelete.tag}?`}
+      title={`Delete #${displayTagName(pendingTagDelete.tag)}?`}
       body={<TagDeleteWarning tag={pendingTagDelete.tag} usage={pendingTagDelete.usage} />}
       confirmLabel="Delete tag"
       destructive

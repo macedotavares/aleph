@@ -50,10 +50,10 @@ test.describe('a new tag, given fields from its page', () => {
       await page.waitForTimeout(400)
       await page.keyboard.type('Recipe Book')
       await blurEditor(page)
-      await expect(row(page, 'recipe_book')).toBeVisible()
+      await expect(row(page, 'recipe book')).toBeVisible()
 
       // Its page: a hoisted tag, offering the two places a row can go.
-      await row(page, 'recipe_book').locator('.outline-item-bullet').first().dblclick()
+      await row(page, 'recipe book').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       await expect(page.locator('.outline-item-add-label')).toHaveText(['Add field', 'Add template content'])
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Block, PrimitiveType, PropertyValue, ValuesMode } from '@aleph/shared'
-import { generateKeyBetween, keepsOnlyAPick, optionsApply, suggestionsApply } from '@aleph/shared'
+import { generateKeyBetween, keepsOnlyAPick, optionsApply, suggestionsApply, displayTagName } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
@@ -647,7 +647,7 @@ function PropertyValueRow({
             onSelect={applySuggestion}
             create={newOptionName === null ? null : {
               label: taggedValues
-                ? `New #${propertyValuesTag} "${newOptionName}"`
+                ? `New #${displayTagName(propertyValuesTag ?? '')} "${newOptionName}"`
                 : `Add "${newOptionName}" to options`,
               onCreate: () => { void addOption(newOptionName) },
             }}

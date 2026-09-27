@@ -4,6 +4,7 @@ import { ANCHOR_LABELS,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
+  displayTagName,
 } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 
@@ -52,7 +53,7 @@ export function SuggestionRow({ title, tags = [], ancestors = [] }: SuggestionRo
               {tags.map((tag) => (
                 <span key={tag} className="block-tag block-tag--readonly">
                   <span className="material-symbols-rounded block-tag-icon" aria-hidden>sell</span>
-                  <span className="block-tag-name">{tag}</span>
+                  <span className="block-tag-name">{displayTagName(tag)}</span>
                 </span>
               ))}
             </span>

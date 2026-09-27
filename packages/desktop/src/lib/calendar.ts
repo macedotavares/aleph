@@ -3,7 +3,7 @@
 // references / breadcrumb components.
 // ---------------------------------------------------------------------------
 
-import { DAYS_BLOCK_ID, type AncestorEntry } from '@aleph/shared'
+import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, displayTagName, type AncestorEntry } from '@aleph/shared'
 import { contentToPlainText } from './render-links.js'
 
 export interface CalendarMeta {
@@ -104,5 +104,7 @@ export function formatDayNodeLabel(content: string, ancestors: AncestorEntry[]):
 // instead of the formatted form. Returns "" only for empty content —
 // callers can decide how to render the empty case (e.g. "(untitled)").
 export function formatBlockLabel(content: string, ancestors: AncestorEntry[] = []): string {
+  // A tag's block, directly under the Tags anchor: its name, with spaces.
+  if (ancestors[ancestors.length - 1]?.blockId === TAGS_BLOCK_ID) return displayTagName(content)
   return formatDayNodeLabel(content, ancestors) ?? contentToPlainText(content)
 }

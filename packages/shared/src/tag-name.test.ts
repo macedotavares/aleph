@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalTagName } from './tag-name.js'
+import { canonicalTagName, displayTagName } from './tag-name.js'
 
 // Org allows letters, digits, `_`, `@`, `#` and `%` in a tag; a `-` makes
 // Emacs and uniorg read the whole `:…:` run as part of the heading's title.
@@ -19,5 +19,16 @@ describe('canonicalTagName', () => {
 
   it('leaves nothing of a name with no letters or digits', () => {
     expect(canonicalTagName(' - ')).toBe('')
+  })
+})
+
+describe('displayTagName', () => {
+  it('shows every `_` as a space', () => {
+    expect(displayTagName('nova_etiqueta')).toBe('nova etiqueta')
+    expect(displayTagName('a_b_c')).toBe('a b c')
+  })
+
+  it('leaves a one-word tag as it is', () => {
+    expect(displayTagName('reunião')).toBe('reunião')
   })
 })

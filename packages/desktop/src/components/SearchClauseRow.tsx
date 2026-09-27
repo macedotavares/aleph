@@ -1,3 +1,4 @@
+import { displayTagName } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
@@ -306,7 +307,7 @@ function TagClauseEditor({
   const load = async (query: string): Promise<PickerItem[]> => {
     const tags = await localDataService.searchTags(query)
     const shown = allowedTags ? tags.filter((t) => allowedTags.has(t) || clause.tags.includes(t)) : tags
-    return shown.map((t) => ({ id: t, label: t }))
+    return shown.map((t) => ({ id: t, label: displayTagName(t) }))
   }
 
   return (
@@ -334,7 +335,7 @@ function TagClauseEditor({
           noun="tag"
           placeholder="search tags"
           emptyText="No tags."
-          selected={clause.tags.map((t) => ({ id: t, label: t }))}
+          selected={clause.tags.map((t) => ({ id: t, label: displayTagName(t) }))}
           load={load}
           onPick={(item) => void tryChange(clause.op, clause.not, [...clause.tags, item.id])}
           onRemove={(item) => {

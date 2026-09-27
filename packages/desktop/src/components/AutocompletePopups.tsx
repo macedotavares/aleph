@@ -1,4 +1,4 @@
-import { canonicalTagName } from '@aleph/shared'
+import { canonicalTagName, displayTagName } from '@aleph/shared'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import type { ReactNode } from 'react'
@@ -444,7 +444,7 @@ export function TagAutocomplete({
   }, [selectedIndex])
 
   const sanitized = canonicalTagName(query)
-  const createLabel = sanitized ? `Create #${sanitized}` : 'Create new tag'
+  const createLabel = sanitized ? `Create #${displayTagName(sanitized)}` : 'Create new tag'
   const showCreate = sanitized.length > 0 && !results.includes(sanitized)
 
   return (
@@ -468,7 +468,7 @@ export function TagAutocomplete({
           className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
           onMouseDown={(e) => { e.preventDefault(); onSelect(tag) }}
         >
-          #{tag}
+          #{displayTagName(tag)}
         </button>
       ))}
     </PortaledAutocomplete>
@@ -554,7 +554,7 @@ export function FieldCandidateAutocomplete({
   useEffect(() => {
     if (selected !== null) itemRefs.current.get(selected)?.scrollIntoView({ block: 'nearest' })
   }, [selected])
-  const usedOn = (n: number) => (n > 0 ? `on ${n} #${tag} block${n === 1 ? '' : 's'}` : null)
+  const usedOn = (n: number) => (n > 0 ? `on ${n} #${displayTagName(tag)} block${n === 1 ? '' : 's'}` : null)
 
   return (
     <PortaledAutocomplete>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -150,7 +150,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                           deleteLabel: 'Remove from this block',
                         }}
                         menuExtras={unbindingTags.map(tag => ({
-                          label: `Add to #${tag} fields`,
+                          label: `Add to #${displayTagName(tag)} fields`,
                           onSelect: () => { void recordAddToTagFields(tag, { propertyId: defBlock.block.id }) },
                         }))}
                       />

@@ -1,6 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, type TagContainerKind } from '@aleph/shared'
+import { generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { MOTION } from '../lib/motion.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -36,6 +36,7 @@ import { deleteTagQuery, deleteVisibleRange, getCursorOffset, serializeEditorDOM
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useTags } from '../hooks/useTags.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
+import { commitTagName } from '../services/tag-names.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
 import { BlockMenu } from './BlockMenu.js'
@@ -127,14 +128,20 @@ function HoistTitle({
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
   useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
 
+  // A tag's page: its title is the tag's name, shown with spaces
+  // (`displayTagName`) and stored in the Org form when the title is left
+  // (`commitTagName`), as in the Tags outline.
+  const isTagTitle = ancestorIds[ancestorIds.length - 1] === TAGS_BLOCK_ID
+  const textAtFocus = useRef('')
+
   // Paint initial content exactly once, when the block first loads.
   // After that the DOM owns the content — same pattern as useBlockEditor.
   useEffect(() => {
     if (initialized.current) return
     if (!block || !ref.current) return
-    setEditorContent(ref.current, block.content)
+    setEditorContent(ref.current, isTagTitle ? displayTagName(block.content) : block.content)
     initialized.current = true
-  }, [block])
+  }, [block, isTagTitle])
 
   useEffect(() => {
     return () => {
@@ -195,6 +202,7 @@ function HoistTitle({
   const handleFocus = useCallback(() => {
     const el = ref.current
     const before = el ? serializeEditorDOM(el) : ''
+    textAtFocus.current = before
     beginTextEdit(blockId, before, null)
   }, [blockId])
 
@@ -208,7 +216,16 @@ function HoistTitle({
       void saveContent(content)
     }
     flushTextEdit()
-  }, [saveContent])
+    // Sent after the pending save, and IPC keeps the order, so the stored
+    // name ends in its Org form.
+    if (isTagTitle && content.trim() !== '') {
+      void commitTagName(blockId, content, textAtFocus.current).then((shown) => {
+        if (shown === null) return
+        if (ref.current && serializeEditorDOM(ref.current) !== shown) setEditorContent(ref.current, shown)
+        bump()
+      })
+    }
+  }, [saveContent, isTagTitle, blockId, bump])
 
 
   // Strip the `#query` text from the title and persist + apply the tag.
@@ -449,14 +466,14 @@ function HoistTitle({
                 className="block-tag-remove material-symbols-rounded"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
-                aria-label={`Remove tag ${tag}`}
+                aria-label={`Remove tag ${displayTagName(tag)}`}
               >close</button>
               <button
                 className="block-tag-name"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => navigateToTag(tag)}
               >
-                {tag}
+                {displayTagName(tag)}
               </button>
             </span>
           ))}

@@ -90,3 +90,46 @@ test('a hoisted title takes the space too', async () => {
     await ws.close()
   }
 })
+
+test('a tag reads with spaces everywhere, and the file keeps `_`', async () => {
+  // 2026-09-27: the UI shows a space wherever the name holds an `_`.
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await typeTag(page, 'Call mum', 'nova-etiqueta')
+    await expect.poll(() => heading(ws, 'Call mum')).toBe('*** Call mum  :nova_etiqueta:')
+    await expect(page.locator('.block-tag-name', { hasText: 'nova etiqueta' })).toBeVisible()
+
+    // The Tags outline, and the tag's own page.
+    await gotoSection(page, 'Tags')
+    const tagRow = page.locator('.block-editor-input', { hasText: /^nova etiqueta$/ })
+    await expect(tagRow).toBeVisible()
+    await page.locator('.outline-item-row').filter({ has: tagRow }).locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('nova etiqueta')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('renaming a tag from its page title renames it on its nodes', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await typeTag(page, 'Call mum', 'nova-etiqueta')
+    await expect.poll(() => heading(ws, 'Call mum')).toBe('*** Call mum  :nova_etiqueta:')
+    await gotoSection(page, 'Tags')
+    const tagRow = page.locator('.block-editor-input', { hasText: /^nova etiqueta$/ })
+    await page.locator('.outline-item-row').filter({ has: tagRow }).locator('.outline-item-bullet').first().dblclick()
+    const title = page.locator('.hoist-title')
+    await title.click()
+    await caretToEnd(page)
+    await page.keyboard.type(' dois')
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await expect.poll(() => heading(ws, 'Call mum')).toBe('*** Call mum  :nova_etiqueta_dois:')
+    await expect(title).toHaveText('nova etiqueta dois')
+  } finally {
+    await ws.close()
+  }
+})

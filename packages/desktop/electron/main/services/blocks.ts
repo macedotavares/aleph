@@ -2138,7 +2138,9 @@ export function getMissingRequiredProps(
 }
 
 export function searchTags(ctx: Ctx, query: string): string[] {
-  const pattern = query === '' ? '%' : `%${query.toLowerCase()}%`
+  // A space typed in a tag's name is an `_` in its stored form (`displayTagName`
+  // shows it back as a space), so "nova e" finds nova_etiqueta.
+  const pattern = query === '' ? '%' : `%${query.toLowerCase().trim().replace(/\s+/g, '_')}%`
   // Tags are first-class blocks under the Tags anchor (their schema
   // and template content live there). The canonical roster is that
   // set of children, not `block_tags` — which only records *usage*

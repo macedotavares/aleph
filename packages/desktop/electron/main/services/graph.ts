@@ -13,7 +13,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { UNTITLED_SEARCH_LABEL } from '@aleph/shared'
+import { UNTITLED_SEARCH_LABEL, displayTagName } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 
 const NODE_LABEL_MAX_CHARS = 80
@@ -422,7 +422,7 @@ export function getGraphData(ctx: Ctx): GraphData {
     nodes.push({
       id,
       kind: 'tag',
-      label: `#${tag}`,
+      label: `#${displayTagName(tag)}`,
       tag,
       degree: degree.get(id) ?? 0,
       x: pos ? pos[0] : null,

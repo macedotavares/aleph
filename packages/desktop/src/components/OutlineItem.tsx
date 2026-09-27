@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -40,6 +40,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedPlacementRows, selectedTagTargets } from '../lib/selected-tag-targets.js'
+import { commitTagName } from '../services/tag-names.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
@@ -1307,7 +1308,7 @@ export function OutlineItem({
   } = useBlockEditor({
     blockId: item.block.id,
     parentBlockId,
-    initialContent: item.block.content,
+    initialContent: isTagBlock ? displayTagName(item.block.content) : item.block.content,
     divRef,
     // Tab, Shift+Tab and the two merges are deliberately NOT overridable:
     // there is no sensible field-level reading of "join this value to the
@@ -1718,7 +1719,9 @@ export function OutlineItem({
     divRef,
     isPill,
     isVirtualPill,
-    blockContent: liveBlockContent,
+    // A tag row shows its name with spaces (`displayTagName`); the block
+    // keeps the Org form, and leaving the row stores it (`commitTagName`).
+    blockContent: isTagBlock ? displayTagName(liveBlockContent) : liveBlockContent,
     warningCount: liveRenderingCount,
     onDetach: onDeleteRow,
     onReifyOnType: onReifyOnTypeRow,
@@ -1836,22 +1839,9 @@ export function OutlineItem({
     // A rename the main process refuses (the name is another tag's) puts the
     // old name back, since a half-renamed tag is two tags.
     if (isTagBlock && content.trim().length > 0) {
-      const canonical = canonicalTagName(content)
-      const before = canonicalTagName(nameAtFocusRef.current)
-      try {
-        if (canonical !== content) {
-          if (divRef.current) setEditorContent(divRef.current, canonical)
-          await rawLocalDataService.updateBlock(item.block.id, canonical, null)
-        }
-        if (before !== '' && before !== canonical) {
-          await localDataService.renameTag(before, canonical)
-          historyStore.run({ kind: 'renameTag', blockId: item.block.id, before, after: canonical }, item.block.id)
-        }
-      } catch {
-        if (before !== '') {
-          if (divRef.current) setEditorContent(divRef.current, before)
-          await rawLocalDataService.updateBlock(item.block.id, before, null)
-        }
+      const shown = await commitTagName(item.block.id, content, nameAtFocusRef.current)
+      if (shown !== null && divRef.current && serializeEditorDOM(divRef.current) !== shown) {
+        setEditorContent(divRef.current, shown)
       }
       bump()
       return
@@ -2245,14 +2235,14 @@ export function OutlineItem({
                     className="block-tag-remove material-symbols-rounded"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
-                    aria-label={`Remove tag ${tag}`}
+                    aria-label={`Remove tag ${displayTagName(tag)}`}
                   >close</button>
                   <button
                     className="block-tag-name"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => navigateToTag(tag)}
                   >
-                    {tag}
+                    {displayTagName(tag)}
                   </button>
                 </span>
               ))}

@@ -1,3 +1,4 @@
+import { displayTagName } from '@aleph/shared'
 import { useCallback } from 'react'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useTagProperties } from '../hooks/useTagProperties.js'
@@ -60,8 +61,8 @@ export function BindingRequiredWord({
       aria-pressed={required}
       title={
         required
-          ? `Required on #${tag} — click to make it optional`
-          : `Optional on #${tag} — click to make it required`
+          ? `Required on #${displayTagName(tag)} — click to make it optional`
+          : `Optional on #${displayTagName(tag)} — click to make it required`
       }
     >
       {required ? 'required' : 'optional'}

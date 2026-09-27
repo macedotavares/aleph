@@ -1,3 +1,4 @@
+import { displayTagName } from '@aleph/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   forceCollide,
@@ -1024,7 +1025,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
             {tooltip.node.kind === 'tag' && tooltip.node.tag ? (
               <>
                 <span className="material-symbols-rounded graph-tooltip-tag-icon" aria-hidden>sell</span>
-                {tooltip.node.tag}
+                {displayTagName(tooltip.node.tag)}
               </>
             ) : (
               tooltip.node.label
@@ -1033,7 +1034,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           {tooltip.node.kind === 'block' && tooltip.node.tag && (
             <div className="graph-tooltip-tag">
               <span className="material-symbols-rounded graph-tooltip-tag-icon" aria-hidden>sell</span>
-              {tooltip.node.tag}
+              {displayTagName(tooltip.node.tag)}
             </div>
           )}
           {tooltip.node.kind === 'tag' && (
