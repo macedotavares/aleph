@@ -84,7 +84,8 @@ After the queue:
 ### Graph
 
 - [ ] [BUG] Dragging a node fast makes the tooltip flash in and out, and the node and its edges drop to their inactive colour for a moment before going back to accent.
-- [ ] [IMPROVEMENT] More contrast between nodes, edges and the background. Remove the node outlines.
+- [x] [IMPROVEMENT] More contrast between nodes, edges and the background. Remove the node outlines.
+  Status: done 2026-09-27. Nodes are one ink step darker (tagged `--ink-faint`, untagged `--ink-ghost`), edges are at full strength, and blocks have no outline. A tag keeps its ring, a step darker: it has no fill, so the ring is the node itself, not an outline around it.
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
 
 ### Calendar & dates

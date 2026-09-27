@@ -58,15 +58,17 @@
 }
 
 .graph-edge {
+  /* Full strength: lighter than any node, darker than the canvas. At 0.7 it
+     all but vanished into the page. */
   stroke: var(--rule-strong);
   stroke-width: 1;
-  opacity: 0.7;
+  opacity: 1;
   transition: stroke 120ms ease, opacity 120ms ease;
 }
 
 .graph-edge--supertag {
   stroke-dasharray: 3 3;
-  opacity: 0.5;
+  opacity: 0.8;
 }
 
 .graph-node {
@@ -79,23 +81,25 @@
 }
 
 /* Greyscale defaults — colour-coding is reserved for the hover-highlight
-   state so the graph reads as a calm topology by default. */
+   state so the graph reads as a calm topology by default. Each level one ink
+   step apart, so nodes, edges and the canvas read as three things: a tagged
+   node, then an untagged one, then the edges. A block is a flat disc with no
+   outline. A tag is a ring with no fill, so the ring is the node itself. */
 .graph-node--block circle {
-  fill: var(--ink-ghost);
-  stroke: var(--ink-faint);
+  fill: var(--ink-faint);
+  stroke: none;
 }
 
 .graph-node--block.graph-node--muted circle {
-  fill: var(--rule-strong);
-  stroke: var(--ink-ghost);
+  fill: var(--ink-ghost);
 }
 
 .graph-node--tag circle {
   fill: transparent;
-  stroke: var(--ink-faint);
+  stroke: var(--ink-muted);
 }
 
-.graph-node:hover circle {
+.graph-node--tag:hover circle {
   stroke-width: 3;
 }
 
@@ -130,7 +134,6 @@
 
 .graph-node.is-highlighted.graph-node--block circle {
   fill: var(--color-accent);
-  stroke: var(--color-accent);
 }
 
 .graph-node.is-highlighted.graph-node--tag circle {
