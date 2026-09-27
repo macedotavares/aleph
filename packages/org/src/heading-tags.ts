@@ -10,6 +10,10 @@
 // is_numeric`), so `:reunião:` is a valid tag — three live headings in
 // workspace.org depend on it. Note this is the OPPOSITE of slugify, which
 // treats non-ASCII as a separator.
+//
+// `-` is read, though Org does not allow it, so the loader can find the tags
+// Aleph wrote with one before 2026-09-27 and rename them to `_`
+// (`org-sync/load.ts`, pass 3a). Aleph writes `_` since.
 const TAG_CHAR = /^[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}_-]+$/u
 
 export function parseHeadingTags(text: string): { content: string; tags: string[] } {

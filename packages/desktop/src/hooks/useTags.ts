@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { canonicalTagName } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
-
-function sanitizeTag(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}_-]/gu, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-}
 
 // `initialTags` lets the caller seed the tag list synchronously when it's
 // already known (e.g. from `useChildren`, which now fetches tags inline so
@@ -47,7 +39,7 @@ export function useTags(blockId: string, initialTags?: string[]) {
   // sanitised to nothing.
   const addTag = useCallback(
     async (raw: string): Promise<string | null> => {
-      const tag = sanitizeTag(raw)
+      const tag = canonicalTagName(raw)
       if (!tag) return null
       await localDataService.addTag(blockId, tag)
       setTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]))

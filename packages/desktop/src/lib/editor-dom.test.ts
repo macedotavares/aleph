@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderEditorHtml, setEditorContent, serializeEditorDOM } from './editor-dom.js'
+import { deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM } from './editor-dom.js'
 
 const ZWSP = '​'
 
@@ -118,5 +118,48 @@ describe('serializeEditorDOM', () => {
     wrapper.appendChild(document.createTextNode('b'))
     el.appendChild(wrapper)
     expect(serializeEditorDOM(el)).toBe('ab')
+  })
+})
+
+describe('deleteTagQuery', () => {
+  // `#query` runs from the `#` to the caret, which is where the tag popup
+  // was when the tag was picked.
+  function strip(text: string, query: string): { text: string; caret: number } {
+    const el = imperative(text)
+    const from = text.indexOf(`#${query}`)
+    const caret = deleteTagQuery(el, from, from + query.length + 1)
+    return { text: serializeEditorDOM(el), caret }
+  }
+
+  it('takes the space before a tag typed at the end', () => {
+    expect(strip('Ana Costa #pessoa', 'pessoa')).toEqual({ text: 'Ana Costa', caret: 9 })
+  })
+
+  it('takes a non-breaking space too, which is what a trailing space types as', () => {
+    expect(strip('Ana Costa\u00a0#pessoa', 'pessoa').text).toBe('Ana Costa')
+  })
+
+  it('leaves one space between words when the tag sat between them', () => {
+    expect(strip('a #t b', 't')).toEqual({ text: 'a b', caret: 1 })
+  })
+
+  it('takes a doubled space before a tag typed mid-word', () => {
+    expect(strip('a  #tb', 't')).toEqual({ text: 'a b', caret: 2 })
+  })
+
+  it('takes a space that would start the text', () => {
+    expect(strip(' #t word', 't')).toEqual({ text: ' word', caret: 0 })
+  })
+
+  it('keeps the space before a tag typed mid-text with a word on each side', () => {
+    expect(strip('a #tb', 't')).toEqual({ text: 'a b', caret: 2 })
+  })
+
+  it('keeps the text before a tag with no space before it', () => {
+    expect(strip('word#t', 't')).toEqual({ text: 'word', caret: 4 })
+  })
+
+  it('leaves an empty row empty', () => {
+    expect(strip('#t', 't')).toEqual({ text: '', caret: 0 })
   })
 })

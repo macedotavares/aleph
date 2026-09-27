@@ -243,6 +243,28 @@ export function deleteVisibleRange(el: HTMLElement, from: number, to: number): v
   range.deleteContents()
 }
 
+/**
+ * Delete a typed `#query` once its tag is applied: the visible range from the
+ * `#` at `from` to `to`, and the space before the `#` when that space would
+ * be left dangling: at the start or the end of the text, or beside another
+ * space. "Ana Costa #pessoa" leaves "Ana Costa", where it used to leave "Ana
+ * Costa " and write `Ana Costa   :pessoa:`; "a #t b" leaves "a b"; "a  #tb"
+ * leaves "a b". Returns the offset the caret belongs at.
+ *
+ * Offsets are visible ones, as for `deleteVisibleRange`: a pill counts as its
+ * label, which is what the editor's `textContent` reads.
+ */
+export function deleteTagQuery(el: HTMLElement, from: number, to: number): number {
+  const text = el.textContent ?? ''
+  const space = (c: string | undefined) => c !== undefined && /\s/.test(c)
+  const after = text[to]
+  const dangling =
+    space(text[from - 1]) && (from === 1 || after === undefined || space(after) || space(text[from - 2]))
+  const start = dangling ? from - 1 : from
+  deleteVisibleRange(el, start, to)
+  return start
+}
+
 /** Insert a pill at the current selection. If `replaceFromOffset` is given,
  * deletes the visible range from there to the cursor first. Cursor lands
  * just after the pill. */

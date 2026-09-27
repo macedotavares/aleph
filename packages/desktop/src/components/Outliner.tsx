@@ -32,7 +32,7 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
-import { deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
+import { deleteTagQuery, deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useTags } from '../hooks/useTags.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
@@ -217,8 +217,7 @@ function HoistTitle({
     if (!el) return
     const anchor = tagAnchorRef.current
     if (anchor === -1) return
-    deleteVisibleRange(el, anchor, getCursorOffset(el))
-    setCursorAt(el, anchor)
+    setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
     closeTag()
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     await saveContent(serializeEditorDOM(el))

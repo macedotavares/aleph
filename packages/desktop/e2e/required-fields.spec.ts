@@ -47,9 +47,25 @@ async function caret(page: Page): Promise<{ addRowOf: string | null; text: strin
   })
 }
 
+/**
+ * Put the caret at the end of the focused editor. The keys will not do it
+ * here: End scrolls on macOS, and Cmd+→ is Aleph's expand shortcut.
+ */
+async function caretToEnd(page: Page) {
+  await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    range.collapse(false)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  })
+}
+
 async function typeTag(page: Page, title: string, query: string) {
   await text(page, title).click()
-  await page.keyboard.press('End')
+  await caretToEnd(page)
   await page.keyboard.type(` #${query}`)
   await page.waitForTimeout(600)
   await page.keyboard.press('Enter')
@@ -178,7 +194,7 @@ test.describe('the apply-tag prompt', () => {
       const title = page.locator('.hoist-title')
       await expect(title).toHaveText('Buy milk')
       await title.click()
-      await page.keyboard.press('End')
+      await caretToEnd(page)
       await page.keyboard.type(' #tas')
       await page.waitForTimeout(600)
       await page.keyboard.press('Enter')

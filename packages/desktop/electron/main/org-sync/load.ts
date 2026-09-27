@@ -2,7 +2,7 @@
 //
 // Port of the Rust `load_into_sqlite`. This is deliberately NOT in
 // `packages/org`: it is not a pure parse. After folding the flat block list
-// into rows it runs eleven repair passes that mutate the database, several
+// into rows it runs its repair passes that mutate the database, several
 // destructively, and it broadcasts tag templates. `packages/org` holds only
 // the two pure halves, parse and serialize.
 //
@@ -37,6 +37,7 @@ import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary } from '../services/calendar-blocks.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
+import { renameTag } from '../services/blocks.js'
 
 export interface LoadOptions {
   /**
@@ -775,6 +776,32 @@ function ensureTagContainers(db: Database, now: number): void {
   }
 }
 
+function renameTagsOrgCannotRead(db: Database): void {
+  const names = (
+    db
+      .prepare(
+        'SELECT tag AS name FROM block_tags UNION SELECT tag FROM tag_properties ' +
+          'UNION SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+          'WHERE p.parent_id = ?',
+      )
+      .all(TAGS_BLOCK_ID) as Array<{ name: string }>
+  ).map(r => r.name)
+  const taken = new Set(names)
+  // The load flushes the file itself once it is done.
+  const ctx = { db, requestOrgSync: () => {} }
+  for (const name of names) {
+    if (!name.includes('-')) continue
+    const next = name.replace(/-/g, '_')
+    if (taken.has(next)) {
+      console.warn(`[org] tag "${name}" keeps its "-": "${next}" is already a tag`)
+      continue
+    }
+    renameTag(ctx, name, next)
+    taken.delete(name)
+    taken.add(next)
+  }
+}
+
 function runRepairPasses(
   db: Database,
   now: number,
@@ -806,6 +833,19 @@ function runRepairPasses(
       '    WHERE cp.parent_id = b.id AND cb.id NOT IN (SELECT block_id FROM trash)) ' +
       '  AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)',
   ).run(now)
+
+  // 3a. Tag names Org can read. Until 2026-09-27 a typed name had its spaces
+  //     and punctuation turned into `-`, which Org's tag grammar does not
+  //     allow: Emacs and uniorg read `:nova-etiqueta:` as part of the
+  //     heading's title. Every such tag takes `_` in place of `-`, once,
+  //     through the rename the Tags outline uses, so its carriers, its tag
+  //     block, template copies, `Fields` bindings and saved queries follow.
+  //     A name whose `_` form is already taken stays as it is: two tags
+  //     becoming one is a merge, and a merge is not a repair's to make.
+  //
+  //     Before 3b and 4, so the containers and the broadcast see the new
+  //     names.
+  renameTagsOrgCannotRead(db)
 
   // 3b. Give every tag its `Fields` and `Template` containers.
   //

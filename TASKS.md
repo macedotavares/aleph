@@ -32,7 +32,8 @@ After the queue:
 
 ### Outliner
 
-- [ ] [BUG] Tagging by typing keeps the space before the tag in the text: "Ana Costa #pessoa" saves "Ana Costa " (`*** Ana Costa   :pessoa:` in the file, three spaces). Found 2026-09-26.
+- [x] [BUG] Tagging by typing keeps the space before the tag in the text: "Ana Costa #pessoa" saves "Ana Costa " (`*** Ana Costa   :pessoa:` in the file, three spaces). Found 2026-09-26.
+  Status: fixed 2026-09-27, on rows and on hoisted titles: the space before a typed `#tag` goes with it when it would end the text or sit beside another space. Headings saved before keep their extra space until edited: the writer keeps spaces before tags on purpose, since that is how an Emacs-aligned file survives a save.
 - [ ] [BUG] Link portal: in `showoff.org`, on the 25 September 2026 day node, Alt+click "Mark Gerlach" to open its portal, then Alt+click "Rafael". The properties table updates; the node's text still reads "Mike".
 - [ ] [BUG] Link portals don't work in references.
 - [ ] [BUG] Shift+Tab on a row nested under a bound field in a tag's `Fields` loses the caret about four times in five. Tab reifies the field into a wrapper and Shift+Tab moves the row back: the move lands, the focus doesn't. Likely `requestFocus` racing the remount. Predates the Fields picker.
@@ -105,7 +106,8 @@ After the queue:
 
 ### Org file & data integrity
 
-- [ ] [BUG] Aleph writes tags Org can't read: typed names are sanitised to dashes (`nova-etiqueta`), and an Org tag allows letters, digits, `_`, `@`, `#` and `%` only, so Emacs and uniorg read `:nova-etiqueta:` as part of the heading's title. Found 2026-09-26 by the uniorg cross-check on `ACME.org` (heading 1246, "isto   :nova-etiqueta:"), which fails on `main` since.
+- [x] [BUG] Aleph writes tags Org can't read: typed names are sanitised to dashes (`nova-etiqueta`), and an Org tag allows letters, digits, `_`, `@`, `#` and `%` only, so Emacs and uniorg read `:nova-etiqueta:` as part of the heading's title. Found 2026-09-26 by the uniorg cross-check on `ACME.org` (heading 1246, "isto   :nova-etiqueta:"), which fails on `main` since.
+  Status: fixed 2026-09-27. New tags join words with `_`. On load, a tag with a `-` is renamed to its `_` form, with its carriers, tag block, template copies, fields and saved queries. The cross-check passes on a copy of `ACME.org` run through the loader; the real file follows the next time you open it. A tag whose `_` name is already taken keeps its `-` (none in your workspaces).
 - [ ] [BUG] A link label ending in `]` or holding `]]` (a mention of a block titled "Q1 [draft]") should break like drawer values did: `walkLink` ends a label at its first `]]`, and the editor's link pattern admits no `]` in a label. Read from the code, not reproduced. O5 fixed drawer values with Org's own convention (`escapeOrgLabel`); the same helper needs to reach the 71 places that build link syntax. Found 2026-09-25.
 - [ ] [BUG] Children under a property value (Shift+Enter in a value cell) are never written to the org file: the value's block has no placement, so the writer never reaches it from Root, and a restart drops them. Read from the code during O5, not reproduced. Found 2026-09-25.
 - [ ] [BUG] A calendar block gains a Library placement on load. `por este rio acima`, a Sep-22 day block tagged `#album` with three ref-valued properties, comes back from a load and serialize with an extra `*** [[id:…]]` line at the end of the Library. Reproduces headlessly, so it's in `load.ts`'s repair passes (likely resurrection or the tag-template broadcast). Settles after one pass. Found 2026-09-22.

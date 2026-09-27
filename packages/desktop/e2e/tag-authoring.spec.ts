@@ -50,10 +50,10 @@ test.describe('a new tag, given fields from its page', () => {
       await page.waitForTimeout(400)
       await page.keyboard.type('Recipe Book')
       await blurEditor(page)
-      await expect(row(page, 'recipe-book')).toBeVisible()
+      await expect(row(page, 'recipe_book')).toBeVisible()
 
       // Its page: a hoisted tag, offering the two places a row can go.
-      await row(page, 'recipe-book').locator('.outline-item-bullet').first().dblclick()
+      await row(page, 'recipe_book').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       await expect(page.locator('.outline-item-add-label')).toHaveText(['Add field', 'Add template content'])
 
@@ -63,7 +63,7 @@ test.describe('a new tag, given fields from its page', () => {
       await blurEditor(page)
 
       await expect(row(page, 'servings').locator('.binding-required-word')).toHaveText('optional')
-      expect(orgText(ws.dir)).toMatch(/\*\*\*\* recipe-book\n\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
+      expect(orgText(ws.dir)).toMatch(/\*\*\*\* recipe_book\n\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
     } finally {
       await ws.close()
     }

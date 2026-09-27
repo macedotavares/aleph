@@ -4,6 +4,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
+  deleteTagQuery,
   deleteVisibleRange,
   ensureTrailingTextNode,
   getCursorOffset,
@@ -275,8 +276,7 @@ export function useBlockEditor({
       if (!el) return
       const anchor = tagAnchorRef.current
       if (anchor === -1) return
-      deleteVisibleRange(el, anchor, getCursorOffset(el))
-      setCursorAt(el, anchor)
+      setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
       closeTag()
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
       saveContent(serializeEditorDOM(el))
