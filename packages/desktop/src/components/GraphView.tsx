@@ -317,6 +317,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     let dragStartX = 0
     let dragStartY = 0
     let didMove = false
+    // The node under a press, from mousedown to release. The node follows the
+    // pointer a tick behind, so a fast drag slips off it, and the first move
+    // can leave it before the drag is even recognised: pointerleave and
+    // pointerenter fired over and over, and the tooltip flashed while the
+    // node dropped to its inactive colour and back. While this is set the
+    // hover handlers stand down; once the press moves, the node keeps its
+    // highlight and the tooltip stays away.
+    let draggingId: string | null = null
     // 1-hop neighbours of the dragged node — temporarily unpinned during the
     // drag so the link force can flow them organically. Without this they'd
     // stay frozen at their saved positions (every saved node is pinned by
@@ -332,6 +340,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         dragStartX = event.x
         dragStartY = event.y
         didMove = false
+        draggingId = d.id
         // High alphaTarget keeps forces strong while dragging — at the old
         // 0.3, the link force was too weak (forces scale with alpha) for
         // unpinned 1-hop neighbours to overcome the pull from their still-
@@ -355,6 +364,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       .on('drag', (event, d) => {
         if (!didMove && (Math.abs(event.x - dragStartX) > 3 || Math.abs(event.y - dragStartY) > 3)) {
           didMove = true
+          setTooltip(null)
+          applyHover(d.id)
         }
         d.fx = event.x
         d.fy = event.y
@@ -377,7 +388,15 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       })
       .on('end', (event, d) => {
         if (!event.active) simRef.current?.alphaTarget(0)
+        draggingId = null
         if (didMove) {
+          // The pointer is on the node it let go of.
+          const src = event.sourceEvent as MouseEvent | undefined
+          if (src) {
+            hovered = { node: d, x: src.clientX, y: src.clientY }
+            setTooltip({ node: d, pageX: src.clientX, pageY: src.clientY })
+          }
+          applyHover(d.id)
           d.fx = event.x
           d.fy = event.y
           // Save the dragged node's new position immediately. Leave neighbours
@@ -498,6 +517,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       g.appendChild(text)
 
       g.addEventListener('pointerenter', (e) => {
+        if (draggingId !== null) return
         const ev = e as PointerEvent
         hovered = { node: n, x: ev.clientX, y: ev.clientY }
         applyHover(n.id)
@@ -505,6 +525,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         else setTooltip({ node: n, pageX: ev.clientX, pageY: ev.clientY })
       })
       g.addEventListener('pointermove', (e) => {
+        if (draggingId !== null) return
         const ev = e as PointerEvent
         if (hovered) hovered = { ...hovered, x: ev.clientX, y: ev.clientY }
         if (ev.altKey && n.kind === 'block') {
@@ -514,6 +535,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         setTooltip(prev => prev ? { ...prev, pageX: ev.clientX, pageY: ev.clientY } : prev)
       })
       g.addEventListener('pointerleave', () => {
+        if (draggingId !== null) return
         hovered = null
         setTooltip(null)
         schedulePreviewHide()
