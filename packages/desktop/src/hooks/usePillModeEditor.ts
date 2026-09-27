@@ -382,18 +382,22 @@ export function usePillModeEditor({
       // - Real clone pill with NO reify callback: swallow the char so
       //   typing doesn't silently mutate canonical content. The user
       //   must double-click to enter edit mode first.
-      if (e.key === '#' && onTagKey) {
-        e.preventDefault()
-        onTagKey()
-        return
-      }
       if (isVirtualPill && !isPill) {
         // Virtual pill = a sole-link wrapper dressed to look like a pill.
         // The wrapper already exists, so there's nothing to reify — let
         // the keystroke fall through to native insertion. As soon as the
         // content stops being a sole link the caller flips
         // `isVirtualPill` off and the row reverts to regular link+text.
+        // `#` too: the editor's own tag query opens, and the caller tags
+        // the link's target. Opening the pill's query here moved focus out
+        // of the editor, and a lone mention left behind was converted on
+        // that blur (a mention just made, 2026-09-27).
         delegateKeyDown(e)
+        return
+      }
+      if (e.key === '#' && onTagKey) {
+        e.preventDefault()
+        onTagKey()
         return
       }
       if (!onReifyOnType) {

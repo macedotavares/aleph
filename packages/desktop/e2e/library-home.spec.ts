@@ -190,6 +190,37 @@ test('a node made by a lone @-mention is a clone, and lives in the Library', asy
   }
 })
 
+test('a node just made by a lone @-mention takes a # tag at once', async () => {
+  // Found 2026-09-27: the `#` vanished until the row was left and focused
+  // again, and the rest of the query stayed as text.
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await childRowOf(page, 'Leads Weekly')
+    await page.keyboard.type('@Zeferino', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Create')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await page.keyboard.type('#pers', { delay: 60 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('person')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(600)
+
+    // The caret is still in the row, which shows the tag it put on Zeferino.
+    const row = page.locator('.outline-item-row[data-row-key]', { hasText: 'Zeferino' }).last()
+    await expect(row.locator('.block-tag-name')).toHaveText(['person'])
+    await expect(row.locator('.inline-link, .clone-pill')).toHaveText(/Zeferino/)
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1500)
+    const text = org(ws)
+    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino  :person:\n:PROPERTIES:/m)
+    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[ref:[0-9a-f-]+\]\[Zeferino\]\]$/m)
+  } finally {
+    await ws.close()
+  }
+})
+
 test("merging keys don't swallow the node's own row", async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws

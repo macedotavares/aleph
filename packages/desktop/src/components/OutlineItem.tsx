@@ -355,6 +355,9 @@ export function OutlineItem({
   const noteRef = useRef('')
   // Alt+Enter from the editor or the pill; set once the note's state exists.
   const openNoteRef = useRef<() => void>(() => {})
+  // Re-reads whether the row is only a link, for callbacks declared above
+  // `refreshVirtualPill`; set once it exists.
+  const refreshVirtualPillRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
   const { bump, setChildrenOverride } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
@@ -1444,11 +1447,21 @@ export function OutlineItem({
     isProcessing.current = true
     try {
       applyTag(tag)
+      // With the query gone, a row that is only a link stands for its target
+      // (a mention just made): the tag goes there, as `#` on a pill does.
+      // Removing the query fires no input event, so the row re-reads itself.
+      refreshVirtualPillRef.current()
+      const link = divRef.current ? parseSoleLink(serializeEditorDOM(divRef.current)) : null
+      if (link != null && link.id !== item.block.id) {
+        await historyStore.batch('add-tag-to-link-target', () => localDataService.addTag(link.id, tag), link.id)
+        bump([`tags:${link.id}`, `properties:${link.id}`, `children:${link.id}`])
+        return
+      }
       promptRequired(await addTag(tag))
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [applyTag, addTag, promptRequired])
+  }, [applyTag, addTag, promptRequired, item.block.id, bump])
 
   const createTagFromQuery = useCallback(() => {
     if (tagQuery === null) return
@@ -1713,8 +1726,15 @@ export function OutlineItem({
     const link = parseSoleLink(live)
     setSoleLinkTarget(link != null && link.id !== item.block.id ? link.id : null)
   }, [decoration.pillable, hasChildren, item.block.id])
+  refreshVirtualPillRef.current = refreshVirtualPill
   const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
   const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
+  // A row that is only a link stands for its target (a mention just made,
+  // before leaving the row makes it a clone): it shows the target's tags,
+  // the ones `#` puts there, and a chip's × takes one off the target.
+  const linkTargetTags = useTags(isVirtualPill ? soleLinkTarget : null)
+  const shownTags = isVirtualPill ? linkTargetTags.tags : tags
+  const removeShownTag = isVirtualPill ? linkTargetTags.removeTag : removeTag
 
   // The pill hook owns the editor's pill-mode state and all the keyboard
   // gestures that flow through it. We give it the data-derived `isPill`,
@@ -2242,15 +2262,15 @@ export function OutlineItem({
               editing in {liveRenderingCount} places
             </div>
           )}
-          {tags.length > 0 && (
+          {shownTags.length > 0 && (
             <div className="block-tags">
-              {tags.map((tag) => (
+              {shownTags.map((tag) => (
                 <span key={tag} className="block-tag">
                   <span className="material-symbols-rounded block-tag-icon" aria-hidden>sell</span>
                   <button
                     className="block-tag-remove material-symbols-rounded"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
+                    onClick={(e) => { e.stopPropagation(); void removeShownTag(tag) }}
                     aria-label={`Remove tag ${displayTagName(tag)}`}
                   >close</button>
                   <button

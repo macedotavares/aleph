@@ -9,8 +9,11 @@ import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 // is skipped — only refetches triggered by topic-version bumps run. This
 // kills a class of layout-animation flicker where the row reflowed once
 // useTags resolved async, and motion auto-animated the width change.
-export function useTags(blockId: string, initialTags?: string[]) {
-  const version = useTopicVersion(`tags:${blockId}`)
+//
+// A null `blockId` asks for nothing: no tags, no fetch. A row calls it that
+// way for a second block it only sometimes stands for.
+export function useTags(blockId: string | null, initialTags?: string[]) {
+  const version = useTopicVersion(`tags:${blockId ?? ''}`)
   const { bump } = useDataVersion()
   const [tags, setTags] = useState<string[]>(() => initialTags ?? [])
   const [tagsLoaded, setTagsLoaded] = useState(initialTags !== undefined)
@@ -21,6 +24,11 @@ export function useTags(blockId: string, initialTags?: string[]) {
   )[0]
 
   useEffect(() => {
+    if (blockId === null) {
+      setTags([])
+      setTagsLoaded(true)
+      return
+    }
     if (initialTags !== undefined && version === hydratedAtVersion) {
       return
     }
@@ -40,7 +48,7 @@ export function useTags(blockId: string, initialTags?: string[]) {
   const addTag = useCallback(
     async (raw: string): Promise<string | null> => {
       const tag = canonicalTagName(raw)
-      if (!tag) return null
+      if (!tag || blockId === null) return null
       await localDataService.addTag(blockId, tag)
       setTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]))
       // `children:` covers Stage 2's template-seeding side-effect (the
@@ -62,6 +70,7 @@ export function useTags(blockId: string, initialTags?: string[]) {
 
   const removeTag = useCallback(
     async (tag: string) => {
+      if (blockId === null) return
       await localDataService.removeTag(blockId, tag)
       setTags((prev) => prev.filter((t) => t !== tag))
       bump([`properties:${blockId}`, `blocks-by-tag:${tag}`])
