@@ -37,7 +37,8 @@ After the queue:
 - [ ] [BUG] Link portal: in `showoff.org`, on the 25 September 2026 day node, Alt+click "Mark Gerlach" to open its portal, then Alt+click "Rafael". The properties table updates; the node's text still reads "Mike".
 - [ ] [BUG] Link portals don't work in references.
 - [ ] [BUG] Shift+Tab on a row nested under a bound field in a tag's `Fields` loses the caret about four times in five. Tab reifies the field into a wrapper and Shift+Tab moves the row back: the move lands, the focus doesn't. Likely `requestFocus` racing the remount. Predates the Fields picker.
-- [ ] [BUG] A row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line. Seen on a search result and on an ordinary row.
+- [x] [BUG] A row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line. Seen on a search result and on an ordinary row.
+  Status: fixed 2026-09-27. A row's text keeps at least half the row (at most 24em); tags that don't fit beside it wrap onto a line below, right-aligned in the column tags use on every row. Rows with room for their tags look as before.
 - [ ] [BUG] Clicking an empty "+" row: its highlighted background moves down with the "+", then back up to where the caret lands.
 - [ ] [BUG] Backspace skips a mention while the row has focus. In `showoff.org`, on today's node: @-mention Rafael (#pessoa), type a space and more text, then hold Backspace. Expected: the text goes, then the mention, then the caret moves to the row above. Actual: the mention stays and the caret jumps over it to the row above. Once the row loses focus, the mention deletes normally. Same surface as the pill caret rework (plan before code there).
 - [ ] [BUG] Cmd+Right doesn't expand all the way when a properties table is open. Seen on the 25 September 2026 day node in `showoff.org`.

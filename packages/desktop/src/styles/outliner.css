@@ -372,7 +372,11 @@ body.outliner-dnd-active * {
    single child (the contentEditable) fills it. */
 .block-title-cell {
   flex: 1;
-  min-width: 0;
+  /* The text keeps at least half the row (capped, for wide windows): a long
+     link pill beside several tags used to squeeze it to a word or two per
+     line, since the tags keep their one-line width. With this floor the
+     tags wrap onto a second line first. */
+  min-width: min(50%, 24em);
   display: flex;
   flex-direction: column;
 }
@@ -674,7 +678,11 @@ body.outliner-dnd-active * {
   /* Top padding lines each 20px pill's centre up with the first text line,
      from the same derived value the reference badge uses. */
   padding: calc(var(--row-first-line-center) - 10px) 0 0 4px;
-  /* Takes up space in the flex row after the editor, wraps below on narrow widths */
+  /* Takes up space in the flex row after the editor, and wraps below it when
+     the text needs the room (see `.block-title-cell`'s floor). Pushed right
+     either way, so wrapped tags stay in the column tags sit in on every
+     other row, and never start under the bullet. */
+  margin-left: auto;
 }
 
 /* Reserve an 8px gap before the ref-count badge — but only when one
