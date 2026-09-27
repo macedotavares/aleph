@@ -7,6 +7,59 @@ Older history: [`fixes-and-improvements.md`](./fixes-and-improvements.md), the
 backlog before 2026-09-25, and [`roadmap-shipped.md`](./roadmap-shipped.md), the
 shipped stage write-ups.
 
+## 2026-09-27
+
+- [x] [BUG] Tagging by typing keeps the space before the tag in the text: "Ana Costa #pessoa" saves "Ana Costa " (`*** Ana Costa   :pessoa:` in the file, three spaces). Found 2026-09-26.
+  - Status: fixed 2026-09-27, on rows and on hoisted titles: the space before a typed `#tag` goes with it when it would end the text or sit beside another space. Headings saved before keep their extra space until edited: the writer keeps spaces before tags on purpose, since that is how an Emacs-aligned file survives a save.
+- [x] [BUG] Link portal: in `showoff.org`, on the 25 September 2026 day node, Alt+click "Mark Gerlach" to open its portal, then Alt+click "Rafael". The properties table updates; the node's text still reads "Mike".
+  - Status: fixed 2026-09-27. The portal reused its row for the new target, and an editor seeds its text on mount; the row is now remade for each target. (Mike and Rafael rest as pills, which read their text live, so the showoff case showed it only while editing; two plain nodes showed it every time.)
+- [x] [BUG] Link portals don't work in references.
+  - Status: not reproduced 2026-09-27: Alt+click on a link in a References entry opens its portal under the entry, in "Mentioned in" and in a property's "Appears as" group alike (checked in a copy of `showoff.org` and in a test workspace). `e2e/link-portal.spec.ts` keeps it working.
+- [x] [BUG] Shift+Tab on a row nested under a bound field in a tag's `Fields` loses the caret about four times in five. Tab reifies the field into a wrapper and Shift+Tab moves the row back: the move lands, the focus doesn't. Likely `requestFocus` racing the remount. Predates the Fields picker.
+  - Status: not reproduced 2026-09-27, in five runs out of five: the wrapper forms and dissolves as described, and the caret stays on the row through both. `fields-typing.spec.ts` case 9 keeps it that way.
+- [x] [BUG] A row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line. Seen on a search result and on an ordinary row.
+  - Status: fixed 2026-09-27. A row's text keeps at least half the row (at most 24em); tags that don't fit beside it wrap onto a line below, right-aligned in the column tags use on every row. Rows with room for their tags look as before.
+- [x] [BUG] Clicking an empty "+" row: its highlighted background moves down with the "+", then back up to where the caret lands.
+  - Status: fixed 2026-09-27. The "+" slides down with a transform, and the pointer stayed on it, hovered, for the whole slide. From a click until the slide ends it now lets the pointer through and shows no wash, so the wash appears only on the new row, where the caret is.
+  - Refined 2026-09-27 on your note that the wash still went out and came back: Chromium re-checks hover under a still pointer only when the slide ends, so the new row stayed unlit for about 200ms. Now the + keeps its wash until the new row exists and hands it over in that same frame; the new row holds it until real hover reaches it. Logged frame by frame, the wash never leaves the spot under the pointer.
+- [x] [BUG] Cmd+Right doesn't expand all the way when a properties table is open. Seen on the 25 September 2026 day node in `showoff.org`.
+  - Status: fixed 2026-09-27. A properties table's key cells are rows with placements, so they counted as the outline's deepest level and every press "expanded" them. The shortcuts now count only the outline's own rows (not a properties table, the References panel or a search node's setup). In a copy of `showoff.org` the fifth press from the calendar root now opens the next level; it used to stop at 32 rows.
+- [x] [IMPROVEMENT] A click anywhere on a title's line places the caret, including past the end of the text. On a short title you have to hit the end of the last word to add to it.
+  - Status: done 2026-09-27. A click on a hoisted title's line past its end puts the caret at the end. The title keeps its width (the hoist morph measures it); the space beside it takes the click.
+- [x] [IMPROVEMENT] ArrowDown on the last row, with the caret mid-text, should first move the caret to the end of that row, before leaving for the references below. It makes adding a row below by keyboard easier.
+  - Status: done 2026-09-27. On the outline's last row (nothing below it, or only the references), ArrowDown first puts the caret at the end; the next one leaves as before. Any other row leaves at once, as it did.
+- [x] [BUG] The "Add field" popover (the Fields picker on a tag page) stays open when you expand a neighbouring field that already existed.
+  - Status: fixed 2026-09-27. A press anywhere outside the row and its list closes the list, as Escape does; typing brings it back. A bullet keeps the caret in the row, so focus alone never closed it.
+- [x] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
+  - Status: not reproduced 2026-09-27: the removed tag's field leaves the table and the tray at once. The likely cause, a node's other renderings not hearing a tag change, was fixed on 2026-09-26. `e2e/tag-removal.spec.ts` keeps it fixed.
+- [x] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
+  - Status: done 2026-09-27. 8px left, measured in the app; the right edge is where it was.
+- [x] [FEATURE] A property definition's note shown as help text in its value cells, as Tana does with field descriptions. Follows O6.
+  - Status: done 2026-09-27. An empty value cell shows its definition's note in faint ink after the caret position: the first line, cut short if long. It goes once the cell holds a value.
+- [x] [IMPROVEMENT] The node picker (node clause, Move to…) is empty until you type. Offer recent or nearby nodes.
+  - Status: done 2026-09-27, with recent ones: before anything is typed both pickers list the blocks edited most recently (twelve, by the same rules as a search: no anchors, schema or calendar structure). Move to… keeps Today and Home at the top. Nearby nodes weren't tried; say if you'd rather have those.
+- [x] [FEATURE] Shape clauses: has no tags, has children or none, placed in more than one spot.
+  - Status: done 2026-09-27. "+ Shape" in a search node: has children / has no children / is in more than one place / is in one place. "In more than one place" counts every placement, a Library entry included, so it finds what the clone bullet marks. "Has no tags" was already there, as the Tag criterion's "has no tag".
+- [x] [BUG] Dragging a node fast makes the tooltip flash in and out, and the node and its edges drop to their inactive colour for a moment before going back to accent.
+  - Status: fixed 2026-09-27. The node follows the pointer a tick behind, so a fast drag slipped off it and the hover handlers fired over and over. While a node is pressed they stand down: it keeps its highlight through the drag, the tooltip hides once and comes back on release.
+- [x] [IMPROVEMENT] More contrast between nodes, edges and the background. Remove the node outlines.
+  - Status: done 2026-09-27. Nodes are one ink step darker (tagged `--ink-faint`, untagged `--ink-ghost`), edges are at full strength, and blocks have no outline. A tag keeps its ring, a step darker: it has no fill, so the ring is the node itself.
+- [x] [FEATURE] A mentions section on day pages, as other hoisted nodes have.
+  - Status: already there, checked 2026-09-27 in a copy of `showoff.org`: Saturday, 26 September lists "Mentioned in (1)" (José Alves's row) under References, as any hoisted node does. If you meant something else, such as a day's mentions in the month view, reopen it with that.
+- [x] [IMPROVEMENT] The clone pill's outline sits too close to its text and looks cramped. Give it more room around the text, keeping the text's position and alignment exactly as they are; only the outline may fall out of line with its neighbours.
+  - Status: done 2026-09-27. 3px of room on each side and 1px above and below, given back by the margins: measured in the app, the text doesn't move at rest, with the caret on either side, or on a row that is only a link. Corners softened to the inline-pill radius, 4px, on your note (2026-09-27).
+- [x] [BUG] Aleph writes tags Org can't read: typed names are sanitised to dashes (`nova-etiqueta`), and an Org tag allows letters, digits, `_`, `@`, `#` and `%` only, so Emacs and uniorg read `:nova-etiqueta:` as part of the heading's title. Found 2026-09-26 by the uniorg cross-check on `ACME.org` (heading 1246, "isto   :nova-etiqueta:"), which fails on `main` since.
+  - Status: fixed 2026-09-27. New tags join words with `_`. On load, a tag with a `-` is renamed to its `_` form, with its carriers, tag block, template copies, fields and saved queries. The cross-check passes on a copy of `ACME.org` run through the loader; the real file follows the next time you open it. A tag whose `_` name is already taken keeps its `-` (none in your workspaces).
+  - Follow-up 2026-09-27, on your note: the UI shows every `_` as a space (chips, the Tags outline and a tag's page, pickers, search clauses, menus, the graph, the delete dialog), and a tag search treats a typed space as `_`. The file keeps `_`. Renaming a tag from its page title now renames it on its blocks, as the Tags row always did.
+- [x] [BUG] A calendar block gains a Library placement on load. `por este rio acima`, a Sep-22 day block tagged `#album` with three ref-valued properties, comes back from a load and serialize with an extra `*** [[id:…]]` line at the end of the Library. Reproduces headlessly, so it's in `load.ts`'s repair passes (likely resurrection or the tag-template broadcast). Settles after one pass. Found 2026-09-22.
+  - Status: not reproduced 2026-09-27: three load-and-serialize passes over a copy of `ACME.org` give `por este rio acima` no Library line, and passes two and three are identical. O7's Library filing (2026-09-26) rewrote the passes involved. The same run found the item below.
+- [x] [BUG] `removePlacement` undo → redo → undo drifts: the undo recreates the placement with a fresh id, so the redo removes nothing. `reifyPlacementToWrapper` handles this by updating its command after redo; `removePlacement` and `convertToClone` don't. Found 2026-09-24.
+  - Status: fixed 2026-09-27. A replay that makes a placement again keeps its new id, so the next step acts on it: `removePlacement`'s undo, `createPlacement`'s redo (the same drift, found alongside) and `convertToClone`'s redo. Three unit tests run undo, redo, undo.
+- [x] [CHORE] `pnpm test` passes but reports 8 unhandled rejections: `SearchClauseRow`'s tests mock `localDataService` without `getOptionsContainer` and `getPropertyValueCounts`, which `loadPropertyValueEntries` calls. Found 2026-09-26.
+  - Status: fixed 2026-09-27. The mock (in `SearchSetupPanel.save.test.tsx`) answers both with nothing; `pnpm test` reports no errors now.
+- [x] [CHORE] Performance tests for the org → SQLite pipeline: parse, load and serialize at 1k and 5k blocks, and round-trip counts. The archived sketch targets Rust; its matrix applies to `packages/org`. Notes: `docs/archive/fixes-and-improvements.md:350–399`.
+  - Status: done 2026-09-27, `org-sync/pipeline-perf.test.ts`. The round trips always run (1000 flat, 500 nested, 1000 with a value each: counts kept, a second pass changes nothing). The timings run on demand, `pnpm test:perf`, with the sketch's floors; today 5000 blocks load in about 220ms against a 60s floor.
+
 ## 2026-09-26
 
 - [x] Part 1 Stage 6: [FEATURE] Tagging a block prompts at once for its missing required fields.
