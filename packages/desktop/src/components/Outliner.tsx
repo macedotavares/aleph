@@ -32,7 +32,7 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
-import { deleteTagQuery, deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
+import { deleteTagQuery, deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useTags } from '../hooks/useTags.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
@@ -362,6 +362,22 @@ function HoistTitle({
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: MOTION.base, ease: MOTION.ease }}
       onContextMenu={handleContextMenu}
+      onMouseDown={(e) => {
+        // The title is as wide as its text (the morph measures it), so a
+        // click on its line past the end lands here, on the wrapper. Put the
+        // caret at the end, as a click past the end of a row does. The press
+        // is the title's: the marquee, a document listener, would otherwise
+        // take it for a press on whitespace and blur the title again.
+        if (e.target !== e.currentTarget) return
+        const el = ref.current
+        if (!el) return
+        const box = el.getBoundingClientRect()
+        if (e.clientY < box.top || e.clientY > box.bottom) return
+        e.preventDefault()
+        e.stopPropagation()
+        el.focus()
+        setCursorAtEnd(el)
+      }}
     >
       <BlockTitleText
         morphId={morphSourceId}

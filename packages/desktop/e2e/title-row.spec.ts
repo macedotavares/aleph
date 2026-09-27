@@ -341,3 +341,21 @@ test('Turn into from the title: a search node, then a plain block again', async 
     await ws.close()
   }
 })
+
+test('a click on the title’s line past its end puts the caret at the end', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await hoist(page, 'Ideas')
+    const box = (await title(page).boundingBox())!
+    // Well right of the text, on the title's line.
+    await page.mouse.click(box.x + box.width + 200, box.y + box.height / 2)
+    await page.waitForTimeout(200)
+    expect(await focused(page)).toBe('title:Ideas')
+    await page.keyboard.type(' and more')
+    await expect(title(page)).toHaveText('Ideas and more')
+  } finally {
+    await ws.close()
+  }
+})
