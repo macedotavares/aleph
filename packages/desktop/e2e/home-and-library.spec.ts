@@ -170,8 +170,10 @@ test('Move to… Home takes an orphan out of the Library, and undo puts it back'
     await rowOf(page, 'Lonely').click({ button: 'right' })
     await menuItem(page, 'Move to…').click()
     await expect(page.locator('.picker-search')).toBeFocused()
-    await expect(page.locator('.picker-item')).toHaveText(['Today', 'Home'])
-    await page.locator('.picker-item', { hasText: 'Home' }).click()
+    // Today and Home first; the blocks edited most recently follow.
+    await expect(page.locator('.picker-item').nth(0)).toHaveText('Today')
+    await expect(page.locator('.picker-item').nth(1)).toHaveText('Home')
+    await page.locator('.picker-item').nth(1).click()
     await page.waitForTimeout(1500)
 
     await expect(page.locator('.block-editor-input', { hasText: /^Lonely$/ })).toHaveCount(0)
