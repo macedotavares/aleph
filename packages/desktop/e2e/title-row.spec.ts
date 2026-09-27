@@ -359,3 +359,33 @@ test('a click on the title’s line past its end puts the caret at the end', asy
     await ws.close()
   }
 })
+
+test('ArrowDown on the last row takes the caret to its end before leaving', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await hoist(page, 'Reading list')
+    await text(page, 'Hyperion').click()
+    // Caret after "Hy".
+    await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement
+      const range = document.createRange()
+      range.setStart(el.firstChild!, 2)
+      range.collapse(true)
+      const sel = window.getSelection()!
+      sel.removeAllRanges()
+      sel.addRange(range)
+    })
+    await page.keyboard.press('ArrowDown')
+    expect(await focused(page)).toBe('row:Hyperion')
+    await page.keyboard.type('!')
+    await expect(text(page, 'Hyperion!')).toBeVisible()
+    // A row with one below still leaves at once.
+    await text(page, 'Dune').click()
+    await page.keyboard.press('ArrowDown')
+    expect(await focused(page)).toBe('row:Hyperion!')
+  } finally {
+    await ws.close()
+  }
+})

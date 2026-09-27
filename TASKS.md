@@ -44,7 +44,8 @@ After the queue:
 - [ ] [BUG] Cmd+Right blanks the outline below a point. In the calendar, start with 2026 collapsed and press Cmd+Right four times: everything below "Friday, 25 September" goes blank; scrolling a few pixels brings it all back. Maybe anywhere a large outline is fully expanded. Same gesture as the item above.
 - [x] [IMPROVEMENT] A click anywhere on a title's line places the caret, including past the end of the text. On a short title you have to hit the end of the last word to add to it.
   Status: done 2026-09-27. A click on a hoisted title's line past its end puts the caret at the end. The title keeps its width (the hoist morph measures it); the space beside it takes the click.
-- [ ] [IMPROVEMENT] ArrowDown on the last row, with the caret mid-text, should first move the caret to the end of that row, before leaving for the references below. It makes adding a row below by keyboard easier.
+- [x] [IMPROVEMENT] ArrowDown on the last row, with the caret mid-text, should first move the caret to the end of that row, before leaving for the references below. It makes adding a row below by keyboard easier.
+  Status: done 2026-09-27. On the outline's last row (nothing below it, or only the references), ArrowDown first puts the caret at the end; the next one leaves as before. Any other row leaves at once, as it did.
 - [ ] [QUESTION] Should calendar year, month and day titles get the row's right-click menu? O4 left them out: they use the main sections' title style, and Calendar opens on Today.
 - [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
 - [ ] [FEATURE] Random node.

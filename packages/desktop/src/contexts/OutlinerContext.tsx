@@ -36,6 +36,9 @@ interface OutlinerContextValue {
   // col: optional character offset to restore after navigating. Spec §11.3.
   focusPrev: (col?: number) => void
   focusNext: (col?: number) => void
+  // The row `focusNext` would land on, without moving: null when there is
+  // none below.
+  peekNext: () => HTMLDivElement | null
   // Land at the end of the nearest row of `blockId` above `from`, in document
   // order: the row whose Properties hold `from`. The required-field prompt's
   // Escape uses it (Stage 6). A row's editor, a clone's pill and a hoisted
@@ -59,6 +62,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   runWithBlurSuppressed: async (fn) => fn(),
   focusPrev: () => {},
   focusNext: () => {},
+  peekNext: () => null,
   focusRowBefore: () => {},
   getPrevEditorInfo: () => null,
   getNextEditorInfo: () => null,
@@ -234,6 +238,13 @@ export function OutlinerProvider({
     [containerRef],
   )
 
+  const peekNext = useCallback((): HTMLDivElement | null => {
+    if (!containerRef.current) return null
+    const focusables = getFocusables(containerRef.current)
+    const around = rowsAround(containerRef.current, focusables)
+    return (around ? focusables[around.next] : undefined) ?? null
+  }, [containerRef])
+
   const focusRowBefore = useCallback(
     (blockId: string, from: Element) => {
       if (!containerRef.current) return
@@ -293,6 +304,7 @@ export function OutlinerProvider({
         runWithBlurSuppressed,
         focusPrev,
         focusNext,
+        peekNext,
         focusRowBefore,
         getPrevEditorInfo,
         getNextEditorInfo,

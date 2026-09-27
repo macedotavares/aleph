@@ -12,6 +12,7 @@ import {
   insertPillAtCursor,
   serializeEditorDOM,
   setCursorAt,
+  setCursorAtEnd,
   setEditorContent,
   splitAtCursor,
 } from '../lib/editor-dom.js'
@@ -546,6 +547,16 @@ export function useBlockEditor({
       if (e.key === 'ArrowDown' && !(e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         const col = getCursorOffset(el)
+        // On the outline's last row, the caret first goes to the end of the
+        // text, and only the next ArrowDown leaves for the references below:
+        // from the end, Enter adds a row.
+        const next = ctx.peekNext()
+        const inReferences = el.closest('.references-section') !== null
+        const leavesOutline = next === null || (!inReferences && next.closest('.references-section') !== null)
+        if (leavesOutline && col < (el.textContent ?? '').length) {
+          setCursorAtEnd(el)
+          return
+        }
         ctx.focusNext(col)
         return
       }
