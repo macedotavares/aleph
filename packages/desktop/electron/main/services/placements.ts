@@ -200,18 +200,19 @@ export function batchLibraryFiled(ctx: Ctx, blockIds: string[]): Set<string> {
 }
 
 /**
- * The clone rule (docs/plans/library-home-clones.md, D4, revised
+ * The clone rule (docs/plans/library-home-clones.md, D4 and D5, revised
  * 2026-09-27). A node's Library entry is its home. Once the node has two or
  * more places outside the Library, every one of them is a clone, the row
  * where it was written included: a pill with a diamond bullet, and children
- * typed under it stay local. With one place outside, that row is the node.
- * A node never filed (a property definition, a day) keeps the older rule:
- * only its reference placements are clones, as a definition's Fields
- * bindings are.
+ * typed under it stay local. With one place outside, that row is the node,
+ * unless an @-mention made it: a mention's clone stays a clone. A node never
+ * filed (a property definition, a day) keeps the older rule: only its
+ * reference placements are clones, as a definition's Fields bindings are.
  */
 function cloneRule(parentId: string | null, isReference: boolean, places: number, filed: boolean): boolean {
-  if (parentId === LIBRARY_BLOCK_ID || places < 2) return false
-  return filed || isReference
+  if (parentId === LIBRARY_BLOCK_ID || places < 1) return false
+  if (filed) return places >= 2 || isReference
+  return isReference && places >= 2
 }
 
 /**

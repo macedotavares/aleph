@@ -163,6 +163,33 @@ test('in two places outside the Library, both are clones: a pill each, and a chi
   }
 })
 
+test('a node made by a lone @-mention is a clone, and lives in the Library', async () => {
+  // Found 2026-09-27: "+ Create" made the node, and leaving the row turned the
+  // mention into the node's only place, so it looked like typed text.
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await childRowOf(page, 'Leads Weekly')
+    await page.keyboard.type('@Zeferino', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Create')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1500)
+
+    const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
+    const mention = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill', { hasText: /Zeferino/ }) })
+    await expect(mention).toHaveCount(1)
+    await expect(diamond(mention)).toHaveCount(1)
+    const text = org(ws)
+    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino\n:PROPERTIES:/m)
+    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[ref:[0-9a-f-]+\]\[Zeferino\]\]$/m)
+  } finally {
+    await ws.close()
+  }
+})
+
 test("merging keys don't swallow the node's own row", async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws

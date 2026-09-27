@@ -106,6 +106,15 @@ export function placesOutsideLibrary(
   return count
 }
 
+/** One of its placements outside the Library is a reference: an @-mention's clone. */
+function hasReferencePlaceOutside(db: Database, blockId: string, live: Set<string>): boolean {
+  const parents = db
+    .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL')
+    .pluck()
+    .all(blockId) as string[]
+  return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && live.has(pid))
+}
+
 /** Some live block's content links to it. */
 function linkedFromContent(db: Database, blockId: string, live: Set<string>): boolean {
   const rows = db
@@ -172,8 +181,14 @@ function reconcileOne(db: Database, blockId: string, live: Set<string>): void {
   }
   // One place, and it is the node's own: it lives there. A stand-in's place
   // is not enough to let the entry go — the node would have no placement to
-  // be written under.
+  // be written under. Nor is a clone made by an @-mention: the node lives in
+  // the Library then, and the clone keeps its home there
+  // (docs/plans/library-home-clones.md, D5).
   if (outside === 1 && placesOutsideLibrary(db, blockId, live, null, false) === 1) {
+    if (hasReferencePlaceOutside(db, blockId, live)) {
+      if (!filed) addLibraryPlacement(db, blockId)
+      return
+    }
     if (filed) removeLibraryPlacement(db, blockId)
     return
   }

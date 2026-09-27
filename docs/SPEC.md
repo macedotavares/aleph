@@ -748,7 +748,7 @@ A node is filed in the Library (§6.3) when it is tagged with a user supertag, o
 
 ### 7.3 Leaving the Library
 
-An untagged node's Library entry goes when it is down to one place outside the Library; the node lives on there. A node with no place outside the Library stays filed: as a link target while something references it, as an orphan otherwise. Nothing moves to Home by itself.
+An untagged node's Library entry goes when it is down to one place outside the Library; the node lives on there. When that place is a clone made by an @mention, the entry stays: the node lives in the Library, and the clone keeps its home. A node with no place outside the Library stays filed: as a link target while something references it, as an orphan otherwise. Nothing moves to Home by itself.
 
 Deleting a node's last place outside the Library trashes it, unless it is tagged (it stays in the Library) or a property value uses it (it lives on as that value).
 
@@ -756,7 +756,7 @@ Deleting a node's last place outside the Library trashes it, unless it is tagged
 
 All edits to a node's text propagate to all instances. Children depend on the row they are typed under (`docs/plans/library-home-clones.md`):
 
-- **The node's Library entry** draws as the node: a plain row with a round bullet, its text edited in place. Children typed under it go into the node. So does the node's one place outside the Library, while it has only one.
+- **The node's Library entry** draws as the node: a plain row with a round bullet, its text edited in place. Children typed under it go into the node. So does the node's one place outside the Library, while it has only one and the node was typed there; a clone made by an @mention stays a clone.
 - **Once a node has two or more places outside the Library**, every one of them is a clone, the row where it was written included: a pill with a diamond bullet. Children typed under a clone are contextual: the row becomes a local wrapper around the node, and the children stay where they were typed (Alice mentioned in a meeting: what she says stays in the meeting). To add children to the node itself, open it, or add them on its Library entry.
 - A node never filed in the Library, such as a property definition, is a clone only where it was placed as a reference: a definition's bindings in a tag's Fields.
 

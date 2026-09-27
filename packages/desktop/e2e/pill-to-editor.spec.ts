@@ -6,8 +6,9 @@
 //
 // Since 2026-09-27 a tagged node with one place outside the Library draws as
 // the node (docs/plans/library-home-clones.md, D4), so tagging no longer
-// makes a pill. Here a node in two places loses one, and its other row goes
-// from pill to editor: a clone made by an @-mention, which starts empty too.
+// makes a pill. Here a node typed into a new row is @-mentioned elsewhere,
+// which makes both rows clones, and the mention goes: the typed row is the
+// node's one place again, and goes from pill to editor.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -68,51 +69,55 @@ async function removeTagIn(row: ReturnType<Page['locator']>) {
   await row.getByLabel('Remove tag pessoa').click({ force: true })
 }
 
-// Bruno is written in Home. An @-mention of him under Notes makes a clone.
+// Carla is typed into a new row in Home, then @-mentioned under Notes.
 const MENTION = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Bruno
-${drawer('pe000000-0000-4000-a000-000000000003')}*** Notes
+${drawer('00000000-0000-0000-0000-000000000008')}*** Notes
 `
 
-test('a clone that loses its other place gets its editor back with its text', async () => {
+test('a row that goes back from pill to editor keeps its text', async () => {
   const ws = await launchWith(MENTION)
   const { page } = ws
   const editorRow = (text: RegExp) =>
     page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: text }) })
   try {
     await gotoSection(page, 'Home')
+    // Typed into a new row, so her editor starts empty.
+    await page.locator('.outline-item-add-row').last().click()
+    await page.waitForTimeout(400)
+    await page.keyboard.type('Carla', { delay: 30 })
+
     await page.locator('.block-editor-input', { hasText: /^Notes$/ }).click()
     await caretToEnd(page)
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
     await page.keyboard.press('Tab')
     await page.waitForTimeout(400)
-    await page.keyboard.type('@Brun', { delay: 40 })
-    // Until the results arrive, the one entry is "+ Create "Brun"".
-    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Bruno')
+    await page.keyboard.type('@Carl', { delay: 40 })
+    // Until the results arrive, the one entry is "+ Create "Carl"".
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Carla')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
     // Leaving the row makes the lone mention a clone.
     await page.locator('.section-title').click()
     await page.waitForTimeout(1000)
-    // Both of his rows are clones while he is in two places.
-    await expect(page.locator('.clone-pill', { hasText: /Bruno/ })).toHaveCount(2)
+    // Both of her rows are clones while she is in two places.
+    await expect(page.locator('.clone-pill', { hasText: /Carla/ })).toHaveCount(2)
 
-    // Delete the row where Bruno was written: the clone is his one place now.
+    // Delete the mention: the row where she was typed is her one place again.
     await page
-      .locator('.outline-item-row[data-row-key][data-parent-block-id="00000000-0000-0000-0000-000000000008"]', {
-        has: page.locator('.clone-pill', { hasText: /Bruno/ }),
+      .locator('.outline-item-row[data-row-key]:not([data-parent-block-id="00000000-0000-0000-0000-000000000008"])', {
+        has: page.locator('.clone-pill', { hasText: /Carla/ }),
       })
       .first()
       .click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
     await page.waitForTimeout(800)
     await expect(page.locator('.clone-pill')).toHaveCount(0)
-    await expect(editorRow(/^Bruno\s*$/)).toHaveCount(1)
+    await expect(editorRow(/^Carla\s*$/)).toHaveCount(1)
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
-    expect(homeOf(ws)).toMatch(/^\*\*\*\* Bruno\s*$/m)
+    expect(homeOf(ws)).toMatch(/^\*\*\* Carla\s*$/m)
   } finally {
     await ws.close()
   }

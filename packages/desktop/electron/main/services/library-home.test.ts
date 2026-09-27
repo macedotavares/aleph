@@ -13,9 +13,10 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { getReferenceCount } from './blocks.js'
+import { createBlock, createLinkTarget, getReferenceCount } from './blocks.js'
 import type { Ctx } from './context.js'
-import { getBlockReferences, getChildren, isClonePlacement, reifyPlacementToWrapper } from './placements.js'
+import { deleteRendering } from './delete-rendering.js'
+import { convertToClone, getBlockReferences, getChildren, isClonePlacement, reifyPlacementToWrapper } from './placements.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -26,22 +27,26 @@ const ALICE = 'lh000000-0000-4000-a000-000000000001'
 const CAROL = 'lh000000-0000-4000-a000-000000000002'
 const BOB = 'lh000000-0000-4000-a000-000000000003'
 const ERIKA = 'lh000000-0000-4000-a000-000000000004'
+const DORA = 'lh000000-0000-4000-a000-000000000005'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 // Written before the Library was a home: every tagged node in full where the
 // user wrote it, none of them in the Library yet. Alice is in Home with a
 // child of her own, and @-mentioned in a meeting; Bob, tagged too, mentions
 // her; Carol is in Home only; Erika sits under a day, after the Library in
-// the file (the `elsa marchesi` shape).
+// the file (the `elsa marchesi` shape). Dora, untagged, is in Home and
+// @-mentioned in the meeting.
 const SOURCE = `* Root
 ${drawer(ROOT)}** Home
 ${drawer(HOME)}*** Alice  :person:
 ${drawer(ALICE)}**** her own child
 *** Meeting
 **** [[ref:${ALICE}][Alice]]
+**** [[ref:${DORA}][Dora]]
 *** Carol  :person:
 ${drawer(CAROL)}*** Bob knows [[id:${ALICE}][Alice]]  :person:
-${drawer(BOB)}** Library
+${drawer(BOB)}*** Dora
+${drawer(DORA)}** Library
 ${drawer(LIBRARY)}** Calendar
 ${drawer(CALENDAR)}*** 2026
 **** September
@@ -193,5 +198,36 @@ ${drawer(PROPERTIES)}*** status
       expect(isClonePlacement(ctx, placementUnder(ctx, STATUS, PROPERTIES))).toBe(false)
       expect(isClonePlacement(ctx, placementUnder(ctx, STATUS, FIELDS))).toBe(true)
     }, source)
+  })
+})
+
+describe('a clone made by an @-mention', () => {
+  const inLibrary = (ctx: Ctx, blockId: string) => placementUnder(ctx, blockId, LIBRARY) !== undefined
+
+  it("is a clone as a node's only place, and the node keeps its Library entry", () => {
+    const text = withCtx(ctx => {
+      const made = createLinkTarget(ctx, 'Zeferino')
+      const row = createBlock(ctx, `[[id:${made.block.id}][Zeferino]]`, null, HOME, 'z9')
+      const clone = convertToClone(ctx, row.placement.id, made.block.id)
+      expect(clone.isClone).toBe(true)
+      expect(isClonePlacement(ctx, clone.placement.id)).toBe(true)
+      expect(inLibrary(ctx, made.block.id)).toBe(true)
+      return serializeWorkspace(ctx.db)
+    })
+    // The same after a save and a reload.
+    withCtx(ctx => {
+      const id = idOf(ctx, 'Zeferino')
+      expect(inLibrary(ctx, id)).toBe(true)
+      expect(isClonePlacement(ctx, placementUnder(ctx, id, HOME))).toBe(true)
+    }, text)
+  })
+
+  it('stays a clone when the row where the node was written goes', () => {
+    withCtx(ctx => {
+      const meeting = idOf(ctx, 'Meeting')
+      expect(deleteRendering(ctx, placementUnder(ctx, DORA, HOME))).toMatchObject({ kind: 'detached' })
+      expect(inLibrary(ctx, DORA)).toBe(true)
+      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, meeting))).toBe(true)
+    })
   })
 })

@@ -51,6 +51,17 @@ two kinds apart.
   automatically; the user never placed it. It leaves the reference badge,
   the References panel's "Cloned in", and the Shape criterion's "in more
   than one place".
+- **D5. A clone made by an @-mention stays a clone** (user, 2026-09-27,
+  after "I'm no longer able to create nodes by @-mention"). A node made or
+  mentioned by @ lives in the Library: while one of its places outside the
+  Library is a mention's clone, it keeps its Library entry, and that place is
+  a clone even as the only one. A row where a node was typed as text is the
+  node while it is its one place.
+  - The cause, older than this plan: O7's filing let an untagged node's entry
+    go once it was down to one place outside the Library. "+ Create" filed
+    the new node, leaving the row turned the lone mention into its only
+    place, the entry went, and the row became the node: a plain row that
+    looked like typed text. A build from before this plan did the same.
 
 ## What follows from them
 
@@ -59,7 +70,8 @@ two kinds apart.
   outside the Library. A place is one of the node's placements, or one of a
   stand-in's (a row whose whole content is a link to it, such as the wrapper
   an indent under a clone makes), as the Library's filing counts them. Pins
-  and trashed parents are no place. A clone draws as a pill with a diamond
+  and trashed parents are no place. A mention's clone is a clone even as
+  the only place (D5). A clone draws as a pill with a diamond
   bullet, and Tab, Shift+Enter or a multi-row indent under it makes a local
   wrapper first. Every other row draws as the node: a plain row, a round
   bullet, its text edited in place, children into the node.
@@ -94,6 +106,8 @@ two kinds apart.
 - **References**: "Cloned in" skips a parent that is the Library anchor.
 - **Search**: Shape's "in more than one place" counts placements outside the
   Library.
+- **Filing** (`library-filing.ts`): an untagged node down to one place
+  outside the Library keeps its entry when that place is a reference (D5).
 - **Clone rule**: `isClonePlacement` in `placements.ts`, the one place it is
   decided. Listing rows carry it as `isClone` (set in the pass that finishes
   their counts); a row keeps it live beside its counts, and the three indent
@@ -128,12 +142,15 @@ sidebar's pinned rows keep their own clone rule (R4).
 - **Unit**: the clone rule, for a node in two places outside the Library
   (both clones, the Library entry the node), in one (the node), after a
   place became a wrapper (still a clone), and for a definition (its Fields
-  binding a clone, its row under Properties the node).
+  binding a clone, its row under Properties the node); a node made by a lone
+  @-mention keeps its Library entry and is a clone there, across a reload,
+  and a mention's clone stays one when the typed row goes.
 - **E2E**: a tagged node written in Home draws as a plain row with no badge,
   and a child typed under it goes into the node; once it is @-mentioned,
   both rows are pills with a diamond, and a child typed under either stays
   where it was typed; Backspace at the start of the node's only row doesn't
-  swallow it; References lists no Library entry.
+  swallow it; References lists no Library entry; a node made by a lone
+  @-mention is a pill, written in full in the Library.
 
 ## Docs
 
