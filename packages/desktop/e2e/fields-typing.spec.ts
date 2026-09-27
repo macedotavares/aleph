@@ -208,4 +208,30 @@ test.describe('typing in Fields (characterisation)', () => {
       await ws.close()
     }
   })
+
+  test('9. Tab under a bound field and Shift+Tab back keep the caret on the row', async () => {
+    // Filed 2026-09-26 as losing the caret four times in five: Tab turns the
+    // field into a wrapper, Shift+Tab moves the row back out, and the focus
+    // did not follow. Not reproduced on 2026-09-27; this keeps it that way.
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await openFields(page)
+      await row(page, 'status').locator('.pill-widget, .clone-pill').first().click()
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(400)
+      await page.keyboard.type('child')
+      await page.keyboard.press('Tab')
+      await page.waitForTimeout(800)
+      await expect(focusedRow(page).locator('.block-editor-input')).toHaveText('child')
+      await page.keyboard.press('Shift+Tab')
+      await page.waitForTimeout(800)
+      await expect(focusedRow(page).locator('.block-editor-input')).toHaveText('child')
+      await page.keyboard.type('!')
+      await expect(row(page, 'child!')).toBeVisible()
+    } finally {
+      await ws.close()
+    }
+  })
 })
