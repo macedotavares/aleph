@@ -152,7 +152,9 @@ export const VALUE_BLOCKS_MENTIONING_SQL =
  * Count placements of other (non-trashed) blocks whose content links to
  * `blockId` via `[[id:…]]`. Each placement contributes one — a clone of
  * a mentioning block counts as a separate occurrence, matching what the
- * "Mentioned in" panel displays. A value holding a pill of `blockId` beside
+ * "Mentioned in" panel displays. A Library entry doesn't count, since
+ * filing makes it (docs/plans/library-home-clones.md, D3), unless the
+ * mentioning block lives nowhere else. A value holding a pill of `blockId` beside
  * text counts one for its (non-trashed) holder, matching "Appears as".
  */
 export function countBlockMentions(ctx: Ctx, blockId: string): number {
@@ -160,20 +162,61 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
   return countOr(
     ctx,
     0,
-    `SELECT (SELECT COUNT(*) FROM blocks b
+    `SELECT (SELECT COALESCE(SUM(MAX(1, n)), 0) FROM (
+         SELECT SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END) AS n
+         FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id != ?
-         AND b.id NOT IN (SELECT block_id FROM trash))
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         GROUP BY b.id))
        + (SELECT COUNT(*) FROM block_property_values bpv
          JOIN block_properties bp ON bp.id = bpv.property_id
          WHERE bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
          AND bp.block_id NOT IN (SELECT block_id FROM trash))`,
+    LIBRARY_BLOCK_ID,
     ftsQuery,
     blockId,
     blockId,
     blockId,
   )
+}
+
+/**
+ * The blocks among `blockIds` that have a Library entry, a placement directly
+ * under the Library anchor.
+ */
+export function batchLibraryFiled(ctx: Ctx, blockIds: string[]): Set<string> {
+  if (blockIds.length === 0) return new Set()
+  const marks = blockIds.map(() => '?').join(',')
+  return new Set(
+    (rawAll(
+      ctx,
+      `SELECT DISTINCT block_id FROM placements WHERE parent_id = ? AND block_id IN (${marks})`,
+      LIBRARY_BLOCK_ID,
+      ...blockIds,
+    ) as unknown[][]).map((r) => r[0] as string),
+  )
+}
+
+/**
+ * Finish a batch of rows' reference counts, which start as placements plus
+ * values: add the links mentioning each block, and take out its Library
+ * entry, which filing makes and the user never placed
+ * (docs/plans/library-home-clones.md, D3). The raw placement count is left
+ * alone: structure and cleanup still see every placement.
+ */
+export function finishReferenceCounts<T extends { block: { id: string }; referenceCount: number }>(
+  ctx: Ctx,
+  rows: T[],
+): void {
+  const ids = rows.map((r) => r.block.id)
+  const mentions = batchCountBlockMentions(ctx, ids)
+  const filed = batchLibraryFiled(ctx, ids)
+  for (const row of rows) {
+    row.referenceCount += mentions.get(row.block.id) ?? 0
+    if (filed.has(row.block.id)) row.referenceCount -= 1
+  }
 }
 
 /**
@@ -207,7 +250,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
   try {
     rows = rawAll(
       ctx,
-      `SELECT b.id, b.content, COUNT(p.id) AS placement_count
+      `SELECT b.id, b.content, MAX(1, SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END)) AS placement_count
          FROM blocks b
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
@@ -223,6 +266,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
          AND bp.block_id NOT IN (SELECT block_id FROM trash)
          AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = b.id)
          GROUP BY b.id`,
+      LIBRARY_BLOCK_ID,
       idTerms,
       idTerms,
     )
@@ -352,14 +396,7 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
   // path; with hundreds of children the saving is the user-visible
   // difference between row data appearing progressively and landing in one
   // frame.
-  const mentionCounts = batchCountBlockMentions(
-    ctx,
-    items.map((i) => i.block.id),
-  )
-  for (const item of items) {
-    const c = mentionCounts.get(item.block.id)
-    if (c !== undefined) item.referenceCount += c
-  }
+  finishReferenceCounts(ctx, items)
   return items
 }
 
@@ -659,14 +696,7 @@ export function getBacklinks(ctx: Ctx, blockId: string): BlockWithPlacement[] {
     }
   })
 
-  const mentionCounts = batchCountBlockMentions(
-    ctx,
-    items.map((i) => i.block.id),
-  )
-  for (const item of items) {
-    const c = mentionCounts.get(item.block.id)
-    if (c !== undefined) item.referenceCount += c
-  }
+  finishReferenceCounts(ctx, items)
   return items
 }
 
@@ -848,7 +878,8 @@ export function convertToClone(
     },
     placementCount,
     propValueRefCount: propValueRefs,
-    referenceCount: placementCount + propValueRefs + mentionsCount,
+    referenceCount:
+      placementCount + propValueRefs + mentionsCount - (batchLibraryFiled(ctx, [referencedBlockId]).size > 0 ? 1 : 0),
     tags: [],
     ancestors: [],
   }
@@ -1243,7 +1274,9 @@ export function getBlockReferences(
   const ftsQuery = ftsPhrase(blockId)
   // Exclude placements under Favorites: pinning a block adds a clone-link
   // placement there, but the pin is a sidebar affordance, not a semantic
-  // reference — it shouldn't pad the references panel.
+  // reference — it shouldn't pad the references panel. A mentioning block's
+  // Library entry likewise, unless the block lives nowhere else
+  // (docs/plans/library-home-clones.md, D3).
   const mentionsRows = rawAll(
     ctx,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -1257,9 +1290,14 @@ export function getBlockReferences(
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND (p.parent_id IS NULL OR p.parent_id != ?)
+         AND (p.parent_id IS NOT ? OR NOT EXISTS (
+           SELECT 1 FROM placements o WHERE o.block_id = b.id AND o.parent_id IS NOT ? AND o.parent_id IS NOT ?))
          ORDER BY b.updated_at DESC`,
     ftsQuery,
     blockId,
+    FAVORITES_BLOCK_ID,
+    LIBRARY_BLOCK_ID,
+    LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
   ) as JoinedRow[]
 
@@ -1289,16 +1327,7 @@ export function getBlockReferences(
       referenceCount: placementCount + propValueRefs,
     }
   })
-  {
-    const mentionCounts = batchCountBlockMentions(
-      ctx,
-      mentions.map((r) => r.block.id),
-    )
-    for (const row of mentions) {
-      const c = mentionCounts.get(row.block.id)
-      if (c !== undefined) row.referenceCount += c
-    }
-  }
+  finishReferenceCounts(ctx, mentions)
 
   // --- 2. Clones: every other placement of this same block, surfaced
   // as the *parent* it lives under (not the clone itself, which the
@@ -1325,6 +1354,9 @@ export function getBlockReferences(
           // Pinning the block adds a placement under Favorites, but pins
           // are a sidebar affordance — never surface them as a clone.
           .filter((pid) => pid !== FAVORITES_BLOCK_ID)
+          // Nor the Library entry, which filing makes
+          // (docs/plans/library-home-clones.md, D3).
+          .filter((pid) => pid !== LIBRARY_BLOCK_ID)
 
   // Dedup parent ids while preserving order.
   const seenParents = new Set<string>()
@@ -1342,6 +1374,7 @@ export function getBlockReferences(
   // Batch the mention-count FTS for every unique parent id once,
   // instead of issuing one FTS query per loop iteration.
   const parentMentionCounts = batchCountBlockMentions(ctx, uniqueParentIds)
+  const filedParents = batchLibraryFiled(ctx, uniqueParentIds)
 
   const parents: ParentRow[] = []
   for (const pid of uniqueParentIds) {
@@ -1389,7 +1422,7 @@ export function getBlockReferences(
       parentBlock,
       parentPlacement: canonical,
       parentPlacementCount: placementCount,
-      parentReferenceCount: placementCount + propValueRefs + mentionsCount,
+      parentReferenceCount: placementCount + propValueRefs + mentionsCount - (filedParents.has(pid) ? 1 : 0),
       grandparentId,
     })
   }
@@ -1481,16 +1514,7 @@ export function getBlockReferences(
       referenceCount: placementCount + propValueRefs,
     }
   })
-  {
-    const mentionCounts = batchCountBlockMentions(
-      ctx,
-      allProps.map((r) => r.block.id),
-    )
-    for (const row of allProps) {
-      const c = mentionCounts.get(row.block.id)
-      if (c !== undefined) row.referenceCount += c
-    }
-  }
+  finishReferenceCounts(ctx, allProps)
 
   // Group by property name
   const propGroups: [string, string, PropRow[]][] = []
@@ -1985,13 +2009,6 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
     }
   })
 
-  const mentionCounts = batchCountBlockMentions(
-    ctx,
-    items.map((i) => i.block.id),
-  )
-  for (const item of items) {
-    const c = mentionCounts.get(item.block.id)
-    if (c !== undefined) item.referenceCount += c
-  }
+  finishReferenceCounts(ctx, items)
   return items
 }

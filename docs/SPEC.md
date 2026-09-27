@@ -314,7 +314,7 @@ The org file structure directly encodes the block hierarchy:
 - Org heading nesting encodes parent/child relationships
 - Org heading sequence encodes sibling order
 - Org IDs (`:PROPERTIES: :ID: <uuid> :END:`) are the stable block addresses
-- The user's own outline lives under `** Home`, Root's first child. A node is written in full once, at its first place in the file; each other place, its Library entry included, is an `[[id:uuid][label]]` link line
+- The user's own outline lives under `** Home`, Root's first child. A node is written in full once: in the Library when it is filed there, otherwise at its first place in the file. Each other place is a link line, `[[id:uuid][label]]` for a place of the node's own (where it was written) and `[[ref:uuid][label]]` for a clone made by an @mention
 
 This means the org file is independently meaningful. A user can open it in Emacs, read it, edit it, sync it with Dropbox or git, and it remains a valid workspace file. Aleph never holds the user's knowledge hostage.
 
@@ -503,7 +503,9 @@ The workspace's registry, kept by the app, opened from the profile menu (the sid
 - **Link targets with no place of their own**: a node made from an @-mention, or one the loader rebuilds from a link.
 - **Orphans**: untagged nodes with no place outside the Library that nothing references (content links, property values, saved-search targets). Computed, never stored. An orphan's row carries an "Orphan" chip, and the Library can list only its orphans ("All · Orphans (N)"), for the user to delete them or move them to Home.
 
-In the org file, Library is `** Library` under Root. A filed node is written in full at its first place in the file, which is the Library only when the node has no place of its own elsewhere; otherwise the Library holds its link line. Anchors, the calendar and everything under Schema are never filed.
+In the org file, Library is `** Library` under Root. A filed node is written in full there, and each of its places outside the Library is a link line (`docs/plans/library-home-clones.md`, 2026-09-27). Anchors, the calendar and everything under Schema are never filed.
+
+The Library entry is not a place the user put the node, so it stays out of the reference badge, the References panel's "Cloned in" and "Mentioned in", and the Shape criterion.
 
 Deleting a top-level Library row deletes the node. When anything uses it, a warning gives the counts first. What used it keeps plain text: each place outside the Library gets an ordinary row with the node's text, note and its own copy of the children (a child placed elsewhere too stays shared); each row that stood for it takes its text; each mention keeps its label as plain text; each property value that named it gets a plain block. Undo puts it all back. Enter on a top-level Library row does nothing (hoist the node to add under it), and a multi-line paste there joins into the row's text.
 
@@ -531,7 +533,7 @@ Live, reactive filtered views. Query by type, property values, full text, date r
 
 **Tasks** (§5.6): the Task criterion reads "Task is open / is done / is a task / is not done / is not a task", and the Date criterion's "Done" field asks when a task was ticked ("Done in the last 7 days"). A task ticked in a result list stays there, struck through, until the user clicks or focuses outside that search node, so a tick by mistake is undone where it happened.
 
-**Shape**: the Shape criterion reads "Shape has children / has no children / is in more than one place / is in one place". "In more than one place" counts every placement, a Library entry included, so it finds what the clone bullet marks. "Has no tags" is already the Tag criterion's "has no tag".
+**Shape**: the Shape criterion reads "Shape has children / has no children / is in more than one place / is in one place". "In more than one place" counts placements outside the Library. "Has no tags" is already the Tag criterion's "has no tag".
 
 **Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own.
 
@@ -742,7 +744,7 @@ All instances of a block are identical clones. Edits propagate to all instances 
 
 ### 7.2 Filing in the Library
 
-A node is filed in the Library (§6.3) when it is tagged with a user supertag, or when it is in two or more places outside the Library. Filing happens the moment either is true, and undo takes it back. The node's other places are unchanged: in the org file it is written in full at its first place, and every other place, the Library entry included, is an `[[id:uuid][label]]` link line. An @mention as the sole content of a row becomes, on blur, a placement of the referenced node, which counts as one of its places.
+A node is filed in the Library (§6.3) when it is tagged with a user supertag, or when it is in two or more places outside the Library. Filing happens the moment either is true, and undo takes it back. The node's other places are unchanged on screen; in the org file it is written in full in the Library, and every other place is a link line (§5). An @mention as the sole content of a row becomes, on blur, a clone of the referenced node, which counts as one of its places.
 
 ### 7.3 Leaving the Library
 
@@ -752,7 +754,10 @@ Deleting a node's last place outside the Library trashes it, unless it is tagged
 
 ### 7.4 Edit Propagation
 
-All edits (content and children) propagate to all instances by default. Post-MVP: contextual per-instance children.
+All edits to a node's text propagate to all instances. Children depend on the row they are typed under (`docs/plans/library-home-clones.md`):
+
+- **The node's own rows**, where it was written and its Library entry, draw as the node: a plain row with a round bullet, its text edited in place. Children typed under them go into the node.
+- **A clone made by an @mention** draws as a pill with a diamond bullet. Children typed under it are contextual: the row becomes a local wrapper around the node, and the children stay where they were typed (Alice mentioned in a meeting: what she says stays in the meeting). To add children to the node itself, open it, or add them on its Library entry.
 
 ### 7.5 Backlinks
 

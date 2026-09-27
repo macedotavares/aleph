@@ -320,8 +320,9 @@ test.describe('a clone pill in the tree', () => {
     }
   }
 
-  // `António` is placed twice: at the top of Home and under the collapsed
-  // `mais coisas`, so the one row on screen is the top-level pill.
+  // `António` is placed twice: a clone at the top of Home, and the node's own
+  // row under the collapsed `mais coisas`, so the one row on screen is the
+  // top-level pill.
   test('Cmd+Backspace from a caret slot detaches the placement', async () => {
     await withClone(async (page) => {
       const pill = page.locator('.pill-widget')

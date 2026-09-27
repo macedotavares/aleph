@@ -21,7 +21,7 @@ test.describe('a clone-only row', () => {
       await gotoSection(page, 'Home')
       await page.waitForTimeout(700)
 
-      // `António` is placed twice, so its row is a pill.
+      // The top-level `António` is a clone, so its row is a pill.
       const pill = page.locator('.pill-widget').first()
       await expect(pill).toHaveCount(1)
 

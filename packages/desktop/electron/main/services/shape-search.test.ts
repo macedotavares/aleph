@@ -13,9 +13,11 @@ import { executeSearchQuery } from './search.js'
 const STAMP = '[2026-09-27 Sun 09:00]'
 const SEARCH = 'sh000000-0000-4000-a000-000000000001'
 const SHARED = 'sh000000-0000-4000-a000-000000000002'
+const FILED = 'sh000000-0000-4000-a000-000000000003'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
-// "Parent" has a child; "Shared" sits in Home and again under "Parent".
+// "Parent" has a child; "Shared" sits in Home and again under "Parent";
+// "Filed" is tagged, so it sits in Home and in the Library.
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Finder
@@ -24,7 +26,9 @@ ${drawer(SEARCH, ':KIND: search\n')}*** Parent
 **** [[id:${SHARED}][Shared]]
 *** Shared
 ${drawer(SHARED)}*** Leaf
-`
+*** Filed  :person:
+${drawer(FILED)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-shape-search-'))
@@ -70,6 +74,15 @@ describe('the Shape criterion', () => {
       expect(hits).toContain('Shared')
       expect(hits).not.toContain('Leaf')
       expect(hits).not.toContain('Parent')
+    })
+  })
+
+  it('in more than one place leaves out the Library entry, which filing makes', () => {
+    withCtx((ctx) => {
+      const places = ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(FILED)
+      expect(places).toBe(2)
+      expect(run(ctx, shape('multi-placed'))).not.toContain('Filed')
+      expect(run(ctx, { kind: 'not', child: shape('multi-placed') })).toContain('Filed')
     })
   })
 })

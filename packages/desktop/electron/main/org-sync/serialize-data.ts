@@ -11,6 +11,7 @@ import type { Database } from 'better-sqlite3'
 import type { TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
+  LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
@@ -287,10 +288,15 @@ export function loadSerializeData(db: Database): SerializeData {
   //    picking it, wrote the heading nowhere: the clone came back from the
   //    next load as a bare label with no children.
   //
-  //    Among the reachable ones, the EARLIEST-inserted (lowest rowid) wins,
-  //    which is the one that came first in the file. Ordering by created_at,
-  //    by position, or preferring the Library moves which copy is canonical,
-  //    relocating whole subtrees on the next save.
+  //    Among the reachable ones, a node's Library entry wins: the Library is
+  //    its home, and every other placement is a clone
+  //    (docs/plans/library-home-clones.md, D1, 2026-09-27; this reverses
+  //    O7's "keeps its full heading where the user put it"). With no
+  //    Library entry, the EARLIEST-inserted (lowest rowid) wins, which is the
+  //    one that came first in the file. The Library rule also keeps a save
+  //    stable: the earliest-inserted rule alone moved a heading on the next
+  //    load when filing added the Library entry after the node's own
+  //    placement, since the Library comes earlier in the file.
   const clonedCanonical = new Map<string, string>()
   {
     const reachable = new Set<string>()
@@ -318,7 +324,7 @@ export function loadSerializeData(db: Database): SerializeData {
       // Only multi-placed blocks are clones; a single-placement block renders
       // in full where it sits.
       if (parents.length > 1) {
-        clonedCanonical.set(blockId, parents[0]!)
+        clonedCanonical.set(blockId, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]!)
       }
     }
     // A definition is written in full under Properties whatever its

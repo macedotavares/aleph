@@ -55,6 +55,7 @@ import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import {
   batchCountBlockMentions,
+  batchLibraryFiled,
   buildAncestorPaths,
   countBlockMentions,
   stripOrgLinks,
@@ -1053,6 +1054,9 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
   const { db } = ctx
   const ids = items.map((i) => i.block.id)
   const mentionCounts = batchCountBlockMentions(ctx, ids)
+  // A Library entry isn't a place the user put the block
+  // (docs/plans/library-home-clones.md, D3).
+  const filed = batchLibraryFiled(ctx, ids)
 
   // Batch-load tags so mention / global-search rows can render the
   // block's #tags inline without a per-row fetch. One IN-list query
@@ -1085,6 +1089,7 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
     if (c !== undefined) {
       item.referenceCount += c
     }
+    if (filed.has(item.block.id)) item.referenceCount -= 1
     const tags = tagMap.get(item.block.id)
     if (tags !== undefined) {
       item.tags = tags
@@ -1165,7 +1170,10 @@ export function getReferenceCount(ctx: Ctx, id: string): number {
       id,
     ]) ?? 0
   const mentions = countBlockMentions(ctx, id)
-  return placements + propRefs + mentions
+  // A Library entry isn't a place the user put the block
+  // (docs/plans/library-home-clones.md, D3).
+  const filed = batchLibraryFiled(ctx, [id]).size
+  return placements + propRefs + mentions - filed
 }
 
 /**
@@ -1910,8 +1918,9 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
   const parentIds = rows.map((r) => r.placement.parentId)
   const ancestorMap = buildAncestorPaths(ctx, parentIds)
 
+  const filed = batchLibraryFiled(ctx, rows.map((r) => r.block.id))
   return rows.map(({ block, placement, placementCount, referenceCount }) => {
-    const total = referenceCount + countBlockMentions(ctx, block.id)
+    const total = referenceCount + countBlockMentions(ctx, block.id) - (filed.has(block.id) ? 1 : 0)
     const pid = placement.parentId
     const ancestors: AncestorEntry[] =
       pid !== null && pid !== undefined ? [...(ancestorMap.get(pid) ?? [])] : []

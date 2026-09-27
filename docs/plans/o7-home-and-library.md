@@ -44,6 +44,10 @@ their own commit, before the stage.
    Consequence for Home: written first under Root, a node placed in Home and
    filed in the Library keeps its full heading in Home, where the user put it,
    and the Library holds the link line.
+   **Reversed 2026-09-27** ([`library-home-clones.md`](./library-home-clones.md),
+   D1): the Library entry is a filed node's home, so its full heading is
+   written there and every other place is a link line. The earliest-inserted
+   rule also swapped headings on a second load (the `elsa marchesi` bug).
 2. **A block that a saved search targets loses its identity on reload.**
    Search queries (a relation's target, a node clause's value) are not read
    when deciding which blocks keep an `:ID:`. A plain block used as a target

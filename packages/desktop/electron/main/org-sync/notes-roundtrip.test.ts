@@ -48,12 +48,7 @@ last line
 :ID: ${TARGET}
 :CREATED: ${STAMP}
 :END:
-*** Cloned
-:PROPERTIES:
-:ID: ${CLONED}
-:CREATED: ${STAMP}
-:END:
-the clone's note
+*** [[id:${CLONED}][Cloned]]
 *** Holder of [[id:${TARGET}][Target]]
 **** [[id:${CLONED}][Cloned]]
 ** Library
@@ -61,7 +56,12 @@ the clone's note
 :ID: ${LIBRARY}
 :CREATED: ${STAMP}
 :END:
-*** [[id:${CLONED}][Cloned]]
+*** Cloned
+:PROPERTIES:
+:ID: ${CLONED}
+:CREATED: ${STAMP}
+:END:
+the clone's note
 ** Calendar
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000003
@@ -149,8 +149,10 @@ describe('notes through the org file', () => {
     const text = withCtx(SOURCE, ctx => serializeWorkspace(ctx.db))
     expect(text.split("the clone's note").length - 1).toBe(1)
     expect(text).toContain(`**** [[id:${CLONED}][Cloned]]\n`)
-    // Two places outside the Library: filed there too, as a link line.
-    expect(text).toContain(`*** [[id:${CLONED}][Cloned]]\n** Calendar`)
+    // Filed in the Library, the node is written there in full, with its
+    // note; its other places are link lines.
+    expect(text).toContain(`*** [[id:${CLONED}][Cloned]]\n*** Holder`)
+    expect(text).toContain(`*** Cloned\n:PROPERTIES:\n:ID: ${CLONED}\n:CREATED: ${STAMP}\n:END:\nthe clone's note\n** Calendar`)
   })
 
   it('a day kept only by its note is not pruned', () => {

@@ -230,14 +230,15 @@ export function translate(node: FilterNode, params: string[]): string {
 
 /**
  * Shape: a block with rows under it, or one in more than one place. Binds
- * nothing. Every placement counts, a Library entry included, so it matches
- * the clone bullet.
+ * nothing: the Library anchor's id is a constant.
  */
 function shapeSql(shape: ShapeFilter): string {
   if (shape === 'children') {
     return 'EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id AND cp.block_id NOT IN (SELECT block_id FROM trash))'
   }
-  return '(SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id) > 1'
+  // Placements the user made: a Library entry is filing's
+  // (docs/plans/library-home-clones.md, D3).
+  return `(SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id AND sp.parent_id IS NOT '${LIBRARY_BLOCK_ID}') > 1`
 }
 
 /**

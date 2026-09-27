@@ -258,7 +258,7 @@ describe('deleteRendering', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', true)
-      expect(deleteRendering(ctx, second.id)).toEqual({ kind: 'detached' })
+      expect(deleteRendering(ctx, second.id)).toEqual({ kind: 'detached', isReference: true })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(false)
     })
@@ -276,7 +276,7 @@ describe('deleteRendering', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       addTag(ctx, alpha, 'person')
-      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached' })
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(true)
     })

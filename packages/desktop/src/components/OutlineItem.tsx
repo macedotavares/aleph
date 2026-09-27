@@ -41,6 +41,7 @@ import { rowKeyFor } from '../lib/row-key.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedPlacementRows, selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { commitTagName } from '../services/tag-names.js'
+import { canMergeAway } from '../services/merge-guard.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
@@ -904,6 +905,9 @@ export function OutlineItem({
       if (!prevInfo) return
       isProcessing.current = true
       try {
+        // The merge trashes this row's block: not one that is held or
+        // pointed at anywhere else.
+        if (!(await canMergeAway(item.block.id))) return
         const prevContent = serializeEditorDOM(prevInfo.el)
         const mergedContent = prevContent + currentContent
         // Cursor lands at the join in visible-text space, where prev's
@@ -966,6 +970,9 @@ export function OutlineItem({
     if (nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.parentBlockId === LIBRARY_BLOCK_ID) return
     isProcessing.current = true
     try {
+      // The merge trashes the next row's block: not one that is held or
+      // pointed at anywhere else.
+      if (!(await canMergeAway(nextInfo.blockId))) return
       const nextChildren = await localDataService.getChildren(nextInfo.blockId)
       const currentContent = divRef.current ? serializeEditorDOM(divRef.current) : ''
       const nextContent = serializeEditorDOM(nextInfo.el)
@@ -1507,7 +1514,19 @@ export function OutlineItem({
   // semantically treats this rendering as a clone (property-table key
   // cells), independent of the actual rendering count. Bullet shape
   // and detach routing are forced to match below.
-  const isPill = asClonePill || (liveRenderingCount > 1 && decoration.pillable)
+  // A row draws as a clone (pill, diamond bullet) when it is one: a
+  // reference placement, where children typed under it stay local
+  // (docs/plans/library-home-clones.md, D4). A node's own placements, where
+  // it was written and its Library entry, draw as the node, though it has
+  // other renderings. A value cell has no placement and keeps the count.
+  const isCloneRendering = item.placement
+    ? item.placement.isReference === true && liveRenderingCount > 1
+    : liveRenderingCount > 1
+  const isPill = asClonePill || (isCloneRendering && decoration.pillable)
+  // The badge shows every counted place but this one. A Library entry isn't
+  // counted (library-home-clones.md, D3), so on a row in the Library every
+  // counted place is another one.
+  const badgeCount = item.placement?.parentId === LIBRARY_BLOCK_ID ? liveReferenceCount + 1 : liveReferenceCount
 
   // `#` on a row that is nothing but a pill tags the block the pill stands
   // for: a clone row's block IS the original, a link-only row points at it.
@@ -2122,7 +2141,7 @@ export function OutlineItem({
           blockId={item.block.id}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
-          isClone={liveRenderingCount > 1 || isVirtualPill || !!asClonePill}
+          isClone={isCloneRendering || isVirtualPill || !!asClonePill}
           onHoist={rowGestures?.onBulletHoist ?? onHoist}
           tinted={tags.length > 0}
           templated={!!item.block.templateTag}
@@ -2282,10 +2301,10 @@ export function OutlineItem({
               onClose={closeSelectionMention}
             />
           )}
-          {liveReferenceCount > 1 && item.placement && (
+          {badgeCount > 1 && item.placement && (
             <BlockReferenceBadge
               placementId={item.placement.id}
-              referenceCount={liveReferenceCount}
+              referenceCount={badgeCount}
             />
           )}
           {nameTaken && (

@@ -3,6 +3,10 @@
 // it and it became a pill) and untagged came back blank; its blur then saved
 // the blank and trashed the node. The editor's seed was taken once, at the
 // row's first mount, when the row was empty.
+//
+// Since 2026-09-27 a node's own row draws as the node, tagged or not
+// (docs/plans/library-home-clones.md, D4), so the row that goes from pill to
+// editor is a clone made by an @-mention: it too starts as an empty row.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -40,22 +44,68 @@ async function addAna(page: Page) {
   await page.waitForTimeout(1200)
 }
 
+/** Put the caret at the end of the focused editor's text, in its text node. */
+async function caretToEnd(page: Page) {
+  await page.waitForTimeout(200)
+  await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let last: Text | null = null
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) last = n as Text
+    const range = document.createRange()
+    if (last) range.setStart(last, last.length)
+    else range.selectNodeContents(el)
+    range.collapse(true)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  })
+}
+
 async function removeTagIn(row: ReturnType<Page['locator']>) {
   await row.locator('.block-tag').first().hover()
   await row.getByLabel('Remove tag pessoa').click({ force: true })
 }
 
-test('a pill that loses its second place gets its editor back with its text', async () => {
-  const ws = await launchWith(HOME)
+// Bruno is written in Home. An @-mention of him under Notes makes a clone.
+const MENTION = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Bruno
+${drawer('pe000000-0000-4000-a000-000000000003')}*** Notes
+`
+
+test('a clone that loses its other place gets its editor back with its text', async () => {
+  const ws = await launchWith(MENTION)
   const { page } = ws
+  const editorRow = (text: RegExp) =>
+    page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: text }) })
   try {
-    await addAna(page)
-    await expect(anaInHome(page).locator('.clone-pill')).toHaveText(/Ana Costa/)
-    await removeTagIn(anaInHome(page))
-    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
+    await gotoSection(page, 'Home')
+    await page.locator('.block-editor-input', { hasText: /^Notes$/ }).click()
+    await caretToEnd(page)
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(400)
+    await page.keyboard.type('@Brun', { delay: 40 })
+    // Until the results arrive, the one entry is "+ Create "Brun"".
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Bruno')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    // Leaving the row makes the lone mention a clone.
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1000)
+    await expect(page.locator('.clone-pill', { hasText: /Bruno/ })).toHaveCount(1)
+
+    // Delete Bruno's own row: the clone is his one place now.
+    await editorRow(/^Bruno$/).first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
+    await page.waitForTimeout(800)
+    await expect(page.locator('.clone-pill')).toHaveCount(0)
+    await expect(editorRow(/^Bruno\s*$/)).toHaveCount(1)
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
-    expect(homeOf(ws)).toMatch(/^\*\*\* Ana Costa\s*$/m)
+    expect(homeOf(ws)).toMatch(/^\*\*\*\* Bruno\s*$/m)
   } finally {
     await ws.close()
   }
@@ -73,7 +123,7 @@ test('removing a tag inside a search result leaves the node, and its row, intact
     await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
     await expect(anaInHome(page).locator('.block-tag')).toHaveCount(0)
     // Moving on lets the search drop it; the node stays in Home.
-    await page.locator('.clone-pill', { hasText: /^José Alves$/ }).last().click()
+    await page.locator('.block-editor-input', { hasText: /^José Alves$/ }).last().click()
     await expect(pessoas(page).locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' })).toHaveCount(0)
     await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
     await page.waitForTimeout(1500)

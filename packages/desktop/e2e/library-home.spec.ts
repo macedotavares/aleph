@@ -1,0 +1,207 @@
+// The Library is a node's home; clones look like clones
+// (docs/plans/library-home-clones.md).
+//
+// Found 2026-09-27: a tagged node written in Home drew as a clone pill, the
+// same as its @-mention on a day, yet Tab under the one in Home added a child
+// to the node and Tab under the one on the day made a local wrapper. Now the
+// row where the node was written draws as the node, a row made by an
+// @-mention draws as a clone, and the Library entry stays out of counts.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-09-27 Sun 09:00]'
+const ALICE = 'lh000000-0000-4000-a000-000000000001'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+// Alice is tagged, so the Library files her on load.
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Groceries
+*** Milk
+*** Alice  :person:
+${drawer(ALICE)}*** Leads Weekly
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** person
+`
+
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+const section = (text: string, from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to))
+
+/** A Home row by its text, as an editor or as a pill. */
+function homeRow(page: Page, title: string) {
+  return page
+    .locator('.outline-item-row[data-row-key][data-parent-block-id="00000000-0000-0000-0000-000000000008"]', {
+      has: page.locator('.block-editor-input, .pill-widget', { hasText: new RegExp(`^${title}​?$`) }),
+    })
+    .first()
+}
+
+/**
+ * Put the caret at one end of the focused editor's text, inside its text node
+ * as a typed caret sits.
+ */
+async function caretTo(page: Page, end: 'start' | 'end') {
+  await page.waitForTimeout(200)
+  await page.evaluate((atEnd) => {
+    const el = document.activeElement as HTMLElement
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const texts: Text[] = []
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text)
+    const node = atEnd ? texts[texts.length - 1] : texts[0]
+    const range = document.createRange()
+    if (node) range.setStart(node, atEnd ? node.length : 0)
+    else range.selectNodeContents(el)
+    range.collapse(true)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  }, end === 'end')
+}
+
+/** Enter at the end of a row's text, then Tab: a first child row. */
+async function childRowOf(page: Page, title: string) {
+  await homeRow(page, title).locator('.block-editor-input').click()
+  await caretTo(page, 'end')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(400)
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(400)
+}
+
+/** The row's bullet draws a diamond, the clone mark. */
+const diamond = (row: ReturnType<Page['locator']>) => row.locator('.outline-item-bullet svg rect')
+
+async function mentionAliceUnderLeads(page: Page) {
+  await childRowOf(page, 'Leads Weekly')
+  await page.keyboard.type('@Alic', { delay: 40 })
+  // Until the results arrive, the one entry is "+ Create "Alic"".
+  await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Alice')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(400)
+  // Leaving the row makes the lone mention a clone.
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1000)
+}
+
+test("a tagged node written in Home draws as the node, and a child typed under it goes into the node", async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const alice = homeRow(page, 'Alice')
+    await expect(alice.locator('.block-editor-input')).toHaveText(/^Alice/)
+    await expect(alice.locator('.clone-pill')).toHaveCount(0)
+    await expect(diamond(alice)).toHaveCount(0)
+    // Her Library entry is not a place anyone put her.
+    await expect(alice.locator('.block-reference-count')).toHaveCount(0)
+
+    await childRowOf(page, 'Alice')
+    await page.keyboard.type('her own child', { delay: 20 })
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1500)
+
+    // Written in full in the Library, with the child; a link line in Home.
+    const text = org(ws)
+    expect(section(text, '** Library', '** Tags')).toContain(`*** Alice  :person:\n${drawer(ALICE)}**** her own child\n`)
+    expect(section(text, '** Home', '** Library')).toContain(`*** Milk\n*** [[id:${ALICE}][Alice]]\n*** Leads Weekly\n`)
+
+    // The link line keeps her row in Home the node's own after a reload.
+    const next = await ws.reopen()
+    await gotoSection(next, 'Home')
+    await expect(homeRow(next, 'Alice').locator('.block-editor-input')).toHaveText(/^Alice/)
+    await expect(diamond(homeRow(next, 'Alice'))).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('an @-mention of it draws as a clone, and a child typed under that stays in the meeting', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await mentionAliceUnderLeads(page)
+
+    const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
+    const mention = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill') }).first()
+    await expect(mention.locator('.clone-pill')).toHaveText(/Alice/)
+    await expect(diamond(mention)).toHaveCount(1)
+    // Her own row stays the node, and now counts one other place.
+    const alice = homeRow(page, 'Alice')
+    await expect(alice.locator('.block-editor-input')).toHaveText(/^Alice/)
+    await expect(diamond(alice)).toHaveCount(0)
+    await expect(alice.locator('.block-reference-count')).toHaveCount(1)
+
+    // The empty row below the mention: Tab, and what she says.
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(600)
+    await page.keyboard.type('what she said', { delay: 20 })
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1500)
+
+    const text = org(ws)
+    const library = section(text, '** Library', '** Tags')
+    expect(library).toContain(`*** Alice  :person:\n${drawer(ALICE)}`)
+    expect(library).not.toContain('what she said')
+    expect(section(text, '*** Leads Weekly', '** Library')).toContain('what she said')
+  } finally {
+    await ws.close()
+  }
+})
+
+test("merging keys don't swallow the node's own row", async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    // A plain row merges: Backspace at the start of Milk joins it to Groceries.
+    await homeRow(page, 'Milk').locator('.block-editor-input').click()
+    await caretTo(page, 'start')
+    await page.keyboard.press('Backspace')
+    await page.waitForTimeout(600)
+    await expect(homeRow(page, 'GroceriesMilk').locator('.block-editor-input')).toHaveText(/^GroceriesMilk\s*$/)
+    // Backspace at the start of Alice's row.
+    await homeRow(page, 'Alice').locator('.block-editor-input').click()
+    await caretTo(page, 'start')
+    await page.keyboard.press('Backspace')
+    await page.waitForTimeout(600)
+    // Delete at the end of the row above.
+    await homeRow(page, 'GroceriesMilk').locator('.block-editor-input').click()
+    await caretTo(page, 'end')
+    await page.keyboard.press('Delete')
+    await page.waitForTimeout(600)
+
+    await expect(homeRow(page, 'GroceriesMilk').locator('.block-editor-input')).toHaveText(/^GroceriesMilk\s*$/)
+    await expect(homeRow(page, 'Alice').locator('.block-editor-input')).toHaveText(/^Alice/)
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(1500)
+    expect(org(ws)).toContain(`*** Alice  :person:\n${drawer(ALICE)}`)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('References lists the meeting, and no Library entry', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await mentionAliceUnderLeads(page)
+    await page.locator('.section-title').click()
+    await page.waitForTimeout(600)
+
+    await homeRow(page, 'Alice').locator('.outline-item-bullet').first().dblclick()
+    await page.waitForTimeout(800)
+    const clonedIn = page
+      .locator('.references-section .references-subsection')
+      .filter({ hasText: 'Cloned in' })
+      .first()
+    await expect(clonedIn).toContainText('Leads Weekly')
+    await expect(clonedIn).not.toContainText('Library')
+  } finally {
+    await ws.close()
+  }
+})

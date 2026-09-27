@@ -71,7 +71,10 @@ export async function recordDeleteRendering(
 ): Promise<void> {
   const done = await svc().deleteRendering(placementId)
   if (done.kind === 'detached') {
-    historyStore.run({ kind: 'removePlacement', placementId, blockId, parentId, position }, blockId)
+    historyStore.run(
+      { kind: 'removePlacement', placementId, blockId, parentId, position, isReference: done.isReference },
+      blockId,
+    )
   } else {
     historyStore.run({ kind: 'trashBlock', blockId }, blockId)
   }

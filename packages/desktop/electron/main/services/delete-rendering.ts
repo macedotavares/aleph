@@ -15,8 +15,12 @@ import { trashBlock } from './trash.js'
 export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering {
   const decision = deleteDecision(ctx.db, placementId)
   if (decision.outcome === 'detach') {
+    const isReference = ctx.db
+      .prepare('SELECT is_reference FROM placements WHERE id = ?')
+      .pluck()
+      .get(placementId) === 1
     removePlacement(ctx, placementId)
-    return { kind: 'detached' }
+    return { kind: 'detached', isReference }
   }
   trashBlock(ctx, decision.blockId)
   return { kind: 'trashed' }

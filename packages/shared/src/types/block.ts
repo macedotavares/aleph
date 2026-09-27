@@ -376,7 +376,12 @@ export interface TagUsage {
  * What deleting one rendering did (O7): only that placement went, or it was
  * the node's last place outside the Library and the node went to the trash.
  */
-export type DeletedRendering = { kind: 'detached' } | { kind: 'trashed' }
+/**
+ * What deleting one rendering did. A detached placement carries its kind, so
+ * undo puts back an @-mention clone as a clone and the node's own row as the
+ * node (docs/plans/library-home-clones.md, D2).
+ */
+export type DeletedRendering = { kind: 'detached'; isReference: boolean } | { kind: 'trashed' }
 
 /** What deleting a Library row would touch: the counts its warning gives. */
 export interface LibraryNodeUsage {

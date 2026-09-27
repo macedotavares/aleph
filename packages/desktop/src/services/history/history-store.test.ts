@@ -60,6 +60,20 @@ describe('historyStore', () => {
       expect(recorder.calls.filter(c => c.method === 'createPlacement')).toHaveLength(2)
     })
 
+    it("removePlacement: undo puts back a clone as a clone", async () => {
+      historyStore.run({
+        kind: 'removePlacement',
+        placementId: 'pl-orig',
+        blockId: 'b1',
+        parentId: 'p1',
+        position: 'a0',
+        isReference: true,
+      })
+      await historyStore.undo()
+      const [made] = recorder.calls.filter(c => c.method === 'createPlacement')
+      expect(made?.args).toEqual(['b1', 'p1', 'a0', true])
+    })
+
     it('createPlacement: the undo after a redo removes the redone placement', async () => {
       historyStore.run({ kind: 'createPlacement', placementId: 'pl-orig', blockId: 'b1', parentId: 'p1', position: 'a0' })
       await historyStore.undo()

@@ -272,7 +272,7 @@ async function applyCommand(
         // The placement comes back under a fresh id; the redo that follows
         // has to remove that one, or it removes nothing and the next undo
         // adds a second copy.
-        const placement = await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position)
+        const placement = await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference)
         cmd.placementId = placement.id
       } else {
         await svc.removePlacement(cmd.placementId)
