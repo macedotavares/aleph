@@ -179,3 +179,20 @@ test('a node clause\'s value comes out of the search, never out of the workspace
     await ws.close()
   }
 })
+
+test('the node clause offers the blocks edited most recently before anything is typed', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await openShelf(page)
+    await addButton(page, '+ Node').click()
+    const node = page.locator('.search-clause-row').last()
+    await node.locator('.search-clause-nodes .outline-item-add-row').click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    const titles = page.locator('.picker-item .suggestion-row-title')
+    await expect(titles.first()).toBeVisible()
+    await expect(titles).toContainText(['Reading list'])
+  } finally {
+    await ws.close()
+  }
+})

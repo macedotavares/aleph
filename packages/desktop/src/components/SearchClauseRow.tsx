@@ -457,7 +457,7 @@ function RelationClauseEditor({
             anchorEl={addRef.current}
             load={(q) => searchBlockItems(q)}
             placeholder="search nodes"
-            emptyText="Type to search."
+            emptyText="No blocks match."
             onPick={(item) => {
               setPicking(false)
               onChange({ target: item.id })

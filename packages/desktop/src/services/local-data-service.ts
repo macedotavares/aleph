@@ -124,6 +124,8 @@ export interface LocalDataService {
   getTagUsage(tag: string): Promise<TagUsage>
   getOrCreateTagBlock(tag: string): Promise<string>
   searchBlocks(query: string): Promise<BlockWithPlacement[]>
+  /** The blocks edited most recently: a node picker's list before anything is typed. */
+  recentBlocks(): Promise<BlockWithPlacement[]>
   findPropertyOwner(blockId: string): Promise<string | null>
   trashBlock(blockId: string): Promise<void>
   removePlacement(placementId: string): Promise<void>
@@ -265,6 +267,7 @@ class ElectronLocalDataService implements LocalDataService {
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }
   getOrCreateTagBlock(tag: string) { return ipc.getOrCreateTagBlock(tag) }
   searchBlocks(query: string) { return ipc.searchBlocks(query) }
+  recentBlocks() { return ipc.recentBlocks() }
   findPropertyOwner(blockId: string) { return ipc.findPropertyOwner(blockId) }
   trashBlock(blockId: string) { return touchesDefinitions(touchesLibrary(ipc.trashBlock(blockId))) }
   removePlacement(placementId: string) { return touchesLibrary(ipc.removePlacement(placementId)) }

@@ -54,6 +54,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
   search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
+  recent_blocks: (c) => blocks.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
   get_blocks_by_tag: (c, x) => blocks.getBlocksByTag(c, a(x, 'tag')),
   search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),

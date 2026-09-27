@@ -1,5 +1,5 @@
 // `move to…` in the block menu (O2, [126]): the shared picker over every
-// block, with Today and Home first. Picking one sends the row to
+// block, with Today and Home first, then the blocks edited most recently. Picking one sends the row to
 // the end of that block's children, as one undoable step.
 
 import { readFileSync } from 'node:fs'
@@ -42,9 +42,12 @@ test('moves a row under a searched block, and undo puts it back', async () => {
     await gotoSection(page, 'Home')
     await openMoveTo(page, 'Dune')
 
-    // Empty query: the defaults. The row is already in Home, so only
-    // Today is offered.
-    await expect(page.locator('.picker-item')).toHaveText(['Today'])
+    // Empty query: Today (the row is already in Home, so Home is not
+    // offered), then the blocks edited most recently. Not the row itself.
+    await expect(page.locator('.picker-item').first()).toHaveText('Today')
+    const recent = page.locator('.picker-item .suggestion-row-title')
+    await expect(recent).toContainText(['Reading list'])
+    expect(await recent.allTextContents()).not.toContain('Dune')
 
     // Typing searches; the row itself is not a destination.
     await page.keyboard.type('Read')
@@ -75,7 +78,9 @@ test('offers no destination inside the row itself, and moves to Today', async ()
 
     await page.keyboard.press('Meta+a')
     await page.keyboard.press('Backspace')
-    await expect(page.locator('.picker-item')).toHaveText(['Today'])
+    await expect(page.locator('.picker-item').first()).toHaveText('Today')
+    // Nothing inside the row is offered among the recent blocks either.
+    expect(await page.locator('.picker-item .suggestion-row-title').allTextContents()).not.toContain('Dune sequel')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(1500)
     // Under today's day node (Calendar › year › month › day), with its

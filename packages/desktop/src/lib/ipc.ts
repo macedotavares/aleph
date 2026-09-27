@@ -349,6 +349,10 @@ export async function searchBlocks(query: string): Promise<BlockWithPlacement[]>
   return invoke<BlockWithPlacement[]>('search_blocks', { query })
 }
 
+export async function recentBlocks(): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('recent_blocks', {})
+}
+
 export async function findPropertyOwner(blockId: string): Promise<string | null> {
   return invoke<string | null>('find_property_owner', { blockId })
 }

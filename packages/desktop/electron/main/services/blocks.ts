@@ -1019,6 +1019,32 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
 }
 
 /**
+ * The blocks edited most recently, for a node picker with nothing typed yet:
+ * the search node's node clause and `move to…` open on these. Live, placed
+ * blocks with a name, drawn like a search hit; anchors, schema blocks and
+ * calendar structure are left out.
+ */
+export function recentBlocks(ctx: Ctx, limit = 12): BlockWithPlacement[] {
+  const { db } = ctx
+  const rows = rawRows(
+    db,
+    `${SEARCH_ROW_SELECT}
+         WHERE b.id NOT IN (SELECT block_id FROM trash)
+         AND TRIM(b.content) <> ''
+         AND p.parent_id IS NOT NULL
+         ORDER BY b.updated_at DESC
+         LIMIT ?`,
+    // Over-fetched: the filters below drop some, and a wrapper collapses
+    // into the block it links to.
+    [LIBRARY_BLOCK_ID, limit * 4],
+  )
+  const items = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
+    .filter((h) => !ANCHOR_BLOCK_IDS.has(h.block.id) && !isSchemaBlock(db, h.block.id) && !isCalendarBlock(db, h.block.id))
+    .slice(0, limit)
+  return decorateSearchItems(ctx, items)
+}
+
+/**
  * Fill in what a mention / global-search row displays beyond the block
  * itself: its reference count, its #tags and the breadcrumb of its
  * canonical placement. Batched, one query per kind for the whole list.

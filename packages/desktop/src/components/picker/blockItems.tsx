@@ -8,16 +8,16 @@ import type { PickerItem } from './PickerPopover.js'
 /**
  * Picker entries for every block matching `query`, drawn like the mention
  * popup (title, tags, breadcrumb). Shared by `move to…` and the search
- * node's node clause. Anchors other than the Library are never offered;
- * `keep` narrows further.
+ * node's node clause. With nothing typed, the blocks edited most recently,
+ * so the list opens with somewhere to go. Anchors other than Home and the
+ * Library are never offered; `keep` narrows further.
  */
 export async function searchBlockItems(
   query: string,
   keep: (hit: BlockWithPlacement) => boolean = () => true,
 ): Promise<PickerItem[]> {
   const q = query.trim()
-  if (q === '') return []
-  const hits = await localDataService.searchBlocks(q)
+  const hits = q === '' ? await localDataService.recentBlocks() : await localDataService.searchBlocks(q)
   return hits
     // Home and the Library are places to pick; the other anchors are structure.
     .filter((h) => !(ANCHOR_BLOCK_IDS.has(h.block.id) && h.block.id !== LIBRARY_BLOCK_ID && h.block.id !== HOME_BLOCK_ID))

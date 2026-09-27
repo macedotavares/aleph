@@ -80,7 +80,8 @@ After the queue:
 
 ### Search
 
-- [ ] [IMPROVEMENT] The node picker (node clause, Move to…) is empty until you type. Offer recent or nearby nodes.
+- [x] [IMPROVEMENT] The node picker (node clause, Move to…) is empty until you type. Offer recent or nearby nodes.
+  Status: done 2026-09-27, with recent ones: before anything is typed both pickers list the blocks edited most recently (twelve, by the same rules as a search: no anchors, schema or calendar structure). Move to… keeps Today and Home at the top. Nearby nodes weren't tried; say if you'd rather have those.
 - [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
 - [ ] [FEATURE] Shape clauses: has no tags, has children or none, placed in more than one spot.
 - [ ] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
