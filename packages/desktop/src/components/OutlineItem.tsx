@@ -421,6 +421,7 @@ export function OutlineItem({
     tag: tagContext ?? null,
     initialText: item.block.content,
     onPick: pickField,
+    rowEl: () => divRef.current?.closest('.outline-item-row') ?? null,
   })
   const { portalLinkIdFor, togglePortal, closePortal } = usePortalContext()
   // Portal + references state are keyed by placement id and shared

@@ -14,7 +14,7 @@
 //   P3  The list shows on an empty row, ranked by use on the tag's blocks.
 //   P4  Definitions the tag already binds are shown greyed and skipped.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FieldCandidate, FieldCandidates } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { parseSoleLink } from '../lib/render-links.js'
@@ -74,12 +74,15 @@ export function useFieldNamePicker({
   tag,
   initialText,
   onPick,
+  rowEl,
 }: {
   enabled: boolean
   tag: string | null
   initialText: string
   /** Bind a definition, turn an ad-hoc key into one and bind it, or create by the typed name (null). */
   onPick: (choice: FieldChoice) => void
+  /** The row the picker belongs to: a press inside it keeps the list. */
+  rowEl: () => Element | null
 }): FieldNamePicker {
   const [focused, setFocused] = useState(false)
   const [query, setQuery] = useState(initialText)
@@ -101,6 +104,25 @@ export function useFieldNamePicker({
       .catch(() => { if (!cancelled) setData(EMPTY) })
     return () => { cancelled = true }
   }, [active, tag, query, version])
+
+  // A press outside the row and its list closes the list until the next
+  // keystroke, as Escape does. Focus alone can't tell: a click on another
+  // row's bullet (to expand a field beside this one) keeps the caret here,
+  // since bullets hold their mousedown, and the list stayed open under it.
+  const rowElRef = useRef(rowEl)
+  rowElRef.current = rowEl
+  useEffect(() => {
+    if (!active || dismissed) return
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (!target) return
+      if (target.closest('.mention-autocomplete')) return
+      if (rowElRef.current()?.contains(target)) return
+      setDismissed(true)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [active, dismissed])
 
   const showCreate = query.trim() !== '' && !data.exactMatch
   const entries = useMemo<FieldEntry[]>(() => {

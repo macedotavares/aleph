@@ -223,4 +223,23 @@ test.describe('the Fields picker', () => {
       await ws.close()
     }
   })
+
+  test('closes when a field beside it is expanded', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await openFields(page)
+      await newRow(page)
+      await expect(entries(page)).toHaveCount(2)
+      // The bullet keeps the caret in the new row, so focus never moves.
+      await row(page, 'status').locator('.outline-item-bullet').first().click()
+      await page.waitForTimeout(400)
+      await expect(entries(page)).toHaveCount(0)
+      // Typing brings it back.
+      await page.keyboard.type('n')
+      await expect(entries(page).first()).toContainText('notes')
+    } finally {
+      await ws.close()
+    }
+  })
 })

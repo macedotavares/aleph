@@ -57,7 +57,8 @@ After the queue:
 ### Properties & tags
 
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
-- [ ] [BUG] The "Add field" popover (the Fields picker on a tag page) stays open when you expand a neighbouring field that already existed.
+- [x] [BUG] The "Add field" popover (the Fields picker on a tag page) stays open when you expand a neighbouring field that already existed.
+  Status: fixed 2026-09-27. A press anywhere outside the row and its list closes the list, as Escape does; typing brings it back. A bullet keeps the caret in the row, so focus alone never closed it.
 - [ ] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
 - [ ] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
 - [ ] [FEATURE] Default values and system variables in properties.
