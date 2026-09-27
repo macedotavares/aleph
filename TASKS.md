@@ -59,7 +59,8 @@ After the queue:
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
 - [x] [BUG] The "Add field" popover (the Fields picker on a tag page) stays open when you expand a neighbouring field that already existed.
   Status: fixed 2026-09-27. A press anywhere outside the row and its list closes the list, as Escape does; typing brings it back. A bullet keeps the caret in the row, so focus alone never closed it.
-- [ ] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
+- [x] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
+  Status: not reproduced 2026-09-27: the removed tag's field leaves the table and the tray at once. The likely cause, a node's other renderings not hearing a tag change, was fixed on 2026-09-26. `e2e/tag-removal.spec.ts` keeps it fixed.
 - [x] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
   Status: done 2026-09-27. 8px left, measured in the app; the right edge is where it was.
 - [ ] [FEATURE] Default values and system variables in properties.
