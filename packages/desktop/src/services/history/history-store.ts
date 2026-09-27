@@ -260,14 +260,20 @@ async function applyCommand(
         await svc.removePlacement(cmd.placementId)
       } else {
         // Re-create with the same placement id is not supported by the API;
-        // create a fresh placement at the same coordinates.
-        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference)
+        // create a fresh placement at the same coordinates, and keep its id
+        // so the next undo removes this one.
+        const placement = await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference)
+        cmd.placementId = placement.id
       }
       return
     }
     case 'removePlacement': {
       if (dir === 'undo') {
-        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position)
+        // The placement comes back under a fresh id; the redo that follows
+        // has to remove that one, or it removes nothing and the next undo
+        // adds a second copy.
+        const placement = await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position)
+        cmd.placementId = placement.id
       } else {
         await svc.removePlacement(cmd.placementId)
       }
@@ -438,8 +444,10 @@ async function applyCommand(
           try { await svc.removePlacement(cmd.newPlacementId) } catch {}
         }
       } else {
-        // Replay forward via the raw API.
-        await svc.convertToClone(cmd.containerPlacementId, cmd.referencedBlockId)
+        // Replay forward via the raw API. The placement it adds may be a new
+        // one; the next undo peels off whichever it is.
+        const result = await svc.convertToClone(cmd.containerPlacementId, cmd.referencedBlockId)
+        cmd.newPlacementId = result.placement.id
       }
       return
     }
