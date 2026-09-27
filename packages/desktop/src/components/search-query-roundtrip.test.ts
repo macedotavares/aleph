@@ -211,3 +211,23 @@ describe('node, text and date clauses', () => {
     ])
   })
 })
+
+describe('shape clause round-trip', () => {
+  it('keeps a shape clause, negated or not, through hydrate → save', () => {
+    const query: SearchQuery = {
+      filter: {
+        kind: 'all',
+        children: [
+          { kind: 'shape', shape: 'children' },
+          { kind: 'not', child: { kind: 'shape', shape: 'multi-placed' } },
+        ],
+      },
+    }
+    const draft = queryToDraft(query, idByKey)
+    expect(draft.clauses).toMatchObject([
+      { kind: 'shape', shape: 'children', not: false },
+      { kind: 'shape', shape: 'multi-placed', not: true },
+    ])
+    expect(draftToQuery(draft, keyById)).toEqual(query)
+  })
+})

@@ -86,6 +86,13 @@ export type FilterNode =
       state: TaskFilterState
     }
   | {
+      // Shape: where a block sits in the outline. `children`: rows under it.
+      // `multi-placed`: more than one placement, which is what the clone
+      // bullet shows. Not + either finds the opposite.
+      kind: 'shape'
+      shape: ShapeFilter
+    }
+  | {
       kind: 'time'
       field: TimeField
       // `before` / `after` a local day (`date`, `YYYY-MM-DD` or `today`),
@@ -115,6 +122,8 @@ export type TimeField = 'created' | 'edited' | 'done'
 
 /** Which tasks a task clause matches (O8b). */
 export type TaskFilterState = 'any' | 'todo' | 'done'
+
+export type ShapeFilter = 'children' | 'multi-placed'
 
 export interface SearchQuery {
   filter: FilterNode | null

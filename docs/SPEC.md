@@ -531,6 +531,8 @@ Live, reactive filtered views. Query by type, property values, full text, date r
 
 **Tasks** (§5.6): the Task criterion reads "Task is open / is done / is a task / is not done / is not a task", and the Date criterion's "Done" field asks when a task was ticked ("Done in the last 7 days"). A task ticked in a result list stays there, struck through, until the user clicks or focuses outside that search node, so a tick by mistake is undone where it happened.
 
+**Shape**: the Shape criterion reads "Shape has children / has no children / is in more than one place / is in one place". "In more than one place" counts every placement, a Library entry included, so it finds what the clone bullet marks. "Has no tags" is already the Tag criterion's "has no tag".
+
 **Factory defaults**: Aleph ships with a set of pre-built Search nodes to ensure discoverability out of the box — e.g. "All tagged blocks," "All blocks by type," "Recently modified." Users can edit or delete these and create their own.
 
 ### 6.8 Functions *(post-MVP)*

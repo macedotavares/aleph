@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -39,6 +39,7 @@ export type ClauseDraft =
   | { id: string; kind: 'relation'; relation: SearchRelation; target: string; not: boolean }
   | { id: string; kind: 'text'; text: string; exact: boolean; not: boolean }
   | { id: string; kind: 'task'; state: TaskFilterState; not: boolean }
+  | { id: string; kind: 'shape'; shape: ShapeFilter; not: boolean }
   | {
       id: string
       kind: 'time'
@@ -80,6 +81,8 @@ function clauseToFilter(
     inner = { kind: 'text', text: c.text.trim(), ...(c.exact ? { exact: true } : {}) }
   } else if (c.kind === 'task') {
     inner = { kind: 'task', state: c.state }
+  } else if (c.kind === 'shape') {
+    inner = { kind: 'shape', shape: c.shape }
   } else if (c.kind === 'time') {
     if (c.op === 'within') {
       if (!(c.days > 0)) return null
@@ -175,6 +178,9 @@ function filterToClause(
   }
   if (inner.kind === 'task') {
     return { id: nextDraftId(), kind: 'task', state: inner.state, not }
+  }
+  if (inner.kind === 'shape') {
+    return { id: nextDraftId(), kind: 'shape', shape: inner.shape, not }
   }
   if (inner.kind === 'time') {
     return {
@@ -743,6 +749,11 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 onClick={() => addClause({ id: nextDraftId(), kind: 'task', state: 'todo', not: false })}
               >
                 + Task
+              </DashedAddButton>
+              <DashedAddButton
+                onClick={() => addClause({ id: nextDraftId(), kind: 'shape', shape: 'children', not: false })}
+              >
+                + Shape
               </DashedAddButton>
             </div>
           </div>

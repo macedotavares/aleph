@@ -3,7 +3,7 @@
 // turns a filter into a list of `BlockWithPlacement` rows for the
 // outliner to render as children of the search node.
 
-import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, TaskFilterState, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, TAGS_BLOCK_ID, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
@@ -75,6 +75,7 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
     case 'text':
     case 'time':
     case 'task':
+    case 'shape':
       break
     case 'property': {
       if (node.propertyId === undefined || node.propertyId === null) {
@@ -222,7 +223,21 @@ export function translate(node: FilterNode, params: string[]): string {
       return timeSql(node, params)
     case 'task':
       return taskSql(node.state)
+    case 'shape':
+      return shapeSql(node.shape)
   }
+}
+
+/**
+ * Shape: a block with rows under it, or one in more than one place. Binds
+ * nothing. Every placement counts, a Library entry included, so it matches
+ * the clone bullet.
+ */
+function shapeSql(shape: ShapeFilter): string {
+  if (shape === 'children') {
+    return 'EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id AND cp.block_id NOT IN (SELECT block_id FROM trash))'
+  }
+  return '(SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id) > 1'
 }
 
 /**

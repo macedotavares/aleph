@@ -1,0 +1,75 @@
+// The Shape criterion: a block with rows under it or none, and one in more
+// than one place (what the clone bullet shows) or in one.
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { FilterNode, ShapeFilter } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import type { Ctx } from './context.js'
+import { executeSearchQuery } from './search.js'
+
+const STAMP = '[2026-09-27 Sun 09:00]'
+const SEARCH = 'sh000000-0000-4000-a000-000000000001'
+const SHARED = 'sh000000-0000-4000-a000-000000000002'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+
+// "Parent" has a child; "Shared" sits in Home and again under "Parent".
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Finder
+${drawer(SEARCH, ':KIND: search\n')}*** Parent
+**** Child
+**** [[id:${SHARED}][Shared]]
+*** Shared
+${drawer(SHARED)}*** Leaf
+`
+
+function withCtx<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-shape-search-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const shape = (s: ShapeFilter): FilterNode => ({ kind: 'shape', shape: s })
+const run = (ctx: Ctx, filter: FilterNode) =>
+  executeSearchQuery(ctx, SEARCH, { filter }).map(r => r.block.content)
+
+describe('the Shape criterion', () => {
+  it('has children: the blocks with rows under them', () => {
+    withCtx((ctx) => {
+      const hits = run(ctx, shape('children'))
+      expect(hits).toContain('Parent')
+      expect(hits).not.toContain('Leaf')
+      expect(hits).not.toContain('Child')
+    })
+  })
+
+  it('has no children, under Not', () => {
+    withCtx((ctx) => {
+      const hits = run(ctx, { kind: 'not', child: shape('children') })
+      expect(hits).toContain('Leaf')
+      expect(hits).toContain('Child')
+      expect(hits).not.toContain('Parent')
+    })
+  })
+
+  it('in more than one place: the block placed twice, and only it', () => {
+    withCtx((ctx) => {
+      const hits = run(ctx, shape('multi-placed'))
+      expect(hits).toContain('Shared')
+      expect(hits).not.toContain('Leaf')
+      expect(hits).not.toContain('Parent')
+    })
+  })
+})

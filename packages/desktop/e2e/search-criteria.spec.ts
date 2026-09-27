@@ -196,3 +196,22 @@ test('the node clause offers the blocks edited most recently before anything is 
     await ws.close()
   }
 })
+
+test('a Shape clause finds the blocks with children, and Not the ones without', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await openShelf(page)
+    await addButton(page, '+ Shape').click()
+    const clause = page.locator('.search-clause-row').last()
+    await expect(clause.locator('.search-clause-op-select')).toHaveValue('children')
+    await expect.poll(() => results(page)).toEqual(expect.arrayContaining(['Reading list', 'Dune']))
+    expect(await results(page)).not.toContain('Fresh')
+    await clause.locator('.search-clause-op-select').selectOption('no-children')
+    await expect.poll(() => results(page)).toEqual(expect.arrayContaining(['Fresh', 'Ideas']))
+    expect(await results(page)).not.toContain('Reading list')
+    await expect.poll(() => org(ws.dir)).toContain('{"kind":"not","child":{"kind":"shape","shape":"children"}}')
+  } finally {
+    await ws.close()
+  }
+})

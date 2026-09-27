@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
@@ -259,6 +259,8 @@ export function SearchClauseRow({
         <TextClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'task' ? (
         <TaskClauseEditor clause={clause} onChange={onChange} />
+      ) : clause.kind === 'shape' ? (
+        <ShapeClauseEditor clause={clause} onChange={onChange} />
       ) : (
         <TimeClauseEditor clause={clause} onChange={onChange} />
       )}
@@ -544,6 +546,45 @@ function TaskClauseEditor({
         }}
       >
         {choices.map((c) => (
+          <option key={c.key} value={c.key}>{c.label}</option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Shape clause: rows under a block or none, one place or more. Not is folded
+// into the choices, as on the Task row.
+// ---------------------------------------------------------------------------
+
+const SHAPE_CHOICES: Array<{ key: string; label: string; shape: ShapeFilter; not: boolean }> = [
+  { key: 'children', label: 'has children', shape: 'children', not: false },
+  { key: 'no-children', label: 'has no children', shape: 'children', not: true },
+  { key: 'multi', label: 'is in more than one place', shape: 'multi-placed', not: false },
+  { key: 'single', label: 'is in one place', shape: 'multi-placed', not: true },
+]
+
+function ShapeClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'shape' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  const selected = SHAPE_CHOICES.find((c) => c.shape === clause.shape && c.not === clause.not) ?? SHAPE_CHOICES[0]!
+  return (
+    <div className="search-clause-body">
+      <span className="search-clause-subject">Shape</span>
+      <select
+        className="search-clause-op-select"
+        value={selected.key}
+        onChange={(e) => {
+          const pick = SHAPE_CHOICES.find((c) => c.key === e.target.value)
+          if (pick) onChange({ shape: pick.shape, not: pick.not })
+        }}
+      >
+        {SHAPE_CHOICES.map((c) => (
           <option key={c.key} value={c.key}>{c.label}</option>
         ))}
       </select>
