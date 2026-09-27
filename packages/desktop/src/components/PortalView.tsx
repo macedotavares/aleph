@@ -113,7 +113,13 @@ export function PortalView({
       <div className="portal-view-header">
         <RemoveButton onClick={onClose} title="Close portal" />
       </div>
-      <CollapseProvider storageKey={null}>
+      {/* Keyed by the target as loaded: an editor seeds its text on mount,
+          so the row kept showing the first target's text after an Alt+click
+          on another link swapped the portal to it (its children and
+          properties followed). A fresh row per target, with its own collapse
+          state. Not keyed by `linkId`: the old target stays on screen until
+          the new one loads, and a row remounted then seeds the old text. */}
+      <CollapseProvider key={target.item.block.id} storageKey={null}>
         <ExpansionDepthBoundary>
         <OutlineItem
           item={target.item}

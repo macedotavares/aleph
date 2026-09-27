@@ -34,8 +34,10 @@ After the queue:
 
 - [x] [BUG] Tagging by typing keeps the space before the tag in the text: "Ana Costa #pessoa" saves "Ana Costa " (`*** Ana Costa   :pessoa:` in the file, three spaces). Found 2026-09-26.
   Status: fixed 2026-09-27, on rows and on hoisted titles: the space before a typed `#tag` goes with it when it would end the text or sit beside another space. Headings saved before keep their extra space until edited: the writer keeps spaces before tags on purpose, since that is how an Emacs-aligned file survives a save.
-- [ ] [BUG] Link portal: in `showoff.org`, on the 25 September 2026 day node, Alt+click "Mark Gerlach" to open its portal, then Alt+click "Rafael". The properties table updates; the node's text still reads "Mike".
-- [ ] [BUG] Link portals don't work in references.
+- [x] [BUG] Link portal: in `showoff.org`, on the 25 September 2026 day node, Alt+click "Mark Gerlach" to open its portal, then Alt+click "Rafael". The properties table updates; the node's text still reads "Mike".
+  Status: fixed 2026-09-27. The portal reused its row for the new target, and an editor seeds its text on mount; the row is now remade for each target. (Mike and Rafael rest as pills, which read their text live, so the showoff case showed it only while editing; two plain nodes showed it every time.)
+- [x] [BUG] Link portals don't work in references.
+  Status: not reproduced 2026-09-27: Alt+click on a link in a References entry opens its portal under the entry, in "Mentioned in" and in a property's "Appears as" group alike (checked in a copy of `showoff.org` and in a test workspace). `e2e/link-portal.spec.ts` keeps it working.
 - [ ] [BUG] Shift+Tab on a row nested under a bound field in a tag's `Fields` loses the caret about four times in five. Tab reifies the field into a wrapper and Shift+Tab moves the row back: the move lands, the focus doesn't. Likely `requestFocus` racing the remount. Predates the Fields picker.
 - [x] [BUG] A row holding a long link pill and several tags squeezes its text into a narrow column, a word or two per line. Seen on a search result and on an ordinary row.
   Status: fixed 2026-09-27. A row's text keeps at least half the row (at most 24em); tags that don't fit beside it wrap onto a line below, right-aligned in the column tags use on every row. Rows with room for their tags look as before.
