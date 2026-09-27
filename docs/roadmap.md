@@ -803,8 +803,8 @@ moved:
   carried by the thing that moves, and presence animations belong to content
   that appears and disappears. The motion language extends these and lands
   in `design-system.md`, which owns them. Rule 3 also barred hover
-  animation in the outline; the author dropped that half on 2026-09-27, so
-  the motion language covers hover.
+  animation in the outline; on 2026-09-27 the author narrowed that to the
+  row highlight, so the motion language covers every other hover state.
 - **No virtualiser exists.** Virtualization is Parked. §11.3's rule still
   binds animation: exit and layout animations leave the focused row mounted.
 - **Undo records service calls.** The stack is a command log over the data
@@ -834,8 +834,8 @@ moved:
 The rest are the planning pass's own closing questions.
 
 **Settled** *(2026-09-27)*:
-- Hover can animate in the outline. `design-system.md` rule 3 loses its
-  no-hover half.
+- Only the outline row's hover highlight stays instant. Other hover states,
+  in the outline or anywhere else, may animate (`design-system.md` rule 3).
 - The hoist morph comes back from Parked. Its three attempts ran in May
   2026 on Tauri's WKWebView, and it has never been tried on Chromium.
 

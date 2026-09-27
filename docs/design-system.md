@@ -385,9 +385,11 @@ overturned something the app was doing:
    are information, not actions, so they sit quiet and only the *notable*
    state (multi-valued) keeps the accent.
 3. **Motion answers an action.** Expanding, opening and pressing animate,
-   because they show what changed. *(2026-09-27: the rule's second half, no
-   hover animation in the outline, is dropped. Part 5 of the roadmap sets how
-   hover moves.)*
+   because they show what changed. An outline row's hover highlight switches
+   instantly: the pointer crosses dozens of rows on its way anywhere, and a
+   transition on each reads as lag. Other hover states may animate; Part 5 of
+   the roadmap sets how. *(Narrowed 2026-09-27 from "nothing animates on
+   hover in the outline".)*
 4. **A move is carried by the thing that moves.** Tab indent slides the row
    into its new parent through one shared-layout morph, and the container it
    lands in appears at full size, silent. A presence animation on that

@@ -58,7 +58,10 @@
 
 /* Subtle hover surface spanning the bullet, content (even when wrapped),
    and any inline row extras (tags, tag input). The row is a wrapping flex
-   container, so the colored area grows naturally with the node. */
+   container, so the colored area grows naturally with the node.
+   It switches instantly, with no transition: the pointer crosses dozens of
+   rows on its way anywhere, and a fade on each reads as lag
+   (design-system.md, rule 3). */
 .outline-item-row:hover,
 .outline-item-row[data-hover-held] {
   background: var(--surface-hover);
