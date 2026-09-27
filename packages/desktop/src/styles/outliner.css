@@ -1939,6 +1939,13 @@ body.outliner-dnd-active * {
   background: var(--surface-hover);
 }
 
+/* Just clicked, and sliding down past the row it added: the pointer belongs
+   to the new row, which takes the wash (AddBlockRow's `settling`). */
+.outline-item-add-row.is-settling {
+  pointer-events: none;
+  background: none;
+}
+
 /* The words beside a labelled + (a tag page's "Add field"). They sit where a
    row's text sits and read as a placeholder: the faint ink an empty editor's
    placeholder uses, darkening with the + on hover. */

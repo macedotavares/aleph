@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import { MOTION } from '../lib/motion.js'
@@ -56,6 +56,27 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
   // True while the caret sits here because it was sent through `focusKey`.
   const sentRef = useRef(false)
 
+  // From a click until this row has slid down past the row it added. The
+  // slide is a transform, and hit-testing follows transforms, so the row
+  // stayed under the pointer, hovered, and carried its wash down with it;
+  // the new row only lit up once the slide ended. While settling the row
+  // lets the pointer through to the new row and shows no wash. Ended by the
+  // slide finishing, or by the timer if nothing slides.
+  const [settling, setSettling] = useState(false)
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const endSettling = useCallback(() => {
+    if (settleTimer.current) clearTimeout(settleTimer.current)
+    settleTimer.current = null
+    setSettling(false)
+  }, [])
+  useEffect(() => () => { if (settleTimer.current) clearTimeout(settleTimer.current) }, [])
+  const add = useCallback(() => {
+    setSettling(true)
+    if (settleTimer.current) clearTimeout(settleTimer.current)
+    settleTimer.current = setTimeout(endSettling, 600)
+    void onAdd()
+  }, [onAdd, endSettling])
+
   useEffect(() => {
     if (!typable || focusKey === undefined) return
     ctx.registerBlock(focusKey, () => {
@@ -79,7 +100,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
     if (e.metaKey || e.ctrlKey || e.altKey) return
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      void onAdd()
+      add()
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       ctx.focusPrev()
@@ -102,16 +123,17 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
       className="outline-item"
       layout="position"
       transition={{ duration: MOTION.base, ease: MOTION.ease }}
+      onLayoutAnimationComplete={endSettling}
     >
       <div
         ref={rowRef}
-        className="outline-item-row outline-item-add-row"
+        className={`outline-item-row outline-item-add-row${settling ? ' is-settling' : ''}`}
         role="button"
         aria-label={label ?? 'Add block'}
         tabIndex={typable ? -1 : undefined}
         data-row-stop={typable && arrowStop ? '' : undefined}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={(e) => { e.stopPropagation(); void onAdd() }}
+        onClick={(e) => { e.stopPropagation(); add() }}
         onKeyDown={typable ? handleKeyDown : undefined}
         onBlur={() => { sentRef.current = false }}
       >
