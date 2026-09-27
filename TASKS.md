@@ -122,7 +122,7 @@ After the queue:
 ### Styling
 
 - [x] [IMPROVEMENT] The clone pill's outline sits too close to its text and looks cramped. Give it more room around the text, keeping the text's position and alignment exactly as they are; only the outline may fall out of line with its neighbours.
-  Status: done 2026-09-27. 3px of room on each side and 1px above and below, given back by the margins: measured in the app, the text doesn't move at rest, with the caret on either side, or on a row that is only a link.
+  Status: done 2026-09-27. 3px of room on each side and 1px above and below, given back by the margins: measured in the app, the text doesn't move at rest, with the caret on either side, or on a row that is only a link. Corners softened to the inline-pill radius, 4px, on your note (2026-09-27).
 - [ ] [IMPROVEMENT] Style the tooltips.
 - [ ] [FEATURE] Allow the user to choose a different subtle tint for the app's chrome (currently blue), picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
 

@@ -1155,7 +1155,8 @@ body.outliner-dnd-active * {
 .clone-pill {
   --pill-pad: 3px;
   border: 1.5px solid transparent;
-  border-radius: 2px;
+  /* The inline-pill radius; 2px read as a hard box around the name. */
+  border-radius: var(--radius-xs);
   padding: 1px var(--pill-pad);
   margin: 0 calc(4px - var(--pill-pad)) 0 calc(-1.5px - var(--pill-pad));
   /* The pill is a selectable atomic unit, not a text region — show the
@@ -1269,7 +1270,7 @@ body.outliner-dnd-active * {
   cursor: default !important;
   user-select: none;
   border: 1.5px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   /* Matches `.clone-pill`: the same room around the text, given back by
      the margins so the text aligns with plain rows. */
   padding: 1px 3px;
