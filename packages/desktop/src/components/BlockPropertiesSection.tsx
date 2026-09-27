@@ -164,6 +164,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                     <PropertyField
                       property={p}
                       placementId={placementId}
+                      // The definition's note: help text in an empty cell.
+                      helpText={defBlock?.block.note}
                       onAddValue={addValue}
                       onRemoveValue={removeValue}
                       onReorderValues={reorderValues}

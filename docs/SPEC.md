@@ -468,6 +468,8 @@ Both kinds are stored in the block's `:PROPERTIES:` drawer in the org file. Both
 
 **Required fields.** A field can be required on one tag and optional on another, so the flag belongs to the binding: the word "required" or "optional" on the field's row in the tag's `Fields`, where a click flips it. It is written as `:REQUIRED:` on the `Fields` container, listing the definitions it marks. An empty required field says "Required" in the block's Properties. A tag that leaves a required field empty prompts for it at once: the row the tag was applied on opens, and the caret goes to the first missing field, where typing starts the value and Escape returns to the row's text. A tag applied to a selection opens each row that misses a field and leaves the caret where it was. Nothing waits on a required field; it asks, and blocks nothing (`docs/plans/required-fields-prompt.md`).
 
+**Help text.** A definition's note (its body text, O6) shows in an empty value cell of that property, in faint ink after the caret position: the note's first line, cut short if it's long, the way Tana shows a field's description. It goes as soon as the cell holds a value.
+
 ### 5.6 Tasks
 
 Any content block can be a task: a checkbox between its bullet and its text, unticked or ticked. In the org file the state is Org's own keyword, first on the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`); only `TODO` and `DONE`, upper case, are read, and a task earns no drawer for it. A heading whose text starts with "TODO " is a task, so typing "TODO " or "[] " first on a row, or in a hoisted title, makes one.

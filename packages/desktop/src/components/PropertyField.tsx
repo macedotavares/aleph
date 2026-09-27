@@ -13,6 +13,8 @@ interface PropertyFieldProps {
   property: BlockProperty
   /** The rendering this field sits in, for its + row's focus key. */
   placementId?: string | undefined
+  /** The property definition's note, shown in the empty cell as help text. */
+  helpText?: string | undefined
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
   onRemoveValue: (valueId: string, propertyId: string) => void
   onReorderValues: (propertyId: string, valueIds: string[]) => void
@@ -20,9 +22,16 @@ interface PropertyFieldProps {
   ancestorIds: string[]
 }
 
+/** A note's first non-blank line, or nothing. */
+function firstLine(note: string | undefined): string | undefined {
+  const line = note?.split('\n').map(l => l.trim()).find(l => l !== '')
+  return line === undefined || line === '' ? undefined : line
+}
+
 export function PropertyField({
   property,
   placementId,
+  helpText,
   onAddValue,
   onRemoveValue,
   onReorderValues,
@@ -124,6 +133,7 @@ export function PropertyField({
             // block's own row (Stage 6).
             focusKey={property.propertyId === null ? undefined : fieldFocusKey(property.blockId, placementId, property.propertyId)}
             escapeTo={property.blockId}
+            placeholder={firstLine(helpText)}
           />
           {showRequiredHint && (
             <span className="property-field-required-hint" title="This property is required on one of the block's tags">

@@ -42,6 +42,12 @@ interface AddBlockRowProps {
    * nothing here again.
    */
   escapeTo?: string | undefined
+  /**
+   * Faint words after the caret position, standing in for what the row
+   * would hold: an empty value cell shows its property's note here, the way
+   * Tana shows a field's description. One line, cut short with an ellipsis.
+   */
+  placeholder?: string | undefined
 }
 
 // Affordance for "create a new block at the end of this list". Mirrors the
@@ -49,7 +55,7 @@ interface AddBlockRowProps {
 // bullets — clicking the row creates an empty block and focuses it.
 // `layout="position"` matches BlockRowShell, so when a click inserts a
 // block above it the "+" slides down with the sibling rows.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
   const typable = onType !== undefined
@@ -155,6 +161,9 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
           <span className="outline-item-add-caret-slot" aria-hidden="true">
             <span className="pill-caret" />
           </span>
+        )}
+        {placeholder !== undefined && (
+          <span className="outline-item-add-label outline-item-add-placeholder">{placeholder}</span>
         )}
       </div>
     </motion.div>

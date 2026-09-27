@@ -1961,6 +1961,16 @@ body.outliner-dnd-active * {
   color: var(--ink-muted);
 }
 
+/* An empty value cell's help text (its property's note): the label's faint
+   ink, on one line, cut short rather than wrapping the cell. */
+.outline-item-add-placeholder {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A + row that can take the caret (an empty value field's) shows focus the
    way every row does: with a caret where its text would start, the drawn one
    `PillWidget` uses. The slot carries the editor's top padding and line box

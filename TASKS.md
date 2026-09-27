@@ -75,7 +75,8 @@ After the queue:
 - [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
-- [ ] [FEATURE] A property definition's note shown as help text in its value cells, as Tana does with field descriptions. Follows O6.
+- [x] [FEATURE] A property definition's note shown as help text in its value cells, as Tana does with field descriptions. Follows O6.
+  Status: done 2026-09-27. An empty value cell shows its definition's note in faint ink after the caret position: the first line, cut short if long. It goes once the cell holds a value.
 - [ ] [IMPROVEMENT] When a tag in use is deleted, the warning offers to replace it with another tag. Plan it: a replace is a merge, so it needs answers for nodes that already carry the other tag, for the fields the old tag bound, and for saved queries, which a rename rewrites and a delete leaves alone ([`docs/plans/tag-deletion.md`](docs/plans/tag-deletion.md)).
 
 ### Search
