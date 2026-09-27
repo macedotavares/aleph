@@ -402,7 +402,8 @@
 
 /* Reference counts sit in a column at the right of the measure, which makes
    them scannable down the page. They stay quiet until the row is under the
-   cursor, so the column reads as texture rather than as a list of badges. */
+   cursor, so the column reads as texture. The brightening is instant, like
+   the row's highlight (design-system.md, rule 3). */
 .outline-item-row .block-reference-count {
   opacity: 0.55;
 }
