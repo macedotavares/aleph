@@ -1137,17 +1137,19 @@ body.outliner-dnd-active * {
    never resizes when the focus outline appears (avoiding a layout
    shift on focus).
 
-   The negative left margin (-1.5px) aligns the pill's text with plain
-   rows: it cancels the left border so the content starts at the same x
-   as regular text. The focused outline therefore bleeds 1.5px into the
-   bullet→text gap, and the caret-left sits flush against the inner
-   border edge. This is an accepted trade-off (alignment over a
-   symmetric caret gap), chosen with the user. The 4px right margin
-   gives the caret-right a gap. */
+   The outline keeps some room around the text (`--pill-pad`), and the
+   margins give that room back, so the text sits exactly where a plain
+   row's does and only the outline reaches past it: the left margin
+   cancels the left border and padding, and the right one leaves the
+   caret-right the 4px gap it always had. The focused outline therefore
+   bleeds into the bullet→text gap. Alignment over a symmetric caret
+   gap is a trade-off chosen with the user. */
 .clone-pill {
+  --pill-pad: 3px;
   border: 1.5px solid transparent;
   border-radius: 2px;
-  margin: 0 4px 0 -1.5px;
+  padding: 1px var(--pill-pad);
+  margin: 0 calc(4px - var(--pill-pad)) 0 calc(-1.5px - var(--pill-pad));
   /* The pill is a selectable atomic unit, not a text region — show the
      default arrow so it reads as a discrete object. The widget's
      surrounding gaps keep `cursor: text` because those ARE caret
@@ -1232,8 +1234,10 @@ body.outliner-dnd-active * {
 /* Visual one-space gap that pushes the pill away from the caret. caretLeft
    shifts the pill right of the line-start caret; caretRight opens room for
    the trailing caret. Only while focused. */
+/* The padding comes out of the caret-left gap, so the text lands where it
+   did before the outline had room. */
 .pill-widget:focus[data-slot="caretLeft"] .clone-pill {
-  margin-left: 0.35em;
+  margin-left: calc(0.35em - var(--pill-pad));
 }
 .pill-widget:focus[data-slot="caretRight"] .clone-pill {
   margin-right: 0.35em;
@@ -1258,8 +1262,10 @@ body.outliner-dnd-active * {
   user-select: none;
   border: 1.5px solid transparent;
   border-radius: 2px;
-  /* Matches `.clone-pill`: -1.5px left aligns text with plain rows. */
-  margin: 0 4px 0 -1.5px;
+  /* Matches `.clone-pill`: the same room around the text, given back by
+     the margins so the text aligns with plain rows. */
+  padding: 1px 3px;
+  margin: 0 1px 0 -4.5px;
 }
 
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link,
