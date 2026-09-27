@@ -804,10 +804,16 @@ export function useOutlinerShortcuts(
     const container = containerRef.current
     if (!container) return
 
+    // The outline's own rows. A properties table's key cells are rows with
+    // placements too (the definitions, drawn as pills), and so are the
+    // References panel's entries and a search node's setup; none of them is
+    // a level of this outline. Counted, a node's open properties table was
+    // the deepest level, so Cmd+→ kept "expanding" its key cells and the
+    // outline stopped opening.
     function rowsInContainer(): HTMLElement[] {
       return Array.from(
         container!.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id]'),
-      )
+      ).filter(row => !row.closest('.block-properties-item, .references-section, .search-setup-panel'))
     }
 
     function depthOfRow(row: HTMLElement): number {
