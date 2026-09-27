@@ -14,6 +14,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Next up
 
+- [ ] [BUG] [CRITICAL] Two clones of one node behave differently. In `showoff.org`, "clone pill inconsistency" is in Home and in 27 September; its children hold the description, in context. In Home, Enter and Tab after the pill add a child to the node; in the day, the same keys make a link-only node. Explain why before touching any code. Filed 2026-09-27.
+
 Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
@@ -63,6 +65,7 @@ After the queue:
 - [ ] [QUESTION] What starts the breadcrumb trail: a root label, an icon, an image? Raised with the sticky breadcrumbs above.
 - [ ] [FEATURE] Honour the OS text expansion shortcuts and the spellchecking that work out of the box in other Electron apps. Four editors set `spellcheck=false` today, with no recorded reason.
 - [ ] [FEATURE] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision.
+- [ ] [IMPROVEMENT] Leave a node's Library placement out of its reference count and out of its References lists. It is an automatic consequence of cloning, not a user action; the Library should become a mostly out-of-sight, functional part of Aleph. Filed 2026-09-27. Two things built so far count it, and would follow: the Shape criterion's "is in more than one place" (2026-09-27, chosen to match the clone bullet), and the clone bullet itself, which a tagged node in Home shows only because of its Library entry.
 - [ ] [IMPROVEMENT] Feedback when a gesture does nothing on purpose (Backspace at the start of a top-level Library row, Enter there, Tab on a first row): a visual bell such as the row wiggling, maybe with a short message that doesn't get in the way, a toast at the bottom right or a status-bar line. Most of these no-ops came with O7. A toast or a status bar is a new visual primitive, so it starts in `design-system.md`.
 
 ### Properties & tags
@@ -76,6 +79,8 @@ After the queue:
   Status: done 2026-09-27. 8px left, measured in the app; the right edge is where it was.
 - [ ] [FEATURE] Default values and system variables in properties.
 - [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
+  Added 2026-09-27: a node with more than one tag tints its bullet with a blend of its tags' colours, keeping the lightness unchanged.
+- [ ] [BUG] Making a `Fields` row by hand under a tag and adding fields under it doesn't work as expected, and the tag shows twice in the Tags list. Filed 2026-09-27.
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
 - [x] [FEATURE] A property definition's note shown as help text in its value cells, as Tana does with field descriptions. Follows O6.
