@@ -12,8 +12,6 @@
 
    MOTION ANSWERS AN ACTION. Controls respond to press and focus, and surfaces
    animate when they appear, because both show the person what changed.
-   Nothing animates on hover in the outline — at that density a transition
-   reads as lag rather than polish.
 
    PRESS IS PHYSICAL. Every control moves half a pixel down and darkens when
    held. It is the cheapest way to make an interface feel built rather than

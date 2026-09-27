@@ -30,7 +30,7 @@ After the queue:
   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
 - **Part 2, publishing**: not started.
 - **Part 4, semantic search**: planned in [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced, with five decisions to take first.
-- **Part 5, interaction polish**: added to [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced. A written plan comes first, and two decisions.
+- **Part 5, interaction polish**: added to [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced. A written plan comes first, and one decision.
 - **Ledgers**: open items in [`architecture-audit.md`](docs/architecture-audit.md) (R3, R4, R5, R6, R9, R12) and [`design-system.md`](docs/design-system.md).
 
 ## Open
@@ -102,6 +102,7 @@ After the queue:
 - [ ] [IMPROVEMENT] Style the tooltips.
 - [ ] [IMPROVEMENT] Make the text caret pulse smoothly and elegantly; today it blinks harshly. Filed 2026-09-27.
   Claude, 2026-09-27: the caret in an editor is the browser's own. CSS sets its colour, and the blink is the system's. Electron 44's Chromium likely supports `caret-animation: manual`, which stops the blink and lets a keyframed `caret-color` fade it in and out; check that first. The pill's caret is drawn by `PillWidget` and would take the same keyframes. A caret style is a visual token, so it starts in `design-system.md`.
+- [ ] [IMPROVEMENT] Hoist animation: the title morphing from the row's position. Three attempts failed in May 2026, all on Tauri's WKWebView; back from Parked 2026-09-27 to be tried on Chromium, with Part 5 of the roadmap. The next attempt starts by measuring the morph's first-frame transform. Notes: `docs/archive/fixes-and-improvements.md:39–58`.
 - [ ] [FEATURE] Allow the user to choose a different subtle tint for the app's chrome (currently blue), picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
 
 ### Org file & data integrity
@@ -129,4 +130,3 @@ Deferred on purpose, each with what would bring it back.
 - [ ] [FEATURE] Part 1 Stage 5, inverse relations: a node that property values point at shows what points at it, under a name (Lardo, the `company` of several `#pessoa`, shows "People: …"), for any property that points at nodes. Today they sit in the References panel as "Appears as company". Parked 2026-09-27. Two shapes were on the table: a live search node ("company is this node") in the Template of the pointed-at nodes' tag, Tana's way, size M, which needs a "this node" clause and templates that copy a search node's query; or a named section under Properties, set as `:INVERSE: People` on the definition, size S, unfiltered. Brings it back: choosing a shape.
 
 - [ ] [IMPROVEMENT] Virtualize the outliner. Trigger: thousands of Library items, or a slow first paint. Foundation first: DnD state out of per-row hooks, selection that survives unmount, a hoist morph whose source row isn't mounted. Notes: `docs/archive/fixes-and-improvements.md:198`.
-- [ ] [IMPROVEMENT] Hoist animation: the title morphing from the row's position. Three attempts failed; the next starts by measuring the morph's first-frame transform. Notes: `docs/archive/fixes-and-improvements.md:39–58`.

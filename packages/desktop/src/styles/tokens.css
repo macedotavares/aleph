@@ -170,8 +170,7 @@
 
   /* ── Motion ────────────────────────────────────────────────────────────
      Motion here answers an action and shows what changed. Nothing animates
-     on its own, and nothing animates on hover in the outline — at this
-     density a hover transition reads as lag, not polish.
+     on its own.
 
      `ease-out` is the workhorse: fast at the start so the response feels
      immediate, settling slowly so it does not snap. */

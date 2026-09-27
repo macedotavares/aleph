@@ -16,7 +16,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Part 2 — Publishing & MVP** | Not started. |
 | **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
 | **Part 4 — Semantic search** | Planned 2026-09-26 from a design brief; not sequenced. Five decisions first. |
-| **Part 5 — Interaction polish** | Added 2026-09-27 from a design brief; not sequenced. A written plan comes first, and two decisions. |
+| **Part 5 — Interaction polish** | Added 2026-09-27 from a design brief; not sequenced. A written plan comes first, and one decision. |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -802,8 +802,9 @@ moved:
   answers an action, and nothing animates on hover in the outline; a move is
   carried by the thing that moves, and presence animations belong to content
   that appears and disappears. The motion language extends these and lands
-  in `design-system.md`, which owns them. The brief's ambient state includes
-  hover, which rule 3 bars in the outline (see Decide first).
+  in `design-system.md`, which owns them. Rule 3 also barred hover
+  animation in the outline; the author dropped that half on 2026-09-27, so
+  the motion language covers hover.
 - **No virtualiser exists.** Virtualization is Parked. §11.3's rule still
   binds animation: exit and layout animations leave the focused row mounted.
 - **Undo records service calls.** The stack is a command log over the data
@@ -822,17 +823,21 @@ moved:
 - **Items already filed** that this Part would take in: the caret (Styling),
   the visual bell for a gesture that does nothing on purpose (Outliner),
   dragging pinned nodes with a live reorder (Sidebar, waiting on R4), and
-  the hoist morph (Parked after three attempts; notes at
+  the hoist morph (Styling; notes at
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
 ### Decide first
 
 - Where Part 5 goes in the order. The plan's item 8 informs it.
-- Whether `design-system.md` rule 3 (no hover animation in the outline)
-  stands. The brief's motion language covers hover.
 
 The rest are the planning pass's own closing questions.
+
+**Settled** *(2026-09-27)*:
+- Hover can animate in the outline. `design-system.md` rule 3 loses its
+  no-hover half.
+- The hoist morph comes back from Parked. Its three attempts ran in May
+  2026 on Tauri's WKWebView, and it has never been tried on Chromium.
 
 ### Proposed stages
 
