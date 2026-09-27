@@ -54,7 +54,7 @@ describe('historyStore', () => {
       const recreated = recorder.calls.filter(c => c.method === 'createPlacement')
       expect(recreated).toHaveLength(1)
       await historyStore.redo()
-      // The redo removes the placement the undo made, not the original id.
+      // The redo removes the placement the undo made.
       expect(removed(recorder)).toEqual(['pl-1'])
       await historyStore.undo()
       expect(recorder.calls.filter(c => c.method === 'createPlacement')).toHaveLength(2)
