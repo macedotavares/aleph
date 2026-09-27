@@ -30,6 +30,7 @@ After the queue:
   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
 - **Part 2, publishing**: not started.
 - **Part 4, semantic search**: planned in [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced, with five decisions to take first.
+- **Part 5, interaction polish**: added to [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced. A written plan comes first, and two decisions.
 - **Ledgers**: open items in [`architecture-audit.md`](docs/architecture-audit.md) (R3, R4, R5, R6, R9, R12) and [`design-system.md`](docs/design-system.md).
 
 ## Open

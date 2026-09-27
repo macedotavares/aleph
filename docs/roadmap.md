@@ -16,6 +16,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Part 2 — Publishing & MVP** | Not started. |
 | **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
 | **Part 4 — Semantic search** | Planned 2026-09-26 from a design brief; not sequenced. Five decisions first. |
+| **Part 5 — Interaction polish** | Added 2026-09-27 from a design brief; not sequenced. A written plan comes first, and two decisions. |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -724,6 +725,128 @@ models come out:
    mode (decided above). Takes in the open global-search items.
 4. **S4 — Meaning in search nodes** (S). A criterion that matches by
    meaning, SPEC §6.7's semantic mode.
+
+---
+
+## Part 5 — Interaction polish
+
+From a design brief the author wrote, added 2026-09-27. Not yet sequenced.
+
+### Goal
+
+Bring Aleph's feel up to Things, iA Writer and macOS system UI. That kind
+of polish lives in micro-animations, layout transitions and small physical
+details, such as a text caret that breathes. Today's caret blinks hard. The
+pass adds no features.
+
+### The planning pass the brief asks for
+
+A written plan and no implementation code, in `docs/plans/ui-polish.md`.
+It reads `CLAUDE.md` and `spec.md` in full first, §10 (Editor & Interaction
+Model) and §11 (Outliner UI) especially, and covers eight things:
+
+1. **Inventory.** Read from the current code, which has moved past the spec
+   in places: what each outliner interaction does today (an instant snap, no
+   transition, the browser's default) and where it feels mechanical or
+   abrupt. Block create, split and merge; indent and outdent; collapse and
+   expand; hoist and unhoist; focus and caret movement; drag and drop;
+   multi-block selection; the References section; @-mention autocomplete.
+2. **Motion language.** A small, named set of principles: what animates and
+   what stays instant (typing is never touched, §10.1); durations and
+   easing, with spring parameters where they fit; how structural changes
+   (create, delete, indent, collapse) differ from ambient state (focus,
+   hover, selection).
+3. **The caret.** How to make it breathe inside a plain contenteditable: a
+   CSS animation on the native caret, or suppressing it and drawing one, and
+   what each costs given that contenteditable owns the DOM selection.
+4. **Technical approach.** CSS transitions and keyframes with custom
+   properties, the Web Animations API, and libraries (motion, react-spring,
+   auto-animate), judged against three constraints: nothing interrupts the
+   write path (§10.1), the focused row stays mounted (§11.3), and undo
+   (§11.6) is never confused by DOM changes an animation makes. One
+   recommendation, with what it rules out and why.
+5. **A prioritised list.** Quick wins (low risk, high visual payoff) and
+   deeper investments (groundwork first), each with its treatment and a
+   rough size.
+6. **The rules.** The plan checked against `CLAUDE.md` (no business logic in
+   components, no orphaned code, and the rest), flagging anything that needs
+   an exception.
+7. **Reduced motion.** Where `prefers-reduced-motion` gates or simplifies
+   each item.
+8. **Timing.** Whether this pass is premature, said plainly.
+
+It ends with the questions the author has to decide before any
+implementation starts.
+
+### Notes from the codebase (Claude, 2026-09-27)
+
+The brief was written away from the code, and some of its premises have
+moved:
+
+- **Aleph is past its first build.** The brief calls it pre-first-build. The
+  outliner it wants polished is complete (Part 3, 2026-09-26), Part 2's
+  publishing is the MVP gap, and Next up has been empty since Stage 5 was
+  parked. Item 8 weighs this pass against Part 2 and Part 1's stages 7–9.
+- **A motion layer exists.** `motion` 12 (what Framer Motion became) is
+  installed, and `MotionConfig reducedMotion="user"` wraps the app in
+  `main.tsx`. Timing tokens in `lib/motion.ts` mirror `--motion-*` and
+  `--ease-*` in `styles/tokens.css`: three durations (120, 180, 280 ms), one
+  cubic-bezier, no springs; reduced motion zeroes the CSS durations. Six
+  components animate through `motion`. Expand and collapse animate height
+  and opacity (`BlockRowShell`), Tab and Shift+Tab slide the row into its
+  new parent on a `layoutId` morph, and the hoist title fades. About 40 CSS
+  transitions and five keyframes cover the rest. Item 4 starts from this
+  layer: keep it, extend it, or replace it, and a replacement has to pay
+  for the migration.
+- **Two motion principles exist.** `design-system.md` rules 3 and 4: motion
+  answers an action, and nothing animates on hover in the outline; a move is
+  carried by the thing that moves, and presence animations belong to content
+  that appears and disappears. The motion language extends these and lands
+  in `design-system.md`, which owns them. The brief's ambient state includes
+  hover, which rule 3 bars in the outline (see Decide first).
+- **No virtualiser exists.** Virtualization is Parked. §11.3's rule still
+  binds animation: exit and layout animations leave the focused row mounted.
+- **Undo records service calls.** The stack is a command log over the data
+  service (`services/history/`: `RecordedLocalDataService` and the `record*`
+  helpers). §11.6 still places it in `useBlockEditor`. DOM changes made by
+  an animation never reach it; the risk left is timing, an undo or a fast
+  keystroke landing mid-animation.
+- **The caret has two halves.** Editors use the browser's native caret. The
+  pill's caret is a drawn element (`.pill-caret` in `outliner.css`) on a
+  1.1 s ease-in-out opacity loop. The Styling item in `TASKS.md` notes that
+  Electron 44's Chromium likely supports `caret-animation: manual`, which
+  stops the native blink so a keyframed `caret-color` can fade it. Item 3
+  checks that first: it would spare drawing a caret over a contenteditable.
+- **There are no tabs.** The brief's "tab switching" has nothing to
+  inventory. The nearest surfaces are sidebar navigation and hoisting.
+- **Items already filed** that this Part would take in: the caret (Styling),
+  the visual bell for a gesture that does nothing on purpose (Outliner),
+  dragging pinned nodes with a live reorder (Sidebar, waiting on R4), and
+  the hoist morph (Parked after three attempts; notes at
+  `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
+  (`:39`); this Part carries that thread.
+
+### Decide first
+
+- Where Part 5 goes in the order. The plan's item 8 informs it.
+- Whether `design-system.md` rule 3 (no hover animation in the outline)
+  stands. The brief's motion language covers hover.
+
+The rest are the planning pass's own closing questions.
+
+### Proposed stages
+
+1. **U1 — The plan** (S). The brief's eight items in
+   `docs/plans/ui-polish.md`; the motion language goes into
+   `design-system.md`. No code.
+2. **U2 — Quick wins** (S–M), chosen by U1. Likely: the caret, if
+   `caret-animation` holds up, and the visual bell's row wiggle (its toast
+   half is a new primitive and starts in `design-system.md`).
+3. **U3 — Deeper investments** (M–L), chosen by U1. Likely: the hoist morph,
+   and live drag reorder of pinned nodes once R4 has made them
+   `OutlineItem`s.
+
+---
 
 ## Cross-roadmap conventions
 
