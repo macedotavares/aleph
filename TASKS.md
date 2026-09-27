@@ -60,7 +60,8 @@ After the queue:
 - [x] [BUG] The "Add field" popover (the Fields picker on a tag page) stays open when you expand a neighbouring field that already existed.
   Status: fixed 2026-09-27. A press anywhere outside the row and its list closes the list, as Escape does; typing brings it back. A bullet keeps the caret in the row, so focus alone never closed it.
 - [ ] [BUG] On a node with two or more tags, removing one left its properties in the suggestion tray until the outline was reloaded. Seen once, not reproduced.
-- [ ] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
+- [x] [IMPROVEMENT] Property tables sit too far in under their Properties heading: bring them about 8px left, keeping the right edge where it is.
+  Status: done 2026-09-27. 8px left, measured in the app; the right edge is where it was.
 - [ ] [FEATURE] Default values and system variables in properties.
 - [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.

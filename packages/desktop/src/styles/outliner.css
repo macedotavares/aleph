@@ -2661,9 +2661,10 @@ body.outliner-dnd-active * {
   border-radius: var(--radius-lg);
   margin-top: 4px;
   margin-bottom: 4px;
-  /* Matches .disclosure-toggle padding-left so the table left edge lines
-     up with the triangle / sibling row bullets. */
-  margin-left: 5px;
+  /* 8px left of the disclosure triangle's column, where it sat until
+     2026-09-27: under its Properties heading it read as indented one step
+     too far. The table is a block, so its right edge stays put. */
+  margin-left: -3px;
   /* Intentionally no `overflow: hidden` — the mention/tag autocomplete
      is rendered inside a value cell and needs to escape the table. The
      last row already drops its border, so corner clipping isn't needed. */
