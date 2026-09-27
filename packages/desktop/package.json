@@ -18,6 +18,7 @@
     "postinstall": "install-electron",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test:e2e": "playwright test"
   },

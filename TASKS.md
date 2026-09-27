@@ -140,7 +140,8 @@ After the queue:
 - [x] [CHORE] `pnpm test` passes but reports 8 unhandled rejections: `SearchClauseRow`'s tests mock `localDataService` without `getOptionsContainer` and `getPropertyValueCounts`, which `loadPropertyValueEntries` calls. Found 2026-09-26.
   Status: fixed 2026-09-27. The mock (in `SearchSetupPanel.save.test.tsx`) answers both with nothing; `pnpm test` reports no errors now.
 - [ ] [CHORE] Tier 3 editor tests for the blur-cleanup ladder, in `OutlineItem` and in a value's `RowGestures.onBlur`: an empty block is trashed; one with children, tags or other renderings is kept; a sole link becomes a clone. Needs a small `renderInOutliner` mock factory. Notes: `docs/archive/fixes-and-improvements.md:202`.
-- [ ] [CHORE] Performance tests for the org → SQLite pipeline: parse, load and serialize at 1k and 5k blocks, and round-trip counts. The archived sketch targets Rust; its matrix applies to `packages/org`. Notes: `docs/archive/fixes-and-improvements.md:350–399`.
+- [x] [CHORE] Performance tests for the org → SQLite pipeline: parse, load and serialize at 1k and 5k blocks, and round-trip counts. The archived sketch targets Rust; its matrix applies to `packages/org`. Notes: `docs/archive/fixes-and-improvements.md:350–399`.
+  Status: done 2026-09-27, `org-sync/pipeline-perf.test.ts`. The round trips always run (1000 flat, 500 nested, 1000 with a value each: counts kept, a second pass changes nothing). The timings run on demand, `pnpm test:perf`, with the sketch's floors; today 5000 blocks load in about 220ms against a 60s floor.
 
 ## Parked
 
