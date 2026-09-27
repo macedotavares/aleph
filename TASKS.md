@@ -18,8 +18,7 @@ Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
 
-1. **Part 1, Stage 5 — Inline inverse relations on the referenced block** (S). Plan first in `docs/plans/`.
-   - [ ] [FEATURE] A `#project` shows the tasks that point at it as a named section ("Tasks: …"), where today they sit in the generic "Appears as property" group.
+Nothing queued: Stage 5 was parked 2026-09-27 (see Parked).
 
 After the queue:
 
@@ -123,6 +122,8 @@ After the queue:
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [FEATURE] Part 1 Stage 5, inverse relations: a node that property values point at shows what points at it, under a name (Lardo, the `company` of several `#pessoa`, shows "People: …"), for any property that points at nodes. Today they sit in the References panel as "Appears as company". Parked 2026-09-27. Two shapes were on the table: a live search node ("company is this node") in the Template of the pointed-at nodes' tag, Tana's way, size M, which needs a "this node" clause and templates that copy a search node's query; or a named section under Properties, set as `:INVERSE: People` on the definition, size S, unfiltered. Brings it back: choosing a shape.
 
 - [ ] [IMPROVEMENT] Virtualize the outliner. Trigger: thousands of Library items, or a slow first paint. Foundation first: DnD state out of per-row hooks, selection that survives unmount, a hoist morph whose source row isn't mounted. Notes: `docs/archive/fixes-and-improvements.md:198`.
 - [ ] [IMPROVEMENT] Hoist animation: the title morphing from the row's position. Three attempts failed; the next starts by measuring the morph's first-frame transform. Notes: `docs/archive/fixes-and-improvements.md:39–58`.

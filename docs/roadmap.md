@@ -192,6 +192,14 @@ settled, and #3 and #4 wait for the stages that touch them.
 
 ### Stage 5 — Inline inverse relations on the referenced block (S)
 
+**Parked 2026-09-27** (`TASKS.md`, Parked). The feature is general: any
+property whose values point at nodes. Planning found the grouping already
+there (References → "Appears as company"); what is left is the name and
+the placement. The shape is undecided: a search node with a "this node"
+clause in the pointed-at tag's Template, or `:INVERSE:` on the
+definition feeding a section under Properties. The write-up below
+predates both.
+
 **Goal**: when you open a `#project`, its tasks appear *inline* as
 a typed backlink section ("Tasks: …"), not buried in a generic
 "Appears as property" group.
@@ -294,7 +302,7 @@ prior value returns.
 ### Suggested order
 
 ```
-1, 2, 3, 4, 6 (done) → 5 → 8 → 7 → 9
+1, 2, 3, 4, 6 (done) → 8 → 7 → 9   (5 parked)
 ```
 
 Rationale:
