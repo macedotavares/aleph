@@ -3,6 +3,7 @@ import type { BlockWithPlacement } from '@aleph/shared'
 import { useSearchBlocks } from './useSearchBlocks.js'
 import { useSearchTags } from './useSearchTags.js'
 import { formatBlockLabel } from '../lib/calendar.js'
+import { isModKey } from '../lib/keys.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -101,7 +102,7 @@ export function useMentionTagPopups({
         // handler, which is what closes the tag query.
       }
       if (mentionQuery !== null) {
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        if (e.key === 'Enter' && isModKey(e)) {
           e.preventDefault()
           void createAndMentionBlock()
           return true

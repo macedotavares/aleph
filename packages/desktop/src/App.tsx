@@ -26,6 +26,7 @@ import { useCaretHold } from './hooks/useCaretHold.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
 import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { SectionIcon } from './components/SectionIcon.js'
+import { isModKey } from './lib/keys.js'
 import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
@@ -51,7 +52,7 @@ function MainTitlebar({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       // Cmd/Ctrl + [ = back, Cmd/Ctrl + ] = forward (Finder/Safari convention)
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+      if (isModKey(e) && !e.shiftKey && !e.altKey) {
         if (e.key === '[') { e.preventDefault(); navigateBack() }
         else if (e.key === ']') { e.preventDefault(); navigateForward() }
       }
@@ -300,7 +301,7 @@ function AppContent() {
   // built-in find-in-page so the modal owns the shortcut.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+      if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         setSearchOpen(true)
       }
@@ -317,7 +318,7 @@ function AppContent() {
   }, [bump])
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (!(e.metaKey || e.ctrlKey)) return
+      if (!isModKey(e)) return
       const key = e.key.toLowerCase()
       if (key === 'z') {
         // Don't fight inputs/textareas (e.g. tag-name field) — they get their

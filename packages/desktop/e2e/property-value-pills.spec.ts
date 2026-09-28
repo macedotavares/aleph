@@ -207,10 +207,10 @@ test.describe('the removed-field tray', () => {
 })
 
 test.describe('removing a text value', () => {
-  test('Cmd+Backspace hands the caret to the pill before it', async () => {
+  test('Cmd+Shift+Backspace hands the caret to the pill before it', async () => {
     await withDraft(async (page) => {
       await valuesOf(page, 'status').nth(2).locator('.block-editor-input').click()
-      await page.keyboard.press('Meta+Backspace')
+      await page.keyboard.press('Meta+Shift+Backspace')
       await expect(valuesOf(page, 'status')).toHaveCount(2)
       await expect.poll(() => focused(page)).toMatchObject({ pill: true, slot: 'caretRight' })
     })
@@ -219,7 +219,7 @@ test.describe('removing a text value', () => {
   test('removing the first value hands the caret to the next one', async () => {
     await withDraft(async (page) => {
       await valuesOf(page, 'status').nth(0).locator('.block-editor-input').click()
-      await page.keyboard.press('Meta+Backspace')
+      await page.keyboard.press('Meta+Shift+Backspace')
       await expect(valuesOf(page, 'status')).toHaveCount(2)
       await expect.poll(() => focused(page)).toMatchObject({ pill: true, slot: 'caretLeft' })
     })

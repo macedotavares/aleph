@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { renderEditorHtml } from '../lib/editor-dom.js'
+import { isModKey } from '../lib/keys.js'
 
 // Window between focus and the first input event during which we'll fire
 // the "editing in N places" warning. Keeps it transient — the badge
@@ -274,6 +275,17 @@ export function usePillModeEditor({
 
       const { onDetach, onReifyOnType, onTagKey, onEnter, delegateKeyDown } = callbacksRef.current
 
+      // Cmd or Opt+←/→ go to that side of the pill in one press, the ends of
+      // its line, with no stop on the pill. Cmd+Opt is the outline's
+      // progressive expand and collapse, at the window.
+      if (pill && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (isModKey(e) || e.altKey) && !e.shiftKey) {
+        e.preventDefault()
+        if (isModKey(e) && e.altKey) return
+        setIsPillSelected(false)
+        setCaretAtPillSide(e.key === 'ArrowLeft' ? 'left' : 'right')
+        return
+      }
+
       // 1 + 2: pill currently selected.
       if (isPillSelected) {
         if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -297,10 +309,14 @@ export function usePillModeEditor({
         setIsPillSelected(false)
       }
 
-      // 3: Cmd/Ctrl + Backspace/Delete → immediate detach.
-      if ((e.key === 'Backspace' || e.key === 'Delete') && (e.metaKey || e.ctrlKey)) {
+      // 3: Cmd+Shift+Backspace/Delete → detach, as it deletes a row from the
+      // editor. Plain Cmd+Backspace deletes to the start of the line, as in
+      // text: the pill, when the caret is to its right. Cmd+Delete, to the
+      // end: the pill, from its left.
+      if ((e.key === 'Backspace' || e.key === 'Delete') && isModKey(e)) {
         e.preventDefault()
-        void onDetach()
+        const left = caretIsAtPillLeft()
+        if (e.shiftKey || (e.key === 'Backspace' ? !left : left)) void onDetach()
         return
       }
 

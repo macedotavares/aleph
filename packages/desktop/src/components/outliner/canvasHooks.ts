@@ -19,6 +19,7 @@ import {
   recordReifyPlacementToWrapper,
 } from '../../services/history/index.js'
 import { maybeCollapseWrapper } from '../../lib/wrapper-collapse.js'
+import { isMacContextClick, isModKey } from '../../lib/keys.js'
 import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
 
 // Marquee (rectangle) selection. Mousedown on outliner whitespace starts a
@@ -122,7 +123,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     }
 
     function handleMouseDown(e: MouseEvent) {
-      if (e.button !== 0) return
+      if (e.button !== 0 || isMacContextClick(e)) return
       if (!(e.target instanceof HTMLElement)) return
       // Sidebar and titlebar clicks are owned by the chrome — never start a
       // marquee from there. The titlebar matters now that content scrolls
@@ -134,7 +135,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       if (e.target.closest('.overlay-surface')) return
 
       const row = rowAt(e.target)
-      const modified = e.metaKey || e.ctrlKey
+      const modified = isModKey(e)
 
       // Cmd: a click toggles the row, a drag adds a marquee's rows. With
       // nothing selected yet, the row being edited joins first, so the
@@ -365,7 +366,7 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
 // Returns the dialog a delete of Library rows may open, for the canvas to
 // render.
 export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement>): React.ReactNode {
-  const { selectedIds, clear, actionsRef } = useSelectionContext()
+  const { selectedIds, setSelectedIds, clear, anchorRef, actionsRef } = useSelectionContext()
   const { requestDissolve, confirmDialog } = useLibraryDissolve()
   const requestDissolveRef = useRef(requestDissolve)
   requestDissolveRef.current = requestDissolve
@@ -712,6 +713,28 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       selectedBlockIds: () => structuralRows().map((r) => r.dataset.rowBlockId!).filter(Boolean),
     }
 
+    // Shift+↑/↓ grow or shrink the selection a row at a time. The anchor,
+    // the row it started from, stays; the far end moves. Shift+↑/↓ from
+    // the edge of a row's text starts it (`useKeyboardRowSelection`).
+    function extendSelection(dir: -1 | 1) {
+      const container = containerRef.current
+      if (!container) return
+      const rows = visibleRows(container)
+      const keys = rows.map((r) => r.dataset.rowKey ?? '')
+      const selected = keys.flatMap((k, i) => (selectedIdsRef.current.has(k) ? [i] : []))
+      const first = selected[0]
+      const last = selected[selected.length - 1]
+      if (first === undefined || last === undefined) return
+      let anchor = keys.indexOf(anchorRef.current ?? '')
+      if (anchor < 0) anchor = first
+      const head = last - anchor >= anchor - first ? last : first
+      const next = head + dir
+      if (next < 0 || next >= keys.length) return
+      anchorRef.current = keys[anchor]!
+      setSelectedIds(new Set(keys.slice(Math.min(anchor, next), Math.max(anchor, next) + 1)))
+      rows[next]!.scrollIntoView({ block: 'nearest' })
+    }
+
     function handleKeyDown(e: KeyboardEvent) {
       if (selectedIdsRef.current.size === 0) return
       // Real form fields keep their keys (tag input, property values). A
@@ -726,19 +749,23 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
         e.preventDefault()
         e.stopPropagation()
         void deleteSelected()
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 'ArrowUp') {
+      } else if (isModKey(e) && e.key === 'ArrowUp') {
         e.preventDefault()
         e.stopPropagation()
         void moveSelected('up')
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 'ArrowDown') {
+      } else if (isModKey(e) && e.key === 'ArrowDown') {
         e.preventDefault()
         e.stopPropagation()
         void moveSelected('down')
+      } else if (e.shiftKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault()
+        e.stopPropagation()
+        extendSelection(e.key === 'ArrowUp' ? -1 : 1)
       } else if (e.key === 'Tab') {
         e.preventDefault()
         e.stopPropagation()
         void (e.shiftKey ? outdentSelected() : indentSelected())
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      } else if (isModKey(e) && e.key === 'Enter') {
         e.preventDefault()
         e.stopPropagation()
         void toggleSelectedTasks()
@@ -754,7 +781,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       window.removeEventListener('keydown', handleKeyDown, true)
       actionsRef.current = null
     }
-  }, [containerRef, clear, bump, actionsRef])
+  }, [containerRef, clear, bump, actionsRef, setSelectedIds, anchorRef])
 
   return confirmDialog
 }
@@ -1005,7 +1032,7 @@ export function useOutlinerShortcuts(
     }
 
     function onKeyDown(e: KeyboardEvent) {
-      if (!(e.metaKey || e.ctrlKey)) return
+      if (!isModKey(e)) return
       // Don't steal the keystroke if focus moved to a dialog, popover,
       // sidebar, etc. We allow body as a fallback so the user doesn't have
       // to be focused on a row for global gestures (toggle-all, hoist-up).
@@ -1114,6 +1141,11 @@ export function useFocusKeeper(
   containerRef: React.RefObject<HTMLDivElement>,
   viewKey: string | null,
 ): void {
+  // Rows selected from the keyboard (Shift+↑/↓ past a row's text) leave
+  // focus on purpose: the selection holds the keyboard.
+  const { selectedIds } = useSelectionContext()
+  const selectingRef = useRef(false)
+  selectingRef.current = selectedIds.size > 0
   // The hoisted block of the view the remembered row belonged to. When the
   // view changes under a lost focus, the old row's index means nothing:
   // resume on the block we just left (it is a row in the parent view after
@@ -1190,7 +1222,7 @@ export function useFocusKeeper(
       timer = window.setTimeout(() => {
         timer = null
         if (!focusIsLost()) return
-        if (Date.now() - deliberateAt < DELIBERATE_MS) {
+        if (Date.now() - deliberateAt < DELIBERATE_MS || selectingRef.current) {
           suspended = true
           return
         }
@@ -1221,7 +1253,7 @@ export function useFocusKeeper(
     function onKeyDownCapture(e: KeyboardEvent) {
       if (!container!.contains(document.activeElement)) return
       // Escape is "stop editing". Any other key means a focus loss that
-      // follows is the key's doing (Cmd+Backspace deleting the row), not the
+      // follows is the key's doing (Cmd+Shift+Backspace deleting the row), not the
       // click that came before it.
       deliberateAt = e.key === 'Escape' ? Date.now() : 0
     }

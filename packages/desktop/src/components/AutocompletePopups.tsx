@@ -7,6 +7,7 @@ import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { chromeInset } from '../lib/chrome.js'
+import { isModKey } from '../lib/keys.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
@@ -285,7 +286,7 @@ export function SelectionMentionAutocomplete({
     }
     if (e.key === 'Enter') {
       e.preventDefault()
-      if ((e.metaKey || e.ctrlKey) || selectedIndex === -1) {
+      if (isModKey(e) || selectedIndex === -1) {
         onCreate()
       } else {
         const r = results[selectedIndex]

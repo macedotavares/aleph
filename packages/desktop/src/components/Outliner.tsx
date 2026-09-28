@@ -35,6 +35,8 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { deleteTagQuery, deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
+import { isModKey } from '../lib/keys.js'
+import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { useTags } from '../hooks/useTags.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { commitTagName } from '../services/tag-names.js'
@@ -275,7 +277,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       }
     }
     // Cmd+Enter → the checkbox, as on the row (O8).
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    if (e.key === 'Enter' && isModKey(e)) {
       e.preventDefault()
       taskCmdEnterRef.current()
       return
@@ -291,14 +293,27 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       e.preventDefault()
       return
     }
-    // The title is the row above the first one: plain ArrowUp / ArrowDown
-    // move between rows exactly as they do in a row's editor
-    // (`useBlockEditor`), caret column kept.
-    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !(e.metaKey || e.ctrlKey)) {
+    // The title is the row above the first one: ArrowUp / ArrowDown move
+    // between rows as they do in a row's editor (`useBlockEditor`): a visual
+    // line at a time, leaving from the first or last, x kept; Opt by
+    // paragraph. Shift only selects text: the title is not a row to select.
+    const el = ref.current
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && el && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      const up = e.key === 'ArrowUp'
+      if (e.altKey) {
+        if (!window.getSelection()?.isCollapsed || !caretAtTextEdge(el, up ? 'start' : 'end')) return
+        e.preventDefault()
+        if (up) ctx.focusPrev('start')
+        else ctx.focusNext('end')
+        return
+      }
+      const line = caretLine(el)
+      if (line && !(up ? line.first : line.last)) return
+      if ((up ? ctx.peekPrev() : ctx.peekNext()) === null) return
       e.preventDefault()
-      const col = ref.current ? getCursorOffset(ref.current) : undefined
-      if (e.key === 'ArrowUp') ctx.focusPrev(col)
-      else ctx.focusNext(col)
+      const landing = { x: verticalGoalX(line?.x ?? el.getBoundingClientRect().left) }
+      if (up) ctx.focusPrev(landing)
+      else ctx.focusNext(landing)
       return
     }
     // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —

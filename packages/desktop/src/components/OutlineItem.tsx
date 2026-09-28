@@ -1378,11 +1378,10 @@ export function OutlineItem({
           ])
         }
       : undefined,
-    // Cmd/Ctrl+Backspace inside the editor → "delete this instance".
+    // Cmd+Shift+Backspace inside the editor → "delete this instance".
     // Reuses the same smart detach-or-trash logic as the right-click menu
     // and marquee Delete (handleDeleteBlock), so undo + focus restoration
-    // are identical. Without this, Cmd+Backspace would clear the block's
-    // content and propagate the erasure to every other rendering.
+    // are identical.
     onDeleteInstance: onDeleteRow,
   })
 

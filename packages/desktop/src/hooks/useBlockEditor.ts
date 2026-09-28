@@ -18,6 +18,9 @@ import {
 } from '../lib/editor-dom.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { ringRowBell } from '../lib/row-bell.js'
+import { isModKey } from '../lib/keys.js'
+import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
+import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -40,10 +43,8 @@ interface UseBlockEditorProps {
   onBackspaceEmpty: () => void
   onMergeWithPrev: (currentContent: string) => void
   onMergeWithNext: () => void
-  // Cmd/Ctrl+Backspace or Cmd/Ctrl+Delete — "delete this instance" gate.
-  // Without this, the browser's native line-delete runs against the
-  // contentEditable, which propagates the cleared content to every clone
-  // of this block. The row owner wires this to:
+  // Cmd+Shift+Backspace or Cmd+Shift+Delete — "delete this instance". The
+  // row owner wires this to:
   //   - OutlineItem: detach the placement (or smart-trash if singleton).
   //   - PropertyValueOutlineItem: remove the property value entry.
   onDeleteInstance?: (() => void | Promise<void>) | undefined
@@ -102,6 +103,7 @@ export function useBlockEditor({
   onTaskPrefix,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
+  const selectRowFrom = useKeyboardRowSelection()
   const { bump } = useDataVersion()
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Set when `?` turns the row into a search node; read and cleared by the
@@ -405,7 +407,7 @@ export function useBlockEditor({
         e.preventDefault()
 
         // Cmd+Enter → the row's checkbox (O8).
-        if (e.metaKey || e.ctrlKey) {
+        if (isModKey(e)) {
           handlersRef.current.onToggleTask?.()
           return
         }
@@ -461,15 +463,14 @@ export function useBlockEditor({
         return
       }
 
-      // Cmd/Ctrl+Backspace / Cmd/Ctrl+Delete — "delete this instance".
-      // macOS's native Cmd+Backspace deletes to start-of-line, which against
-      // a contentEditable mutates the block's content and propagates the
-      // erasure to every other rendering of the same block. We intercept
-      // before the browser sees the keystroke and call the row owner's
-      // onDeleteInstance, which detaches the placement (or removes the
-      // property value) without touching `blocks.content`. Falls through
-      // to plain Backspace handling when the row didn't supply a callback.
-      if ((e.key === 'Backspace' || e.key === 'Delete') && (e.metaKey || e.ctrlKey)) {
+      // Cmd+Shift+Backspace / Cmd+Shift+Delete — "delete this instance", as
+      // Workflowy deletes a row. The row owner's onDeleteInstance detaches
+      // the placement (or removes the property value) without touching
+      // `blocks.content`. Plain Cmd+Backspace and Cmd+Delete are the Mac's
+      // delete to the start and end of the line, and reach the text below;
+      // at the edge of the text they merge rows, as Backspace does. Falls
+      // through to that when the row didn't supply a callback.
+      if ((e.key === 'Backspace' || e.key === 'Delete') && isModKey(e) && e.shiftKey) {
         const cb = handlersRef.current.onDeleteInstance
         if (cb) {
           e.preventDefault()
@@ -526,48 +527,70 @@ export function useBlockEditor({
         return
       }
 
-      // Cmd/Ctrl+Shift+↑/↓ — move block among siblings. The plain Cmd+↑/↓
-      // pair is reserved for collapse / expand on the focused row (handled
-      // by useOutlinerShortcuts at the outliner level — we let the event
-      // through to the window listener instead of consuming it here).
-      if (
-        (e.key === 'ArrowUp' || e.key === 'ArrowDown')
-        && (e.metaKey || e.ctrlKey)
-        && e.shiftKey
-      ) {
-        e.preventDefault()
-        if (e.key === 'ArrowUp') handlersRef.current.onMoveUp()
-        else handlersRef.current.onMoveDown()
-        return
-      }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const up = e.key === 'ArrowUp'
+        // Cmd+Shift+↑/↓ — move block among siblings.
+        if (isModKey(e) && e.shiftKey) {
+          e.preventDefault()
+          if (up) handlersRef.current.onMoveUp()
+          else handlersRef.current.onMoveDown()
+          return
+        }
+        // Cmd+↑/↓ collapse and expand, at the outline's window listener
+        // (`useOutlinerShortcuts`). Ctrl on the Mac is the system's.
+        if (e.metaKey || e.ctrlKey) return
 
-      // Plain ArrowUp/Down moves caret between rows; with Cmd/Ctrl held,
-      // the outliner's collapse/expand shortcut takes over instead.
-      if (e.key === 'ArrowUp' && !(e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        const col = getCursorOffset(el)
-        ctx.focusPrev(col)
-        return
-      }
+        // Shift+↑/↓ (and Shift+Opt) extend the text selection natively. Once
+        // it reaches the start or end of the text, the next press selects
+        // the row.
+        if (e.shiftKey) {
+          if (!caretAtTextEdge(el, up ? 'start' : 'end')) return
+          e.preventDefault()
+          selectRowFrom(el, up ? 'up' : 'down', serializeEditorDOM(el).length === 0)
+          return
+        }
 
-      if (e.key === 'ArrowDown' && !(e.metaKey || e.ctrlKey)) {
+        // Opt+↑/↓ move by paragraph, natively. A row is a paragraph: from
+        // its start, Opt+↑ goes to the start of the row above; from its
+        // end, Opt+↓ to the end of the row below.
+        if (e.altKey) {
+          const sel = window.getSelection()
+          if (!sel?.isCollapsed || !caretAtTextEdge(el, up ? 'start' : 'end')) return
+          e.preventDefault()
+          if (up) ctx.focusPrev('start')
+          else ctx.focusNext('end')
+          return
+        }
+
+        // Plain ↑/↓ move a visual line, natively, and leave the row from its
+        // first or last line, keeping the caret's x. With no row to go to, ↑
+        // takes the caret to the start of the text, as the Mac does. An
+        // empty row has no line to measure: it is one line, at its left.
+        const line = caretLine(el)
+        if (line && !(up ? line.first : line.last)) return
+        const landing = { x: verticalGoalX(line?.x ?? el.getBoundingClientRect().left) }
+        if (up) {
+          if (ctx.peekPrev() === null) return
+          e.preventDefault()
+          ctx.focusPrev(landing)
+          return
+        }
         e.preventDefault()
-        const col = getCursorOffset(el)
         // On the outline's last row, the caret first goes to the end of the
         // text, and only the next ArrowDown leaves for the references below:
         // from the end, Enter adds a row.
         const next = ctx.peekNext()
         const inReferences = el.closest('.references-section') !== null
         const leavesOutline = next === null || (!inReferences && next.closest('.references-section') !== null)
-        if (leavesOutline && col < (el.textContent ?? '').length) {
+        if (leavesOutline && !caretAtTextEdge(el, 'end')) {
           setCursorAtEnd(el)
           return
         }
-        ctx.focusNext(col)
+        ctx.focusNext(landing)
         return
       }
     },
-    [ctx, divRef, closeMention, closeTag, saveContent],
+    [ctx, divRef, closeMention, closeTag, saveContent, selectRowFrom],
   )
 
   const handleInput = useCallback(() => {

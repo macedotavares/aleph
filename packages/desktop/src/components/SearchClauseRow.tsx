@@ -440,7 +440,7 @@ function RelationClauseEditor({
             decorationOverrides={{ ...listingRow({ editors: true }), notes: false }}
             // A clone of the node, as a property value that names a block is:
             // the diamond pill, collapsed until opened, and every way of
-            // removing it (Backspace on the pill, Cmd+Backspace, the menu's
+            // removing it (Backspace on the pill, Cmd+Shift+Backspace, the menu's
             // Delete) takes it out of the search and leaves the node alone.
             collapseKey={`searchvalue:${row.block.id}`}
             asClonePill

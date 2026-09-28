@@ -12,6 +12,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
+- [IMPROVEMENT] when adding new (untagged) values to tag-scoped properties, Aleph automatically adds the expected tag. I like it, but find it slightly intrusive. wouldn't it be better to show a "tag as #tag" button?
+
 ## Next up
 
 Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
@@ -42,12 +44,14 @@ After the queue:
   Claude, 2026-09-28, later: diagnosed, and half fixed. Deleting the row put the caret at the start of the row above, which is what turned a further Backspace into a merge; the general delete now puts it at the end, as Backspace on an empty row does. The skipped space is the pill surface: a row that trims to a sole link runs as a pill, and its Backspace selects the pill from anywhere to its right, space or no space. The fix is ten lines, planned in [`docs/plans/pill-backspace.md`](docs/plans/pill-backspace.md), with one question; it waits for your go, per the note above.
 - [x] [IMPROVEMENT] Progressive expand and collapse move to Cmd+Opt+→/←, so plain Cmd+→/← move the caret to the ends of the line again, as in every Mac text field. Asked 2026-09-28.
   Status: done 2026-09-28. Cmd+↑/↓ still open and close the focused row. `e2e/progressive-expand.spec.ts` covers both the new keys and the caret keys.
-- [ ] [QUESTION] Other keys Aleph takes from the Mac's text habits. Audited 2026-09-28, each confirmed in the app:
+- [x] [QUESTION] Other keys Aleph takes from the Mac's text habits. Audited 2026-09-28, each confirmed in the app:
   1. Cmd+Backspace (and Cmd+Delete) deletes the whole row; on the Mac it deletes to the start (end) of the line. With the caret after the "s" of "second row", the row went. Proposed: Cmd+Shift+Backspace deletes the row, as in Workflowy, and Cmd+Backspace edits the text. A pill row needs its own answer (pill surface, plan first).
   2. Plain ↑/↓ leave a wrapped row from any line: from the first of nine lines, ↓ went to the next row. Proposed: leave only from the first or last visual line.
   3. Shift+↑/↓ and Opt+↑/↓ leave the row and drop the selection; on the Mac they extend the selection by a line, or move by paragraph. Proposed: native inside the text; whether Shift+↑/↓ at the edge starts a row selection is your call.
   4. Every shortcut takes Cmd or Ctrl, so on the Mac Ctrl+F opens search (it moves the caret one character forward) and Ctrl+Y redoes (it pastes back what Ctrl+K cut). Proposed: Cmd on the Mac, Ctrl elsewhere, through one helper.
   Kept, as outliner habits: Cmd+↑/↓ collapse and expand, Cmd+Shift+↑/↓ move the row, Cmd+. hoists, Shift+Enter makes a first child, Cmd+F opens Aleph's search.
+  Your answer, 2026-09-28: all four, by best judgement.
+  Status: done 2026-09-28. (1) Cmd+Shift+Backspace (or Delete) deletes the row. Cmd+Backspace deletes to the start of the line, and at the start of a row joins it to the row above, as Backspace does. On a pill row, Cmd+Backspace takes the pill from its right, Cmd+Delete from its left. (2) ↑/↓ go through a wrapped row a line at a time and land on the next row's nearest line at the same x, which a run of presses keeps past short rows. (3) Shift+↑/↓ select text; at the start or end of the text, the next press selects the row, and from there Shift+↑/↓ grow or shrink the selection a row at a time, as in Tana and Logseq. Opt+↑/↓ go by paragraph, a row being one. (4) Cmd on the Mac, Ctrl elsewhere, and a Ctrl+click on the Mac is a right-click. Also: Cmd or Opt+←/→ go to either side of a pill in one press. `e2e/mac-text-keys.spec.ts`.
 - [ ] [BUG] Cmd+Right blanks the outline below a point. In the calendar, start with 2026 collapsed and press Cmd+Right four times: everything below "Friday, 25 September" goes blank; scrolling a few pixels brings it all back. Maybe anywhere a large outline is fully expanded. Same gesture as the item above.
   Not reproduced 2026-09-27 in the hidden test window (its screenshots paint afresh, so a paint glitch may not show there). The fourth press is the one that opens the first properties tables, right below "Friday, 25 September": worth watching whether it still happens now the item above is fixed.
   The gesture is Cmd+Opt+Right since 2026-09-28.

@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { openUrl } from '../lib/ipc.js'
 import { normalizeAutoLinkUrl } from '../lib/render-links.js'
+import { isModKey } from '../lib/keys.js'
 
 /** Returns a mouseDown handler that opens an `.auto-link` span's URL in
  * the OS default browser when the user holds Cmd (mac) / Ctrl (others).
@@ -17,7 +18,7 @@ import { normalizeAutoLinkUrl } from '../lib/render-links.js'
  * fires. */
 export function useAutoLinkClick() {
   return useCallback((e: ReactMouseEvent<HTMLElement>) => {
-    if (!e.metaKey && !e.ctrlKey) return
+    if (!isModKey(e)) return
     const span = (e.target as HTMLElement).closest('.auto-link') as HTMLElement | null
     if (!span) return
     const raw = (span.textContent ?? '').trim()

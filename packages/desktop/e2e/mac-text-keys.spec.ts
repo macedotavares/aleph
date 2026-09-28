@@ -1,0 +1,220 @@
+// The Mac's text keys reach the text (2026-09-28).
+//
+// Cmd+Backspace deletes to the start of the line, and Cmd+Shift+Backspace
+// deletes the row. ↑/↓ move a line at a time through a wrapped row, keeping
+// the caret's x, and leave it from its first or last line. Shift+↑/↓ select
+// text, then rows; Opt+↑/↓ go by paragraph, a row being one. On the Mac,
+// Ctrl keeps its Emacs-style keys.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith } from './workspace.js'
+import type { Page } from 'playwright'
+
+const STAMP = '[2026-09-28 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+const LONG = `Wrapped ${'words that run on '.repeat(24)}end`
+
+const TREE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+*** Bravo
+*** ${LONG}
+*** Delta
+`
+
+const org = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+
+const text = (page: Page, start: string) =>
+  page.locator('.block-editor-input', { hasText: new RegExp(`^${start}`) }).first()
+
+/** The focused editor's text, the caret's offset, and its line among the editor's lines. */
+async function caret(page: Page) {
+  return page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    const sel = window.getSelection()!
+    const pre = document.createRange()
+    pre.selectNodeContents(el)
+    pre.setEnd(sel.focusNode!, sel.focusOffset)
+    const all = document.createRange()
+    all.selectNodeContents(el)
+    const tops: number[] = []
+    for (const r of all.getClientRects()) {
+      if (r.height > 0 && !tops.some((t) => Math.abs(t - r.top) < 2)) tops.push(r.top)
+    }
+    tops.sort((a, b) => a - b)
+    // Measured by the character after the caret: at a soft wrap, a collapsed
+    // range reports the end of the line above.
+    const node = sel.focusNode!
+    const probe = document.createRange()
+    if (node.nodeType === Node.TEXT_NODE && sel.focusOffset < (node as Text).length) {
+      probe.setStart(node, sel.focusOffset)
+      probe.setEnd(node, sel.focusOffset + 1)
+    } else {
+      probe.setStart(node, sel.focusOffset)
+    }
+    const box = probe.getClientRects()[0] ?? el.getBoundingClientRect()
+    return {
+      text: el.isContentEditable ? (el.textContent ?? '') : null,
+      offset: pre.toString().length,
+      line: tops.filter((t) => t <= box.top + 2).length - 1,
+      lines: tops.length,
+      x: box.left,
+      selection: sel.toString(),
+    }
+  })
+}
+
+async function selectedRows(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.outline-item-row.is-selected .block-editor-input')]
+      .map((el) => (el.textContent ?? '').trim()),
+  )
+}
+
+test('Cmd+Backspace deletes to the start of the line; Cmd+Shift+Backspace deletes the row', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Bravo').click()
+    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Meta+Backspace')
+    await expect(text(page, 'vo$')).toBeVisible()
+    await expect.poll(() => org(ws.dir)).toContain('*** vo\n')
+
+    await page.keyboard.press('Meta+Shift+Backspace')
+    await expect(text(page, 'vo$')).toHaveCount(0)
+    await expect.poll(() => org(ws.dir)).not.toContain('*** vo\n')
+    await expect(text(page, 'Alpha$')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Cmd+Backspace at the start of a row joins it to the row above', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Bravo').click()
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('Meta+Backspace')
+    await expect(text(page, 'AlphaBravo$')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
+test('↑/↓ go through a wrapped row a line at a time and keep the x', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Bravo').click()
+    await page.keyboard.press('Meta+ArrowLeft')
+    // Keys pressed faster than a frame: each one moves on from where the
+    // last left the caret, the landing on a new row included.
+    await page.keyboard.press('ArrowDown')
+    const top = await caret(page)
+    expect(top.text).toBe(LONG)
+    expect(top.line).toBe(0)
+    expect(top.lines).toBeGreaterThan(2)
+
+    for (let i = 1; i < top.lines; i++) {
+      await page.keyboard.press('ArrowDown')
+      const at = await caret(page)
+      expect(at.text).toBe(LONG)
+      expect(at.line).toBe(i)
+    }
+    await page.keyboard.press('ArrowDown')
+    expect((await caret(page)).text).toBe('Delta')
+
+    // From "D|elta", ↑ lands on the wrapped row's last line, above the caret.
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ArrowRight')
+    const from = await caret(page)
+    await page.keyboard.press('ArrowUp')
+    // The caret is placed a frame after focus, once the row is in view.
+    await expect.poll(async () => (await caret(page)).line).toBe(top.lines - 1)
+    const landed = await caret(page)
+    expect(landed.text).toBe(LONG)
+    expect(Math.abs(landed.x - from.x)).toBeLessThan(10)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Shift+↑/↓ select the text, then rows', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Alpha').click()
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('Shift+ArrowDown')
+    expect((await caret(page)).selection).toBe('Alpha')
+    expect(await selectedRows(page)).toEqual([])
+
+    await page.keyboard.press('Shift+ArrowDown')
+    expect(await selectedRows(page)).toEqual(['Alpha'])
+    await page.keyboard.press('Shift+ArrowDown')
+    expect(await selectedRows(page)).toEqual(['Alpha', 'Bravo'])
+    await page.keyboard.press('Shift+ArrowUp')
+    expect(await selectedRows(page)).toEqual(['Alpha'])
+
+    // The selection holds the keyboard: focus is not handed back to a row.
+    await page.waitForTimeout(200)
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Shift+ArrowDown')
+    expect(await selectedRows(page)).toEqual(['Alpha', 'Bravo', LONG])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Opt+↑/↓ go by paragraph, a row being one', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Alpha').click()
+    await page.keyboard.press('Meta+ArrowLeft')
+    // A row reached is given its caret a frame after focus: poll.
+    await page.keyboard.press('Alt+ArrowDown')
+    await expect.poll(() => caret(page)).toMatchObject({ text: 'Alpha', offset: 5 })
+    await page.keyboard.press('Alt+ArrowDown')
+    await expect.poll(() => caret(page)).toMatchObject({ text: 'Bravo', offset: 5 })
+    await page.keyboard.press('Alt+ArrowUp')
+    await expect.poll(() => caret(page)).toMatchObject({ text: 'Bravo', offset: 0 })
+    await page.keyboard.press('Alt+ArrowUp')
+    await expect.poll(() => caret(page)).toMatchObject({ text: 'Alpha', offset: 0 })
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Ctrl keeps the Mac text keys: Ctrl+F moves the caret, Ctrl+K and Ctrl+Y cut and paste back', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Alpha').click()
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('Control+f')
+    expect(await caret(page)).toMatchObject({ text: 'Alpha', offset: 1 })
+    await expect(page.locator('.global-search-modal')).toHaveCount(0)
+
+    await page.keyboard.press('Control+k')
+    await expect(text(page, 'A$')).toBeVisible()
+    await page.keyboard.press('Control+y')
+    await expect(text(page, 'Alpha$')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

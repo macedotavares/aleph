@@ -59,7 +59,7 @@ The restore target, in order:
 4. the focusable at `index - 1` (the row above the deleted one), else at
    `index` (the row that moved up into its place), caret at the end.
 
-This fixes every delete path at once (Backspace on empty, Cmd+Backspace, the
+This fixes every delete path at once (Backspace on empty, Cmd+Shift+Backspace, the
 context menu's Delete, a tag input closing) without touching each handler.
 The handlers' own `prevInfo.el.focus()` calls stay. When they land, activeElement
 isn't body and the keeper does nothing.
@@ -100,7 +100,7 @@ Probe (packaged app, hidden window) each path, reading `document.activeElement`
 after the action and after one ArrowDown:
 
 - Backspace on an empty first row, on an empty middle row, and below a pill row
-- Context-menu Delete, Cmd+Backspace
+- Context-menu Delete, Cmd+Shift+Backspace
 - Escape, then ArrowDown, then typing
 - Library → Calendar via the sidebar, then ArrowDown
 - `#tag` + Enter on a clone row (the tag input closes)

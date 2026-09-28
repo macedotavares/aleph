@@ -1,0 +1,156 @@
+// The caret among an editor's visual lines.
+//
+// A row's text wraps, and the Mac moves the caret a line at a time: ↑/↓
+// leave a row only from its first or last line, and land on the line they
+// arrive at, at the same horizontal position. Shift and Opt keep their text
+// meanings until the caret reaches the start or end of the text.
+//
+// Positions are measured by the character after them (the one before, at
+// the end of a text node): a collapsed range reports no box beside a pill,
+// and at a soft wrap it can report either line.
+
+const ZWSP = '​'
+
+interface Bounds { top: number; bottom: number }
+
+/** A zero-width box at the caret position (`node`, `offset`), or null. */
+function pointRect(node: Node, offset: number): DOMRect | null {
+  const r = document.createRange()
+  const edge = (side: 'left' | 'right'): DOMRect | null => {
+    const rects = Array.from(r.getClientRects()).filter((b) => b.height > 0)
+    const b = side === 'left' ? rects[0] : rects[rects.length - 1]
+    return b ? new DOMRect(side === 'left' ? b.left : b.right, b.top, 0, b.height) : null
+  }
+  if (node.nodeType === Node.TEXT_NODE) {
+    const length = (node as Text).length
+    if (offset < length) {
+      r.setStart(node, offset)
+      r.setEnd(node, offset + 1)
+      const b = edge('left')
+      if (b) return b
+    }
+    if (offset > 0) {
+      r.setStart(node, offset - 1)
+      r.setEnd(node, offset)
+      return edge('right')
+    }
+    return null
+  }
+  const after = node.childNodes[offset]
+  if (after) {
+    r.selectNode(after)
+    const b = edge('left')
+    if (b) return b
+  }
+  const before = node.childNodes[offset - 1]
+  if (before) {
+    r.selectNode(before)
+    return edge('right')
+  }
+  return null
+}
+
+/** The top of the editor's first line and the bottom of its last. */
+function lineBounds(el: HTMLElement): Bounds | null {
+  const r = document.createRange()
+  r.selectNodeContents(el)
+  const rects = Array.from(r.getClientRects()).filter((b) => b.height > 0)
+  if (rects.length === 0) return null
+  return {
+    top: Math.min(...rects.map((b) => b.top)),
+    bottom: Math.max(...rects.map((b) => b.bottom)),
+  }
+}
+
+function onLine(b: DOMRect, bounds: Bounds, line: 'first' | 'last'): boolean {
+  return line === 'first' ? b.top < bounds.top + b.height / 2 : b.bottom > bounds.bottom - b.height / 2
+}
+
+/**
+ * Where the caret (the selection's moving end) is: on the first line, the
+ * last, and at what x. Null when it can't be measured; callers read that as
+ * a single line.
+ */
+export function caretLine(el: HTMLElement): { first: boolean; last: boolean; x: number } | null {
+  const sel = window.getSelection()
+  if (!sel?.focusNode || !el.contains(sel.focusNode)) return null
+  const caret = pointRect(sel.focusNode, sel.focusOffset)
+  const bounds = lineBounds(el)
+  if (!caret || !bounds) return null
+  return { first: onLine(caret, bounds, 'first'), last: onLine(caret, bounds, 'last'), x: caret.left }
+}
+
+/**
+ * The selection's moving end is at the start or the end of the text. A
+ * trailing ZWSP (the caret's foothold after a pill) counts as nothing.
+ */
+export function caretAtTextEdge(el: HTMLElement, edge: 'start' | 'end'): boolean {
+  const sel = window.getSelection()
+  if (!sel?.focusNode || !el.contains(sel.focusNode)) return false
+  const r = document.createRange()
+  r.selectNodeContents(el)
+  if (edge === 'start') r.setEnd(sel.focusNode, sel.focusOffset)
+  else r.setStart(sel.focusNode, sel.focusOffset)
+  return r.toString().replaceAll(ZWSP, '') === ''
+}
+
+// The x a run of ↑/↓ presses aims for. A short row pulls the caret left; the
+// next press still aims for where the run started, as in any text view. It
+// holds only while the caret stays where the last landing put it.
+let goal: { node: Node; offset: number; x: number } | null = null
+
+/** The x to aim for from the caret now at `x`. */
+export function verticalGoalX(x: number): number {
+  const sel = window.getSelection()
+  if (goal && sel?.isCollapsed && sel.focusNode === goal.node && sel.focusOffset === goal.offset) return goal.x
+  return x
+}
+
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff
+}
+
+/**
+ * Put the caret on the editor's first or last line, as near to `x` as that
+ * line allows. False when there is no line to measure.
+ */
+export function placeCaretOnLine(el: HTMLElement, x: number, line: 'first' | 'last'): boolean {
+  const bounds = lineBounds(el)
+  if (!bounds) return false
+  let best: { node: Node; offset: number; d: number } | null = null
+  const consider = (node: Node, offset: number) => {
+    const b = pointRect(node, offset)
+    if (!b || !onLine(b, bounds, line)) return
+    const d = Math.abs(b.left - x)
+    if (!best || d < best.d) best = { node, offset, d }
+  }
+  const walk = (parent: Node) => {
+    parent.childNodes.forEach((child, index) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const data = (child as Text).data
+        for (let i = 0; i <= data.length; i++) {
+          if (i > 0 && i < data.length && isLowSurrogate(data.charCodeAt(i))) continue
+          consider(child, i)
+        }
+      } else if (child instanceof HTMLElement && child.isContentEditable) {
+        walk(child)
+      } else {
+        // A pill: the caret goes either side of it, never inside.
+        consider(parent, index)
+        consider(parent, index + 1)
+      }
+    })
+  }
+  walk(el)
+  const found = best as { node: Node; offset: number } | null
+  if (!found) return false
+  const sel = window.getSelection()
+  if (!sel) return false
+  const r = document.createRange()
+  r.setStart(found.node, found.offset)
+  r.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(r)
+  goal = { node: found.node, offset: found.offset, x }
+  return true
+}

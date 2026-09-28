@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
+import { isModKey } from '../lib/keys.js'
 
 // A clone-pill / sole-link row, when it is NOT being edited, renders as
 // this discrete, non-editable widget instead of a contentEditable div.
@@ -35,8 +37,9 @@ export interface PillWidgetProps {
   // content. Propagates to every clone (the consumer shows the warning).
   // Omit on read-only pills.
   onEditCanonical?: () => void
-  // Two-step Backspace/Delete on a selected pill, or Cmd/Ctrl+Backspace from
-  // any slot → detach this rendering.
+  // Two-step Backspace/Delete on a selected pill, Cmd+Backspace from the
+  // right of it, Cmd+Delete from the left, or Cmd+Shift+Backspace from any
+  // slot → detach this rendering.
   onDetach: () => void
   // Enter at a caret slot → create a sibling. side 'right' → below, 'left' → above.
   // Omit to let Enter fall through to the surrounding context.
@@ -86,6 +89,7 @@ export function PillWidget({
   onLinkMouseDown,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
+  const selectRowFrom = useKeyboardRowSelection()
   const rootRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLSpanElement>(null)
   const [slot, setSlot] = useState<Slot>('selected')
@@ -184,29 +188,46 @@ export function PillWidget({
         }
         return
       }
-      // Cmd/Ctrl+Backspace is "remove this rendering" in the editor, from
-      // wherever the caret is. The pill used to read it as a plain Backspace,
-      // which from a caret slot only selected.
-      if ((k === 'Backspace' || k === 'Delete') && (e.metaKey || e.ctrlKey)) {
+      // Cmd+Shift+Backspace removes this rendering from any slot, as it
+      // removes a row from the editor. Plain Cmd+Backspace deletes to the
+      // start of the line, as in text, so it takes the pill only when the
+      // pill is to the left of the caret or selected; Cmd+Delete, to the
+      // right.
+      if ((k === 'Backspace' || k === 'Delete') && isModKey(e)) {
         e.preventDefault()
-        onDetach()
+        const reaches = k === 'Backspace' ? slot !== 'caretLeft' : slot !== 'caretRight'
+        if (e.shiftKey || reaches) onDetach()
         return
       }
-      if ((k === 'ArrowUp' || k === 'ArrowDown') && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+      if ((k === 'ArrowUp' || k === 'ArrowDown') && isModKey(e) && e.shiftKey) {
         if (onMove) {
           e.preventDefault()
           onMove(k === 'ArrowUp' ? 'up' : 'down')
         }
         return
       }
-      if (k === 'ArrowUp' && !(e.metaKey || e.ctrlKey)) {
+      if (k === 'ArrowUp' || k === 'ArrowDown') {
+        const up = k === 'ArrowUp'
+        // Cmd+↑/↓ collapse and expand at the outline's window listener.
+        if (e.metaKey || e.ctrlKey) return
         e.preventDefault()
-        ctx.focusPrev()
+        // A pill has no text to select: Shift selects the row.
+        if (e.shiftKey) {
+          if (rootRef.current) selectRowFrom(rootRef.current, up ? 'up' : 'down', false)
+          return
+        }
+        // Opt moves by paragraph: to the start of the row above, the end of
+        // the row below.
+        if (up) ctx.focusPrev(e.altKey ? 'start' : undefined)
+        else ctx.focusNext(e.altKey ? 'end' : undefined)
         return
       }
-      if (k === 'ArrowDown' && !(e.metaKey || e.ctrlKey)) {
+      // Cmd or Opt+←/→ go to that side of the pill in one press, the ends of
+      // its line. Cmd+Opt is the outline's progressive expand and collapse.
+      if ((k === 'ArrowLeft' || k === 'ArrowRight') && isModKey(e) && e.altKey) return
+      if ((k === 'ArrowLeft' || k === 'ArrowRight') && (isModKey(e) || e.altKey) && !e.shiftKey && !readOnly) {
         e.preventDefault()
-        ctx.focusNext()
+        setSlot(k === 'ArrowLeft' ? 'caretLeft' : 'caretRight')
         return
       }
 
@@ -268,7 +289,7 @@ export function PillWidget({
         if (onAddText) onAddText(e.key, 'left')
       }
     },
-    [slot, ctx, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onMove, onAltEnter, readOnly],
+    [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onMove, onAltEnter, readOnly],
   )
 
   return (

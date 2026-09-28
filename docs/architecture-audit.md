@@ -360,8 +360,9 @@ clone-pill behavior:
 5. Pill-selected state via ArrowLeft / ArrowRight when caret-adjacent,
    mirrored as `data-selected="true"` for CSS.
 6. **Two-step Backspace / Delete:** first press selects, second press
-   detaches via `handleDeleteBlock`. Cmd/Ctrl+Backspace detaches
-   immediately.
+   detaches via `handleDeleteBlock`. Cmd+Backspace detaches at once
+   from the pill's right, Cmd+Delete from its left, Cmd+Shift+Backspace
+   from either side (2026-09-28).
 7. Arrow Left/Right on a selected pill un-selects + places caret on
    the corresponding side.
 8. **"Editing in N places" badge** (`.clone-edit-warning`,

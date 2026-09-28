@@ -1,0 +1,18 @@
+// The platform's command modifier: Cmd on the Mac, Ctrl elsewhere.
+//
+// Aleph's shortcuts used to take either key, so on the Mac every Ctrl chord
+// fired one too, and Ctrl is where the Mac keeps its Emacs-style text keys:
+// Ctrl+F moves the caret forward a character, Ctrl+Y pastes back what Ctrl+K
+// cut. On the Mac those now reach the text.
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
+
+/** The shortcut modifier is held: Cmd on the Mac, Ctrl elsewhere. */
+export function isModKey(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
+  return IS_MAC ? e.metaKey : e.ctrlKey
+}
+
+/** A Ctrl+click on the Mac, which is a right-click there. */
+export function isMacContextClick(e: { ctrlKey: boolean }): boolean {
+  return IS_MAC && e.ctrlKey
+}

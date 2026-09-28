@@ -1,6 +1,15 @@
-import { createContext, useCallback, useContext, useRef } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef } from 'react'
 import { setCursorAt } from '../lib/cursor.js'
 import { setCursorAtEnd } from '../lib/editor-dom.js'
+import { placeCaretOnLine } from '../lib/caret-lines.js'
+
+/**
+ * Where the caret lands on the row a ↑/↓ reaches: at `x` on the line it
+ * arrives at (the last going up, the first going down), or at the start or
+ * end of the text (Opt+↑/↓, by paragraph). A pill takes the slot on that
+ * side.
+ */
+export type RowLanding = { x: number } | 'start' | 'end'
 
 export interface EditorInfo {
   el: HTMLDivElement
@@ -33,11 +42,13 @@ interface OutlinerContextValue {
   // runWithBlurSuppressed and handleBlur returns early.
   isBlurSuppressed: () => boolean
   runWithBlurSuppressed: <T>(fn: () => Promise<T>) => Promise<T>
-  // col: optional character offset to restore after navigating. Spec §11.3.
-  focusPrev: (col?: number) => void
-  focusNext: (col?: number) => void
-  // The row `focusNext` would land on, without moving: null when there is
-  // none below.
+  // at: where the caret lands. Without it, an editor takes focus where the
+  // browser puts it and a pill enters from the side it is reached from.
+  focusPrev: (at?: RowLanding) => void
+  focusNext: (at?: RowLanding) => void
+  // The row `focusPrev` / `focusNext` would land on, without moving: null
+  // when there is none.
+  peekPrev: () => HTMLDivElement | null
   peekNext: () => HTMLDivElement | null
   // Land at the end of the nearest row of `blockId` above `from`, in document
   // order: the row whose Properties hold `from`. The required-field prompt's
@@ -62,6 +73,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   runWithBlurSuppressed: async (fn) => fn(),
   focusPrev: () => {},
   focusNext: () => {},
+  peekPrev: () => null,
   peekNext: () => null,
   focusRowBefore: () => {},
   getPrevEditorInfo: () => null,
@@ -201,50 +213,80 @@ export function OutlinerProvider({
     }
   }, [])
 
-  // Focus a navigation target. Editors get the caret positioned via
-  // setCursorAt; pill widgets get a `data-enter-slot` hint (set BEFORE
-  // focus so their onFocus reads it) telling them which side we arrived
-  // from, then land in the matching caret slot.
-  const focusTarget = (target: HTMLDivElement, col: number | undefined, enterSlot: 'left' | 'right') => {
+  // A landing waits a frame for the focused row to settle. A key pressed
+  // before that frame (a held ↓ repeats faster than some frames) places it
+  // first, so the key moves on from where the landing put the caret; run
+  // later, the landing would pull the caret back.
+  const pendingLanding = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    const flush = () => {
+      const land = pendingLanding.current
+      pendingLanding.current = null
+      land?.()
+    }
+    window.addEventListener('keydown', flush, true)
+    return () => window.removeEventListener('keydown', flush, true)
+  }, [])
+
+  // Focus a navigation target. Editors get the caret placed once focus has
+  // scrolled them into view; pill widgets get a `data-enter-slot` hint (set
+  // BEFORE focus so their onFocus reads it) telling them which side we
+  // arrived from, then land in the matching caret slot.
+  const focusTarget = (target: HTMLDivElement, at: RowLanding | undefined, from: 'above' | 'below') => {
+    const entry = from === 'below' ? 'right' : 'left'
     if (target.isContentEditable) {
       target.focus()
-      if (col !== undefined) requestAnimationFrame(() => setCursorAt(target, col))
+      if (at === undefined) return
+      const land = () => {
+        if (at === 'start') setCursorAt(target, 0)
+        else if (at === 'end') setCursorAtEnd(target)
+        else if (!placeCaretOnLine(target, at.x, from === 'below' ? 'last' : 'first')) {
+          if (entry === 'right') setCursorAtEnd(target)
+          else setCursorAt(target, 0)
+        }
+      }
+      pendingLanding.current = land
+      requestAnimationFrame(() => {
+        if (pendingLanding.current !== land) return
+        pendingLanding.current = null
+        land()
+      })
     } else {
-      target.dataset.enterSlot = enterSlot
+      target.dataset.enterSlot = at === 'start' ? 'left' : at === 'end' ? 'right' : entry
       target.focus()
     }
   }
 
-  const focusPrev = useCallback(
-    (col?: number) => {
-      if (!containerRef.current) return
+  const neighbour = useCallback(
+    (side: 'prev' | 'next'): HTMLDivElement | null => {
+      if (!containerRef.current) return null
       const focusables = getFocusables(containerRef.current)
       const around = rowsAround(containerRef.current, focusables)
-      const target = around ? focusables[around.prev] : undefined
-      // Moving UP — we enter the target from below → its right edge.
-      if (target) focusTarget(target, col, 'right')
+      return (around ? focusables[around[side]] : undefined) ?? null
     },
     [containerRef],
+  )
+
+  const focusPrev = useCallback(
+    (at?: RowLanding) => {
+      const target = neighbour('prev')
+      // Moving UP — we enter the target from below.
+      if (target) focusTarget(target, at, 'below')
+    },
+    [neighbour],
   )
 
   const focusNext = useCallback(
-    (col?: number) => {
-      if (!containerRef.current) return
-      const focusables = getFocusables(containerRef.current)
-      const around = rowsAround(containerRef.current, focusables)
-      const target = around ? focusables[around.next] : undefined
-      // Moving DOWN — we enter the target from above → its left edge.
-      if (target) focusTarget(target, col, 'left')
+    (at?: RowLanding) => {
+      const target = neighbour('next')
+      // Moving DOWN — we enter the target from above.
+      if (target) focusTarget(target, at, 'above')
     },
-    [containerRef],
+    [neighbour],
   )
 
-  const peekNext = useCallback((): HTMLDivElement | null => {
-    if (!containerRef.current) return null
-    const focusables = getFocusables(containerRef.current)
-    const around = rowsAround(containerRef.current, focusables)
-    return (around ? focusables[around.next] : undefined) ?? null
-  }, [containerRef])
+  const peekPrev = useCallback(() => neighbour('prev'), [neighbour])
+  const peekNext = useCallback(() => neighbour('next'), [neighbour])
 
   const focusRowBefore = useCallback(
     (blockId: string, from: Element) => {
@@ -305,6 +347,7 @@ export function OutlinerProvider({
         runWithBlurSuppressed,
         focusPrev,
         focusNext,
+        peekPrev,
         peekNext,
         focusRowBefore,
         getPrevEditorInfo,

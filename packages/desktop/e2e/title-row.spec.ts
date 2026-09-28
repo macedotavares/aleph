@@ -52,6 +52,22 @@ async function focused(page: Page): Promise<string> {
   })
 }
 
+/** The caret's x, from the character after it (or before it, at the end). */
+async function caretX(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const sel = window.getSelection()!
+    const node = sel.focusNode!
+    const r = document.createRange()
+    if (node.nodeType === Node.TEXT_NODE && sel.focusOffset < (node as Text).length) {
+      r.setStart(node, sel.focusOffset)
+      r.setEnd(node, sel.focusOffset + 1)
+      return r.getClientRects()[0]!.left
+    }
+    r.setStart(node, sel.focusOffset)
+    return r.getClientRects()[0]?.left ?? -1
+  })
+}
+
 async function menuEntries(page: Page): Promise<string[]> {
   await expect(page.locator('.block-context-menu')).toBeVisible()
   const entries = await page.locator('.block-context-menu-item').allInnerTexts()
@@ -69,18 +85,21 @@ test('ArrowUp from the first row reaches the title, and ArrowDown comes back', a
 
     // A click right of the text leaves the caret at the end of "Dune".
     await text(page, 'Dune').click()
+    const from = await caretX(page)
     await page.keyboard.press('ArrowUp')
     expect(await focused(page)).toBe('title:Reading list')
 
-    // Nothing above the title: ArrowUp stays put.
+    // The title is an editor like any row, and the caret kept its x, in the
+    // title's larger type (it is placed a frame after focus, as between
+    // rows).
+    await expect.poll(async () => Math.abs((await caretX(page)) - from)).toBeLessThan(12)
+
+    // Nothing above the title: ArrowUp takes the caret to the start of the
+    // text, as the Mac does.
     await page.keyboard.press('ArrowUp')
     expect(await focused(page)).toBe('title:Reading list')
-
-    // The title is an editor like any row, and the caret kept its column
-    // (it is placed a frame after focus, as between rows).
-    await page.waitForTimeout(150)
     await page.keyboard.type('-')
-    await expect(title(page)).toHaveText('Read-ing list')
+    await expect(title(page)).toHaveText('-Reading list')
 
     await page.keyboard.press('ArrowDown')
     expect(await focused(page)).toBe('row:Dune')
@@ -88,7 +107,7 @@ test('ArrowUp from the first row reaches the title, and ArrowDown comes back', a
     expect(await focused(page)).toBe('row:Hyperion')
 
     await page.waitForTimeout(1200)
-    expect(org(ws.dir)).toContain('*** Read-ing list\n**** Dune')
+    expect(org(ws.dir)).toContain('*** -Reading list\n**** Dune')
   } finally {
     await ws.close()
   }

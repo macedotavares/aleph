@@ -49,7 +49,9 @@ space is never deleted. `Delete` and the arrows use the same test from the other
   ArrowRight likewise. Otherwise the key falls through to the editor,
   which deletes or moves by one character as in any row.
 - **Unchanged:** the two-step delete (select, then delete) when the caret
-  is beside the pill; Cmd+Backspace; a lone pill with no text around it.
+  is beside the pill; Cmd+Backspace from the pill's right (Cmd+Delete from
+  its left, Cmd+Shift+Backspace from either, since 2026-09-28); a lone pill
+  with no text around it.
 
 About ten lines in `usePillModeEditor.ts`.
 
