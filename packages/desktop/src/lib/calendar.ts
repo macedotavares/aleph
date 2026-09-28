@@ -3,26 +3,15 @@
 // references / breadcrumb components.
 // ---------------------------------------------------------------------------
 
-import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, displayTagName, type AncestorEntry } from '@aleph/shared'
+import { DAYS_BLOCK_ID, MONTH_NAMES, TAGS_BLOCK_ID, displayTagName, formatDayLabel, type AncestorEntry } from '@aleph/shared'
 import { contentToPlainText } from './render-links.js'
+
+// The day's name is `@aleph/shared`'s, so the main process names it the same.
+export { DAY_NAMES, MONTH_NAMES, formatDayLabel } from '@aleph/shared'
 
 export interface CalendarMeta {
   year?: number
   monthName?: string
-}
-
-export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-export const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
-
-export function formatDayLabel(dayNum: number, monthName: string, year: number): string {
-  const monthIndex = MONTH_NAMES.indexOf(monthName)
-  if (monthIndex === -1) return String(dayNum)
-  const date = new Date(year, monthIndex, dayNum)
-  const weekday = DAY_NAMES[date.getDay()]
-  return `${weekday}, ${dayNum} ${monthName}`
 }
 
 // Render an ISO `YYYY-MM-DD` string in the same human form day blocks

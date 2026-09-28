@@ -50,7 +50,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, canonicalTagName, formatOrgLink, optionsApply } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, MONTH_NAMES, canonicalTagName, formatOrgLink, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -62,7 +62,7 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { MONTH_NAMES, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
+import { calendarPosition, isCalendarBlock } from './calendar-blocks.js'
 import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'

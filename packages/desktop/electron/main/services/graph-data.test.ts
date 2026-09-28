@@ -2,7 +2,8 @@
 //
 // A tag's Fields container is configuration, and its bindings are reference
 // placements of the property definitions: until 2026-09-28 the graph drew
-// the container and every bound property as nodes.
+// the container and every bound property as nodes. And a day node was
+// labelled with its number alone.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -19,14 +20,19 @@ const FIELDS = 'fa000000-0000-4000-a000-000000000001'
 const ROLE = 'fa000000-0000-4000-a000-000000000002'
 const ANA = 'fa000000-0000-4000-a000-000000000003'
 const RUI = 'fa000000-0000-4000-a000-000000000004'
+const DAY = 'fa000000-0000-4000-a000-000000000005'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Ana  :person:
 ${drawer(ANA)}*** Rui knows [[id:${ANA}][Ana]]
-${drawer(RUI)}** Library
+${drawer(RUI)}*** Met on [[id:${DAY}][Friday, 25 September]]
+** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
-${drawer('00000000-0000-0000-0000-000000000003')}** Schema
+${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
+**** September
+***** 25
+${drawer(DAY)}** Schema
 ${drawer('00000000-0000-0000-0000-000000000007')}*** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}**** person
 ***** Fields
@@ -61,6 +67,13 @@ describe('the graph', () => {
       expect(edges.some(e => e.source === FIELDS || e.target === FIELDS)).toBe(false)
       // What content links still draws.
       expect(ids).toEqual(expect.arrayContaining([ANA, RUI, 'tag:person']))
+    })
+  })
+
+  it('names a day node the way every other surface does', () => {
+    withCtx(SOURCE, ctx => {
+      const day = getGraphData(ctx).nodes.find(n => n.id === DAY)
+      expect(day?.label).toBe('Friday, 25 September')
     })
   })
 })

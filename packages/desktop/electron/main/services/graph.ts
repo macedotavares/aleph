@@ -13,7 +13,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { FIELDS_KIND, UNTITLED_SEARCH_LABEL, displayTagName } from '@aleph/shared'
+import { FIELDS_KIND, UNTITLED_SEARCH_LABEL, displayTagName, formatDayLabel } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 
 const NODE_LABEL_MAX_CHARS = 80
@@ -374,8 +374,30 @@ export function getGraphData(ctx: Ctx): GraphData {
     blockNodeIds.add(b)
   }
 
+  // A day's content is its number; its name comes from its month and year,
+  // as everywhere else ("Friday, 25 September").
+  const dayLabels = new Map<string, string>()
+  for (const { id, day, month, year } of conn
+    .prepare(
+      'SELECT d.block_id AS id, db.content AS day, mb.content AS month, yb.content AS year ' +
+        'FROM placements y JOIN blocks yb ON yb.id = y.block_id ' +
+        'JOIN placements m ON m.parent_id = y.block_id JOIN blocks mb ON mb.id = m.block_id ' +
+        'JOIN placements d ON d.parent_id = m.block_id JOIN blocks db ON db.id = d.block_id ' +
+        'WHERE y.parent_id = ?',
+    )
+    .all(DAYS_BLOCK_ID) as Array<{ id: string; day: string; month: string; year: string }>) {
+    if (/^\d+$/u.test(day.trim()) && /^\d+$/u.test(year.trim())) {
+      dayLabels.set(id, formatDayLabel(Number(day), month, Number(year)))
+    }
+  }
+
   const blockLabels = new Map<string, string>()
   for (const id of blockNodeIds) {
+    const day = dayLabels.get(id)
+    if (day !== undefined) {
+      blockLabels.set(id, day)
+      continue
+    }
     const raw = blockContent.get(id) ?? ''
     const rendered = renderInlineLinks(raw)
     const trimmed = rendered.trim()

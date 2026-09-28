@@ -15,13 +15,8 @@
 // rule. Only the three calendar levels are covered.
 
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween } from '@aleph/shared'
+import { MONTH_NAMES, generateKeyBetween } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
-
-export const MONTH_NAMES: readonly string[] = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
 
 /** Years, months and days: the first three levels under Calendar. */
 const CALENDAR_BLOCKS_CTE =
