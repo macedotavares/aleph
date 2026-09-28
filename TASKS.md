@@ -12,17 +12,16 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- [BUG] [CRITICAL] undo/redo is broken in many ways. set up a suite of tests that assert cases like: deleting single characters, deleting words, splitting and merging rows, tagging and untagging, adding and removing values, adding and removing tag fields, deleting pills, creating links and nodes, moving rows, etc. run the tests and try to fix the bugs for yourself. get back to me with questions or requests for assistance in debugging.
-- [IMPROVEMENT] workspace picker: 1. remove the tooltips with the full file paths; 2. align the current workspace's checkmark with the "x" that appears on hover to remove recent workspaces. 3. add an icon button, visible on hover, along with "x", to show workspace in the OS' file explorer.
-- [IMPROVEMENT] UI polish: add apple-like glass transparency and blur effects to every popup, popover, picker, etc.
-
 ## Next up
 
 Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
 
-Nothing queued: Stage 5 was parked 2026-09-27 (see Parked).
+- [ ] [BUG] [CRITICAL] Undo/redo is broken in many ways. Set up a suite of tests that assert cases like: deleting single characters, deleting words, splitting and merging rows, tagging and untagging, adding and removing values, adding and removing tag fields, deleting pills, creating links and nodes, moving rows, etc. Run the tests and try to fix the bugs for yourself. Get back to me with questions or requests for assistance in debugging. Filed 2026-09-28.
+  Claude, 2026-09-28, filing: the last pass (`docs/plans/undo-coverage.md`, 2026-09-24) audited the data service's mutations, and `e2e/undo-coverage.spec.ts` covers the tag and property program. This asks for gestures, as typed: text edits, which undo through their own grouping (`beginTextEdit`), and structural keys. `renameTag` is still unrecorded by an old decision; the suite will say whether that's one of the breaks.
+
+Nothing else queued: Stage 5 was parked 2026-09-27 (see Parked).
 
 After the queue:
 
@@ -113,6 +112,8 @@ After the queue:
 - [ ] [BUG] macOS Mission Control: the window renders correctly at first, but dragged to another Desktop space it turns blank (invisible, transparent), with only its shadow showing.
   Claude, 2026-09-28, read from the code (reproducing it needs a drag in Mission Control): the window is transparent under a `sidebar` vibrancy (design-system D17). Chromium stops producing frames for a window macOS reports as covered, and a transparent window with no frame shows only its shadow, which matches. Two candidate fixes: keep painting covered windows (the `disable-backgrounding-occluded-windows` switch, a battery cost while covered), or repaint when the window is shown or focused again (`webContents.invalidate()`, free, and it may miss a window that comes back without focus). Either needs you to try the drag.
 - [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
+- [ ] [IMPROVEMENT] Workspace picker: (1) remove the tooltips with the full file paths; (2) align the current workspace's checkmark with the "x" that appears on hover to remove recent workspaces; (3) add an icon button, visible on hover, along with "x", to show the workspace in the OS file explorer. Filed 2026-09-28; one surface, one PR.
+  Claude, 2026-09-28, filing: the path is what tells two workspaces with the same file name apart; (3) covers that once the tooltip goes. (3) needs one new main-process call (Electron's `shell.showItemInFolder`).
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
 
 ### Styling
@@ -129,6 +130,8 @@ After the queue:
   Claude, 2026-09-28: the pill's look carries over: width, rounded ends, the breath's tokens. Its placement doesn't. The pill caret is an inline bar in the widget's own layout, placed by the browser beside the pill; a caret in text goes wherever the selection is, so a drawn one is placed from the selection's box on every change, which is B's cost. Tonight's ↑/↓ work already measures that box (`lib/caret-lines.ts`, by the character after the caret, so it agrees with itself at a wrap), which takes part of B's risk. Left: the end of a wrapped line after Cmd+→, which is the same offset as the next line's start (drawn by that rule, the caret would drop a line); IME composition; a text selection, which shows no caret; scroll and zoom. Revised to M, as its own U3 item, with one caret component drawn by both the text and the pill so the two match.
 - [x] [IMPROVEMENT] Hoist animation: the title morphing from the row's position. Three attempts failed in May 2026, all on Tauri's WKWebView; back from Parked 2026-09-27 to be tried on Chromium, with Part 5 of the roadmap. The next attempt starts by measuring the morph's first-frame transform. Notes: `docs/archive/fixes-and-improvements.md:39–58`.
   Status: done 2026-09-28. Measured first: motion read the source row only after React had removed the rows above it, so the title started 124px above the row, on Chromium as on WebKit. The morph is now a FLIP from a recorded origin (`lib/hoist-morph.ts`, `BlockTitleText`): a hoist records the row's text box before anything moves and the title slides in from it over 280ms; an unhoist records the title and its row slides back into place. It survives a hoist that remounts the outliner (a clone or tagged node routes to the Library). The outgoing title now leaves the layout at once (a forwardRef for `popLayout`), so the incoming one no longer lands a line low and jumps. Motion's shared-layout ids and their timers are gone. Under reduced motion the title just appears.
+- [ ] [IMPROVEMENT] UI polish: add Apple-like glass transparency and blur effects to every popup, popover, picker, etc. Filed 2026-09-28.
+  Claude, 2026-09-28, filing: every overlay paints through one primitive, `.overlay-surface` (design-system D15), so this is one change, and it starts there as a D entry: a material is a visual token. The trade-off to settle: legibility of small menu text over a busy outline, which is why macOS menus blur heavily and tint. It sits with Part 5 (`docs/plans/ui-polish.md`), whose inventory lists the overlays.
 - [ ] [FEATURE] Allow the user to choose a different subtle tint for the app's chrome (currently blue), picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
 
 ### Org file & data integrity
