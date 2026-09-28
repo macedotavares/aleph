@@ -116,6 +116,29 @@ describe('an Emacs-edited file through load and save', () => {
     })
   })
 
+  it('keeps the rows under a link-only heading, under it', () => {
+    const wrapped = SOURCE.replace(
+      '*** The plan\n',
+      `*** [[id:\${LINKED}][the plan]]\n**** first step\n**** second step\n*** The plan\n`,
+    )
+    withCtx(wrapped, ctx => {
+      const wrapper = ctx.db
+        .prepare("SELECT p.block_id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ?")
+        .pluck()
+        .get(HOME, `[[id:\${LINKED}][the plan]]`) as string
+      expect(wrapper).toBeTruthy()
+      const kids = ctx.db
+        .prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position')
+        .pluck()
+        .all(wrapper)
+      expect(kids).toEqual(['first step', 'second step'])
+      const text = serializeWorkspace(ctx.db)
+      expect(text).toMatch(/\*\*\* \[\[id:[^\]]+\]\[the plan\]\]\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:END:\n\*\*\*\* first step\n\*\*\*\* second step\n/)
+      loadWorkspace(ctx.db, text)
+      expect(serializeWorkspace(ctx.db)).toBe(text)
+    })
+  })
+
   it('writes no preamble for a file that has none', () => {
     const plain = SOURCE.replace('#+title: Notes\n#+startup: overview\n\n', '')
     withCtx(plain, ctx => {

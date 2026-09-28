@@ -107,7 +107,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 | 2 | ✅ 2026-09-28. `:END:` ends only the property drawer; a `SCHEDULED:` or `DEADLINE:` line under the heading is stored raw and written before the drawer. | One parser line and the `:END:` escape; a column and two writer lines. | Nothing in Aleph's own output. |
 | 3 | ✅ 2026-09-28. Read an indented property drawer directly under a heading. | Parser only. | Such drawers move to column 0 on the next save. |
 | 4 | ✅ 2026-09-28. Read `@`, `#` and `%` in tags (`org/heading-tags.ts:17`). | One regex and a test. | Nothing. Stops a silent loss. |
-| 5 | Load a link-only heading with children as a wrapper. | A lookahead in `main/org-sync/load.ts:551-573`. | Those headings gain a drawer and keep their children. |
+| 5 | ✅ 2026-09-28. Load a link-only heading with children as a wrapper. | A lookahead in `main/org-sync/load.ts:551-573`. | Those headings gain a drawer and keep their children. |
 | 6 | Insert calendar blocks in date order, and sort existing ones in a load pass. | Small. | Days reorder once. |
 | 7 | Give a user key that matches an Org or Aleph reserved name, ignoring case, the `slug@1a2b3c4d` form the reader already resolves (`org/slugify.ts:105-130`). | Small. | Those keys' lines, once. |
 | 8 | ✅ 2026-09-28. Write `:REQUIRED:` as drawer keys, and read both forms. | Small. | `:REQUIRED:` lines, once. |

@@ -496,7 +496,7 @@ function loadBlockTree(
     return indexToKey(idx)
   }
 
-  for (const block of blocks) {
+  for (const [index, block] of blocks.entries()) {
     if (skipChildrenLevel !== null) {
       if (block.level <= skipChildrenLevel) skipChildrenLevel = null
       else continue
@@ -571,7 +571,15 @@ function loadBlockTree(
     // distinction collapses on the next load. One with a note under it is a
     // block holding that note (O6): a placement has nowhere to keep it. So
     // is a task (O8): the keyword is the block's, and so is a planning line.
-    if (block.id === null && block.note === '' && block.task === null && block.planning === null) {
+    //
+    // And so is one with headings under it, which only a hand edit makes
+    // (Emacs; Aleph never writes one): a wrapper holding the link, with the
+    // children under it. As a placement it had no place for them, and they
+    // moved up to its parent. The writer gives it a drawer, like any wrapper.
+    // Not inside Tags, where a Fields binding is a link and nothing else.
+    const hasChildren = (blocks[index + 1]?.level ?? 0) > block.level
+    const wrapsChildren = hasChildren && tagsSubtreeLevel === null
+    if (block.id === null && block.note === '' && block.task === null && block.planning === null && !wrapsChildren) {
       const sole = parseSolePlacementHeading(block.content)
       if (sole !== null) {
         if (parentId !== null) {
