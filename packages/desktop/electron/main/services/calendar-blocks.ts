@@ -15,7 +15,13 @@
 // rule. Only the three calendar levels are covered.
 
 import type { Database } from 'better-sqlite3'
+import { generateKeyBetween } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
+
+export const MONTH_NAMES: readonly string[] = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
 
 /** Years, months and days: the first three levels under Calendar. */
 const CALENDAR_BLOCKS_CTE =
@@ -45,4 +51,86 @@ export function dropCalendarBlocksFromLibrary(db: Database): void {
   db.prepare(
     `${CALENDAR_BLOCKS_CTE}DELETE FROM placements WHERE parent_id = ? AND block_id IN (SELECT id FROM cal)`,
   ).run(DAYS_BLOCK_ID, LIBRARY_BLOCK_ID)
+}
+
+// Date order (docs/plans/emacs-org-file.md, change 6). A new year, month or
+// day used to go after the last one, so the calendar ran in the order days
+// were first visited, in the file and on screen. It now keeps date order, and
+// every load puts an older file in order.
+
+/**
+ * Where a calendar row sorts among its siblings, at `depth` 1 (years), 2
+ * (months) or 3 (days): the year's number, the month's place in the year,
+ * the day's number. Null for a row that is none of those, content written at
+ * that level, which keeps its place.
+ */
+export function calendarOrder(depth: number, content: string): number | null {
+  if (depth === 2) {
+    const month = MONTH_NAMES.indexOf(content)
+    return month === -1 ? null : month
+  }
+  return /^\d+$/u.test(content) ? Number(content) : null
+}
+
+interface CalendarRow {
+  id: string
+  content: string
+  position: string
+}
+
+function calendarRows(db: Database, parentId: string): CalendarRow[] {
+  return db
+    .prepare(
+      'SELECT p.id AS id, b.content AS content, p.position AS position FROM placements p ' +
+        'JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position ASC',
+    )
+    .all(parentId) as CalendarRow[]
+}
+
+/**
+ * The position for a new year, month or day under `parentId`: right before
+ * the first sibling that sorts after it, or else right after the last dated
+ * one, ahead of any other rows that follow it.
+ */
+export function calendarPosition(db: Database, parentId: string, depth: number, content: string): string {
+  const rows = calendarRows(db, parentId)
+  const order = calendarOrder(depth, content)
+  let at = rows.length
+  if (order !== null) {
+    const later = rows.findIndex(r => (calendarOrder(depth, r.content) ?? -1) > order)
+    if (later !== -1) at = later
+    else {
+      let lastDated = rows.length - 1
+      while (lastDated >= 0 && calendarOrder(depth, rows[lastDated]!.content) === null) lastDated -= 1
+      if (lastDated !== -1) at = lastDated + 1
+    }
+  }
+  return generateKeyBetween(rows[at - 1]?.position ?? null, rows[at]?.position ?? null)
+}
+
+/**
+ * Put the calendar in date order: the years, the months in each year, the
+ * days in each month. The dated rows trade places among the slots they hold,
+ * so a row that is not a date keeps its own. Run on every load; a calendar
+ * already in order is left alone.
+ */
+export function sortCalendar(db: Database): void {
+  const setPosition = db.prepare('UPDATE placements SET position = ? WHERE id = ?')
+  const blockOf = db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck()
+  const sortLevel = (parentId: string, depth: number): void => {
+    const rows = calendarRows(db, parentId)
+    const slots = rows.flatMap((r, i) => (calendarOrder(depth, r.content) === null ? [] : [i]))
+    const dated = slots.map(i => rows[i]!)
+    const sorted = [...dated].sort(
+      (a, b) => calendarOrder(depth, a.content)! - calendarOrder(depth, b.content)!,
+    )
+    sorted.forEach((row, k) => {
+      const slot = rows[slots[k]!]!
+      if (row.id !== slot.id) setPosition.run(slot.position, row.id)
+    })
+    if (depth < 3) {
+      for (const row of sorted) sortLevel(blockOf.get(row.id) as string, depth + 1)
+    }
+  }
+  sortLevel(DAYS_BLOCK_ID, 1)
 }

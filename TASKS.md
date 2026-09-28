@@ -179,7 +179,8 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 
 - [x] [IMPROVEMENT] A link-only heading that has children loads as a wrapper, keeping them (change 5).
   Status: done 2026-09-28. Rows typed in Emacs under a heading that is only a link stay under it: the heading loads as a block holding the link, and the next save gives it a drawer. They used to move up to its parent. Inside Tags a Fields binding stays a binding. Aleph never writes such a heading, so your workspaces don't change.
-- [ ] [IMPROVEMENT] Calendar days, months and years in date order (change 6).
+- [x] [IMPROVEMENT] Calendar days, months and years in date order (change 6).
+  Status: done 2026-09-28. A new day, month or year goes where its date goes, and every load puts an older calendar in order, in the file and on screen: September in `showoff.org` read 25, 26, 27, 28, 7 and now reads 7, 25, …; `ACME.org` reorders a few days in May and September. The days move whole, children and all. A row under a month that is not a day keeps its place. New days also stop using a position scheme the rest of the app rejects after the ninth.
 - [ ] [IMPROVEMENT] A user property key that matches one of Org's or Aleph's reserved names, in any case, takes the `slug@…` form (change 7).
   Claude, 2026-09-28, autopilot: in `ACME.org` this rewrites 15 lines. Your `priority`, `deadline` and `file` properties match Org's special properties (Emacs's `org-entry-get` returns Org's value for them, not yours), so each `:priority: …` line would become `:priority@1a2b3c4d: …`: right for Emacs, harder to read everywhere else. The doc also leaves open which of Org's names count (its special properties, or also `CATEGORY`, `EFFORT` and the other keys Org gives meaning). Worth the hashed keys, and with which list?
 - [x] [IMPROVEMENT] `:REQUIRED:` names drawer keys, and reads both forms (change 8).

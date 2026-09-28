@@ -62,17 +62,12 @@ import {
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { isCalendarBlock } from './calendar-blocks.js'
+import { MONTH_NAMES, calendarPosition, isCalendarBlock } from './calendar-blocks.js'
 import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './library-filing.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
 import { setValuesTag, valuesTagOf } from './tagged-values.js'
-
-const MONTH_NAMES: readonly string[] = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
 
 // --- binding helpers --------------------------------------------------------
 //
@@ -3310,11 +3305,11 @@ export function getOrCreateToday(ctx: Ctx): CalendarPath {
   const dayStr = String(today[2])
 
   // Find or create year block
-  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, yearStr, now)
+  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearStr, now)
   // Find or create month block
-  const monthId = findOrCreateCalendarChild(ctx.db, yearId, monthStr, now)
+  const monthId = findOrCreateCalendarChild(ctx.db, yearId, 2, monthStr, now)
   // Find or create day block
-  const dayId = findOrCreateCalendarChild(ctx.db, monthId, dayStr, now)
+  const dayId = findOrCreateCalendarChild(ctx.db, monthId, 3, dayStr, now)
 
   ctx.requestOrgSync()
 
@@ -3373,9 +3368,9 @@ export function getOrCreateDate(
   const monthStr = monthName(month)
   const dayStr = String(day)
 
-  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, yearStr, now)
-  const monthId = findOrCreateCalendarChild(ctx.db, yearId, monthStr, now)
-  const dayId = findOrCreateCalendarChild(ctx.db, monthId, dayStr, now)
+  const yearId = findOrCreateCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, yearStr, now)
+  const monthId = findOrCreateCalendarChild(ctx.db, yearId, 2, monthStr, now)
+  const dayId = findOrCreateCalendarChild(ctx.db, monthId, 3, dayStr, now)
 
   ctx.requestOrgSync()
 
@@ -3409,9 +3404,11 @@ function chronoToday(): [number, number, number] {
   return [m <= 2 ? y + 1 : y, m, d]
 }
 
+/** `depth`: 1 for a year, 2 for a month, 3 for a day. */
 function findOrCreateCalendarChild(
   db: Database,
   parentId: string,
+  depth: number,
   content: string,
   now: number,
 ): string {
@@ -3432,39 +3429,13 @@ function findOrCreateCalendarChild(
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, content, now, now)
-  // Get next position. The seed when the parent has no children yet is 'a0',
-  // which is then incremented — so the first calendar child lands at 'a1'.
-  const maxPos =
-    scalar<string>(
-      db,
-      "SELECT COALESCE(MAX(position), 'a0') FROM placements WHERE parent_id = ?",
-      [parentId],
-    ) ?? 'a0'
-  // Simple next position
-  const nextPos = incrementPosition(maxPos)
+  // In date order among its siblings.
+  const nextPos = calendarPosition(db, parentId, depth, content)
   const placementId = randomUUID()
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, blockId, parentId, nextPos, now)
   return blockId
-}
-
-/**
- * Simple position increment: a0 → a1 → a2 → … → a9 → b0 …
- *
- * Calendar positions are ASCII by construction, so working in code units is
- * the same as the byte arithmetic this replaces.
- */
-function incrementPosition(pos: string): string {
-  if (pos.length < 2) {
-    return 'a1'
-  }
-  const letter = pos.charCodeAt(0)
-  const digit = pos.charCodeAt(pos.length - 1)
-  if (digit < 0x39 /* '9' */) {
-    return pos.slice(0, pos.length - 1) + String.fromCharCode(digit + 1)
-  }
-  return String.fromCharCode(letter + 1) + '0'
 }
 
 export function getCalendarTree(ctx: Ctx): CalendarYear[] {

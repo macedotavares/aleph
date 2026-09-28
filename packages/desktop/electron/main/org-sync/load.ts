@@ -36,7 +36,7 @@ import {
   type OrgBlock,
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
-import { dropCalendarBlocksFromLibrary } from '../services/calendar-blocks.js'
+import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
@@ -1107,6 +1107,10 @@ function runRepairPasses(
   //     counted as canonical, so the next save moved the day's body under the
   //     Library.
   dropCalendarBlocksFromLibrary(db)
+
+  // 13b. The calendar in date order. Days used to go in the order they were
+  //      first visited; an older file is put in order here, once.
+  sortCalendar(db)
 
   // 14. Relabel values saved with an empty label. A value typed into after
   //     `+` made it kept the empty label it was created with, so the drawer
