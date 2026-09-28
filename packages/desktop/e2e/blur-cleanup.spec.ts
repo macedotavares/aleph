@@ -1,0 +1,108 @@
+// The blur-cleanup ladder (`OutlineItem`'s handleBlur): what leaving a row
+// does to it. An empty plain row goes; an empty row that holds something
+// (children, a tag) stays. The sole-link case, a row that is only a mention
+// becoming a clone, is `library-home.spec.ts`'s "a node made by a lone
+// @-mention is a clone"; a value cell's own ladder is covered in
+// `property-value-editing.spec.ts` and `value-children.spec.ts`.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import type { Page } from 'playwright'
+
+const STAMP = '[2026-09-28 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+*** Parent
+**** Kid
+*** Ana  :person:
+${drawer('bc000000-0000-4000-a000-000000000001')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** person
+`
+
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+function editor(page: Page, title: string) {
+  return page.locator('.outline-item-row[data-row-key] .block-editor-input', { hasText: new RegExp(`^${title}$`) }).first()
+}
+
+/** Empty the row reading `title`, then leave it. */
+async function emptyAndLeave(page: Page, title: string) {
+  await editor(page, title).click()
+  await page.keyboard.press('Meta+a')
+  await page.keyboard.press('Backspace')
+  await page.waitForTimeout(300)
+  await page.locator('.section-title').click()
+  await page.waitForTimeout(1500)
+}
+
+async function rowCount(page: Page) {
+  return page.locator('.outline-item-row[data-row-key]').count()
+}
+
+test.describe('leaving a row', () => {
+  test('an empty plain row goes', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      const before = await rowCount(page)
+      await editor(page, 'Alpha').click()
+      await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        range.collapse(false)
+        getSelection()!.removeAllRanges()
+        getSelection()!.addRange(range)
+      })
+      await page.keyboard.press('Enter')
+      await expect.poll(() => rowCount(page)).toBe(before + 1)
+
+      await page.locator('.section-title').click()
+      await expect.poll(() => rowCount(page)).toBe(before)
+      await page.waitForTimeout(1500)
+      expect(org(ws)).not.toMatch(/^\*+ *$/m)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('an emptied row with children stays, with them', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      if ((await editor(page, 'Kid').count()) === 0) {
+        await page
+          .locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Parent$/ }) })
+          .locator('.outline-item-bullet')
+          .first()
+          .click()
+      }
+      await expect(editor(page, 'Kid')).toHaveCount(1)
+      await emptyAndLeave(page, 'Parent')
+      await expect(editor(page, 'Kid')).toHaveCount(1)
+      expect(org(ws)).toMatch(/^\*\*\*\* Kid$/m)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('an emptied row with a tag stays, with it', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await emptyAndLeave(page, 'Ana')
+      await expect(page.locator('.outline-item-row[data-row-block-id="bc000000-0000-4000-a000-000000000001"]')).toHaveCount(1)
+      expect(org(ws)).toContain(':person:')
+    } finally {
+      await ws.close()
+    }
+  })
+})

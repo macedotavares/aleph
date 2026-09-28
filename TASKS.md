@@ -122,7 +122,8 @@ After the queue:
 
 ### Tests & tooling
 
-- [ ] [CHORE] Tier 3 editor tests for the blur-cleanup ladder, in `OutlineItem` and in a value's `RowGestures.onBlur`: an empty block is trashed; one with children, tags or other renderings is kept; a sole link becomes a clone. Needs a small `renderInOutliner` mock factory. Notes: `docs/archive/fixes-and-improvements.md:202`.
+- [x] [CHORE] Tier 3 editor tests for the blur-cleanup ladder, in `OutlineItem` and in a value's `RowGestures.onBlur`: an empty block is trashed; one with children, tags or other renderings is kept; a sole link becomes a clone. Needs a small `renderInOutliner` mock factory. Notes: `docs/archive/fixes-and-improvements.md:202`.
+  Status: done 2026-09-28, as e2e in `e2e/blur-cleanup.spec.ts`: an empty plain row goes; an emptied row with children, or with a tag, stays. The sole-link case was already `library-home.spec.ts`; a value cell's ladder, `property-value-editing.spec.ts` and `value-children.spec.ts`. The jsdom mock factory wasn't built: `OutlineItem` needs six contexts mocked before it renders, and the real app tests the same ladder without them. Not covered: an emptied clone (a pill row, which edits in its own mode).
 
 ## Parked
 
