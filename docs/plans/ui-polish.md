@@ -48,7 +48,7 @@ tween on the `ease-out` curve. Measured timings are from the probes.
 | Interaction | Today | Where it feels abrupt |
 |---|---|---|
 | **Collapse / expand** | Outline rows have no chevron. A single click on the bullet waits **250 ms** after mouse-up for a possible second click (double-click hoists), so the toggle starts ~350 ms after the click (measured). Then height and opacity tween over 180 ms, and rows below slide in step. Keys: Cmd+↓/↑ for one row, Cmd+→/← progressively. Every toggle re-renders and measures every row (the collapse context hands out a fresh value each render). | The wait: at 350 ms a click stops feeling like a direct touch. A child's own children and properties load after motion has measured the container, so they pop in at the end, clipped by its `overflow: hidden`. |
-| **Hoist** | The title morphs through a shared `layoutId`. **Measured on Chromium: it starts from the wrong place.** The source row sat at (405, 200) and the title rests at (381, 106). On its first frame the title stood at (403, 78): right column, 122 px above the row. It travels down-left for ~280 ms. The hoisted block's children appear at their final place, fully opaque, in the first frame. The code shows why the morph can't land (see U3.1): the outgoing title keeps its space for 180 ms, the incoming one mounts empty, and the wrapper around the flying text fades up from 0. A hoist that crosses roots (a clone or tagged node routes to the Library; the first hoist from Calendar) remounts the whole outliner, so the morph is thrown away. The previous block's properties table can show under the new title until its fetch returns. | The title flies in from the top right, the symptom recorded in May under WebKit. The engine was not the cause. |
+| **Hoist** | The title morphs through a shared `layoutId`. **Measured on Chromium: it starts from the wrong place.** The source row sat at (405, 200) and the title rests at (381, 106). On its first frame the title stood at (403, 78): right column, 122 px above the row. It travels down-left for ~280 ms. The hoisted block's children appear at their final place, fully opaque, in the first frame. The code shows why the morph can't land (see U3.1): the outgoing title keeps its space for 180 ms, the incoming one mounts empty, and the wrapper around the flying text fades up from 0. A hoist that crosses roots (a clone or tagged node routes to the Library; the first hoist from Calendar) remounts the whole outliner, so the morph is thrown away. The previous block's properties table can show under the new title until its fetch returns. | The title flies in from the top right, the symptom recorded in May under WebKit. The engine was not the cause. **Fixed 2026-09-28** (U3.1 below). |
 | **Unhoist** | The returning row glides from the title's position into its slot over ~280 ms (measured: (384, 118) → (405, 200)). Its siblings are in place from the first frame. Wired only when the destination lists the block; back/forward and date navigation never morph. | Works, one level up. |
 | **Breadcrumbs, back/forward** | Crumbs are keyed by index, so a reused crumb shows the previous label until its fetch returns; new crumbs show "…". The bar takes no space at a root, so content jumps down on the first hoist and back up on returning to a root. Back/forward (Cmd+[ / Cmd+]) shows the title fade and one blank list frame. | The jump when the bar appears. |
 | **Sidebar sections** | Home, Calendar and Graph in the sidebar; Library and Schema from the profile menu. Every switch remounts the outliner and snaps. Calendar arrives in three steps: nothing, then the outliner, then its list. Scroll position is never reset, so it carries over, clamped. | The three-step Calendar arrival; no sense of where you went. |
@@ -306,6 +306,17 @@ Effort is Claude-Code-paced.
    out of the fading wrapper, then measure frame 0 again. Cross-root
    hoists fade. If projection still can't land, View Transitions. The
    hoisted block's children then fade in at `base`.
+
+   **Done 2026-09-28**, differently. Instrumenting `getBoundingClientRect`
+   showed the real cause: motion measured the leaving row only after React
+   had removed the rows above it (read at y 76 while it sat at 200), so
+   no ordering of the steps above could land it. The morph is now a FLIP
+   from an origin the navigation records before anything moves
+   (`lib/hoist-morph.ts`), played by `BlockTitleText` on both ends, for
+   hoist and unhoist, and across a remount of the outliner. The ref is
+   forwarded, so `popLayout` works. The `hoist:` layout ids, the
+   `morphSourceId` state and its timer are gone. The children's fade is
+   not built.
 2. **One-commit structural edits** (M). Merge, selection indent and move,
    Move to…, drop and undo refetch each list on its own. Extend the
    `setChildrenOverride` pattern that Tab uses so every structural edit

@@ -47,6 +47,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
+import { recordMorphOrigin } from '../lib/hoist-morph.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -114,7 +115,7 @@ interface OutlineItemProps {
   // same block down a cyclic path keeps its own expanded/collapsed state
   // and defaults to collapsed. Defaults to the bare blockId.
   collapseKey?: string | undefined
-  // Strip the motion `layoutId`s (row + hoist title) for this rendering.
+  // Strip the row's motion `layoutId` and its text's hoist morph.
   // Set when the same placement is rendered both in the main outliner and
   // here — references-panel entries and search-node results — so motion
   // doesn't see two simultaneously-mounted shared layoutIds and visually
@@ -2013,6 +2014,13 @@ export function OutlineItem({
   // The blocks a batch from this menu acts on, when it was opened on a row
   // of a multi-selection (O3): the top-most selected rows.
   const [menuBatch, setMenuBatch] = useState<string[] | null>(null)
+  // A bullet hoist records where this row's text sits, so the title flies
+  // in from this rendering and no other (`lib/hoist-morph.ts`).
+  const hoistFromBullet = useCallback((id: string, ancestors: string[]) => {
+    recordMorphOrigin(`title:${id}`, divRef.current?.closest('.block-title-cell'))
+    ;(rowGestures?.onBulletHoist ?? onHoist)(id, ancestors)
+  }, [rowGestures, onHoist])
+
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     menuRowRef.current = e.currentTarget
@@ -2168,7 +2176,7 @@ export function OutlineItem({
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
           isClone={isCloneRendering || isVirtualPill || !!asClonePill}
-          onHoist={rowGestures?.onBulletHoist ?? onHoist}
+          onHoist={hoistFromBullet}
           tinted={tags.length > 0}
           templated={!!item.block.templateTag}
           isSearch={isSearchKind}
@@ -2179,7 +2187,7 @@ export function OutlineItem({
       content={
         <>
         {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
-        <BlockTitleText morphId={decoration.motion ? rowKey : null} className="block-title-cell" taskCount={taskCountLabel}>
+        <BlockTitleText morphKey={decoration.motion ? `row:${rowKey}` : null} className="block-title-cell" taskCount={taskCountLabel}>
           {decoration.contentCell !== null ? (
             // A typed cell — a date picker, a number field. The hidden
             // editable beside it is load-bearing, not vestigial:
