@@ -12,10 +12,6 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- [IMPROVEMENT] [UI] make chrome unselectable either via click+drag or Cmd+A. it makes the app look amateurish and finicky. quick couple of examples: breadcrumbs and the "References" section heading.
-- [IMPROVEMENT] [UI] Check https://www.figma.com/design/nvC1kxsAh4yd1g3aeBq31T/Aleph?node-id=2004-50&t=skfYoeXJyDIMeCyN-11 for the new bullet icons i want implemented. take the SVG shapes only, not their color, and style them the same way you've been styling the current bullets. tags and fields got new bullets too (fields' are type-specific). It's ok that we won't have the original/clone distinction for them now; it was unnecessarily confusing anyway.
-- [IMPROVEMENT] Graph view currently displays "Fields" nodes (from tag configurations) and connected properties. It shouldn't.
-
 ## Next up
 
 - [x] [BUG] [CRITICAL] Undo/redo is broken in many ways. Set up a suite of tests that assert cases like: deleting single characters, deleting words, splitting and merging rows, tagging and untagging, adding and removing values, adding and removing tag fields, deleting pills, creating links and nodes, moving rows, etc. Run the tests and try to fix the bugs for yourself. Get back to me with questions or requests for assistance in debugging. Filed 2026-09-28.
@@ -110,9 +106,14 @@ After the queue:
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
   Assessed 2026-09-27 on copies of the workspaces. `ACME.org` (599 nodes, 844 edges) gains 128 edges (+15%): 16 from calendar nodes, 9 counted again through clones, 53 from parents the graph doesn't show (the Library anchor alone, 7), and the busiest new hubs are container rows ("Notes": 7, "6. Stakeholders": 4). `showoff.org` (46 nodes, 44 edges) gains 15 (+34%), 7 of them from day nodes. So the three pitfalls are real, plus two more: anchors, and plain container rows turning into hubs. If you want it: off by default behind a panel toggle, leaving out anchors and calendar nodes, a clone's links counted once under its home placement, and only from children that aren't nodes of their own in the graph. Your call.
 
+- [ ] [IMPROVEMENT] Graph view currently displays "Fields" nodes (from tag configurations) and connected properties. It shouldn't. Filed 2026-09-28.
+
 ### Calendar & dates
 
 - [ ] [FEATURE] Natural-language date input, auto-linked to the day node.
+- [ ] [IMPROVEMENT] Date rendering: in the graph, day nodes are displayed with just the day number. I believe in some other places too, although i wasn't able to find them. Please make sure that day nodes' names appear in the same format everywhere (Friday, 25 September). Filed 2026-09-28.
+- [ ] [IMPROVEMENT] Related to the previous item: when the date being referenced isn't in the current year, add it to the name (Friday, 25 September 2027). Filed 2026-09-28.
+  Claude, 2026-09-28, filing: a date mention's label is written into the file as the link's text (`[[id:…][Saturday, 26 September]]`), and a label that depends on the current year changes meaning when the year turns: a stored "Friday, 25 September" from 2026 would need its year from 1 January 2027. So the year belongs on screen, added when the day's year isn't this one, with the stored label left as it is (Emacs keeps reading it), or in every stored label, always. Which one?
 - [ ] [QUESTION] A date property's value still expands into the whole day under its bullet, the way a clone does. Should it stay a plain link, like a date @-mention?
 - [ ] [QUESTION] Day clones made before 2026-09-25 stay clones (`showoff.org`: the `25` row in 26 September). Convert them to date links on load?
 
@@ -156,6 +157,9 @@ After the queue:
 - [ ] [IMPROVEMENT] UI polish: add Apple-like glass transparency and blur effects to every popup, popover, picker, etc. Filed 2026-09-28.
   Claude, 2026-09-28, filing: every overlay paints through one primitive, `.overlay-surface` (design-system D15), so this is one change, and it starts there as a D entry: a material is a visual token. The trade-off to settle: legibility of small menu text over a busy outline, which is why macOS menus blur heavily and tint. It sits with Part 5 (`docs/plans/ui-polish.md`), whose inventory lists the overlays.
 - [ ] [FEATURE] Allow the user to choose a different subtle tint for the app's chrome (currently blue), picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
+- [ ] [IMPROVEMENT] Make chrome unselectable either via click+drag or Cmd+A. It makes the app look amateurish and finicky. Quick couple of examples: breadcrumbs and the "References" section heading. Filed 2026-09-28.
+- [ ] [IMPROVEMENT] Check https://www.figma.com/design/nvC1kxsAh4yd1g3aeBq31T/Aleph?node-id=2004-50&t=skfYoeXJyDIMeCyN-11 for the new bullet icons i want implemented. Take the SVG shapes only, not their color, and style them the same way you've been styling the current bullets. Tags and fields got new bullets too (fields' are type-specific). It's ok that we won't have the original/clone distinction for them now; it was unnecessarily confusing anyway. Filed 2026-09-28.
+  Claude, 2026-09-28, filing: the Figma file needs a signed-in session, which this machine's Claude doesn't have. Export the bullet SVGs into the repo (or paste their paths) and it's ready to build. The open diamond item under Outliner (a mention's clone) is about the same distinction on ordinary nodes, which this keeps.
 
 ### Org file & data integrity
 
