@@ -1,15 +1,14 @@
 export { historyStore } from './history-store.js'
 export {
+  attachToTextEdit,
   beginNoteEdit,
   beginTextEdit,
   updateNoteEdit,
   updateTextEdit,
+  settleTextEdit,
   flushTextEdit,
   untrackTextEdits,
-  snapshotActiveTextEdit,
-  pushSnapshot,
 } from './text-edit-coalesce.js'
-export type { TextEditSnapshot } from './text-edit-coalesce.js'
 export {
   setRawForRecord,
   recordMovePlacement,

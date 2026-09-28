@@ -401,6 +401,18 @@ export interface LibraryNodeUsage {
 }
 
 /**
+ * What tagging a block did besides the tag (`addTag`), for its undo: the
+ * tag's block when the tag was new, and the rows of the tag's Template copied
+ * under the block.
+ */
+export interface AddedTag {
+  /** The tag's block under Tags, when tagging made it. */
+  tagBlockCreated: string | null
+  /** The Template's top-level rows, copied under the block. */
+  seeded: string[]
+}
+
+/**
  * What deleting a Library row did (O7, `dissolveLibraryNode`), in enough
  * detail to undo it exactly.
  */

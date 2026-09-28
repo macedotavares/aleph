@@ -23,7 +23,8 @@ export async function commitTagName(blockId: string, typed: string, atFocus: str
     await rawLocalDataService.updateBlock(blockId, canonical, null)
     if (before !== '' && before !== canonical) {
       await localDataService.renameTag(before, canonical)
-      historyStore.run({ kind: 'renameTag', blockId, before, after: canonical }, blockId)
+      // The typing that renamed it is the rename, and the two are one step.
+      historyStore.replaceTyping(blockId, { kind: 'renameTag', blockId, before, after: canonical })
     }
     return displayTagName(canonical)
   } catch {

@@ -1,4 +1,5 @@
 import type {
+  AddedTag,
   PropertyValueCount,
   PromotedAdhocKey,
   FieldCandidates,
@@ -116,7 +117,7 @@ export interface LocalDataService {
   ): Promise<BlockWithPlacement>
   reifyPlacementToWrapper(placementId: string): Promise<BlockWithPlacement>
   getBlockTags(blockId: string): Promise<BlockTag[]>
-  addTag(blockId: string, tag: string): Promise<void>
+  addTag(blockId: string, tag: string): Promise<AddedTag>
   removeTag(blockId: string, tag: string): Promise<void>
   renameTag(oldName: string, newName: string): Promise<void>
   deleteTag(tag: string): Promise<DeletedTag>

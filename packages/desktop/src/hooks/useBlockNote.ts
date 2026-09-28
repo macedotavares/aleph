@@ -69,9 +69,16 @@ export function useNoteSlot(note: string, enabled: boolean) {
   const [focusRequest, setFocusRequest] = useState(0)
   const focused = useRef(false)
 
+  // A note that closes drops its focus request: shown again later (a redo
+  // bringing its text back), its editor would otherwise take the caret.
+  const close = useCallback(() => {
+    setOpen(false)
+    setFocusRequest(0)
+  }, [])
+
   useEffect(() => {
-    if (note === '' && !focused.current) setOpen(false)
-  }, [note])
+    if (note === '' && !focused.current) close()
+  }, [note, close])
 
   const openNote = useCallback(() => {
     if (!enabled) return
@@ -83,7 +90,7 @@ export function useNoteSlot(note: string, enabled: boolean) {
     focused.current = isFocused
   }, [])
 
-  const onEmptied = useCallback(() => setOpen(false), [])
+  const onEmptied = close
 
   return { show: enabled && (note !== '' || open), openNote, focusRequest, onFocusChange, onEmptied }
 }

@@ -15,7 +15,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { beginTextEdit, flushTextEdit, historyStore, updateTextEdit } from '../services/history/index.js'
+import { beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -179,6 +179,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     if (prefix > 0 && makeTask) {
       deleteVisibleRange(el, 0, prefix)
       setCursorAt(el, 0)
+      settleTextEdit(blockId, serializeEditorDOM(el))
       makeTask()
       visible = el.textContent ?? ''
       cursor = 0
@@ -236,9 +237,13 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
     closeTag()
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-    await saveContent(serializeEditorDOM(el))
+    const content = serializeEditorDOM(el)
+    // The query was never text. What was typed before the `#` is a step of
+    // its own, before the tag's.
+    settleTextEdit(blockId, content)
+    await saveContent(content)
     promptRequired(await addTag(tag))
-  }, [closeTag, saveContent, addTag, promptRequired])
+  }, [blockId, closeTag, saveContent, addTag, promptRequired])
 
   const createTagFromQuery = useCallback(() => {
     if (tagQuery === null) return

@@ -1,7 +1,8 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
-import { setEditorContent } from '../../lib/editor-dom.js'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
+import { setCursorAt, setEditorContent } from '../../lib/editor-dom.js'
+import { contentToPlainText } from '../../lib/render-links.js'
 
 const CAPACITY = 500
 
@@ -15,6 +16,9 @@ class HistoryStore {
   private bumpFn: BumpFn = () => {}
   private rawService: LocalDataService | null = null
   private flushTextEditFn: () => void = () => {}
+  private rebaseTextEditFn: (blockId: string, content: string) => void = () => {}
+  // Where the last replayed text change ended, for the caret.
+  private replayCaret: { blockId: string; offset: number } | null = null
 
   setBump(fn: BumpFn) {
     this.bumpFn = fn
@@ -27,6 +31,11 @@ class HistoryStore {
   /** Coalescer registers itself so undo/redo can flush the active typing run. */
   setFlushTextEdit(fn: () => void) {
     this.flushTextEditFn = fn
+  }
+
+  /** And so a replayed text becomes the baseline of the typing after it. */
+  setRebaseTextEdit(fn: (blockId: string, content: string) => void) {
+    this.rebaseTextEditFn = fn
   }
 
   /** Add a single command to the current batch (or start a one-shot batch). */
@@ -43,6 +52,84 @@ class HistoryStore {
       commands: [command],
       primaryBlockId: primaryBlockId ?? primaryBlockIdForCommand(command),
     })
+  }
+
+  /**
+   * Several commands as one step, recorded at once: they already ran. Joins
+   * the open batch, if there is one, like `run`.
+   */
+  record(label: string, commands: Command[], primaryBlockId: string | null = null): void {
+    if (commands.length === 0) return
+    if (this.active) {
+      for (const command of commands) this.run(command, primaryBlockId)
+      return
+    }
+    this.pushBatch({ label, commands, primaryBlockId })
+  }
+
+  /**
+   * What the typing just committed in `blockId` meant, as a command: a tag
+   * row's new name is a rename of the tag. The typing's text change gives way
+   * to it, so the two are one step; with no typing of that block on top,
+   * `command` is a step of its own.
+   */
+  replaceTyping(blockId: string, command: Command): void {
+    const top = this.past[this.past.length - 1]
+    if (!this.active && top?.label === 'typing' && top.primaryBlockId === blockId) {
+      top.commands = top.commands.filter((c) => !(c.kind === 'updateBlock' && c.blockId === blockId))
+      top.commands.push(command)
+      top.label = command.kind
+      return
+    }
+    this.run(command, blockId)
+  }
+
+  /**
+   * A blank row going away that a step made, as when a row made by Enter is
+   * left empty. `remove` records into the step that made it, so undo doesn't
+   * bring back a blank nobody asked for, and a step that did nothing but make
+   * the blank goes altogether. The step can lie below later ones (leaving the
+   * row Enter came from binds it as a field) as long as none of them touched
+   * the blank, by its block or its placement. Returns false without running
+   * `remove` otherwise, or when something was undone since: the caller
+   * records the removal as a step of its own then.
+   */
+  async cleanUpCreation(
+    blockId: string,
+    placementId: string | null,
+    remove: () => Promise<void>,
+  ): Promise<boolean> {
+    if (this.active || this.busy || this.future.length > 0) return false
+    const touches = (b: Batch) => {
+      const text = JSON.stringify(b.commands)
+      return text.includes(blockId) || (placementId !== null && text.includes(placementId))
+    }
+    let at = -1
+    for (let i = this.past.length - 1; i >= 0; i--) {
+      const b = this.past[i]!
+      if (b.commands.some((c) => c.kind === 'createBlock' && c.blockId === blockId)) {
+        at = i
+        break
+      }
+      if (touches(b)) return false
+    }
+    if (at === -1) return false
+    const made = this.past[at]!
+    this.past.splice(at, 1)
+    this.active = made
+    // Held while the removal records, so an undo can't move the stack under it.
+    this.busy = true
+    try {
+      await remove()
+    } catch (err) {
+      this.past.splice(at, 0, made)
+      throw err
+    } finally {
+      this.active = null
+      this.busy = false
+    }
+    if (!madeOnly(made, blockId)) this.past.splice(at, 0, made)
+    return true
   }
 
   /**
@@ -124,6 +211,7 @@ class HistoryStore {
     const svc = this.rawService
     if (!svc) return
     const ordered = dir === 'undo' ? [...commands].reverse() : commands
+    this.replayCaret = null
     // Suppress the typing coalescer while we mutate the DOM. Replay dispatches
     // a synthetic `input` event from `setBlockDomContent` to reset each
     // block's autosave timer; that event would otherwise feed back into
@@ -134,6 +222,11 @@ class HistoryStore {
       for (const cmd of ordered) {
         try {
           await applyCommand(svc, cmd, dir)
+          const text = replayedText(cmd, dir)
+          if (text) {
+            this.rebaseTextEditFn(text.blockId, text.to)
+            this.replayCaret = { blockId: text.blockId, offset: changeEnd(text.from, text.to) }
+          }
         } catch (err) {
           // Stale target (block trashed permanently, placement gone, etc.).
           // Skip and continue — the batch still travels between stacks so redo
@@ -155,13 +248,20 @@ class HistoryStore {
     this.coalescerResume = resume
   }
 
+  // The caret goes where the text changed, as in any Mac text field: after
+  // what an undo put back. Other steps leave it at the end of the row.
   private focusBatch(batch: Batch) {
     const id = batch.primaryBlockId
     if (!id) return
+    const caret = this.replayCaret?.blockId === id ? this.replayCaret.offset : null
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-block-id="${cssEscape(id)}"]`)
       if (!el) return
       el.focus()
+      if (caret !== null) {
+        setCursorAt(el, caret)
+        return
+      }
       // Place caret at end without forcing a re-render.
       const range = document.createRange()
       const sel = window.getSelection()
@@ -171,6 +271,53 @@ class HistoryStore {
       sel?.addRange(range)
     })
   }
+}
+
+/**
+ * Whether a step did nothing but make `blockId` and take it away again, with
+ * the wrapper a clone needed to hold it, now collapsed.
+ */
+function madeOnly(batch: Batch, blockId: string): boolean {
+  const collapsed = new Set(
+    batch.commands.flatMap((c) => (c.kind === 'convertToClone' ? [c.containerBlockId] : [])),
+  )
+  return batch.commands.every(
+    (c) =>
+      ('blockId' in c && c.blockId === blockId) ||
+      (c.kind === 'reifyPlacementToWrapper' && collapsed.has(c.wrapperBlockId)) ||
+      (c.kind === 'convertToClone' && collapsed.has(c.containerBlockId)),
+  )
+}
+
+/** The text a replayed command wrote to a block, and what it replaced. */
+function replayedText(cmd: Command, dir: 'undo' | 'redo'): { blockId: string; from: string; to: string } | null {
+  if (cmd.kind === 'updateBlock') {
+    return dir === 'undo'
+      ? { blockId: cmd.blockId, from: cmd.after, to: cmd.before }
+      : { blockId: cmd.blockId, from: cmd.before, to: cmd.after }
+  }
+  if (cmd.kind === 'renameTag') {
+    const [from, to] = dir === 'undo' ? [cmd.after, cmd.before] : [cmd.before, cmd.after]
+    return { blockId: cmd.blockId, from: displayTagName(from), to: displayTagName(to) }
+  }
+  if (cmd.kind === 'linkUnlinkedMention') {
+    return dir === 'undo'
+      ? { blockId: cmd.blockId, from: cmd.afterContent, to: cmd.beforeContent }
+      : { blockId: cmd.blockId, from: cmd.beforeContent, to: cmd.afterContent }
+  }
+  return null
+}
+
+/** Where the changed stretch ends in `to`'s visible text: after what came back. */
+function changeEnd(from: string, to: string): number {
+  const a = contentToPlainText(from)
+  const b = contentToPlainText(to)
+  let prefix = 0
+  while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++
+  let suffix = 0
+  const room = Math.min(a.length, b.length) - prefix
+  while (suffix < room && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++
+  return b.length - suffix
 }
 
 function cssEscape(s: string): string {
@@ -294,13 +441,28 @@ async function applyCommand(
       return
     }
     case 'addTag': {
-      if (dir === 'undo') await svc.removeTag(cmd.blockId, cmd.tag)
-      else await svc.addTag(cmd.blockId, cmd.tag)
+      if (dir === 'undo') {
+        await svc.removeTag(cmd.blockId, cmd.tag)
+        // What the tag made goes with it: the Template's rows, then the
+        // tag's block if it was new. Each alone, so one gone already
+        // doesn't keep the rest.
+        for (const id of [...(cmd.receipt?.seeded ?? []), ...(cmd.receipt?.tagBlockCreated ? [cmd.receipt.tagBlockCreated] : [])]) {
+          await svc.trashBlock(id).catch(() => {})
+        }
+      } else {
+        cmd.receipt = await svc.addTag(cmd.blockId, cmd.tag)
+      }
       return
     }
     case 'removeTag': {
-      if (dir === 'undo') await svc.addTag(cmd.blockId, cmd.tag)
-      else await svc.removeTag(cmd.blockId, cmd.tag)
+      if (dir === 'undo') {
+        // Only the tag comes back. Taking it off kept the Template's rows;
+        // any the tag seeds again, because they were deleted before, go.
+        const added = await svc.addTag(cmd.blockId, cmd.tag)
+        for (const id of added?.seeded ?? []) await svc.trashBlock(id).catch(() => {})
+      } else {
+        await svc.removeTag(cmd.blockId, cmd.tag)
+      }
       return
     }
     case 'addTagProperty': {
@@ -368,6 +530,8 @@ async function applyCommand(
     case 'renameTag': {
       if (dir === 'undo') await svc.renameTag(cmd.after, cmd.before)
       else await svc.renameTag(cmd.before, cmd.after)
+      // The rename moved the tag's own row too; its editor shows the name.
+      setBlockDomContent(cmd.blockId, displayTagName(dir === 'undo' ? cmd.before : cmd.after))
       return
     }
     case 'removeTagProperty': {

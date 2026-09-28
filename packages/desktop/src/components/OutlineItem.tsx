@@ -44,7 +44,7 @@ import { commitTagName } from '../services/tag-names.js'
 import { canMergeAway } from '../services/merge-guard.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
 import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
@@ -1051,13 +1051,6 @@ export function OutlineItem({
       if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to indent into
       const prevSibling = siblings[selfIndex - 1]
       if (!prevSibling) return
-      // Snapshot the active typing run BEFORE awaiting any data calls.
-      // Without this, keystrokes that race in during the awaits keep
-      // extending the same run and Cmd+Z would later revert the entire
-      // pre+post-Tab text in one shot instead of just the post-Tab part.
-      // The snapshot is pushed AFTER the move command so Cmd+Z still
-      // reverts the typing first.
-      const preTabTypingSnapshot = snapshotActiveTextEdit()
       // Indented under a clone, the row stays local: the clone becomes a
       // wrapper first (the clone rule, docs/plans/library-home-clones.md,
       // D4), so the row doesn't appear under every place of the node.
@@ -1079,9 +1072,6 @@ export function OutlineItem({
           target.block.id,
           newPosition,
         )
-        if (preTabTypingSnapshot) pushSnapshot(preTabTypingSnapshot)
-        // Capture any during-await typing as its own run, also AFTER the move.
-        flushTextEdit()
         // The new parent's row may have been sitting at the default-collapsed
         // initial state (no manual expand toggle since creation). Without
         // this, the freshly-indented child is hidden and the user can't
@@ -1130,8 +1120,6 @@ export function OutlineItem({
     try {
       if (grandparentBlockId === null) { ringRowBell(divRef.current); return } // root level — can't dedent further
       if (parentIsCalendarBlock) { ringRowBell(divRef.current); return } // can't escape a calendar block
-      // See handleTab for why we snapshot pre-await; same race applies.
-      const preTabTypingSnapshot = snapshotActiveTextEdit()
       // Find where the current parent sits in the grandparent's children list
       // so we can insert this block immediately after it.
       const grandparentChildren = await localDataService.getChildren(grandparentBlockId)
@@ -1152,8 +1140,6 @@ export function OutlineItem({
         )
         await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
       }, item.block.id)
-      if (preTabTypingSnapshot) pushSnapshot(preTabTypingSnapshot)
-      flushTextEdit()
       // Prefetch + override so both useChildren updates land in the same
       // render commit — same flicker concern as handleTab.
       const [oldList, newList] = await Promise.all([
@@ -1193,7 +1179,6 @@ export function OutlineItem({
         before?.placement.position ?? null,
         target?.placement.position ?? null,
       )
-      const preTypingSnapshot = snapshotActiveTextEdit()
       await recordMovePlacement(
         rowKey,
         parentBlockId,
@@ -1201,8 +1186,6 @@ export function OutlineItem({
         parentBlockId,
         newPos,
       )
-      if (preTypingSnapshot) pushSnapshot(preTypingSnapshot)
-      flushTextEdit()
       ctx.forcePendingFocus(item.block.id)
       bump([`children:${parentBlockId}`])
     } finally {
@@ -1228,7 +1211,6 @@ export function OutlineItem({
         target?.placement.position ?? null,
         after?.placement.position ?? null,
       )
-      const preTypingSnapshot = snapshotActiveTextEdit()
       await recordMovePlacement(
         rowKey,
         parentBlockId,
@@ -1236,8 +1218,6 @@ export function OutlineItem({
         parentBlockId,
         newPos,
       )
-      if (preTypingSnapshot) pushSnapshot(preTypingSnapshot)
-      flushTextEdit()
       ctx.forcePendingFocus(item.block.id)
       bump([`children:${parentBlockId}`])
     } finally {
@@ -1410,10 +1390,13 @@ export function OutlineItem({
   const createAndSelectionMention = useCallback(async () => {
     if (selectionMention === null) return
     const label = selectionMention.label
-    // A link target with no place: the Library files it (O7).
-    const newBlock = await localDataService.createLinkTarget(label)
+    // A link target with no place: the Library files it (O7). It goes with
+    // the mention on undo, a part of the typing that made it: attached once
+    // the pill is in, when the row has its focus back from the popup.
+    const newBlock = await rawLocalDataService.createLinkTarget(label)
     insertSelectionMention(newBlock.block.id, label)
-  }, [selectionMention, insertSelectionMention])
+    attachToTextEdit(item.block.id, { kind: 'createBlock', blockId: newBlock.block.id })
+  }, [item.block.id, selectionMention, insertSelectionMention])
 
   const onSelectSelectionMention = useCallback(
     (id: string) => {
@@ -1464,6 +1447,8 @@ export function OutlineItem({
     isProcessing.current = true
     try {
       applyTag(tag)
+      // Text typed before the `#` is a step of its own, before the tag's.
+      flushTextEdit()
       // With the query gone, a row that is only a link stands for its target
       // (a mention just made): the tag goes there, as `#` on a pill does.
       // Removing the query fires no input event, so the row re-reads itself.
@@ -1490,10 +1475,12 @@ export function OutlineItem({
   const createAndMentionBlock = useCallback(async () => {
     if (mentionQuery === null) return
     const label = mentionQuery || 'Untitled'
-    // A link target with no place: the Library files it (O7).
-    const newBlock = await localDataService.createLinkTarget(label)
+    // A link target with no place: the Library files it (O7). It goes with
+    // the mention on undo, a part of the typing that made it.
+    const newBlock = await rawLocalDataService.createLinkTarget(label)
     insertMention(newBlock.block.id, label)
-  }, [mentionQuery, insertMention])
+    attachToTextEdit(item.block.id, { kind: 'createBlock', blockId: newBlock.block.id })
+  }, [item.block.id, mentionQuery, insertMention])
 
   // Tag and mention popups: results, selection and key capture, shared with
   // the value cell through `useMentionTagPopups`. What is left here is the
@@ -1865,6 +1852,10 @@ export function OutlineItem({
     if (PROTECTED_IDS.has(item.block.id)) return
     if (isSearchKind) return  // search nodes don't auto-trash on empty title — backspace-empty reverts to plain instead
     if (!tagsLoaded) return  // guard: tags still loading after remount — don't auto-trash
+    // A row an undo just took away can blur on its way out. Its block is in
+    // the trash already, and cleaning it up again would be a new step, which
+    // empties the redo stack.
+    if (await localDataService.isBlockTrashed(item.block.id)) return
     const el = divRef.current
     const content = el ? serializeEditorDOM(el) : ''
     // A row typed inside a tag's `Fields` container resolves to a property
@@ -1925,6 +1916,12 @@ export function OutlineItem({
       // text, is not the user emptying it. Trashing it lost a node's text for
       // good (the pill seed, 2026-09-26).
       if (!editedSinceFocusRef.current && liveBlockContent !== '') return
+      // A blank a step made (Enter, a field picked) and nobody used goes
+      // with that step, so undo doesn't bring back an empty row.
+      if (await historyStore.cleanUpCreation(item.block.id, rowKey, () => deleteEmptyRow(placement.position))) {
+        bump([`children:${parentBlockId}`, `block:${item.block.id}`])
+        return
+      }
       // Batch the auto-trash with the wrapper-collapse check so single Cmd+Z
       // reverses both, and so the collapse fires immediately when this child
       // was the last one inside a sole-link wrapper. Without the collapse

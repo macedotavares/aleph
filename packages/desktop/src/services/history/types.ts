@@ -1,4 +1,4 @@
-import type { BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { AddedTag, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -53,7 +53,10 @@ export type Command =
       newParentId: string | null
       newPos: string
     }
-  | { kind: 'addTag'; blockId: string; tag: string }
+  // `receipt` names the tag's block, when the tag was new, and the Template
+  // rows the tag seeded: undo takes them away with the tag. Redo tags again
+  // and keeps the fresh receipt.
+  | { kind: 'addTag'; blockId: string; tag: string; receipt?: AddedTag }
   | { kind: 'removeTag'; blockId: string; tag: string }
   // A property definition's own settings — the Type / Multi / Values / Suggest
   // saved rows. Carries both states and applies whichever the direction asks

@@ -1,4 +1,5 @@
 import type {
+  AddedTag,
   PropertyValueCount,
   Block,
   BoundFieldRow,
@@ -28,6 +29,7 @@ import type {
 import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
+import { rebaseTextEdit } from './text-edit-coalesce.js'
 import type { Command } from './types.js'
 import { bridgeBump } from '../data-version-bridge.js'
 
@@ -257,6 +259,7 @@ export class RecordedLocalDataService implements LocalDataService {
       // Block missing — let the raw call raise the real error.
     }
     const result = await this.raw.updateBlock(id, content, blockType)
+    rebaseTextEdit(id, content)
     if (before !== content || beforeKind !== (blockType as BlockKind | null)) {
       push({
         kind: 'updateBlock',
@@ -311,6 +314,7 @@ export class RecordedLocalDataService implements LocalDataService {
       beforeContent = prev.content
     } catch {}
     const result = await this.raw.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
+    rebaseTextEdit(sourceBlockId, result.content)
     push({
       kind: 'linkUnlinkedMention',
       blockId: sourceBlockId,
@@ -320,9 +324,10 @@ export class RecordedLocalDataService implements LocalDataService {
     return result
   }
 
-  async addTag(blockId: string, tag: string): Promise<void> {
-    await this.raw.addTag(blockId, tag)
-    push({ kind: 'addTag', blockId, tag }, blockId)
+  async addTag(blockId: string, tag: string): Promise<AddedTag> {
+    const receipt = await this.raw.addTag(blockId, tag)
+    push({ kind: 'addTag', blockId, tag, receipt }, blockId)
+    return receipt
   }
 
   async removeTag(blockId: string, tag: string): Promise<void> {
@@ -330,8 +335,8 @@ export class RecordedLocalDataService implements LocalDataService {
     push({ kind: 'removeTag', blockId, tag }, blockId)
   }
 
-  // Tag rename touches many blocks at once and isn't routed through the
-  // single-block undo machinery — leave it as a raw pass for now.
+  // Recorded by its caller (`commitTagName`), which makes the typing that
+  // renamed the tag's row and the rename one step.
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
 
   // Tag DELETE is undoable, but not from here: one call removes the tag from

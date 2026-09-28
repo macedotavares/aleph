@@ -433,3 +433,36 @@ export const VALUE_PILLS = `* Root
 `
 
 export const PILL_IDS = { DRAFT: PILL_DRAFT, ANCHOR: PILL_ANCHOR, TODO: PILL_TODO }
+
+const undoDrawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-28 Mon 09:00]\n${extra}:END:\n`
+
+const U_RAFAEL = 'ee000000-0000-4000-a000-000000000001'
+const U_ROLE = 'ee000000-0000-4000-a000-000000000002'
+const U_NOTES = 'ee000000-0000-4000-a000-000000000003'
+const U_DESIGNER = 'ee000000-0000-4000-a000-000000000004'
+
+/**
+ * For undo, gesture by gesture (`undo-gestures.spec.ts`).
+ *
+ * Home holds a parent with two children, two plain rows and one with a pill.
+ * Rafael is a `#pessoa` with a `role`; `notes` is a property bound to nothing.
+ */
+export const UNDO_HOME = `* Root
+${undoDrawer('00000000-0000-0000-0000-000000000001')}** Home
+${undoDrawer('00000000-0000-0000-0000-000000000008')}*** Groceries
+**** milk
+**** eggs
+*** Plans for May
+*** Call [[id:${U_RAFAEL}][Rafael]] tomorrow
+*** Rafael  :pessoa:
+${undoDrawer(U_RAFAEL, `:role: [[id:${U_DESIGNER}][designer]]\n`)}** Library
+${undoDrawer('00000000-0000-0000-0000-000000000002')}** Tags
+${undoDrawer('00000000-0000-0000-0000-000000000004')}*** pessoa
+**** Fields
+${undoDrawer('ee000000-0000-4000-a000-0000000000f1', ':KIND: fields\n')}***** [[ref:${U_ROLE}][role]]
+** Properties
+${undoDrawer('00000000-0000-0000-0000-000000000005')}*** role
+${undoDrawer(U_ROLE, ':TYPE: text\n:MULTI: false\n')}*** notes
+${undoDrawer(U_NOTES, ':TYPE: text\n:MULTI: false\n')}`
+
+export const UNDO_IDS = { RAFAEL: U_RAFAEL, ROLE: U_ROLE, NOTES: U_NOTES, DESIGNER: U_DESIGNER }

@@ -1,4 +1,5 @@
 import type {
+  AddedTag,
   TaskState,
   PropertyValueCount,
   DeletedRendering,
@@ -321,8 +322,8 @@ export async function getBlockTags(blockId: string): Promise<BlockTag[]> {
   return invoke<BlockTag[]>('get_block_tags', { blockId })
 }
 
-export async function addTag(blockId: string, tag: string): Promise<void> {
-  return invoke<void>('add_tag', { blockId, tag })
+export async function addTag(blockId: string, tag: string): Promise<AddedTag> {
+  return invoke<AddedTag>('add_tag', { blockId, tag })
 }
 
 export async function removeTag(blockId: string, tag: string): Promise<void> {

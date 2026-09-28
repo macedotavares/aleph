@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { beginTextEdit, flushTextEdit, updateTextEdit } from '../services/history/index.js'
+import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   deleteTagQuery,
   deleteVisibleRange,
@@ -142,6 +142,23 @@ export function useBlockEditor({
   )
   // Snapshot of content at focus time — used to build the content history entry on blur.
   const focusSnapshot = useRef('')
+
+  // A key that acts on the row (Enter, a merge, Tab, a move, a delete) is a
+  // step of its own, and the typing before it is another, undone after it.
+  // Both close here, before the key changes the text. The pending save goes
+  // now: the main process takes calls in order, so the key's own write reads
+  // the row as typed, and no late save lands on top of it.
+  const closeTypingRun = useCallback(() => {
+    const el = divRef.current
+    if (!el) return
+    const content = serializeEditorDOM(el)
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      void saveContent(content)
+    }
+    settleTextEdit(blockId, content)
+  }, [blockId, divRef, saveContent])
 
   // Mention state: non-null while the user is typing an @mention query.
   const [mentionQuery, setMentionQuery] = useState<string | null>(null)
@@ -283,9 +300,12 @@ export function useBlockEditor({
       setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
       closeTag()
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      saveContent(serializeEditorDOM(el))
+      // The query was never text: the typing run reads the row without it.
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      saveContent(content)
     },
-    [divRef, closeTag, saveContent],
+    [blockId, divRef, closeTag, saveContent],
   )
 
   const insertMention = useCallback(
@@ -298,9 +318,12 @@ export function useBlockEditor({
       closeMention()
       // Cancel any pending debounced save and write immediately.
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      saveContent(serializeEditorDOM(el))
+      // The pill is typing: the run ends with it, and redo puts it back.
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      saveContent(content)
     },
-    [divRef, closeMention, saveContent],
+    [blockId, divRef, closeMention, saveContent],
   )
 
   const closeSelectionMention = useCallback(() => {
@@ -322,9 +345,11 @@ export function useBlockEditor({
       insertPillAtCursor(el, id, label, sm.start)
       closeSelectionMention()
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      saveContent(serializeEditorDOM(el))
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      saveContent(content)
     },
-    [divRef, selectionMention, closeSelectionMention, saveContent],
+    [blockId, divRef, selectionMention, closeSelectionMention, saveContent],
   )
 
   // Snapshot content when the block gains focus, for the history entry on blur.
@@ -406,6 +431,15 @@ export function useBlockEditor({
       if (e.key === 'Enter') {
         e.preventDefault()
 
+        // Refused on purpose (a top-level Library row takes no siblings): the
+        // row shakes, so the key reads as heard.
+        const plain = !isModKey(e) && !e.altKey && !e.shiftKey
+        if (plain && singleRowRef.current) {
+          ringRowBell(el)
+          return
+        }
+        closeTypingRun()
+
         // Cmd+Enter → the row's checkbox (O8).
         if (isModKey(e)) {
           handlersRef.current.onToggleTask?.()
@@ -421,13 +455,6 @@ export function useBlockEditor({
         // Shift+Enter → create first child.
         if (e.shiftKey) {
           handlersRef.current.onShiftEnter()
-          return
-        }
-
-        // Refused on purpose (a top-level Library row takes no siblings): the
-        // row shakes, so the key reads as heard.
-        if (singleRowRef.current) {
-          ringRowBell(el)
           return
         }
 
@@ -474,13 +501,7 @@ export function useBlockEditor({
         const cb = handlersRef.current.onDeleteInstance
         if (cb) {
           e.preventDefault()
-          // Flush any pending debounced save before the structural change so
-          // we don't race the placement detach with a stale-content write.
-          if (saveTimer.current) {
-            clearTimeout(saveTimer.current)
-            saveTimer.current = null
-            await saveContent(serializeEditorDOM(el))
-          }
+          closeTypingRun()
           await cb()
           return
         }
@@ -490,12 +511,14 @@ export function useBlockEditor({
         const canonical = serializeEditorDOM(el)
         if (canonical.length === 0) {
           e.preventDefault()
+          closeTypingRun()
           handlersRef.current.onBackspaceEmpty()
           return
         }
         const sel = window.getSelection()
         if (sel?.isCollapsed && getCursorOffset(el) === 0) {
           e.preventDefault()
+          closeTypingRun()
           handlersRef.current.onMergeWithPrev(canonical)
           return
         }
@@ -507,6 +530,7 @@ export function useBlockEditor({
         const sel = window.getSelection()
         if (sel?.isCollapsed && getCursorOffset(el) === visibleLen) {
           e.preventDefault()
+          closeTypingRun()
           handlersRef.current.onMergeWithNext()
           return
         }
@@ -516,12 +540,7 @@ export function useBlockEditor({
 
       if (e.key === 'Tab') {
         e.preventDefault()
-        // Flush any pending debounced save before the structural move.
-        if (saveTimer.current) {
-          clearTimeout(saveTimer.current)
-          saveTimer.current = null
-          await saveContent(serializeEditorDOM(el))
-        }
+        closeTypingRun()
         if (e.shiftKey) handlersRef.current.onShiftTab()
         else handlersRef.current.onTab()
         return
@@ -532,6 +551,7 @@ export function useBlockEditor({
         // Cmd+Shift+↑/↓ — move block among siblings.
         if (isModKey(e) && e.shiftKey) {
           e.preventDefault()
+          closeTypingRun()
           if (up) handlersRef.current.onMoveUp()
           else handlersRef.current.onMoveDown()
           return
@@ -590,7 +610,7 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, divRef, closeMention, closeTag, saveContent, selectRowFrom],
+    [ctx, divRef, closeMention, closeTag, closeTypingRun, selectRowFrom],
   )
 
   const handleInput = useCallback(() => {
@@ -621,6 +641,8 @@ export function useBlockEditor({
       el.textContent = ''
       searchPrefixJustFired.current = true
       if (saveTimer.current) clearTimeout(saveTimer.current)
+      // The `?` was never text: the typing closes on the row without it.
+      settleTextEdit(blockId, '')
       // Don't await — flipping kind is fire-and-forget; the bump in the
       // OutlineItem callback re-renders the row with the search panel.
       void onSearchPrefix()
@@ -632,6 +654,9 @@ export function useBlockEditor({
     if (prefix > 0 && onTaskPrefix) {
       deleteVisibleRange(el, 0, prefix)
       setCursorAt(el, 0)
+      // Nor was the prefix: the typing closes on the row without it, and the
+      // box is the step after.
+      settleTextEdit(blockId, serializeEditorDOM(el))
       void onTaskPrefix()
     }
     // With a prefix just removed, the caret sits at the start: nothing is
@@ -698,6 +723,8 @@ export function useBlockEditor({
       // for the single-line branch). Without this, splitAtCursor's boundaries
       // both lock to the selection start and the selected text would survive
       // in `tail`.
+      // The paste is a step of its own: the typing before it closes first.
+      closeTypingRun()
       const sel = window.getSelection()
       if (sel && sel.rangeCount > 0) {
         const range = sel.getRangeAt(0)
@@ -710,13 +737,9 @@ export function useBlockEditor({
       const { head, tail } = splitAtCursor(el)
       const firstLine = lines[0] ?? ''
       setEditorContent(el, head + firstLine)
-      // Sync the typing-run coalescer with the new DOM content so any pending
-      // run flushes correctly when the consumer's batch commits.
-      const newCanonical = head + firstLine
-      updateTextEdit(blockId, newCanonical, null)
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
     },
-    [blockId, divRef],
+    [divRef, closeTypingRun],
   )
 
   // contentEditable's spec-defined editing operations (insertParagraph,

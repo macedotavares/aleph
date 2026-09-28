@@ -352,4 +352,75 @@ describe('historyStore', () => {
       warn.mockRestore()
     })
   })
+
+  describe('typing that meant a command', () => {
+    const past = () => (historyStore as any).past as { label: string; commands: Command[] }[]
+
+    it("gives way to it: a tag row's new name is one rename step", () => {
+      historyStore.record('typing', [updateCommand('tag-row', 'pessoa', 'pessoal')], 'tag-row')
+      historyStore.replaceTyping('tag-row', { kind: 'renameTag', blockId: 'tag-row', before: 'pessoa', after: 'pessoal' })
+      expect(past()).toHaveLength(1)
+      expect(past()[0]!.commands.map((c) => c.kind)).toEqual(['renameTag'])
+    })
+
+    it('is a step of its own with no typing of that block on top', () => {
+      historyStore.record('typing', [updateCommand('other', 'a', 'b')], 'other')
+      historyStore.replaceTyping('tag-row', { kind: 'renameTag', blockId: 'tag-row', before: 'x', after: 'y' })
+      expect(past().map((b) => b.commands.map((c) => c.kind))).toEqual([['updateBlock'], ['renameTag']])
+    })
+  })
+
+  describe('a blank row the latest step made', () => {
+    const past = () => (historyStore as any).past as { label: string; commands: Command[] }[]
+
+    it('goes with that step when the step made nothing else', async () => {
+      historyStore.run({ kind: 'createBlock', blockId: 'blank' })
+      const cleaned = await historyStore.cleanUpCreation('blank', 'pl-blank', async () => {
+        historyStore.run({ kind: 'trashBlock', blockId: 'blank' })
+      })
+      expect(cleaned).toBe(true)
+      expect(past()).toHaveLength(0)
+    })
+
+    it('joins the step when it made more, so undo takes the rest', async () => {
+      historyStore.record('pick-field', [
+        { kind: 'addTagProperty', tag: 'pessoa', propertyId: 'notes' },
+        { kind: 'createBlock', blockId: 'blank' },
+      ])
+      await historyStore.cleanUpCreation('blank', 'pl-blank', async () => {
+        historyStore.run({ kind: 'trashBlock', blockId: 'blank' })
+      })
+      expect(past()).toHaveLength(1)
+      expect(past()[0]!.commands.map((c) => c.kind)).toEqual(['addTagProperty', 'createBlock', 'trashBlock'])
+    })
+
+    it('reaches back past steps that never touched it', async () => {
+      // Enter made the blank; leaving the row it came from bound that row.
+      historyStore.run({ kind: 'createBlock', blockId: 'blank' })
+      historyStore.run({ kind: 'addTagProperty', tag: 'pessoa', propertyId: 'age' })
+      await historyStore.cleanUpCreation('blank', 'pl-blank', async () => {
+        historyStore.run({ kind: 'trashBlock', blockId: 'blank' })
+      })
+      expect(past().map((b) => b.commands.map((c) => c.kind))).toEqual([['addTagProperty']])
+    })
+
+    it('stops at a later step that touched it', async () => {
+      historyStore.run({ kind: 'createBlock', blockId: 'blank' })
+      historyStore.run({ kind: 'movePlacement', placementId: 'pl-blank', oldParentId: 'p', oldPos: 'a0', newParentId: 'p', newPos: 'a1' })
+      const remove = vi.fn(async () => {})
+      expect(await historyStore.cleanUpCreation('blank', 'pl-blank', remove)).toBe(false)
+      expect(remove).not.toHaveBeenCalled()
+    })
+
+    it('is a step of its own once something was undone since', async () => {
+      historyStore.run({ kind: 'createBlock', blockId: 'blank' })
+      historyStore.run(updateCommand('blank', '', 'typed'))
+      await historyStore.undo()
+      const remove = vi.fn(async () => {})
+      expect(await historyStore.cleanUpCreation('blank', 'pl-blank', remove)).toBe(false)
+      expect(remove).not.toHaveBeenCalled()
+      // The redo is still there.
+      expect((historyStore as any).future).toHaveLength(1)
+    })
+  })
 })

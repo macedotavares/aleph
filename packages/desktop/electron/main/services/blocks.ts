@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import type {
+  AddedTag,
   AncestorEntry,
   Block,
   BlockProperty,
@@ -119,17 +120,24 @@ export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
  * lowercase-kebab form, set by the caller). The block lives directly
  * under `TAGS_BLOCK_ID`; its children are the template tree.
  */
+/** The tag's block under the Tags anchor, if the tag has one. */
+function findTagBlock(ctx: Ctx, tag: string): string | null {
+  return (
+    scalar<string>(
+      ctx.db,
+      'SELECT b.id FROM blocks b ' +
+        'JOIN placements p ON p.block_id = b.id ' +
+        'WHERE p.parent_id = ? AND b.content = ? ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash)',
+      [TAGS_BLOCK_ID, tag],
+    ) ?? null
+  )
+}
+
 export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string {
   const { db } = ctx
-  const existing = scalar<string>(
-    db,
-    'SELECT b.id FROM blocks b ' +
-      'JOIN placements p ON p.block_id = b.id ' +
-      'WHERE p.parent_id = ? AND b.content = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash)',
-    [TAGS_BLOCK_ID, tag],
-  )
-  if (existing !== undefined && existing !== null) {
+  const existing = findTagBlock(ctx, tag)
+  if (existing !== null) {
     return existing
   }
   const blockId = randomUUID()
@@ -427,7 +435,11 @@ export function getOrCreateTagBlock(ctx: Ctx, tag: string): string {
   return id
 }
 
-export function addTag(ctx: Ctx, blockId: string, tag: string): void {
+/**
+ * Tag a block, seeding the tag's fields and Template onto it. The receipt
+ * names what else the call made, so its undo can take that away too.
+ */
+export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   const { db } = ctx
   const now = nowMs()
   db.prepare(
@@ -460,7 +472,9 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): void {
   }
   // Ensure the tag block exists under the Tags anchor (lazy registry —
   // first time this tag is used, the block springs into existence).
+  const hadTagBlock = findTagBlock(ctx, tag) !== null
   const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
+  let seeded: string[] = []
   // Seed the template (the tag's `Template` container) onto the target. Template
   // content gets prepended even when the user has their own notes
   // underneath. Template-sourced blocks are marked via
@@ -488,10 +502,17 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): void {
   if (alreadySeeded === 0 && template !== null) {
     deepCopySubtree(ctx, template, blockId, now, tag)
     promoteTemplateChildrenToTop(ctx, blockId)
+    seeded = rawRows(
+      db,
+      'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND b.template_tag = ? AND b.id NOT IN (SELECT block_id FROM trash)',
+      [blockId, tag],
+    ).map((row) => row[0] as string)
   }
   // A tag files the block in the Library (./library-filing.ts).
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
+  return { tagBlockCreated: hadTagBlock ? null : tagBlockId, seeded }
 }
 
 export function removeTag(ctx: Ctx, blockId: string, tag: string): void {

@@ -1,5 +1,6 @@
 import type { BlockKind } from '@aleph/shared'
 import { historyStore } from './history-store.js'
+import type { Command } from './types.js'
 
 interface ActiveRun {
   blockId: string
@@ -7,6 +8,9 @@ interface ActiveRun {
   after: string
   beforeKind: BlockKind | null
   afterKind: BlockKind | null
+  // What the typing did besides the text, undone with it: the node a mention
+  // made (`attachToTextEdit`).
+  attached: Command[]
 }
 
 let active: ActiveRun | null = null
@@ -40,34 +44,32 @@ export function untrackTextEdits(blockId: string): void {
 }
 
 function commit() {
-  if (!active) return
-  if (untracked.has(active.blockId)) {
-    active = null
-    return
-  }
-  if (active.before !== active.after || active.beforeKind !== active.afterKind) {
-    historyStore.run(
-      {
-        kind: 'updateBlock',
-        blockId: active.blockId,
-        before: active.before,
-        after: active.after,
-        beforeKind: active.beforeKind,
-        afterKind: active.afterKind,
-      },
-      active.blockId,
-    )
-  }
-  lastCommittedAfter.set(active.blockId, active.after)
+  const run = active
+  if (!run) return
+  // Cleared first: recording the step may flush again.
   active = null
+  lastCommittedAfter.set(run.blockId, run.after)
+  const commands = [...run.attached]
+  if (!untracked.has(run.blockId) && (run.before !== run.after || run.beforeKind !== run.afterKind)) {
+    commands.push({
+      kind: 'updateBlock',
+      blockId: run.blockId,
+      before: run.before,
+      after: run.after,
+      beforeKind: run.beforeKind,
+      afterKind: run.afterKind,
+    })
+  }
+  if (commands.length > 0) historyStore.record('typing', commands, run.blockId)
 }
 
 /**
  * Begin a typing run. The run stays open across the entire focus session and
- * is committed only on blur, on the next undo/redo, or when focus moves to a
- * different block. No idle timer — pausing while typing must NOT close the
- * run, otherwise post-pause keystrokes go unrecorded and the next Cmd+Z
- * deletes them along with the prior committed segment.
+ * is committed on blur, on the next undo/redo, when focus moves to a
+ * different block, and before a key that acts on the row (`settleTextEdit`).
+ * No idle timer — pausing while typing must NOT close the run, otherwise
+ * post-pause keystrokes go unrecorded and the next Cmd+Z deletes them along
+ * with the prior committed segment.
  */
 export function beginTextEdit(
   blockId: string,
@@ -88,6 +90,7 @@ export function beginTextEdit(
     after: before,
     beforeKind,
     afterKind: beforeKind,
+    attached: [],
   }
 }
 
@@ -99,10 +102,11 @@ export function updateTextEdit(
 ): void {
   if (suspended) return
   if (!active || active.blockId !== blockId) {
-    // No active run for this block. Open a fresh one. If we recently committed
-    // a run for this block (e.g. via snapshotActiveTextEdit at the start of a
-    // structural action), use that `after` as the new run's `before` so the
-    // first keystroke after the snapshot isn't lost into the baseline.
+    // No run for this block: the focus event was missed, or a structural key
+    // closed the run and typing went on. Another block's run is a step of its
+    // own, committed first. The new run starts from what history last saw of
+    // this block, so the first keystroke isn't lost into the baseline.
+    commit()
     const remembered = lastCommittedAfter.get(blockId)
     active = {
       blockId,
@@ -110,11 +114,46 @@ export function updateTextEdit(
       after,
       beforeKind: afterKind,
       afterKind,
+      attached: [],
     }
     return
   }
   active.after = after
   active.afterKind = afterKind
+}
+
+/**
+ * Close the typing before a key that acts on the row: Enter, Tab, a merge, a
+ * move, a tag picked. `content` is the row as it stands, before the key
+ * changes it, so the typing is its own step, undone after the key's.
+ */
+export function settleTextEdit(blockId: string, content: string): void {
+  if (active && active.blockId === blockId) active.after = content
+  flushTextEdit()
+}
+
+/**
+ * A step wrote `content` to the block: history's own record of it, or an undo
+ * putting it back. Typing from here on is measured against it. A run the step
+ * itself opened, by setting the editor's text ahead of the write, becomes
+ * empty; a run holding other typing is left alone.
+ */
+export function rebaseTextEdit(blockId: string, content: string): void {
+  lastCommittedAfter.set(blockId, content)
+  if (active && active.blockId === blockId && active.after === content) active.before = content
+}
+
+/**
+ * A command the typing in `blockId` caused, undone with it: the node a
+ * mention made goes with the mention. With no run on the block, a step of its
+ * own.
+ */
+export function attachToTextEdit(blockId: string, command: Command): void {
+  if (active && active.blockId === blockId) {
+    active.attached.push(command)
+    return
+  }
+  historyStore.record(command.kind, [command], blockId)
 }
 
 /** Force-commit the active runs, text and note, if any. */
@@ -139,14 +178,12 @@ interface NoteRun {
 let activeNote: NoteRun | null = null
 
 function commitNote() {
-  if (!activeNote) return
-  if (activeNote.before !== activeNote.after) {
-    historyStore.run(
-      { kind: 'setBlockNote', blockId: activeNote.blockId, before: activeNote.before, after: activeNote.after },
-      activeNote.blockId,
-    )
-  }
+  const run = activeNote
+  if (!run) return
   activeNote = null
+  if (run.before !== run.after) {
+    historyStore.run({ kind: 'setBlockNote', blockId: run.blockId, before: run.before, after: run.after }, run.blockId)
+  }
 }
 
 /** Begin a note run from the note as it stood when the editor took focus. */
@@ -169,53 +206,8 @@ export function updateNoteEdit(blockId: string, after: string): void {
   activeNote.after = after
 }
 
-/**
- * Capture the active run's state and clear it WITHOUT pushing yet. The caller
- * is responsible for pushing the returned snapshot at the right moment in the
- * history (typically AFTER recording a structural command, so Cmd+Z reverts
- * the typing first and then the structural action). During-await typing will
- * spawn a new run via `updateTextEdit` whose `before` is this snapshot's
- * `after` (via the lastCommittedAfter map).
- */
-export interface TextEditSnapshot {
-  blockId: string
-  before: string
-  after: string
-  beforeKind: BlockKind | null
-  afterKind: BlockKind | null
-}
-
-export function snapshotActiveTextEdit(): TextEditSnapshot | null {
-  if (!active) return null
-  const snap: TextEditSnapshot = {
-    blockId: active.blockId,
-    before: active.before,
-    after: active.after,
-    beforeKind: active.beforeKind,
-    afterKind: active.afterKind,
-  }
-  lastCommittedAfter.set(active.blockId, active.after)
-  active = null
-  return snap
-}
-
-/** Push a previously-snapshotted run as an updateBlock command. No-op if unchanged. */
-export function pushSnapshot(snap: TextEditSnapshot): void {
-  if (snap.before === snap.after && snap.beforeKind === snap.afterKind) return
-  historyStore.run(
-    {
-      kind: 'updateBlock',
-      blockId: snap.blockId,
-      before: snap.before,
-      after: snap.after,
-      beforeKind: snap.beforeKind,
-      afterKind: snap.afterKind,
-    },
-    snap.blockId,
-  )
-}
-
 // Wire the store so undo/redo can flush before popping the stack and so
 // replay can suspend the coalescer while it mutates the DOM.
 historyStore.setFlushTextEdit(flushTextEdit)
+historyStore.setRebaseTextEdit(rebaseTextEdit)
 historyStore.setCoalescerControls(suspendCoalescing, resumeCoalescing)
