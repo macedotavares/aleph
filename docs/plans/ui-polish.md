@@ -33,11 +33,11 @@ tween on the `ease-out` curve. Measured timings are from the probes.
 | Interaction | Today | Where it feels abrupt |
 |---|---|---|
 | **Enter at the end** | The new row mounts at full size in one frame, about 35 ms after the key (one IPC write and a refetch). Rows below slide down 28 px over ~220 ms. The caret lands through `setTimeout(0)`, so at least one frame shows the new row without it. | The new row is drawn at its final place from the first frame, under the row still sliding away from it. |
-| **Enter mid-text (split)** | The head stays; the tail leaves the row at once and comes back in a new row after the IPC round trips. **The caret lands at the end of the new row** (measured: "Delta four" split after "Del" puts it after "ta four"). SPEC §11.3 puts it at the start. | The tail vanishes and reappears. The caret position is a bug (filed in `TASKS.md`). |
+| **Enter mid-text (split)** | The head stays; the tail leaves the row at once and comes back in a new row after the IPC round trips. The caret landed at the end of the new row (measured: "Delta four" split after "Del" put it after "ta four"), so typing went after the moved text; fixed 2026-09-28, it lands at the start. | The tail vanishes and reappears. |
 | **Backspace at the start (merge)** | The previous row's text is rewritten at once. The doomed row keeps showing the same text until the refetch removes it, then vanishes; rows below slide up. Moved children re-render in a separate commit. | The merged text shows twice for a moment. A child list landing a commit late can show a frame with children missing or doubled. |
 | **Delete an empty row** | The row vanishes; rows below slide up; the row above takes the caret in a rAF. | Vanishes with no exit. |
 | **Delete a selection** | Rows vanish together; the rest slide up. Focus comes back through the 60 ms focus keeper. | Same. |
-| **Tab / Shift+Tab** | The row remounts under its new parent (its editor element is replaced) and slides on the `row:<placementId>` layout morph: measured 24 px over ~270 ms. Focus is back on the row in every sampled frame. **The caret jumps to the end of the row** (measured: offset 3 → 11). SPEC §11.3 says it is preserved. | The slide reads well. The caret jump is a bug (filed). Selection indent refetches each list on its own, so two commits can briefly show a row in both places. |
+| **Tab / Shift+Tab** | The row remounts under its new parent (its editor element is replaced) and slides on the `row:<placementId>` layout morph: measured 24 px over ~270 ms. Focus is back on the row in every sampled frame. The caret jumped to the end of the row (measured: offset 3 → 11); fixed 2026-09-28, it stays where it was. | The slide reads well. Selection indent refetches each list on its own, so two commits can briefly show a row in both places. |
 | **Cmd+Shift+↑/↓** | The row keeps its identity; rows that re-render slide. Caret kept (measured). | Reads well. Held down, each press restarts a tween from wherever the last one was. |
 | **Multi-line paste** | All new rows pop in together; siblings slide down by N rows. | No entrance. |
 | **Undo / redo** | No animation of its own; rows slide passively after a global refetch. A restored placement gets a fresh id, so it has no morph. Focus lands in a rAF, often before the restored row exists, and the keeper catches it; the caret goes to the end, never back to where it was. | Nothing shows what the undo changed. |
@@ -65,7 +65,7 @@ tween on the `ease-out` curve. Measured timings are from the probes.
 |---|---|---|
 | **Focus** | No row shows focus except through its caret. The global focus ring is off for editors, pills, the add row and notes. A focused pill's accent border snaps on. Moving between rows is an instant caret jump. | Acceptable in an outliner, where the caret is the focus. The pill border snapping is the one rough edge. |
 | **Row hover** | The highlight and the reference count switch instantly, per `design-system.md` rule 3. Two things break the rule: the add row's toggle and label colours fade over 0.1 s (`outliner.css:1939`, `:1966`), and `.binding-required-word` fades in on row hover (`primitives.css:857`). | The two exceptions lag the highlight beside them. |
-| **Selection** | The accent tint snaps on and off. The marquee appears once the drag passes its threshold and vanishes on mouse-up. Shift+Arrow block selection (SPEC §11.8) is not built: Shift+↑ moves to the row above. | Snapping is right for the marquee, which tracks the pointer. |
+| **Selection** | The accent tint snaps on and off. The marquee appears once the drag passes its threshold and vanishes on mouse-up. There is no Shift+Arrow block selection: Shift+↑ moves to the row above. | Snapping is right for the marquee, which tracks the pointer. |
 | **Drag and drop (rows)** | A custom pointer hook. The source row dims to 40 %; a ghost follows the pointer with no pick-up motion; other rows never move during the drag. On drop the ghost and the drop line vanish, the source row snaps back to full opacity **in its old slot**, and only after the async write does it re-render in the new one (maybe sliding there on its `layoutId`; not verified). | The row blinks back to where it was before it moves. Nothing makes room while dragging. |
 | **Drag and drop (search clauses)** | HTML5 drag; the list reorders on every midpoint crossing and neighbours slide on `layout="position"`. | The reference for what row drag could feel like. |
 | **Popovers and pickers** | One paint primitive, `.overlay-surface`, behind context menus, @-mention and `#` autocomplete, the node picker, the link label editor, the date picker, the confirm dialog and the graph preview. Entrance: `aleph-pop`, 180 ms, scaling from the top-left corner. Exit: none, since every overlay is conditionally mounted. Measured: Escape removes the @ popover in one frame. | The top-left origin stays when the menu is clamped or flipped above the caret, so it grows from the wrong corner. No exit anywhere. |
@@ -76,10 +76,11 @@ tween on the `ease-out` curve. Measured timings are from the probes.
 | **Pill caret** | Drawn by `PillWidget` (and `AddBlockRow`): 2 px, a 1.1 s ease-in-out fade. | Arrowing down a column shows two caret styles, one fading and one blinking. |
 | **Clone-edit warning** | Animates in, fades after 2.2 s; a separate JS timer unmounts it at 2.5 s. | Two clocks that have to stay in step. |
 
-### Where the code has moved past the spec
+### Where the spec is out of date
 
-Found on the way; none is about motion, and each matters for the constraints
-in §4.
+The spec is background; the code and the plans are current. These
+divergences are listed because the brief quotes the spec for its
+constraints, and §4 reads those constraints against the code.
 
 - **The write path.** SPEC §10.1 and `CLAUDE.md` describe the org file as
   written on blur or commit, with SQLite derived from it. The code writes
@@ -93,11 +94,11 @@ in §4.
   the code uses a rAF, `setTimeout(0)` and the 60 ms focus keeper.
 - **Undo** lives in `services/history/history-store.ts` as a command log
   over the data service. SPEC §11.6 still places it in `useBlockEditor`.
-- **Keys.** Cmd+Shift+↑/↓ moves a row and Cmd+↑ collapses; SPEC §11.4
-  differs. Enter at the start focuses the new row above, on purpose.
-- **Hoisting** is a double-click on the bullet; SPEC §10.3 gives a single
-  click on the bullet to hoist and the chevron to collapse. There are no
-  tabs, so the brief's "tab switching" has nothing to inventory.
+- **Gestures.** Collapse and hoist both live on the bullet: a single click
+  collapses, a double click hoists. There is no chevron. Cmd+Shift+↑/↓
+  moves a row; Cmd+↑/↓ collapses and expands. Enter at the start focuses
+  the new row above, on purpose. There are no tabs, so the brief's "tab
+  switching" has nothing to inventory.
 
 ---
 
@@ -330,8 +331,7 @@ Effort is Claude-Code-paced.
    The Calendar's three-step arrival becomes one. The sidebar
    slides on `transform`, so opening it no longer reflows `left` and `width`
    on every frame.
-7. **Collapse without the wait** (S once decided). Depends on the first
-   question below.
+7. **Collapse without the wait** (S once decided). Question 2 below.
 
 ---
 
@@ -415,15 +415,16 @@ drag with the virtualization foundation when that comes back.
 
 1. **Where Part 5 goes.** The recommendation is in §8: U2 now, two U3
    items, the rest after Part 2 starts.
-2. **Collapse and hoist on the bullet.** A single click waits 250 ms to
-   rule out a double-click, so collapse answers ~350 ms late. Three ways:
-   - (a) keep the gestures and accept the wait;
-   - (b) follow SPEC §10.3: the chevron collapses and a single click on the
-     bullet hoists, both instant;
-   - (c) collapse on the first click at once, and let a double-click hoist
-     anyway (the row is left collapsed behind the hoisted view).
-   Recommended: (b), since it is what the spec says and it removes the
-   ambiguity at its root.
+2. **Collapse without the wait.** Both gestures stay on the bullet. A
+   single click waits 250 ms to rule out a double-click, so collapse
+   answers ~350 ms late. Two ways:
+   - (a) keep the wait;
+   - (b) collapse on the first click at once. If a second click follows,
+     hoist, and put the row's collapse state back without animation, so it
+     is as you left it when you come back.
+   Recommended: (b). A click answers at once. The cost: on a double-click,
+   the collapse starts and the hoist cuts it off after ~150 ms, which reads
+   as part of the view changing.
 3. **Springs.** Zero bounce everywhere in the outline, as proposed. And the
    hoist title: zero, or a trace (0.1)?
 4. **Reduced motion keeps fades** (§7), with the CSS token override changed
