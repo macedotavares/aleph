@@ -30,7 +30,7 @@ After the queue:
   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
 - **Part 2, publishing**: not started.
 - **Part 4, semantic search**: planned in [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced, with five decisions to take first.
-- **Part 5, interaction polish**: added to [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced. A written plan comes first, and one decision.
+- **Part 5, interaction polish**: the plan is written ([`docs/plans/ui-polish.md`](docs/plans/ui-polish.md), 2026-09-28), with six questions before U2. Not sequenced; the plan recommends U2 now.
 - **Ledgers**: open items in [`architecture-audit.md`](docs/architecture-audit.md) (R3, R4, R5, R6, R9, R12) and [`design-system.md`](docs/design-system.md).
 
 ## Open
@@ -41,6 +41,8 @@ After the queue:
   Reproduced 2026-09-27 in a test workspace, typed: "@Rafa", Enter, " more", then Backspace nine times. The text goes letter by letter down to "Rafael "; the next Backspace changes nothing (the space after the pill stays); the one after it jumps to the row above, pill intact. The first of those two presses is where it goes wrong: the space should go, then the pill. Left for the planning pass the note asks for.
 - [ ] [BUG] Cmd+Right blanks the outline below a point. In the calendar, start with 2026 collapsed and press Cmd+Right four times: everything below "Friday, 25 September" goes blank; scrolling a few pixels brings it all back. Maybe anywhere a large outline is fully expanded. Same gesture as the item above.
   Not reproduced 2026-09-27 in the hidden test window (its screenshots paint afresh, so a paint glitch may not show there). The fourth press is the one that opens the first properties tables, right below "Friday, 25 September": worth watching whether it still happens now the item above is fixed.
+- [ ] [BUG] Tab and Shift+Tab move the caret to the end of the row. SPEC §11.3: the caret stays where it was. Measured 2026-09-28 in a test workspace: caret after "Gam" in "Gamma three", Tab, and the caret is after "three"; Shift+Tab does the same. Cmd+Shift+↓ keeps it in place. Found while planning Part 5 ([`docs/plans/ui-polish.md`](docs/plans/ui-polish.md)).
+- [ ] [BUG] Enter in the middle of a row puts the caret at the end of the new row. SPEC §11.3 and §11.5: at its start. Measured 2026-09-28: "Delta four" split after "Del" makes a row "ta four" with the caret after "four", so what you type next lands after the moved text. Found with the item above.
 - [ ] [QUESTION] Should calendar year, month and day titles get the row's right-click menu? O4 left them out: they use the main sections' title style, and Calendar opens on Today.
 - [ ] [QUESTION] Unintentional duplicates: auto-merge a duplicate that has no children? A cleanup routine you run?
 - [ ] [FEATURE] Random node.

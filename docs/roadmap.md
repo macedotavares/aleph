@@ -16,7 +16,7 @@ holds no item lists. Shipped stage write-ups are archived verbatim in
 | **Part 2 — Publishing & MVP** | Not started. |
 | **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
 | **Part 4 — Semantic search** | Planned 2026-09-26 from a design brief; not sequenced. Five decisions first. |
-| **Part 5 — Interaction polish** | Added 2026-09-27 from a design brief; not sequenced. A written plan comes first, and one decision. |
+| **Part 5 — Interaction polish** | Added 2026-09-27 from a design brief; not sequenced. U1, the plan, written 2026-09-28 ([`plans/ui-polish.md`](./plans/ui-polish.md)): six questions before U2. |
 | **View-layer consolidation** | [`architecture-audit.md`](./architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
 | **Design system** | [`design-system.md`](./design-system.md). |
 | **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](./plans/surface-consolidation.md). |
@@ -843,9 +843,10 @@ The rest are the planning pass's own closing questions.
 
 ### Proposed stages
 
-1. **U1 — The plan** (S). The brief's eight items in
-   `docs/plans/ui-polish.md`; the motion language goes into
-   `design-system.md`. No code.
+1. **U1 — The plan** (S) *(written 2026-09-28, awaiting review)*. The
+   brief's eight items in [`plans/ui-polish.md`](./plans/ui-polish.md),
+   measured in the running app. The motion language moves into
+   `design-system.md` once approved. No code.
 2. **U2 — Quick wins** (S–M), chosen by U1. Likely: the caret, if
    `caret-animation` holds up, and the visual bell's row wiggle (its toast
    half is a new primitive and starts in `design-system.md`).
