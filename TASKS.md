@@ -12,8 +12,6 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- [IMPROVEMENT] when adding new (untagged) values to tag-scoped properties, Aleph automatically adds the expected tag. I like it, but find it slightly intrusive. wouldn't it be better to show a "tag as #tag" button?
-
 ## Next up
 
 Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
@@ -78,6 +76,8 @@ After the queue:
 - [ ] [FEATURE] Editors for `image`, `file` and `location` values: a file picker that copies into an `assets/` folder beside the org file.
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.
   Claude, 2026-09-28: no read-only view shows a number value today; every value cell is an editor. This needs a display form in cells that aren't focused, formatted for the OS locale, swapped for the raw form on focus, and the formatted text must never be saved. M. Worth it now?
+- [ ] [QUESTION] When adding new (untagged) values to tag-scoped properties, Aleph automatically adds the expected tag. I like it, but find it slightly intrusive. Wouldn't it be better to show a "tag as #tag" button? Filed 2026-09-28.
+  Claude, 2026-09-28: this reopens Q2 of [`docs/plans/tagged-reference-values.md`](docs/plans/tagged-reference-values.md) (2026-09-26), which chose to create the name as a tagged node. The trade-off: the property's options are the search for its tag, so a value left untagged is not among them. The next cell won't offer it, and the value doesn't meet the property's own scope. A button keeps that choice with you, at one more step per new value.
 - [ ] [IMPROVEMENT] When a tag in use is deleted, the warning offers to replace it with another tag. Plan it: a replace is a merge, so it needs answers for nodes that already carry the other tag, for the fields the old tag bound, and for saved queries, which a rename rewrites and a delete leaves alone ([`docs/plans/tag-deletion.md`](docs/plans/tag-deletion.md)).
 
 ### Search
