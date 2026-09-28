@@ -22,6 +22,7 @@ import { workspaceService } from './services/workspace-service.js'
 import { WorkspaceMenu } from './components/WorkspaceMenu.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
+import { useCaretHold } from './hooks/useCaretHold.js'
 import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import './styles/outliner.css'
@@ -470,6 +471,7 @@ function readStoredWidth(): number {
 
 export default function App() {
   const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceStatus | null>(null)
+  useCaretHold()
 
   useEffect(() => {
     workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {

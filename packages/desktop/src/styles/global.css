@@ -112,6 +112,41 @@ input[type='number'],
   box-shadow: none;
 }
 
+/* The caret breathes (docs/plans/ui-polish.md §3). `caret-animation: manual`
+   stops the system blink, so the keyframe can fade `caret-color` down to
+   `--caret-floor` and back. Only the focused editor runs it: `caret-color`
+   animates on the main thread, and a loop on every row would restyle the
+   whole outline each frame. Typing or moving the caret holds it solid:
+   `useCaretHold` sets `data-caret-hold` on the focused editor for a moment
+   after each change, and the loop starts again from full strength when it
+   lifts. Zero specificity, so a rule that hides the caret (a selected pill)
+   only has to say `animation: none` beside its `caret-color`. */
+:where([contenteditable='true'], textarea, input) {
+  caret-color: var(--caret-color);
+}
+:where([contenteditable='true'], textarea, input):focus {
+  caret-animation: manual;
+  animation: aleph-caret-breathe var(--caret-breath) ease-in-out infinite;
+}
+[data-caret-hold]:focus {
+  animation: none;
+}
+@keyframes aleph-caret-breathe {
+  0%,
+  100% {
+    caret-color: var(--caret-color);
+  }
+  50% {
+    caret-color: color-mix(in srgb, var(--caret-color) var(--caret-floor), transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where([contenteditable='true'], textarea, input):focus {
+    caret-animation: auto;
+    animation: none;
+  }
+}
+
 /* Selection picks up the accent wash rather than the browser's blue, which
    clashes with every surface in the app. */
 ::selection {

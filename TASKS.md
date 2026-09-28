@@ -90,10 +90,12 @@ After the queue:
 ### Styling
 
 - [ ] [IMPROVEMENT] Style the tooltips.
-- [ ] [IMPROVEMENT] Make the text caret pulse smoothly and elegantly; today it blinks harshly. Filed 2026-09-27.
+- [x] [IMPROVEMENT] Make the text caret pulse smoothly and elegantly; today it blinks harshly. Filed 2026-09-27.
   Claude, 2026-09-27: the caret in an editor is the browser's own. CSS sets its colour, and the blink is the system's. Electron 44's Chromium likely supports `caret-animation: manual`, which stops the blink and lets a keyframed `caret-color` fade it in and out; check that first. The pill's caret is drawn by `PillWidget` and would take the same keyframes. A caret style is a visual token, so it starts in `design-system.md`.
+  Status: done 2026-09-28. The caret breathes in the accent colour: it fades to 12% and back over 1.2s, and holds solid while you type or move it. Native carets use `caret-animation: manual`, the pill's drawn caret fades on opacity, both from the same tokens (`design-system.md` D24). Under reduced motion it blinks as the system draws it. `e2e/caret-look.spec.ts`.
 - [ ] [IMPROVEMENT] Style the caret: 3px wide, fully rounded corners, accent colour. Filed 2026-09-28.
   Claude, 2026-09-28: this changes the caret recommendation in [`docs/plans/ui-polish.md`](docs/plans/ui-polish.md) §3. The accent colour is `caret-color` on the native caret, like the pulse above. Width and rounded ends are beyond it: Chromium 152 offers `caret-shape` (bar, block, underscore), none with a width. A 3px rounded caret has to be drawn (option B there, M–L), with the risks the plan lists. Question 5 in the plan.
+  Claude, 2026-09-28: the accent colour is in, with the pulse above. The width and the rounded ends wait on the plan's question 5.
 - [ ] [IMPROVEMENT] Hoist animation: the title morphing from the row's position. Three attempts failed in May 2026, all on Tauri's WKWebView; back from Parked 2026-09-27 to be tried on Chromium, with Part 5 of the roadmap. The next attempt starts by measuring the morph's first-frame transform. Notes: `docs/archive/fixes-and-improvements.md:39–58`.
 - [ ] [FEATURE] Allow the user to choose a different subtle tint for the app's chrome (currently blue), picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
 

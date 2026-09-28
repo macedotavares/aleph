@@ -181,6 +181,15 @@
   --ease-out: cubic-bezier(0.16, 0.84, 0.28, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
+  /* ── Caret ─────────────────────────────────────────────────────────────
+     The caret breathes: it fades to `--caret-floor` and back over
+     `--caret-breath`, in the accent. Typing or moving it holds it solid
+     (`useCaretHold`). Under reduced motion it blinks as the system draws it.
+     See global.css. */
+  --caret-color: var(--accent);
+  --caret-breath: 1.2s;
+  --caret-floor: 12%;
+
   /* ══════════════════════════════════════════════════════════════════════
      ALIASES — the earlier literal names, mapped onto the semantic layer.
 
