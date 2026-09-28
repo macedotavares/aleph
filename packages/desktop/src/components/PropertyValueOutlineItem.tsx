@@ -7,6 +7,7 @@ import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
+import { ringRowBell } from '../lib/row-bell.js'
 import {
   flushTextEdit,
   historyStore,
@@ -261,6 +262,15 @@ function PropertyValueRow({
     if (isProcessing.current) return
     isProcessing.current = true
     try {
+      // A value that is no node of its own (its block has no placement) has
+      // nowhere in the org file for children: they showed, and the next
+      // launch dropped them. Until values can keep children, Shift+Enter
+      // there is refused. A value that points at a node still adds to that
+      // node, which is written where it lives.
+      if ((await localDataService.getPlacementCount(blockId)) === 0) {
+        ringRowBell(document.activeElement)
+        return
+      }
       const firstChildPos = row.children[0]?.placement.position ?? null
       const newItem = await localDataService.createBlock(
         '',
