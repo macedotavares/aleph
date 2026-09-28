@@ -188,10 +188,18 @@ every `selectionchange`, input, scroll and resize.
   TipTap and Lexical attempts.
 - What it buys: any shape, and a caret that glides between positions.
 
-**Recommendation: A.** B only if the glide is wanted, which the brief does
-not ask for. The pill caret is drawn already; it moves onto the same
-keyframe and token, so every caret on screen breathes in step, and it
-takes the same restart on change.
+**Recommendation: A**, unless the look below is wanted. The pill caret is
+drawn already; it moves onto the same keyframe and token, so every caret
+on screen breathes in step, and it takes the same restart on change.
+
+**The author's Inbox entry (2026-09-28): a caret 3 px wide, fully rounded,
+in the accent colour.** The colour is `caret-color`, so A covers it. Width
+and rounded ends are beyond the native caret: Chromium 152 supports
+`caret-shape` (measured), but its values are bar, block and underscore,
+and none takes a width. That caret has to be drawn, which is B. B would
+also draw the pill caret, so the two stop differing. If B is chosen, it
+comes out of the quick wins and becomes its own U3 item (M–L), and A
+ships first as the interim: accent and breath on the native caret.
 
 ---
 
@@ -250,9 +258,10 @@ Effort is Claude-Code-paced.
 ### Quick wins (U2): low risk, CSS and tokens, one PR
 
 1. **The breathing caret** (S, 1–2 h). Option A: `caret-animation:
-   manual`, one keyframe as a token, the restart-on-change hook, the pill
-   caret on the same keyframe, the reduced-motion fallback (§7). A caret
-   style is a visual token, so it starts in `design-system.md`.
+   manual`, one keyframe as a token, the accent colour, the
+   restart-on-change hook, the pill caret on the same keyframe, the
+   reduced-motion fallback (§7). A caret style is a visual token, so it
+   starts in `design-system.md`. The 3 px rounded shape is question 5.
 2. **Hygiene** (S, ~1 h). The two row-hover fades go instant (rule 3). The
    16 literal-duration transitions move onto the tokens, which puts them
    under reduced motion. The pill caret gets its gate. The stale
@@ -419,7 +428,11 @@ drag with the virtualization foundation when that comes back.
    hoist title: zero, or a trace (0.1)?
 4. **Reduced motion keeps fades** (§7), with the CSS token override changed
    to match. Yes or no?
-5. **The caret.** Option A as recommended. And its breath: how long a
+5. **The caret.** Your Inbox entry asks for 3 px, rounded, accent (§3).
+   The accent and the breath are CSS on the native caret (A, in U2). The
+   width and the rounded ends need a drawn caret (B, M–L, the risks in
+   §3). Recommended: A now, and B as a U3 item if the shape still matters
+   once you've seen A in the accent colour. And the breath: how long a
    cycle, and how deep the fade (fully out, or down to ~15 % so it never
    quite disappears)? U2 can ship it tunable and show two or three
    variants side by side.
