@@ -5,8 +5,10 @@
 // criterion, so this file follows docs/plans/a1-org-spec/write-path.md rule by
 // rule. Every deviation is a whole-file diff on the user's source of truth.
 //
-// Shape of the output: no preamble, no footer, no indentation. The first byte
-// is the `*` of the Root heading; the last is the newline of the final line.
+// Shape of the output: the file's preamble as it was read (`#+title:` and
+// the like, often none), then the tree, with no footer and no indentation.
+// Without a preamble the first byte is the `*` of the Root heading; the last
+// is the newline of the final line.
 // Blank lines appear only inside a block's note (O6), written as body lines
 // after its drawer.
 
@@ -136,10 +138,16 @@ function writeBlock(
   // A task's keyword goes between the stars and the text (O8).
   const task = data.taskStates.get(blockId)
   out.push(`${'*'.repeat(level)} ${taskKeywordPrefix(task)}${content}${tagSuffix}\n`)
-  // When it was done (O8b): Org's planning line, directly under the heading
-  // and before the drawer, as Emacs writes it.
+  // When it was done (O8b), and when it is scheduled or due: Org's planning
+  // line, directly under the heading and before the drawer, as Emacs writes
+  // it.
   const closedAt = data.closedAt.get(blockId)
-  if (closedAt !== undefined) out.push(`CLOSED: ${formatOrgLocalTimestamp(closedAt)}\n`)
+  const planning = data.planning.get(blockId)
+  const planningLine = [
+    closedAt !== undefined ? `CLOSED: ${formatOrgLocalTimestamp(closedAt)}` : null,
+    planning ?? null,
+  ].filter(p => p !== null).join(' ')
+  if (planningLine !== '') out.push(`${planningLine}\n`)
 
   const kind = data.blockKinds.get(blockId)
   const templateTag = data.templateTags.get(blockId)
@@ -148,7 +156,7 @@ function writeBlock(
   const kids = data.children.get(blockId)
   const note = data.notes.get(blockId) ?? ''
 
-  // Fourteen-way disjunction. CLAUDE.md documents five of these; the rest
+  // Fifteen-way disjunction. CLAUDE.md documents five of these; the rest
   // are load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
   // search blocks, template copies, template sources, date links, noted and
   // task links, and clones —
@@ -164,8 +172,10 @@ function writeBlock(
     // A sole link with a note: written bare, it reads back as a placement of
     // the target and the note is lost, the same reason a wrapper keeps its.
     (note !== '' && parseOrgLink(content) !== null) ||
-    // A task whose text is a sole link, for the same reason (O8).
+    // A task whose text is a sole link, for the same reason (O8), and a sole
+    // link with a planning line.
     (task !== undefined && parseOrgLink(content) !== null) ||
+    (planning !== undefined && parseOrgLink(content) !== null) ||
     isSecondRendering(content, parentId, data) ||
     isDateLink(content, data) ||
     (templateTag !== undefined && templateTag !== '') ||
@@ -309,6 +319,7 @@ function writeBlock(
  */
 export function serialize(data: SerializeData): string {
   const out: string[] = []
+  if (data.preamble !== '') out.push(data.preamble)
   writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null)
   return out.join('')
 }

@@ -3,7 +3,7 @@
 // See docs/plans/a1-org-spec/read-path.md.
 
 import { describe, it, expect } from 'vitest'
-import { parse } from './parse.js'
+import { parse, parsePreamble } from './parse.js'
 
 describe('parser formats (ported from Rust)', () => {
   it('parses_v4_named_keys_and_org_timestamp', () => {
@@ -66,10 +66,33 @@ describe('parser formats (ported from Rust)', () => {
 })
 
 describe('scanner semantics that uniorg does not share', () => {
-  it('an indented drawer is not a drawer', () => {
-    const blocks = parse('* A\n  :PROPERTIES:\n  :ID: x\n  :END:\n')
-    expect(blocks).toHaveLength(1)
-    expect(blocks[0]!.id).toBeNull()
+  // Emacs indents the drawers it adds under `org-adapt-indentation`. One
+  // right under the heading, or under its planning line, is the drawer; one
+  // anywhere else is note text, as it always was.
+  it('an indented drawer right under the heading is the drawer', () => {
+    const [a] = parse('* A\n  :PROPERTIES:\n  :ID: x\n  :role: r\n  :END:\n  the note\n')
+    expect(a).toMatchObject({ id: 'x', properties: [['role', 'r']], note: '  the note' })
+    const [, b] = parse('* Root\n** DONE B\n   CLOSED: [2026-09-26 Sat 14:05]\n   :PROPERTIES:\n   :ID: y\n   :END:\n')
+    expect(b).toMatchObject({ id: 'y', closedAt: new Date(2026, 8, 26, 14, 5).getTime(), note: '' })
+  })
+
+  it('an indented drawer anywhere else is not a drawer', () => {
+    const [a] = parse('* A\nfirst\n  :PROPERTIES:\n  :ID: x\n  :END:\n')
+    expect(a!.id).toBeNull()
+    expect(a!.note).toBe('first\n  :PROPERTIES:\n  :ID: x\n  :END:')
+  })
+
+  it("`:END:` closes only the property drawer, so a LOGBOOK stays whole", () => {
+    const [a] = parse('* A\n:PROPERTIES:\n:ID: x\n:END:\n:LOGBOOK:\nCLOCK: [2026-09-28 Mon 09:00]--[2026-09-28 Mon 10:00] =>  1:00\n:END:\nafter\n')
+    expect(a!.id).toBe('x')
+    expect(a!.note).toBe(':LOGBOOK:\nCLOCK: [2026-09-28 Mon 09:00]--[2026-09-28 Mon 10:00] =>  1:00\n:END:\nafter')
+  })
+
+  it('reads the preamble: the lines before the first heading', () => {
+    expect(parsePreamble('#+title: Notes\n#+startup: overview\n\n* Root\n** A\n')).toBe('#+title: Notes\n#+startup: overview\n\n')
+    expect(parsePreamble('* Root\n')).toBe('')
+    expect(parsePreamble('\n\n* Root\n')).toBe('')
+    expect(parsePreamble('# -*- mode: org -*-\r\n* Root\r\n')).toBe('# -*- mode: org -*-\n')
   })
 
   it('a drawer before the first heading is discarded, not adopted', () => {
@@ -125,9 +148,9 @@ describe('scanner semantics that uniorg does not share', () => {
   })
 
   it('comma-escaped structure reads back as the note\'s text', () => {
-    const blocks = parse('* A\n,* not a heading\n,:END:\n,,** kept one comma\n')
+    const blocks = parse('* A\n,* not a heading\n,:PROPERTIES:\n,,** kept one comma\n')
     expect(blocks).toHaveLength(1)
-    expect(blocks[0]!.note).toBe('* not a heading\n:END:\n,** kept one comma')
+    expect(blocks[0]!.note).toBe('* not a heading\n:PROPERTIES:\n,** kept one comma')
   })
 
   it('CRLF line endings leave no carriage returns in a note', () => {

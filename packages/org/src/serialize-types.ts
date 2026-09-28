@@ -61,6 +61,13 @@ export interface SerializeData {
   taskStates: Map<string, TaskState>
   /** blockId -> when it was done (O8b), epoch ms. Written as `CLOSED:`. */
   closedAt: Map<string, number>
+  /**
+   * blockId -> the rest of its planning line (`SCHEDULED: <…>`), written
+   * after `CLOSED:` on the same line. Blocks with none are absent.
+   */
+  planning: Map<string, string>
+  /** The lines before the first heading, each ending in a newline, or ''. */
+  preamble: string
 }
 
 export function emptySerializeData(): SerializeData {
@@ -83,6 +90,8 @@ export function emptySerializeData(): SerializeData {
     notes: new Map(),
     taskStates: new Map(),
     closedAt: new Map(),
+    planning: new Map(),
+    preamble: '',
   }
 }
 

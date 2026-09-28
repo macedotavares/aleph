@@ -1,0 +1,112 @@
+// What Emacs writes into the file survives Aleph's next save
+// (docs/plans/emacs-org-file.md, "What breaks after an Emacs edit", changes
+// 1–3). Before 2026-09-28 a save dropped the lines before the first heading,
+// took a `:LOGBOOK:` drawer's `:END:` for the property drawer's and lost it,
+// moved `SCHEDULED:` and `DEADLINE:` after the drawer as note text, where Org
+// no longer reads them, and read a drawer Emacs had indented as note text.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openDatabase } from '../db/index.js'
+import { getBlock, setTaskState } from '../services/blocks.js'
+import type { Ctx } from '../services/context.js'
+import { loadWorkspace } from './load.js'
+import { serializeWorkspace } from './sync.js'
+
+const STAMP = '[2026-09-28 Mon 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PLUMBER = 'ee000000-0000-4000-a000-0000000000e1'
+const LINKED = 'ee000000-0000-4000-a000-0000000000e2'
+
+const ANCHORS_TAIL = `** Library
+${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}** Schema
+${drawer('00000000-0000-0000-0000-000000000007')}*** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}`
+
+/** A file as Aleph writes it, with what Emacs adds to one. */
+const SOURCE = `#+title: Notes
+#+startup: overview
+
+* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** TODO Water the plants
+SCHEDULED: <2026-09-29 Tue +1w>
+*** DONE Call the plumber
+CLOSED: [2026-09-26 Sat 14:05] DEADLINE: <2026-09-27 Sun>
+${drawer(PLUMBER)}:LOGBOOK:
+CLOCK: [2026-09-26 Sat 13:40]--[2026-09-26 Sat 14:05] =>  0:25
+:END:
+bring the key
+*** Links to [[id:${LINKED}][the plan]] and [[id:${PLUMBER}][the plumber]]
+*** The plan
+${drawer(LINKED)}${ANCHORS_TAIL}`
+
+function withCtx<T>(source: string, fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-emacs-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const idOf = (ctx: Ctx, content: string) =>
+  ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(content) as string
+
+describe('an Emacs-edited file through load and save', () => {
+  it('keeps the preamble, the planning line and a LOGBOOK drawer, byte for byte', () => {
+    withCtx(SOURCE, ctx => {
+      const first = serializeWorkspace(ctx.db)
+      expect(first).toBe(SOURCE)
+      loadWorkspace(ctx.db, first)
+      expect(serializeWorkspace(ctx.db)).toBe(first)
+      // The LOGBOOK is the note's; the planning line is not.
+      expect(getBlock(ctx, PLUMBER).note).toBe(
+        ':LOGBOOK:\nCLOCK: [2026-09-26 Sat 13:40]--[2026-09-26 Sat 14:05] =>  0:25\n:END:\nbring the key',
+      )
+    })
+  })
+
+  it('keeps the schedule when Aleph ticks or unticks a task', () => {
+    withCtx(SOURCE, ctx => {
+      setTaskState(ctx, idOf(ctx, 'Water the plants'), 'done')
+      setTaskState(ctx, PLUMBER, 'todo')
+      const text = serializeWorkspace(ctx.db)
+      expect(text).toMatch(/\*\*\* DONE Water the plants\nCLOSED: \[[^\]]+\] SCHEDULED: <2026-09-29 Tue \+1w>\n/)
+      expect(text).toContain('*** TODO Call the plumber\nDEADLINE: <2026-09-27 Sun>\n:PROPERTIES:\n')
+    })
+  })
+
+  it('reads a drawer Emacs indented, and writes it back at column zero', () => {
+    const indented = SOURCE.replace(
+      `*** The plan\n${drawer(LINKED)}`,
+      `*** The plan\n   SCHEDULED: <2026-10-01 Thu>\n   :PROPERTIES:\n   :ID: ${LINKED}\n   :CREATED: ${STAMP}\n   :END:\n   what it is\n`,
+    )
+    withCtx(indented, ctx => {
+      // The link from Home still reaches it: the id was read.
+      expect(getBlock(ctx, LINKED).content).toBe('The plan')
+      expect(getBlock(ctx, LINKED).note).toBe('   what it is')
+      const text = serializeWorkspace(ctx.db)
+      expect(text).toContain(`*** The plan\nSCHEDULED: <2026-10-01 Thu>\n${drawer(LINKED)}   what it is\n`)
+    })
+  })
+
+  it('writes no preamble for a file that has none', () => {
+    const plain = SOURCE.replace('#+title: Notes\n#+startup: overview\n\n', '')
+    withCtx(plain, ctx => {
+      expect(serializeWorkspace(ctx.db).startsWith('* Root\n')).toBe(true)
+    })
+  })
+})

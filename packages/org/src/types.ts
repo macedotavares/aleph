@@ -62,6 +62,13 @@ export interface OrgBlock {
    * directly under the heading. Null when there is none.
    */
   closedAt: number | null
+  /**
+   * The rest of Org's planning line: `SCHEDULED:` and `DEADLINE:` with their
+   * timestamps, as written (`SCHEDULED: <2026-09-28 Mon>`). Kept for Emacs's
+   * agenda and written back on the same line as `CLOSED:`. Null when there
+   * is none.
+   */
+  planning: string | null
 }
 
 /**

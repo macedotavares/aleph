@@ -25,6 +25,14 @@
 // None of the four divergences is live in the corpus: across all five real
 // files every drawer is balanced and at column zero, and there are no
 // stars-only headings without a trailing space.
+//
+// Since 2026-09-28 the scanner also reads what Emacs writes into a file
+// (`docs/plans/emacs-org-file.md`, changes 1–3): an indented drawer directly
+// under a heading (`org-adapt-indentation`) is the block's drawer, where one
+// anywhere else is still note text; `:END:` closes only the property drawer,
+// so a `:LOGBOOK:` drawer stays whole in the note; `SCHEDULED:` and
+// `DEADLINE:` on the planning line are kept; and the lines before the first
+// heading are the file's preamble (`parsePreamble`).
 
 import { parseHeadingTags } from './heading-tags.js'
 import { parseTaskKeyword } from './task-keyword.js'
@@ -54,6 +62,55 @@ function trimStart(s: string): string {
   return s.replace(/^\s+/u, '')
 }
 
+/** A heading line: stars, then a space or nothing. */
+function isHeading(t: string): boolean {
+  if (!t.startsWith('*')) return false
+  let stars = 0
+  while (stars < t.length && t[stars] === '*') stars++
+  return stars === t.length || t[stars] === ' '
+}
+
+/**
+ * The lines before the first heading (`#+title:`, `#+startup:`, a `-*-`
+ * line), as the file holds them, each ending in a newline. They belong to no
+ * block, so the writer puts them back first. Empty when there are none, or
+ * only blank lines.
+ */
+export function parsePreamble(content: string): string {
+  const lines: string[] = []
+  for (const line of rustLines(content)) {
+    if (isHeading(trimEnd(line))) break
+    lines.push(line)
+  }
+  if (lines.every(l => l.trim() === '')) return ''
+  return lines.map(l => `${l}\n`).join('')
+}
+
+const PLANNING_ENTRY = /(CLOSED|SCHEDULED|DEADLINE):\s*(\[[^\]]*\]|<[^>]*>)/gu
+
+/**
+ * Org's planning line, directly under the heading: `CLOSED:`, `SCHEDULED:`
+ * and `DEADLINE:`, each with its timestamp, and nothing else on the line.
+ * `CLOSED:` is a done task's time (O8b); the others are kept as written, for
+ * Emacs's agenda. Null for a line that is not one, or whose `CLOSED:` time
+ * doesn't read, so it stays note text as before.
+ */
+function parsePlanning(line: string): { closedAt: number | null; planning: string | null } | null {
+  if (!/^(CLOSED|SCHEDULED|DEADLINE): /u.test(line)) return null
+  if (line.replace(PLANNING_ENTRY, '').trim() !== '') return null
+  let closedAt: number | null = null
+  const kept: string[] = []
+  for (const [, keyword, stamp] of line.matchAll(PLANNING_ENTRY)) {
+    if (keyword === 'CLOSED') {
+      closedAt = parseOrgLocalTimestamp(stamp!)
+      if (closedAt === null) return null
+    } else {
+      kept.push(`${keyword}: ${stamp}`)
+    }
+  }
+  return { closedAt, planning: kept.length > 0 ? kept.join(' ') : null }
+}
+
 interface Accum {
   level: number
   content: string
@@ -75,8 +132,11 @@ interface Accum {
   noteLines: string[]
   task: TaskState | null
   closedAt: number | null
+  planning: string | null
   /** Lines read since the heading, to spot a planning line right under it. */
   bodyLines: number
+  /** The first of those was the planning line. */
+  planningRead: boolean
 }
 
 function emptyAccum(): Accum {
@@ -101,7 +161,9 @@ function emptyAccum(): Accum {
     noteLines: [],
     task: null,
     closedAt: null,
+    planning: null,
     bodyLines: 0,
+    planningRead: false,
   }
 }
 
@@ -139,6 +201,7 @@ export function parse(content: string): OrgBlock[] {
       note: normalizeNote(cur.noteLines.join('\n')),
       task: cur.task,
       closedAt: cur.closedAt,
+      planning: cur.planning,
     })
   }
 
@@ -170,27 +233,36 @@ export function parse(content: string): OrgBlock[] {
       }
     }
 
-    // A task's `CLOSED: [...]` line (O8b) is Org's planning line: only
-    // directly under the heading. Anywhere else, or with more on the line
-    // (SCHEDULED, DEADLINE), it is note text as before.
-    if (hasBlock && cur.bodyLines === 0 && t.startsWith('CLOSED: ')) {
-      const closedAt = parseOrgLocalTimestamp(t.slice('CLOSED: '.length))
-      if (closedAt !== null) {
-        cur.closedAt = closedAt
+    // Org's planning line (O8b): only directly under the heading, indented
+    // or not. Anywhere else it is note text.
+    if (hasBlock && cur.bodyLines === 0) {
+      const planning = parsePlanning(trimStart(t))
+      if (planning !== null) {
+        cur.closedAt = planning.closedAt
+        cur.planning = planning.planning
+        cur.planningRead = true
         cur.bodyLines += 1
         continue
       }
     }
+    // Where the drawer goes: right under the heading, or its planning line.
+    const underHeading = hasBlock && cur.bodyLines === (cur.planningRead ? 1 : 0)
     if (hasBlock) cur.bodyLines += 1
+    // A drawer line, read without the indent Emacs gives it.
+    const d = trimStart(t)
 
-    // Exact equality on the trimmed-right line: an indented ":PROPERTIES:"
-    // never opens a drawer. Matching Rust here is what keeps round-trips
-    // stable, since the writer never indents.
-    if (t === ':PROPERTIES:') {
+    // A drawer at column zero opens anywhere, as it always has; an indented
+    // one only right under the heading (Emacs's `org-adapt-indentation`).
+    // Anywhere else an indented `:PROPERTIES:` is note text.
+    if (t === ':PROPERTIES:' || (underHeading && d === ':PROPERTIES:')) {
       inProps = true
-    } else if (t === ':END:') {
+    } else if (inProps && d === ':END:') {
+      // Only the property drawer's `:END:`. Any other, a `:LOGBOOK:`
+      // drawer's say, is note text, and the drawer stays whole there.
       inProps = false
     } else if (inProps) {
+      // The chain reads the line without its indent.
+      const t = d
       // Ordered prefix chain — first match wins. The order matters:
       // ":TEMPLATE_SOURCE:" must not be routed into ":TEMPLATE_TAG:".
       if (t.startsWith(':ID:')) {

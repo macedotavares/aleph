@@ -295,6 +295,13 @@ export function runMigrations(db: Database): void {
   // line. NULL on anything that isn't a done task, and on a task ticked
   // before this existed.
   addColumnIfMissing(db, 'blocks', 'closed_at', 'ALTER TABLE blocks ADD COLUMN closed_at INTEGER;')
+  // V24: the rest of Org's planning line, `SCHEDULED:` and `DEADLINE:` as
+  // Emacs wrote them, so the next save keeps them where Emacs reads them
+  // (docs/plans/emacs-org-file.md, change 2). NULL on nearly every block.
+  addColumnIfMissing(db, 'blocks', 'planning', 'ALTER TABLE blocks ADD COLUMN planning TEXT;')
+  // V25: the lines before the file's first heading (`#+title:`), which
+  // belong to no block. One row at most (change 1).
+  db.exec('CREATE TABLE IF NOT EXISTS org_preamble (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL);')
 
   if (version < schema.SCHEMA_VERSION) {
     db.prepare('DELETE FROM schema_version').run()

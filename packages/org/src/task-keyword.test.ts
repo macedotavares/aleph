@@ -74,11 +74,42 @@ describe("a done task's CLOSED line (O8b)", () => {
   it('accepts a localised day name or no time; anything else stays note', () => {
     const [, a] = parse('* Root\n** DONE x\nCLOSED: [2026-09-26 sáb]\n')
     expect(a?.closedAt).toBe(new Date(2026, 8, 26).getTime())
-    const [, b] = parse('* Root\n** DONE x\nCLOSED: [2026-09-26 Sat 14:05] SCHEDULED: <2026-09-25>\n')
+    const [, b] = parse('* Root\n** DONE x\nCLOSED: [2026-09-26 Sat 14:05] and more\n')
     expect(b?.closedAt).toBeNull()
-    expect(b?.note).toBe('CLOSED: [2026-09-26 Sat 14:05] SCHEDULED: <2026-09-25>')
+    expect(b?.note).toBe('CLOSED: [2026-09-26 Sat 14:05] and more')
     const [, c] = parse('* Root\n** DONE x\nfirst\nCLOSED: [2026-09-26 Sat 14:05]\n')
     expect(c?.closedAt).toBeNull()
+  })
+
+  // Emacs's own planning keywords, on the same line or alone: kept for its
+  // agenda, beside a done time Aleph owns.
+  it('keeps SCHEDULED and DEADLINE on the planning line', () => {
+    const [, a] = parse('* Root\n** DONE x\nCLOSED: [2026-09-26 Sat 14:05] SCHEDULED: <2026-09-25>\n')
+    expect(a).toMatchObject({ closedAt: new Date(2026, 8, 26, 14, 5).getTime(), planning: 'SCHEDULED: <2026-09-25>', note: '' })
+    const [, b] = parse('* Root\n** TODO y\nDEADLINE: <2026-10-01 Thu> SCHEDULED: <2026-09-28 Mon +1w>\nthe note\n')
+    expect(b).toMatchObject({ closedAt: null, planning: 'DEADLINE: <2026-10-01 Thu> SCHEDULED: <2026-09-28 Mon +1w>', note: 'the note' })
+    const [, c] = parse('* Root\n** z\nfirst\nSCHEDULED: <2026-09-28 Mon>\n')
+    expect(c).toMatchObject({ planning: null, note: 'first\nSCHEDULED: <2026-09-28 Mon>' })
+  })
+
+  it('writes the planning line before the drawer, CLOSED first', () => {
+    const data = emptySerializeData()
+    const at = new Date(2026, 8, 26, 14, 5).getTime()
+    data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
+    data.blocks.set('t', ['Call the plumber', 0])
+    data.children.set(ROOT_BLOCK_ID, ['t'])
+    data.taskStates.set('t', 'done')
+    data.closedAt.set('t', at)
+    data.planning.set('t', 'SCHEDULED: <2026-09-25 Fri>')
+    data.tags.set('t', ['home'])
+    const text = serialize(data)
+    expect(text).toContain('** DONE Call the plumber  :home:\nCLOSED: [2026-09-26 Sat 14:05] SCHEDULED: <2026-09-25 Fri>\n:PROPERTIES:\n')
+    const [, back] = parse(text)
+    expect(back).toMatchObject({ closedAt: at, planning: 'SCHEDULED: <2026-09-25 Fri>' })
+    // Unticked, the done time goes and the schedule stays.
+    data.taskStates.set('t', 'todo')
+    data.closedAt.delete('t')
+    expect(serialize(data)).toContain('** TODO Call the plumber  :home:\nSCHEDULED: <2026-09-25 Fri>\n:PROPERTIES:\n')
   })
 
   it('writes it under the heading and before the drawer, and reads it back', () => {

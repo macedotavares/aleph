@@ -1,4 +1,4 @@
-export { parse } from './parse.js'
+export { parse, parsePreamble } from './parse.js'
 export { serialize } from './serialize.js'
 export {
   emptySerializeData,

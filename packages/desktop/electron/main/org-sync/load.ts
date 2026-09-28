@@ -16,6 +16,7 @@ import {
   extractInlineLinks,
   indexToKey,
   parse,
+  parsePreamble,
   parseOrgLink,
   parsePropertyValues,
   parseSolePlacementHeading,
@@ -104,9 +105,14 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'block_search_queries',
       'placements',
       'blocks',
+      'org_preamble',
     ]) {
       db.prepare(`DELETE FROM ${table}`).run()
     }
+    // The lines before the first heading, which belong to no block. The
+    // writer puts them back first.
+    const preamble = parsePreamble(content)
+    if (preamble !== '') db.prepare('INSERT INTO org_preamble (id, text) VALUES (1, ?)').run(preamble)
 
     // Pre-create the anchors so foreign keys from property definitions and
     // tag_properties resolve — those load before the main tree.
@@ -430,12 +436,13 @@ function loadBlockTree(
   lookups: PropLookups,
 ): void {
   const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
       'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
       'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
-      'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, updated_at = excluded.updated_at',
+      'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
+      'planning = excluded.planning, updated_at = excluded.updated_at',
   )
   const insertSearchQuery = db.prepare(
     'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
@@ -590,6 +597,7 @@ function loadBlockTree(
       // A done time belongs to a done task (O8b): one left on anything else
       // (Emacs unticked it and kept the line, say) is not kept.
       block.task === 'done' ? block.closedAt : null,
+      block.planning,
       blockCreatedAt,
       now,
     )

@@ -2,17 +2,21 @@
 // the drawer and before the children (O6, docs/plans/o6-block-notes.md).
 
 /**
- * A line the parser would read as a heading, a drawer marker, or a task's
- * `CLOSED:` planning line (O8b) when it lands directly under the heading.
+ * A line the parser would read as a heading, a property drawer's start, or
+ * Org's planning line (O8b) when it lands directly under the heading,
+ * indented or not. A bare `:END:` is not one: it closes only the property
+ * drawer, which a note never sits in, and Emacs's other drawers
+ * (`:LOGBOOK:`) keep theirs as they are.
  */
-const STRUCTURAL = /^,*(\*+( |$)|:PROPERTIES:$|:END:$|CLOSED: )/u
+const STRUCTURAL = /^,*(\*+( |$)|\s*:PROPERTIES:$|\s*(CLOSED|SCHEDULED|DEADLINE): )/u
 /** The same line with the comma `escapeNoteLine` put in front of it. */
-const ESCAPED = /^,+(\*+( |$)|:PROPERTIES:$|:END:$|CLOSED: )/u
+const ESCAPED = /^,+(\*+( |$)|\s*:PROPERTIES:$|\s*(CLOSED|SCHEDULED|DEADLINE): )/u
 
 /**
- * Org's comma escape: a note line that would read as structure (`* x`, a bare
- * `:END:`) gets one more leading comma. A line that already starts with
- * commas before such text gets one more too, so it reads back unchanged.
+ * Org's comma escape: a note line that would read as structure (`* x`, a
+ * `:PROPERTIES:` line) gets one more leading comma. A line that already
+ * starts with commas before such text gets one more too, so it reads back
+ * unchanged.
  */
 export function escapeNoteLine(line: string): string {
   return STRUCTURAL.test(line) ? `,${line}` : line

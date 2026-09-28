@@ -6,7 +6,13 @@ describe('note lines (O6)', () => {
     expect(escapeNoteLine('* item')).toBe(',* item')
     expect(escapeNoteLine('**')).toBe(',**')
     expect(escapeNoteLine(':PROPERTIES:')).toBe(',:PROPERTIES:')
-    expect(escapeNoteLine(':END:')).toBe(',:END:')
+    expect(escapeNoteLine('  :PROPERTIES:')).toBe(',  :PROPERTIES:')
+    expect(escapeNoteLine('SCHEDULED: <2026-09-28 Mon>')).toBe(',SCHEDULED: <2026-09-28 Mon>')
+    expect(escapeNoteLine('  DEADLINE: <2026-09-28 Mon>')).toBe(',  DEADLINE: <2026-09-28 Mon>')
+    // `:END:` closes only the property drawer, which a note never sits in,
+    // so an Emacs `:LOGBOOK:` drawer in a note keeps its own as written.
+    expect(escapeNoteLine(':END:')).toBe(':END:')
+    expect(escapeNoteLine(':LOGBOOK:')).toBe(':LOGBOOK:')
     expect(escapeNoteLine(',* already')).toBe(',,* already')
     expect(escapeNoteLine('*bold* text')).toBe('*bold* text')
     expect(escapeNoteLine(':not a marker:')).toBe(':not a marker:')
@@ -14,7 +20,7 @@ describe('note lines (O6)', () => {
   })
 
   it('unescapes what it escaped, and nothing else', () => {
-    for (const line of ['* item', '**', ':END:', ',* already', '*bold*', ',plain', '']) {
+    for (const line of ['* item', '**', ':END:', ',:END:', '  :PROPERTIES:', 'SCHEDULED: <x>', ',* already', '*bold*', ',plain', '']) {
       expect(unescapeNoteLine(escapeNoteLine(line))).toBe(line)
     }
   })

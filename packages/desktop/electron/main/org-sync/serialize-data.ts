@@ -81,10 +81,11 @@ export function loadSerializeData(db: Database): SerializeData {
   const notes = new Map<string, string>()
   const taskStates = new Map<string, TaskState>()
   const closedAt = new Map<string, number>()
+  const planning = new Map<string, string>()
 
   for (const r of db
     .prepare(
-      'SELECT id, content, created_at, kind, template_tag, template_source_id, note, task_state, closed_at FROM blocks ' +
+      'SELECT id, content, created_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning FROM blocks ' +
         'WHERE id NOT IN (SELECT block_id FROM trash)',
     )
     .all() as Array<{
@@ -97,11 +98,13 @@ export function loadSerializeData(db: Database): SerializeData {
     note: string
     task_state: string | null
     closed_at: number | null
+    planning: string | null
   }>) {
     if (r.kind !== null && r.kind !== '') blockKinds.set(r.id, r.kind)
     if (r.note !== '') notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') taskStates.set(r.id, r.task_state)
     if (r.task_state === 'done' && r.closed_at !== null) closedAt.set(r.id, r.closed_at)
+    if (r.planning !== null && r.planning !== '') planning.set(r.id, r.planning)
     if (r.template_tag !== null && r.template_tag !== '') templateTags.set(r.id, r.template_tag)
     if (r.template_source_id !== null && r.template_source_id !== '') {
       templateSources.set(r.id, r.template_source_id)
@@ -407,5 +410,8 @@ export function loadSerializeData(db: Database): SerializeData {
     notes,
     taskStates,
     closedAt,
+    planning,
+    preamble:
+      (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }
 }
