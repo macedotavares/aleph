@@ -4,6 +4,12 @@ import { canonicalTagName, displayTagName } from './tag-name.js'
 // Org allows letters, digits, `_`, `@`, `#` and `%` in a tag; a `-` makes
 // Emacs and uniorg read the whole `:…:` run as part of the heading's title.
 describe('canonicalTagName', () => {
+  it("keeps Org's @, # and %", () => {
+    expect(canonicalTagName('@home')).toBe('@home')
+    expect(canonicalTagName('C#')).toBe('c#')
+    expect(canonicalTagName('50%')).toBe('50%')
+  })
+
   it('joins words with `_`, which Org reads as part of the tag', () => {
     expect(canonicalTagName('Nova etiqueta')).toBe('nova_etiqueta')
     expect(canonicalTagName('book-club')).toBe('book_club')

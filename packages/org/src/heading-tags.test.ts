@@ -9,6 +9,11 @@ import { describe, expect, it } from 'vitest'
 import { parseHeadingTags } from './heading-tags.js'
 
 describe('parseHeadingTags', () => {
+  it("reads Org's @, # and % in a tag", () => {
+    expect(parseHeadingTags('Call Ana  :work:@home:')).toEqual({ content: 'Call Ana', tags: ['work', '@home'] })
+    expect(parseHeadingTags('Budget  :50%:c#:')).toEqual({ content: 'Budget', tags: ['50%', 'c#'] })
+  })
+
   it('consumes exactly the two-space delimiter', () => {
     expect(parseHeadingTags('Ethan Sorel  :person:')).toEqual({
       content: 'Ethan Sorel',

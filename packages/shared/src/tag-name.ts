@@ -1,6 +1,7 @@
 /**
  * A tag's name as the org file can carry it: lowercase, and only letters,
- * digits and `_`, with runs of anything else collapsed to one `_`.
+ * digits, `_` and Org's `@`, `#` and `%`, with runs of anything else
+ * collapsed to one `_`.
  *
  * Tags ride on headings as `:a:b:`, and Org allows letters, digits, `_`, `@`,
  * `#` and `%` in a tag. Anything else, `-` included, makes Emacs and uniorg
@@ -13,7 +14,7 @@ export function canonicalTagName(raw: string): string {
   return raw
     .trim()
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}_]/gu, '_')
+    .replace(/[^\p{L}\p{N}_@#%]/gu, '_')
     .replace(/_+/g, '_')
     .replace(/^_|_$/g, '')
 }

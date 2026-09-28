@@ -13,8 +13,10 @@
 //
 // `-` is read, though Org does not allow it, so the loader can find the tags
 // Aleph wrote with one before 2026-09-27 and rename them to `_`
-// (`org-sync/load.ts`, pass 3a). Aleph writes `_` since.
-const TAG_CHAR = /^[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}_-]+$/u
+// (`org-sync/load.ts`, pass 3a). Aleph writes `_` since. `@`, `#` and `%`
+// are Org's own (`:work:@home:`); a tag Emacs wrote with one used to be
+// dropped on the next save (docs/plans/emacs-org-file.md).
+const TAG_CHAR = /^[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}_@#%-]+$/u
 
 export function parseHeadingTags(text: string): { content: string; tags: string[] } {
   const trimmed = text.replace(/\s+$/u, '')
