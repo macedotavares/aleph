@@ -2,9 +2,10 @@
 
 The `TASKS.md` bug "Backspace skips a mention while the row has focus",
 diagnosed 2026-09-28. The pill surface carries "plan before code", so this is
-the plan; nothing here is built.
+the plan.
 
-**Status: planned, awaiting review.**
+**Status: shipped 2026-09-28.** The question below was answered by the
+report: the row goes with the pill.
 
 ## What happens
 

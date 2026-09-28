@@ -261,6 +261,26 @@ export function usePillModeEditor({
         // cursor is left of pill iff its start position is ≤ pill's start.
         return range.compareBoundaryPoints(Range.START_TO_START, pillRange) <= 0
       }
+      // The caret is on `side` of the pill with nothing between them but the
+      // zero-width anchor that holds a caret beside a pill. A row that trims
+      // to a sole link runs as a pill with spaces around it, and a space
+      // between the caret and the pill is still text: the key takes it
+      // first, as in any row.
+      const caretBesidePill = (side: 'left' | 'right'): boolean => {
+        const sel = window.getSelection()
+        if (!pill || !sel || sel.rangeCount === 0 || !sel.isCollapsed) return false
+        if (caretIsAtPillLeft() !== (side === 'left')) return false
+        const range = sel.getRangeAt(0)
+        const between = document.createRange()
+        if (side === 'left') {
+          between.setStart(range.startContainer, range.startOffset)
+          between.setEndBefore(pill)
+        } else {
+          between.setStartAfter(pill)
+          between.setEnd(range.startContainer, range.startOffset)
+        }
+        return between.toString().replaceAll('\u200B', '') === ''
+      }
       const setCaretAtPillSide = (side: 'left' | 'right'): void => {
         if (!pill) return
         const sel = window.getSelection()
@@ -275,14 +295,20 @@ export function usePillModeEditor({
 
       const { onDetach, onReifyOnType, onTagKey, onEnter, delegateKeyDown } = callbacksRef.current
 
-      // Cmd or Opt+←/→ go to that side of the pill in one press, the ends of
-      // its line, with no stop on the pill. Cmd+Opt is the outline's
-      // progressive expand and collapse, at the window.
+      // Cmd or Opt+←/→ move natively, with no stop on the pill: to the ends
+      // of the line, or by a word, the pill counting as one. From a selected
+      // pill, to its side. Cmd+Opt is the outline's progressive expand and
+      // collapse, at the window.
       if (pill && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (isModKey(e) || e.altKey) && !e.shiftKey) {
-        e.preventDefault()
-        if (isModKey(e) && e.altKey) return
-        setIsPillSelected(false)
-        setCaretAtPillSide(e.key === 'ArrowLeft' ? 'left' : 'right')
+        if (isModKey(e) && e.altKey) {
+          e.preventDefault()
+          return
+        }
+        if (isPillSelected) {
+          e.preventDefault()
+          setIsPillSelected(false)
+          setCaretAtPillSide(e.key === 'ArrowLeft' ? 'left' : 'right')
+        }
         return
       }
 
@@ -320,25 +346,27 @@ export function usePillModeEditor({
         return
       }
 
-      // 4: arrow / backspace / delete adjacent to pill → select.
-      if (e.key === 'Backspace' && !caretIsAtPillLeft()) {
+      // 4: arrow / backspace / delete right against the pill → select.
+      // With text between, the key falls through to the editor below and
+      // deletes or moves by a character.
+      if (e.key === 'Backspace' && caretBesidePill('right')) {
         e.preventDefault()
         setIsPillSelected(true)
         return
       }
-      if (e.key === 'Delete' && caretIsAtPillLeft()) {
+      if (e.key === 'Delete' && caretBesidePill('left')) {
         e.preventDefault()
         setIsPillSelected(true)
         return
       }
-      if (e.key === 'ArrowRight' && caretIsAtPillLeft()) {
+      if (e.key === 'ArrowRight' && caretBesidePill('left')) {
         e.preventDefault()
         setIsPillSelected(true)
         return
       }
-      if (e.key === 'ArrowLeft' && !caretIsAtPillLeft()) {
-        // Plain ArrowLeft at right of pill: select. (Not at left of pill —
-        // that would move to prev row, handled below.)
+      if (e.key === 'ArrowLeft' && caretBesidePill('right')) {
+        // ArrowLeft right of the pill: select. (Left of it, the key moves to
+        // the prev row, handled below.)
         e.preventDefault()
         setIsPillSelected(true)
         return
