@@ -12,6 +12,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
+- [IMPROVEMENT] [UI] make chrome unselectable either via click+drag or Cmd+A. it makes the app look amateurish and finicky. quick couple of examples: breadcrumbs and the "References" section heading.
+
 ## Next up
 
 - [x] [BUG] [CRITICAL] Undo/redo is broken in many ways. Set up a suite of tests that assert cases like: deleting single characters, deleting words, splitting and merging rows, tagging and untagging, adding and removing values, adding and removing tag fields, deleting pills, creating links and nodes, moving rows, etc. Run the tests and try to fix the bugs for yourself. Get back to me with questions or requests for assistance in debugging. Filed 2026-09-28.
@@ -141,8 +143,9 @@ After the queue:
   Status: done 2026-09-28. Measured first: motion read the source row only after React had removed the rows above it, so the title started 124px above the row, on Chromium as on WebKit. The morph is now a FLIP from a recorded origin (`lib/hoist-morph.ts`, `BlockTitleText`): a hoist records the row's text box before anything moves and the title slides in from it over 280ms; an unhoist records the title and its row slides back into place. It survives a hoist that remounts the outliner (a clone or tagged node routes to the Library). The outgoing title now leaves the layout at once (a forwardRef for `popLayout`), so the incoming one no longer lands a line low and jumps. Motion's shared-layout ids and their timers are gone. Under reduced motion the title just appears.
 - [x] [IMPROVEMENT] Less space between a row's tags and its reference count, and tags ending on the same edge whether or not a count follows. Asked 2026-09-28.
   Status: done 2026-09-28. A leftover rule pushed tags 8px left on rows with a count; it went. The count's column is now 24px, wide enough for two digits, 2px from the tags: the digit sits about 10px from the tag, down from about 22px.
-- [ ] [BUG] Tooltips show on breadcrumb levels that are shown in full, where they add nothing. Filed 2026-09-28.
+- [x] [BUG] Tooltips show on breadcrumb levels that are shown in full, where they add nothing. Filed 2026-09-28.
   Claude, 2026-09-28, filing: every crumb sets its label as its `title` (`BreadcrumbBar.tsx`), and since this morning the app's tooltip layer shows every `title` (D26). A rule in the layer would fix it everywhere: a title that repeats the element's own text, with nothing clipped, is not shown.
+  Status: fixed 2026-09-28, with that rule in `TooltipLayer`. A crumb that fits shows no tooltip; one cut at 30 characters shows its whole label. Any other title that only repeats text shown in full goes quiet too; icon glyphs don't count as text. `e2e/tooltip.spec.ts`.
 - [ ] [IMPROVEMENT] Tag chips on hover: (1) reduce the background so the remove cross sits outside it, and make the whole chip clickable; (2) remove the underline from the tag's label. Filed 2026-09-28.
   Claude, 2026-09-28, filing: the chip is a primitive in [`docs/design-system.md`](docs/design-system.md), so the change starts there, and every chip takes it.
 - [ ] [IMPROVEMENT] UI polish: add Apple-like glass transparency and blur effects to every popup, popover, picker, etc. Filed 2026-09-28.

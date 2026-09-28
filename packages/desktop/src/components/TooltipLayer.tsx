@@ -15,6 +15,34 @@ interface Tip {
   anchor: DOMRect
 }
 
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/**
+ * Whether a title only repeats what the element already shows in full: its
+ * own text, icon glyphs left out (a Material Symbol's text is its ligature
+ * name), with nothing clipped, inside it or by the few boxes around it that
+ * hide overflow. Such a tooltip adds nothing.
+ */
+function repeatsOwnText(el: HTMLElement, title: string): boolean {
+  let shown = ''
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement?.closest('.material-symbols-rounded')) continue
+    shown += node.textContent ?? ''
+  }
+  if (squash(shown) !== squash(title)) return false
+  for (const box of [el, ...el.querySelectorAll<HTMLElement>('*')]) {
+    if (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight) return false
+  }
+  let box = el.parentElement
+  for (let i = 0; box && i < 3; i++, box = box.parentElement) {
+    const { overflowX } = getComputedStyle(box)
+    const hides = overflowX === 'hidden' || overflowX === 'clip'
+    if (hides && box.scrollWidth > box.clientWidth) return false
+  }
+  return true
+}
+
 /**
  * Every `title` in the app, drawn in the app's own tooltip (design-system
  * D26), mounted once.
@@ -24,7 +52,9 @@ interface Tip {
  * every titled element around it: the browser falls back to the nearest one
  * up the tree) the attribute moves to `data-tip`, and it comes back when the
  * pointer leaves. A `title` React sets again meanwhile wins over the stored
- * one. No call site changes: a component keeps writing `title=`.
+ * one. No call site changes: a component keeps writing `title=`. A title
+ * that repeats text the element shows in full (a breadcrumb crumb that fits)
+ * is not shown.
  */
 export function TooltipLayer() {
   const [tip, setTip] = useState<Tip | null>(null)
@@ -58,6 +88,7 @@ export function TooltipLayer() {
       const anchor = chain[0]
       const text = anchor?.dataset.tip
       if (!anchor || !text || text.trim() === '' || !anchor.isConnected) return
+      if (repeatsOwnText(anchor, text)) return
       showing = true
       setTip({ text, anchor: anchor.getBoundingClientRect() })
     }
