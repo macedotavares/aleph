@@ -588,19 +588,17 @@
   margin-left: auto;
 }
 
-.outline-item-row .block-decoration-chips + .block-reference-count {
-  margin-left: var(--space-4);
-  min-width: 18px;
-}
-
 /* The reference count gets a reserved column at the row's right edge rather
    than sitting in the flex flow. In the flow its width pushes everything
    before it leftwards, so a row that happens to have references no longer
    lined up with the rows above — visible as one property row out of step with
    fifty others. Absolute placement means the column is there whether or not
-   the row uses it. */
+   the row uses it, so tags end on the same edge on every row. The column:
+   the badge's 4px inset, its width (two digits fit), and a 2px gap to the
+   tags. */
 .outline-item-row {
-  padding-right: var(--space-8);
+  --ref-count-width: 24px;
+  padding-right: calc(var(--space-2) + var(--ref-count-width) + var(--space-1));
 }
 
 .outline-item-row > .block-reference-count {
@@ -614,6 +612,7 @@
   top: calc(var(--row-first-line-center) - 10px);
   margin-top: 0;
   margin-left: 0;
+  min-width: var(--ref-count-width);
 }
 
 /* ──────────────────────────────────────────────────────────────────────────

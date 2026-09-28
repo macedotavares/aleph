@@ -639,7 +639,9 @@ body.outliner-dnd-active * {
   height: 20px;
   box-sizing: border-box;
   min-width: 20px;
-  padding: 0 5px;
+  /* Narrow sides, so a two-digit count fits the column the row reserves for
+     it (primitives.css). */
+  padding: 0 3px;
   /* Push to the right edge of the row so the count is the rightmost
      inline item (after the editor, tags, and any autocompletes). */
   margin-left: auto;
@@ -687,15 +689,6 @@ body.outliner-dnd-active * {
      either way, so wrapped tags stay in the column tags sit in on every
      other row, and never start under the bullet. */
   margin-left: auto;
-}
-
-/* Reserve an 8px gap before the ref-count badge — but only when one
-   actually follows. Without `:has()`, putting the margin unconditionally
-   on `.block-tags` shifts the last pill 8px left on rows that don't
-   render a badge, breaking the visual column alignment between tags
-   and ref counts across rows. */
-.block-tags:has(+ .block-reference-count) {
-  margin-right: 8px;
 }
 
 .block-tag {
