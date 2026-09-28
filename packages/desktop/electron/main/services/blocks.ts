@@ -49,7 +49,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, formatOrgLink, optionsApply } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, canonicalTagName, formatOrgLink, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -850,7 +850,7 @@ function stringifyStable(value: unknown): string {
  * searches pointing at the thing the user renamed, or the search silently
  * stops matching.
  */
-function rewriteSavedQueries(
+export function rewriteSavedQueries(
   db: Database,
   kind: string,
   field: string,
@@ -1427,7 +1427,7 @@ export function updateBlock(
   // alone, picking the wrong one lands here and is written straight to disk —
   // that is how ACME.org ended up with a "lara" whose two halves link to each
   // other and to no canonical at all. See ./canonical.ts.
-  const content = canonicalizeContentLinks(db, rawContent, id)
+  const linked = canonicalizeContentLinks(db, rawContent, id)
 
   // Two tag blocks sharing a name are one tag in every lookup and two rows
   // in the Tags outline. Same rule, same inline refusal, as definitions.
@@ -1437,6 +1437,15 @@ export function updateBlock(
       'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)',
       [id, TAGS_BLOCK_ID],
     ) ?? 0
+
+  // A tag block's name is always in Org form (`canonicalTagName`). The Tags
+  // outline shows it with spaces (`displayTagName`), and every path that
+  // saves the row's text (Enter, paste, a merge, the typing autosave) handed
+  // the spaced form over: the tag then named nothing its carriers carry, its
+  // new fields bound to that name, and the next load made a second block for
+  // the real one. A name that folds to nothing stays as typed.
+  const orgName = isTagRow > 0 ? canonicalTagName(linked) : ''
+  const content = orgName !== '' ? orgName : linked
   if (isTagRow > 0 && content.trim() !== '') {
     const taken =
       scalar<number>(

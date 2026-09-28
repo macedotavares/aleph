@@ -280,6 +280,21 @@ describe('Turn into Fields for a block already swept into Template', () => {
 })
 
 describe('moves onto a tag', () => {
+  it('a "Fields" row Tabbed under a tag without Fields stays on it, and leaving it makes it Fields', () => {
+    withCtx((ctx) => {
+      // Typed at tag level, beside the tags, then moved under `recipe`.
+      const row = typeOn(ctx, TAGS, 'Fields')
+      movePlacement(ctx, row.placement!.id, RECIPE, 'a5')
+      // A row at tag level is a tag, so its name is stored lowercase.
+      expect(names(ctx, RECIPE)).toEqual(['fields'])
+      expect(getTagContainer(ctx, RECIPE, 'template')).toBeNull()
+
+      expect(settleTagChild(ctx, row.block.id)?.kind).toBe('promoted')
+      expect(getTagContainer(ctx, RECIPE, 'fields')).toBe(row.block.id)
+      expect(names(ctx, RECIPE)).toEqual(['Fields'])
+    })
+  })
+
   it('a block dragged onto a tag goes into its Template', () => {
     withCtx((ctx) => {
       const pid = getChildren(ctx, LIBRARY).find(c => c.block.id === NOTE)!.placement.id

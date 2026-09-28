@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { generateKeyBetween } from '@aleph/shared'
+import { canonicalTagName, generateKeyBetween } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -37,7 +37,7 @@ import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary } from '../services/calendar-blocks.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
-import { renameTag } from '../services/blocks.js'
+import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 
 export interface LoadOptions {
   /**
@@ -776,6 +776,65 @@ function ensureTagContainers(db: Database, now: number): void {
   }
 }
 
+/**
+ * Tag blocks saved under their display name. From 2026-09-27 the Tags outline
+ * showed a tag's `_` as a space, and Enter at the end of a tag's row stored
+ * the spaced form in the tag block: its carriers kept `recipe_book`, the
+ * block said `recipe book`, fields added then bound to the spaced name, and
+ * the next load made a second, empty `recipe_book` block for the carriers.
+ * `updateBlock` now stores a tag block's name in Org form; this repairs a
+ * workspace already hit. The spaced block takes its Org name back, with its
+ * bindings, template marks and saved queries, and the empty twin goes: the
+ * loader made it, and nothing was ever written in it. A twin that holds
+ * anything is a merge, for the user, and both stay as they are.
+ */
+function foldSpacedTagBlocks(db: Database, now: number): void {
+  const spaced = db
+    .prepare(
+      'SELECT b.id AS id, b.content AS name FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+        "WHERE p.parent_id = ? AND b.content LIKE '% %' AND b.id NOT IN (SELECT block_id FROM trash)",
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+  for (const { id, name } of spaced) {
+    const next = canonicalTagName(name)
+    if (next === '' || next === name) continue
+    const twins = db
+      .prepare(
+        'SELECT b.id AS id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+          'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? AND b.id NOT IN (SELECT block_id FROM trash)',
+      )
+      .all(TAGS_BLOCK_ID, next, id) as Array<{ id: string }>
+    if (twins.some(t => !isEmptyTagTwin(db, t.id, next))) {
+      console.warn(`[org] tag block "${name}" keeps its name: "${next}" is a tag with content of its own`)
+      continue
+    }
+    const trash = db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+    for (const t of twins) trash.run(t.id, now)
+    db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(next, now, id)
+    db.prepare('UPDATE block_tags SET tag = ? WHERE tag = ?').run(next, name)
+    db.prepare('UPDATE tag_properties SET tag = ? WHERE tag = ?').run(next, name)
+    db.prepare('UPDATE blocks SET template_tag = ? WHERE template_tag = ?').run(next, name)
+    rewriteSavedQueries(db, 'tag', 'tag', name, next, now)
+    rewriteSavedQueries(db, 'tag', 'tags', name, next, now)
+  }
+}
+
+/** A tag block nobody wrote in: no rows, no note, no fields, nothing pointing at it. */
+function isEmptyTagTwin(db: Database, id: string, name: string): boolean {
+  const holds = db
+    .prepare(
+      'SELECT ' +
+        "((SELECT note FROM blocks WHERE id = ?) != '') " +
+        '+ EXISTS(SELECT 1 FROM placements p WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash)) ' +
+        '+ EXISTS(SELECT 1 FROM tag_properties WHERE tag = ?) ' +
+        '+ EXISTS(SELECT 1 FROM block_property_values WHERE ref_block_id = ?) ' +
+        "+ EXISTS(SELECT 1 FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 OR instr(content, '[[ref:' || ? || ']') > 0) " +
+        'AS n',
+    )
+    .get(id, id, name, id, id, id) as { n: number }
+  return holds.n === 0
+}
+
 function renameTagsOrgCannotRead(db: Database): void {
   const names = (
     db
@@ -845,6 +904,7 @@ function runRepairPasses(
   //
   //     Before 3b and 4, so the containers and the broadcast see the new
   //     names.
+  foldSpacedTagBlocks(db, now)
   renameTagsOrgCannotRead(db)
 
   // 3b. Give every tag its `Fields` and `Template` containers.

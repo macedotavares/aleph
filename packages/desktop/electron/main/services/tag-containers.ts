@@ -146,6 +146,11 @@ export function promoteTagChild(ctx: Ctx, blockId: string, kind: TagContainerKin
     )
   }
   db.prepare('UPDATE blocks SET kind = ?, updated_at = ? WHERE id = ?').run(kind, now, blockId)
+  // A row that spells the container's name in another case ("fields": a row
+  // typed at tag level is a tag, and a tag's name is stored lowercase) reads
+  // as the container the app makes. Any other name is the user's and stays.
+  const label = kind === FIELDS_KIND ? 'Fields' : 'Template'
+  db.prepare('UPDATE blocks SET content = ? WHERE id = ? AND lower(trim(content)) = lower(?)').run(label, blockId, label)
 
   const bound: BoundFieldRow[] = []
   if (kind === FIELDS_KIND) {
@@ -287,5 +292,12 @@ export function routeUnderTag(
     throw AppError.invalidInput('A field stays in its tag’s Fields.')
   }
   if (block.content.trim() === '') return parentId
+  // A row named for a container the tag lacks stays on the tag, as one typed
+  // there does, and leaving it makes it that container (`settleTagChild`).
+  // Tabbing a "Fields" row under a tag used to drop it into Template, where
+  // its rows were copied onto every node carrying the tag.
+  const folded = block.content.trim().toLowerCase()
+  const named = folded === 'fields' ? FIELDS_KIND : folded === 'template' ? TEMPLATE_KIND : null
+  if (named !== null && getTagContainer(ctx, parentId, named) === null) return parentId
   return getTagContainer(ctx, parentId, TEMPLATE_KIND) ?? ensureTagContainer(ctx, parentId, TEMPLATE_KIND, nowMs())
 }
