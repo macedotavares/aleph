@@ -1,0 +1,67 @@
+// Unhoisting goes back where the hoist came from. A tagged node's home is its
+// Library entry, and until 2026-09-28 every hoist took the home path, so a
+// node hoisted from today's page came back out into the Library.
+
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith } from './workspace.js'
+import type { Page } from 'playwright'
+
+const STAMP = '[2026-09-28 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const ANA = 'hr000000-0000-4000-a000-000000000001'
+const RUI = 'hr000000-0000-4000-a000-000000000002'
+
+const now = new Date()
+const MONTH = now.toLocaleString('en-US', { month: 'long' })
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Rui  :person:
+${drawer(RUI)}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** ${now.getFullYear()}
+**** ${MONTH}
+***** ${now.getDate()}
+****** Ana  :person:
+${drawer(ANA)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** person
+`
+
+const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
+
+async function hoistAndReturn(page: Page, id: string, name: string) {
+  await row(page, id).locator('.outline-item-bullet').first().dblclick()
+  await expect(page.locator('.hoist-title')).toHaveText(name)
+  await expect(page.locator('.breadcrumb-crumb', { hasText: 'Library' })).toHaveCount(0)
+
+  // One level up: the page the hoist came from.
+  await page.locator('.breadcrumb-crumb').last().click()
+  await expect(page.locator('.hoist-title')).toHaveCount(0)
+  await expect(row(page, id)).toBeVisible()
+  await expect(page.locator('.library-filter')).toHaveCount(0)
+}
+
+test.describe('unhoisting returns where the hoist came from', () => {
+  test('a tagged node hoisted from today goes back to today', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Calendar')
+      await expect(row(page, ANA)).toBeVisible()
+      await hoistAndReturn(page, ANA, 'Ana')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('a tagged node hoisted from Home goes back to Home', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await expect(row(page, RUI)).toBeVisible()
+      await hoistAndReturn(page, RUI, 'Rui')
+    } finally {
+      await ws.close()
+    }
+  })
+})

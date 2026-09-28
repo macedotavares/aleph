@@ -955,7 +955,11 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
   const hoist = useCallback(
     async (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
       if (blockId === hoistedRef.current) return
-      const fallbackStack = fullPath ?? [...hoistStackRef.current, ...ancestorIds]
+      // The path the hoist came from: the path an entry names, or a row's own
+      // ancestors, which run from the view's root. Unhoisting walks back
+      // along it, so a node hoisted from today's page returns to today even
+      // when its home is the Library.
+      const cameFrom = fullPath ?? (ancestorIds.length > 0 ? ancestorIds : null)
       // The first rendering of the block in the current view, for a hoist
       // that no bullet started (Cmd+.): its row's BlockRowShell stamps the
       // placement onto `data-placement-id`. The morph's origin is read from
@@ -966,19 +970,21 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
         const el = document.querySelector<HTMLElement>(sel)
         return el?.dataset.placementId ?? null
       })()
-      // Hoisting any clone routes to its canonical (Library) location when
-      // one exists. The Rust `get_block_breadcrumbs` already prefers the
-      // Library placement, so the returned chain is canonical for clones
-      // and identical to the navigation context for non-clones. When the
-      // hoisted block is an orphan property value (no placement of its own),
-      // the breadcrumbs walk via the property's owner and we surface the
-      // property key as a non-clickable suffix.
-      let newStack = fallbackStack
+      // The block's home path, for a hoist that came from no row (Cmd+.,
+      // the properties table), for one whose path runs through the block
+      // itself (a clone inside its own subtree), and for a property value
+      // with no place of its own: its breadcrumbs walk via the property's
+      // owner, and the property key shows as a suffix that isn't a link.
+      // Until 2026-09-28 every hoist took the home path, which since the
+      // Library became a filed node's home sent an unhoist from today's
+      // page to the Library.
+      let newStack = cameFrom ?? hoistStackRef.current
       let newCtx: string | null = null
       try {
         const breadcrumbs = await localDataService.getBlockBreadcrumbs(blockId)
-        if (breadcrumbs.ancestors.length > 0) newStack = breadcrumbs.ancestors
         newCtx = breadcrumbs.propertyContext
+        const keepsPath = cameFrom !== null && !cameFrom.includes(blockId) && newCtx === null
+        if (!keepsPath && breadcrumbs.ancestors.length > 0) newStack = breadcrumbs.ancestors
       } catch {
         // Trashed or unknown block — fall back to the supplied stack.
       }
