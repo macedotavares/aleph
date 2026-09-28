@@ -13,7 +13,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { UNTITLED_SEARCH_LABEL, displayTagName } from '@aleph/shared'
+import { FIELDS_KIND, UNTITLED_SEARCH_LABEL, displayTagName } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 
 const NODE_LABEL_MAX_CHARS = 80
@@ -269,11 +269,17 @@ export function getGraphData(ctx: Ctx): GraphData {
   // workspace.
   const blockContent = new Map<string, string>()
   const searchBlockIds = new Set<string>()
+  // A tag's Fields container is configuration: its bindings are reference
+  // placements of the property definitions, which drew the container and
+  // every bound property as nodes. Edges that touch one are left out, so a
+  // property shows only where something else links to it.
+  const fieldsContainers = new Set<string>()
   {
     const rows = conn.prepare('SELECT id, content, kind FROM blocks').all() as BlockContentRow[]
     for (const { id, content, kind } of rows) {
       blockContent.set(id, content)
       if (kind === 'search') searchBlockIds.add(id)
+      if (kind === FIELDS_KIND) fieldsContainers.add(id)
     }
   }
 
@@ -353,7 +359,9 @@ export function getGraphData(ctx: Ctx): GraphData {
       // since the only way an untagged block enters that set is by
       // being an edge endpoint.
       !isHiddenPill(owner) &&
-      !isHiddenPill(target)
+      !isHiddenPill(target) &&
+      !fieldsContainers.has(owner) &&
+      !fieldsContainers.has(target)
     ) {
       linkEdges.push([owner, target])
     }

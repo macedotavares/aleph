@@ -106,7 +106,8 @@ After the queue:
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
   Assessed 2026-09-27 on copies of the workspaces. `ACME.org` (599 nodes, 844 edges) gains 128 edges (+15%): 16 from calendar nodes, 9 counted again through clones, 53 from parents the graph doesn't show (the Library anchor alone, 7), and the busiest new hubs are container rows ("Notes": 7, "6. Stakeholders": 4). `showoff.org` (46 nodes, 44 edges) gains 15 (+34%), 7 of them from day nodes. So the three pitfalls are real, plus two more: anchors, and plain container rows turning into hubs. If you want it: off by default behind a panel toggle, leaving out anchors and calendar nodes, a clone's links counted once under its home placement, and only from children that aren't nodes of their own in the graph. Your call.
 
-- [ ] [IMPROVEMENT] Graph view currently displays "Fields" nodes (from tag configurations) and connected properties. It shouldn't. Filed 2026-09-28.
+- [x] [IMPROVEMENT] Graph view currently displays "Fields" nodes (from tag configurations) and connected properties. It shouldn't. Filed 2026-09-28.
+  Status: done 2026-09-28. A Fields container's bindings point at the property definitions, and each one drew an edge: the container and every bound property became nodes. The graph now leaves out any edge that touches a Fields container, so a property shows only where content links to it. `services/graph-data.test.ts`.
 
 ### Calendar & dates
 

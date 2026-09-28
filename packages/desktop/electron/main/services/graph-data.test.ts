@@ -1,0 +1,66 @@
+// What the graph draws, from a loaded workspace.
+//
+// A tag's Fields container is configuration, and its bindings are reference
+// placements of the property definitions: until 2026-09-28 the graph drew
+// the container and every bound property as nodes.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import type { Ctx } from './context.js'
+import { getGraphData } from './graph.js'
+
+const STAMP = '[2026-09-28 Mon 09:00]'
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const FIELDS = 'fa000000-0000-4000-a000-000000000001'
+const ROLE = 'fa000000-0000-4000-a000-000000000002'
+const ANA = 'fa000000-0000-4000-a000-000000000003'
+const RUI = 'fa000000-0000-4000-a000-000000000004'
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Ana  :person:
+${drawer(ANA)}*** Rui knows [[id:${ANA}][Ana]]
+${drawer(RUI)}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}** Schema
+${drawer('00000000-0000-0000-0000-000000000007')}*** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}**** person
+***** Fields
+${drawer(FIELDS, ':KIND: fields\n')}****** [[ref:${ROLE}][role]]
+*** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}**** role
+${drawer(ROLE, ':TYPE: text\n:MULTI: false\n')}** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}`
+
+function withCtx<T>(source: string, fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-graph-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, source)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+describe('the graph', () => {
+  it("leaves a tag's Fields container, and the properties it binds, out", () => {
+    withCtx(SOURCE, ctx => {
+      const { nodes, edges } = getGraphData(ctx)
+      const ids = nodes.map(n => n.id)
+      expect(ids).not.toContain(FIELDS)
+      expect(ids).not.toContain(ROLE)
+      expect(edges.some(e => e.source === FIELDS || e.target === FIELDS)).toBe(false)
+      // What content links still draws.
+      expect(ids).toEqual(expect.arrayContaining([ANA, RUI, 'tag:person']))
+    })
+  })
+})
