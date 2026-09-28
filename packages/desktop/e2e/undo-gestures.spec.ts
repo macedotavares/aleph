@@ -460,7 +460,8 @@ test.describe('rows', () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 5)
       await page.keyboard.press('Enter')
-      const split = replace(HOME, 'Plans for May', ['Plans', ' for May'])
+      // The new row drops the space it would start with, as the file does.
+      const split = replace(HOME, 'Plans for May', ['Plans', 'for May'])
       await expectScreen(page, split)
 
       await undo(page)
@@ -499,7 +500,7 @@ test.describe('rows', () => {
       await caretIn(page, 'Plans for May 2027', 5)
       await page.keyboard.press('Enter')
       const typed = replace(HOME, 'Plans for May', 'Plans for May 2027')
-      await expectScreen(page, replace(typed, 'Plans for May 2027', ['Plans', ' for May 2027']))
+      await expectScreen(page, replace(typed, 'Plans for May 2027', ['Plans', 'for May 2027']))
 
       await undo(page)
       await expectScreen(page, typed)
@@ -507,6 +508,17 @@ test.describe('rows', () => {
       await expectScreen(page, HOME)
 
       await expectScreen(await afterReload(ws), HOME)
+    })
+  })
+
+  test('Enter before a space: the new row reads the same on screen and after a reload', async () => {
+    await withHome(async (page, ws) => {
+      await caretIn(page, 'Plans for May', 5)
+      await page.keyboard.press('Enter')
+      const split = replace(HOME, 'Plans for May', ['Plans', 'for May'])
+      await expectScreen(page, split)
+      await page.waitForTimeout(800)
+      await expectScreen(await afterReload(ws), split)
     })
   })
 

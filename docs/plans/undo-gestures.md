@@ -101,6 +101,8 @@ visit before the key does that for every key.
   clear. Leaving that row again binds it again, as it would have before.
 - **A heading can't start with a space in Org.** Enter before a space
   leaves the second half reading " for May" on screen and "for May" after a
-  reload. Not an undo bug; filed.
+  reload. Not an undo bug; filed. Fixed 2026-09-28: the second half drops
+  the space when the row splits.
 - **The `#` menu can pick a stale match.** Typed fast, `#trip` then Enter
   tagged `#pessoa`: Enter acted on the results for an earlier query. Filed.
+  Fixed 2026-09-28 (`e2e/tag-menu.spec.ts`).

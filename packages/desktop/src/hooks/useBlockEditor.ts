@@ -485,8 +485,11 @@ export function useBlockEditor({
         }
 
         // Normal split — update DOM immediately so the current block shows `head`.
+        // The new row drops the spaces it would start with: a heading can't
+        // start with one in Org, so the file loses them on the next load, and
+        // the row should read now as it will then.
         setEditorContent(el, head)
-        handlersRef.current.onEnter(head, tail)
+        handlersRef.current.onEnter(head, tail.replace(/^\s+/u, ''))
         return
       }
 
