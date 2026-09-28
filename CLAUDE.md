@@ -4,6 +4,16 @@ You are helping build Aleph, a block-based tool for thought and open knowledge n
 The full product specification is at `docs/spec.md`. Read it when you need
 deeper context on any feature or design decision.
 
+**The spec is out of date in many places.** Its general principles still
+hold, but many feature and UI decisions have diverged since it was written:
+there is no chevron, for one, since collapse and hoist both live on the
+bullet. What is built, and what `docs/roadmap.md`, `docs/plans/` and
+`TASKS.md` record, is current. A divergence from the spec is information;
+it is a bug only when the behaviour itself is worse. When the spec seriously
+conflicts with what's built or planned, or following it would harm the
+product or its development, use judgement and ask. Never justify a change
+by "the spec says so".
+
 **The backlog is `TASKS.md` at the repo root.** It is the one file the
 user writes bugs and ideas in, and the only place items live. It has:
 
@@ -25,7 +35,7 @@ under it in the same commit as the implementation. Checked items move to
 
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
-`CLAUDE.md` is *how* to build, `docs/spec.md` is *what* to build,
+`CLAUDE.md` is *how* to build, `docs/spec.md` is the original *what*,
 `docs/roadmap.md` is *in what order and why*, `TASKS.md` is *what's open*.
 
 **Part 3 of the roadmap ("Outliner Fundamentals") is an ordered queue:
@@ -236,7 +246,8 @@ outline-everything candidates by default.
 
 ## Before Writing Any Code
 
-1. Read the relevant section of `docs/spec.md` for the feature you are building.
+1. Read the relevant section of `docs/spec.md` for the feature you are building,
+   as background: check it against the code and the plans (see the top of this file).
 2. Determine whether this is a local (private graph) or remote (published graph) operation.
 3. Check that your approach conforms to all architectural rules above.
 4. Define shared types in `packages/shared/` before writing any implementation.
