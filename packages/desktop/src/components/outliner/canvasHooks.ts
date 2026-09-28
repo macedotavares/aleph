@@ -782,13 +782,15 @@ function readValuePreState(
 // rows in the active outliner container.
 //   Cmd/Ctrl+↓             → expand the focused row
 //   Cmd/Ctrl+↑             → collapse the focused row
-//   Cmd/Ctrl+→             → progressive expand: open every row at the
+//   Cmd/Ctrl+Opt+→         → progressive expand: open every row at the
 //                            deepest currently-rendered level so its
 //                            children become visible
-//   Cmd/Ctrl+←             → progressive collapse: close every row whose
+//   Cmd/Ctrl+Opt+←         → progressive collapse: close every row whose
 //                            direct children are visible at the deepest
 //                            such level — the visible "horizon" moves up
 //                            one level
+//   Plain Cmd+←/→ is left to the editor: the caret goes to the start or end
+//   of the line, as in every other Mac text field.
 //   Cmd/Ctrl+.             → hoist into the focused row
 //   Cmd/Ctrl+Shift+.       → unhoist (one level up the breadcrumb stack)
 export function useOutlinerShortcuts(
@@ -808,7 +810,7 @@ export function useOutlinerShortcuts(
     // placements too (the definitions, drawn as pills), and so are the
     // References panel's entries and a search node's setup; none of them is
     // a level of this outline. Counted, a node's open properties table was
-    // the deepest level, so Cmd+→ kept "expanding" its key cells and the
+    // the deepest level, so Cmd+Opt+→ kept "expanding" its key cells and the
     // outline stopped opening.
     function rowsInContainer(): HTMLElement[] {
       return Array.from(
@@ -1017,9 +1019,22 @@ export function useOutlinerShortcuts(
         return
       }
 
-      // Arrow shortcuts skip when alt/shift is pressed so they don't
-      // collide with Cmd+Shift+↑/↓ (move block) or future bindings.
-      if (e.shiftKey || e.altKey) return
+      // Arrow shortcuts skip Shift so they don't collide with Cmd+Shift+↑/↓
+      // (move block) or with extending a text selection.
+      if (e.shiftKey) return
+
+      if (e.altKey) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          progressive('expand')
+          return
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          progressive('collapse')
+        }
+        return
+      }
 
       if (e.key === 'ArrowDown') {
         e.preventDefault()
@@ -1029,16 +1044,6 @@ export function useOutlinerShortcuts(
       if (e.key === 'ArrowUp') {
         e.preventDefault()
         setFocusedCollapsed(true)
-        return
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        progressive('expand')
-        return
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        progressive('collapse')
         return
       }
     }

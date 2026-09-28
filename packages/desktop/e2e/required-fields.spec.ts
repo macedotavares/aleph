@@ -49,7 +49,7 @@ async function caret(page: Page): Promise<{ addRowOf: string | null; text: strin
 
 /**
  * Put the caret at the end of the focused editor. The keys will not do it
- * here: End scrolls on macOS, and Cmd+→ is Aleph's expand shortcut.
+ * here: End scrolls on macOS, and Cmd+→ stops at the end of the visual line.
  */
 async function caretToEnd(page: Page) {
   await page.evaluate(() => {

@@ -205,8 +205,8 @@ test('"[] " typed first in a hoisted title makes the block a task', async () => 
     await row(page, 'Ideas').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Ideas')
     await page.locator('.hoist-title').click()
-    // To the start of the title. (Cmd+Left is the outline's collapse.)
-    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft')
+    // To the start of the title.
+    await page.keyboard.press('Meta+ArrowLeft')
     await page.keyboard.type('[] ')
     await expect(page.locator('.hoist-title-morph > .task-checkbox')).toHaveAttribute('aria-checked', 'false')
     await expect(page.locator('.hoist-title')).toHaveText('Ideas')
