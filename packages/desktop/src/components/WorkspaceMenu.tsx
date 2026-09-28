@@ -18,7 +18,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const { recents, busy, error, reload, switchTo, openExisting, createNew, forget } =
+  const { recents, busy, error, reload, switchTo, openExisting, createNew, forget, reveal } =
     useWorkspaceSwitcher()
 
   const open = useCallback(() => {
@@ -111,7 +111,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
         disabled={busy}
         aria-haspopup="menu"
         aria-expanded={anchor !== null}
-        title={path ? `Workspace: ${path}` : 'Pick a workspace'}
+        title={path ? undefined : 'Pick a workspace'}
       >
         <span className="sidebar-workspace-trigger-name">
           {busy ? 'Loading…' : path ? workspaceName(path) : 'No workspace'}
@@ -134,6 +134,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
                 role="menuitem"
                 onOpen={p => act(() => void switchTo(p))}
                 onForget={onForget}
+                onReveal={p => act(() => void reveal(p))}
               />
             ))}
             <div className="app-menu-separator" role="separator" />

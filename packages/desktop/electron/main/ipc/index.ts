@@ -20,6 +20,7 @@ import {
   openUrl,
   pickExistingWorkspace,
   pickNewWorkspaceFile,
+  revealWorkspace,
   setWorkspacePath,
   type WorkspaceStatus,
 } from '../workspace.js'
@@ -64,6 +65,9 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
     forgetRecentWorkspace(deps.appDataDir, path),
+  )
+  ipcMain.handle('aleph:reveal_workspace', (_e, path: string) =>
+    revealWorkspace(deps.appDataDir, path),
   )
   ipcMain.handle('aleph:open_url', (_e, url: string) => openUrl(url))
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())

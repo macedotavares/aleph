@@ -13,6 +13,7 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 ## Inbox
 
 - [IMPROVEMENT] [UI] make chrome unselectable either via click+drag or Cmd+A. it makes the app look amateurish and finicky. quick couple of examples: breadcrumbs and the "References" section heading.
+- Check https://www.figma.com/design/nvC1kxsAh4yd1g3aeBq31T/Aleph?node-id=2004-50&t=skfYoeXJyDIMeCyN-11 for the new bullet icons i want implemented. take the SVG shapes only, not their color, and style them the same way you've been styling the current bullets. tags and fields got new bullets too (fields' are type-specific). It's ok that we won't have the original/clone distinction for them now; it was unnecessarily confusing anyway.
 
 ## Next up
 
@@ -124,8 +125,9 @@ After the queue:
 - [ ] [BUG] macOS Mission Control: the window renders correctly at first, but dragged to another Desktop space it turns blank (invisible, transparent), with only its shadow showing.
   Claude, 2026-09-28, read from the code (reproducing it needs a drag in Mission Control): the window is transparent under a `sidebar` vibrancy (design-system D17). Chromium stops producing frames for a window macOS reports as covered, and a transparent window with no frame shows only its shadow, which matches. Two candidate fixes: keep painting covered windows (the `disable-backgrounding-occluded-windows` switch, a battery cost while covered), or repaint when the window is shown or focused again (`webContents.invalidate()`, free, and it may miss a window that comes back without focus). Either needs you to try the drag.
 - [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
-- [ ] [IMPROVEMENT] Workspace picker: (1) remove the tooltips with the full file paths; (2) align the current workspace's checkmark with the "x" that appears on hover to remove recent workspaces; (3) add an icon button, visible on hover, along with "x", to show the workspace in the OS file explorer. Filed 2026-09-28; one surface, one PR.
+- [x] [IMPROVEMENT] Workspace picker: (1) remove the tooltips with the full file paths; (2) align the current workspace's checkmark with the "x" that appears on hover to remove recent workspaces; (3) add an icon button, visible on hover, along with "x", to show the workspace in the OS file explorer. Filed 2026-09-28; one surface, one PR.
   Claude, 2026-09-28, filing: the path is what tells two workspaces with the same file name apart; (3) covers that once the tooltip goes. (3) needs one new main-process call (Electron's `shell.showItemInFolder`).
+  Status: done 2026-09-28. (1) No path tooltips on the rows or on the sidebar trigger; the folder under each name still tells two files apart. (2) The tick sits in the remove button's place. (3) Show in Finder sits just before it on hover, on every row whose file is still there, the open one included; it closes the menu. The main process reveals only a path on the recent list. The button reuses the `folder_open` glyph of Open…, since the icon font is a subset and a new glyph means rebuilding it; say if you want a different one. `e2e/workspace-menu.spec.ts`, `WorkspaceMenu.test.tsx`.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
 
 ### Styling

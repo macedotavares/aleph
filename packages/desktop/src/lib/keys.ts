@@ -5,7 +5,7 @@
 // Ctrl+F moves the caret forward a character, Ctrl+Y pastes back what Ctrl+K
 // cut. On the Mac those now reach the text.
 
-const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 
 /** The shortcut modifier is held: Cmd on the Mac, Ctrl elsewhere. */
 export function isModKey(e: { metaKey: boolean; ctrlKey: boolean }): boolean {

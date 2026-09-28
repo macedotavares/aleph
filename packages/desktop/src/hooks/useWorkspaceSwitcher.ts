@@ -8,7 +8,8 @@ function message(e: unknown): string {
 
 /**
  * Everything the workspace switcher and the setup screen can do: list and
- * prune the recents, and switch to, open or create a workspace.
+ * prune the recents, show one in its folder, and switch to, open or create a
+ * workspace.
  *
  * A successful switch relaunches the app, so `busy` is never cleared on the
  * success path — the window it would clear is about to go away.
@@ -65,5 +66,14 @@ export function useWorkspaceSwitcher() {
     }
   }, [])
 
-  return { recents, busy, error, reload, switchTo, openExisting, createNew, forget }
+  const reveal = useCallback(async (path: string) => {
+    setError(null)
+    try {
+      await workspaceService.reveal(path)
+    } catch (e) {
+      setError(message(e))
+    }
+  }, [])
+
+  return { recents, busy, error, reload, switchTo, openExisting, createNew, forget, reveal }
 }

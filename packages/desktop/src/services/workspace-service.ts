@@ -9,6 +9,8 @@ export interface WorkspaceService {
   create(path: string): Promise<void>
   listRecent(): Promise<RecentWorkspace[]>
   forgetRecent(path: string): Promise<void>
+  /** Show a recent workspace's file in the system's file manager. */
+  reveal(path: string): Promise<void>
   pickExisting(): Promise<string | null>
   pickNewFile(): Promise<string | null>
 }
@@ -28,6 +30,9 @@ class ElectronWorkspaceService implements WorkspaceService {
   }
   forgetRecent(path: string) {
     return tauri.forgetRecentWorkspace(path)
+  }
+  reveal(path: string) {
+    return tauri.revealWorkspace(path)
   }
   // The native dialogs live in the main process; a sandboxed renderer cannot
   // open one itself.

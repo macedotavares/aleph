@@ -37,6 +37,8 @@ const api = {
   listRecentWorkspaces: (): Promise<unknown[]> => ipcRenderer.invoke('aleph:list_recent_workspaces'),
   forgetRecentWorkspace: (path: string): Promise<void> =>
     ipcRenderer.invoke('aleph:forget_recent_workspace', path),
+  revealWorkspace: (path: string): Promise<void> =>
+    ipcRenderer.invoke('aleph:reveal_workspace', path),
   openUrl: (url: string): Promise<void> => ipcRenderer.invoke('aleph:open_url', url),
   pickExistingWorkspace: (): Promise<string | null> =>
     ipcRenderer.invoke('aleph:pick_existing_workspace'),

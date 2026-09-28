@@ -56,6 +56,7 @@ declare global {
       createWorkspace(path: string): Promise<void>
       listRecentWorkspaces(): Promise<RecentWorkspace[]>
       forgetRecentWorkspace(path: string): Promise<void>
+      revealWorkspace(path: string): Promise<void>
       openUrl(url: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
       pickNewWorkspaceFile(): Promise<string | null>
@@ -96,6 +97,10 @@ export async function listRecentWorkspaces(): Promise<RecentWorkspace[]> {
 
 export async function forgetRecentWorkspace(path: string): Promise<void> {
   await window.aleph.forgetRecentWorkspace(path)
+}
+
+export async function revealWorkspace(path: string): Promise<void> {
+  await window.aleph.revealWorkspace(path)
 }
 
 // Open `url` in the OS default browser via the platform opener

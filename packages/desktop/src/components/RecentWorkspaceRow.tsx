@@ -1,9 +1,14 @@
 import type { RecentWorkspace } from '@aleph/shared'
+import { IS_MAC } from '../lib/keys.js'
+
+const REVEAL = IS_MAC ? 'Show in Finder' : 'Show in folder'
 
 interface RecentWorkspaceRowProps {
   workspace: RecentWorkspace
   onOpen: (path: string) => void
   onForget: (path: string) => void
+  /** Show the file in the system's file manager. */
+  onReveal: (path: string) => void
   /** `menuitem` inside the switcher menu; omitted on the setup screen. */
   role?: 'menuitem'
   disabled?: boolean
@@ -11,16 +16,22 @@ interface RecentWorkspaceRowProps {
 
 /**
  * One recent workspace: name over folder, a tick on the open one, and a
- * remove button on the others. The same row serves the switcher menu and the
- * "Workspace not found" screen.
+ * remove button on the others, in the same place at the row's end. Beside
+ * it, a button that shows the file in Finder (the file manager elsewhere),
+ * for every file still there.
+ * The same row serves the switcher menu and the "Workspace not found" screen.
  *
- * The remove button sits outside the tab and arrow-key order; Delete or
- * Backspace on the focused row does the same thing from the keyboard.
+ * The folder under the name is what tells two files of the same name apart,
+ * so the row carries no path tooltip.
+ *
+ * The two buttons sit outside the tab and arrow-key order; Delete or
+ * Backspace on the focused row removes it from the keyboard.
  */
 export function RecentWorkspaceRow({
   workspace,
   onOpen,
   onForget,
+  onReveal,
   role,
   disabled = false,
 }: RecentWorkspaceRowProps) {
@@ -42,7 +53,6 @@ export function RecentWorkspaceRow({
         // and removed from the keyboard.
         aria-disabled={inert || undefined}
         aria-current={current || undefined}
-        title={path}
         onClick={() => {
           if (!inert) onOpen(path)
         }}
@@ -66,6 +76,18 @@ export function RecentWorkspaceRow({
           </span>
         )}
       </button>
+      {exists && (
+        <button
+          type="button"
+          tabIndex={-1}
+          className="recent-workspace-reveal material-symbols-rounded"
+          aria-label={`${REVEAL}: ${name}`}
+          title={REVEAL}
+          onClick={() => onReveal(path)}
+        >
+          folder_open
+        </button>
+      )}
       {forgettable && (
         <button
           type="button"

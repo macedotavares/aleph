@@ -71,6 +71,17 @@ export function forgetRecentWorkspace(appDataDir: string, path: string): void {
   saveConfig(appDataDir, { ...cfg, recentWorkspaces: forgetRecent(cfg.recentWorkspaces, path) })
 }
 
+/**
+ * Show a recent workspace's file in the system's file manager (Finder on the
+ * Mac). Only a path on the recent list: the renderer names the file, and this
+ * is no general way to open folders.
+ */
+export function revealWorkspace(appDataDir: string, path: string): void {
+  const known = listRecentWorkspaces(appDataDir).some(w => canonicalPath(w.path) === canonicalPath(path))
+  if (!known) throw AppError.invalidInput('Only a recent workspace can be shown in its folder')
+  shell.showItemInFolder(path)
+}
+
 /** Remove the derived index so the next launch rebuilds it from the org file. */
 function wipeDb(appDataDir: string): void {
   for (const name of DB_FILES) {

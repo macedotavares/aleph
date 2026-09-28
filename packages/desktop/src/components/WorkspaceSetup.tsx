@@ -7,7 +7,7 @@ interface WorkspaceSetupProps {
 }
 
 export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
-  const { recents, busy, error, switchTo, openExisting, createNew, forget } =
+  const { recents, busy, error, switchTo, openExisting, createNew, forget, reveal } =
     useWorkspaceSwitcher()
 
   const isMissing = status.status === 'missing'
@@ -71,6 +71,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                 disabled={busy}
                 onOpen={p => void switchTo(p)}
                 onForget={p => void forget(p)}
+                onReveal={p => void reveal(p)}
               />
             ))}
           </div>

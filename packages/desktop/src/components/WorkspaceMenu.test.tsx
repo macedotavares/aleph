@@ -10,6 +10,7 @@ const service = vi.hoisted(() => ({
   create: vi.fn(),
   listRecent: vi.fn(),
   forgetRecent: vi.fn(),
+  reveal: vi.fn(),
   pickExisting: vi.fn(),
   pickNewFile: vi.fn(),
 }))
@@ -43,6 +44,7 @@ describe('WorkspaceMenu', () => {
     vi.clearAllMocks()
     service.listRecent.mockResolvedValue(RECENTS)
     service.forgetRecent.mockResolvedValue(undefined)
+    service.reveal.mockResolvedValue(undefined)
     service.setPath.mockResolvedValue(undefined)
     service.pickNewFile.mockResolvedValue(null)
   })
@@ -101,6 +103,23 @@ describe('WorkspaceMenu', () => {
     })
     expect(service.forgetRecent).toHaveBeenCalledWith('/u/b/notes.org')
     expect(document.activeElement).toBe(row('gone'))
+  })
+
+  it('shows an existing workspace in its folder and closes the menu', async () => {
+    await openMenu()
+    expect(screen.getByLabelText(/ACME$/, { selector: '.recent-workspace-reveal' })).toBeTruthy()
+    expect(document.querySelector('.recent-workspace.is-missing .recent-workspace-reveal')).toBeNull()
+    await act(async () =>
+      press(screen.getByLabelText(/notes$/, { selector: '.recent-workspace-reveal' })),
+    )
+    expect(service.reveal).toHaveBeenCalledWith('/u/b/notes.org')
+    expect(menu()).toBeNull()
+  })
+
+  it('puts no file path in a tooltip', async () => {
+    await openMenu()
+    const titles = [...document.querySelectorAll('[title]')].map(el => el.getAttribute('title') ?? '')
+    expect(titles.filter(t => t.includes('/u/'))).toEqual([])
   })
 
   it('creates a workspace from the Save dialog', async () => {
