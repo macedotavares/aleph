@@ -46,6 +46,7 @@ import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
 import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { ringRowBell } from '../lib/row-bell.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -604,7 +605,7 @@ export function OutlineItem({
     // so to the compiler.
     const placement = item.placement
     if (placement === null) return
-      if (atLibraryTop) return
+      if (atLibraryTop) { ringRowBell(divRef.current); return }
       if (isProcessing.current) return
       isProcessing.current = true
       // Enter on a task makes another task (O8, user 2026-09-26): the new
@@ -707,7 +708,7 @@ export function OutlineItem({
     // so to the compiler.
     const placement = item.placement
     if (placement === null) return
-      if (atLibraryTop) return
+      if (atLibraryTop) { ringRowBell(divRef.current); return }
       if (isProcessing.current) return
       if (lines.length < 2) return
       isProcessing.current = true
@@ -907,7 +908,7 @@ export function OutlineItem({
   const handleMergeWithPrev = useCallback(
     async (currentContent: string) => {
       if (PROTECTED_IDS.has(item.block.id)) return
-      if (atLibraryTop) return
+      if (atLibraryTop) { ringRowBell(divRef.current); return }
       if (isProcessing.current) return
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       if (!prevInfo) return
@@ -975,7 +976,7 @@ export function OutlineItem({
     if (!nextInfo) return
     if (PROTECTED_IDS.has(nextInfo.blockId)) return
     // Merging would delete the next row: a Library node goes only by Delete.
-    if (nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.parentBlockId === LIBRARY_BLOCK_ID) return
+    if (nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.parentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return }
     isProcessing.current = true
     try {
       // The merge trashes the next row's block: not one that is held or
@@ -1040,13 +1041,13 @@ export function OutlineItem({
     // the structural op entirely; the editor still gets the focus
     // event, which is the only thing the user sees.
     if (!decoration.structural) return
-    if (atLibraryTop) return
+    if (atLibraryTop) { ringRowBell(divRef.current); return }
     // The row remounts under its new parent; the caret goes back to this
     // column (SPEC §11.3).
     const caretCol = divRef.current ? getCursorOffsetWithin(divRef.current) : undefined
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
-      if (selfIndex === 0) return // first sibling — nowhere to indent into
+      if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to indent into
       const prevSibling = siblings[selfIndex - 1]
       if (!prevSibling) return
       // Snapshot the active typing run BEFORE awaiting any data calls.
@@ -1120,14 +1121,14 @@ export function OutlineItem({
     if (isProcessing.current) return
     if (!decoration.structural) return // listing rows aren't tree positions — see handleTab
     // Out of the Library, or into its top level: neither by keyboard (O7).
-    if (atLibraryTop || grandparentBlockId === LIBRARY_BLOCK_ID) return
+    if (atLibraryTop || grandparentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return }
     // The row remounts under its new parent; the caret goes back to this
     // column (SPEC §11.3).
     const caretCol = divRef.current ? getCursorOffsetWithin(divRef.current) : undefined
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
-      if (grandparentBlockId === null) return // root level — can't dedent further
-      if (parentIsCalendarBlock) return // can't escape a calendar block
+      if (grandparentBlockId === null) { ringRowBell(divRef.current); return } // root level — can't dedent further
+      if (parentIsCalendarBlock) { ringRowBell(divRef.current); return } // can't escape a calendar block
       // See handleTab for why we snapshot pre-await; same race applies.
       const preTabTypingSnapshot = snapshotActiveTextEdit()
       // Find where the current parent sits in the grandparent's children list
@@ -1182,7 +1183,7 @@ export function OutlineItem({
     const placement = item.placement
     if (placement === null) return
     if (isProcessing.current) return
-    if (selfIndex === 0) return // first sibling — nowhere to move at this level
+    if (selfIndex === 0) { ringRowBell(divRef.current); return } // first sibling — nowhere to move at this level
     isProcessing.current = true
     try {
       const target = siblings[selfIndex - 1]
@@ -1217,7 +1218,7 @@ export function OutlineItem({
     const placement = item.placement
     if (placement === null) return
     if (isProcessing.current) return
-    if (selfIndex >= siblings.length - 1) return // last sibling — nowhere to move at this level
+    if (selfIndex >= siblings.length - 1) { ringRowBell(divRef.current); return } // last sibling — nowhere to move at this level
     isProcessing.current = true
     try {
       const target = siblings[selfIndex + 1]
@@ -1653,7 +1654,7 @@ export function OutlineItem({
   // puts one. An empty row's text can't say "at the end" (Enter at offset 0
   // makes the row above), so that one gets its sibling below directly.
   const handleNoteEnter = useCallback(async () => {
-    if (atLibraryTop) return
+    if (atLibraryTop) { ringRowBell(divRef.current); return }
     if (liveBlockContent !== '') {
       await onEnterRow(liveBlockContent, '')
       return

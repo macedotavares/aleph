@@ -414,6 +414,44 @@
   opacity: 1;
 }
 
+/* The visual bell (lib/row-bell.ts): a gesture refused on purpose (Tab on a
+   first row, Enter at the top of the Library) shakes its row, so the key
+   reads as heard. It travels, so reduced motion gets a brief wash instead.
+   `translate` composes with the `transform` motion writes during a layout
+   animation, so the two never fight. The duration is literal and gated by
+   hand below. */
+.outline-item-row[data-bell] {
+  animation: aleph-bell 320ms var(--ease-in-out);
+}
+@keyframes aleph-bell {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20% {
+    translate: -4px;
+  }
+  40% {
+    translate: 3px;
+  }
+  60% {
+    translate: -2px;
+  }
+  80% {
+    translate: 1px;
+  }
+}
+@keyframes aleph-bell-wash {
+  from {
+    background-color: var(--accent-wash);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .outline-item-row[data-bell] {
+    animation: aleph-bell-wash 320ms var(--ease-out);
+  }
+}
+
 /* Collapsing and expanding is the one place in the outline where motion is
    doing real work: it shows where the children went. */
 @keyframes aleph-expand {

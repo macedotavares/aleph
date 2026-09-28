@@ -46,7 +46,8 @@ After the queue:
 - [ ] [QUESTION] What starts the breadcrumb trail: a root label, an icon, an image? Raised with the sticky breadcrumbs above.
 - [ ] [FEATURE] Honour the OS text expansion shortcuts and the spellchecking that work out of the box in other Electron apps. Four editors set `spellcheck=false` today, with no recorded reason.
 - [ ] [FEATURE] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision.
-- [ ] [IMPROVEMENT] Feedback when a gesture does nothing on purpose (Backspace at the start of a top-level Library row, Enter there, Tab on a first row): a visual bell such as the row wiggling, maybe with a short message that doesn't get in the way, a toast at the bottom right or a status-bar line. Most of these no-ops came with O7. A toast or a status bar is a new visual primitive, so it starts in `design-system.md`.
+- [x] [IMPROVEMENT] Feedback when a gesture does nothing on purpose (Backspace at the start of a top-level Library row, Enter there, Tab on a first row): a visual bell such as the row wiggling, maybe with a short message that doesn't get in the way, a toast at the bottom right or a status-bar line. Most of these no-ops came with O7. A toast or a status bar is a new visual primitive, so it starts in `design-system.md`.
+  Status: done 2026-09-28, the shake. A gesture refused on purpose shakes its row: Tab on a first row; Enter, Backspace or Delete at the top of the Library; Shift+Tab at the root or out of a day; a move past either end of a list. Under reduced motion, a brief tint instead. The very top of the outline stays silent, so holding Backspace doesn't shake the first row. The message half isn't built: a toast or a status line is a new primitive, for `design-system.md` first (D25). `e2e/row-bell.spec.ts`.
 
 ### Properties & tags
 

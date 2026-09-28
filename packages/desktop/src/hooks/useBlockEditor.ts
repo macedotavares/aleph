@@ -17,6 +17,7 @@ import {
   splitAtCursor,
 } from '../lib/editor-dom.js'
 import { typedTaskPrefix } from '../lib/task.js'
+import { ringRowBell } from '../lib/row-bell.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -421,7 +422,12 @@ export function useBlockEditor({
           return
         }
 
-        if (singleRowRef.current) return
+        // Refused on purpose (a top-level Library row takes no siblings): the
+        // row shakes, so the key reads as heard.
+        if (singleRowRef.current) {
+          ringRowBell(el)
+          return
+        }
 
         const canonical = serializeEditorDOM(el)
 
