@@ -25,6 +25,7 @@ import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
+import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
 import { countTasks, typedTaskPrefix } from '../lib/task.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
@@ -485,22 +486,12 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       {(tags.length > 0 || tagInputOpen) && (
         <div className="hoist-title-tags">
           {tags.map((tag) => (
-            <span key={tag} className="block-tag">
-              <span className="material-symbols-rounded block-tag-icon" aria-hidden>sell</span>
-              <button
-                className="block-tag-remove material-symbols-rounded"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => { e.stopPropagation(); removeTag(tag) }}
-                aria-label={`Remove tag ${displayTagName(tag)}`}
-              >close</button>
-              <button
-                className="block-tag-name"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => navigateToTag(tag)}
-              >
-                {displayTagName(tag)}
-              </button>
-            </span>
+            <TagChip
+              key={tag}
+              tag={tag}
+              onOpen={() => navigateToTag(tag)}
+              onRemove={() => removeTag(tag)}
+            />
           ))}
           {tagInputOpen && (
             <BlockTagInput

@@ -1903,10 +1903,6 @@ body.outliner-dnd-active * {
   line-height: inherit;
 }
 
-.block-tag-name:hover {
-  text-decoration: underline;
-}
-
 /* Property field — key label + vertical list of outline-item values */
 .property-field {
   padding-left: 48px;

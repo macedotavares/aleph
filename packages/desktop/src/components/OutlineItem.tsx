@@ -65,6 +65,7 @@ import type { MenuExtra } from './BlockContextMenu.js'
 import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
+import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
 import { countTasks } from '../lib/task.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
@@ -2286,22 +2287,12 @@ export function OutlineItem({
           {shownTags.length > 0 && (
             <div className="block-tags">
               {shownTags.map((tag) => (
-                <span key={tag} className="block-tag">
-                  <span className="material-symbols-rounded block-tag-icon" aria-hidden>sell</span>
-                  <button
-                    className="block-tag-remove material-symbols-rounded"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={(e) => { e.stopPropagation(); void removeShownTag(tag) }}
-                    aria-label={`Remove tag ${displayTagName(tag)}`}
-                  >close</button>
-                  <button
-                    className="block-tag-name"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => navigateToTag(tag)}
-                  >
-                    {displayTagName(tag)}
-                  </button>
-                </span>
+                <TagChip
+                  key={tag}
+                  tag={tag}
+                  onOpen={() => navigateToTag(tag)}
+                  onRemove={() => { void removeShownTag(tag) }}
+                />
               ))}
             </div>
           )}

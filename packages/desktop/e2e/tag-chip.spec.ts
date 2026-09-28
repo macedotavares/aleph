@@ -1,0 +1,64 @@
+// A tag chip on hover (design-system D27, filed 2026-09-28): the remove cross
+// sits outside the chip's fill, the whole chip opens the tag, and the name
+// takes no underline. The chip keeps its width, so nothing beside it moves.
+
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import type { Page } from 'playwright'
+
+const host = (page: Page) => page
+  .locator('.outline-item-row')
+  .filter({ has: page.locator('.block-editor-input', { hasText: /^Write the thing$/ }) })
+  .first()
+
+test('on hover the cross sits outside the fill, and the chip keeps its width', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Library')
+    const chip = host(page).locator('.block-tag', { hasText: 'task' })
+    const name = chip.locator('.block-tag-name')
+    const atRest = { chip: (await chip.boundingBox())!, name: (await name.boundingBox())! }
+
+    await chip.hover()
+    const cross = chip.locator('.block-tag-remove')
+    await expect(cross).toBeVisible()
+    const hovered = { chip: (await chip.boundingBox())!, name: (await name.boundingBox())! }
+    expect(hovered.chip.width).toBeCloseTo(atRest.chip.width, 0)
+    expect(hovered.name.x).toBeCloseTo(atRest.name.x, 0)
+
+    const look = await chip.evaluate((el) => {
+      const own = getComputedStyle(el)
+      const fill = getComputedStyle(el, '::before')
+      const name = el.querySelector('.block-tag-name')!
+      return {
+        own: own.backgroundColor,
+        fillLeft: parseFloat(fill.left),
+        fill: fill.backgroundColor,
+        underline: getComputedStyle(name).textDecorationLine,
+      }
+    })
+    expect(look.own).toBe('rgba(0, 0, 0, 0)')
+    expect(look.fill).not.toBe('rgba(0, 0, 0, 0)')
+    const box = (await cross.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(hovered.chip.x + look.fillLeft + 0.5)
+    expect(look.underline).toBe('none')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a click anywhere on the fill opens the tag', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Library')
+    const chip = host(page).locator('.block-tag', { hasText: 'task' })
+    const b = (await chip.boundingBox())!
+    // The right padding, beside the name and outside it.
+    await chip.click({ position: { x: b.width - 2, y: b.height / 2 } })
+    await expect(page.locator('.hoist-title')).toHaveText(['task'])
+  } finally {
+    await ws.close()
+  }
+})
