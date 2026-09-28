@@ -12,7 +12,7 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-import { UNTITLED_SEARCH_LABEL } from '@aleph/shared'
+import { UNTITLED_SEARCH_LABEL, unescapeOrgLabel } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 
 // URL detection runs in three branches (tried in regex-alternative order
@@ -164,7 +164,7 @@ function tokenize(content: string): Token[] {
     if (textStart < i) out.push({ type: 'text', value: content.slice(textStart, i) })
     const id = content.slice(i + 5, idEnd)
     const rawLabel = content.slice(labelStart, j)
-    out.push({ type: 'link', id, label: flattenLabel(rawLabel) })
+    out.push({ type: 'link', id, label: unescapeOrgLabel(flattenLabel(rawLabel)) })
     i = j + 2
     textStart = i
   }

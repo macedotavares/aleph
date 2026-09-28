@@ -87,3 +87,35 @@ test('a right-click on a pill opens the menu, and does not navigate', async () =
     await ws.close()
   }
 })
+
+// docs/plans/link-label-escaping.md: a label holding `]` is written the way
+// Org writes one (a zero-width space after the `]`), so it reads whole.
+const Q1 = 'aa000000-0000-4000-a000-000600000002'
+const BRACKETS = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Q1 [draft]
+${drawer(Q1)}*** See [[id:${Q1}][Q1 [draft]​]] today
+`
+
+test('a label holding a ] shows whole, and keeps its brackets when edited', async () => {
+  const ws = await launchWith(BRACKETS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    const q1 = page.locator(`.block-editor-input .inline-link[data-link-id="${Q1}"]`).first()
+    await expect(q1).toHaveText('Q1 [draft]')
+    const row = page.locator('.block-editor-input', { has: page.locator(`.inline-link[data-link-id="${Q1}"]`) }).first()
+    await expect(row).toHaveText(/^See Q1 \[draft\] today/)
+
+    await q1.click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Edit label' }).click()
+    await page.locator('.link-label-editor input').fill('v2 [final]')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(1500)
+
+    await expect(q1).toHaveText('v2 [final]')
+    expect(org(ws.dir)).toContain(`*** See [[id:${Q1}][v2 [final]​]] today`)
+  } finally {
+    await ws.close()
+  }
+})

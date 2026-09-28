@@ -23,7 +23,7 @@
 // docs/plans/canonical-link-targets.md.
 
 import type { Database } from 'better-sqlite3'
-import { parseSolePlacementHeading, walkLink } from '@aleph/org'
+import { parseSolePlacementHeading, unescapeOrgLabel, walkLink } from '@aleph/org'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -113,7 +113,7 @@ export function canonicalizeContentLinks(
         const label = dec.decode(bytes.subarray(labelStart, labelEnd))
         const target = resolveCanonicalTarget(db, uuid)
         const replacement =
-          target === selfId ? label : `[[id:${target}][${label}]]`
+          target === selfId ? unescapeOrgLabel(label) : `[[id:${target}][${label}]]`
         for (let k = textStart; k < i; k++) out.push(bytes[k]!)
         for (const b of enc.encode(replacement)) out.push(b)
         i = labelEnd + 2

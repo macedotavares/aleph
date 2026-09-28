@@ -14,6 +14,7 @@ import {
   NON_NAVIGABLE_ANCHOR_IDS,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
+  formatOrgLink,
 } from '@aleph/shared'
 import type {
   AncestorEntry,
@@ -1057,7 +1058,7 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
   }
 
   const label = flattenOrgLabel(canonicalContent)
-  const wrapperContent = `[[id:${canonicalId}][${label}]]`
+  const wrapperContent = formatOrgLink(canonicalId, label)
 
   // 3. Insert the wrapper block W. created_at and updated_at are the same
   // instant, so `now` is bound twice.

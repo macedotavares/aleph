@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  contentToPlainText,
   linkifyTextToHtml,
   normalizeAutoLinkUrl,
+  parseSoleLink,
   splitUrlSegments,
 } from './render-links.js'
 
@@ -167,5 +169,18 @@ describe('normalizeAutoLinkUrl', () => {
 
   it('trims surrounding whitespace before deciding', () => {
     expect(normalizeAutoLinkUrl('  example.com  ')).toBe('https://example.com')
+  })
+})
+
+// docs/plans/link-label-escaping.md
+describe('a link label that holds a ]', () => {
+  const escaped = '[[id:W][Q1 [draft]\u200B]]'
+
+  it('reads as the whole label in plain text', () => {
+    expect(contentToPlainText(`Read ${escaped} now`)).toBe('Read Q1 [draft] now')
+  })
+
+  it('is one sole link, with its label whole', () => {
+    expect(parseSoleLink(escaped)).toEqual({ id: 'W', label: 'Q1 [draft]' })
   })
 })

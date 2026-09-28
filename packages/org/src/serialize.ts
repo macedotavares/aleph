@@ -10,6 +10,7 @@
 // Blank lines appear only inside a block's note (O6), written as body lines
 // after its drawer.
 
+import { formatOrgLink } from '@aleph/shared'
 import { flattenOrgLabel, parseOrgLink } from './links.js'
 import { noteBodyLines } from './note.js'
 import { taskKeywordPrefix } from './task-keyword.js'
@@ -121,7 +122,7 @@ function writeBlock(
   const canonical = data.clonedCanonical.get(blockId)
   if (canonical !== undefined && canonical !== parentId && !isAnchor) {
     const scheme = data.referencePlacements.has(placementKey(blockId, parentId)) ? 'ref' : 'id'
-    out.push(`${'*'.repeat(level)} [[${scheme}:${blockId}][${flattenOrgLabel(content)}]]\n`)
+    out.push(`${'*'.repeat(level)} ${formatOrgLink(blockId, flattenOrgLabel(content), scheme)}\n`)
     return
   }
 

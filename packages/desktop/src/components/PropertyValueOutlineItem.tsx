@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Block, PrimitiveType, PropertyValue, ValuesMode } from '@aleph/shared'
-import { generateKeyBetween, keepsOnlyAPick, optionsApply, suggestionsApply, displayTagName } from '@aleph/shared'
+import { generateKeyBetween, keepsOnlyAPick, optionsApply, suggestionsApply, displayTagName, formatOrgLink } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
@@ -371,7 +371,7 @@ function PropertyValueRow({
       }
       await historyStore.batch('reify-property-value-on-type', async () => {
         const label = contentToPlainText(row.content)
-        const link = `[[id:${blockId}][${label}]]`
+        const link = formatOrgLink(blockId, label)
         const wrapperContent = reifiedPillContent(char, link, side)
         const wrapper = await localDataService.createBlock(
           wrapperContent,

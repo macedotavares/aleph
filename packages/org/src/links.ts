@@ -9,6 +9,8 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
+import { escapeOrgLabel, unescapeOrgLabel } from '@aleph/shared'
+
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 
@@ -72,22 +74,10 @@ export function walkLink(
   return null
 }
 
-const ZWSP = '​'
-
-/**
- * A link label as Org itself writes one (`org-link-make-string`): a zero-width
- * space breaks every `]]` inside the label and follows a trailing `]`. Without
- * it `[[id:W][Q1 [draft]]]` ends at the first `]]`, in Emacs as in every
- * scanner here, and the last `]` spills out of the link.
- */
-export function escapeOrgLabel(label: string): string {
-  return label.replace(/\](?=\])/gu, `]${ZWSP}`).replace(/\]$/u, `]${ZWSP}`)
-}
-
-/** The label `escapeOrgLabel` was given. */
-export function unescapeOrgLabel(label: string): string {
-  return label.replaceAll(`]${ZWSP}`, ']')
-}
+// A link label is escaped the way Org writes one; the pair lives in
+// `@aleph/shared` so the renderer, which doesn't load this package, reads
+// and writes labels the same way.
+export { escapeOrgLabel, unescapeOrgLabel }
 
 /**
  * Collapse every `[[id:UUID][LABEL]]`, recursively, to its plain-text label.
@@ -120,7 +110,9 @@ export function flattenOrgLabel(s: string): string {
   }
 
   walk(bytes)
-  return fromBytes(new Uint8Array(out))
+  // Inner labels come out whole: a caller that writes the result as a label
+  // escapes it again.
+  return unescapeOrgLabel(fromBytes(new Uint8Array(out)))
 }
 
 /**

@@ -11,9 +11,12 @@
 // `serializeEditorDOM` recurses into them so they round-trip as their text.
 // ---------------------------------------------------------------------------
 
+import { formatOrgLink, unescapeOrgLabel } from '@aleph/shared'
 import { linkifyTextToHtml, splitUrlSegments } from './render-links.js'
 
-const LINK_RE = /\[\[id:([^\]]+)\]\[([^\]]*)\]\]/g
+// A label may hold a `]` that Org's escape follows with a zero-width space
+// (`escapeOrgLabel`); an unescaped `]]` still ends it.
+const LINK_RE = /\[\[id:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]/g
 // Zero-width space. Appended after a trailing pill so the browser has a
 // text node to anchor the caret against — without it, moving the cursor
 // past the last pill renders the caret at the container edge. Stripped
@@ -33,7 +36,7 @@ export function serializeEditorDOM(root: Node): string {
     if (node.nodeType !== Node.ELEMENT_NODE) return
     const el = node as HTMLElement
     if (el.classList.contains('inline-link') && el.dataset.linkId) {
-      out += `[[id:${el.dataset.linkId}][${el.textContent ?? ''}]]`
+      out += formatOrgLink(el.dataset.linkId, el.textContent ?? '')
       return
     }
     // Unknown wrapper (e.g. <br> inserted by the browser) — recurse.
@@ -60,7 +63,7 @@ export function renderEditorHtml(content: string): string {
       html += linkifyTextToHtml(content.slice(lastIndex, m.index))
       lastWasPill = false
     }
-    html += `<span class="inline-link" data-link-id="${escapeAttr(m[1]!)}" contenteditable="false">${escapeText(m[2]!)}</span>`
+    html += `<span class="inline-link" data-link-id="${escapeAttr(m[1]!)}" contenteditable="false">${escapeText(unescapeOrgLabel(m[2]!))}</span>`
     lastIndex = m.index + m[0].length
     lastWasPill = true
   }
@@ -95,7 +98,7 @@ export function setEditorContent(el: HTMLElement, content: string): void {
     if (m.index > lastIndex) {
       appendLinkifiedText(el, content.slice(lastIndex, m.index))
     }
-    el.appendChild(buildPill(m[1]!, m[2]!))
+    el.appendChild(buildPill(m[1]!, unescapeOrgLabel(m[2]!)))
     lastIndex = m.index + m[0].length
   }
   if (lastIndex < content.length) {

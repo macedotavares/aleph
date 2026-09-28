@@ -15,7 +15,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unescapeOrgLabel } from '@aleph/org'
 import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { liveBlocks, reconcileLibraryFiling, standIns } from './library-filing.js'
@@ -64,7 +64,7 @@ function unlink(content: string, blockId: string): string {
     const labelStart = at + open.length
     const end = rest.indexOf(']]', labelStart)
     if (end === -1) return out + rest
-    out += rest.slice(0, at) + rest.slice(labelStart, end)
+    out += rest.slice(0, at) + unescapeOrgLabel(rest.slice(labelStart, end))
     rest = rest.slice(end + 2)
   }
 }

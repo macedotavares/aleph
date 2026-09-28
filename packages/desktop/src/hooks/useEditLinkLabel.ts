@@ -27,7 +27,9 @@ export function useEditLinkLabel(
     if (!editor || !targetId || !editor.contains(pill)) return
     const target = await localDataService.getBlock(targetId)
     const targetText = contentToPlainText(target?.content ?? '')
-    const cleaned = label.replace(/[[\]]/g, '').trim()
+    // Brackets are kept: the label is escaped the way Org writes one
+    // (`formatOrgLink`), so a `]` can't end the link early.
+    const cleaned = label.trim()
     const next = cleaned === '' ? targetText : cleaned
     if (next === '' || next === pill.textContent) return
     // Typing still being coalesced is its own undo step, not part of this.

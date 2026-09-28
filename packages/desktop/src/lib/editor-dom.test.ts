@@ -163,3 +163,32 @@ describe('deleteTagQuery', () => {
     expect(strip('#t', 't')).toEqual({ text: '', caret: 0 })
   })
 })
+
+// docs/plans/link-label-escaping.md: a label holding `]` is escaped the way
+// Org writes one, and the pill shows it whole.
+describe('a link label that holds a ]', () => {
+  const escaped = `[[id:W][Q1 [draft]${ZWSP}]]`
+
+  it('draws the whole label in the pill, on both seed paths', () => {
+    for (const el of [seed(`Read ${escaped} now`), imperative(`Read ${escaped} now`)]) {
+      const pill = el.querySelector('.inline-link')!
+      expect(pill.textContent).toBe('Q1 [draft]')
+      expect(el.textContent).toBe('Read Q1 [draft] now')
+    }
+  })
+
+  it('writes back the string it was given', () => {
+    expect(serializeEditorDOM(seed(`Read ${escaped} now`))).toBe(`Read ${escaped} now`)
+    expect(serializeEditorDOM(imperative(escaped))).toBe(escaped)
+  })
+
+  it('escapes a pill whose label ends in ] when it is saved', () => {
+    const el = makeEditor()
+    const pill = document.createElement('span')
+    pill.className = 'inline-link'
+    pill.dataset.linkId = 'W'
+    pill.textContent = 'a]]b]'
+    el.appendChild(pill)
+    expect(serializeEditorDOM(el)).toBe(`[[id:W][a]${ZWSP}]b]${ZWSP}]]`)
+  })
+})

@@ -49,7 +49,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, optionsApply } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, formatOrgLink, optionsApply } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -1601,8 +1601,12 @@ export function updateBlock(
       const oldLabel = flattenOrgLabel(priorContent)
       const newLabel = flattenOrgLabel(content)
       if (oldLabel !== '' && oldLabel !== newLabel) {
-        const oldPattern = `[[id:${id}][${oldLabel}]]`
-        const newPattern = `[[id:${id}][${newLabel}]]`
+        const oldPattern = formatOrgLink(id, oldLabel)
+        const newPattern = formatOrgLink(id, newLabel)
+        // A link written before labels were escaped reads the same unless its
+        // label ends in `]` or holds `]]`; that form is renamed too, and comes
+        // out escaped.
+        const legacyPattern = `[[id:${id}][${oldLabel}]]`
         // FTS-prefilter to candidate blocks containing the id literal.
         // Saves a full table scan; the final `includes` check below
         // narrows to actual matches.
@@ -1618,10 +1622,14 @@ export function updateBlock(
         for (const candidate of candidates) {
           const otherId = candidate[0] as string
           const otherContent = candidate[1] as string
-          if (!otherContent.includes(oldPattern)) {
+          if (!otherContent.includes(oldPattern) && !otherContent.includes(legacyPattern)) {
             continue
           }
-          const updated = otherContent.split(oldPattern).join(newPattern)
+          const updated = otherContent
+            .split(oldPattern)
+            .join(newPattern)
+            .split(legacyPattern)
+            .join(newPattern)
           db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(
             updated,
             now,
@@ -1852,7 +1860,7 @@ export function spliceFirstWholeWord(
       continue
     }
     const matched = content.slice(i, end)
-    return `${content.slice(0, i)}[[id:${targetId}][${matched}]]${content.slice(end)}`
+    return `${content.slice(0, i)}${formatOrgLink(targetId, matched)}${content.slice(end)}`
   }
   return null
 }
