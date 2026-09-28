@@ -12,6 +12,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
+- you said regarding the caret styling (3px wide, round corners) that those can't trivially be changed, but i see that it already happens around pills (minus the round corners). can't we reuse some of that, round them, and finally make sure the carets match?
+
 ## Next up
 
 Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
@@ -50,6 +52,7 @@ After the queue:
   Kept, as outliner habits: Cmd+↑/↓ collapse and expand, Cmd+Shift+↑/↓ move the row, Cmd+. hoists, Shift+Enter makes a first child, Cmd+F opens Aleph's search.
   Your answer, 2026-09-28: all four, by best judgement.
   Status: done 2026-09-28. (1) Cmd+Shift+Backspace (or Delete) deletes the row. Cmd+Backspace deletes to the start of the line, and at the start of a row joins it to the row above, as Backspace does. On a pill row, Cmd+Backspace takes the pill from its right, Cmd+Delete from its left. (2) ↑/↓ go through a wrapped row a line at a time and land on the next row's nearest line at the same x, which a run of presses keeps past short rows. (3) Shift+↑/↓ select text; at the start or end of the text, the next press selects the row, and from there Shift+↑/↓ grow or shrink the selection a row at a time, as in Tana and Logseq. Opt+↑/↓ go by paragraph, a row being one. (4) Cmd on the Mac, Ctrl elsewhere, and a Ctrl+click on the Mac is a right-click. Also: Cmd or Opt+←/→ go to either side of a pill in one press. `e2e/mac-text-keys.spec.ts`.
+  Your follow-up the same day, on (3): shift-select across several nodes, bring the caret back to the first, and the arrows move inside it, but the whole block reads as selected and typing overwrites its text. Two causes, both reproduced. The row selection stayed on when the caret came back (↑, ↓ or Enter resume on the row it started from), and its keys still acted on every selected row: Backspace deleted them all. And the text the first Shift press selected stayed in the DOM, ready to come back whole with focus. Fixed: the caret going back into a row ends the row selection, as in Tana and Logseq, and the hand-off to rows drops the text selection, as a mouse marquee does.
 - [ ] [BUG] Cmd+Right blanks the outline below a point. In the calendar, start with 2026 collapsed and press Cmd+Right four times: everything below "Friday, 25 September" goes blank; scrolling a few pixels brings it all back. Maybe anywhere a large outline is fully expanded. Same gesture as the item above.
   Not reproduced 2026-09-27 in the hidden test window (its screenshots paint afresh, so a paint glitch may not show there). The fourth press is the one that opens the first properties tables, right below "Friday, 25 September": worth watching whether it still happens now the item above is fixed.
   The gesture is Cmd+Opt+Right since 2026-09-28.

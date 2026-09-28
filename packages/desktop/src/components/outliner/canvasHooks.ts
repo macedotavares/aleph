@@ -342,13 +342,25 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       if (e.key === 'Escape') clear()
     }
 
+    // The caret going back into a row (↑, ↓ or Enter after a keyboard
+    // selection) ends the selection, as in Tana and Logseq. Left on, the row
+    // read as selected under the caret, and the selection's keys still acted
+    // on every selected row: Backspace deleted them all. Every gesture that
+    // selects rows blurs the editor first, so none of them lands here.
+    function handleFocusIn(e: FocusEvent) {
+      const t = e.target as HTMLElement | null
+      if (t?.matches?.('[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id]')) clear()
+    }
+
     // Listen at the document level — drags often start in the empty area to
     // the right of the .outliner column (inside .app-main), and a listener
     // scoped to .outliner would never see those mousedowns.
     document.addEventListener('mousedown', handleMouseDown)
     window.addEventListener('keydown', handleKeyDown)
+    container.addEventListener('focusin', handleFocusIn)
     return () => {
       stopAutoScroll()
+      container.removeEventListener('focusin', handleFocusIn)
       document.removeEventListener('mousedown', handleMouseDown)
       window.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('mouseup', handleMouseUp)

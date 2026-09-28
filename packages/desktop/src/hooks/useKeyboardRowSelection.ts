@@ -33,6 +33,10 @@ export function useKeyboardRowSelection(): (
       anchorRef.current = key
       setSelectedIds(new Set([key]))
       from.blur()
+      // The text the first presses selected goes too, as a marquee drops it:
+      // left in the DOM, it came back whole when focus returned to the row,
+      // and typing replaced it.
+      document.getSelection()?.removeAllRanges()
       return true
     },
     [containerRef, setSelectedIds, anchorRef],

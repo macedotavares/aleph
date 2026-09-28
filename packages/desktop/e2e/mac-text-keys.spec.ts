@@ -178,6 +178,32 @@ test('Shift+↑/↓ select the text, then rows', async () => {
   }
 })
 
+test('the caret going back into a row ends the row selection', async () => {
+  const ws = await launchWith(TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await text(page, 'Alpha').click()
+    await page.keyboard.press('Meta+ArrowLeft')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown')
+    expect(await selectedRows(page)).toEqual(['Alpha', 'Bravo'])
+    // The text the first press selected is gone with the hand-off.
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('')
+
+    // ↑ resumes on the row the selection started from, and ends it.
+    await page.keyboard.press('ArrowUp')
+    expect((await caret(page)).text).toBe('Alpha')
+    expect(await selectedRows(page)).toEqual([])
+    // So Backspace edits the text, and typing adds to it.
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('x')
+    await expect(text(page, 'Alphx$')).toBeVisible()
+    await expect(text(page, 'Bravo$')).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Opt+↑/↓ go by paragraph, a row being one', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
