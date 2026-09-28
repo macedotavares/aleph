@@ -57,6 +57,19 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
+  /* Chrome is not text. A drag or Cmd+A selects only what a person types
+     into (the rule below); labels, headings, breadcrumbs and menus never
+     show a selection, as in a Mac app. Portaled overlays sit under body, so
+     they inherit it too. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* What a person types into: an editor, a field. Zero specificity, so a rule
+   that turns selection off on one of them (a pill row) still wins. */
+:where([contenteditable]:not([contenteditable='false']), input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* Numbers in the interface are compared vertically — reference counts down a
