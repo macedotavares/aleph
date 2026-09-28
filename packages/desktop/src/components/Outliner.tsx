@@ -1074,8 +1074,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
   // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
   // ancestors / fullPath needed — `hoist` resolves the canonical chain via
   // breadcrumbs internally, and unhoist just pops one off the stack).
+  // Cmd+.: the focused row's path, as a bullet's double-click gives it, and
+  // the title flies in from that row.
   const hoistFocusedBlock = useCallback(
-    (blockId: string) => { void hoist(blockId, []) },
+    (blockId: string, within: string[] | null, row: HTMLElement) => {
+      recordMorphOrigin(`title:${blockId}`, row.querySelector('.block-title-cell'))
+      void hoist(blockId, within === null ? [] : [...hoistStackRef.current, hoistedRef.current, ...within])
+    },
     [hoist],
   )
   const unhoistOneLevel = useCallback(

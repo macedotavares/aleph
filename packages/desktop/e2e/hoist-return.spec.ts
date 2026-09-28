@@ -28,8 +28,13 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 
 const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
 
-async function hoistAndReturn(page: Page, id: string, name: string) {
-  await row(page, id).locator('.outline-item-bullet').first().dblclick()
+async function hoistAndReturn(page: Page, id: string, name: string, by: 'bullet' | 'keys' = 'bullet') {
+  if (by === 'bullet') {
+    await row(page, id).locator('.outline-item-bullet').first().dblclick()
+  } else {
+    await row(page, id).locator('.block-editor-input').first().click()
+    await page.keyboard.press('Meta+Period')
+  }
   await expect(page.locator('.hoist-title')).toHaveText(name)
   await expect(page.locator('.breadcrumb-crumb', { hasText: 'Library' })).toHaveCount(0)
 
@@ -60,6 +65,35 @@ test.describe('unhoisting returns where the hoist came from', () => {
       await gotoSection(page, 'Home')
       await expect(row(page, RUI)).toBeVisible()
       await hoistAndReturn(page, RUI, 'Rui')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test("Cmd+. from today keeps today's path too", async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Calendar')
+      await expect(row(page, ANA)).toBeVisible()
+      await hoistAndReturn(page, ANA, 'Ana', 'keys')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('Cmd+[ after Cmd+. goes back to today', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Calendar')
+      await row(page, ANA).locator('.block-editor-input').first().click()
+      await page.keyboard.press('Meta+Period')
+      await expect(page.locator('.hoist-title')).toHaveText('Ana')
+      await page.keyboard.press('Meta+BracketLeft')
+      await expect(page.locator('.hoist-title')).toHaveCount(0)
+      await expect(row(page, ANA)).toBeVisible()
+      await expect(page.locator('.library-filter')).toHaveCount(0)
     } finally {
       await ws.close()
     }

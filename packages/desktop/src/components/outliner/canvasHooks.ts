@@ -793,7 +793,7 @@ function readValuePreState(
 //   Cmd/Ctrl+Shift+.       → unhoist (one level up the breadcrumb stack)
 export function useOutlinerShortcuts(
   containerRef: React.RefObject<HTMLDivElement>,
-  onHoistFocused: (blockId: string) => void,
+  onHoistFocused: (blockId: string, within: string[] | null, row: HTMLElement) => void,
   onUnhoist: () => void,
 ) {
   const { setManyCollapsed } = useCollapseContext()
@@ -983,7 +983,23 @@ export function useOutlinerShortcuts(
       if (!row) return
       const blockId = row.dataset.rowBlockId
       if (!blockId) return
-      ctxRef.current.onHoistFocused(blockId)
+      // The rows it sits in, outermost first: the path the hoist came from,
+      // so unhoisting comes back here, as it does after a bullet's
+      // double-click. A property value hoists by its own path (null), as
+      // its bullet does.
+      let within: string[] | null = null
+      if (row.dataset.propertyValueId === undefined) {
+        within = []
+        for (
+          let item = row.parentElement?.parentElement?.closest<HTMLElement>('.outline-item') ?? null;
+          item && container!.contains(item);
+          item = item.parentElement?.closest<HTMLElement>('.outline-item') ?? null
+        ) {
+          const id = item.querySelector<HTMLElement>(':scope > .outline-item-row')?.dataset.rowBlockId
+          if (id) within.unshift(id)
+        }
+      }
+      ctxRef.current.onHoistFocused(blockId, within, row)
     }
 
     function onKeyDown(e: KeyboardEvent) {

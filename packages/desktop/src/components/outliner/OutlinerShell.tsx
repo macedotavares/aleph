@@ -35,7 +35,7 @@ interface OutlinerShellProps {
   // hoist shortcuts no-op (collapse/expand shortcuts still work).
   // TagView passes none of these for v1.
   hoistedBlockId?: string | undefined
-  onHoistFocused?: ((blockId: string) => void) | undefined
+  onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
   onUnhoist?: (() => void) | undefined
   // Class on the wrapping div. Defaults to "outliner".
   className?: string | undefined
@@ -85,7 +85,7 @@ function ShellInner({
   children,
 }: {
   hoistedBlockId?: string | undefined
-  onHoistFocused?: ((blockId: string) => void) | undefined
+  onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
   onUnhoist?: (() => void) | undefined
   className: string
   children: React.ReactNode
@@ -127,7 +127,7 @@ function ShellCanvasWithDnD({
 }: {
   containerRef: React.RefObject<HTMLDivElement>
   hoistedBlockId: string
-  onHoistFocused?: ((blockId: string) => void) | undefined
+  onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
   onUnhoist?: (() => void) | undefined
   className: string
   children: React.ReactNode
@@ -172,7 +172,7 @@ function ShellCanvasNoDnD({
   children,
 }: {
   containerRef: React.RefObject<HTMLDivElement>
-  onHoistFocused?: ((blockId: string) => void) | undefined
+  onHoistFocused?: ((blockId: string, within: string[] | null, row: HTMLElement) => void) | undefined
   onUnhoist?: (() => void) | undefined
   className: string
   children: React.ReactNode
