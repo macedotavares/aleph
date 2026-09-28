@@ -1269,7 +1269,15 @@ export function OutlineItem({
         // into `tags`).
         tags,
       })
-      if (outcome === 'deleted' && prevInfo) requestAnimationFrame(() => prevInfo.el.focus())
+      // The row above takes the caret at its end, as it does when Backspace
+      // removes an empty row. Focus alone put it at the start, so the next
+      // Backspace merged that row into the one before it.
+      if (outcome === 'deleted' && prevInfo) {
+        requestAnimationFrame(() => {
+          prevInfo.el.focus()
+          setCursorAtEnd(prevInfo.el)
+        })
+      }
     } finally {
       isProcessing.current = false
     }
