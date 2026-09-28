@@ -14,12 +14,12 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Next up
 
+- [ ] [BUG] [CRITICAL] Undo/redo is broken in many ways. Set up a suite of tests that assert cases like: deleting single characters, deleting words, splitting and merging rows, tagging and untagging, adding and removing values, adding and removing tag fields, deleting pills, creating links and nodes, moving rows, etc. Run the tests and try to fix the bugs for yourself. Get back to me with questions or requests for assistance in debugging. Filed 2026-09-28.
+  Claude, 2026-09-28, filing: the last pass (`docs/plans/undo-coverage.md`, 2026-09-24) audited the data service's mutations, and `e2e/undo-coverage.spec.ts` covers the tag and property program. This asks for gestures, as typed: text edits, which undo through their own grouping (`beginTextEdit`), and structural keys. `renameTag` is still unrecorded by an old decision; the suite will say whether that's one of the breaks.
+
 Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
 order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
 planned in `docs/plans/` first.
-
-- [ ] [BUG] [CRITICAL] Undo/redo is broken in many ways. Set up a suite of tests that assert cases like: deleting single characters, deleting words, splitting and merging rows, tagging and untagging, adding and removing values, adding and removing tag fields, deleting pills, creating links and nodes, moving rows, etc. Run the tests and try to fix the bugs for yourself. Get back to me with questions or requests for assistance in debugging. Filed 2026-09-28.
-  Claude, 2026-09-28, filing: the last pass (`docs/plans/undo-coverage.md`, 2026-09-24) audited the data service's mutations, and `e2e/undo-coverage.spec.ts` covers the tag and property program. This asks for gestures, as typed: text edits, which undo through their own grouping (`beginTextEdit`), and structural keys. `renameTag` is still unrecorded by an old decision; the suite will say whether that's one of the breaks.
 
 Nothing else queued: Stage 5 was parked 2026-09-27 (see Parked).
 
