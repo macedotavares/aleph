@@ -208,7 +208,20 @@ describe('reading the container encoding', () => {
       return { required, out: serializeWorkspace(ctx.db) }
     })
     expect(required).toEqual([RATING])
-    expect(out).toContain(`:REQUIRED: ${RATING}`)
+    // Written as the field's drawer key, so the line reads in Emacs.
+    expect(out).toContain(':REQUIRED: rating\n')
+  })
+
+  it('reads :REQUIRED: by drawer key as well as by id', () => {
+    const required = withCtx((ctx) => {
+      loadWorkspace(ctx.db, CONTAINERS.replace(`:REQUIRED: ${RATING}`, ':REQUIRED: rating author'))
+      return (
+        ctx.db
+          .prepare('SELECT property_id FROM tag_properties WHERE tag = ? AND required = 1 ORDER BY position')
+          .all('album') as Array<{ property_id: string }>
+      ).map(r => r.property_id)
+    })
+    expect(required).toEqual([AUTHOR, RATING])
   })
 
   it('round-trips the container shape byte-for-byte', () => {

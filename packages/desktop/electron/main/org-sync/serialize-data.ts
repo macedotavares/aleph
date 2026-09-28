@@ -373,7 +373,9 @@ export function loadSerializeData(db: Database): SerializeData {
 
   // 8b. `required` per Fields container. Resolved from the tag NAME the
   //     table keys on to the container block that now holds the bindings,
-  //     because the writer emits the drawer key on the container.
+  //     because the writer emits the drawer key on the container. Each field
+  //     is named by the key its values carry in a drawer (`rating`), so the
+  //     line reads in Emacs; a definition the index doesn't know keeps its id.
   const requiredByContainer = new Map<string, string[]>()
   for (const r of db
     .prepare(
@@ -386,9 +388,11 @@ export function loadSerializeData(db: Database): SerializeData {
         'WHERE tp.required = 1 ORDER BY tp.position ASC',
     )
     .all(TAGS_BLOCK_ID, FIELDS_KIND) as Array<{ container_id: string; property_id: string }>) {
+    const name = propDefNames.get(r.property_id)
+    const key = name === undefined ? r.property_id : propertyDrawerKey(r.property_id, name, slugIndex)
     const list = requiredByContainer.get(r.container_id)
-    if (list) list.push(r.property_id)
-    else requiredByContainer.set(r.container_id, [r.property_id])
+    if (list) list.push(key)
+    else requiredByContainer.set(r.container_id, [key])
   }
 
   return {

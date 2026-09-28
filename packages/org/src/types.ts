@@ -37,7 +37,11 @@ export interface OrgBlock {
   propValuesMode: string | null
   /** `:SUGGEST:`. Strict inequality with the literal "false"; absent means true. */
   propSuggest: boolean | null
-  /** `:REQUIRED:` on a Fields container — whitespace-separated definition ids. */
+  /**
+   * `:REQUIRED:` on a Fields container, whitespace-separated: the drawer keys
+   * of the required fields (`rating`), or their definition ids, as files
+   * written before 2026-09-28 hold them. The loader resolves both.
+   */
   requiredIds: string[]
   /** `:KIND:`. Empty string coerced to null. */
   kind: string | null

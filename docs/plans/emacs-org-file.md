@@ -110,7 +110,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 | 5 | Load a link-only heading with children as a wrapper. | A lookahead in `main/org-sync/load.ts:551-573`. | Those headings gain a drawer and keep their children. |
 | 6 | Insert calendar blocks in date order, and sort existing ones in a load pass. | Small. | Days reorder once. |
 | 7 | Give a user key that matches an Org or Aleph reserved name, ignoring case, the `slug@1a2b3c4d` form the reader already resolves (`org/slugify.ts:105-130`). | Small. | Those keys' lines, once. |
-| 8 | Write `:REQUIRED:` as drawer keys, and read both forms. | Small. | `:REQUIRED:` lines, once. |
+| 8 | ✅ 2026-09-28. Write `:REQUIRED:` as drawer keys, and read both forms. | Small. | `:REQUIRED:` lines, once. |
 
 ## Decisions for the user
 

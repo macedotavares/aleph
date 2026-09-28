@@ -21,6 +21,7 @@ import {
   parsePropertyValues,
   parseSolePlacementHeading,
   resolveDrawerKey,
+  buildPropertySlugIndex,
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
   FIELDS_KIND,
@@ -408,12 +409,21 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
   }
 
   // Applied after the walk: the rows have to exist before they can be
-  // flagged, and a `:REQUIRED:` id naming a binding the tag does not hold is
-  // simply dropped by the WHERE clause.
+  // flagged, and a `:REQUIRED:` entry naming a binding the tag does not hold
+  // is simply dropped by the WHERE clause. An entry is a field's drawer key,
+  // or its definition id in a file written before 2026-09-28.
+  const defs = db
+    .prepare('SELECT pd.id AS id, b.content AS name FROM property_definitions pd JOIN blocks b ON b.id = pd.id')
+    .all() as Array<{ id: string; name: string }>
+  const defIds = new Set(defs.map(d => d.id))
+  const slugToIds = buildPropertySlugIndex(defs)
   const setRequired = db.prepare(
     'UPDATE tag_properties SET required = 1 WHERE tag = ? AND property_id = ?',
   )
-  for (const [tag, id] of requiredByTag) setRequired.run(tag, id)
+  for (const [tag, entry] of requiredByTag) {
+    const id = defIds.has(entry) ? entry : resolveDrawerKey(entry, defIds, slugToIds)
+    if (id !== null) setRequired.run(tag, id)
+  }
 }
 
 // ---------------------------------------------------------------------------

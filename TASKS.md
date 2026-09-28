@@ -13,7 +13,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 ## Inbox
 
 - [IMPROVEMENT] [UI] make chrome unselectable either via click+drag or Cmd+A. it makes the app look amateurish and finicky. quick couple of examples: breadcrumbs and the "References" section heading.
-- Check https://www.figma.com/design/nvC1kxsAh4yd1g3aeBq31T/Aleph?node-id=2004-50&t=skfYoeXJyDIMeCyN-11 for the new bullet icons i want implemented. take the SVG shapes only, not their color, and style them the same way you've been styling the current bullets. tags and fields got new bullets too (fields' are type-specific). It's ok that we won't have the original/clone distinction for them now; it was unnecessarily confusing anyway.
+- [IMPROVEMENT] [UI] Check https://www.figma.com/design/nvC1kxsAh4yd1g3aeBq31T/Aleph?node-id=2004-50&t=skfYoeXJyDIMeCyN-11 for the new bullet icons i want implemented. take the SVG shapes only, not their color, and style them the same way you've been styling the current bullets. tags and fields got new bullets too (fields' are type-specific). It's ok that we won't have the original/clone distinction for them now; it was unnecessarily confusing anyway.
+- [IMPROVEMENT] Graph view currently displays "Fields" nodes (from tag configurations) and connected properties. It shouldn't.
 
 ## Next up
 
@@ -180,7 +181,8 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 - [ ] [IMPROVEMENT] Calendar days, months and years in date order (change 6).
 - [ ] [IMPROVEMENT] A user property key that matches one of Org's or Aleph's reserved names, in any case, takes the `slug@…` form (change 7).
   Claude, 2026-09-28, autopilot: in `ACME.org` this rewrites 15 lines. Your `priority`, `deadline` and `file` properties match Org's special properties (Emacs's `org-entry-get` returns Org's value for them, not yours), so each `:priority: …` line would become `:priority@1a2b3c4d: …`: right for Emacs, harder to read everywhere else. The doc also leaves open which of Org's names count (its special properties, or also `CATEGORY`, `EFFORT` and the other keys Org gives meaning). Worth the hashed keys, and with which list?
-- [ ] [IMPROVEMENT] `:REQUIRED:` names drawer keys, and reads both forms (change 8).
+- [x] [IMPROVEMENT] `:REQUIRED:` names drawer keys, and reads both forms (change 8).
+  Status: done 2026-09-28. A Fields container's `:REQUIRED:` names each field by the key its values carry in a drawer (`:REQUIRED: hora`), and the loader reads a key or an id, so older files keep their flags. In your workspaces it changes one line, in `showoff.org`.
 - [ ] [QUESTION] Emacs, the decisions in `docs/plans/emacs-org-file.md`: the Library layout; `:CREATED:` in local time (a whole-file diff); datetree names for the calendar (`2026-09-24 Thursday`), so `org-capture` can file into it; keeping any `:ID:` read from the file (serves links from other files, conflicts with the lazy-ID rule); `:key+:` for a property's later values; Org's one-space rule before tags; a scheme of Aleph's own for `ref:`, if you use org-ref.
 - [ ] [FEATURE] Import from Obsidian, Tana, Workflowy and Notion. Filed 2026-09-27. The spec plans exports to Markdown and OPML (§15.2) and an Obsidian vault (§15.3, post-MVP); import is the reverse, and each source needs its own reader into the org file.
 

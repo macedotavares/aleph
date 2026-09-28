@@ -296,9 +296,9 @@ export function parse(content: string): OrgBlock[] {
         // is true, so a typo leaves the suggestions on.
         cur.propSuggest = t.slice(':SUGGEST:'.length).trim() !== 'false'
       } else if (t.startsWith(':REQUIRED:')) {
-        // Same shape as :SCHEMA: — whitespace-separated definition ids, on
-        // the Fields container. `required` is per-TAG, so the container is
-        // its natural scope.
+        // Whitespace-separated drawer keys (or, in older files, definition
+        // ids), on the Fields container. `required` is per-TAG, so the
+        // container is its natural scope.
         cur.requiredIds = t
           .slice(':REQUIRED:'.length)
           .trim()
