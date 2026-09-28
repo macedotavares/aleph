@@ -23,6 +23,7 @@ import { WorkspaceMenu } from './components/WorkspaceMenu.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
 import { useCaretHold } from './hooks/useCaretHold.js'
+import { TooltipLayer } from './components/TooltipLayer.js'
 import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { SectionIcon } from './components/SectionIcon.js'
 import './styles/outliner.css'
@@ -448,6 +449,7 @@ function AppContent() {
       {activeSection === 'schema' && <SchemaSwitcher />}
       {body}
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
+      <TooltipLayer />
     </>
   )
 }

@@ -94,7 +94,8 @@ After the queue:
 
 ### Styling
 
-- [ ] [IMPROVEMENT] Style the tooltips.
+- [x] [IMPROVEMENT] Style the tooltips.
+  Status: done 2026-09-28. Every `title` in the app now shows in the app's own tooltip, the graph's inverted one, after a 600ms rest (at once while moving along a row of controls), and the native one never appears (`TooltipLayer`, design-system D26). No call site changed. `e2e/tooltip.spec.ts`.
 - [x] [IMPROVEMENT] Make the text caret pulse smoothly and elegantly; today it blinks harshly. Filed 2026-09-27.
   Claude, 2026-09-27: the caret in an editor is the browser's own. CSS sets its colour, and the blink is the system's. Electron 44's Chromium likely supports `caret-animation: manual`, which stops the blink and lets a keyframed `caret-color` fade it in and out; check that first. The pill's caret is drawn by `PillWidget` and would take the same keyframes. A caret style is a visual token, so it starts in `design-system.md`.
   Status: done 2026-09-28. The caret breathes in the accent colour: it fades to 12% and back over 1.2s, and holds solid while you type or move it. Native carets use `caret-animation: manual`, the pill's drawn caret fades on opacity, both from the same tokens (`design-system.md` D24). Under reduced motion it blinks as the system draws it. `e2e/caret-look.spec.ts`.

@@ -1,0 +1,37 @@
+// Every `title` shows in the app's own tooltip (design-system D26): after a
+// rest, below the element, and the native one never shows, since the
+// attribute is off while the pointer is on the element and back once it
+// leaves.
+
+import { expect, test } from '@playwright/test'
+import { launchWith } from './workspace.js'
+
+const STAMP = '[2026-09-28 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const LIST = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+`
+
+test('a title shows in the app tooltip, and the native one stays off', async () => {
+  const ws = await launchWith(LIST)
+  try {
+    const { page } = ws
+    const button = page.locator('.titlebar-profile')
+    const text = await button.getAttribute('title')
+    expect(text).toBeTruthy()
+
+    await button.hover()
+    await expect(button).not.toHaveAttribute('title', /.*/)
+    const tip = page.locator('.app-tooltip')
+    await expect(tip).toHaveText(text!)
+    const [b, t] = [(await button.boundingBox())!, (await tip.boundingBox())!]
+    expect(t.y).toBeGreaterThan(b.y + b.height - 1)
+
+    await page.mouse.move(600, 400)
+    await expect(tip).toHaveCount(0)
+    await expect(button).toHaveAttribute('title', text!)
+  } finally {
+    await ws.close()
+  }
+})

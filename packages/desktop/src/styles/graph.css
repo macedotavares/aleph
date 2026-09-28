@@ -153,17 +153,9 @@
   opacity: 1;
 }
 
+/* Its look is the app's tooltip (primitives.css, design-system D26). */
 .graph-tooltip {
-  position: fixed;
   z-index: 1000;
-  padding: 8px 10px;
-  background: var(--ink);
-  color: var(--color-surface-3);
-  border-radius: var(--radius-lg);
-  font-size: var(--text-sm);
-  max-width: 280px;
-  pointer-events: none;
-  box-shadow: var(--shadow-md);
 }
 
 .graph-tooltip-label {

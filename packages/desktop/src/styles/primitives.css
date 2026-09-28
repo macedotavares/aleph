@@ -414,6 +414,36 @@
   opacity: 1;
 }
 
+/* The tooltip (design-system D26): every `title` in the app, through
+   `TooltipLayer`, and the graph's node tooltip. Inverted, small, above every
+   overlay, and never in the pointer's way. It fades in; it closes at once,
+   since whatever closed it (a press, a key, the pointer leaving) is the
+   answer. */
+.app-tooltip,
+.graph-tooltip {
+  position: fixed;
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--color-surface-3);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  max-width: 280px;
+  pointer-events: none;
+  box-shadow: var(--shadow-md);
+}
+.app-tooltip {
+  z-index: 1200;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  animation: aleph-tooltip-in var(--motion-quick) var(--ease-out);
+}
+@keyframes aleph-tooltip-in {
+  from {
+    opacity: 0;
+    translate: 0 -2px;
+  }
+}
+
 /* The visual bell (lib/row-bell.ts): a gesture refused on purpose (Tab on a
    first row, Enter at the top of the Library) shakes its row, so the key
    reads as heard. It travels, so reduced motion gets a brief wash instead.

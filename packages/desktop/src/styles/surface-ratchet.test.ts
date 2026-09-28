@@ -55,8 +55,9 @@ const ALLOWED = new Set([
   '.graph-controls',
   '.clone-edit-warning',
   // An INVERTED tooltip — dark on light, light on dark. Four of the five
-  // floor properties would visibly change it.
-  '.graph-tooltip',
+  // floor properties would visibly change it. One rule since 2026-09-28 for
+  // the app's tooltips (`TooltipLayer`) and the graph's (design-system D26).
+  '.app-tooltip, .graph-tooltip',
   // A dragged row, not a panel: accent-tinted border, and the floor's
   // entry animation would re-fire as it moves.
   '.outliner-dnd-ghost',
