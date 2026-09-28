@@ -103,6 +103,19 @@ describe('an Emacs-edited file through load and save', () => {
     })
   })
 
+  it('keeps a planning line under a heading that is only a link', () => {
+    const scheduled = SOURCE.replace(
+      '*** The plan\n',
+      `*** [[id:\${PLUMBER}][Call the plumber]]\nSCHEDULED: <2026-10-02 Fri>\n*** The plan\n`,
+    )
+    withCtx(scheduled, ctx => {
+      const text = serializeWorkspace(ctx.db)
+      expect(text).toMatch(/\*\*\* \[\[id:[^\]]+\]\[Call the plumber\]\]\nSCHEDULED: <2026-10-02 Fri>\n:PROPERTIES:\n/)
+      loadWorkspace(ctx.db, text)
+      expect(serializeWorkspace(ctx.db)).toBe(text)
+    })
+  })
+
   it('writes no preamble for a file that has none', () => {
     const plain = SOURCE.replace('#+title: Notes\n#+startup: overview\n\n', '')
     withCtx(plain, ctx => {

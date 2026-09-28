@@ -560,8 +560,8 @@ function loadBlockTree(
     // is_reference across reloads; without it the categorization-vs-reference
     // distinction collapses on the next load. One with a note under it is a
     // block holding that note (O6): a placement has nowhere to keep it. So
-    // is a task (O8): the keyword is the block's.
-    if (block.id === null && block.note === '' && block.task === null) {
+    // is a task (O8): the keyword is the block's, and so is a planning line.
+    if (block.id === null && block.note === '' && block.task === null && block.planning === null) {
       const sole = parseSolePlacementHeading(block.content)
       if (sole !== null) {
         if (parentId !== null) {
