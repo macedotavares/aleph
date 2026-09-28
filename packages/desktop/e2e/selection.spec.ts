@@ -131,6 +131,75 @@ test('Tab and Shift+Tab move the selection, and one Cmd+Z undoes each', async ()
   }
 })
 
+// Reported 2026-09-28 with a recording: Tab and Shift+Tab on five selected
+// rows slid unrelated rows up and down. Each list refetched on its own, so a
+// frame showed the rows in neither parent; the outline, scrolled to its end,
+// shifted by their height, and the rows' layout animation slid everything
+// back from there. An indent moves rows sideways only: no row's top moves.
+const LONG = `${HEAD}${Array.from({ length: 30 }, (_, i) => `*** Row ${String(i + 1).padStart(2, '0')}\n`).join('')}*** Deck
+**** Deck one
+**** Pick one
+**** Pick two
+**** Pick three
+**** Pick four
+**** Pick five
+*** After
+**** After one
+**** After two
+`
+
+/** Every row's top on each frame for `ms`, as the largest drift of any row. */
+function worstDrift(page: Page, ms: number): Promise<{ row: string; drift: number }> {
+  return page.evaluate((ms) => new Promise((resolve) => {
+    const tops = new Map<string, number[]>()
+    const start = performance.now()
+    const sample = () => {
+      for (const r of document.querySelectorAll('.outline-item-row[data-row-key]')) {
+        const name = (r.querySelector('.block-editor-input')?.textContent ?? '').trim()
+        if (!tops.has(name)) tops.set(name, [])
+        tops.get(name)!.push(r.getBoundingClientRect().top)
+      }
+      if (performance.now() - start < ms) { requestAnimationFrame(sample); return }
+      let worst = { row: '', drift: 0 }
+      for (const [row, ys] of tops) {
+        const drift = Math.max(...ys) - Math.min(...ys)
+        if (drift > worst.drift) worst = { row, drift }
+      }
+      resolve(worst)
+    }
+    requestAnimationFrame(sample)
+  }), ms)
+}
+
+test('Tab and Shift+Tab on a selection leave every row at its height', async () => {
+  const ws = await launchWith(LONG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await expand(page, 'Deck')
+    await expand(page, 'After')
+    await page.evaluate(() => {
+      const main = document.querySelector('.app-main')
+      if (main) main.scrollTop = main.scrollHeight
+    })
+    await page.waitForTimeout(300)
+    await text(page, 'Pick one').click({ modifiers: ['Meta'] })
+    await text(page, 'Pick five').click({ modifiers: ['Shift'] })
+    expect(await selected(page)).toEqual(['Pick one', 'Pick two', 'Pick three', 'Pick four', 'Pick five'])
+
+    for (const key of ['Tab', 'Shift+Tab']) {
+      const recording = worstDrift(page, 800)
+      await page.waitForTimeout(60)
+      await page.keyboard.press(key)
+      const { row: moved, drift } = await recording
+      expect(drift, `${key}: "${moved}" moved ${drift}px`).toBeLessThanOrEqual(1)
+    }
+    await expect.poll(() => org(ws.dir)).toContain('**** Deck one\n**** Pick one\n')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a selected child travels with its selected parent', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
