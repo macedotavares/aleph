@@ -34,7 +34,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
   // The input has its own autocomplete state: the editor's `#`-driven
   // autocomplete keys off the editor's text, and this field is a separate
   // widget with its own results and selection.
-  const { tags: results } = useSearchTags(value)
+  const { tags: results, enter } = useSearchTags(value)
   const [selectedIndex, setSelectedIndex] = useState(-1)
   useEffect(() => {
     setSelectedIndex(results.length > 0 ? 0 : -1)
@@ -100,9 +100,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
           }
           if (e.key === 'Enter') {
             e.preventDefault()
-            const picked = selectedIndex >= 0 ? results[selectedIndex] : undefined
-            if (picked !== undefined) onApply(picked)
-            else createFromValue()
+            enter(selectedIndex, onApply, createFromValue)
             return
           }
           // Backspace on an empty inline query deletes the `#` it stands for.

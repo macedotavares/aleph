@@ -124,7 +124,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // # tag autocomplete state — non-null while the user is typing a query.
   const [tagQuery, setTagQuery] = useState<string | null>(null)
   const tagAnchorRef = useRef<number>(-1)
-  const { tags: tagResults } = useSearchTags(tagQuery)
+  const { tags: tagResults, enter: enterTag } = useSearchTags(tagQuery)
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
   useEffect(() => { setSelectedTagIndex(tagResults.length > 0 ? 0 : -1) }, [tagResults])
 
@@ -273,12 +273,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       }
       if (e.key === 'Enter') {
         e.preventDefault()
-        if (selectedTagIndex === -1 || tagResults.length === 0) {
-          createTagFromQuery()
-        } else {
-          const tag = tagResults[selectedTagIndex]
-          if (tag) void applyTagAndAdd(tag)
-        }
+        enterTag(selectedTagIndex, applyTagAndAdd, createTagFromQuery)
         return
       }
     }
@@ -325,7 +320,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —
     // contentEditable native undo is suppressed there via preventDefault in
     // the capture phase.
-  }, [tagQuery, tagResults, selectedTagIndex, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote])
+  }, [tagQuery, tagResults, selectedTagIndex, enterTag, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),

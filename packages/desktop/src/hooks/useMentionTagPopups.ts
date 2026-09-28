@@ -69,7 +69,7 @@ export function useMentionTagPopups({
     setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1)
   }, [mentionResults])
 
-  const { tags: tagResults } = useSearchTags(tagQuery)
+  const { tags: tagResults, enter: enterTag } = useSearchTags(tagQuery)
   const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
   useEffect(() => {
     setSelectedTagIndex(tagResults.length > 0 ? 0 : -1)
@@ -90,12 +90,7 @@ export function useMentionTagPopups({
         }
         if (e.key === 'Enter') {
           e.preventDefault()
-          if (selectedTagIndex === -1 || tagResults.length === 0) {
-            createTagFromQuery()
-          } else {
-            const tag = tagResults[selectedTagIndex]
-            if (tag) void applyTagAndAdd(tag)
-          }
+          enterTag(selectedTagIndex, applyTagAndAdd, createTagFromQuery)
           return true
         }
         // Escape is deliberately NOT consumed: it bubbles to the editor's own
@@ -135,6 +130,7 @@ export function useMentionTagPopups({
       tagQuery,
       tagResults,
       selectedTagIndex,
+      enterTag,
       applyTagAndAdd,
       createTagFromQuery,
       mentionQuery,
