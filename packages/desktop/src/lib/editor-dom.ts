@@ -185,6 +185,13 @@ export function getCursorOffset(el: HTMLElement): number {
   return preRange.toString().length
 }
 
+/** `getCursorOffset`, when the selection is inside `el`; undefined otherwise. */
+export function getCursorOffsetWithin(el: HTMLElement): number | undefined {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) return undefined
+  return getCursorOffset(el)
+}
+
 /** Client rect of the character position at `offset` in `el`'s visible
  * text. Offsets are the same ones `setCursorAt` / `deleteVisibleRange` take,
  * so a trigger index recorded by the editor (e.g. where an `@` was typed)

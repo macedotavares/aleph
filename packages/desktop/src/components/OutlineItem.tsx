@@ -45,7 +45,7 @@ import { canMergeAway } from '../services/merge-guard.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, snapshotActiveTextEdit, pushSnapshot } from '../services/history/index.js'
-import { setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
@@ -666,7 +666,9 @@ export function OutlineItem({
             )
           }
           await carryTask(newItem.block.id)
-          ctx.requestFocus(newItem.block.id)
+          // The caret goes to the start of the new row, before the text that
+          // moved into it (SPEC §11.3).
+          ctx.requestFocus(newItem.block.id, 0)
           bump(hasChildren && !collapsed
             ? [`children:${item.block.id}`]
             : [`children:${parentBlockId}`]
@@ -1039,6 +1041,9 @@ export function OutlineItem({
     // event, which is the only thing the user sees.
     if (!decoration.structural) return
     if (atLibraryTop) return
+    // The row remounts under its new parent; the caret goes back to this
+    // column (SPEC §11.3).
+    const caretCol = divRef.current ? getCursorOffsetWithin(divRef.current) : undefined
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (selfIndex === 0) return // first sibling — nowhere to indent into
@@ -1094,7 +1099,7 @@ export function OutlineItem({
         setChildrenOverride(target.block.id, newList)
         // forcePendingFocus, not requestFocus: the block unmounts from this parent and
         // remounts under target, so the focusMap entry for this block is stale.
-        ctx.forcePendingFocus(item.block.id)
+        ctx.forcePendingFocus(item.block.id, caretCol)
         bump([`children:${parentBlockId}`, `children:${target.block.id}`])
       }, item.block.id)
     } finally {
@@ -1116,6 +1121,9 @@ export function OutlineItem({
     if (!decoration.structural) return // listing rows aren't tree positions — see handleTab
     // Out of the Library, or into its top level: neither by keyboard (O7).
     if (atLibraryTop || grandparentBlockId === LIBRARY_BLOCK_ID) return
+    // The row remounts under its new parent; the caret goes back to this
+    // column (SPEC §11.3).
+    const caretCol = divRef.current ? getCursorOffsetWithin(divRef.current) : undefined
     isProcessing.current = true  // set before early returns so blur can't auto-trash
     try {
       if (grandparentBlockId === null) return // root level — can't dedent further
@@ -1153,7 +1161,7 @@ export function OutlineItem({
       setChildrenOverride(parentBlockId ?? 'null', oldList)
       setChildrenOverride(grandparentBlockId, newList)
       // Same reasoning as handleTab: block remounts under new parent.
-      ctx.forcePendingFocus(item.block.id)
+      ctx.forcePendingFocus(item.block.id, caretCol)
       bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
     } finally {
       // Same deferred reset as handleTab — see comment there.

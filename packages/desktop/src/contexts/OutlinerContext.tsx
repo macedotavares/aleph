@@ -21,7 +21,7 @@ interface OutlinerContextValue {
   // remounts under another, so the current focusMap entry is stale. This bypasses
   // the focusMap check and sets pendingFocus unconditionally so the newly-mounted
   // component picks it up in registerBlock.
-  forcePendingFocus: (blockId: string) => void
+  forcePendingFocus: (blockId: string, col?: number) => void
   // Returns true if the given block is in the middle of a structural move
   // (Tab/Shift+Tab). Used by handleBlur to suppress auto-trash — the per-instance
   // isProcessing ref doesn't survive unmount/remount, but this context-level set does.
@@ -178,8 +178,9 @@ export function OutlinerProvider({
     }
   }, [])
 
-  const forcePendingFocus = useCallback((blockId: string) => {
+  const forcePendingFocus = useCallback((blockId: string, col?: number) => {
     pendingFocus.current = blockId
+    pendingFocusCol.current = col ?? null
     movingBlocks.current.add(blockId)
   }, [])
 
