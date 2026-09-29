@@ -20,6 +20,7 @@ import { convertToClone, getChildren } from '../services/placements.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withoutPropertyDrawers } from './test-support.js'
 
 const DAY = 'dd000000-0000-4000-a000-000000000024'
 const NEXT_DAY = 'dd000000-0000-4000-a000-000000000025'
@@ -151,7 +152,7 @@ describe('a day an older build filed in the Library', () => {
     const text = withDb(FILED_BODY_IN_LIBRARY, ctx => serializeWorkspace(ctx.db))
     expect(text).not.toContain(`[[id:${DAY}]`)
     // Nothing links to the day any more, so it goes back to a plain heading.
-    expect(text).toContain('**** September\n***** 24\n****** breakfast with Ana\n')
+    expect(withoutPropertyDrawers(text)).toContain('**** September\n***** 24\n****** breakfast with Ana\n')
   })
 })
 

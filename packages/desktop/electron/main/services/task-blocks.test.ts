@@ -11,6 +11,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { createBlock, getBlock, setTaskState } from './blocks.js'
 import type { Ctx } from './context.js'
 import { convertToClone, getChildren } from './placements.js'
+import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -75,8 +76,8 @@ describe('a task through the org file', () => {
   it('writes it back byte for byte', () => {
     withCtx(ctx => {
       const first = serializeWorkspace(ctx.db)
-      expect(first).toContain('**** DONE Book flights\n**** TODO Book hotel\n**** Notes on the city\n')
-      expect(first).toContain('*** DONE Call the plumber  :home:\n')
+      expect(withoutPropertyDrawers(first)).toContain('**** DONE Book flights\n**** TODO Book hotel\n**** Notes on the city\n')
+      expect(withoutPropertyDrawers(first)).toContain('*** DONE Call the plumber  :home:\n')
       loadWorkspace(ctx.db, first)
       expect(serializeWorkspace(ctx.db)).toBe(first)
     })

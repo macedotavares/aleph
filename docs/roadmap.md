@@ -365,10 +365,11 @@ embeddings absorb morphology ("cansado", "cansada").
 
 #### Notes from the codebase (Claude, 2026-09-26)
 
-- **Key vectors by content.** A plain block gets a fresh UUID on every load
-  (the lazy-ID rule in `CLAUDE.md`), and giving blocks IDs to make them
-  stable is ruled out there. The cache key is (model ID, hash of the text),
-  and a lookup joins blocks to it by hash.
+- **Key vectors by block.** Every block keeps its `:ID:` since 2026-09-29
+  (`plans/row-ids-and-times.md`). This note first said to key by content,
+  when plain blocks got a fresh UUID at every load. The cache key is (model
+  ID, block ID), with a hash of the text to tell when it needs embedding
+  again.
 - **The cache must outlive the index.** `load.ts` empties `blocks`,
   `placements` and the rest and rebuilds them from the org file at every
   launch. Vectors in those tables would be re-embedded at every start.
@@ -482,10 +483,8 @@ nothing else.
   a watcher on the synced folder, which the `TASKS.md` item "Live reload"
   also needs, with the same gotchas: watch the directory, ignore Aleph's own
   writes, debounce.
-- **Plain blocks have no stable ID.** A plain block gets a fresh UUID on
-  every load, so nothing the phone remembers (recents, the place it was
-  reading) can hold one across a reload. It holds blocks with drawers, or
-  paths.
+- **Every block has a stable ID** since 2026-09-29, so the phone can
+  remember any row (recents, the place it was reading) across a reload.
 - **The day may have no node yet.** The desktop makes it as it makes Today.
   Until the capture is filed, the phone shows it as pending under its day.
 - **The standing invariant stops at the desktop.** `row-consistency.spec.ts`

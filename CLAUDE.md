@@ -112,47 +112,37 @@ The write path is (`docs/plans/org-sync-refactor.md`):
 The org file structure encodes the block hierarchy:
   - Org heading nesting = parent/child relationships
   - Org heading sequence = sibling order
-  - Org IDs (`:PROPERTIES: :ID: uuid :END:`) = stable block addresses, for the blocks
-    that carry a drawer (below)
+  - Org IDs (`:PROPERTIES: :ID: uuid :END:`) = stable block addresses; every block
+    heading carries one (below)
 
 The SQLite index exists for fast querying. It is never the source of truth.
 
 ### Org File Serialization Rules
 
 These rules govern how the SQLite state is written back to the `.org` file.
-They exist to keep the org file clean and human-readable. Violating them
-causes noise and bloat. See `packages/org/src/serialize.ts` for the format
-contract.
+They exist to keep the org file valid Org, readable, and stable across a
+load and a save. See `packages/org/src/serialize.ts` for the format contract.
 
-1. **Property drawers are written only when needed.** A block gets a
-   `:PROPERTIES:` drawer (with `:ID:` and `:CREATED:`) only if at least one
-   of these conditions is true:
-   - It is an anchor block (Root, Home, Library, Calendar, Schema, Tags,
-     Properties, Favorites)
-   - It is referenced by an `[[id:…]]` link in another block's content, by
-     a property value, or as a saved search's target
-   - It has one or more supertags
-   - It has one or more non-empty property values
-   - It has a reserved `:KIND:` — `search`, or one of the system containers
-     `fields`, `template`, `options` (added 2026-09-24,
-     `docs/plans/tag-property-creation.md`). A container is identified by
-     its kind, so the kind has to be written, and a drawer carrying it
-     carries `:ID:` too.
+1. **Every block heading carries a property drawer**, with `:ID:`,
+   `:CREATED:` and `:UPDATED:`, the last two in local time as Emacs writes
+   them. Since 2026-09-29 (`docs/plans/row-ids-and-times.md`) every block has
+   a stable identity and keeps its times across launches: plain rows, tag
+   blocks, calendar years, months and days, containers, definitions and
+   anchors alike. The drawer then carries whatever else the block has, in a
+   fixed key order: `:KIND:`, `:QUERY:`, the template marks, `:REQUIRED:`,
+   and one line per property value. A note (body text under the heading)
+   follows the drawer.
 
-   The serializer has further, internal reasons to keep a drawer (clones,
-   wrappers, date links, noted and task links, template sources and copies); see
-   `packages/org/src/serialize.ts`. Property definitions always get one. Tag
-   blocks never do: a tag's name is its identity.
+2. **Placement lines stay bare.** A heading with no drawer whose whole text
+   is one link is how the file marks a placement: a node's own placement
+   elsewhere (`[[id:…]]`), a reference placement or a `Fields` binding
+   (`[[ref:…]]`), a pin. Never give one a drawer: it would load back as a
+   block of its own holding the link, and the placement would be lost.
 
-   Plain blocks with no links, tags, or properties must **not** receive a
-   property drawer. They get a fresh UUID on each load — this is by design.
-   A note (body text under the heading, `docs/plans/o6-block-notes.md`)
-   earns no drawer either.
-
-2. **Never add `:ID:` "for safety" or "to ensure stable round-trips."**
-   Giving every block a persistent ID defeats the purpose of the lazy-ID
-   design and makes the org file unreadable. If a block needs a stable ID,
-   one of the conditions above must be true.
+3. **One heading per `:ID:`.** Aleph writes each block once, in full, at its
+   home placement, and link lines everywhere else. A second heading with an
+   `:ID:` already loaded, which only an edit outside Aleph makes, loads as a
+   copy with a fresh ID.
 
 ---
 

@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { canonicalTagName, generateKeyBetween } from '@aleph/shared'
+import { MONTH_NAMES, canonicalTagName, generateKeyBetween } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -280,9 +280,10 @@ function loadPropertyDefinitions(
       block.propValuesMode === 'fixed' || block.propValuesMode === 'tagged' ? block.propValuesMode : 'freeform'
     const suggestSaved = block.propSuggest ?? true
 
-    insertBlock.run(defId, block.content, block.note, createdAt, now)
+    const updatedAt = block.updatedAt ?? createdAt
+    insertBlock.run(defId, block.content, block.note, createdAt, updatedAt)
     insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, indexToKey(positionCounter), now)
-    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, createdAt, now)
+    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, createdAt, updatedAt)
     defIdByBlock.set(block, defId)
     positionCounter += 1
   }
@@ -496,6 +497,44 @@ function loadBlockTree(
     return indexToKey(idx)
   }
 
+  // Every row keeps its :ID: (docs/plans/row-ids-and-times.md), so a second
+  // heading with an ID already loaded is a copy made outside Aleph, a subtree
+  // copied in Emacs: a block of its own, with a fresh ID. Read as a second
+  // place of the first, its text used to overwrite the first's.
+  const seenIds = new Set<string>()
+
+  // The calendar's dates, for a row the file gives no :CREATED:: the day
+  // above it, at midnight. A year is its first day, a month its first.
+  const calendarYear = new Map<string, number>()
+  const calendarMonth = new Map<string, readonly [number, number]>()
+  const calendarDate = new Map<string, number>()
+  const calendarDateOf = (blockId: string, parentId: string | null, content: string): number | null => {
+    const text = content.trim()
+    if (parentId === DAYS_BLOCK_ID && /^\d{4}$/u.test(text)) {
+      const y = Number(text)
+      calendarYear.set(blockId, y)
+      calendarDate.set(blockId, new Date(y, 0, 1).getTime())
+    } else if (parentId !== null && calendarYear.has(parentId)) {
+      const m = MONTH_NAMES.indexOf(text)
+      if (m >= 0) {
+        const y = calendarYear.get(parentId)!
+        calendarMonth.set(blockId, [y, m])
+        calendarDate.set(blockId, new Date(y, m, 1).getTime())
+      }
+    } else if (parentId !== null && calendarMonth.has(parentId) && /^\d{1,2}$/u.test(text)) {
+      const [y, m] = calendarMonth.get(parentId)!
+      calendarDate.set(blockId, new Date(y, m, Number(text)).getTime())
+    }
+    return calendarDate.get(blockId) ?? null
+  }
+  const dateAbove = (): number | null => {
+    for (let i = parentStack.length - 1; i >= 0; i--) {
+      const date = calendarDate.get(parentStack[i]![1])
+      if (date !== undefined) return date
+    }
+    return null
+  }
+
   for (const [index, block] of blocks.entries()) {
     if (skipChildrenLevel !== null) {
       if (block.level <= skipChildrenLevel) skipChildrenLevel = null
@@ -598,11 +637,13 @@ function loadBlockTree(
       }
     }
 
-    // A plain block gets a fresh uuid every load. That is the lazy-ID design,
-    // not an oversight: only anchors, linked, tagged and propertied blocks
-    // earn a persistent :ID:.
-    const blockId = block.id ?? randomUUID()
-    const blockCreatedAt = block.createdAt ?? now
+    // A heading with no :ID: (typed in Emacs, or written before every row
+    // kept one) gets a fresh one, which the next save writes.
+    const blockId = block.id !== null && !seenIds.has(block.id) ? block.id : randomUUID()
+    seenIds.add(blockId)
+    const ownDate = calendarDateOf(blockId, parentId, block.content)
+    const blockCreatedAt = block.createdAt ?? ownDate ?? dateAbove() ?? now
+    const blockUpdatedAt = block.updatedAt ?? blockCreatedAt
 
     insertBlock.run(
       blockId,
@@ -617,7 +658,7 @@ function loadBlockTree(
       block.task === 'done' ? block.closedAt : null,
       block.planning,
       blockCreatedAt,
-      now,
+      blockUpdatedAt,
     )
 
     if (block.kind === 'search' && block.queryJson !== null) {

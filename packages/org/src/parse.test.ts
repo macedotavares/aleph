@@ -33,7 +33,8 @@ describe('parser formats (ported from Rust)', () => {
     // Keys are parsed verbatim; resolution to property definitions happens
     // later, in the SQLite fold.
     expect(marta!.properties.map(([k]) => k)).toEqual(['role', 'company'])
-    expect(marta!.createdAt).toBe(1748779200000)
+    // Local time, as Emacs writes it (docs/plans/row-ids-and-times.md).
+    expect(marta!.createdAt).toBe(new Date(2025, 5, 1, 12, 0).getTime())
   })
 
   it('parses_legacy_v3_format', () => {

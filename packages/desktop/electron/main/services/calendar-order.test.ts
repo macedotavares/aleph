@@ -12,6 +12,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { getOrCreateDate } from './blocks.js'
 import type { Ctx } from './context.js'
+import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -76,7 +77,7 @@ describe('the calendar in date order', () => {
         '**** September', '***** 7', '***** 15', '***** Week notes', '***** 22',
       ])
       // The days take their rows with them.
-      expect(text).toContain('***** 7\n****** trip\n')
+      expect(withoutPropertyDrawers(text)).toContain('***** 7\n****** trip\n')
       loadWorkspace(ctx.db, text)
       expect(serializeWorkspace(ctx.db)).toBe(text)
     })

@@ -19,7 +19,8 @@ import { extractInlineLinks, parsePropertyValues } from './property-values.js'
 
 describe('timestamp', () => {
   it('round_trip_org_timestamp', () => {
-    const ms = 1748736000000 // 2025-06-01 00:00:00 UTC
+    // Local time, as Emacs writes it (docs/plans/row-ids-and-times.md).
+    const ms = new Date(2025, 5, 1, 0, 0).getTime()
     const formatted = formatOrgTimestamp(ms)
     expect(formatted).toBe('[2025-06-01 Sun 00:00]')
     expect(parseCreatedValue(formatted)).toBe(ms)
@@ -35,7 +36,7 @@ describe('timestamp', () => {
   })
 
   it('parses_org_timestamp_without_time', () => {
-    expect(parseCreatedValue('[2025-06-01 Sun]')).toBe(1748736000000)
+    expect(parseCreatedValue('[2025-06-01 Sun]')).toBe(new Date(2025, 5, 1).getTime())
   })
 
   it('rejects_garbage', () => {

@@ -117,6 +117,7 @@ interface Accum {
   id: string | null
   tags: string[]
   createdAt: number | null
+  updatedAt: number | null
   properties: Array<[string, string]>
   schemaKeys: string[]
   schemaIds: string[]
@@ -146,6 +147,7 @@ function emptyAccum(): Accum {
     id: null,
     tags: [],
     createdAt: null,
+    updatedAt: null,
     properties: [],
     schemaKeys: [],
     schemaIds: [],
@@ -186,6 +188,7 @@ export function parse(content: string): OrgBlock[] {
       id: cur.id,
       tags: cur.tags,
       createdAt: cur.createdAt,
+      updatedAt: cur.updatedAt,
       properties: cur.properties,
       schemaKeys: cur.schemaKeys,
       schemaIds: cur.schemaIds,
@@ -269,6 +272,8 @@ export function parse(content: string): OrgBlock[] {
         cur.id = t.slice(':ID:'.length).trim()
       } else if (t.startsWith(':CREATED:')) {
         cur.createdAt = parseCreatedValue(t.slice(':CREATED:'.length))
+      } else if (t.startsWith(':UPDATED:')) {
+        cur.updatedAt = parseCreatedValue(t.slice(':UPDATED:'.length))
       } else if (t.startsWith(':SCHEMA_KEYS:')) {
         cur.schemaKeys = t
           .slice(':SCHEMA_KEYS:'.length)

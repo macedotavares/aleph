@@ -26,11 +26,16 @@ export interface PropertyDef {
   /** Written only when false — absent means true, which is the default. */
   suggestSaved: boolean
   createdAt: number
+  /** The last edit; the created time when absent. */
+  updatedAt?: number
 }
 
 export interface SerializeData {
-  /** blockId -> [content, createdAtMs]. Trashed blocks are absent. */
-  blocks: Map<string, readonly [string, number]>
+  /**
+   * blockId -> [content, createdAtMs, updatedAtMs]. Trashed blocks are
+   * absent. A missing updated time is the created time.
+   */
+  blocks: Map<string, readonly [string, number, number?]>
   /** blockId -> tags, already sorted ascending by byte order. */
   tags: Map<string, string[]>
   /** parentId -> child block ids, already in `position ASC` byte order. */
@@ -53,8 +58,6 @@ export interface SerializeData {
   blockSearchQueries: Map<string, string>
   templateTags: Map<string, string>
   templateSources: Map<string, string>
-  /** Blocks that are some other block's template_source_id. */
-  isTemplateSource: Set<string>
   /** blockId -> its note (O6), normalised. Blocks with no note are absent. */
   notes: Map<string, string>
   /** blockId -> its task state (O8). Plain blocks are absent. */
@@ -86,7 +89,6 @@ export function emptySerializeData(): SerializeData {
     blockSearchQueries: new Map(),
     templateTags: new Map(),
     templateSources: new Map(),
-    isTemplateSource: new Set(),
     notes: new Map(),
     taskStates: new Map(),
     closedAt: new Map(),

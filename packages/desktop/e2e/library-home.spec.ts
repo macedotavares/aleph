@@ -12,10 +12,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const ALICE = 'lh000000-0000-4000-a000-000000000001'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
 
 // Alice is tagged, so the Library files her on load.
 const SOURCE = `* Root
@@ -106,8 +107,9 @@ test("a tagged node written in Home draws as the node, and a child typed under i
 
     // Written in full in the Library, with the child; a link line in Home.
     const text = org(ws)
-    expect(section(text, '** Library', '** Tags')).toContain(`*** Alice  :person:\n${drawer(ALICE)}**** her own child\n`)
-    expect(section(text, '** Home', '** Library')).toContain(`*** Milk\n*** [[id:${ALICE}][Alice]]\n*** Leads Weekly\n`)
+    expect(section(text, '** Library', '** Tags')).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
+    expect(withoutPropertyDrawers(section(text, '** Library', '** Tags'))).toContain('*** Alice  :person:\n**** her own child\n')
+    expect(withoutPropertyDrawers(section(text, '** Home', '** Library'))).toContain(`*** Milk\n*** [[id:${ALICE}][Alice]]\n*** Leads Weekly\n`)
 
     // The link line keeps her row in Home the node's own after a reload.
     const next = await ws.reopen()
@@ -153,7 +155,7 @@ test('in two places outside the Library, both are clones: a pill each, and a chi
 
     const text = org(ws)
     const library = section(text, '** Library', '** Tags')
-    expect(library).toContain(`*** Alice  :person:\n${drawer(ALICE)}`)
+    expect(library).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
     expect(library).not.toContain('what she said')
     expect(library).not.toContain('a note in Home')
     expect(section(text, '*** Leads Weekly', '** Library')).toContain('what she said')
@@ -247,7 +249,7 @@ test("merging keys don't swallow the node's own row", async () => {
     await expect(homeRow(page, 'Alice').locator('.block-editor-input')).toHaveText(/^Alice/)
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
-    expect(org(ws)).toContain(`*** Alice  :person:\n${drawer(ALICE)}`)
+    expect(org(ws)).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
   } finally {
     await ws.close()
   }

@@ -1193,7 +1193,15 @@ test.describe('pills and links', () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
       await page.keyboard.type(' with @Rafa')
-      await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Rafael')
+      // "Call Rafael tomorrow" matches too, and it can rank first: results go
+      // by last edit, and since 2026-09-29 rows keep their real times. Step
+      // down to the node itself.
+      const selectedTitle = page.locator('.mention-autocomplete-item--selected .suggestion-row-title')
+      await expect(page.locator('.mention-autocomplete-item').first()).toBeVisible()
+      for (let i = 0; i < 5 && (await selectedTitle.innerText().catch(() => '')).trim() !== 'Rafael'; i++) {
+        await page.keyboard.press('ArrowDown')
+      }
+      await expect(selectedTitle).toHaveText('Rafael')
       await page.keyboard.press('Enter')
       await blur(page)
       const linked = replace(HOME, 'Plans for May', 'Plans for May with [Rafael]')

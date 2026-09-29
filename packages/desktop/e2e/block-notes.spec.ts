@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const TARGET = 'ee000000-0000-4000-a000-000000000001'
@@ -26,7 +27,8 @@ ${drawer(TARGET)}*** Journal entry
 :END:
 `
 
-const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+// The outline's shape, with every row's property drawer taken out (docs/plans/row-ids-and-times.md).
+const org = (ws: Workspace) => withoutPropertyDrawers(readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
 
 function row(page: Page, title: string) {
   return page
@@ -69,7 +71,7 @@ async function openNoteOn(page: Page, title: string) {
   await expect.poll(() => focused(page)).toMatch(/^note:/)
 }
 
-test('Alt+Enter opens a note, saved as body text with no drawer, kept across a restart', async () => {
+test('Alt+Enter opens a note, saved as body text under the row, kept across a restart', async () => {
   await withNotes(async (page, ws) => {
     await openNoteOn(page, 'Plain row')
     // A line that would read as a heading goes into the file comma-escaped.

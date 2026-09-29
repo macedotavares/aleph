@@ -12,6 +12,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { setTaskState } from './blocks.js'
 import type { Ctx } from './context.js'
 import { executeSearchQuery } from './search.js'
+import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const SEARCH = 'ts000000-0000-4000-a000-000000000001'
@@ -102,9 +103,9 @@ describe('when a task was done', () => {
   it('writes it as a CLOSED line, and a reload reads it back', () => {
     withCtx(ctx => {
       const text = serializeWorkspace(ctx.db)
-      expect(text).toContain('**** DONE Book the room\nCLOSED: [2026-09-20 Sun 10:00]\n**** Notes\n')
+      expect(withoutPropertyDrawers(text)).toContain('**** DONE Book the room\nCLOSED: [2026-09-20 Sun 10:00]\n**** Notes\n')
       // Pay rent was done before dates were kept: no line.
-      expect(text).toContain('*** DONE Pay rent\n')
+      expect(withoutPropertyDrawers(text)).toContain('*** DONE Pay rent\n')
       loadWorkspace(ctx.db, text)
       expect(serializeWorkspace(ctx.db)).toBe(text)
     })
@@ -113,7 +114,7 @@ describe('when a task was done', () => {
   it('drops a CLOSED line left on a task that is not done', () => {
     const source = SOURCE.replace('*** TODO Water the plants\n', '*** TODO Water the plants\nCLOSED: [2026-09-20 Sun 10:00]\n')
     withCtx(ctx => {
-      expect(serializeWorkspace(ctx.db)).toContain('*** TODO Water the plants\n*** DONE Pay rent\n')
+      expect(withoutPropertyDrawers(serializeWorkspace(ctx.db))).toContain('*** TODO Water the plants\n*** DONE Pay rent\n')
     }, source)
   })
 

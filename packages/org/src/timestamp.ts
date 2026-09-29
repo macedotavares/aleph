@@ -1,4 +1,8 @@
-// `:CREATED:` timestamp parsing and formatting, in UTC.
+// Drawer timestamps, `:CREATED:` and `:UPDATED:`, and the `CLOSED:` stamp:
+// all in LOCAL time, as Emacs writes them, so a line written by either one
+// reads the same in the other. `:CREATED:` was UTC until 2026-09-29
+// (docs/plans/row-ids-and-times.md); a stamp written then reads as local,
+// shifted once by the UTC offset.
 //
 // Three input forms are accepted on read. Bare epoch-milliseconds is NOT
 // merely defensive: 64 lines in workspace.org and 236 in ACME.org.bak.org use
@@ -14,13 +18,13 @@ function pad(n: number, w = 2): string {
   return String(n).padStart(w, '0')
 }
 
-/** chrono's `[%Y-%m-%d %a %H:%M]` in UTC. Seconds are deliberately dropped. */
+/** Org's `[%Y-%m-%d %a %H:%M]` in local time. Seconds are deliberately dropped. */
 export function formatOrgTimestamp(epochMs: number): string {
   const d = new Date(Number.isFinite(epochMs) ? epochMs : 0)
   if (Number.isNaN(d.getTime())) return formatOrgTimestamp(0)
   return (
-    `[${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` +
-    ` ${DOW[d.getUTCDay()]} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}]`
+    `[${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    ` ${DOW[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}]`
   )
 }
 
@@ -59,10 +63,10 @@ export function parseCreatedValue(raw: string): number | null {
     if (parts.length === 3) {
       const date = parseYmd(parts[0]!)
       const time = parseHm(parts[2]!)
-      if (date && time) return Date.UTC(date.y, date.m - 1, date.d, time.h, time.min)
+      if (date && time) return new Date(date.y, date.m - 1, date.d, time.h, time.min).getTime()
     } else if (parts.length === 2) {
       const date = parseYmd(parts[0]!)
-      if (date) return Date.UTC(date.y, date.m - 1, date.d)
+      if (date) return new Date(date.y, date.m - 1, date.d).getTime()
     }
     // Any other token count falls through to the forms below.
   }
@@ -80,19 +84,6 @@ export function parseCreatedValue(raw: string): number | null {
   }
 
   return null
-}
-
-/**
- * A task's `CLOSED:` stamp (O8b), in LOCAL time: Emacs writes it that way,
- * so a line written by either one reads the same in the other. `:CREATED:`
- * stays UTC, its own long-standing contract.
- */
-export function formatOrgLocalTimestamp(epochMs: number): string {
-  const d = new Date(Number.isFinite(epochMs) ? epochMs : 0)
-  return (
-    `[${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    ` ${DOW[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}]`
-  )
 }
 
 /**

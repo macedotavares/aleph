@@ -15,6 +15,7 @@ import { convertToClone, getChildren } from '../services/placements.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { reserialize, withoutPropertyDrawers } from './test-support.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -133,16 +134,19 @@ describe('notes through the org file', () => {
       expect(row.block.note).toBe('first line\n* not a heading\n\nlast line')
       expect(getBlock(ctx, TARGET).note).toBeUndefined()
 
+      // The first save gives every row its drawer; from then on the file
+      // goes through a load and a save byte for byte.
       const first = serializeWorkspace(ctx.db)
-      expect(first).toBe(SOURCE)
+      expect(withoutPropertyDrawers(first)).toBe(withoutPropertyDrawers(SOURCE))
       loadWorkspace(ctx.db, first)
       expect(serializeWorkspace(ctx.db)).toBe(first)
+      expect(reserialize(first)).toBe(first)
     })
   })
 
-  it('a note earns no drawer', () => {
+  it("a note follows its row's drawer", () => {
     const text = withCtx(SOURCE, ctx => serializeWorkspace(ctx.db))
-    expect(text).toContain('*** Plain with a note\nfirst line\n')
+    expect(text).toMatch(/\*\*\* Plain with a note\n:PROPERTIES:\n(?:.*\n)*?:END:\nfirst line\n/)
   })
 
   it("a clone's note is written once, at its canonical placement", () => {
@@ -152,12 +156,14 @@ describe('notes through the org file', () => {
     // Filed in the Library, the node is written there in full, with its
     // note; its other places are link lines.
     expect(text).toContain(`*** [[id:${CLONED}][Cloned]]\n*** Holder`)
-    expect(text).toContain(`*** Cloned\n:PROPERTIES:\n:ID: ${CLONED}\n:CREATED: ${STAMP}\n:END:\nthe clone's note\n** Calendar`)
+    expect(text).toContain(
+      `*** Cloned\n:PROPERTIES:\n:ID: ${CLONED}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\nthe clone's note\n** Calendar`,
+    )
   })
 
   it('a day kept only by its note is not pruned', () => {
     const text = withCtx(SOURCE, ctx => serializeWorkspace(ctx.db))
-    expect(text).toContain('***** 26\nonly a note on this day\n')
+    expect(withoutPropertyDrawers(text)).toContain('***** 26\nonly a note on this day\n')
   })
 
   it('a tag and a property definition carry their notes', () => {
@@ -173,7 +179,9 @@ describe('notes through the org file', () => {
       setBlockNote(ctx, row.block.id, 'why this link is here')
       return serializeWorkspace(ctx.db)
     })
-    expect(text).toMatch(/\*\*\* \[\[id:[^\]]+\]\[Target\]\]\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:END:\nwhy this link is here\n/)
+    expect(text).toMatch(
+      /\*\*\* \[\[id:[^\]]+\]\[Target\]\]\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:END:\nwhy this link is here\n/,
+    )
     withCtx(text, ctx => {
       const row = getChildren(ctx, HOME).find(c => c.block.content === `[[id:${TARGET}][Target]]`)!
       expect(row.block.id).not.toBe(TARGET)

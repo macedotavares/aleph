@@ -47,8 +47,8 @@ describe('a task through the writer (O8)', () => {
     expect(text).toContain('\n** TODO Buy milk  :errand:\n')
   })
 
-  it('earns no drawer of its own', () => {
-    expect(write('Buy milk', 'done')).toMatch(/\n\*\* DONE Buy milk\n$/)
+  it('carries the keyword on its heading, and its drawer like every row', () => {
+    expect(write('Buy milk', 'done')).toMatch(/\n\*\* DONE Buy milk\n:PROPERTIES:\n:ID: t\n/)
   })
 
   it('keeps a drawer on a task whose text is a sole link, so it stays a block', () => {
@@ -134,7 +134,7 @@ describe("a done task's CLOSED line (O8b)", () => {
     data.children.set(ROOT_BLOCK_ID, ['t'])
     data.notes.set('t', 'CLOSED: [2026-09-26 Sat 14:05]')
     const text = serialize(data)
-    expect(text).toContain('** plain\n,CLOSED: [2026-09-26 Sat 14:05]\n')
+    expect(text).toMatch(/\*\* plain\n:PROPERTIES:\n[\s\S]*?:END:\n,CLOSED: \[2026-09-26 Sat 14:05\]\n/)
     const [, back] = parse(text)
     expect(back).toMatchObject({ closedAt: null, note: 'CLOSED: [2026-09-26 Sat 14:05]' })
   })

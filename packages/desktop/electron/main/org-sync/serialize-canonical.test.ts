@@ -20,6 +20,7 @@ import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withoutPropertyDrawers } from './test-support.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
@@ -27,7 +28,7 @@ const PARENT = 'ff000000-0000-4000-a000-000000000001'
 const CLONE = 'ff000000-0000-4000-a000-000000000002'
 const OTHER = 'ff000000-0000-4000-a000-000000000003'
 const SEARCH = 'ff000000-0000-4000-a000-000000000004'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
 
 const HEAD = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library
@@ -70,7 +71,7 @@ ${drawer(OTHER)}**** [[id:${CLONE}][Clone]]
     expect(text).not.toContain('*** Parent')
     // Other and the clone are plain now (one place each, nothing links to
     // them), so neither keeps a drawer: found again by their text.
-    expect(text).toContain('*** Other\n**** Clone\n***** its child\n')
+    expect(withoutPropertyDrawers(text)).toContain('*** Other\n**** Clone\n***** its child\n')
     withCtx(text, ctx => {
       const idOf = (content: string) =>
         ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(content) as string

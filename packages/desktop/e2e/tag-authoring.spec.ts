@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
+import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 function row(page: Page, text: string) {
   return page
@@ -63,7 +64,8 @@ test.describe('a new tag, given fields from its page', () => {
       await blurEditor(page)
 
       await expect(row(page, 'servings').locator('.binding-required-word')).toHaveText('optional')
-      expect(orgText(ws.dir)).toMatch(/\*\*\*\* recipe_book\n\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
+      expect(withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\*\*\*\* recipe_book\n\*\*\*\*\* Fields\n/)
+      expect(orgText(ws.dir)).toMatch(/\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
     } finally {
       await ws.close()
     }
@@ -87,7 +89,8 @@ test.describe('typing "Fields" under a tag', () => {
       await page.keyboard.type('Fields')
       await blurEditor(page)
 
-      expect(orgText(ws.dir)).toMatch(/\*\*\*\* film\n\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
+      expect(withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\*\*\*\* film\n\*\*\*\*\* Fields\n/)
+      expect(orgText(ws.dir)).toMatch(/\*\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
 
       // A row under it is a field: Enter after "Fields", Tab in, type.
       const fieldsEditor = row(page, 'Fields').locator('.block-editor-input').first()

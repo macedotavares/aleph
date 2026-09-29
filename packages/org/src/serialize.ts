@@ -13,10 +13,10 @@
 // after its drawer.
 
 import { formatOrgLink } from '@aleph/shared'
-import { flattenOrgLabel, parseOrgLink } from './links.js'
+import { flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
 import { taskKeywordPrefix } from './task-keyword.js'
-import { formatOrgLocalTimestamp, formatOrgTimestamp } from './timestamp.js'
+import { formatOrgTimestamp } from './timestamp.js'
 import {
   ANCHOR_IDS,
   DAYS_BLOCK_ID,
@@ -55,48 +55,6 @@ function isEmptyCalendarSubtree(
   return kids.every(c => isEmptyCalendarSubtree(c, depth + 1, data))
 }
 
-/**
- * A block that is nothing but a link to a block its parent ALSO holds a
- * placement of. Written drawer-less it reads back as a second placement of
- * the target under the same parent, which the loader collapses into the
- * first — the row the user typed disappears on reload. Its drawer is what
- * keeps it a block of its own. (`convertToClone` refuses to fold it into
- * the existing placement for the same reason.)
- */
-function isSecondRendering(content: string, parentId: string, data: SerializeData): boolean {
-  const link = parseOrgLink(content)
-  if (link === null) return false
-  return data.children.get(parentId)?.includes(link.uuid) ?? false
-}
-
-const calendarIdsCache = new WeakMap<SerializeData, Set<string>>()
-
-/** Years, months and days: the first three levels under the Days anchor. */
-function calendarIds(data: SerializeData): Set<string> {
-  let ids = calendarIdsCache.get(data)
-  if (ids !== undefined) return ids
-  ids = new Set()
-  let level = [DAYS_BLOCK_ID]
-  for (let depth = 0; depth < 3; depth += 1) {
-    level = level.flatMap(id => data.children.get(id) ?? [])
-    for (const id of level) ids.add(id)
-  }
-  calendarIdsCache.set(data, ids)
-  return ids
-}
-
-/**
- * A block that is nothing but a link to a calendar year, month or day. A date
- * stays a link, so this row is a block of its own holding the link.
- * Written drawer-less it reads back as a placement of the day under this
- * parent: the clone `convertToClone` refuses to make.
- */
-function isDateLink(content: string, data: SerializeData): boolean {
-  const link = parseOrgLink(content)
-  if (link === null) return false
-  return calendarIds(data).has(link.uuid)
-}
-
 function writeBlock(
   blockId: string,
   level: number,
@@ -116,6 +74,7 @@ function writeBlock(
   const entry = data.blocks.get(blockId)
   const content = entry?.[0] ?? ''
   const createdAt = entry?.[1] ?? 0
+  const updatedAt = entry?.[2] ?? createdAt
 
   // A non-canonical placement of a multi-placed block emits ONE link line and
   // stops. Rendering full content at every placement is the bloat regression
@@ -144,7 +103,7 @@ function writeBlock(
   const closedAt = data.closedAt.get(blockId)
   const planning = data.planning.get(blockId)
   const planningLine = [
-    closedAt !== undefined ? `CLOSED: ${formatOrgLocalTimestamp(closedAt)}` : null,
+    closedAt !== undefined ? `CLOSED: ${formatOrgTimestamp(closedAt)}` : null,
     planning ?? null,
   ].filter(p => p !== null).join(' ')
   if (planningLine !== '') out.push(`${planningLine}\n`)
@@ -156,67 +115,43 @@ function writeBlock(
   const kids = data.children.get(blockId)
   const note = data.notes.get(blockId) ?? ''
 
-  // Fifteen-way disjunction. CLAUDE.md documents five of these; the rest
-  // are load-bearing. Dropping them loses the stable :ID: from wrapper blocks,
-  // search blocks, template copies, template sources, date links, noted and
-  // task links, and clones —
-  // each of which then loses data on the very next load.
-  const needsDrawer =
-    isAnchor ||
-    data.linkedIds.has(blockId) ||
-    data.clonedCanonical.has(blockId) ||
-    (tags?.length ?? 0) > 0 ||
-    (props?.length ?? 0) > 0 ||
-    (kind !== undefined && kind !== '') ||
-    ((kids?.length ?? 0) > 0 && parseOrgLink(content) !== null) || // is_wrapper
-    // A sole link with a note: written bare, it reads back as a placement of
-    // the target and the note is lost, the same reason a wrapper keeps its.
-    (note !== '' && parseOrgLink(content) !== null) ||
-    // A task whose text is a sole link, for the same reason (O8), and a sole
-    // link with a planning line.
-    (task !== undefined && parseOrgLink(content) !== null) ||
-    (planning !== undefined && parseOrgLink(content) !== null) ||
-    isSecondRendering(content, parentId, data) ||
-    isDateLink(content, data) ||
-    (templateTag !== undefined && templateTag !== '') ||
-    (templateSource !== undefined && templateSource !== '') ||
-    data.isTemplateSource.has(blockId)
-
-  if (needsDrawer) {
-    // Fixed key order. Alphabetising is invisible to the parser but fails
-    // byte comparison on every drawer in the file.
-    out.push(':PROPERTIES:\n')
-    out.push(`:ID: ${blockId}\n`)
-    out.push(`:CREATED: ${formatOrgTimestamp(createdAt)}\n`)
-    if (kind !== undefined && kind !== '') {
-      out.push(`:KIND: ${kind}\n`)
-      if (kind === 'search') {
-        const q = data.blockSearchQueries.get(blockId)
-        if (q !== undefined) out.push(`:QUERY: ${q}\n`)
-      }
+  // Every block heading carries a drawer: its :ID:, and when it was made
+  // and last edited (docs/plans/row-ids-and-times.md). The placement lines
+  // above stay bare, because a bare heading that is only a link is how the
+  // file marks a placement.
+  // Fixed key order. Alphabetising is invisible to the parser but fails
+  // byte comparison on every drawer in the file.
+  out.push(':PROPERTIES:\n')
+  out.push(`:ID: ${blockId}\n`)
+  out.push(`:CREATED: ${formatOrgTimestamp(createdAt)}\n`)
+  out.push(`:UPDATED: ${formatOrgTimestamp(updatedAt)}\n`)
+  if (kind !== undefined && kind !== '') {
+    out.push(`:KIND: ${kind}\n`)
+    if (kind === 'search') {
+      const q = data.blockSearchQueries.get(blockId)
+      if (q !== undefined) out.push(`:QUERY: ${q}\n`)
     }
-    if (templateTag !== undefined && templateTag !== '') {
-      out.push(`:TEMPLATE_TAG: ${templateTag}\n`)
-    }
-    if (templateSource !== undefined && templateSource !== '') {
-      out.push(`:TEMPLATE_SOURCE: ${templateSource}\n`)
-    }
-    // `required` is per-(tag, property), so it belongs to the Fields
-    // container rather than to either end of the binding. It cannot go on
-    // the binding row itself: that row is a drawer-less sole-link heading,
-    // and the absent drawer is exactly what marks it a placement of the
-    // definition instead of a block of its own.
-    const required = data.requiredByContainer.get(blockId)
-    if (required !== undefined && required.length > 0) {
-      out.push(`:REQUIRED: ${required.join(' ')}\n`)
-    }
-    // One line per VALUE: a multi-value property repeats its key. Joining
-    // them onto one line is lossy for free text containing whitespace.
-    for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
-    out.push(':END:\n')
   }
-  // The note: body lines after the drawer (or the heading), before the
-  // children. It earns no drawer of its own.
+  if (templateTag !== undefined && templateTag !== '') {
+    out.push(`:TEMPLATE_TAG: ${templateTag}\n`)
+  }
+  if (templateSource !== undefined && templateSource !== '') {
+    out.push(`:TEMPLATE_SOURCE: ${templateSource}\n`)
+  }
+  // `required` is per-(tag, property), so it belongs to the Fields
+  // container rather than to either end of the binding. It cannot go on
+  // the binding row itself: that row is a drawer-less sole-link heading,
+  // and the absent drawer is exactly what marks it a placement of the
+  // definition instead of a block of its own.
+  const required = data.requiredByContainer.get(blockId)
+  if (required !== undefined && required.length > 0) {
+    out.push(`:REQUIRED: ${required.join(' ')}\n`)
+  }
+  // One line per VALUE: a multi-value property repeats its key. Joining
+  // them onto one line is lossy for free text containing whitespace.
+  for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
+  out.push(':END:\n')
+  // The note: body lines after the drawer, before the children.
   for (const line of noteBodyLines(note)) out.push(`${line}\n`)
 
   if (blockId === PROPERTIES_BLOCK_ID) {
@@ -236,6 +171,7 @@ function writeBlock(
       out.push(':PROPERTIES:\n')
       out.push(`:ID: ${def.id}\n`)
       out.push(`:CREATED: ${formatOrgTimestamp(def.createdAt)}\n`)
+      out.push(`:UPDATED: ${formatOrgTimestamp(def.updatedAt ?? def.createdAt)}\n`)
       out.push(`:TYPE: ${def.type}\n`)
       out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
       // Unlike :TYPE: and :MULTI:, these two are written only when they
@@ -282,12 +218,19 @@ function writeBlock(
   if (blockId === TAGS_BLOCK_ID) {
     const childStars = '*'.repeat(level + 1)
     for (const tagBlockId of data.children.get(TAGS_BLOCK_ID) ?? []) {
-      const tagName = data.blocks.get(tagBlockId)?.[0] ?? ''
+      const entry = data.blocks.get(tagBlockId)
+      const tagName = entry?.[0] ?? ''
       // An unnamed tag block drops itself AND its entire subtree.
       if (tagName === '') continue
-      // Tag blocks deliberately get no :ID: and no :CREATED: — their identity
-      // is their name. Writing one produces a permanent diff.
+      // A tag's identity is its name. Its drawer, like every row's, keeps a
+      // link to the tag alive across a reload, and its times.
+      const tagCreated = entry?.[1] ?? 0
       out.push(`${childStars} ${tagName}\n`)
+      out.push(':PROPERTIES:\n')
+      out.push(`:ID: ${tagBlockId}\n`)
+      out.push(`:CREATED: ${formatOrgTimestamp(tagCreated)}\n`)
+      out.push(`:UPDATED: ${formatOrgTimestamp(entry?.[2] ?? tagCreated)}\n`)
+      out.push(':END:\n')
       for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
       // A tag's children are its `Fields` and `Template` containers, which
       // are ordinary blocks and recurse like any other. The `:SCHEMA:` drawer

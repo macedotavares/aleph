@@ -73,7 +73,7 @@ function collectQueryTargets(json: string, into: Set<string>): void {
 
 export function loadSerializeData(db: Database): SerializeData {
   // 1. Non-trashed blocks, plus the system-level discriminators.
-  const blocks = new Map<string, readonly [string, number]>()
+  const blocks = new Map<string, readonly [string, number, number?]>()
   const blockKinds = new Map<string, string>()
   const templateTags = new Map<string, string>()
   const templateSources = new Map<string, string>()
@@ -85,13 +85,14 @@ export function loadSerializeData(db: Database): SerializeData {
 
   for (const r of db
     .prepare(
-      'SELECT id, content, created_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning FROM blocks ' +
+      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning FROM blocks ' +
         'WHERE id NOT IN (SELECT block_id FROM trash)',
     )
     .all() as Array<{
     id: string
     content: string
     created_at: number
+    updated_at: number
     kind: string | null
     template_tag: string | null
     template_source_id: string | null
@@ -108,11 +109,10 @@ export function loadSerializeData(db: Database): SerializeData {
     if (r.template_tag !== null && r.template_tag !== '') templateTags.set(r.id, r.template_tag)
     if (r.template_source_id !== null && r.template_source_id !== '') {
       templateSources.set(r.id, r.template_source_id)
-      // A source must keep a stable :ID: or the cascade-on-delete lookup
-      // breaks when the lazy-ID rule regenerates it.
+      // A source is a heading of its own, never a value's line (`ownLine`).
       isTemplateSource.add(r.template_source_id)
     }
-    blocks.set(r.id, [r.content, r.created_at] as const)
+    blocks.set(r.id, [r.content, r.created_at, r.updated_at] as const)
   }
 
   const blockSearchQueries = new Map<string, string>(
@@ -190,7 +190,7 @@ export function loadSerializeData(db: Database): SerializeData {
       .prepare(
         'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
           'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
-          'b.created_at AS created_at ' +
+          'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
           'FROM property_definitions pd JOIN blocks b ON b.id = pd.id ' +
           'WHERE pd.id NOT IN (SELECT block_id FROM trash) ' +
           // A nameless definition nothing uses is a row the user has not
@@ -211,6 +211,7 @@ export function loadSerializeData(db: Database): SerializeData {
       values_mode: string
       suggest_saved: number
       created_at: number
+      updated_at: number
     }>
   ).map(r => ({
     id: r.id,
@@ -220,6 +221,7 @@ export function loadSerializeData(db: Database): SerializeData {
     valuesMode: r.values_mode,
     suggestSaved: r.suggest_saved !== 0,
     createdAt: r.created_at,
+    updatedAt: r.updated_at,
   }))
 
   const propDefNames = new Map(propDefs.map(d => [d.id, d.name]))
@@ -410,7 +412,6 @@ export function loadSerializeData(db: Database): SerializeData {
     blockSearchQueries,
     templateTags,
     templateSources,
-    isTemplateSource,
     notes,
     taskStates,
     closedAt,

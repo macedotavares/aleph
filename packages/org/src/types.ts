@@ -17,6 +17,8 @@ export interface OrgBlock {
   tags: string[]
   /** Epoch ms from `:CREATED:`. Null on absent or unparseable. */
   createdAt: number | null
+  /** Epoch ms from `:UPDATED:`, the last edit. Null on absent or unparseable. */
+  updatedAt: number | null
   /**
    * Raw drawer key/value pairs, reserved keys excluded, in file order.
    *
@@ -87,6 +89,7 @@ export interface OrgBlock {
 export const RESERVED_KEYS: readonly string[] = [
   'ID',
   'CREATED',
+  'UPDATED',
   'SCHEMA_KEYS',
   'SCHEMA',
   'TYPE',

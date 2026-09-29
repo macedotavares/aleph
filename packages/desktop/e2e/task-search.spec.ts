@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const SEARCH = 'tq000000-0000-4000-a000-000000000001'
@@ -96,7 +97,7 @@ test('ticking writes when it was done, and "Done in the last 7 days" finds it', 
 
     // Unticking takes the line away.
     await draft.locator(':scope > .task-checkbox').click()
-    await expect.poll(() => org(ws.dir)).toContain('**** TODO Draft the brief\n**** DONE Book the room\n')
+    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toContain('**** TODO Draft the brief\n**** DONE Book the room\n')
   } finally {
     await ws.close()
   }

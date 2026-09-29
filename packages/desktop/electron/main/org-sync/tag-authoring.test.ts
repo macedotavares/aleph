@@ -26,6 +26,7 @@ import {
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withoutPropertyDrawers } from './test-support.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const TAGS = '00000000-0000-0000-0000-000000000004'
@@ -168,7 +169,7 @@ function typeOn(ctx: Ctx, parentId: string, name: string, children: string[] = [
 describe('+ Add field / + Add template content (C1)', () => {
   it('a bare tag writes nothing until one is used', () => {
     const text = withCtx(ctx => serializeWorkspace(ctx.db))
-    expect(text).toMatch(/\*\*\*\* recipe\n\*\*\* Properties/)
+    expect(withoutPropertyDrawers(text)).toMatch(/\*\*\*\* recipe\n\*\*\* Properties/)
   })
 
   it('makes the container on first use and reuses it after', () => {
@@ -181,7 +182,8 @@ describe('+ Add field / + Add template content (C1)', () => {
     expect(first.containerCreated).toBe(true)
     expect(second.containerCreated).toBe(false)
     expect(second.containerId).toBe(first.containerId)
-    expect(text).toMatch(/\*\*\*\* recipe\n\*\*\*\*\* Fields\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:KIND: fields\n/)
+    expect(withoutPropertyDrawers(text)).toMatch(/\*\*\*\* recipe\n\*\*\*\*\* Fields\n/)
+    expect(text).toMatch(/\*\*\*\*\* Fields\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:KIND: fields\n/)
   })
 
   it('refuses a block that is not a tag', () => {

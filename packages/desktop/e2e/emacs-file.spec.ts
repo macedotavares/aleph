@@ -7,9 +7,10 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gotoSection, launchWith } from './workspace.js'
+import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
 const PLAN = 'ef000000-0000-4000-a000-0000000000f1'
 
 const SOURCE = `#+title: Notes
@@ -48,7 +49,9 @@ test('a save after an edit keeps the preamble, the planning lines and the LOGBOO
 
     const text = file()
     expect(text.startsWith('#+title: Notes\n#+startup: overview\n\n* Root\n')).toBe(true)
-    expect(text).toContain(
+    // The row's property drawer sits between the planning line and the
+    // LOGBOOK, which is note text: compare the shape without it.
+    expect(withoutPropertyDrawers(text)).toContain(
       '*** TODO Water the plants\nSCHEDULED: <2026-09-29 Tue +1w>\n:LOGBOOK:\n' +
         '- Note taken on [2026-09-28 Mon 08:00] \\\\\n  moved to the balcony\n:END:\n',
     )

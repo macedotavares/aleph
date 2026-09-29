@@ -14,9 +14,10 @@ import { getBlock, setTaskState } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { reserialize, withoutPropertyDrawers } from './test-support.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
 const HOME = '00000000-0000-0000-0000-000000000008'
 const PLUMBER = 'ee000000-0000-4000-a000-0000000000e1'
 const LINKED = 'ee000000-0000-4000-a000-0000000000e2'
@@ -68,10 +69,14 @@ const idOf = (ctx: Ctx, content: string) =>
 describe('an Emacs-edited file through load and save', () => {
   it('keeps the preamble, the planning line and a LOGBOOK drawer, byte for byte', () => {
     withCtx(SOURCE, ctx => {
+      // The rows Emacs wrote bare get their drawers on the first save; the
+      // rest of the file, the preamble, planning lines and LOGBOOK, is kept
+      // byte for byte, and from then on the file round-trips exactly.
       const first = serializeWorkspace(ctx.db)
-      expect(first).toBe(SOURCE)
+      expect(withoutPropertyDrawers(first)).toBe(withoutPropertyDrawers(SOURCE))
       loadWorkspace(ctx.db, first)
       expect(serializeWorkspace(ctx.db)).toBe(first)
+      expect(reserialize(first)).toBe(first)
       // The LOGBOOK is the note's; the planning line is not.
       expect(getBlock(ctx, PLUMBER).note).toBe(
         ':LOGBOOK:\nCLOCK: [2026-09-26 Sat 13:40]--[2026-09-26 Sat 14:05] =>  0:25\n:END:\nbring the key',
@@ -133,7 +138,8 @@ describe('an Emacs-edited file through load and save', () => {
         .all(wrapper)
       expect(kids).toEqual(['first step', 'second step'])
       const text = serializeWorkspace(ctx.db)
-      expect(text).toMatch(/\*\*\* \[\[id:[^\]]+\]\[the plan\]\]\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:END:\n\*\*\*\* first step\n\*\*\*\* second step\n/)
+      expect(text).toMatch(/\*\*\* \[\[id:[^\]]+\]\[the plan\]\]\n:PROPERTIES:\n:ID: [^\n]+\n/)
+      expect(withoutPropertyDrawers(text)).toMatch(/\*\*\* \[\[id:[^\]]+\]\[the plan\]\]\n\*\*\*\* first step\n\*\*\*\* second step\n/)
       loadWorkspace(ctx.db, text)
       expect(serializeWorkspace(ctx.db)).toBe(text)
     })

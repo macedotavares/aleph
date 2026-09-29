@@ -19,6 +19,7 @@ import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './
 import { libraryOrphans } from './library-filing.js'
 import { createPlacement, getChildren, movePlacement, pinBlock, removePlacement } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -104,8 +105,8 @@ describe('the load pass on a file written before O7', () => {
 
   it('writes the node where it lives once its entry is gone', () => {
     const text = withCtx(ctx => serializeWorkspace(ctx.db))
-    // One place and nothing linking to it: no drawer either.
-    expect(text).toContain('*** Stale\n**** stale child\n*** Task')
+    // One place: written there in full, and no link line anywhere.
+    expect(withoutPropertyDrawers(text)).toContain('*** Stale\n**** stale child\n*** Task')
     expect(text).not.toContain('[[id:' + STALE)
   })
 })

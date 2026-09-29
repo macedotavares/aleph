@@ -155,9 +155,8 @@ old MVP's thin publishing lands.
 **On knowledge:**
 
 - Everything is a block. The block is the atom of thought.
-- A block that anything points at has a stable, addressable identity. A plain
-  block earns one when something needs it (§3.2), and a published block has a
-  global address (§9.3).
+- Every block has a stable, addressable identity: its `:ID:`, kept in the
+  file (§3.2). A published block also has a global address (§9.3).
 - Every rendering of a block is the block. A clone is the node itself, shown
   in another place; the file writes the node once, in full, at its home
   (§7).
@@ -233,10 +232,10 @@ every launch.
 
 **The hierarchy.** Heading nesting is parent and child; heading sequence is
 sibling order. A block's text is its heading; lines under the heading are its
-note. A block that something needs to address carries a `:PROPERTIES:` drawer
-with its `:ID:`. A plain block has no drawer and gets a fresh UUID at every
-load. The conditions that earn a drawer are in §18.1 and `CLAUDE.md`, and no
-block gets one "for safety".
+note. Every block's heading carries a `:PROPERTIES:` drawer with its `:ID:`,
+when it was made and when it was last edited, so a block keeps its identity
+and its times across launches (since 2026-09-29). A heading with no drawer
+whose text is one link marks a placement of another block (§7.1, §18.1).
 
 **The write path.**
 
@@ -526,14 +525,12 @@ The workspace is a tree, and a graph, of blocks. A block has:
 - **A planning line**, `SCHEDULED:` or `DEADLINE:` from Emacs, kept as
   written and not editable in the app.
 - **Template marks** on a row copied from a tag's Template.
-- **An ID**, when something needs to address it. A plain block has none in
-  the file and gets a fresh UUID at every load (§3.2, §18.1).
-- **Timestamps**: `created_at` is written as `:CREATED:` (UTC, to the
-  minute) on blocks with a drawer. `updated_at` lives only in the index.
-
-A block with no drawer, and every block's `updated_at`, is re-stamped with
-the load time at every launch. That undermines the Created and Edited search
-criteria and ordering by recency, and it is filed as a bug.
+- **An ID**, written as `:ID:` in its drawer, stable across launches.
+- **Timestamps**: when it was made, `:CREATED:`, and last edited,
+  `:UPDATED:`, both in local time, to the minute. An edit to its text, note,
+  task state, tags or values moves the edited time; a move doesn't. A row
+  typed in Emacs with no `:CREATED:` takes the date of the calendar day
+  above it, or the time Aleph first loads it.
 
 Private blocks have no author: the workspace is single-user by definition.
 Published blocks carry `author_pubkey` and `signature` (phase 3, §9.3).
@@ -599,8 +596,8 @@ question.
 ### 5.4 Supertags
 
 A tag is a typed schema applied to blocks: `*** Mike  :pessoa:`. It is
-also a block, under Schema › Tags (`**** pessoa`), with no drawer: its name
-is its identity. Applying a user tag files the block in the Library (§7.2).
+also a block, under Schema › Tags (`**** pessoa`): its name is its
+identity, and its drawer, like every row's, keeps a link to it alive. Applying a user tag files the block in the Library (§7.2).
 There are no system tags. Calendar and Schema blocks stay out of the Library
 by where they sit.
 
@@ -746,7 +743,7 @@ Any content block can be a task: a checkbox between its bullet and its text,
 unticked or ticked. In the org file the state is Org's own keyword, first on
 the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`). Only
 `TODO` and `DONE`, upper case, are read; `NEXT`, `WAIT` and priorities stay
-text. A task earns no drawer for its state. Typing `[] `, `[ ] ` or `TODO `
+text. Typing `[] `, `[ ] ` or `TODO `
 first on a row, or in a hoisted title, makes one.
 
 - **Cmd+Enter** cycles, as Org's own key does: a plain row gets an unticked
@@ -777,7 +774,7 @@ is phase 1's T9.
 
 A note is plain text under a block's heading, after its drawer: a
 description, a comment, a paragraph that belongs to the row without being a
-child of it. It earns no drawer.
+child of it.
 
 - **Opening one**: Alt+Enter, the row menu's "Add note" / "Edit note", or a
   click on it. Alt+Enter or Escape returns to the row's text.
@@ -897,8 +894,8 @@ Tags | Properties, that stays at every depth inside it. It lands on Tags, and
 a change of segment is a step in Back and Forward. Schema itself is never a
 breadcrumb or a row.
 
-Tag blocks are written without a drawer, definitions are written from the
-index, and containers are known by `:KIND:` (§18.1). Schema blocks stay out
+Definitions are written from the index, and containers are known by
+`:KIND:` (§18.1). Schema blocks stay out
 of search results and out of the graph.
 
 ### 6.6 Properties
@@ -1439,8 +1436,7 @@ knowledge. The flow:
    `@alice@aleph.so/block-uuid`.
 
 Updates are manual pushes. Unpublishing removes the block from the instance;
-the org file is unaffected. A published block needs a stable `:ID:`, so being
-published will be a condition that earns a drawer (§18.1).
+the org file is unaffected.
 
 ### 9.3 Identity & Handle Resolution (phase 3)
 
@@ -2103,8 +2099,7 @@ it was; a new node starts at the centre of its placed neighbours. Dragging a
 node saves it on drop and lets its neighbours follow.
 
 Positions live in the index, keyed by block ID, so they survive a reload and
-are lost when the index is (on a workspace switch, for one). A block with no
-`:ID:` gets a new one at every load and loses its saved place. "Reset layout"
+are lost when the index is (on a workspace switch, for one). "Reset layout"
 clears them all.
 
 ### 12.6 Interaction
@@ -2352,13 +2347,16 @@ describes what it writes. A small workspace:
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
 :CREATED: [2026-09-11 Fri 09:00]
+:UPDATED: [2026-09-11 Fri 09:00]
 :END:
 ** Home
-:PROPERTIES:
-:ID: 00000000-0000-0000-0000-000000000008
-:CREATED: [2026-09-26 Sat 10:12]
-:END:
+:PROPERTIES: …
 *** Projects
+:PROPERTIES:
+:ID: 7c41…
+:CREATED: [2026-09-12 Sat 18:02]
+:UPDATED: [2026-09-28 Mon 22:40]
+:END:
 **** [[id:5b0c…][Mercury]]
 ** Library
 :PROPERTIES: …
@@ -2366,25 +2364,33 @@ describes what it writes. A small workspace:
 :PROPERTIES:
 :ID: 5b0c…
 :CREATED: [2026-09-20 Sun 16:40]
+:UPDATED: [2026-09-27 Sun 11:05]
 :estado: [[id:9e1a…][activo]]
 :END:
 A launch planned for the spring.
 **** TODO Draft the brief
+:PROPERTIES: …
 ** Calendar
 :PROPERTIES: …
 *** 2026
+:PROPERTIES: …
 **** September
+:PROPERTIES: …
 ***** 25
+:PROPERTIES: …
 ****** Call Rafael about [[id:5b0c…][Mercury]]
+:PROPERTIES: …
 ** Schema
 :PROPERTIES: …
 *** Tags
 :PROPERTIES: …
 **** project
+:PROPERTIES: …
 ***** Fields
 :PROPERTIES:
 :ID: …
 :CREATED: …
+:UPDATED: …
 :KIND: fields
 :END:
 ****** [[ref:3f2d…][estado]]
@@ -2394,15 +2400,21 @@ A launch planned for the spring.
 :PROPERTIES:
 :ID: 3f2d…
 :CREATED: …
+:UPDATED: …
 :TYPE: text
 :MULTI: false
 :VALUES: fixed
 :END:
 ***** Options
+:PROPERTIES: …
 …
 ** Favorites
 :PROPERTIES: …
 ```
+
+`:PROPERTIES: …` stands for a drawer like the one under Projects. The
+headings with no drawer, `**** [[id:5b0c…][Mercury]]` under Projects and the
+`Fields` binding, are placement lines (§7.1).
 
 **The layout.** Any lines before the first heading (a `#+title:`, a
 `#+startup:`) are kept and written back first. Then one tree, `* Root`, with
@@ -2424,7 +2436,8 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 ```
 :PROPERTIES:
 :ID: <uuid>
-:CREATED: [YYYY-MM-DD Dow HH:MM]        UTC
+:CREATED: [YYYY-MM-DD Dow HH:MM]        local time
+:UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
 :KIND: search|fields|template|options
 :QUERY: <one-line JSON>                 search nodes
 :TEMPLATE_TAG: <tag>                    template copies
@@ -2434,31 +2447,23 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :END:
 ```
 
-A property definition's drawer holds `:ID:`, `:CREATED:`, `:TYPE:`,
-`:MULTI:`, and `:VALUES: fixed|tagged` and `:SUGGEST: false` only when they
-differ from the defaults. The reserved keys are `ID CREATED SCHEMA_KEYS
-SCHEMA TYPE MULTI REQUIRED VALUES SUGGEST KIND QUERY TEMPLATE_TAG
-TEMPLATE_SOURCE`, case-sensitive. `:CREATED:` reads in four forms (with or
-without the time, RFC 3339, epoch milliseconds) and is written in the first.
+A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
+`:TYPE:`, `:MULTI:`, and `:VALUES: fixed|tagged` and `:SUGGEST: false` only
+when they differ from the defaults. The reserved keys are `ID CREATED UPDATED
+SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED VALUES SUGGEST KIND QUERY
+TEMPLATE_TAG TEMPLATE_SOURCE`, case-sensitive. The two times read in four
+forms (with or without the time, RFC 3339, epoch milliseconds) and are
+written in the first, in local time. A `:CREATED:` written in UTC before
+2026-09-29 reads as local, shifted once by the UTC offset.
 
-**A drawer is written only when needed.** A block gets one when it is:
-
-- an anchor;
-- linked to, from text, from a property value, or as a saved search's
-  target;
-- in more than one place;
-- tagged;
-- holding property values;
-- of a reserved kind;
-- a heading that is only a link and has children (a wrapper), a note, a task
-  keyword or a planning line, or whose target its parent also holds;
-- a link to a calendar year, month or day;
-- a template copy or a template source.
-
-Property definitions always get one. Tag blocks never do: a tag's name is its
-identity. Plain blocks never do, and a note earns none. `CLAUDE.md` holds the
-rule; "for safety" is never a reason. Being published will be a condition
-(phase 3).
+**Every block heading carries a drawer**, since 2026-09-29
+(`docs/plans/row-ids-and-times.md`): plain rows, tag blocks, calendar years,
+months and days, containers, definitions and anchors. A heading typed in
+Emacs with no drawer loads with a fresh `:ID:`, and the next save writes its
+drawer; with no `:CREATED:`, it takes the date of the calendar day above it,
+at midnight, or the time of that load. A second heading carrying an `:ID:`
+already loaded, which only an edit outside Aleph makes (a subtree copied in
+Emacs), loads as a copy with a fresh ID. `CLAUDE.md` holds the rules.
 
 **A note** is the body text under a heading, after its drawer and before its
 children. A line that would read as structure (`* …`, `:PROPERTIES:`, a
@@ -2491,7 +2496,7 @@ read back as several values.
 - **Library**: filed nodes, in full (§7.2).
 - **Calendar**: `*** 2026` / `**** September` / `***** 25`, in date order;
   empty levels aren't written.
-- **Schema › Tags**: one heading per tag, no drawer, holding its `Fields`
+- **Schema › Tags**: one heading per tag, holding its `Fields`
   (bindings as `[[ref:<definition>][name]]`, with `:REQUIRED:`) and its
   `Template`.
 - **Schema › Properties**: one heading per definition, written from the
@@ -2612,7 +2617,7 @@ FTS5 table with its three triggers.
 | Topic | Decision |
 |---|---|
 | Desktop framework | Electron (2026-09-11) |
-| Block ID format | UUID v4, lazy: only blocks with a drawer keep one |
+| Block ID format | UUID v4, on every block heading (2026-09-29) |
 | Canonical store | One org file per workspace |
 | Local index | SQLite through better-sqlite3, rebuilt at every launch |
 | Org parser and serializer | Hand-written, in `packages/org` |

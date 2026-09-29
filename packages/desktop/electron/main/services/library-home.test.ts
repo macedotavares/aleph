@@ -17,6 +17,7 @@ import { createBlock, createLinkTarget, getReferenceCount } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { convertToClone, getBlockReferences, getChildren, isClonePlacement, reifyPlacementToWrapper } from './placements.js'
+import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -87,10 +88,10 @@ describe('the writer', () => {
 
   it("writes a filed node's full heading in the Library, and link lines elsewhere", () => {
     const library = first.slice(first.indexOf('** Library'), first.indexOf('** Calendar'))
-    expect(library).toContain(`*** Alice  :person:\n${drawer(ALICE)}**** her own child\n`)
-    expect(library).toContain(`*** Erika  :person:\n${drawer(ERIKA)}**** what she said\n`)
-    expect(first).toContain(`** Home\n${drawer(HOME)}*** [[id:${ALICE}][Alice]]\n*** Meeting\n`)
-    expect(first).toContain(`***** 27\n****** [[id:${ERIKA}][Erika]]\n`)
+    expect(withoutPropertyDrawers(library)).toContain('*** Alice  :person:\n**** her own child\n')
+    expect(withoutPropertyDrawers(library)).toContain('*** Erika  :person:\n**** what she said\n')
+    expect(withoutPropertyDrawers(first)).toContain(`** Home\n*** [[id:${ALICE}][Alice]]\n*** Meeting\n`)
+    expect(withoutPropertyDrawers(first)).toContain(`***** 27\n****** [[id:${ERIKA}][Erika]]\n`)
   })
 
   it('writes the same file on the next save', () => {

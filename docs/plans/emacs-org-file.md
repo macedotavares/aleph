@@ -2,6 +2,8 @@
 
 How the workspace file reads in Emacs Org mode 9.x (`TASKS.md`, filed 2026-09-27): per feature, what Aleph writes, how Org reads it, and whether a rough edge is forced by a product feature or open to change. Then low-risk changes and an elisp companion.
 
+**Since 2026-09-29** every block heading carries `:ID:`, `:CREATED:` and `:UPDATED:`, in local time (`row-ids-and-times.md`). Passages below about lazy IDs, drawer-less rows and UTC predate that.
+
 **Sources.** Claims about Aleph's output cite code or fixtures as `file:line`: `org/` is `packages/org/src/`, `main/` is `packages/desktop/electron/main/`, `shared/` is `packages/shared/src/`, `src/` is `packages/desktop/src/`, `e2e/` is `packages/desktop/e2e/`. Claims marked **(Org)** come from my knowledge of Org 9.x; no Emacs was run. "What breaks after an Emacs edit" was confirmed by running a copy of `org/parse.ts` outside the repo.
 
 ## In short

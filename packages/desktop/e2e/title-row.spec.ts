@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
+import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -107,7 +108,7 @@ test('ArrowUp from the first row reaches the title, and ArrowDown comes back', a
     expect(await focused(page)).toBe('row:Hyperion')
 
     await page.waitForTimeout(1200)
-    expect(org(ws.dir)).toContain('*** -Reading list\n**** Dune')
+    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** -Reading list\n**** Dune')
   } finally {
     await ws.close()
   }
@@ -138,7 +139,7 @@ test('under a childless title, ArrowDown reaches the + and typing starts the fir
     // Leaving the row flushes its text.
     await page.keyboard.press('Escape')
     await page.waitForTimeout(1500)
-    expect(org(ws.dir)).toContain('*** Ideas\n**** first thought')
+    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Ideas\n**** first thought')
   } finally {
     await ws.close()
   }
@@ -166,7 +167,7 @@ test('Backspace at the start of the first row leaves the title alone', async () 
 
     await expect(title(page)).toHaveText('Reading list')
     await expect(text(page, 'Dune')).toBeVisible()
-    expect(org(ws.dir)).toContain('*** Reading list\n**** Dune\n**** Hyperion')
+    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Reading list\n**** Dune\n**** Hyperion')
   } finally {
     await ws.close()
   }
@@ -251,7 +252,7 @@ test('Move to… from the title moves the block, and the breadcrumbs follow it',
     await expect(page.locator('.breadcrumb-bar')).toContainText('Ideas')
     await expect(title(page)).toHaveText('Reading list')
     await page.waitForTimeout(1200)
-    expect(org(ws.dir)).toContain('*** Ideas\n**** Reading list\n***** Dune')
+    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Ideas\n**** Reading list\n***** Dune')
   } finally {
     await ws.close()
   }
@@ -277,7 +278,7 @@ test('Delete from the title returns to the parent, and undo brings it back', asy
     await page.keyboard.press('Meta+z')
     await expect(text(page, 'Reading list')).toBeVisible()
     await page.waitForTimeout(1500)
-    expect(org(ws.dir)).toContain('*** Reading list\n**** Dune\n**** Hyperion')
+    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Reading list\n**** Dune\n**** Hyperion')
   } finally {
     await ws.close()
   }
