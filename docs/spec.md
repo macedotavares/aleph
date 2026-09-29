@@ -1617,7 +1617,7 @@ One row, in order:
 |---|---|
 | Default | — |
 | Hover | nothing on the row; what it reveals (the reference count, a chip's cross) switches instantly |
-| Focused | the caret alone, in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move) |
+| Focused | the caret, in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move), and the bullet one ink step up; no background |
 | Selected | the accent at 12% behind the row |
 | Collapsed | a faint disc behind the bullet |
 | Hoisted | the block becomes the page's title, under its breadcrumbs |

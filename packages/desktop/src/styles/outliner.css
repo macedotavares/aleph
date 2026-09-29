@@ -303,6 +303,26 @@ body.outliner-dnd-active * {
   color: var(--accent-hover);
 }
 
+/* The active row, the one holding focus, marks itself in the gutter: its
+   bullet takes the ink hover gives it, one step up, and the row paints no
+   background (D32). A block bullet only (`data-glyph`), so the add row's +
+   keeps its own focus style. */
+.outline-item-row:focus-within > .outline-item-toggle > .outline-item-bullet[data-glyph] {
+  color: var(--ink-faint);
+}
+
+.outline-item-row:focus-within > .outline-item-toggle > .outline-item-bullet[data-glyph].is-line {
+  color: var(--ink-muted);
+}
+
+.outline-item-row:focus-within > .outline-item-toggle:is(.tag-tinted, .template-tinted) > .outline-item-bullet[data-glyph] {
+  color: var(--accent);
+}
+
+.outline-item-row:focus-within > .outline-item-toggle:is(.tag-tinted, .template-tinted) > .outline-item-bullet[data-glyph].is-line {
+  color: var(--accent-hover);
+}
+
 /* Block context menu — portalled to <body>, opened on right-click of any
    block row. Position is set inline (top/left) by the ContextMenu primitive. */
 .block-context-menu {
