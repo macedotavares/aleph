@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -17,6 +18,9 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // The scrim, and the field on it, fade out together.
+  const backdropRef = useRef<HTMLDivElement>(null)
+  useOverlayLeave(backdropRef)
   const { navigateToBlock, navigateToTag } = useNavigationContext()
 
   const results = useSearchBlocks(query.trim() ? query : null)
@@ -91,6 +95,7 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
 
   return (
     <div
+      ref={backdropRef}
       className="global-search-backdrop"
       onMouseDown={e => {
         if (e.target === e.currentTarget) onClose()

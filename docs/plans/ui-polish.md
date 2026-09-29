@@ -2,7 +2,9 @@
 
 Roadmap Part 5, stage U1, from the author's design brief (2026-09-27).
 
-**Status: written 2026-09-28, overnight, awaiting review.** No
+**Status: written 2026-09-28, overnight. U2 shipped 2026-09-29 (§5, "U2,
+as built"); the motion language now lives in `design-system.md` (Token
+layers, Motion).** At the time of writing, no
 implementation code changed. The questions at the end come before U2.
 
 The brief asks for eight things; each has a section below, in its order.
@@ -127,7 +129,9 @@ paragraph in `design-system.md`, and the tokens follow.
    (position, size) moves on a spring. Opacity and colour tween on the
    tokens. A spring keeps its velocity when a new target arrives, so a held
    Tab or Cmd+Shift+↓ bends smoothly into the next move; a tween restarts
-   from standstill and stutters.
+   from standstill and stutters. *(Measured in U2: motion's layout
+   animations take no velocity, so rows don't carry it; see "U2, as
+   built".)*
 6. **Ambient is quick or instant.** Focus, selection, press and hover
    change instantly or over `quick`. No springs, no travel.
 7. **Reduced motion keeps the meaning.** Travel and scale stop. Fades stay,
@@ -283,6 +287,52 @@ Effort is Claude-Code-paced.
    in `TASKS.md`: a short horizontal shake on a gesture that does nothing
    on purpose; under reduced motion, a brief tint. The toast half is a new
    primitive and waits for its `design-system.md` entry.
+
+### U2, as built (2026-09-29)
+
+Items 1 and 6 shipped on 2026-09-28 (D24, D25). Items 2–5 shipped together,
+with the motion language and its tokens moved into `design-system.md`.
+Measured with Playwright probes against the packaged app.
+
+- **Hygiene.** 24 literal durations, eight more than counted here: the
+  graph's seven and the segmented control. Colour and border fades went
+  onto `quick`; what travels (the sidebar, the drop line, the graph's
+  toggle knob) onto the CSS row spring. The add row's + and label, and the
+  required word, switch instantly on the row's hover. The clone warning's
+  CSS reads its hold from `CLONE_WARNING_HOLD_MS`, which also times its
+  unmount. Two notes here were out of date: the pill caret's gate shipped
+  with D24, and the "mirroring the real-pill rule" comment is right (the
+  rule it names sits above it).
+- **Springs.** Rows, the add row and search clauses move on `SPRING.row`,
+  the hoist title on `SPRING.view`. The hope in rule 5 doesn't hold for
+  rows: motion starts every layout animation from rest (`velocity: 0` in
+  its projection code), so a held key still slows at each hand-off. It is
+  smoother all the same. Five Cmd+Shift+↓ presses 110 ms apart: the largest
+  frame-to-frame change of speed fell from 9.9 px to 3.4 px, the top speed
+  from 10.4 to 5.8 px a frame, near-stalls from 7 to 4. At 40–70 ms both
+  curves show single frames of 11–14 px as commits land; one-commit
+  structural edits (U3a) are where that goes.
+- **Overlay exits.** The "one presence wrapper" became an inert copy (D29).
+  Overlays are mounted conditionally one or two components above the
+  primitive that paints them, and some callers unmount by returning null,
+  so `AnimatePresence` would have meant wrapping 20-odd call sites and
+  keeping each live overlay, with its listeners and focus, mounted through
+  its exit. Instead the primitive leaves a clone behind that fades and
+  removes itself, and React removes the live overlay at once as before.
+  The clones play in a closed shadow root carrying the page's rules, where
+  no lookup finds them: kept beside the overlay, a clone made a spec that
+  reopened a picker at once find two search inputs.
+  The origin follows the anchor in all five primitives, and the confirm
+  dialog and the graph preview leave too. Measured: the copy is gone
+  ~140 ms after Escape, and focus is back on the row.
+- **The task tick.** The check is a font glyph, with no stroke to draw, so
+  it wipes in left to right (`clip-path`) over `base` after the fill's
+  `quick` fade. The strike-through and muted ink fade over `quick`.
+- **Reduced motion** (§7, question 4). `--motion-base` and `--motion-slow`
+  fall to `quick` and `--motion-travel` to 0; moving keyframes are
+  redefined as fades; `tween()` caps JS fades at `quick`. Measured: a
+  menu's entrance is an opacity-only 120 ms fade, its exit the same, the
+  sidebar's transition 0 s.
 
 ### Deeper investments (U3): need groundwork first
 

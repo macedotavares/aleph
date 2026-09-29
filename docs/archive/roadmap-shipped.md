@@ -1148,3 +1148,22 @@ moved:
   the hoist morph (Styling; notes at
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
+
+## Phase 1, U2 — the polish plan's quick wins (✅ shipped 2026-09-29)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **U2 first.** The quick wins left from U1: CSS and tokens, one PR, and
+  every surface built after it inherits them. U1 recommends doing them now.
+  Its two questions were answered on 2026-09-29.
+
+What shipped (`docs/plans/ui-polish.md` §5, items 2–5): the motion language
+and its tokens in `design-system.md` (Token layers, Motion), with springs for
+row travel (`SPRING.row`, `SPRING.view`, `--motion-travel` and
+`--ease-spring`); reduced motion that keeps fades at `quick` and stops
+travel; every literal duration on a token, and the row-hover fades instant;
+overlays that grow from their anchor and leave as an inert copy (D29); and
+the task tick drawing in (D23). Measured in the packaged app: a row's spring
+starts from rest at each new target, since motion's layout animations take no
+velocity, so a held Cmd+Shift+↓ is smoother than the tween (largest change of
+speed 3.4 px a frame against 9.9) but still slows at each hand-off.

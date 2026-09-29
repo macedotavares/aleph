@@ -21,7 +21,10 @@ export function TaskCheckbox({ state, onToggle }: { state: TaskState; onToggle: 
         onToggle()
       }}
     >
-      {done && <span className="material-symbols-rounded task-checkbox-check" aria-hidden>check</span>}
+      {/* Always there, and clipped away while open, so a tick draws it in
+          on a transition. A glyph mounted by the tick, or a row that loads
+          already done, would have nothing to transition from. */}
+      <span className="material-symbols-rounded task-checkbox-check" aria-hidden>check</span>
     </button>
   )
 }

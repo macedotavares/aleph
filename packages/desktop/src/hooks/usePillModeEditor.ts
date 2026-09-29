@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { renderEditorHtml } from '../lib/editor-dom.js'
 import { isModKey } from '../lib/keys.js'
+import { CLONE_WARNING_HOLD_MS, MOTION } from '../lib/motion.js'
 
-// Window between focus and the first input event during which we'll fire
-// the "editing in N places" warning. Keeps it transient — the badge
-// shows briefly, then disappears even if the user keeps typing.
-const CLONE_WARNING_MS = 2500
+// How long the "editing in N places" warning stays mounted: its hold, then
+// its fade out, which the badge's CSS runs on the same numbers. Keeps it
+// transient — the badge shows briefly, then disappears even if the user
+// keeps typing.
+const CLONE_WARNING_MS = CLONE_WARNING_HOLD_MS + MOTION.flow * 1000
 
 // Owns the entire clone-pill editing contract for a single row's
 // contentEditable div:

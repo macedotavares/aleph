@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { MONTH_NAMES } from '../lib/calendar.js'
+import { popFrom } from '../lib/overlay-motion.js'
 import { localDataService } from '../services/local-data-service.js'
 
 interface CalendarDatePickerProps {
@@ -38,9 +40,12 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
   const [viewMonth, setViewMonth] = useState(initial.getMonth())
 
   const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number }>({
+  useOverlayLeave(ref)
+  const [pos, setPos] = useState<{ left: number; top: number; origin: string; popDy: string }>({
     left: anchorRect.left,
     top: anchorRect.bottom + 4,
+    origin: '0px 0px',
+    popDy: '-2px',
   })
 
   // Clamp into the viewport once we know our size. Same pattern as ContextMenu.
@@ -53,14 +58,19 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
     const margin = 8
     let left = anchorRect.left
     let top = anchorRect.bottom + 4
+    let flipped = false
     if (left + rect.width + margin > vw) {
       left = Math.max(margin, vw - rect.width - margin)
     }
     if (top + rect.height + margin > vh) {
       // Flip above the anchor when there's no room below.
       top = Math.max(margin, anchorRect.top - rect.height - 4)
+      flipped = true
     }
-    setPos({ left, top })
+    // It grows from the trigger's edge it opened at.
+    const anchor = { x: anchorRect.left, y: flipped ? anchorRect.top : anchorRect.bottom }
+    const { transformOrigin, popDy } = popFrom(anchor, { left, top, height: rect.height })
+    setPos({ left, top, origin: transformOrigin, popDy })
   }, [anchorRect])
 
   useEffect(() => {
@@ -149,7 +159,13 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
     <div
       ref={ref}
       className="overlay-surface calendar-date-picker"
-      style={{ position: 'fixed', left: pos.left, top: pos.top }}
+      style={{
+        position: 'fixed',
+        left: pos.left,
+        top: pos.top,
+        transformOrigin: pos.origin,
+        '--pop-dy': pos.popDy,
+      } as CSSProperties}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="calendar-date-picker-header">

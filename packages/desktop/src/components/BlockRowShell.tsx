@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode, Ref } from 'react'
 import { rowKeyFor } from '../lib/row-key.js'
 import { AnimatePresence, motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
-import { MOTION } from '../lib/motion.js'
+import { SPRING, tween } from '../lib/motion.js'
 
 interface BlockRowShellProps {
   // 28px ellipsis/actions column. Pass `null` to render an empty column for
@@ -173,7 +173,9 @@ export function BlockRowShell({
       className={itemClassName ? `outline-item ${itemClassName}` : 'outline-item'}
       {...(layoutId !== undefined ? { layoutId } : {})}
       layout="position"
-      transition={{ duration: MOTION.base, ease: MOTION.ease }}
+      // Travel springs (motion rule 5): a held Tab or Cmd+Shift+↓ flows from
+      // one move into the next.
+      transition={SPRING.row}
     >
       <div
         className={rowClasses.join(' ')}
@@ -240,7 +242,7 @@ export function BlockRowShell({
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: MOTION.base, ease: MOTION.ease }}
+                transition={tween()}
                 style={{ overflow: 'hidden' }}
               >
                 {below}

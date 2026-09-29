@@ -63,7 +63,7 @@
   stroke: var(--rule-strong);
   stroke-width: 1;
   opacity: 1;
-  transition: stroke 120ms ease, opacity 120ms ease;
+  transition: stroke var(--motion-quick) var(--ease-out), opacity var(--motion-quick) var(--ease-out);
 }
 
 .graph-edge--supertag {
@@ -73,11 +73,11 @@
 
 .graph-node {
   cursor: pointer;
-  transition: opacity 120ms ease;
+  transition: opacity var(--motion-quick) var(--ease-out);
 }
 
 .graph-node circle {
-  transition: stroke-width 120ms ease, fill 120ms ease, stroke 120ms ease;
+  transition: stroke-width var(--motion-quick) var(--ease-out), fill var(--motion-quick) var(--ease-out), stroke var(--motion-quick) var(--ease-out);
 }
 
 /* Greyscale defaults — colour-coding is reserved for the hover-highlight
@@ -108,7 +108,7 @@
   fill: var(--ink-muted);
   pointer-events: none;
   user-select: none;
-  transition: fill 120ms ease;
+  transition: fill var(--motion-quick) var(--ease-out);
   display: none;
 }
 
@@ -296,7 +296,7 @@
   flex: none;
   border-radius: var(--radius-round);
   background: var(--rule-strong);
-  transition: background 120ms ease;
+  transition: background var(--motion-quick) var(--ease-out);
 }
 
 .graph-toggle--on {
@@ -322,7 +322,7 @@
   border-radius: 50%;
   background: var(--color-bg);
   box-shadow: var(--shadow-sm);
-  transition: transform 120ms ease;
+  transition: transform var(--motion-travel) var(--ease-spring);
   pointer-events: none;
 }
 
@@ -352,7 +352,7 @@
   font-size: var(--text-sm);
   cursor: pointer;
   text-align: left;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
 }
 
 .graph-controls-action:hover {

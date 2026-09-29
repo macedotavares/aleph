@@ -352,17 +352,71 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 /* Popovers, menus and autocompletes scale up a hair from where they were
-   summoned. The movement is small on purpose: it says "this came from there"
-   without making the person wait for it. */
+   summoned, and leave the same way, faster: they arrive over `base` and
+   leave over `quick` (motion rule 4). The movement is small on purpose: it
+   says "this came from there" without making the person wait for it.
+   "There" is the host's `transform-origin`, the point it opened from
+   (lib/overlay-motion.ts), and `--pop-dy` starts it 2px towards that point:
+   from above for an overlay below its anchor, from below for one that
+   flipped above it. */
 @keyframes aleph-pop {
   from {
     opacity: 0;
-    transform: scale(0.97) translateY(-2px);
+    transform: scale(0.97) translateY(var(--pop-dy, -2px));
   }
   to {
     opacity: 1;
     transform: none;
   }
+}
+@keyframes aleph-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(var(--pop-dy, -2px));
+  }
+}
+@keyframes aleph-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes aleph-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes aleph-pop {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes aleph-leave {
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+/* A closing overlay leaves as an inert copy of itself (lib/overlay-motion.ts).
+   React has already removed the live one, so focus, blur and every listener
+   behave as they did when overlays vanished at once; the copy only fades.
+   It takes no pointer, and nothing inside it starts an animation of its
+   own. */
+[data-leaving] {
+  pointer-events: none;
+}
+[data-leaving] * {
+  animation: none;
+}
+.overlay-surface[data-leaving],
+[data-leaving] .overlay-surface,
+[data-leaving] .global-search-modal {
+  animation: aleph-leave var(--motion-quick) var(--ease-out) forwards;
+}
+.confirm-backdrop[data-leaving],
+.global-search-backdrop[data-leaving] {
+  animation: aleph-fade-out var(--motion-quick) var(--ease-out) forwards;
 }
 
 /* Legacy membership list, kept for the surfaces that are NOT rendered
@@ -414,17 +468,6 @@
   transform-origin: top left;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :where(.overlay-surface) {
-    animation: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-menu {
-    animation: none;
-  }
-}
 
 /* ──────────────────────────────────────────────────────────────────────────
    Outline row rhythm
@@ -471,6 +514,13 @@
   from {
     opacity: 0;
     translate: 0 -2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes aleph-tooltip-in {
+    from {
+      opacity: 0;
+    }
   }
 }
 
@@ -536,8 +586,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .outline-item-children--fade {
-    animation: none;
+  @keyframes aleph-expand {
+    from {
+      opacity: 0;
+    }
   }
 }
 
@@ -970,9 +1022,9 @@
   font-size: var(--text-small);
   color: var(--ink-ghost);
   cursor: pointer;
-  transition:
-    background var(--motion-quick) var(--ease-out),
-    color var(--motion-quick) var(--ease-out);
+  /* The row's hover darkens the word, so its colour switches instantly
+     (rule 3); the wash of pointing at the word itself fades. */
+  transition: background var(--motion-quick) var(--ease-out);
 }
 
 .outline-item-row:hover .binding-required-word,
@@ -1006,6 +1058,7 @@
 .confirm-backdrop {
   position: fixed;
   inset: 0;
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1075,7 +1128,7 @@
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-base);
   cursor: pointer;
-  transition: background 0.12s ease-out, color 0.12s ease-out;
+  transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
 }
 
 .segmented-option:hover:not(.segmented-option--selected) {

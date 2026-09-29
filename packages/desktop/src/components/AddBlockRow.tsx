@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
-import { MOTION } from '../lib/motion.js'
+import { SPRING } from '../lib/motion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 
 interface AddBlockRowProps {
@@ -179,7 +179,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
     <motion.div
       className="outline-item"
       layout="position"
-      transition={{ duration: MOTION.base, ease: MOTION.ease }}
+      transition={SPRING.row}
     >
       <div
         ref={rowRef}

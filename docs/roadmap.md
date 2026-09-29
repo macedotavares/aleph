@@ -42,7 +42,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish is partly shipped: the breathing caret, the visual bell and the hoist morph. Next: the rest of U2, after two of U1's questions. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). Next: U3a, one-commit structural edits. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -119,13 +119,11 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 → U3a → T8 → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
+U2 ✅ → U3a → T8 → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
 ```
 
 Rationale:
-- **U2 first.** The quick wins left from U1: CSS and tokens, one PR, and
-  every surface built after it inherits them. U1 recommends doing them now.
-  Its two questions were answered on 2026-09-29.
+- **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
 - **U3a next.** One-commit structural edits fix visible glitches (a merge's
   doubled text, a split's vanishing tail, two live `layoutId`s for a frame),
   and they are the groundwork for row entrances and live drag.
@@ -159,8 +157,8 @@ The next schema-changing PR splits it, or says why not.
 From the author's design brief of 2026-09-27. U1, the plan, is
 [`plans/ui-polish.md`](./plans/ui-polish.md): an inventory measured in the
 running app, a motion language, the caret, the technical approach, and a
-prioritised list. The motion language moves into `design-system.md` (rules 3
-and 4 there are its seed) once the plan is approved.
+prioritised list. The motion language moved into `design-system.md`
+(Token layers, Motion) with U2, on 2026-09-29.
 
 Shipped from the plan on 2026-09-28: the breathing caret in the accent colour
 (U2 item 1, design-system D24), the visual bell (U2 item 6, D25), and the
@@ -170,7 +168,7 @@ anything moves.
 | Stage | What | Size | Status |
 |---|---|---|---|
 | U1 | The plan | S | ✅ written 2026-09-28 |
-| U2 | The quick wins left: hygiene (literal durations onto the tokens, the row-hover fades instant), springs for row travel, overlay exits and their origin, the task tick | S–M | open; its questions answered 2026-09-29 |
+| U2 | The quick wins left: hygiene (literal durations onto the tokens, the row-hover fades instant), springs for row travel, overlay exits and their origin, the task tick | S–M | ✅ shipped 2026-09-29 |
 | U3a | One-commit structural edits (the plan's deeper item 2) | M | open |
 | U3b | Row entrances and exits, undo shows what it changed, view-level transitions, collapse without the wait (deeper items 3, 5, 6, 7), and the drawn caret if its shape still matters | M–L | open |
 | — | Live drag and drop (deeper item 4) | L | with virtualization (Parked) |

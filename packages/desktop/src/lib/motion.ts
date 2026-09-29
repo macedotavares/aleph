@@ -17,3 +17,36 @@ export const MOTION = {
   /** cubic-bezier(0.16, 0.84, 0.28, 1) — matches `--ease-out`. */
   ease: [0.16, 0.84, 0.28, 1] as [number, number, number, number],
 }
+
+// Travel springs, state tweens (docs/design-system.md, motion rule 5).
+// Whatever goes somewhere moves on a spring. One from rest starts gently and
+// settles without an edge, so a held Tab or Cmd+Shift+↓ flows from move to
+// move, where the `ease-out` tween leapt to full speed at every press. A
+// layout animation doesn't carry velocity into the next one (motion starts
+// each from rest), so a row still slows at each hand-off. `visualDuration`
+// is the time until the motion looks finished; the tail runs on unseen. No
+// bounce: a row that wobbles reads as imprecise. `--motion-travel` and
+// `--ease-spring` in tokens.css are `row` run to rest, for the few travels
+// drawn in CSS.
+export const SPRING = {
+  /** A row that moves: Tab, a move, the siblings of a row that came or went. */
+  row: { type: 'spring', visualDuration: MOTION.base, bounce: 0 },
+  /** View-level travel: the hoist title's morph. */
+  view: { type: 'spring', visualDuration: MOTION.flow, bounce: 0 },
+} as const
+
+const reducedMotion =
+  typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+
+/** A tween for what fades or grows in place. Under reduced motion a fade
+ *  stays, at `quick` (motion rule 7), which is what the CSS tokens do. Read
+ *  at render, so a change of the setting reaches the next animation. */
+export function tween(duration: number = MOTION.base) {
+  const reduced = reducedMotion?.matches === true
+  return { duration: reduced ? Math.min(duration, MOTION.quick) : duration, ease: MOTION.ease }
+}
+
+/** The "editing in N places" badge holds this long, then fades out over
+ *  `flow` (`--motion-slow`). The badge passes it to its CSS, and the hook
+ *  that shows it unmounts it once the fade is over. */
+export const CLONE_WARNING_HOLD_MS = 2200

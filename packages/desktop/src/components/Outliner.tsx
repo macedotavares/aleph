@@ -1,7 +1,7 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
-import { MOTION } from '../lib/motion.js'
+import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
@@ -398,7 +398,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       initial={flying ? false : { opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: MOTION.base, ease: MOTION.ease }}
+      transition={tween()}
       onContextMenu={handleContextMenu}
       onMouseDown={(e) => {
         // The title is as wide as its text (the morph measures it), so a

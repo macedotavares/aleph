@@ -1,8 +1,10 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { usePortalTarget } from '../hooks/usePortalTarget.js'
+import { popFrom } from '../lib/overlay-motion.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { OutlineItem } from './OutlineItem.js'
 
@@ -35,17 +37,23 @@ export function GraphNodePreview({
   onPointerLeave,
   onHoist,
 }: GraphNodePreviewProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  useOverlayLeave(ref)
   const state = usePortalTarget(blockId)
   if (state.status !== 'ready') return null
   const { target } = state
   const left = Math.max(MARGIN, Math.min(x + 16, window.innerWidth - WIDTH - MARGIN))
   const top = Math.max(MARGIN, Math.min(y + 16, window.innerHeight * 0.4))
   const collapseKey = `graphpreview:${blockId}`
+  // It grows from the pointer. Its height isn't known before it renders, so
+  // the drop runs down unless the pointer sits below its top edge.
+  const { transformOrigin, popDy } = popFrom({ x, y }, { left, top, height: 0 })
 
   return createPortal(
     <div
+      ref={ref}
       className="overlay-surface graph-preview"
-      style={{ left, top, width: WIDTH }}
+      style={{ left, top, width: WIDTH, transformOrigin, '--pop-dy': popDy } as CSSProperties}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onContextMenu={(e) => e.preventDefault()}

@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
+import { popFrom } from '../lib/overlay-motion.js'
 
 interface ContextMenuProps {
   // Viewport-relative coordinates (typically the right-click event's
@@ -27,10 +29,17 @@ let closeOpenMenu: (() => void) | null = null
 
 // Generic right-click / contextual popup primitive. Portals to <body>,
 // closes on outside-mousedown or Escape, and clamps within the viewport
-// after measuring its own size on first paint.
+// after measuring its own size on first paint. It grows from (x, y), wherever
+// the clamp put it, and leaves back towards it.
 export function ContextMenu({ x, y, onClose, children, className, anchorRef }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number }>({ left: x, top: y })
+  useOverlayLeave(ref)
+  const [pos, setPos] = useState<{ left: number; top: number; origin: string; popDy: string }>({
+    left: x,
+    top: y,
+    origin: '0px 0px',
+    popDy: '-2px',
+  })
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -47,7 +56,8 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
       y + rect.height + margin > vh
         ? Math.max(margin, vh - rect.height - margin)
         : y
-    setPos({ left, top })
+    const { transformOrigin, popDy } = popFrom({ x, y }, { left, top, height: rect.height })
+    setPos({ left, top, origin: transformOrigin, popDy })
   }, [x, y])
 
   const onCloseRef = useRef(onClose)
@@ -105,7 +115,13 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
       // behind it showed through at full contrast and its items sat on top of
       // the rows beneath.
       className={className ? `overlay-surface ${className}` : 'overlay-surface'}
-      style={{ position: 'fixed', left: pos.left, top: pos.top }}
+      style={{
+        position: 'fixed',
+        left: pos.left,
+        top: pos.top,
+        transformOrigin: pos.origin,
+        '--pop-dy': pos.popDy,
+      } as CSSProperties}
       onContextMenu={(e) => e.preventDefault()}
     >
       {children}

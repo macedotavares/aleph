@@ -17,7 +17,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
 1. **U2**, the polish plan's quick wins left ([`docs/plans/ui-polish.md`](docs/plans/ui-polish.md) §5).
-   - [ ] [IMPROVEMENT] U2: literal durations onto the motion tokens and the row-hover fades instant, springs for row travel, overlay exits that leave toward their origin, the task tick drawing in.
+   - [x] [IMPROVEMENT] U2: literal durations onto the motion tokens and the row-hover fades instant, springs for row travel, overlay exits that leave toward their origin, the task tick drawing in.
+     Status: shipped 2026-09-29. Menus, pickers, dialogs and search grow from where they opened and fade back towards it; a tick draws its check in; reduced motion keeps short fades. Row springs are smoother under a held key, but still slow at each press: motion restarts layout animations from rest (`docs/plans/ui-polish.md`, "U2, as built").
 2. **U3a**, one-commit structural edits.
    - [ ] [IMPROVEMENT] Every structural edit lands in one commit, as Tab does: merge, indent and move of a selection, Move to…, drop, and undo's refetch. It removes a merge's doubled text and a split's vanishing tail (the plan's deeper item 2).
 3. **T8**, table view in search nodes.

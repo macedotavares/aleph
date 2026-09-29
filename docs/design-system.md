@@ -165,6 +165,65 @@ Two invariants worth keeping:
   `primitives.css`, which loads last; a size set in `outliner.css` loses
   silently, which is how the original 17px declaration there became fiction.
 
+### Motion ✅ (added 2026-09-29)
+
+The motion language from the polish plan (`docs/plans/ui-polish.md` §2),
+taken with its questions 3 and 4 on 2026-09-29. Seven rules; the second and
+third are the direction's rules 3 and 4 below. Code cites them as "motion
+rule N".
+
+1. **Typing is still.** Nothing animates because of a keystroke inside a
+   row's text: characters, caret moves within the row, text selection, a
+   row growing as its text wraps, a link turning into a pill.
+2. **Motion answers an action.** A user action or an arriving result starts
+   motion. Nothing loops except the caret. Whatever an outline row's hover
+   changes switches instantly.
+3. **The moved thing carries the move.** A structural change animates the
+   row that moved; the container it lands in appears at full size, silent.
+4. **Arrive at base, leave at quick.** Entrances take `base`; exits take
+   `quick`. Something the next view replaces has no exit: the new view is
+   the answer.
+5. **Travel springs, state tweens.** Anything that goes somewhere (position,
+   size) moves on a spring; opacity and colour tween on the tokens. A spring
+   from rest starts gently and settles without an edge, so a held Tab or
+   Cmd+Shift+↓ flows from move to move, where the `ease-out` tween leapt to
+   full speed at each press. Measured 2026-09-29, five presses 110 ms apart:
+   the largest frame-to-frame change of speed fell from 9.9 px to 3.4 px, and
+   the top speed from 10.4 to 5.8 px a frame. motion starts every layout
+   animation from rest (`velocity: 0` in its projection code), so a row
+   still slows at each hand-off: velocity is not carried from one press to
+   the next, as the plan had assumed. At a fast key repeat (40–70 ms) both
+   curves show single frames of 11–14 px as the commits land.
+6. **Ambient is quick or instant.** Focus, selection, press and hover change
+   instantly or over `quick`. No springs, no travel.
+7. **Reduced motion keeps the meaning.** Travel and scale stop. Fades stay,
+   at `quick`, since a dissolve still says what changed.
+
+| Token | CSS | JS (`lib/motion.ts`) | For |
+|---|---|---|---|
+| quick | `--motion-quick` 120ms | `MOTION.quick` | Ambient state, exits, fades |
+| base | `--motion-base` 180ms | `MOTION.base` | Entrances, fades |
+| slow | `--motion-slow` 280ms | `MOTION.flow` | Slow fades: the graph's backdrop, the clone warning leaving |
+| row spring | `--motion-travel` 400ms with `--ease-spring` | `SPRING.row`: `visualDuration` 0.18, no bounce | A row that moves; in CSS the sidebar, the drop line, the graph's toggle knob |
+| view spring | none | `SPRING.view`: 0.28, no bounce | The hoist title's morph |
+
+`visualDuration` is when a spring looks finished; its tail runs on unseen.
+`--ease-spring` is `SPRING.row` sampled into a `linear()` curve, and the
+400ms is its run to rest, so the pair is always written together:
+`var(--motion-travel) var(--ease-spring)`. JS fades take `tween()`, which
+caps them at `quick` under reduced motion.
+
+**Reduced motion.** `--motion-base` and `--motion-slow` fall to `quick`, and
+`--motion-travel` to 0. Keyframes that move as they fade (`aleph-pop`,
+`aleph-leave`, `aleph-expand`, the tooltip's and the clone warning's) are
+redefined as fades under the same query, beside their definitions. In JS,
+`MotionConfig reducedMotion="user"` stops transforms and layout, and
+`tween()` keeps the fades short.
+
+**No literal durations.** Three stay, each for its reason: the pill caret's
+blink under reduced motion (1.06 s, the system caret's rate), the bell's
+320 ms (D25), and the caret's breath, on its own tokens (D24).
+
 ---
 
 ## Primitives (catalogued, not implemented)
@@ -364,12 +423,13 @@ during inventory:
 | **D20**. Fields picker entries | ✅ shipped 2026-09-24 | On the mention popup's surface and item rules. Name left; type (and "on N #tag blocks") as a muted `--ink-faint` word on the right, never a chip — the revived `.property-name-suggestion` layout. A bound entry is greyed and inert (`.field-candidate.is-bound`); Create sits last in the accent. `docs/plans/fields-property-picker.md`. |
 | **D21**. The shared picker | ✅ shipped 2026-09-25 | `components/picker/`: `PickerPopover` (a search box over a list, on `PortaledAutocomplete`, so D15's floor paints it) and `ChipPicker` (chips plus a `+ <noun>` trigger). Search-clause values and tags use it, and so does `move to…`. `.search-clause-suggestions` / `.search-clause-suggestion` became `.picker-popover` / `.picker-item`; O2b added `.is-muted` entries (an option nobody uses), `.picker-item-row` / `.picker-item-meta` for a count on the right in `--ink-faint` (a word, never a chip), `single` mode, and `chip--muted` for a stale chip. Inside `.search-clause-values` a chip grows downward and breaks inside its text (a value can be a paragraph); a clause row keeps grip, clause and remove on one line and wraps inside the clause; clause fields and a clause's date pill sit at `--text-small`, like the selects beside them; a chosen entry takes a check mark, and the keyboard row is `.is-active`, so the two states no longer share one background. The empty line lost its italic. `docs/plans/o2-popover-picker-consolidation.md`. |
 | **D22**. Home, and the Library's orphans | ✅ shipped 2026-09-26 | O7, `docs/plans/o7-home-and-library.md`. No new primitive. **Home** is a sidebar destination, first, with Material Symbols `home`. **The orphan marker** is a trailing "Orphan" chip on the row (`chip chip--muted row-inline-chip`, class hook `.library-orphan-chip`), through the row's `trailingChips` decoration like the type-mismatch chip; the tooltip says why ("Nothing links here, and it has no place outside the Library"), and the row's text stays at full strength. **The filter** is `SegmentedControl` in `.library-filter` under the Library title; it scrolls with the list. An empty Orphans list is one `.outliner-empty` line, "No orphans.". **The Library root has no `+` row**, since the Library files itself. **Move to…** offers Today and Home by default and never the Library. Deleting a used Library row asks through `ConfirmDialog`. |
-| **D23**. Task checkbox and the count of finished tasks | ✅ shipped 2026-09-26 | O8, `docs/plans/o8-task-blocks.md`. **The checkbox** (`TaskCheckbox`, `.task-checkbox`) is a new control: a 14px box with a `--ink-faint` 1.5px edge and `--radius-xs` corners, the accent edge on hover, filled `--accent` with the `check` glyph in `--accent-on` when ticked. It sits between the bullet and the text, its centre on the row's first text line (`--row-first-line-center`), and is 18px beside a hoisted title. The bullet beside it stays the custom SVG. **A finished task** is struck through (`--ink-faint` line) and drawn in `--ink-muted`. **The count** ("2/5") is a word in `--ink-faint` at `--text-small`, drawn as `::after` on the row's text from `data-task-count` (a row's text cell passes it down as `--task-count`), so it follows the last word and wraps with it; inline-block, so a struck row doesn't strike it. No chip. |
+| **D23**. Task checkbox and the count of finished tasks | ✅ shipped 2026-09-26 | O8, `docs/plans/o8-task-blocks.md`. **The checkbox** (`TaskCheckbox`, `.task-checkbox`) is a new control: a 14px box with a `--ink-faint` 1.5px edge and `--radius-xs` corners, the accent edge on hover, filled `--accent` with the `check` glyph in `--accent-on` when ticked. It sits between the bullet and the text, its centre on the row's first text line (`--row-first-line-center`), and is 18px beside a hoisted title. The bullet beside it stays the custom SVG. **A finished task** is struck through (`--ink-faint` line) and drawn in `--ink-muted`. **The count** ("2/5") is a word in `--ink-faint` at `--text-small`, drawn as `::after` on the row's text from `data-task-count` (a row's text cell passes it down as `--task-count`), so it follows the last word and wraps with it; inline-block, so a struck row doesn't strike it. No chip. **The tick** (U2, 2026-09-29): the check draws in, left to right, over `base` once the fill's `quick` fade is in, as a `clip-path` transition on a glyph that is always rendered, so a row that loads already done doesn't replay it. The strike-through and the muted ink fade in over `quick`; an open task (`.has-task`) carries the line in transparent ink, since a line can't fade in from none. Unticking takes the check at once, and under reduced motion the check appears at once. |
 | **D24**. The caret | ✅ shipped 2026-09-28 | `docs/plans/ui-polish.md` §3. Every caret is the accent (`--caret-color`) and breathes: it fades to `--caret-floor` (12 %) and back over `--caret-breath` (1.2 s), ease-in-out. The native caret does it with `caret-animation: manual` and a keyframe on `caret-color` (`aleph-caret-breathe`, global.css), on the focused editor only, since a `caret-color` loop on every row would restyle the outline each frame. The drawn caret (`.pill-caret`) breathes on opacity with the same tokens. Typing or moving the caret holds it solid for 600 ms (`useCaretHold`, `data-caret-hold`), as the system caret does. Under reduced motion both blink as the system draws it. A rule that hides the caret says `animation: none` beside `caret-color: transparent`, because an animation beats a declaration. Open: the 3 px rounded caret needs a drawn caret (the plan's option B; question 5). |
 | **D25**. The visual bell | ✅ shipped 2026-09-28 | `docs/plans/ui-polish.md` §5, U2 item 6. A gesture refused on purpose (Tab on a first row, Enter, Backspace or Delete at the top of the Library, Shift+Tab at the root, a move past the end of a list, Shift+Enter under a value that is no node) shakes its row: `aleph-bell`, 320 ms on the `ease-in-out` curve, on the CSS `translate` property so it composes with the `transform` motion writes during a layout animation. `lib/row-bell.ts` sets `data-bell` on the row (a data attribute, so a re-render's `className` can't strip it) and lets a running shake finish, so a held key shakes once per cycle. Under reduced motion, a brief `--accent-wash` on the row. The boundary at the very top of the outline stays silent, so holding Backspace doesn't shake the first row. No message: a toast or status line is a new primitive and waits for its own entry. |
 | **D26**. The tooltip | ✅ shipped 2026-09-28 | Every `title` in the app shows in one tooltip, the graph's inverted one: `--ink` behind `--color-surface-3` text, `--radius-lg`, `--text-sm`, 280px at most, `--shadow-md`. One rule in primitives.css serves `.app-tooltip` and `.graph-tooltip` (the ratchet's inverted-tooltip exception now names both). `TooltipLayer`, mounted once, takes over native tooltips with no change at the call sites: while the pointer is on a titled element, that title and every title around it move to `data-tip`, so Chromium has nothing to show, and they come back when the pointer leaves. A title that repeats the element's own text, shown in full, is not shown (a breadcrumb crumb that fits; one cut short still shows its whole label). It shows after 600 ms of rest, at once for 400 ms after the last one closed (moving along a row of controls), below the element or above it near the window's foot, clamped 8px from the edges. It fades in over `--motion-quick` with a 2px drop and closes at once on a press, a key, a scroll or the pointer leaving; above every overlay (z-index 1200). |
 | **D27**. The tag chip on hover | ✅ shipped 2026-09-28 | `TagChip`, one component for a row's tags and a hoisted title's. The whole chip opens the tag, and its name takes no underline. On hover the remove cross takes the icon's slot outside the fill, and the fill shrinks to the name: the chip's own background goes, and a `::before` layer paints `--accent-wash` from after the cross, since a background can't start partway into its box with rounded ends. The left padding moves to the cross's right (`--space-3`), so the chip keeps its width and the name stays put. The read-only chip in suggestion rows is unchanged. `e2e/tag-chip.spec.ts`. |
 | **D28**. Chrome takes no selection | ✅ shipped 2026-09-28 | `body` sets `user-select: none`, and `:where([contenteditable]:not([contenteditable='false']), input, textarea)` sets it back to `text`, at zero specificity so a rule that turns selection off on one editor (a pill row) still wins. A drag or Cmd+A selects only what a person types into; labels, headings, breadcrumbs, menus and portaled overlays never show a selection, as in a Mac app. The two dozen per-element `user-select: none` rules that predate it still stand and are now redundant outside editors. `e2e/chrome-selection.spec.ts`. |
+| **D29**. Overlays arrive and leave | ✅ shipped 2026-09-29 | `docs/plans/ui-polish.md` §5, U2 item 4. Every overlay grows from the point it was summoned from (the click, the caret, the trigger's edge) and leaves back towards it: its host sets `transform-origin` there and `--pop-dy` to the side it opened on (`popFrom`, `lib/overlay-motion.ts`), so a menu clamped at the window's edge or an autocomplete flipped above the caret still comes out of its anchor. In, `aleph-pop` over `base`; out, `aleph-leave` over `quick` (a fade and a 0.97 scale). **Leaving is an inert copy.** When an overlay primitive unmounts (`useOverlayLeave`, in `ContextMenu`, `PortaledAutocomplete`, `CalendarDatePicker`, `ConfirmDialog`, `GraphNodePreview` and `GlobalSearch`), a clone of it plays the leave and removes itself, while React removes the live overlay at once as before. No call site changed, and focus, blur cleanup and outside clicks behave as they did. The clones play in one closed shadow root in `<body>`, inert and hidden from assistive tech, which carries a copy of the page's rules; every overlay is `position: fixed`, so a clone computes the same styles and sits where its overlay sat (measured against the live overlay: no difference but the live one's focus ring). No lookup reaches into a closed root, so `document.querySelector`, the focus keeper and Playwright see the overlay gone at once: the first build kept the clone beside the overlay, and a spec that reopened a picker while its clone faded failed on two `.picker-search` inputs. A clone keeps its scroll offsets and starts no animation of its own. The search scrim and the confirm backdrop fade in and out; the blur's radius never animates. Under reduced motion both directions are fades at `quick`. |
 | **D10**. Collapse the duplicated dark palette | open | The dark tokens are written twice: once under `[data-theme='dark']` and once under the `prefers-color-scheme` block, because a media condition cannot join a selector list. They are identical today and `src/styles/tokens.test.ts` fails if they drift. The real fix is the CSS `light-dark()` function, which states both values in the light block and collapses the other two, leaving one place to edit. Chromium has supported it since 123, so Electron can take it whenever this is worth the churn. |
 
 ### The direction
@@ -389,6 +449,8 @@ overturned something the app was doing:
    row — fifty-odd lavender objects with nowhere for the eye to rest. Those
    are information, not actions, so they sit quiet and only the *notable*
    state (multi-valued) keeps the accent.
+The motion language (Token layers, Motion) builds on 3 and 4.
+
 3. **Motion answers an action.** Expanding, opening and pressing animate,
    because they show what changed. Whatever an outline row's hover changes
    switches instantly: its highlight, and the reference count brightening.

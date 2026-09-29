@@ -5,6 +5,8 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { popFrom } from '../lib/overlay-motion.js'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { chromeInset } from '../lib/chrome.js'
 import { isModKey } from '../lib/keys.js'
@@ -128,6 +130,7 @@ export function PortaledAutocomplete({
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
+  useOverlayLeave(popupRef)
   const capRef = useRef<number | null>(null)
   const updateRef = useRef<(() => void) | null>(null)
 
@@ -175,9 +178,16 @@ export function PortaledAutocomplete({
             },
           }),
         ],
-      }).then(({ x, y }) => {
+      }).then(({ x, y, placement }) => {
         popup.style.left = `${x}px`
         popup.style.top = `${y}px`
+        // It grows from the anchor's edge it opened at: the bottom, or the
+        // top once flip() put it above.
+        const at = reference.getBoundingClientRect()
+        const anchor = { x: at.left, y: placement.startsWith('top') ? at.top : at.bottom }
+        const { transformOrigin, popDy } = popFrom(anchor, { left: x, top: y, height: popup.offsetHeight })
+        popup.style.transformOrigin = transformOrigin
+        popup.style.setProperty('--pop-dy', popDy)
         // Revealed only once positioned, so it never paints at 0,0 first.
         popup.style.visibility = 'visible'
       })

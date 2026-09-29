@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 
 // The app's modal confirmation, for a delete that reaches what the user
 // cannot see from where they are standing.
@@ -37,6 +38,9 @@ export function ConfirmDialog({
   destructive?: boolean
 }) {
   const confirmRef = useRef<HTMLButtonElement>(null)
+  // The backdrop, and the dialog on it, fade out together.
+  const backdropRef = useRef<HTMLDivElement>(null)
+  useOverlayLeave(backdropRef)
 
   // Focus lands on Cancel's neighbour, not on Cancel: the user opened this by
   // asking to delete, so Enter should complete the gesture they started.
@@ -58,7 +62,7 @@ export function ConfirmDialog({
   }, [onCancel])
 
   return createPortal(
-    <div className="confirm-backdrop" onMouseDown={onCancel}>
+    <div ref={backdropRef} className="confirm-backdrop" onMouseDown={onCancel}>
       <div
         className="overlay-surface confirm-dialog"
         role="alertdialog"

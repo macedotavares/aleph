@@ -233,7 +233,7 @@ body.outliner-dnd-active * {
   border-radius: 1px;
   z-index: 999;
   pointer-events: none;
-  transition: transform 80ms ease-out, width 80ms ease-out;
+  transition: transform var(--motion-travel) var(--ease-spring), width var(--motion-travel) var(--ease-spring);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
@@ -271,7 +271,7 @@ body.outliner-dnd-active * {
   z-index: 999;
   pointer-events: none;
   box-sizing: border-box;
-  transition: transform 80ms ease-out, width 80ms ease-out, height 80ms ease-out;
+  transition: transform var(--motion-travel) var(--ease-spring), width var(--motion-travel) var(--ease-spring), height var(--motion-travel) var(--ease-spring);
 }
 
 .outliner-dnd-drop-on.is-invalid {
@@ -882,7 +882,12 @@ body.outliner-dnd-active * {
   pointer-events: none;
   white-space: nowrap;
   z-index: 100;
-  animation: clone-edit-warning-in 160ms ease-out, clone-edit-warning-out 280ms ease-in 2.2s forwards;
+  /* It arrives, holds for `--clone-warning-hold` (set on the badge from
+     `CLONE_WARNING_HOLD_MS` in lib/motion.ts), and fades out; the hook that
+     shows it unmounts it on the same number, so the two clocks can't drift. */
+  animation:
+    clone-edit-warning-in var(--motion-base) var(--ease-out),
+    clone-edit-warning-out var(--motion-slow) var(--ease-in-out) var(--clone-warning-hold) forwards;
 }
 
 @keyframes clone-edit-warning-in {
@@ -896,8 +901,11 @@ body.outliner-dnd-active * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .clone-edit-warning {
-    animation: none;
+  @keyframes clone-edit-warning-in {
+    from { opacity: 0; }
+  }
+  @keyframes clone-edit-warning-out {
+    to { opacity: 0; }
   }
 }
 
@@ -1391,7 +1399,7 @@ body.outliner-dnd-active * {
   text-align: left;
   font: inherit;
   color: var(--ink);
-  transition: background 80ms, border-color 80ms;
+  transition: background var(--motion-quick) var(--ease-out), border-color var(--motion-quick) var(--ease-out);
 }
 
 .workspace-setup-btn:hover:not(:disabled) {
@@ -1473,7 +1481,7 @@ body.outliner-dnd-active * {
   /* Matches the rows below it — it draws the same hover chip in the same
      column, and two radii there read as a mistake. */
   border-radius: var(--radius-md);
-  transition: background 0.1s, color 0.1s;
+  transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
 }
 
 .sidebar-workspace-trigger:hover:not(:disabled) {
@@ -1524,6 +1532,9 @@ body.outliner-dnd-active * {
   background: var(--scrim);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
+  /* The scrim fades in; the blur's radius never animates, which is the
+     costly part (docs/plans/ui-polish.md, the inventory). */
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1534,6 +1545,9 @@ body.outliner-dnd-active * {
 .global-search-modal {
   width: 100%;
   max-width: 560px;
+  /* The field drops in from the top of the window, where Cmd+F summons it. */
+  animation: aleph-pop var(--motion-base) var(--ease-out);
+  transform-origin: top center;
   background: var(--color-bg);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
@@ -1934,9 +1948,10 @@ body.outliner-dnd-active * {
   padding-bottom: var(--row-text-pad);
 }
 
+/* What the row's hover changes switches instantly, like the highlight beside
+   it (design-system.md, rule 3): the + and its label. */
 .outline-item-add-row .outline-item-add-toggle {
   color: var(--rule-strong);
-  transition: color 0.1s;
 }
 
 .outline-item-add-row:hover .outline-item-add-toggle {
@@ -1963,7 +1978,6 @@ body.outliner-dnd-active * {
   padding-top: var(--row-text-pad);
   line-height: var(--leading-base);
   color: var(--ink-faint);
-  transition: color 0.1s;
 }
 
 .outline-item-add-row:hover .outline-item-add-label {
@@ -2050,7 +2064,7 @@ body.outliner-dnd-active * {
   background: var(--color-bg);
   z-index: -1;
   pointer-events: none;
-  transition: left 0.15s;
+  transition: left var(--motion-travel) var(--ease-spring);
 }
 
 .app-layout--sidebar-hidden::before {
@@ -2109,7 +2123,7 @@ body.outliner-dnd-active * {
   /* Sits above .main-titlebar so its right edge "pushes" the button row
      during the open/close animation rather than letting it ride on top. */
   z-index: 22;
-  transition: transform 0.15s;
+  transition: transform var(--motion-travel) var(--ease-spring);
 }
 
 .sidebar--hidden {
@@ -2158,7 +2172,7 @@ body.outliner-dnd-active * {
   background: transparent;
   user-select: none;
   -webkit-user-select: none;
-  transition: left 0.15s;
+  transition: left var(--motion-travel) var(--ease-spring);
   /* New stacking context so ::before's z-index: -1 stays inside this box. */
   isolation: isolate;
 }
@@ -2203,7 +2217,7 @@ body.outliner-dnd-active * {
      nothing under the bar, so the chrome should be invisible rather than a
      faint band across an empty page. App.tsx flips the attribute. */
   opacity: 0;
-  transition: opacity 0.12s ease-out, left 0.15s;
+  transition: opacity var(--motion-quick) var(--ease-out), left var(--motion-travel) var(--ease-spring);
 }
 
 .main-titlebar[data-chrome='frosted']::before {
@@ -2225,7 +2239,7 @@ body.outliner-dnd-active * {
   width: 0;
   height: 100%;
   flex-shrink: 0;
-  transition: width 0.15s;
+  transition: width var(--motion-travel) var(--ease-spring);
 }
 
 .app-layout--sidebar-hidden .main-traffic-gap {
@@ -2298,7 +2312,7 @@ body.outliner-dnd-active * {
      a capsule — which is not what the platform draws, and at four rows in a
      column the capsules chain into a lozenge stack. */
   border-radius: var(--radius-md);
-  transition: background 0.1s, color 0.1s;
+  transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
   /* The Calendar item is a <div role="button"> (it nests a real button
      inside), and divs don't carry the native "labels aren't selectable"
      behavior that real <button>s do — double-clicking the label would
@@ -2371,7 +2385,7 @@ body.outliner-dnd-active * {
   font-size: var(--icon-md);
   line-height: 1;
   opacity: 0;
-  transition: opacity 0.1s, background 0.1s, color 0.1s;
+  transition: opacity var(--motion-quick) var(--ease-out), background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
 }
 
 .sidebar-item:hover .sidebar-item-action,
@@ -2475,7 +2489,7 @@ body.outliner-dnd-active * {
   /* Transition lives on the base rule so it applies in both directions
      (open → hidden AND hidden → open), staying in sync with the sidebar
      and main-titlebar transitions. */
-  transition: padding-left 0.15s;
+  transition: padding-left var(--motion-travel) var(--ease-spring);
   /* Deliberately absent: transform, filter, contain, will-change, isolation.
      Any of them makes this element the containing block for fixed
      descendants, which would drop the graph view into the 720px content
@@ -3811,14 +3825,38 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
+  /* The tick draws in, left to right, the way a check is written: over
+     `base`, once the fill is in (D23). Unticking takes it at once. */
+  clip-path: inset(0 100% 0 0);
 }
 
-/* A finished task: its text struck through and muted. What is under it is
-   left as it is. */
+.task-checkbox.is-done .task-checkbox-check {
+  clip-path: inset(0);
+  transition: clip-path var(--motion-base) var(--ease-out) var(--motion-quick);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-checkbox.is-done .task-checkbox-check {
+    transition: none;
+  }
+}
+
+/* A finished task: its text struck through and muted, both fading in over
+   `quick`. What is under it is left as it is. An open task carries the
+   line in transparent ink, so ticking it changes colours only, which
+   transition (a line can't fade in from none). */
+.outline-item-row.has-task > .block-title-cell .block-editor-input,
+.outline-item-row.has-task > .block-title-cell .pill-widget,
+.hoist-title-morph.has-task .hoist-title {
+  text-decoration: line-through transparent;
+  transition:
+    color var(--motion-quick) var(--ease-out),
+    text-decoration-color var(--motion-quick) var(--ease-out);
+}
+
 .outline-item-row.is-task-done > .block-title-cell .block-editor-input,
 .outline-item-row.is-task-done > .block-title-cell .pill-widget,
 .hoist-title-morph.is-task-done .hoist-title {
-  text-decoration: line-through;
   text-decoration-color: var(--ink-faint);
   color: var(--ink-muted);
 }

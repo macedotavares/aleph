@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
+import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
@@ -2174,11 +2175,12 @@ export function OutlineItem({
       parentBlockId={parentBlockId}
       dndDisabled={!decoration.draggable}
       pillMode={isPill || isVirtualPill}
-      {...((isPill && isEditingPill) || isVirtualPill || taskState === 'done'
+      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null
         ? {
             rowClassName: [
               isPill && isEditingPill ? 'is-pill-editing' : null,
               isVirtualPill ? 'is-virtual-pill' : null,
+              taskState !== null ? 'has-task' : null,
               taskState === 'done' ? 'is-task-done' : null,
             ].filter(Boolean).join(' '),
           }
@@ -2291,7 +2293,11 @@ export function OutlineItem({
             </div>
           )}
           {showCloneEditWarning && liveRenderingCount > 1 && (
-            <div className="clone-edit-warning" aria-hidden>
+            <div
+              className="clone-edit-warning"
+              style={{ '--clone-warning-hold': `${CLONE_WARNING_HOLD_MS}ms` } as CSSProperties}
+              aria-hidden
+            >
               editing in {liveRenderingCount} places
             </div>
           )}

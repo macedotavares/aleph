@@ -1991,7 +1991,8 @@ it came from, or the path a References entry names; Cmd+. reads it from the
 rows around the focused one. The node's home path is used when no row is
 behind the hoist, for a value with no place of its own, and for a pill click.
 Unhoisting returns along the path, and the title flies back into its row (a
-FLIP over 280 ms, both ways; under reduced motion it appears). Whether the
+FLIP on a spring that looks settled at 280 ms, both ways; under reduced
+motion it appears). Whether the
 trail should mean where you came from or where the node lives, in every case,
 is an open question.
 
@@ -2184,8 +2185,10 @@ Cmd+A. Every `title` in the app shows in its own tooltip.
 
 Light and dark, following the system by default, with the choice in the
 profile menu, applied before the first paint and passed to the system so
-native controls match. Motion follows `prefers-reduced-motion`. Tokens,
-primitives and the motion language are in `docs/design-system.md`.
+native controls match. Motion follows `prefers-reduced-motion`: travel and
+scale stop, and fades stay, short. Menus, pickers and dialogs grow from where
+they were opened and fade back towards it as they close. Tokens, primitives
+and the motion language are in `docs/design-system.md`.
 
 ### 13.5 Global Search
 

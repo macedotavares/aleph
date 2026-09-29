@@ -1,6 +1,6 @@
 import { animate, motion, useMotionValue, type MotionStyle } from 'motion/react'
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { MOTION } from '../lib/motion.js'
+import { SPRING } from '../lib/motion.js'
 import { morphOrigin } from '../lib/hoist-morph.js'
 
 interface BlockTitleTextProps {
@@ -69,9 +69,8 @@ export function BlockTitleText({
     x.set(dx)
     y.set(dy)
     el.style.transform = `translateX(${dx}px) translateY(${dy}px)`
-    const transition = { duration: MOTION.flow, ease: MOTION.ease }
-    void animate(x, 0, transition)
-    void animate(y, 0, transition)
+    void animate(x, 0, SPRING.view)
+    void animate(y, 0, SPRING.view)
     // Once, for the mount the navigation made.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

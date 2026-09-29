@@ -7,7 +7,7 @@ import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { MOTION } from '../lib/motion.js'
+import { SPRING } from '../lib/motion.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { SearchClauseRow } from './SearchClauseRow.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
@@ -676,7 +676,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
               <motion.div
                 key={clause.id}
                 layout="position"
-                transition={{ duration: MOTION.base, ease: MOTION.ease }}
+                transition={SPRING.row}
               >
                 <SearchClauseRow
                   clause={clause}

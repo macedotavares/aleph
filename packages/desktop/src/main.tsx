@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { MotionConfig } from 'motion/react'
 import App from './App.js'
 import { DataVersionProvider } from './contexts/DataVersion.js'
-import { MOTION } from './lib/motion.js'
+import { tween } from './lib/motion.js'
 import { applyStoredThemeEarly } from './hooks/useTheme.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
 import './styles/tokens.css'
@@ -18,7 +18,7 @@ listenForGraphChanges()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <MotionConfig reducedMotion="user" transition={{ duration: MOTION.base, ease: MOTION.ease }}>
+    <MotionConfig reducedMotion="user" transition={tween()}>
       <DataVersionProvider>
         <App />
       </DataVersionProvider>

@@ -181,6 +181,15 @@
   --ease-out: cubic-bezier(0.16, 0.84, 0.28, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
+  /* Travel springs, state tweens. Whatever goes somewhere in CSS (the
+     sidebar, the drop line, a toggle's knob) moves on the row spring of
+     lib/motion.ts (`SPRING.row`: looks finished at 180ms, no bounce), run to
+     rest: 400ms along a curve sampled from it. Always the pair:
+     `var(--motion-travel) var(--ease-spring)`. Printed by motion's
+     `spring({ keyframes: [0, 1], visualDuration: 0.18, bounce: 0 })`. */
+  --motion-travel: 400ms;
+  --ease-spring: linear(0, 0.2531, 0.5773, 0.7868, 0.8991, 0.9541, 0.9797, 0.9912, 0.9963, 0.9984, 0.9993, 1, 1);
+
   /* ── Caret ─────────────────────────────────────────────────────────────
      The caret breathes: it fades to `--caret-floor` and back over
      `--caret-breath`, in the accent. Typing or moving it holds it solid
@@ -343,10 +352,14 @@
   }
 }
 
+/* Reduced motion keeps the meaning (motion rule 7): travel and scale stop,
+   and fades stay, at `quick`, since a dissolve still says what changed.
+   Keyframes that move as they fade are redefined under the same query, as
+   fades alone, next to where they are defined. */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-quick: 0ms;
-    --motion-base: 0ms;
-    --motion-slow: 0ms;
+    --motion-base: var(--motion-quick);
+    --motion-slow: var(--motion-quick);
+    --motion-travel: 0ms;
   }
 }
