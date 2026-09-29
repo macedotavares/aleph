@@ -37,6 +37,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_block: (c, x) => blocks.getBlock(c, a(x, 'id')),
   get_placement_count: (c, x) => blocks.getPlacementCount(c, a(x, 'id')),
   get_rendering_count: (c, x) => blocks.getRenderingCount(c, a(x, 'id')),
+  get_place_count: (c, x) => blocks.getPlaceCount(c, a(x, 'id')),
   get_reference_count: (c, x) => blocks.getReferenceCount(c, a(x, 'id')),
   is_clone_placement: (c, x) => placements.isClonePlacement(c, a(x, 'placementId')),
   link_unlinked_mention: (c, x) =>

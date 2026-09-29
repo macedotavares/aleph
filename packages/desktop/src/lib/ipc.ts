@@ -129,6 +129,10 @@ export async function getRenderingCount(id: string): Promise<number> {
   return invoke<number>('get_rendering_count', { id })
 }
 
+export async function getPlaceCount(id: string): Promise<number> {
+  return invoke<number>('get_place_count', { id })
+}
+
 export async function getReferenceCount(id: string): Promise<number> {
   return invoke<number>('get_reference_count', { id })
 }

@@ -162,6 +162,8 @@ export interface LocalDataService {
   getBlockProperties(blockId: string): Promise<BlockProperty[]>
   getPlacementCount(blockId: string): Promise<number>
   getRenderingCount(blockId: string): Promise<number>
+  /** Renderings less the Library entry: the places an edit reaches (D3). */
+  getPlaceCount(blockId: string): Promise<number>
   getReferenceCount(blockId: string): Promise<number>
   /** Whether a placement renders as a clone (docs/plans/library-home-clones.md, D4). */
   isClonePlacement(placementId: string): Promise<boolean>
@@ -314,6 +316,7 @@ class ElectronLocalDataService implements LocalDataService {
   getBlockProperties(blockId: string) { return ipc.getBlockProperties(blockId) }
   getPlacementCount(blockId: string) { return ipc.getPlacementCount(blockId) }
   getRenderingCount(blockId: string) { return ipc.getRenderingCount(blockId) }
+  getPlaceCount(blockId: string) { return ipc.getPlaceCount(blockId) }
   isClonePlacement(placementId: string) { return ipc.isClonePlacement(placementId) }
   getReferenceCount(blockId: string) { return ipc.getReferenceCount(blockId) }
   addPropertyValue(propertyId: string, value: string, refBlockId: string | null) {

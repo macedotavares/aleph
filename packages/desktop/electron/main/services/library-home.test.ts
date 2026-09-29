@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { createBlock, createLinkTarget, getReferenceCount } from './blocks.js'
+import { createBlock, createLinkTarget, getPlaceCount, getReferenceCount } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { convertToClone, getBlockReferences, getChildren, isClonePlacement, reifyPlacementToWrapper } from './placements.js'
@@ -119,6 +119,15 @@ describe('the Library entry in counts and lists', () => {
       // Alice: Home, the meeting, and Bob's mention.
       expect(getReferenceCount(ctx, ALICE)).toBe(3)
       expect(getChildren(ctx, HOME).find(c => c.block.id === ALICE)?.referenceCount).toBe(3)
+    })
+  })
+
+  it('leaves the places an edit reaches, so one place besides it is no warning', () => {
+    withCtx((ctx) => {
+      // Carol: Home, and her Library entry.
+      expect(getPlaceCount(ctx, CAROL)).toBe(1)
+      // Alice: Home and the meeting, and her Library entry.
+      expect(getPlaceCount(ctx, ALICE)).toBe(2)
     })
   })
 

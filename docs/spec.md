@@ -1275,7 +1275,9 @@ selected pill fills with the accent.
 **Editing through a clone:**
 
 - **A double-click** edits the node's own text, everywhere it appears. The
-  first keystroke shows "editing in N places" for 2.5 s.
+  first keystroke shows "editing in N places" for 2.5 s. N counts the
+  node's places without its Library entry, so a node with one place besides
+  the Library shows nothing.
 - **Typing beside the pill** makes a new block that holds the link and the
   typed character, separated by a space. The node is untouched; the row is
   now a mention.
@@ -1623,7 +1625,7 @@ One row, in order:
 | Hoisted | the block becomes the page's title, under its breadcrumbs |
 | Clone | a diamond bullet; the text is a pill (§7.4) |
 | Pill selected | filled with the accent |
-| Editing through a clone | "editing in N places", for 2.5 s |
+| Editing through a clone | "editing in N places", for 2.5 s; N leaves out the Library entry, so a node with one place besides it shows nothing |
 | Task done | struck through and muted |
 | Template copy | the second bullet tint |
 | Orphan | an "Orphan" chip (§7.3) |

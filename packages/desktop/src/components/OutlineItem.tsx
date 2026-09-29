@@ -583,6 +583,10 @@ export function OutlineItem({
   )
   const [liveReferenceCount, setLiveReferenceCount] = useState(item.referenceCount)
   const [liveIsClone, setLiveIsClone] = useState(item.isClone ?? false)
+  // The places an edit reaches, the Library entry left out (D3): what the
+  // "editing in N places" warning counts. Zero until it arrives, so the
+  // warning never shows off a count that includes the Library.
+  const [livePlaceCount, setLivePlaceCount] = useState(0)
   const placementId = item.placement?.id ?? null
   useEffect(() => {
     let cancelled = false
@@ -590,12 +594,14 @@ export function OutlineItem({
       localDataService.getRenderingCount(item.block.id),
       localDataService.getReferenceCount(item.block.id),
       placementId === null ? Promise.resolve(false) : localDataService.isClonePlacement(placementId),
+      localDataService.getPlaceCount(item.block.id),
     ])
-      .then(([rendering, refs, clone]) => {
+      .then(([rendering, refs, clone, places]) => {
         if (cancelled) return
         setLiveRenderingCount(rendering)
         setLiveReferenceCount(refs)
         setLiveIsClone(clone)
+        setLivePlaceCount(places)
       })
       .catch(() => {
         // Block missing — leave snapshots as-is; the row is on its way out.
@@ -1809,7 +1815,7 @@ export function OutlineItem({
     // A tag row shows its name with spaces (`displayTagName`); the block
     // keeps the Org form, and leaving the row stores it (`commitTagName`).
     blockContent: isTagBlock ? displayTagName(liveBlockContent) : liveBlockContent,
-    warningCount: liveRenderingCount,
+    warningCount: livePlaceCount,
     onDetach: onDeleteRow,
     onReifyOnType: onReifyOnTypeRow,
     onTagKey: openTagInputOnPillTarget,
@@ -2339,13 +2345,13 @@ export function OutlineItem({
               {decoration.trailingChips}
             </div>
           )}
-          {showCloneEditWarning && liveRenderingCount > 1 && (
+          {showCloneEditWarning && livePlaceCount > 1 && (
             <div
               className="clone-edit-warning"
               style={{ '--clone-warning-hold': `${CLONE_WARNING_HOLD_MS}ms` } as CSSProperties}
               aria-hidden
             >
-              editing in {liveRenderingCount} places
+              editing in {livePlaceCount} places
             </div>
           )}
           {shownTags.length > 0 && (

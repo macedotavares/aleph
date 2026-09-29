@@ -1160,6 +1160,16 @@ export function getRenderingCount(ctx: Ctx, id: string): number {
 }
 
 /**
+ * The places an edit to this block reaches: its renderings, less its Library
+ * entry, which is the node's home and not a place the user put it
+ * (docs/plans/library-home-clones.md, D3). Drives the "editing in N places"
+ * warning, so a node with one place besides the Library doesn't warn.
+ */
+export function getPlaceCount(ctx: Ctx, id: string): number {
+  return getRenderingCount(ctx, id) - batchLibraryFiled(ctx, [id]).size
+}
+
+/**
  * Count placements that anchor this block somewhere in the tree. Used to
  * drive the property-value clone-bullet decision: a value pointing to a
  * block with `>= 1` placement is shared with the rest of the workspace
