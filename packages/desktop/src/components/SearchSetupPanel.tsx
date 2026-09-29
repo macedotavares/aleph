@@ -9,6 +9,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { SPRING } from '../lib/motion.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
 import { SearchClauseRow } from './SearchClauseRow.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
 import { formatPropertyName } from '../lib/property-display.js'
@@ -638,8 +639,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
   return (
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Search" />
-      {!collapsed && (
-        <div className="outline-item-children outline-item-children--fade">
+      <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade">
           <div
             className="search-setup-panel"
             onDragOver={handlePanelDragOver}
@@ -757,8 +757,7 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
               </DashedAddButton>
             </div>
           </div>
-        </div>
-      )}
+      </CollapsibleBody>
     </div>
   )
 }

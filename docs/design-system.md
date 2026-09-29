@@ -207,9 +207,12 @@ rule N".
 2. **Motion answers an action.** A user action or an arriving result starts
    motion. Nothing loops except the caret. Whatever an outline row's hover
    changes switches instantly. A row travels only in the commit of an edit
-   or a collapse (`useRowTravel` in `DataVersion.tsx`, the row's
-   `layoutDependency`); a view loading, a list arriving after its rows, a
-   filter or a navigation puts rows in place without travel (2026-09-29).
+   (`useRowTravel` in `DataVersion.tsx`, the row's `layoutDependency`), and
+   so does the References section, as one piece; a view loading, a list
+   arriving after its rows, a filter or a navigation puts rows in place
+   without travel. A collapse moves no row either: what collapses (a row's
+   children, a disclosure's panel) shrinks and grows on a tween and pushes
+   what is below (`CollapsibleBody`, 2026-09-29).
 3. **The moved thing carries the move.** A structural change animates the
    row that moved; the container it lands in appears at full size, silent.
 4. **Arrive at base, leave at quick.** Entrances take `base`; exits take

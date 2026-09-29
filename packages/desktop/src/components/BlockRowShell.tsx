@@ -1,9 +1,10 @@
 import type { MouseEvent, ReactNode, Ref } from 'react'
 import { rowKeyFor } from '../lib/row-key.js'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useRowTravel } from '../contexts/DataVersion.js'
-import { SPRING, tween } from '../lib/motion.js'
+import { SPRING } from '../lib/motion.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
 
 interface BlockRowShellProps {
   // 28px ellipsis/actions column. Pass `null` to render an empty column for
@@ -158,10 +159,10 @@ export function BlockRowShell({
   // - `layout="position"` animates only position changes (Y/X), never size.
   //   Size-animating a wrapper that contains text makes motion fall back
   //   to `transform: scale()`, which visibly stretches the text glyphs
-  //   during the transition. We don't want that. The wrapper's height
-  //   changes (e.g. on collapse) snap instantly; its NEW POSITION is what
-  //   smoothly animates, which is what matters for "rows below slide up
-  //   when a parent collapses".
+  //   during the transition. We don't want that. A new position animates:
+  //   a row that moved, and the rows an inserted or removed row shifts.
+  //   The rows below a collapse aren't among them; the children body's
+  //   tween pushes them.
   // - `layoutId` (when caller supplies it) lets motion treat an unmounted
   //   row and a freshly-mounted row with the same id as the SAME element,
   //   capturing the unmounted row's last bounding box and animating the
@@ -169,8 +170,8 @@ export function BlockRowShell({
   //   "row slides to its new home" effect this way, without the
   //   duplicate / flicker bugs that AnimatePresence on the children
   //   container caused.
-  // - `layoutDependency` limits both to the commits of an edit or a
-  //   collapse (`useRowTravel`). Without it motion measured a row at every
+  // - `layoutDependency` limits both to the commits of an edit
+  //   (`useRowTravel`). Without it motion measured a row at every
   //   render and animated whatever had moved it: a list arriving after its
   //   rows, a header mounting above them, a filter dropping the rows around
   //   one (measured 2026-09-29: 37 px, 86 px, 757 px).
@@ -225,10 +226,11 @@ export function BlockRowShell({
           inside it while the real row landed below.
 
           Hence the two levels. `hasBelow` mounts and unmounts the
-          AnimatePresence itself, so a subtree that arrives enters with
+          CollapsibleBody itself, so a subtree that arrives enters with
           `initial={false}` (no entrance) and one that leaves goes with
           its host, instantly and without an exit. `collapsed` drives the
-          child inside it, which is the only transition that animates.
+          body inside it, which is the only transition that animates, and
+          which pushes the rows below: a collapse needs no row travel.
 
           When `asyncBelow` is set (portal expansion), skip the height
           animation entirely: motion measures the natural height once at
@@ -242,21 +244,9 @@ export function BlockRowShell({
         )
       ) : (
         hasBelow && (
-          <AnimatePresence initial={false}>
-            {!collapsed && (
-              <motion.div
-                key="children"
-                className="outline-item-children"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={tween()}
-                style={{ overflow: 'hidden' }}
-              >
-                {below}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <CollapsibleBody open={!collapsed} className="outline-item-children" clipAlways>
+            {below}
+          </CollapsibleBody>
         )
       )}
     </motion.div>

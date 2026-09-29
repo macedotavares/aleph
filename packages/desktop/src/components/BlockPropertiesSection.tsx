@@ -7,6 +7,7 @@ import { useTags } from '../hooks/useTags.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertyField } from './PropertyField.js'
 import { DashedAddButton } from './buttons/DashedAddButton.js'
@@ -71,8 +72,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   return (
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
-      {!collapsed && (
-        <div className="outline-item-children outline-item-children--fade">
+      <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade">
           {trayDefs.length > 0 && (
             <div className="property-tray dashed-add-row">
               {trayDefs.map((def) => (
@@ -179,8 +179,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
               )
             })}
           </div>
-        </div>
-      )}
+      </CollapsibleBody>
     </div>
   )
 }

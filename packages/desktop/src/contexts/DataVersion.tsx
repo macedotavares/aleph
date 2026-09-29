@@ -54,11 +54,6 @@ interface DataVersionContextValue {
    * could land a commit ahead of the other lists.
    */
   isRefreshing: (parentKey: string) => boolean
-  /**
-   * Let rows travel in the commit this call causes: a collapse or an expand,
-   * which moves rows without a bump. Call it in the same task as the change.
-   */
-  travelRows: () => void
 }
 
 const GLOBAL_TOPIC = '*'
@@ -67,9 +62,11 @@ const CHILDREN_PREFIX = 'children:'
 /**
  * Rows travel only in a commit where this topic changed (`useRowTravel`).
  * It changes with the lists a structural bump hands out, in the same
- * notification, so it lands in their commit, and with a collapse. A view
- * that loads, a list that arrives late, a filter or a navigation move rows
- * without it, and rows snap to their places (motion rule 2).
+ * notification, so it lands in their commit. A view that loads, a list that
+ * arrives late, a filter or a navigation move rows without it, and rows snap
+ * to their places (motion rule 2). A collapse doesn't change it either: what
+ * collapses shrinks on a tween and pushes the rows below along
+ * (`CollapsibleBody`).
  */
 const ROW_TRAVEL_TOPIC = 'row-travel'
 
@@ -110,7 +107,6 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   keptChildren: () => {},
   registerChildrenList: () => () => {},
   isRefreshing: () => false,
-  travelRows: () => {},
 })
 
 export function DataVersionProvider({
@@ -285,8 +281,6 @@ export function DataVersionProvider({
 
   const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])
 
-  const travelRows = useCallback(() => notify([ROW_TRAVEL_TOPIC]), [notify])
-
   return (
     <DataVersionContext.Provider value={{
       subscribe,
@@ -297,7 +291,6 @@ export function DataVersionProvider({
       keptChildren,
       registerChildrenList,
       isRefreshing,
-      travelRows,
     }}>
       {children}
     </DataVersionContext.Provider>
@@ -315,8 +308,8 @@ export function useTopicVersion(topic: string): number {
 
 /**
  * A row's `layoutDependency`. motion measures a row for a layout animation
- * only in a commit where this changes, so rows travel when an edit or a
- * collapse moves them and nowhere else. Every row reads the same value, so
+ * only in a commit where this changes, so rows travel when an edit moves
+ * them and nowhere else. Every row reads the same value, so
  * a row that remounts elsewhere in a commit that moved nothing (a navigation,
  * a filter) matches the one that left, and its shared `layoutId` doesn't fly
  * it in from there; in a travel commit the leaving copy still holds the

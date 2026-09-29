@@ -1,18 +1,21 @@
 import { useState, useCallback } from 'react'
+import { motion } from 'motion/react'
 import type { ClonedInEntry, ReferenceEntry } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { useDataVersion, useRowTravel } from '../contexts/DataVersion.js'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { ListedBlockEntry } from './ListedBlockEntry.js'
 import { ClonedBlockEntry } from './ClonedBlockEntry.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
+import { CollapsibleBody } from './CollapsibleBody.js'
 import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatPropertyName } from '../lib/property-display.js'
+import { SPRING } from '../lib/motion.js'
 
 // ---------------------------------------------------------------------------
 // ReferencesSection — master container
@@ -38,6 +41,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const { block: tagBlock } = useBlock(isTagBlock ? blockId : '')
   const tagName = isTagBlock ? (tagBlock?.content ?? '') : ''
   const { blocks: taggedBlocks } = useBlocksByTag(tagName)
+  const travel = useRowTravel()
   const {
     references,
     unlinkedMentions,
@@ -96,7 +100,10 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   return (
     <CollapseProvider storageKey={null} defaultCollapsed>
       <ExpansionDepthBoundary>
-      <div className="references-section">
+      {/* One piece with the rows above it: in the commit of an edit that
+          moves it, the heading and its rows travel together. Left out, the
+          rows travelled on their own springs while the heading jumped. */}
+      <motion.div className="references-section" layout="position" layoutDependency={travel} transition={SPRING.row}>
         <div className="references-heading">References</div>
 
         {hasTagged && (
@@ -172,7 +179,7 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             onLinkMention={handleLinkMention}
           />
         )}
-      </div>
+      </motion.div>
       </ExpansionDepthBoundary>
     </CollapseProvider>
   )
@@ -228,8 +235,7 @@ function ReferenceSubsection({
         count={total >= 0 ? total : undefined}
       />
 
-      {expanded && (
-        <div className="references-subsection-body">
+      <CollapsibleBody open={expanded} className="references-subsection-body">
           {entries.map((entry, index) => (
             <ListedBlockEntry
               key={`${entry.block.id}-${entry.placement.id}`}
@@ -246,8 +252,7 @@ function ReferenceSubsection({
               Show more…
             </button>
           )}
-        </div>
-      )}
+      </CollapsibleBody>
     </div>
   )
 }
@@ -286,8 +291,7 @@ function ClonedInSubsection({
         count={total >= 0 ? total : undefined}
       />
 
-      {expanded && (
-        <div className="references-subsection-body">
+      <CollapsibleBody open={expanded} className="references-subsection-body">
           {entries.map((entry, index) => (
             <ClonedBlockEntry
               key={`${entry.parentBlock.id}-${entry.parentPlacement.id}`}
@@ -303,8 +307,7 @@ function ClonedInSubsection({
               Show more…
             </button>
           )}
-        </div>
-      )}
+      </CollapsibleBody>
     </div>
   )
 }
