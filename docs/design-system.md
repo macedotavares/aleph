@@ -205,7 +205,7 @@ rule N".
 | base | `--motion-base` 180ms | `MOTION.base` | Entrances, fades |
 | slow | `--motion-slow` 280ms | `MOTION.flow` | Slow fades: the graph's backdrop, the clone warning leaving |
 | row spring | `--motion-travel` 400ms with `--ease-spring` | `SPRING.row`: `visualDuration` 0.18, no bounce | A row that moves; in CSS the sidebar, the drop line, the graph's toggle knob |
-| view spring | none | `SPRING.view`: 0.28, no bounce | The hoist title's morph |
+| view spring | none | `SPRING.view`: 0.22, no bounce | The hoist title's morph |
 
 `visualDuration` is when a spring looks finished; its tail runs on unseen.
 `--ease-spring` is `SPRING.row` sampled into a `linear()` curve, and the

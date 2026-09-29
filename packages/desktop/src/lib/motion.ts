@@ -12,7 +12,7 @@ export const MOTION = {
   quick: 0.12,
   /** Popovers, expanding, most things that appear. */
   base: 0.18,
-  /** Layout: the row morphing into the hoist title, and back. */
+  /** Slow fades: the graph's backdrop, the clone warning leaving. */
   flow: 0.28,
   /** cubic-bezier(0.16, 0.84, 0.28, 1) — matches `--ease-out`. */
   ease: [0.16, 0.84, 0.28, 1] as [number, number, number, number],
@@ -31,8 +31,10 @@ export const MOTION = {
 export const SPRING = {
   /** A row that moves: Tab, a move, the siblings of a row that came or went. */
   row: { type: 'spring', visualDuration: MOTION.base, bounce: 0 },
-  /** View-level travel: the hoist title's morph. */
-  view: { type: 'spring', visualDuration: MOTION.flow, bounce: 0 },
+  /** View-level travel: the hoist title's morph. A little longer than a
+   *  row's, since the text crosses the view and changes size; at `flow`
+   *  (0.28) it read as slow (2026-09-29). */
+  view: { type: 'spring', visualDuration: 0.22, bounce: 0 },
 } as const
 
 const reducedMotion =

@@ -1991,7 +1991,7 @@ it came from, or the path a References entry names; Cmd+. reads it from the
 rows around the focused one. The node's home path is used when no row is
 behind the hoist, for a value with no place of its own, and for a pill click.
 Unhoisting returns along the path, and the title flies back into its row (a
-FLIP on a spring that looks settled at 280 ms, both ways; under reduced
+FLIP on a spring that looks settled at 220 ms, both ways; under reduced
 motion it appears). The text leaves from the words it was and grows or
 shrinks to its new size on the way, above the rows it crosses. Whether the
 trail should mean where you came from or where the node lives, in every case,
