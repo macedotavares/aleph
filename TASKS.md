@@ -37,7 +37,8 @@ Critical first (2026-09-29): the spec audit's serious finds, each reproduced wit
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
 1. **U2**, the polish plan's quick wins left ([`docs/plans/ui-polish.md`](docs/plans/ui-polish.md) §5).
-   - [ ] [QUESTION] The polish plan's questions 3 and 4, before U2: springs (zero bounce in the outline, and the hoist title's bounce), and whether reduced motion keeps fades. The proposals are in the plan's §2 and §7.
+   - [x] [QUESTION] The polish plan's questions 3 and 4, before U2: springs (zero bounce in the outline, and the hoist title's bounce), and whether reduced motion keeps fades. The proposals are in the plan's §2 and §7.
+     Your answers, 2026-09-29: row travel on a spring with no bounce, and no bounce on the hoisted title either; reduced motion keeps fades, short (`quick`), and drops travel.
    - [ ] [IMPROVEMENT] U2: literal durations onto the motion tokens and the row-hover fades instant, springs for row travel, overlay exits that leave toward their origin, the task tick drawing in.
 2. **U3a**, one-commit structural edits.
    - [ ] [IMPROVEMENT] Every structural edit lands in one commit, as Tab does: merge, indent and move of a selection, Move to…, drop, and undo's refetch. It removes a merge's doubled text and a split's vanishing tail (the plan's deeper item 2).

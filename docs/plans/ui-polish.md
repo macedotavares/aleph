@@ -437,9 +437,11 @@ drag with the virtualization foundation when that comes back.
    the collapse starts and the hoist cuts it off after ~150 ms, which reads
    as part of the view changing.
 3. **Springs.** Zero bounce everywhere in the outline, as proposed. And the
-   hoist title: zero, or a trace (0.1)?
+   hoist title: zero, or a trace (0.1)? *Answered 2026-09-29: row travel on
+   `spring.row` with zero bounce, and zero for the hoist title too.*
 4. **Reduced motion keeps fades** (§7), with the CSS token override changed
-   to match. Yes or no?
+   to match. Yes or no? *Answered 2026-09-29: yes, fades stay at `quick`,
+   travel goes to 0.*
 5. **The caret.** Your Inbox entry asks for 3 px, rounded, accent (§3).
    The accent and the breath are CSS on the native caret (A, in U2). The
    width and the rounded ends need a drawn caret (B, M–L, the risks in

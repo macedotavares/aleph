@@ -125,7 +125,7 @@ U2 → U3a → T8 → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
 Rationale:
 - **U2 first.** The quick wins left from U1: CSS and tokens, one PR, and
   every surface built after it inherits them. U1 recommends doing them now.
-  Two of its questions come first (below).
+  Its two questions were answered on 2026-09-29.
 - **U3a next.** One-commit structural edits fix visible glitches (a merge's
   doubled text, a split's vanishing tail, two live `layoutId`s for a frame),
   and they are the groundwork for row entrances and live drag.
@@ -170,7 +170,7 @@ anything moves.
 | Stage | What | Size | Status |
 |---|---|---|---|
 | U1 | The plan | S | ✅ written 2026-09-28 |
-| U2 | The quick wins left: hygiene (literal durations onto the tokens, the row-hover fades instant), springs for row travel, overlay exits and their origin, the task tick | S–M | open, after questions 3 and 4 |
+| U2 | The quick wins left: hygiene (literal durations onto the tokens, the row-hover fades instant), springs for row travel, overlay exits and their origin, the task tick | S–M | open; its questions answered 2026-09-29 |
 | U3a | One-commit structural edits (the plan's deeper item 2) | M | open |
 | U3b | Row entrances and exits, undo shows what it changed, view-level transitions, collapse without the wait (deeper items 3, 5, 6, 7), and the drawn caret if its shape still matters | M–L | open |
 | — | Live drag and drop (deeper item 4) | L | with virtualization (Parked) |
@@ -178,9 +178,10 @@ anything moves.
 U1's questions, as of 2026-09-29:
 1. Where the pass goes: **answered**, phase 1.
 2. Collapse without the wait: open, before U3b.
-3. Springs, zero bounce in the outline, and the hoist title's bounce: open,
-   before U2.
-4. Reduced motion keeps fades: open, before U2.
+3. Springs: **answered** 2026-09-29, zero bounce in the outline and on the
+   hoist title.
+4. Reduced motion keeps fades: **answered** 2026-09-29, yes, at `quick`;
+   travel goes to 0.
 5. The caret's shape (3 px, rounded ends): the accent and the breath shipped.
    The shape needs a drawn caret, discussed under Styling in `TASKS.md`.
    Open, before U3b.
