@@ -142,7 +142,8 @@ export function useBlockEditor({
       setNameTaken(false)
       const topics = [`block:${blockId}`]
       if (parentBlockId) topics.push(`children:${parentBlockId}`)
-      bump(topics)
+      // Typing is still (motion rule 1): the list refresh moves no rows.
+      bump(topics, undefined, { travel: false })
     },
     [blockId, parentBlockId, bump],
   )

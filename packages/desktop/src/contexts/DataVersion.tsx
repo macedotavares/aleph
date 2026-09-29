@@ -7,8 +7,11 @@ import { localDataService } from '../services/local-data-service.js'
  * `afterNotify` runs right after the topics are notified, before React paints
  * what they changed: undo writes a row's text into its editor there, in the
  * frame its lists land.
+ *
+ * `travel: false` says the bump moves no rows (typing's autosave refreshing
+ * its list), so it doesn't let them travel. A global bump always does.
  */
-type BumpFn = (topics?: string[], afterNotify?: () => void) => void
+type BumpFn = (topics?: string[], afterNotify?: () => void, options?: { travel?: boolean }) => void
 type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
 
 interface DataVersionContextValue {
@@ -51,10 +54,24 @@ interface DataVersionContextValue {
    * could land a commit ahead of the other lists.
    */
   isRefreshing: (parentKey: string) => boolean
+  /**
+   * Let rows travel in the commit this call causes: a collapse or an expand,
+   * which moves rows without a bump. Call it in the same task as the change.
+   */
+  travelRows: () => void
 }
 
 const GLOBAL_TOPIC = '*'
 const CHILDREN_PREFIX = 'children:'
+
+/**
+ * Rows travel only in a commit where this topic changed (`useRowTravel`).
+ * It changes with the lists a structural bump hands out, in the same
+ * notification, so it lands in their commit, and with a collapse. A view
+ * that loads, a list that arrives late, a filter or a navigation move rows
+ * without it, and rows snap to their places (motion rule 2).
+ */
+const ROW_TRAVEL_TOPIC = 'row-travel'
 
 /** Topic key of a children list: the parent's id, or `null` for the roots. */
 function parentOfKey(key: string): string | null {
@@ -93,6 +110,7 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   keptChildren: () => {},
   registerChildrenList: () => () => {},
   isRefreshing: () => false,
+  travelRows: () => {},
 })
 
 export function DataVersionProvider({
@@ -157,7 +175,7 @@ export function DataVersionProvider({
     return { keys, lists }
   }, [])
 
-  const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void) => {
+  const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: { travel?: boolean }) => {
     const global = topics === undefined || topics.length === 0
     const listTopics = global ? [] : [...new Set(topics.filter(t => t.startsWith(CHILDREN_PREFIX)))]
     if (!global) {
@@ -171,7 +189,11 @@ export function DataVersionProvider({
     const keys = global
       ? [...mountedLists.current.keys()]
       : listTopics.map(t => t.slice(CHILDREN_PREFIX.length))
-    const toNotify = global ? [GLOBAL_TOPIC] : listTopics
+    // The travel topic goes out with the lists, so rows travel in their
+    // commit. A global bump moves every topic, travel with them.
+    const toNotify = global
+      ? [GLOBAL_TOPIC]
+      : options?.travel === false ? listTopics : [...listTopics, ROW_TRAVEL_TOPIC]
     if (keys.length === 0) {
       notify(toNotify)
       afterNotify?.()
@@ -263,6 +285,8 @@ export function DataVersionProvider({
 
   const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])
 
+  const travelRows = useCallback(() => notify([ROW_TRAVEL_TOPIC]), [notify])
+
   return (
     <DataVersionContext.Provider value={{
       subscribe,
@@ -273,6 +297,7 @@ export function DataVersionProvider({
       keptChildren,
       registerChildrenList,
       isRefreshing,
+      travelRows,
     }}>
       {children}
     </DataVersionContext.Provider>
@@ -286,6 +311,19 @@ export function useTopicVersion(topic: string): number {
     (cb) => subscribe(topic, cb),
     () => getVersion(topic),
   )
+}
+
+/**
+ * A row's `layoutDependency`. motion measures a row for a layout animation
+ * only in a commit where this changes, so rows travel when an edit or a
+ * collapse moves them and nowhere else. Every row reads the same value, so
+ * a row that remounts elsewhere in a commit that moved nothing (a navigation,
+ * a filter) matches the one that left, and its shared `layoutId` doesn't fly
+ * it in from there; in a travel commit the leaving copy still holds the
+ * value from before, so Tab's morph does.
+ */
+export function useRowTravel(): number {
+  return useTopicVersion(ROW_TRAVEL_TOPIC)
 }
 
 export function useDataVersion() {

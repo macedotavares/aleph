@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode, Ref } from 'react'
 import { rowKeyFor } from '../lib/row-key.js'
 import { AnimatePresence, motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
+import { useRowTravel } from '../contexts/DataVersion.js'
 import { SPRING, tween } from '../lib/motion.js'
 
 interface BlockRowShellProps {
@@ -140,6 +141,7 @@ export function BlockRowShell({
   const hasBelow = below != null
   const showBelow = hasBelow && !collapsed
   const { isSelected } = useSelectionContext()
+  const travel = useRowTravel()
   // Per-row selection identity. A clone block has the same blockId at
   // multiple visible rows; keying selection by blockId would highlight
   // (and act on) every rendering of it. placementId / propertyValueId
@@ -167,12 +169,18 @@ export function BlockRowShell({
   //   "row slides to its new home" effect this way, without the
   //   duplicate / flicker bugs that AnimatePresence on the children
   //   container caused.
+  // - `layoutDependency` limits both to the commits of an edit or a
+  //   collapse (`useRowTravel`). Without it motion measured a row at every
+  //   render and animated whatever had moved it: a list arriving after its
+  //   rows, a header mounting above them, a filter dropping the rows around
+  //   one (measured 2026-09-29: 37 px, 86 px, 757 px).
   return (
     <motion.div
       ref={itemRef}
       className={itemClassName ? `outline-item ${itemClassName}` : 'outline-item'}
       {...(layoutId !== undefined ? { layoutId } : {})}
       layout="position"
+      layoutDependency={travel}
       // Travel springs (motion rule 5): a held Tab or Cmd+Shift+↓ flows from
       // one move into the next.
       transition={SPRING.row}

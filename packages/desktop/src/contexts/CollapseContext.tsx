@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+import { DataVersionContext } from './DataVersion.js'
 
 const DEFAULT_STORAGE_KEY = 'aleph:collapsed-blocks'
 
@@ -111,7 +112,26 @@ export function CollapseProvider({
 }: CollapseProviderProps) {
   const persistenceKey = storageKey === undefined ? DEFAULT_STORAGE_KEY : storageKey
   const setRef = useRef(persistenceKey ? loadCollapsed(persistenceKey) : new Set<string>())
-  const [, setTick] = useState(0)
+  const { travelRows } = useContext(DataVersionContext)
+
+  // A change re-renders through a store. The rows it moves travel only in a
+  // commit that also carries the travel topic (`useRowTravel`), and both
+  // notify through `useSyncExternalStore`, so they render together. A
+  // `useState` tick set in the bullet's click timer takes a later lane than
+  // the topic and commits on its own, and the rows below would snap.
+  const tickRef = useRef(0)
+  const listenersRef = useRef(new Set<() => void>())
+  const subscribe = useCallback((listener: () => void) => {
+    listenersRef.current.add(listener)
+    return () => { listenersRef.current.delete(listener) }
+  }, [])
+  useSyncExternalStore(subscribe, () => tickRef.current)
+  const changed = useCallback(() => {
+    if (persistenceKey) saveCollapsed(setRef.current, persistenceKey)
+    tickRef.current++
+    travelRows()
+    listenersRef.current.forEach((listener) => listener())
+  }, [persistenceKey, travelRows])
 
   const isCollapsed = useCallback((key: string) => {
     const inSet = setRef.current.has(key)
@@ -122,48 +142,41 @@ export function CollapseProvider({
     const s = setRef.current
     if (s.has(key)) s.delete(key)
     else s.add(key)
-    if (persistenceKey) saveCollapsed(s, persistenceKey)
-    setTick(t => t + 1)
-  }, [persistenceKey])
+    changed()
+  }, [changed])
 
   const ensureExpanded = useCallback((key: string) => {
     const s = setRef.current
     // Expanding means adding to the set when it tracks expanded keys, and
     // removing from it when it tracks collapsed ones.
     const wantsAdd = tracksExpandedKeys(key, defaultCollapsed)
-    let changed = false
+    let didChange = false
     if (wantsAdd) {
-      if (!s.has(key)) { s.add(key); changed = true }
+      if (!s.has(key)) { s.add(key); didChange = true }
     } else {
-      if (s.has(key)) { s.delete(key); changed = true }
+      if (s.has(key)) { s.delete(key); didChange = true }
     }
-    if (changed) {
-      if (persistenceKey) saveCollapsed(s, persistenceKey)
-      setTick(t => t + 1)
-    }
-  }, [defaultCollapsed, persistenceKey])
+    if (didChange) changed()
+  }, [defaultCollapsed, changed])
 
   // Batch setter — applies many (key, collapsed) updates with a single
   // localStorage write and rerender.
   const setManyCollapsed = useCallback(
     (updates: Array<{ key: string; collapsed: boolean }>) => {
       const s = setRef.current
-      let changed = false
+      let didChange = false
       for (const { key, collapsed } of updates) {
         const wantInSet = tracksExpandedKeys(key, defaultCollapsed) ? !collapsed : collapsed
         const isInSet = s.has(key)
         if (wantInSet !== isInSet) {
           if (wantInSet) s.add(key)
           else s.delete(key)
-          changed = true
+          didChange = true
         }
       }
-      if (changed) {
-        if (persistenceKey) saveCollapsed(s, persistenceKey)
-        setTick(t => t + 1)
-      }
+      if (didChange) changed()
     },
-    [defaultCollapsed, persistenceKey],
+    [defaultCollapsed, changed],
   )
 
   return (

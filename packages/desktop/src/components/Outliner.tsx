@@ -819,9 +819,10 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   }, [])
   const closePicker = useCallback(() => setPickerAnchor(null), [])
 
-  // Depth 0 (calendar root) needs no hoistedBlock — title is a constant.
-  if (calendarDepth !== 0 && !hoistedBlock) return null
-
+  // The header takes its full height from the first frame: its line and the
+  // day's buttons need only the depth, and the words land when the blocks
+  // do. Left out until then, it mounted a commit after the rows the hoist
+  // had primed and pushed them down 86 px (measured 2026-09-29).
   const now = new Date()
   const isViewingToday = calendarDepth === 3
     && !!currentDate
@@ -832,15 +833,17 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   let titleText: string
   if (calendarDepth === 0) {
     titleText = 'Calendar'
+  } else if (!hoistedBlock) {
+    titleText = ''
   } else if (calendarDepth === 1) {
-    titleText = hoistedBlock!.content
+    titleText = hoistedBlock.content
   } else if (calendarDepth === 2) {
     const year = yearBlock?.content ?? ''
-    titleText = `${hoistedBlock!.content} ${year}`
+    titleText = `${hoistedBlock.content} ${year}`
   } else if (calendarDepth === 3) {
     const year = yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear()
     const monthName = monthBlock?.content ?? ''
-    const dayNum = parseInt(hoistedBlock!.content, 10)
+    const dayNum = parseInt(hoistedBlock.content, 10)
     const formatted = formatDayLabel(dayNum, monthName, year)
     titleText = isViewingToday ? `Today, ${formatted}` : formatted
   } else {
@@ -853,7 +856,8 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 
   return (
     <div>
-      <div className="section-title">{titleText}</div>
+      {/* A no-break space holds the line while the blocks load. */}
+      <div className="section-title">{titleText || '\u00a0'}</div>
       {/* A day's note (O6), added from its row's menu in the month. */}
       {hoistedBlock?.note && (
         <BlockNote

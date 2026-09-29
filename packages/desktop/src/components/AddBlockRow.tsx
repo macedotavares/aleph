@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
 import { SPRING } from '../lib/motion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
+import { useRowTravel } from '../contexts/DataVersion.js'
 
 interface AddBlockRowProps {
   onAdd: () => void | Promise<void>
@@ -53,14 +54,16 @@ interface AddBlockRowProps {
 // Affordance for "create a new block at the end of this list". Mirrors the
 // outline-item-row layout so the + bullet sits in the same column as sibling
 // bullets — clicking the row creates an empty block and focuses it.
-// `layout="position"` matches BlockRowShell, so when a click inserts a
-// block above it the "+" slides down with the sibling rows.
+// `layout="position"` and `layoutDependency` match BlockRowShell, so when a
+// click inserts a block above it the "+" slides down with the sibling rows,
+// and it stays put when anything else moves it.
 export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
   const typable = onType !== undefined
   // True while the caret sits here because it was sent through `focusKey`.
   const sentRef = useRef(false)
+  const travel = useRowTravel()
 
   useEffect(() => {
     if (!typable || focusKey === undefined) return
@@ -107,6 +110,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
     <motion.div
       className="outline-item"
       layout="position"
+      layoutDependency={travel}
       transition={SPRING.row}
     >
       <div
