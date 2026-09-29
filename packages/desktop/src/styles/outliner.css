@@ -3844,14 +3844,14 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 /* A finished task: its text struck through and muted, both fading in over
    `quick`. What is under it is left as it is. An open task carries the
    line in transparent ink, so ticking it changes colours only, which
-   transition (a line can't fade in from none). */
+   transition (a line can't fade in from none). The transition sits on the
+   done state alone, so only a tick plays it: on the open state it faded
+   the line out from the text's own colour each time a row became a task.
+   Unticking takes the line at once, as it takes the check. */
 .outline-item-row.has-task > .block-title-cell .block-editor-input,
 .outline-item-row.has-task > .block-title-cell .pill-widget,
 .hoist-title-morph.has-task .hoist-title {
   text-decoration: line-through transparent;
-  transition:
-    color var(--motion-quick) var(--ease-out),
-    text-decoration-color var(--motion-quick) var(--ease-out);
 }
 
 .outline-item-row.is-task-done > .block-title-cell .block-editor-input,
@@ -3859,6 +3859,9 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .hoist-title-morph.is-task-done .hoist-title {
   text-decoration-color: var(--ink-faint);
   color: var(--ink-muted);
+  transition:
+    color var(--motion-quick) var(--ease-out),
+    text-decoration-color var(--motion-quick) var(--ease-out);
 }
 
 /* The hoisted title of a task: the box on the title's line. */
