@@ -9,8 +9,5 @@ export const PROPERTY_TYPE_LABELS: Record<PrimitiveType, string> = {
   number: 'Number',
   date: 'Date',
   boolean: 'Boolean',
-  url: 'URL',
-  image: 'Image',
-  file: 'File',
-  location: 'Location',
+  'search-result': 'Search result',
 }

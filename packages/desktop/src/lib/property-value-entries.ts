@@ -1,3 +1,4 @@
+import type { PrimitiveType } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { resolveOptions } from './property-options.js'
 
@@ -18,9 +19,12 @@ export interface PropertyValueEntry {
  * Both halves are keyed by text, the way a picked value matches, so a
  * value in use that equals an option is folded into it.
  */
-export async function loadPropertyValueEntries(propertyId: string): Promise<PropertyValueEntry[]> {
+export async function loadPropertyValueEntries(
+  propertyId: string,
+  type: PrimitiveType | undefined,
+): Promise<PropertyValueEntry[]> {
   const [options, counts] = await Promise.all([
-    resolveOptions(propertyId),
+    resolveOptions(propertyId, type),
     localDataService.getPropertyValueCounts(propertyId),
   ])
   const countByText = new Map(counts.map((c) => [c.text, c.count]))

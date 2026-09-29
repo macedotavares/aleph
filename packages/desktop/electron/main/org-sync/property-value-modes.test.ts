@@ -299,25 +299,29 @@ describe('declaring a property fixed, and taking it back', () => {
 })
 
 
-describe('a property whose values are nodes with a tag (Part 1, Stage 4)', () => {
-  /** The search nodes in a definition's Options container, with their titles. */
+describe('a search result (docs/plans/property-types.md)', () => {
+  /** The search nodes directly under a definition, with their titles. */
   function sources(db: ReturnType<typeof openDatabase>, defId: string) {
-    const container = getOptionsContainer(ctxFor(db), defId)
     return db
       .prepare(
         "SELECT b.id AS id, b.content AS title FROM placements p JOIN blocks b ON b.id = p.block_id " +
           "WHERE p.parent_id = ? AND b.kind = 'search' ORDER BY p.position ASC",
       )
-      .all(container) as Array<{ id: string; title: string }>
+      .all(defId) as Array<{ id: string; title: string }>
   }
 
-  it('writes the tag as a search in Options, and reports it', () => {
-    const { def, found } = withDb((db) => {
+  it('writes the tag as a search under the definition, and reports it', () => {
+    const { def, found, container } = withDb((db) => {
       loadWorkspace(db, SOURCE)
-      const def = updatePropertyDefinition(ctxFor(db), NOTES, { valuesMode: 'tagged', valuesTag: 'project' })
-      return { def, found: sources(db, NOTES).map((s) => ({ ...s, query: getSearchQuery(ctxFor(db), s.id) })) }
+      const ctx = ctxFor(db)
+      const def = updatePropertyDefinition(ctx, NOTES, { type: 'search-result', sourceTag: 'project' })
+      return {
+        def,
+        found: sources(db, NOTES).map((s) => ({ ...s, query: getSearchQuery(ctx, s.id) })),
+        container: getOptionsContainer(ctx, NOTES),
+      }
     })
-    expect(def).toMatchObject({ valuesMode: 'tagged', valuesTag: 'project' })
+    expect(def).toMatchObject({ type: 'search-result', sourceTag: 'project', hasSource: true })
     expect(found).toEqual([
       {
         id: expect.any(String),
@@ -325,34 +329,36 @@ describe('a property whose values are nodes with a tag (Part 1, Stage 4)', () =>
         query: { filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['project'] }] } },
       },
     ])
+    expect(container).toBeNull()
   })
 
   it('survives the org file', () => {
-    const def = withDb((db) => {
+    const { def, text } = withDb((db) => {
       loadWorkspace(db, SOURCE)
-      updatePropertyDefinition(ctxFor(db), NOTES, { valuesMode: 'tagged', valuesTag: 'project' })
+      updatePropertyDefinition(ctxFor(db), NOTES, { type: 'search-result', sourceTag: 'project' })
       const text = serializeWorkspace(db)
-      expect(text).toMatch(/:VALUES: tagged\n/)
       loadWorkspace(db, text)
-      return getPropertyDefinition(ctxFor(db), NOTES)
+      return { def: getPropertyDefinition(ctxFor(db), NOTES), text }
     })
-    expect(def).toMatchObject({ valuesMode: 'tagged', valuesTag: 'project' })
+    expect(text).toMatch(/:TYPE: search-result\n/)
+    expect(text).not.toMatch(/:VALUES: tagged/)
+    expect(def).toMatchObject({ type: 'search-result', sourceTag: 'project', hasSource: true })
   })
 
   it('a new tag rewrites the tag clause and keeps the rest of the search', () => {
     const { query, titles } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      updatePropertyDefinition(ctx, NOTES, { valuesMode: 'tagged', valuesTag: 'project' })
+      updatePropertyDefinition(ctx, NOTES, { type: 'search-result', sourceTag: 'project' })
       const [source] = sources(db, NOTES)
-      // The user narrows the options with a clause of their own.
+      // The user narrows the choices with a clause of their own.
       setSearchQuery(ctx, source!.id, {
         filter: {
           kind: 'all',
           children: [{ kind: 'tag', op: 'has-any', tags: ['project'] }, { kind: 'task', state: 'todo' }],
         },
       })
-      updatePropertyDefinition(ctx, NOTES, { valuesTag: 'client' })
+      updatePropertyDefinition(ctx, NOTES, { sourceTag: 'client' })
       return { query: getSearchQuery(ctx, source!.id), titles: sources(db, NOTES).map((s) => s.title) }
     })
     expect(query).toEqual({
@@ -364,16 +370,121 @@ describe('a property whose values are nodes with a tag (Part 1, Stage 4)', () =>
     expect(titles).toEqual(['Nodes tagged client'])
   })
 
-  it('reports no tag for the other modes, and none before one is chosen', () => {
-    const defs = withDb((db) => {
+  it('has no source before a tag is chosen, and a source with no tag for a search that asks for none', () => {
+    const { anyNode, untagged } = withDb((db) => {
       loadWorkspace(db, SOURCE)
       const ctx = ctxFor(db)
-      const fixed = getPropertyDefinition(ctx, STATUS)
-      const untagged = updatePropertyDefinition(ctx, NOTES, { valuesMode: 'tagged' })
-      return { fixed, untagged }
+      const anyNode = updatePropertyDefinition(ctx, NOTES, { type: 'search-result' })
+      updatePropertyDefinition(ctx, NOTES, { sourceTag: 'project' })
+      const [source] = sources(db, NOTES)
+      setSearchQuery(ctx, source!.id, { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } })
+      return { anyNode, untagged: getPropertyDefinition(ctx, NOTES) }
     })
-    expect(defs.fixed.valuesTag).toBeNull()
-    expect(defs.untagged).toMatchObject({ valuesMode: 'tagged', valuesTag: null })
+    expect(anyNode).toMatchObject({ hasSource: false, sourceTag: null })
+    expect(untagged).toMatchObject({ hasSource: true, sourceTag: null })
+  })
+
+  it('reads the searches only while the type is search result, and keeps them across a retype', () => {
+    const { asText, back, fixed } = withDb((db) => {
+      loadWorkspace(db, SOURCE)
+      const ctx = ctxFor(db)
+      updatePropertyDefinition(ctx, NOTES, { type: 'search-result', sourceTag: 'project' })
+      const asText = updatePropertyDefinition(ctx, NOTES, { type: 'text' })
+      const back = updatePropertyDefinition(ctx, NOTES, { type: 'search-result' })
+      return { asText, back, fixed: getPropertyDefinition(ctx, STATUS) }
+    })
+    expect(asText).toMatchObject({ hasSource: false, sourceTag: null })
+    expect(back).toMatchObject({ hasSource: true, sourceTag: 'project' })
+    expect(fixed).toMatchObject({ hasSource: false, sourceTag: null })
+  })
+})
+
+describe('loading a file written before search results', () => {
+  const COMPANY = 'a1000000-0000-4000-a000-000000000014'
+  const COMPANY_OPTIONS = 'a1000000-0000-4000-a000-0000000000c3'
+  const COMPANY_SEARCH = 'a1000000-0000-4000-a000-0000000000c4'
+  const VENUE = 'a1000000-0000-4000-a000-000000000015'
+  const VENUE_OPTIONS = 'a1000000-0000-4000-a000-0000000000c5'
+  const VENUE_SEARCH = 'a1000000-0000-4000-a000-0000000000c6'
+  const tagQuery = (tag: string) =>
+    JSON.stringify({ filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: [tag] }] } })
+  const def = (id: string, name: string, keys: string) =>
+    `*** ${name}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-11 Fri 14:10]\n${keys}:END:\n`
+  const node = (stars: string, id: string, title: string, keys: string) =>
+    `${stars} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-11 Fri 14:10]\n${keys}:END:\n`
+  const OLD = SOURCE +
+    def(COMPANY, 'company', ':TYPE: text\n:MULTI: false\n:VALUES: tagged\n') +
+    node('****', COMPANY_OPTIONS, 'Options', ':KIND: options\n') +
+    node('*****', COMPANY_SEARCH, 'Nodes tagged empresa', `:KIND: search\n:QUERY: ${tagQuery('empresa')}\n`) +
+    def(VENUE, 'venue', ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+    node('****', VENUE_OPTIONS, 'Options', ':KIND: options\n') +
+    node('*****', VENUE_SEARCH, 'Venues', `:KIND: search\n:QUERY: ${tagQuery('venue')}\n`) +
+    def('a1000000-0000-4000-a000-000000000016', 'site', ':TYPE: url\n') +
+    def('a1000000-0000-4000-a000-000000000017', 'cover', ':TYPE: image\n') +
+    def('a1000000-0000-4000-a000-000000000018', 'attachment', ':TYPE: file\n') +
+    def('a1000000-0000-4000-a000-000000000019', 'office', ':TYPE: location\n') +
+    def('a1000000-0000-4000-a000-00000000001a', 'later', ':TYPE: future-type\n')
+
+  const parentOf = (db: ReturnType<typeof openDatabase>, id: string) =>
+    db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(id)
+  const exists = (db: ReturnType<typeof openDatabase>, id: string) =>
+    db.prepare('SELECT COUNT(*) FROM blocks WHERE id = ?').pluck().get(id) === 1
+
+  it('turns Values · Nodes tagged into a search result, its search under the definition', () => {
+    const out = withDb((db) => {
+      loadWorkspace(db, OLD)
+      return {
+        def: getPropertyDefinition(ctxFor(db), COMPANY),
+        parent: parentOf(db, COMPANY_SEARCH),
+        container: exists(db, COMPANY_OPTIONS),
+        text: serializeWorkspace(db),
+      }
+    })
+    expect(out.def).toMatchObject({ type: 'search-result', valuesMode: 'freeform', sourceTag: 'empresa', hasSource: true })
+    expect(out.parent).toBe(COMPANY)
+    expect(out.container).toBe(false)
+    expect(out.text).not.toMatch(/:VALUES: tagged/)
+    expect(out.text).toContain(`*** company\n:PROPERTIES:\n:ID: ${COMPANY}`)
+    expect(out.text).toMatch(/\*\*\*\* Nodes tagged empresa\n/)
+  })
+
+  it('turns a Fixed property whose Options hold only searches into a search result', () => {
+    const out = withDb((db) => {
+      loadWorkspace(db, OLD)
+      return { def: getPropertyDefinition(ctxFor(db), VENUE), parent: parentOf(db, VENUE_SEARCH), container: exists(db, VENUE_OPTIONS) }
+    })
+    expect(out.def).toMatchObject({ type: 'search-result', valuesMode: 'freeform', sourceTag: 'venue' })
+    expect(out.parent).toBe(VENUE)
+    expect(out.container).toBe(false)
+  })
+
+  it('leaves a Fixed property whose Options mix values and a search Fixed', () => {
+    const out = withDb((db) => {
+      loadWorkspace(db, OLD)
+      return { def: getPropertyDefinition(ctxFor(db), STATUS), parent: parentOf(db, SEARCHER) }
+    })
+    expect(out.def).toMatchObject({ type: 'text', valuesMode: 'fixed', hasSource: false })
+    expect(out.parent).toBe(CONTAINER)
+  })
+
+  it('loads the retired types as text, and keeps a type it does not know', () => {
+    const types = withDb((db) => {
+      loadWorkspace(db, OLD)
+      return db.prepare('SELECT b.content AS name, pd.type AS type FROM property_definitions pd JOIN blocks b ON b.id = pd.id')
+        .all() as Array<{ name: string; type: string }>
+    })
+    const byName = Object.fromEntries(types.map((t) => [t.name, t.type]))
+    expect(byName).toMatchObject({ site: 'text', cover: 'text', attachment: 'text', office: 'text', later: 'future-type' })
+  })
+
+  it('settles in one load: a second flush writes the same file', () => {
+    const [first, second] = withDb((db) => {
+      loadWorkspace(db, OLD)
+      const first = serializeWorkspace(db)
+      loadWorkspace(db, first)
+      return [first, serializeWorkspace(db)]
+    })
+    expect(second).toBe(first)
   })
 })
 
@@ -382,7 +493,7 @@ describe('which types the declarations bind on', () => {
   // while a value is typed. That means something only where the values are
   // strings the user authors, drawn from an open set.
   it('binds on the types whose values the user writes', () => {
-    for (const type of ['text', 'number', 'url', 'location'] as const) {
+    for (const type of ['text', 'number'] as const) {
       expect(optionsApply(type), type).toBe(true)
       expect(suggestionsApply(type), type).toBe(true)
     }
@@ -400,18 +511,16 @@ describe('which types the declarations bind on', () => {
     expect(suggestionsApply('date')).toBe(false)
   })
 
-  it('does not bind on a payload type', () => {
-    for (const type of ['image', 'file'] as const) {
-      expect(optionsApply(type), type).toBe(false)
-      expect(suggestionsApply(type), type).toBe(false)
-    }
+  it('does not bind on a search result, whose search is its value set', () => {
+    expect(optionsApply('search-result')).toBe(false)
+    expect(suggestionsApply('search-result')).toBe(false)
   })
 
   it('covers every primitive type', () => {
     // A new type added to PrimitiveType has to make this choice explicitly
     // rather than inheriting whatever the lookup happens to return.
     expect(Object.keys(PROPERTY_TYPE_CAPABILITIES).sort()).toEqual(
-      ['boolean', 'date', 'file', 'image', 'location', 'number', 'text', 'url'],
+      ['boolean', 'date', 'number', 'search-result', 'text'],
     )
   })
 

@@ -1,4 +1,4 @@
-import type { PrimitiveType } from './block.js'
+import type { PrimitiveType, ValuesMode } from './block.js'
 
 /**
  * Which value-entry declarations a property type can meaningfully carry.
@@ -16,12 +16,11 @@ import type { PrimitiveType } from './block.js'
  *   chosen from a list the user maintains; date cells route to a calendar
  *   picker and their values are day-block clones, so the calendar is already
  *   the source of the candidates.
- * - **The value is a payload, not a name.** `image` and `file` hold a binary
- *   or an address. They have no set to enumerate.
+ * - **A search is the value set.** `search-result` values are the nodes the
+ *   definition's source search finds; its candidates are those results.
  *
- * What remains — `text`, `number`, `url`, `location` — is where a list of
- * user-authored values is the right idea: a status, a rating out of five, one
- * of the team's repos, one of the offices.
+ * What remains — `text` and `number` — is where a list of user-authored
+ * values is the right idea: a status, a rating out of five.
  *
  * ## The declaration is stored even where it does not apply
  *
@@ -42,27 +41,21 @@ export interface PropertyTypeCapabilities {
 }
 
 /**
- * Per type, spelled out rather than derived from a predicate.
- *
- * The two columns agree for every type today, and they are still two columns:
- * `image` is the one plausibly asymmetric case — "an image you have already
- * attached" is a reasonable suggestion list, while an image option set is
- * not — and folding them into one flag now would have to be undone to say so.
+ * Per type, spelled out and never derived from a predicate. The two columns
+ * agree for every type today; they stay two because the settings they gate
+ * are two.
  */
 export const PROPERTY_TYPE_CAPABILITIES: Readonly<
   Record<PrimitiveType, PropertyTypeCapabilities>
 > = {
   text: { options: true, suggestions: true },
   number: { options: true, suggestions: true },
-  url: { options: true, suggestions: true },
-  location: { options: true, suggestions: true },
   // Its value set is part of the type, and it is two.
   boolean: { options: false, suggestions: false },
   // Picked from the calendar; values are day-block clones.
   date: { options: false, suggestions: false },
-  // A payload, with no set of names to draw from.
-  image: { options: false, suggestions: false },
-  file: { options: false, suggestions: false },
+  // Its candidates are the source search's results.
+  'search-result': { options: false, suggestions: false },
 }
 
 /** Unknown types degrade to text's capabilities, which is the permissive read. */
@@ -78,4 +71,12 @@ export function optionsApply(type: PrimitiveType | undefined): boolean {
 /** Does a `suggest saved values` declaration bind on this type? */
 export function suggestionsApply(type: PrimitiveType | undefined): boolean {
   return capabilitiesFor(type).suggestions
+}
+
+/**
+ * A property whose cells keep only a pick: fixed options on a type they bind
+ * to, or a search result, whose value is always a node.
+ */
+export function keepsOnlyAPick(type: PrimitiveType | undefined, mode: ValuesMode | undefined): boolean {
+  return type === 'search-result' || (mode === 'fixed' && optionsApply(type))
 }

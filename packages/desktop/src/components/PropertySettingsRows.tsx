@@ -43,8 +43,6 @@ const MULTI_CHOICES: Choice<boolean>[] = [
 const VALUES_CHOICES: Choice<ValuesMode>[] = [
   { value: 'freeform', label: 'Freeform' },
   { value: 'fixed', label: 'Fixed options' },
-  // Nodes carrying a tag (Part 1 Stage 4, docs/plans/tagged-reference-values.md).
-  { value: 'tagged', label: 'Nodes tagged' },
 ]
 
 const SUGGEST_CHOICES: Choice<boolean>[] = [
@@ -65,8 +63,8 @@ function SettingsBullet() {
 
 /**
  * A setting's value: the word, and the popover it opens. `autoOpen` opens
- * it as it appears, for a choice that asks a question of its own (Nodes
- * tagged asks which tag).
+ * it as it appears, for a choice that asks a question of its own (Search
+ * result asks which tag).
  */
 function ChoiceButton<T>({
   label,
@@ -148,7 +146,7 @@ function ChoiceButton<T>({
 /**
  * One setting. The VALUE is the affordance — click the word, pick from the
  * popover. Nothing is right-aligned, which is the whole point. `after`
- * follows the value on the same line (the tag of Nodes tagged).
+ * follows the value on the same line (a search result's "Any node").
  */
 function SettingRow<T>({
   label,
@@ -185,13 +183,17 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
     [update, propertyId],
   )
 
-  // The workspace's tags, for a property whose values are nodes with one.
-  const { tags } = useSearchTags(def?.valuesMode === 'tagged' ? '' : null)
+  // The workspace's tags, for a search result's source.
+  const { tags } = useSearchTags(def?.type === 'search-result' ? '' : null)
+  // Choosing Search result asks for a tag at once, the one-step path; after
+  // that, the word stays until a source exists and opens only when pressed.
+  const [askTag, setAskTag] = useState(false)
 
   if (!def) return null
   // `Values` and `Suggest saved` only where they bind. A boolean already
-  // defines its two values, a date comes from the calendar, and an image is
-  // a payload — so those definitions show two rows, not four.
+  // defines its two values, a date comes from the calendar, and a search
+  // result's choices are its search's results — so those definitions show
+  // two rows, not four.
   const caps = capabilitiesFor(def.type)
 
   return (
@@ -200,7 +202,26 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
         label="Type"
         value={def.type}
         choices={TYPE_CHOICES}
-        onPick={(type) => patch({ type })}
+        onPick={(type) => {
+          if (type === 'search-result' && !def.hasSource) setAskTag(true)
+          return patch({ type })
+        }}
+        // With no source search any node is a value; picking a tag writes
+        // the search under the definition, and the word goes. The search
+        // node is the source from then on (docs/plans/property-types.md).
+        after={def.type === 'search-result' && !def.hasSource && (
+          <ChoiceButton
+            label="Source"
+            value={null as string | null}
+            choices={tags.map(tag => ({ value: tag as string | null, label: `#${displayTagName(tag)}` }))}
+            onPick={(tag) => {
+              setAskTag(false)
+              return tag === null ? undefined : patch({ sourceTag: tag })
+            }}
+            emptyLabel="Any node"
+            autoOpen={askTag && tags.length > 0}
+          />
+        )}
       />
       <SettingRow
         label="Multi"
@@ -214,17 +235,6 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           value={def.valuesMode}
           choices={VALUES_CHOICES}
           onPick={(valuesMode) => patch({ valuesMode })}
-          after={def.valuesMode === 'tagged' && (
-            <ChoiceButton
-              label="Tag"
-              value={def.valuesTag}
-              choices={tags.map(tag => ({ value: tag as string | null, label: `#${displayTagName(tag)}` }))}
-              onPick={(tag) => (tag === null ? undefined : patch({ valuesTag: tag }))}
-              emptyLabel="a tag…"
-              // Nodes tagged asks which tag the moment it is chosen.
-              autoOpen={def.valuesTag === null && tags.length > 0}
-            />
-          )}
         />
       )}
       {caps.suggestions && (

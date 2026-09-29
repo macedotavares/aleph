@@ -67,7 +67,7 @@ import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './l
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
-import { setValuesTag, valuesTagOf } from './tagged-values.js'
+import { setSourceTag, sourceOf } from './search-result-sources.js'
 
 // --- binding helpers --------------------------------------------------------
 //
@@ -2347,7 +2347,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (row[8] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      propertyValuesTag: row[4] === null ? null : valuesTagFor(ctx, row[4] as string, declaration.valuesMode),
+      ...valueRowSource(ctx, row[4] as string | null, row[7] as PrimitiveType),
       isRequired: (row[11] as number) !== 0,
       source: row[3] as PropertySource,
       values,
@@ -2696,14 +2696,19 @@ export function findOrCreatePropertyDefinition(
 function readDeclaration(row: unknown[], at: number): Pick<PropertyDefinition, 'valuesMode' | 'suggestSaved'> {
   const mode = row[at] as string
   return {
-    valuesMode: mode === 'fixed' || mode === 'tagged' ? mode : 'freeform',
+    valuesMode: mode === 'fixed' ? 'fixed' : 'freeform',
     suggestSaved: (row[at + 1] as number) !== 0,
   }
 }
 
-/** A `tagged` definition's tag, from its Options search; null for the other modes. */
-function valuesTagFor(ctx: Ctx, defId: string, mode: ValuesMode): string | null {
-  return mode === 'tagged' ? valuesTagOf(ctx, getOptionsContainer(ctx, defId)) : null
+/** A value row's copy of its definition's source (`search-result` only). */
+function valueRowSource(
+  ctx: Ctx,
+  defId: string | null,
+  type: PrimitiveType,
+): Pick<BlockProperty, 'propertySourceTag' | 'propertyHasSource'> {
+  const { hasSource, sourceTag } = defId === null ? { hasSource: false, sourceTag: null } : sourceOf(ctx, defId, type)
+  return { propertySourceTag: sourceTag, propertyHasSource: hasSource }
 }
 
 export function createPropertyDefinition(
@@ -2736,7 +2741,8 @@ export function createPropertyDefinition(
     // Constraining is a choice the user makes afterwards.
     valuesMode: 'freeform',
     suggestSaved: true,
-    valuesTag: null,
+    sourceTag: null,
+    hasSource: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -2775,18 +2781,18 @@ export function updatePropertyDefinition(
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
   // anything. `boolean` already defines its two values, a `date` is picked
-  // from the calendar, and `image` / `file` hold a payload with no set of
-  // names to draw from.
+  // from the calendar, and a search result's values are what its search
+  // finds.
   //
   // Going back to freeform, or retyping to one of those, leaves the container
   // alone: it holds real user blocks, so it stays and simply stops being
   // enforced. Coming back finds the list intact.
-  if ((valuesMode === 'fixed' || valuesMode === 'tagged') && optionsApply(propType as PrimitiveType)) {
-    const containerId = ensureOptionsContainer(ctx, id, now)
-    // A tagged property's tag is its Options search (`tagged-values.ts`).
-    if (patch.valuesTag !== undefined && valuesMode === 'tagged') {
-      setValuesTag(ctx, containerId, patch.valuesTag, now)
-    }
+  if (valuesMode === 'fixed' && optionsApply(propType as PrimitiveType)) {
+    ensureOptionsContainer(ctx, id, now)
+  }
+  // A search result's tag is its source search's (`search-result-sources.ts`).
+  if (patch.sourceTag !== undefined && propType === 'search-result') {
+    setSourceTag(ctx, id, patch.sourceTag, now)
   }
   // Update block_properties.key for all properties referencing this definition
   db.prepare(
@@ -2808,7 +2814,7 @@ export function updatePropertyDefinition(
     multi,
     valuesMode,
     suggestSaved,
-    valuesTag: valuesTagFor(ctx, id, valuesMode),
+    ...sourceOf(ctx, id, propType as PrimitiveType),
     createdAt: before.createdAt,
     updatedAt: now,
   }
@@ -3255,7 +3261,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       type: row[2] as PrimitiveType,
       multi: (row[3] as number) !== 0,
       ...declaration,
-      valuesTag: valuesTagFor(ctx, row[0] as string, declaration.valuesMode),
+      ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType),
       createdAt: row[6] as number,
       updatedAt: row[7] as number,
     }
@@ -3282,7 +3288,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     type: row[2] as PrimitiveType,
     multi: (row[3] as number) !== 0,
     ...declaration,
-    valuesTag: valuesTagFor(ctx, id, declaration.valuesMode),
+    ...sourceOf(ctx, id, row[2] as PrimitiveType),
     createdAt: row[6] as number,
     updatedAt: row[7] as number,
   }

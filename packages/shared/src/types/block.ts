@@ -1,12 +1,16 @@
+/**
+ * What a property's values are (docs/plans/property-types.md). A type earns
+ * its place when it changes how a value is entered, compared, sorted or
+ * added up, or which settings mean anything for it; how a value looks is
+ * the renderer's. `search-result`: a node that a search finds, the search
+ * being the definition's search-node children, or any node when it has none.
+ */
 export type PrimitiveType =
   | 'text'
-  | 'url'
-  | 'image'
   | 'number'
   | 'date'
-  | 'location'
-  | 'file'
   | 'boolean'
+  | 'search-result'
 
 /**
  * Data-layer kind, from the `:KIND:` drawer key.
@@ -150,22 +154,17 @@ export interface BlockTag {
  * What a property will accept as a value.
  *
  * `freeform` — anything the user types.
- * `fixed` — only what the definition's `Options` container holds.
- * `tagged` — nodes carrying a tag (Part 1 Stage 4,
- *   docs/plans/tagged-reference-values.md). The tag is the one a search
- *   node in the `Options` container asks for, so the options are those
- *   nodes, and a new name becomes a node with that tag.
+ * `fixed` — only the values the definition's `Options` container holds.
  *
  * Declared, never inferred. Before this existed the constraint was derived
  * as `resolvedOptions.length > 0`, so a definition that happened to gain a
  * child silently became a picker with no way to say otherwise.
+ *
+ * A third mode, `tagged`, made a value a node carrying a tag; it was the
+ * type's job, and `search-result` took it over (docs/plans/property-types.md).
+ * The loader migrates it.
  */
-export type ValuesMode = 'freeform' | 'fixed' | 'tagged'
-
-/** A property whose cells keep only a pick: fixed options, or tagged nodes. */
-export function keepsOnlyAPick(mode: ValuesMode | undefined): boolean {
-  return mode === 'fixed' || mode === 'tagged'
-}
+export type ValuesMode = 'freeform' | 'fixed'
 
 export interface PropertyDefinition {
   id: string           // block ID (it's a real block under * Properties)
@@ -184,11 +183,13 @@ export interface PropertyDefinition {
    */
   suggestSaved: boolean
   /**
-   * For `tagged`: the tag its `Options` search asks for, read from that
-   * search node's first tag clause. Null when there is none yet, and for
-   * the other modes.
+   * For `search-result`: the tag its first source search asks for, read
+   * from that search's first tag clause, and the tag a new value is given.
+   * Null when no search asks for one, and for the other types.
    */
-  valuesTag: string | null
+  sourceTag: string | null
+  /** For `search-result`: whether the definition has a source search at all. */
+  hasSource: boolean
   createdAt: number
   updatedAt: number
 }
@@ -200,8 +201,11 @@ export interface PropertyDefinitionPatch {
   multi?: boolean
   valuesMode?: ValuesMode
   suggestSaved?: boolean
-  /** Point the `Options` search of a `tagged` property at this tag. */
-  valuesTag?: string
+  /**
+   * Point the source search of a `search-result` property at this tag,
+   * writing the search under the definition when there is none.
+   */
+  sourceTag?: string
 }
 
 export interface TagSchemaProperty {
@@ -479,8 +483,10 @@ export interface BlockProperty {
   // fetching every definition per row would be one IPC call per value.
   propertyValuesMode: ValuesMode
   propertySuggestSaved: boolean
-  /** The definition's `valuesTag`: what a new name in a `tagged` cell is tagged with. */
-  propertyValuesTag: string | null
+  /** The definition's `sourceTag`: what a new node in a `search-result` cell is tagged with. */
+  propertySourceTag: string | null
+  /** The definition's `hasSource`: with none, any node is a value. */
+  propertyHasSource: boolean
   // True when this property is marked required on at least one of the
   // block's tags (Stage 6). Empty value cells render with a "required"
   // affordance to surface the constraint in-place.

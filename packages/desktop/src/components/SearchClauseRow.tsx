@@ -83,10 +83,8 @@ function opOptionsForType(propType: PrimitiveType): OpOption[] {
     case 'boolean':
       return BOOLEAN_OPS
     case 'text':
-    case 'url':
-    case 'image':
-    case 'file':
-    case 'location':
+    // A search result that is a node compares by id (`comparisonSql`).
+    case 'search-result':
     default:
       return STRINGY_OPS
   }
@@ -797,19 +795,19 @@ function ValuePicker({
   useEffect(() => {
     if (!propertyId) return
     let cancelled = false
-    void loadPropertyValueEntries(propertyId).then((entries) => {
+    void loadPropertyValueEntries(propertyId, propType).then((entries) => {
       if (!cancelled) setKnown(new Set(entries.filter((e) => e.count > 0 || e.isOption).map((e) => e.text)))
     })
     return () => {
       cancelled = true
     }
-  }, [propertyId, values])
+  }, [propertyId, propType, values])
 
   const load = async (query: string): Promise<PickerItem[]> => {
     if (!propertyId) return []
     const q = query.trim()
     const needle = q.toLowerCase()
-    const entries = await loadPropertyValueEntries(propertyId)
+    const entries = await loadPropertyValueEntries(propertyId, propType)
     const items: PickerItem[] = entries
       .filter((e) => needle === '' || contentToPlainText(e.text).toLowerCase().includes(needle))
       .map((e) => {

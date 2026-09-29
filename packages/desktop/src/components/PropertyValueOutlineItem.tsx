@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Block, PrimitiveType, PropertyValue, ValuesMode } from '@aleph/shared'
-import { generateKeyBetween, keepsOnlyAPick, optionsApply, suggestionsApply, displayTagName, formatOrgLink } from '@aleph/shared'
+import { generateKeyBetween, keepsOnlyAPick, suggestionsApply, displayTagName, formatOrgLink } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
+import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -19,6 +20,7 @@ import { propertyValueRow } from '../lib/decoration.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import {
   addOptionAndPick,
+  createNodeAndPick,
   createTaggedAndPick,
   draftOverPick,
   isOptionName,
@@ -76,8 +78,10 @@ interface PropertyValueOutlineItemProps {
   propertyValuesMode?: ValuesMode
   /** Whether to offer values already used for this property. Absent means yes. */
   propertySuggestSaved?: boolean
-  /** For `tagged`: the tag a new name's node gets. */
-  propertyValuesTag?: string | null
+  /** For `search-result`: the tag a new node gets, from the source search. */
+  propertySourceTag?: string | null
+  /** For `search-result`: whether the definition has a source search. Without one, any node. */
+  propertyHasSource?: boolean
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
@@ -118,7 +122,8 @@ function PropertyValueRow({
   propertyMulti,
   propertyValuesMode,
   propertySuggestSaved,
-  propertyValuesTag = null,
+  propertySourceTag = null,
+  propertyHasSource = false,
   siblingValues,
   selfIndex,
   onAddValue,
@@ -150,10 +155,12 @@ function PropertyValueRow({
   // They arrive as props rather than from `usePropertyDefinitions`, which
   // would fetch every definition in the workspace once per value row and
   // again on every data-version bump.
-  // Fixed options and tagged nodes both keep only a pick; they differ in
-  // what a new name becomes.
-  const optionsConstrained = keepsOnlyAPick(propertyValuesMode) && optionsApply(propertyType)
-  const taggedValues = propertyValuesMode === 'tagged'
+  // Fixed options and search results both keep only a pick; they differ in
+  // where the choices come from and what a new name becomes.
+  const optionsConstrained = keepsOnlyAPick(propertyType, propertyValuesMode)
+  const searchResult = propertyType === 'search-result'
+  // A search result with no source search takes any node, found as you type.
+  const anyNode = searchResult && !propertyHasSource
   const suggestSaved = (propertySuggestSaved ?? true) && suggestionsApply(propertyType)
   // Typed into since the cell took focus. A fixed property checks only an
   // edit, so a value saved before it was fixed stays until it is changed.
@@ -315,7 +322,7 @@ function PropertyValueRow({
       replacing.delete(value.id)
       isProcessing.current = true
       try {
-        const option = await optionNamedBy(propertyDefId, content)
+        const option = await optionNamedBy(propertyDefId, propertyType, content)
         if (option) await pickValue(value.id, from, option)
         else if (from) await restoreValue(value.id, from)
         else if (row.tags.length === 0) onRemoveValue(value.id, propertyId)
@@ -415,7 +422,15 @@ function PropertyValueRow({
 
   const wantSuggestions = isFocused && parseSoleLink(currentText) === null
   const { options: resolvedOptions } = useResolvedOptions(
-    wantSuggestions && optionsConstrained ? propertyDefId : null,
+    wantSuggestions && optionsConstrained && !anyNode ? propertyDefId : null,
+    propertyType,
+  )
+  // Any node: the search an @-mention runs, on what has been typed.
+  const typedName = contentToPlainText(currentText).trim()
+  const anyNodeResults = useSearchBlocks(wantSuggestions && anyNode ? typedName : null)
+  const choices = useMemo(
+    () => (anyNode ? anyNodeResults.map(r => r.block) : resolvedOptions.map(ro => ro.block.block)),
+    [anyNode, anyNodeResults, resolvedOptions],
   )
   const ambientSuggestResults = usePropertyValueSuggestions(
     propertyDefId ?? '',
@@ -428,27 +443,29 @@ function PropertyValueRow({
     const matches = (b: Block): boolean =>
       b.id !== blockId && (q.length === 0 || (b.content ?? '').toLowerCase().includes(q))
     if (!optionsConstrained) return ambientSuggestResults
-    const options = resolvedOptions.map(ro => ro.block.block).filter(matches)
+    // The search has matched them on what was typed already.
+    const options = anyNode ? choices.filter(b => b.id !== blockId) : choices.filter(matches)
     if (!suggestSaved) return options
     // Options first, then saved values not already among them. Picking one of
     // those does NOT append it to Options: a "fixed" property that grows its
     // own option list is the inference trap coming back through the editor.
     const seen = new Set(options.map(b => b.id))
     return [...options, ...ambientSuggestResults.filter(b => !seen.has(b.id))]
-  }, [optionsConstrained, suggestSaved, ambientSuggestResults, resolvedOptions, currentText, blockId])
+  }, [optionsConstrained, suggestSaved, ambientSuggestResults, choices, anyNode, currentText, blockId])
 
-  // A name typed into a fixed property that is not yet one of its options
-  // is offered as a new one, last in the list: added to Options, or, for a
-  // tagged property, made a node with its tag. Null when nothing is offered
-  // (a tagged property with no tag chosen yet has nothing to make).
-  const typedName = contentToPlainText(currentText).trim()
+  // A name that is none of the choices is offered as a new one, last in the
+  // list. A fixed property adds it to Options. A search result makes a node:
+  // with its source's tag when the source asks for one, plain when there is
+  // no source (any node), and none for a source that asks for no tag, since
+  // the node would never be among its results.
+  const offersNew = !searchResult || anyNode || propertySourceTag !== null
   const newOptionName =
     optionsConstrained &&
     propertyDefId !== null &&
-    (!taggedValues || propertyValuesTag !== null) &&
+    offersNew &&
     typedName !== '' &&
     parseSoleLink(currentText) === null &&
-    !isOptionName(resolvedOptions.map(ro => ro.block.block), typedName)
+    !isOptionName(choices, typedName)
       ? typedName
       : null
   // The rows the arrows walk: the matches, then the new option.
@@ -490,8 +507,12 @@ function PropertyValueRow({
     isProcessing.current = true
     try {
       const prior = replacing.get(value.id)
-      if (taggedValues && propertyValuesTag !== null) {
-        await createTaggedAndPick(value.id, propertyValuesTag, name, prior)
+      if (searchResult && propertySourceTag !== null) {
+        await createTaggedAndPick(value.id, propertySourceTag, name, prior)
+        replacing.delete(value.id)
+        edited.current = false
+      } else if (anyNode) {
+        await createNodeAndPick(value.id, name, prior)
         replacing.delete(value.id)
         edited.current = false
       } else if (await addOptionAndPick(value.id, propertyDefId, name, prior)) {
@@ -502,7 +523,7 @@ function PropertyValueRow({
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [propertyDefId, value.id, taggedValues, propertyValuesTag, bump])
+  }, [propertyDefId, value.id, searchResult, anyNode, propertySourceTag, bump])
 
   const suggestOpen = useCallback(
     (row: RowContext) =>
@@ -656,9 +677,11 @@ function PropertyValueRow({
             selectedIndex={selectedSuggestIndex}
             onSelect={applySuggestion}
             create={newOptionName === null ? null : {
-              label: taggedValues
-                ? `New #${displayTagName(propertyValuesTag ?? '')} "${newOptionName}"`
-                : `Add "${newOptionName}" to options`,
+              label: !searchResult
+                ? `Add "${newOptionName}" to options`
+                : propertySourceTag !== null
+                  ? `New #${displayTagName(propertySourceTag)} "${newOptionName}"`
+                  : `New "${newOptionName}"`,
               onCreate: () => { void addOption(newOptionName) },
             }}
           />
@@ -708,21 +731,6 @@ function BooleanValueEditor({ blockId, initialValue }: { blockId: string; initia
 // A value is accepted whatever the declared type, and a mismatch is reported
 // as a chip. The alternative — gating the input — fought rule §10's intent
 // that a value field behaves like any other block content.
-//
-// `parseUrl` prepends https:// when no scheme was given, so "example.com"
-// reads as a URL the way an address bar treats it.
-function parseUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (trimmed.length === 0) return null
-  const withScheme = /^[a-z][\w+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`
-  try {
-    const u = new URL(withScheme)
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
-    return u.toString()
-  } catch {
-    return null
-  }
-}
 
 function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: string): string | null {
   if (!propertyType) return null
@@ -734,15 +742,11 @@ function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: str
       // separators ("1,5") register as NaN, which matches the search
       // compiler's CAST(value AS REAL).
       return Number.isFinite(Number(trimmed)) ? null : 'not a number'
-    case 'url':
-      return parseUrl(trimmed) !== null ? null : 'not a url'
     case 'boolean':
       return trimmed === 'true' || trimmed === 'false' ? null : 'not a boolean'
     case 'date':
     case 'text':
-    case 'image':
-    case 'location':
-    case 'file':
+    case 'search-result':
       return null
   }
 }

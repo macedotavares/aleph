@@ -73,7 +73,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
-- [ ] [IMPROVEMENT] Property types: Text, Number, Date, Boolean and a new Search result, whose values are the nodes a search finds. URL, Image, File and Location go (formats belong to the renderer), and so does Values · Nodes tagged, whose clash with Type started this. Planned in [`docs/plans/property-types.md`](docs/plans/property-types.md), decided 2026-09-29.
+- [x] [IMPROVEMENT] Property types: Text, Number, Date, Boolean and a new Search result, whose values are the nodes a search finds. URL, Image, File and Location go (formats belong to the renderer), and so does Values · Nodes tagged, whose clash with Type started this. Planned in [`docs/plans/property-types.md`](docs/plans/property-types.md), decided 2026-09-29.
+  Status: done 2026-09-29. Type · Search result asks for a tag and writes the search under the definition; with no search, any node. Fixed options hold values only. A file with the old types or Nodes tagged loads into the new shape. Checked by unit tests and 18 e2e specs.
 - [ ] [FEATURE] Default values and system variables in properties.
 - [ ] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
   Added 2026-09-27: a node with more than one tag tints its bullet with a blend of its tags' colours, keeping the lightness unchanged.

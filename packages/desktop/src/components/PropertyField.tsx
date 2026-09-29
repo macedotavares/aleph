@@ -111,7 +111,8 @@ export function PropertyField({
           propertyMulti={property.propertyMulti}
           propertyValuesMode={property.propertyValuesMode}
           propertySuggestSaved={property.propertySuggestSaved}
-          propertyValuesTag={property.propertyValuesTag}
+          propertySourceTag={property.propertySourceTag}
+          propertyHasSource={property.propertyHasSource}
           siblingValues={property.values}
           selfIndex={i}
           onAddValue={onAddValue}

@@ -83,7 +83,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 
 ### Search nodes
 
-- **Writes:** `:KIND: search` and `:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["project"]}]}}` on one line (`org/serialize.ts:181-186`, `e2e/tagged-values.spec.ts:14`). Relation targets inside it are bare UUIDs (`main/org-sync/serialize-data.ts:51-72`).
+- **Writes:** `:KIND: search` and `:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["project"]}]}}` on one line (`org/serialize.ts:181-186`, `e2e/search-result.spec.ts`). Relation targets inside it are bare UUIDs (`main/org-sync/serialize-data.ts:51-72`).
 - **Org:** a valid value that Emacs cannot run. Forced: the query language has relations and time criteria that Org's match syntax lacks.
 
 ### Calendar

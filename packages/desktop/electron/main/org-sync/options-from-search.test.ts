@@ -1,16 +1,19 @@
-// A property's options can come from a search query.
+// A property's values can come from a search query.
 //
 // One of the two parity cases the user set on 2026-09-22
 // (`docs/plans/tag-property-outline.md` §10a): "give a property a list of
 // accepted [values] by assigning them a search query, typed under its
-// respective configuration node."
+// respective configuration node." Since 2026-09-29 that property is a
+// Search result, and the search sits directly under the definition; a
+// search inside a Fixed property's Options adds nothing, since Options hold
+// values (docs/plans/property-types.md).
 //
 // This walks the production sequence with the SAME service calls the UI
 // makes — `setBlockKind` + `setSearchQuery` are exactly what the context
 // menu's "Turn into search node" runs — and then mirrors `resolveOptions`'
-// three-way source dispatch (`src/lib/property-options.ts`) against real
-// data, because that function lives in the renderer and reads the same
-// rows through the same IPC.
+// dispatch (`src/lib/property-options.ts`) against real data, because that
+// function lives in the renderer and reads the same rows through the same
+// IPC.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -21,6 +24,7 @@ import { openDatabase } from '../db/index.js'
 import {
   createBlock,
   getOptionsContainer,
+  getPropertyDefinition,
   updatePropertyDefinition,
 } from '../services/blocks.js'
 import { getChildren } from '../services/placements.js'
@@ -94,20 +98,24 @@ function withCtx<T>(fn: (ctx: Ctx, db: ReturnType<typeof openDatabase>) => T): T
 
 /**
  * `resolveOptions`' dispatch, against the main-process services.
- *   - search-kind source   → its results
- *   - source with children → its children
- *   - leaf source          → itself
+ *   - search result          → the results of the definition's searches
+ *   - Options, search        → nothing
+ *   - Options, with children → its children
+ *   - Options, leaf          → itself
  */
 function resolveOptionNames(ctx: Ctx, defId: string): string[] {
-  const containerId = getOptionsContainer(ctx, defId)
+  const searchResult = getPropertyDefinition(ctx, defId).type === 'search-result'
+  const containerId = searchResult ? defId : getOptionsContainer(ctx, defId)
   if (containerId === null) return []
   const out: BlockWithPlacement[] = []
   const seen = new Set<string>()
   for (const src of getChildren(ctx, containerId)) {
     let resolved: BlockWithPlacement[]
     if (src.block.kind === 'search') {
-      const q = getSearchQuery(ctx, src.block.id)
+      const q = searchResult ? getSearchQuery(ctx, src.block.id) : null
       resolved = q ? executeSearchQuery(ctx, src.block.id, q) : []
+    } else if (searchResult) {
+      resolved = []
     } else {
       const kids = getChildren(ctx, src.block.id)
       resolved = kids.length > 0 ? kids : [src]
@@ -121,16 +129,22 @@ function resolveOptionNames(ctx: Ctx, defId: string): string[] {
   return out.map(b => b.block.content)
 }
 
-describe('a search query supplies a property’s options', () => {
-  it('resolves the search results as the option set', () => {
+/** Type a row under `parentId` and turn it into a search for #genre. */
+function genreSearchUnder(ctx: Ctx, parentId: string): void {
+  const row = createBlock(ctx, 'All genres', null, parentId, 'a0')
+  setBlockKind(ctx, row.block.id, 'search')
+  setSearchQuery(ctx, row.block.id, { filter: { kind: 'tag', tag: 'genre' } } as never)
+}
+
+describe('a search query supplies a property’s values', () => {
+  it('resolves the search results as the choices', () => {
     const names = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      // 1. Declare the property fixed — this is what creates the container.
-      updatePropertyDefinition(ctx, GENRE, { valuesMode: 'fixed' })
-      const containerId = getOptionsContainer(ctx, GENRE)!
-      // 2. Type a row under it, then "Turn into search node": exactly the
-      //    two service calls the context menu makes.
-      const row = createBlock(ctx, 'All genres', null, containerId, 'a0')
+      // 1. The type says the values are search results.
+      updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
+      // 2. Type a row under the definition, then "Turn into search node":
+      //    exactly the two service calls the context menu makes.
+      const row = createBlock(ctx, 'All genres', null, GENRE, 'a0')
       setBlockKind(ctx, row.block.id, 'search')
       setSearchQuery(ctx, row.block.id, {
         filter: { kind: 'tag', tag: 'genre' },
@@ -144,11 +158,8 @@ describe('a search query supplies a property’s options', () => {
     // The point of a query over a list: nobody maintains the option set.
     const [before, after] = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      updatePropertyDefinition(ctx, GENRE, { valuesMode: 'fixed' })
-      const containerId = getOptionsContainer(ctx, GENRE)!
-      const row = createBlock(ctx, 'All genres', null, containerId, 'a0')
-      setBlockKind(ctx, row.block.id, 'search')
-      setSearchQuery(ctx, row.block.id, { filter: { kind: 'tag', tag: 'genre' } } as never)
+      updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
+      genreSearchUnder(ctx, GENRE)
       const before = resolveOptionNames(ctx, GENRE).length
       const fresh = createBlock(ctx, 'Dub', null, '00000000-0000-0000-0000-000000000008', 'z0')
       ctx.db
@@ -165,14 +176,23 @@ describe('a search query supplies a property’s options', () => {
     // file cannot hold is one the user loses on the next launch.
     const names = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      updatePropertyDefinition(ctx, GENRE, { valuesMode: 'fixed' })
-      const containerId = getOptionsContainer(ctx, GENRE)!
-      const row = createBlock(ctx, 'All genres', null, containerId, 'a0')
-      setBlockKind(ctx, row.block.id, 'search')
-      setSearchQuery(ctx, row.block.id, { filter: { kind: 'tag', tag: 'genre' } } as never)
+      updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
+      genreSearchUnder(ctx, GENRE)
       loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
       return resolveOptionNames(ctx, GENRE)
     })
     expect(names.sort()).toEqual(['Ambient', 'Jazz', 'Rock'])
+  })
+
+  it('adds nothing from a search inside a Fixed property’s Options, which hold values', () => {
+    const names = withCtx((ctx) => {
+      loadWorkspace(ctx.db, SOURCE)
+      updatePropertyDefinition(ctx, GENRE, { valuesMode: 'fixed' })
+      const containerId = getOptionsContainer(ctx, GENRE)!
+      createBlock(ctx, 'Folk', null, containerId, 'Z0')
+      genreSearchUnder(ctx, containerId)
+      return resolveOptionNames(ctx, GENRE)
+    })
+    expect(names).toEqual(['Folk'])
   })
 })

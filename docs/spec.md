@@ -580,15 +580,15 @@ shows them:
 | Number | the row editor | "not a number"; search compares numerically | yes |
 | Date | a calendar picker ("Pick a date"); the value links to the day node | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
-| URL | the row editor; an address with no scheme reads as `https://` | "not a url" | yes |
-| Image | the row editor, as text | none | no |
-| File | the row editor, as text | none | no |
-| Location | the row editor | none | yes |
+| Search result | a pick from what the definition's search finds, or from any node | none | no; the search is the value set |
 
-A setting that doesn't apply to a type is kept and not enforced. Not built:
-a date-and-time type (a new type or a flag on Date is open), editors for
-Image, File and Location that copy into an `assets/` folder beside the org
-file, and number display in the system's locale.
+A type earns its place when it changes how a value is entered, compared,
+sorted or added up; how a value looks is the renderer's
+(`docs/plans/property-types.md`, 2026-09-29). URL, Image, File and Location
+were retired then: they load as Text. A URL in any text is a link, and a
+file attached to a block is planned as content. A setting that doesn't apply
+to a type is kept and not enforced. Not built: a time of day on Date (parked
+until something needs it), and number display in the system's locale.
 
 Blocks themselves have no type. Draft 18 inferred one from each block's
 content; nothing detects one today, and whether that returns is an open
@@ -672,10 +672,10 @@ its settings, rows with a hollow `◦` bullet:
 
 - **Type**: one of the types in §5.3 (default Text).
 - **Multi**: Single or Multiple (default Multiple).
-- **Values**: Freeform, Fixed options, or Nodes tagged (default Freeform).
+- **Values**: Freeform or Fixed options (default Freeform).
 - **Suggest saved**: On or Off (default On).
 
-Values and Suggest saved show for Text, Number, URL and Location only. A row
+Values and Suggest saved show for Text and Number only. A row
 under Properties is always a definition and can't be moved out; a duplicate
 name says "name taken", and a definition left empty is trashed. Its
 References show "Used by tags" and "Appears as <name>".
@@ -691,25 +691,35 @@ cells render through the same row as any block: Enter adds a value
 Values keep no children.
 
 **Fixed options** (`:VALUES: fixed`) take their options from the definition's
-`Options` container, and the cell keeps only a pick. Typing filters the
+`Options` container, which holds values of the property's own type, and the
+cell keeps only a pick. Typing filters the
 options and Enter picks the first match; a name that is no option is offered
 last as `Add "…" to options`. Typing on a pick starts a new one, and the old
 pick comes back if the edit ends without one.
 
-**Nodes tagged** (`:VALUES: tagged`) makes each value a reference to a node
-carrying the tag. The setting writes a search node, "Nodes tagged <tag>",
-into `Options`, so a node tagged later joins the options and a clause added
-to that search narrows them. A name that matches no node is offered as
-`New #project "Mercury"`, which creates the node with the tag.
+**Search result** (`:TYPE: search-result`) makes each value a node that the
+definition's search finds: its search-node children, read only under this
+type. Choosing the type asks for a tag at once and writes the search
+"Nodes tagged <tag>" under the definition, so a node tagged later joins the
+choices and a clause added to that search narrows them. With no search, any
+node is a value, found as you type, and the Type row reads "Search result ·
+Any node" until a search exists. The cell keeps only a pick. A name that
+matches no node is offered last: `New #project "Mercury"` when the search
+asks for a tag, which creates the node with it; `New "Mercury"` with no
+search, a plain node filed in the Library as a link target; nothing when the
+search asks for no tag. A file written with the old Values · Nodes tagged
+loads as a search result, its search moved under the definition.
 
 **Suggest saved** lists the values already used for the field. With Fixed
 options it lists the options first, then the saved values; picking a saved
 value doesn't add it to the options.
 
-**The `Options` container** (`:KIND: options`) appears with Fixed options or
-Nodes tagged, and stays, unenforced, when the setting changes back. Each of
-its children is a source: a leaf gives itself, a child with children gives
-its children, and a search node gives its results, up to 200.
+**The `Options` container** (`:KIND: options`) appears with Fixed options,
+and stays, unenforced, when the setting changes back. Each of its children
+is a source: a leaf gives itself and a child with children gives its
+children. A search node there gives nothing, since its results would make
+the values nodes, which is Search result's job; a search result's own
+searches give up to 200 results each.
 
 **Required fields.** The flag belongs to the binding: the word "required" or
 "optional" on the field's row in a tag's `Fields`, where a click flips it.
@@ -925,8 +935,8 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text", "+ Date",
 **The criteria:**
 
 - **Tag**: is one of, is all of, is none of, has a tag, has no tag.
-- **Property**: by the field's type. Text, URL, Image, File and Location
-  take is, is not, is one of, is all of, is set, is empty; Number adds <, ≤,
+- **Property**: by the field's type. Text and Search result take is, is
+  not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, with Today and
   Now; Boolean takes is, is set, is empty. The value picker lists the
   options, then the values in use with a count; an unused option is dimmed,
@@ -1599,8 +1609,8 @@ One row, in order:
   handle.
 - **Bullet**: a glyph that says what the block is: a dot; a diamond for a
   clone or a lone link; a magnifier for a search node; a tag outline for a
-  tag; for a field, its type's icon (Text, Number, Date, Boolean, URL,
-  Image, File, Location). Tags, fields and search nodes show no clone form.
+  tag; for a field, its type's icon (Text, Number, Date, Boolean, and a
+  filter's narrowing lines for Search result). Tags, fields and search nodes show no clone form.
   A faint disc behind the glyph when collapsed with hidden content; a hollow
   `◦` for a definition's settings rows. It takes the accent tint on a tagged
   row, and a second tint on a row copied from a template.
@@ -2473,7 +2483,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-`:TYPE:`, `:MULTI:`, and `:VALUES: fixed|tagged` and `:SUGGEST: false` only
+`:TYPE:`, `:MULTI:`, and `:VALUES: fixed` and `:SUGGEST: false` only
 when they differ from the defaults. The reserved keys are `ID CREATED UPDATED
 SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED VALUES SUGGEST KIND QUERY
 TEMPLATE_TAG TEMPLATE_SOURCE`, case-sensitive. The two times read in four

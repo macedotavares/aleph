@@ -53,13 +53,3 @@ export const NON_NAVIGABLE_ANCHOR_IDS: ReadonlySet<string> = new Set([
   SCHEMA_BLOCK_ID,
 ])
 
-export const PRIMITIVE_TYPES = [
-  'text',
-  'url',
-  'image',
-  'number',
-  'date',
-  'location',
-  'file',
-  'boolean',
-] as const
