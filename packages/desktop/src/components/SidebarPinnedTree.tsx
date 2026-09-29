@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
+import { TAGS_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { BlockBullet } from './BlockBullet.js'
+import { bulletGlyphFor } from '../lib/bullet-glyph.js'
+import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { ContextMenu } from './ContextMenu.js'
 import { CollapseProvider, useCollapseContext } from '../contexts/CollapseContext.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -46,6 +48,19 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   )
   const childItems = isSearch ? searchChildren : storedChildren
   const hasChildren = childItems.length > 0
+
+  // The same shape the block's outline row draws. A clone is a block with
+  // more than one rendering anywhere in the workspace (other placements OR
+  // property-value references). Pinned-tree rows are read-only, so we don't
+  // ship the full pill chrome here, but the user still needs to see at a
+  // glance that a pinned item is a clone.
+  const definitionTypes = usePropertyDefinitionTypes()
+  const glyph = bulletGlyphFor({
+    isSearch,
+    isTag: block.placement.parentId === TAGS_BLOCK_ID,
+    fieldType: definitionTypes?.get(block.block.id) ?? null,
+    isClone: block.placementCount + (block.propValueRefCount ?? 0) > 1,
+  })
 
   // Pinned-list rows render with a snapshot of the block's content from
   // `usePinnedBlocks`, which only refetches when a block is pinned/unpinned —
@@ -117,12 +132,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
         <BlockBullet
           hasHiddenContent={hasChildren}
           collapsed={collapsed}
-          // Diamond bullet whenever the block has more than one rendering
-          // anywhere in the workspace (other placements OR property-value
-          // references). Pinned-tree rows are read-only, so we don't ship
-          // the full pill chrome here — but the user still needs to see
-          // at a glance that a pinned item is a clone.
-          isClone={block.placementCount + (block.propValueRefCount ?? 0) > 1}
+          glyph={glyph}
           onToggleCollapse={() => toggleCollapsed(key)}
           onHoist={() => { void navigate() }}
         />

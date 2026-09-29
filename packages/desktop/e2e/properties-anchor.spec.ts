@@ -25,9 +25,9 @@ function row(page: Page, text: string) {
     .first()
 }
 
-/** 14 = the "collapsed, has hidden content" halo; 10 = a plain dot. */
-async function bulletWidth(r: Locator): Promise<string | null> {
-  return r.locator('.outline-item-bullet svg').first().getAttribute('width')
+/** Whether the bullet shows the halo of a collapsed row with hidden content. */
+async function bulletHalo(r: Locator): Promise<boolean> {
+  return (await r.locator('.outline-item-bullet').first().getAttribute('data-collapsed')) !== null
 }
 
 /** The row whose editor has focus: the one the add row just created. */
@@ -62,7 +62,7 @@ test.describe('a row added under Properties', () => {
       await gotoSection(next, 'Properties')
       const servings = row(next, 'servings')
       await expect(servings).toBeVisible()
-      expect(await bulletWidth(servings)).toBe('14')
+      expect(await bulletHalo(servings)).toBe(true)
       await servings.locator('.outline-item-bullet').first().click()
       await next.waitForTimeout(400)
       await expect(next.locator('.settings-row-label', { hasText: 'Type' })).toHaveCount(1)
@@ -112,13 +112,13 @@ test.describe('a row typed in Fields', () => {
       await page.waitForTimeout(500)
 
       // Not a definition yet: no halo, nothing to open.
-      expect(await bulletWidth(focusedRow(page))).toBe('10')
+      expect(await bulletHalo(focusedRow(page))).toBe(false)
 
       await page.locator('.hoist-title').first().click()
       await page.waitForTimeout(1200)
       // Bound: now it is the definition, and it opens onto its settings.
       const bound = row(page, 'publisher')
-      expect(await bulletWidth(bound)).toBe('14')
+      expect(await bulletHalo(bound)).toBe(true)
     } finally {
       await ws.close()
     }

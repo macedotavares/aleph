@@ -337,7 +337,8 @@ class ElectronLocalDataService implements LocalDataService {
     return touchesDefinitions(ipc.createPropertyDefinition(name, propType, multi))
   }
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch) {
-    return ipc.updatePropertyDefinition(id, patch)
+    // The type rides in `PropertyDefinitionsContext`, for the field's bullet.
+    return touchesDefinitions(ipc.updatePropertyDefinition(id, patch))
   }
   deletePropertyDefinition(id: string) { return ipc.deletePropertyDefinition(id) }
   getOptionsContainer(defId: string) { return ipc.getOptionsContainer(defId) }

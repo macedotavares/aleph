@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { PrimitiveType } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
@@ -17,6 +18,9 @@ import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 //
 // An audit on 2026-09-24 found seven such paths. They are one bug.
 //
+// Each definition's type rides along, for the field's bullet, which is drawn
+// by type (`bulletGlyphFor`).
+//
 // One fetch, refreshed on the `property-definitions` topic (which the
 // global version also fires), read through context —
 // so the answer costs nothing per row. Reading it per row through
@@ -27,11 +31,11 @@ import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 // added under Properties bumps only `children:<anchor>`, and a set refreshed
 // on the global version alone left the new row without its role until
 // something unrelated bumped globally.
-const PropertyDefinitionIdsContext = createContext<ReadonlySet<string> | null>(null)
+const PropertyDefinitionTypesContext = createContext<ReadonlyMap<string, PrimitiveType> | null>(null)
 
 export function PropertyDefinitionsProvider({ children }: { children: ReactNode }) {
   const version = useTopicVersion(PROPERTY_DEFINITIONS_TOPIC)
-  const [ids, setIds] = useState<ReadonlySet<string> | null>(null)
+  const [types, setTypes] = useState<ReadonlyMap<string, PrimitiveType> | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -39,34 +43,35 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
       .getPropertyDefinitions()
       .then((defs) => {
         if (cancelled) return
-        const next = new Set(defs.map(d => d.id))
-        // Every row reads this context, so a new Set with the same members
+        const next = new Map(defs.map(d => [d.id, d.type]))
+        // Every row reads this context, so a new Map with the same entries
         // would re-render the whole outline for nothing — and most bumps
         // (a move, a trash) change no definition at all.
-        setIds(prev =>
-          prev !== null && prev.size === next.size && [...next].every(id => prev.has(id)) ? prev : next,
+        setTypes(prev =>
+          prev !== null && prev.size === next.size && [...next].every(([id, type]) => prev.get(id) === type) ? prev : next,
         )
       })
       .catch(() => {
-        // A failed fetch leaves the previous set in place. Clearing it would
+        // A failed fetch leaves the previous map in place. Clearing it would
         // strip every definition row of its affordances on a transient error.
       })
     return () => { cancelled = true }
   }, [version])
 
   return (
-    <PropertyDefinitionIdsContext.Provider value={ids}>
+    <PropertyDefinitionTypesContext.Provider value={types}>
       {children}
-    </PropertyDefinitionIdsContext.Provider>
+    </PropertyDefinitionTypesContext.Provider>
   )
 }
 
 /**
- * Which blocks are property definitions, or `null` while that is not known
- * yet — outside the provider and before the first fetch. `null` is not an
- * empty set: an empty set would say "none of these rows is a definition",
- * and every definition would flash to a plain row on launch.
+ * Which blocks are property definitions, keyed to each one's type, or `null`
+ * while that is not known yet — outside the provider and before the first
+ * fetch. `null` is not an empty map: an empty map would say "none of these
+ * rows is a definition", and every definition would flash to a plain row on
+ * launch.
  */
-export function usePropertyDefinitionIds(): ReadonlySet<string> | null {
-  return useContext(PropertyDefinitionIdsContext)
+export function usePropertyDefinitionTypes(): ReadonlyMap<string, PrimitiveType> | null {
+  return useContext(PropertyDefinitionTypesContext)
 }

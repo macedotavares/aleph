@@ -10,7 +10,7 @@
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
-import { usePropertyDefinitionIds } from '../contexts/PropertyDefinitionsContext.js'
+import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { applyOverrides, defaultsFor, type Decoration } from '../lib/decoration.js'
 import { getBlockRole } from '../lib/block-role.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -42,9 +42,9 @@ export function useBlockDecoration(input: BlockDecorationInput): {
   role: BlockRole
   decoration: Decoration
 } {
-  // One set for the whole app, so "is this a property definition" costs
+  // One map for the whole app, so "is this a property definition" costs
   // nothing per row and does not depend on where the row is rendered.
-  const definitionIds = usePropertyDefinitionIds()
+  const definitionTypes = usePropertyDefinitionTypes()
   return useMemo(() => {
     const role = getBlockRole(
       input.block,
@@ -52,7 +52,7 @@ export function useBlockDecoration(input: BlockDecorationInput): {
       input.ancestorIds,
       input.parentKind,
       // Unknown until the first fetch lands; the role falls back to position.
-      definitionIds === null ? undefined : definitionIds.has(input.block.id),
+      definitionTypes === null ? undefined : definitionTypes.has(input.block.id),
     )
     let decoration: Decoration = defaultsFor(role)
 
@@ -105,9 +105,9 @@ export function useBlockDecoration(input: BlockDecorationInput): {
     input.calendarContext?.year,
     input.calendarContext?.monthName,
     input.overrides,
-    // The set is replaced, never mutated, when definitions change — a new
+    // The map is replaced, never mutated, when definitions change — a new
     // property's row has to re-derive its role when the set arrives.
-    definitionIds,
+    definitionTypes,
   ])
 }
 

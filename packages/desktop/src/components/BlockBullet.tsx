@@ -1,9 +1,12 @@
 import { useCallback, useRef } from 'react'
+import type { BulletGlyph } from '../lib/bullet-glyph.js'
+import { BulletShape } from './BulletShape.js'
 
 interface BlockBulletProps {
   hasHiddenContent: boolean
   collapsed: boolean
-  isClone: boolean
+  // What the block is, as a shape: see `bulletGlyphFor`.
+  glyph: BulletGlyph
   onToggleCollapse: () => void
   onHoist: () => void
   // When true, the bullet takes on the tag accent color so tagged rows
@@ -12,9 +15,6 @@ interface BlockBulletProps {
   // When true, the bullet renders in the template accent color — flags
   // blocks that were seeded by tag-template application.
   templated?: boolean | undefined
-  // Search-kind blocks render a magnifying-glass glyph instead of the
-  // default dot, signalling that the row's children are computed.
-  isSearch?: boolean | undefined
   // Drop the pointer cursor on hover. Used by the in-place portal panel,
   // where the bullet's single-click toggle is suppressed and there's no
   // useful interaction to advertise.
@@ -24,12 +24,11 @@ interface BlockBulletProps {
 export function BlockBullet({
   hasHiddenContent,
   collapsed,
-  isClone,
+  glyph,
   onToggleCollapse,
   onHoist,
   tinted = false,
   templated = false,
-  isSearch = false,
   passive = false,
 }: BlockBulletProps) {
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -84,47 +83,19 @@ export function BlockBullet({
   const wrapperClasses = ['outline-item-toggle']
   if (tinted) wrapperClasses.push('tag-tinted')
   if (templated) wrapperClasses.push('template-tinted')
+  // A disc behind the glyph says the row hides content. `data-glyph` and
+  // `data-collapsed` name the drawing for the drag layer and the specs, so
+  // neither reads it off the SVG's geometry.
+  const halo = hasHiddenContent && collapsed
   return (
     <span className={wrapperClasses.join(' ')}>
       <span
         className={passive ? 'outline-item-bullet is-passive' : 'outline-item-bullet'}
+        data-glyph={glyph}
+        {...(halo ? { 'data-collapsed': '' } : {})}
         onMouseDown={handleMouseDown}
       >
-        {isSearch && hasHiddenContent && collapsed ? (
-          // Collapsed search bullet: same outer "halo" circle as the regular
-          // collapsed bullet, with a magnifying-glass glyph inside instead of
-          // the inner solid dot. The handle slightly clips the halo — fine
-          // for now per design.
-          <svg width="14" height="14" viewBox="0 0 14 14">
-            <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="6" cy="6" r="2.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <line x1="8" y1="8" x2="10" y2="10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-        ) : isSearch ? (
-          // Expanded search bullet: just the magnifying glass at the same
-          // size as the regular expanded bullet (10×10).
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <circle cx="4" cy="4" r="2.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <line x1="6" y1="6" x2="9" y2="9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-        ) : hasHiddenContent && collapsed ? (
-          <svg width="14" height="14" viewBox="0 0 14 14">
-            <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            {isClone ? (
-              <rect x="5" y="5" width="4" height="4" fill="currentColor" transform="rotate(45 7 7)" />
-            ) : (
-              <circle cx="7" cy="7" r="3" fill="currentColor" />
-            )}
-          </svg>
-        ) : isClone ? (
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <rect x="2" y="2" width="6" height="6" fill="currentColor" transform="rotate(45 5 5)" />
-          </svg>
-        ) : (
-          <svg width="10" height="10" viewBox="0 0 10 10">
-            <circle cx="5" cy="5" r="3" fill="currentColor" />
-          </svg>
-        )}
+        <BulletShape glyph={glyph} halo={halo} />
       </span>
     </span>
   )

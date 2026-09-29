@@ -74,7 +74,7 @@ async function childRowOf(page: Page, title: string) {
 }
 
 /** The row's bullet draws a diamond, the clone mark. */
-const diamond = (row: ReturnType<Page['locator']>) => row.locator('.outline-item-bullet svg rect')
+const diamond = (row: ReturnType<Page['locator']>) => row.locator('.outline-item-bullet[data-glyph="diamond"]')
 
 async function mentionAliceUnderLeads(page: Page) {
   await childRowOf(page, 'Leads Weekly')

@@ -1570,8 +1570,8 @@ There is no chevron. Collapse and hoist both live on the bullet:
 - **A double-click** hoists the row.
 - **A press and drag** moves it (§11.9).
 
-The bullet shows the state: a plain dot for a row with nothing hidden, the
-same dot with a ring around it when collapsed with hidden content. An
+The bullet shows the state: its glyph alone for a row with nothing hidden,
+the same glyph on a faint disc when collapsed with hidden content. An
 expanded parent draws a vertical guide line down its children.
 
 Keys: Cmd+↓ expands and Cmd+↑ collapses the focused row; Cmd+Opt+→ and
@@ -1594,8 +1594,11 @@ One row, in order:
 
 - **Gutter**: a 20 px column holding the bullet, which is also the drag
   handle.
-- **Bullet**: a dot; a ring around it when collapsed with hidden content; a
-  diamond for a clone or a lone link; a magnifier for a search node; a hollow
+- **Bullet**: a glyph that says what the block is: a dot; a diamond for a
+  clone or a lone link; a magnifier for a search node; a tag outline for a
+  tag; for a field, its type's icon (Text, Number, Date, Boolean, URL,
+  Image, File, Location). Tags, fields and search nodes show no clone form.
+  A faint disc behind the glyph when collapsed with hidden content; a hollow
   `◦` for a definition's settings rows. It takes the accent tint on a tagged
   row, and a second tint on a row copied from a template.
 - **Checkbox**, on a task.
@@ -1616,7 +1619,7 @@ One row, in order:
 | Hover | a quiet background, instant |
 | Focused | the caret alone, in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move) |
 | Selected | the accent at 12% behind the row |
-| Collapsed | a ring around the bullet |
+| Collapsed | a faint disc behind the bullet |
 | Hoisted | the block becomes the page's title, under its breadcrumbs |
 | Clone | a diamond bullet; the text is a pill (§7.4) |
 | Pill selected | filled with the accent |

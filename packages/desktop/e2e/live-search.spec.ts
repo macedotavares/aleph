@@ -146,7 +146,7 @@ test('a collapsed search node catches up once typing stops, and is current when 
     await page.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()
     const pinned = page.locator('.sidebar-pinned-node', { has: page.locator('.sidebar-pinned-title', { hasText: /^Roofing$/ }) })
     await expect(pinned).toBeVisible()
-    const halo = pinned.locator('.outline-item-bullet svg[width="14"]')
+    const halo = pinned.locator('.outline-item-bullet[data-collapsed]')
     await expect(halo).toHaveCount(0)
 
     await homeEditor(page, 'Pay the electrician').click()

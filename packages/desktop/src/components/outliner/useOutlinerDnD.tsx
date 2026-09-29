@@ -200,9 +200,9 @@ export function useOutlinerDnD({
     }
 
     function rowHasHiddenChildren(rowEl: HTMLElement): boolean {
-      // The collapsed-with-hidden-content bullet is rendered as a 14×14 SVG
-      // with a circle of r=6. Cheap visual probe; avoids touching React state.
-      return !!rowEl.querySelector('.outline-item-bullet svg circle[r="6"]')
+      // The bullet marks a collapsed row that hides content. Cheap DOM
+      // probe; avoids touching React state.
+      return !!rowEl.querySelector('.outline-item-bullet[data-collapsed]')
     }
 
     function isValueRow(row: HTMLElement): boolean {

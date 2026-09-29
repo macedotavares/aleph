@@ -1,18 +1,18 @@
 import { BlockBullet } from './BlockBullet.js'
+import type { BulletGlyph } from '../lib/bullet-glyph.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 
 interface BlockBulletSmartProps {
   blockId: string
   ancestorIds: string[]
   hasHiddenContent: boolean
-  isClone: boolean
+  glyph: BulletGlyph
   onHoist: (blockId: string, ancestorIds: string[]) => void
   tinted?: boolean
   // True when the block was seeded by a tag template — bullet is rendered
   // in a distinct accent color so the user can spot template content at
   // a glance.
   templated?: boolean
-  isSearch?: boolean
   // Override the key under which collapse state is stored. Defaults to the
   // bare blockId. Property-value renderings pass a `propvalue:<value-id>`
   // key so their collapse state is scoped to the value field rather than
@@ -29,11 +29,10 @@ export function BlockBulletSmart({
   blockId,
   ancestorIds,
   hasHiddenContent,
-  isClone,
+  glyph,
   onHoist,
   tinted,
   templated,
-  isSearch,
   collapseKey,
   passive,
 }: BlockBulletSmartProps) {
@@ -42,12 +41,11 @@ export function BlockBulletSmart({
     <BlockBullet
       hasHiddenContent={hasHiddenContent}
       collapsed={collapsed}
-      isClone={isClone}
+      glyph={glyph}
       onToggleCollapse={toggle}
       onHoist={() => onHoist(blockId, ancestorIds)}
       tinted={tinted}
       templated={templated}
-      isSearch={isSearch}
       passive={passive}
     />
   )

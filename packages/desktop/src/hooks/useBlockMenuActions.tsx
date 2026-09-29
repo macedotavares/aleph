@@ -7,7 +7,7 @@ import {
   type BlockKind,
   type TagContainerKind,
 } from '@aleph/shared'
-import { usePropertyDefinitionIds } from '../contexts/PropertyDefinitionsContext.js'
+import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { PINNED_BUMP_TOPIC, useIsPinned } from '../hooks/usePinnedBlocks.js'
@@ -74,11 +74,11 @@ export function useBlockMenuActions(
   // or a property's options in one click. A definition is written as a
   // synthesised heading that has no room for a kind at all. Neither is
   // offered the conversion; the main process refuses it as well.
-  const definitionIds = usePropertyDefinitionIds()
+  const definitionTypes = usePropertyDefinitionTypes()
   const kindIsFixed =
     surfaceKindFixed ||
     (blockKind !== null && CONTAINER_KINDS.includes(blockKind as BlockKind)) ||
-    (definitionIds?.has(blockId) ?? false)
+    (definitionTypes?.has(blockId) ?? false)
 
   const turnIntoSearch = useCallback(async () => {
     await historyStore.batch('turn-into-search', async () => {

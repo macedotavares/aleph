@@ -59,6 +59,8 @@ import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
 import { FieldCandidateAutocomplete, MentionAutocomplete, SelectionMentionAutocomplete, TagAutocomplete } from './AutocompletePopups.js'
 import { entryKey, useFieldNamePicker, type FieldChoice } from '../hooks/useFieldNamePicker.js'
 import { BlockBulletSmart } from './BlockBulletSmart.js'
+import { bulletGlyphFor } from '../lib/bullet-glyph.js'
+import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { BlockNote } from './BlockNote.js'
 import { PillWidget } from './PillWidget.js'
@@ -1769,6 +1771,15 @@ export function OutlineItem({
   refreshVirtualPillRef.current = refreshVirtualPill
   const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
   const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
+  // The bullet's shape says what the block is (lib/bullet-glyph.ts); a
+  // field's comes from its definition's type.
+  const definitionTypes = usePropertyDefinitionTypes()
+  const bulletGlyph = bulletGlyphFor({
+    isSearch: isSearchKind,
+    isTag: isTagBlock,
+    fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
+    isClone: isCloneRendering || isVirtualPill || !!asClonePill,
+  })
   // A row that is only a link stands for its target (a mention just made,
   // before leaving the row makes it a clone): it shows the target's tags,
   // the ones `#` puts there, and a chip's × takes one off the target.
@@ -2148,7 +2159,7 @@ export function OutlineItem({
               blockId={item.block.id}
               ancestorIds={ancestorIds}
               hasHiddenContent={bulletHasHiddenContent}
-              isClone={false}
+              glyph="dot"
               onHoist={onHoist}
               tinted={tags.length > 0}
               templated={!!item.block.templateTag}
@@ -2230,11 +2241,10 @@ export function OutlineItem({
           blockId={item.block.id}
           ancestorIds={ancestorIds}
           hasHiddenContent={bulletHasHiddenContent}
-          isClone={isCloneRendering || isVirtualPill || !!asClonePill}
+          glyph={bulletGlyph}
           onHoist={hoistFromBullet}
           tinted={tags.length > 0}
           templated={!!item.block.templateTag}
-          isSearch={isSearchKind}
           collapseKey={effectiveCollapseKey}
           passive={isInNonCollapsibleHost}
         />

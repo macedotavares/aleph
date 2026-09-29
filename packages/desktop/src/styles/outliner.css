@@ -152,6 +152,12 @@
   color: var(--ink-faint);
 }
 
+/* The disc behind the glyph of a collapsed row that hides content (D30):
+   the glyph's own colour, faint, so a tinted bullet tints its disc too. */
+.outline-item-bullet-halo {
+  opacity: 0.3;
+}
+
 /* Non-interactive bullet — used as the headline of a non-collapsible host
    like the in-place portal panel, where single-click is suppressed. */
 .outline-item-bullet.is-passive {
