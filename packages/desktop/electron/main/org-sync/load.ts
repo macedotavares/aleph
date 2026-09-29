@@ -38,6 +38,7 @@ import {
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
+import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
@@ -216,6 +217,9 @@ function tableExists(db: Database, name: string): boolean {
   return row.n > 0
 }
 
+/** Property types that were formats of text, retired 2026-09-29. */
+const RETIRED_TYPES: ReadonlySet<string> = new Set(['url', 'image', 'file', 'location'])
+
 // ---------------------------------------------------------------------------
 // Pass 1 — property definitions, from the Properties anchor's direct children
 // ---------------------------------------------------------------------------
@@ -271,13 +275,16 @@ function loadPropertyDefinitions(
     const defId = block.id ?? randomUUID()
     const createdAt = block.createdAt ?? now
     // Absent :TYPE: means text; absent :MULTI: means TRUE. Note the asymmetry:
-    // a present :MULTI: is true only for the literal string "true".
-    const ptype = block.propType ?? 'text'
+    // a present :MULTI: is true only for the literal string "true". The four
+    // types that were formats load as text (docs/plans/property-types.md);
+    // a type this build doesn't know is kept as written, for a newer one.
+    const ptype = block.propType === null || RETIRED_TYPES.has(block.propType) ? 'text' : block.propType
     const multi = block.propMulti ?? true
     // Absent :VALUES: means freeform and absent :SUGGEST: means true — the
     // pair that reproduces what every property did before the flags existed.
     // An unrecognised :VALUES: falls back to freeform: the safe direction is
-    // the one that accepts what the user types.
+    // the one that accepts what the user types. `tagged` is read so that
+    // step 14b can turn it into a search result.
     const valuesMode =
       block.propValuesMode === 'fixed' || block.propValuesMode === 'tagged' ? block.propValuesMode : 'freeform'
     const suggestSaved = block.propSuggest ?? true
@@ -1182,6 +1189,12 @@ function runRepairPasses(
     .all() as Array<{ id: string; content: string }>
   const relabel = db.prepare('UPDATE block_property_values SET value = ? WHERE id = ?')
   for (const { id, content } of unlabelled) relabel.run(stripOrgLinks(content), id)
+
+  // 14b. Search result (docs/plans/property-types.md): the Values mode
+  //      `tagged`, and a Fixed property whose Options hold only searches,
+  //      become the type, their searches moved under the definition. The
+  //      next save writes the new shape.
+  migrateToSearchResult(db, now)
 
   // 15. The Library files itself (O7, ../services/library-filing.ts): tagged
   //     nodes, clones in two or more places, link targets with no place, and

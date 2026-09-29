@@ -2321,6 +2321,7 @@ export function OutlineItem({
                 blockId={item.block.id}
                 onEditCanonical={handlePillDoubleClick}
                 onDetach={onDetachOverride ?? onDeleteRow}
+                onNextCell={rowGestures?.onNextCell}
                 onLinkMouseDown={handleLinkHoist}
               />
             ) : (
@@ -2338,6 +2339,7 @@ export function OutlineItem({
                     side === 'left' ? onEnterRow('', liveBlockContent) : onEnterRow(liveBlockContent, '')
                   }
                   onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
+                  onPrevCell={rowGestures?.onPrevCell}
                   onMove={(direction) => (direction === 'up' ? onMoveUpRow() : onMoveDownRow())}
                   onAltEnter={openNote}
                   onLinkMouseDown={handleLinkHoist}

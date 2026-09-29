@@ -133,3 +133,26 @@ text: the safe direction.
 SPEC §5.3 (the types table), §5.5 (Fixed options, Nodes tagged), the
 bullet glyphs, and the settings that show per type; `design-system.md` for
 the glyph; `TASKS.md` checks the item.
+
+## Built (2026-09-29)
+
+- **The source service** is `search-result-sources.ts` (was
+  `tagged-values.ts`): `sourceOf` reports `hasSource` and `sourceTag` on
+  every definition and value row, `setSourceTag` writes or repoints the
+  search, and `migrateToSearchResult` is the loader's step 14b.
+- **"+ New" with no search** uses `createLinkTarget`, the call an
+  @-mention's new node goes through. A value alone doesn't file a node in
+  the Library, which is how a freeform value lives as the value and nowhere
+  else, so the Library placement has to be written with the node.
+- **No "not a node" hint.** Every value is a block, so a text value left
+  from a retype can't be told apart from a picked node. Dropped from the
+  shape above.
+- **The glyph** is Fluent's `filter-12-regular` (`design-system.md` D30).
+- **The parity case** of 2026-09-22 ("a property's accepted values come
+  from a search typed under its configuration node") now takes this form: a
+  search result, the search directly under the definition.
+  `options-from-search.test.ts` checks it, and that a search inside a Fixed
+  property's Options adds nothing.
+- Checked: unit suite, `e2e/search-result.spec.ts` (4 cases, the old
+  Nodes tagged file among them), and the 14 e2e specs on properties, values
+  and settings (137 passed).

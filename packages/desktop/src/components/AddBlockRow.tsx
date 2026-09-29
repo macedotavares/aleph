@@ -49,6 +49,12 @@ interface AddBlockRowProps {
    * Tana shows a field's description. One line, cut short with an ellipsis.
    */
   placeholder?: string | undefined
+  /**
+   * ← and Shift+Tab, on a row that is a table cell: back to the previous
+   * cell. An empty value field's + row goes back to the field's name.
+   * Only meaningful with `onType`.
+   */
+  onPrevCell?: (() => void) | undefined
 }
 
 // Affordance for "create a new block at the end of this list". Mirrors the
@@ -57,7 +63,7 @@ interface AddBlockRowProps {
 // `layout="position"` and `layoutDependency` match BlockRowShell, so when a
 // click inserts a block above it the "+" slides down with the sibling rows,
 // and it stays put when anything else moves it.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
   const typable = onType !== undefined
@@ -95,6 +101,9 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
       ctx.focusNext()
+    } else if (onPrevCell && (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey))) {
+      e.preventDefault()
+      onPrevCell()
     } else if (e.key === 'Escape') {
       if (sentRef.current && escapeTo !== undefined && rowRef.current) {
         e.preventDefault()

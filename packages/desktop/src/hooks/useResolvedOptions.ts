@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { PrimitiveType } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { resolveOptions, type ResolvedOption } from '../lib/property-options.js'
 
@@ -9,7 +10,7 @@ import { resolveOptions, type ResolvedOption } from '../lib/property-options.js'
 //
 // Pass `null` (or empty string) to short-circuit (used when a value
 // editor wants to disable the constraint).
-export function useResolvedOptions(propertyDefId: string | null) {
+export function useResolvedOptions(propertyDefId: string | null, type: PrimitiveType | undefined) {
   const { version } = useDataVersion()
   const [options, setOptions] = useState<ResolvedOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -22,7 +23,7 @@ export function useResolvedOptions(propertyDefId: string | null) {
     }
     let cancelled = false
     setLoading(true)
-    resolveOptions(propertyDefId)
+    resolveOptions(propertyDefId, type)
       .then(result => {
         if (cancelled) return
         setOptions(result)
@@ -37,7 +38,7 @@ export function useResolvedOptions(propertyDefId: string | null) {
     return () => {
       cancelled = true
     }
-  }, [propertyDefId, version])
+  }, [propertyDefId, type, version])
 
   return { options, loading }
 }

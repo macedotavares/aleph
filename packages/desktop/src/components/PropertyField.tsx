@@ -20,6 +20,8 @@ interface PropertyFieldProps {
   onReorderValues: (propertyId: string, valueIds: string[]) => void
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
+  /** Back along the table row to the field's name: ← at a value's start, Shift+Tab. */
+  onToName?: (() => void) | undefined
 }
 
 /** A note's first non-blank line, or nothing. */
@@ -37,6 +39,7 @@ export function PropertyField({
   onReorderValues,
   onHoist,
   ancestorIds,
+  onToName,
 }: PropertyFieldProps) {
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
@@ -111,7 +114,8 @@ export function PropertyField({
           propertyMulti={property.propertyMulti}
           propertyValuesMode={property.propertyValuesMode}
           propertySuggestSaved={property.propertySuggestSaved}
-          propertyValuesTag={property.propertyValuesTag}
+          propertySourceTag={property.propertySourceTag}
+          propertyHasSource={property.propertyHasSource}
           siblingValues={property.values}
           selfIndex={i}
           onAddValue={onAddValue}
@@ -120,6 +124,7 @@ export function PropertyField({
           onHoist={onHoist}
           ancestorIds={ancestorIds}
           onLastValueRemoved={() => setFocusAddRow(true)}
+          onToName={onToName}
         />
       ))}
       {isEmpty && (
@@ -133,6 +138,7 @@ export function PropertyField({
             // block's own row (Stage 6).
             focusKey={property.propertyId === null ? undefined : fieldFocusKey(property.blockId, placementId, property.propertyId)}
             escapeTo={property.blockId}
+            onPrevCell={onToName}
             placeholder={firstLine(helpText)}
           />
           {showRequiredHint && (

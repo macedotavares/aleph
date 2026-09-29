@@ -45,7 +45,7 @@ export function usePropertyDefinitions() {
       if (patch.suggestSaved !== undefined) before.suggestSaved = prior.suggestSaved
       // A first tag has none to go back to: undo leaves the search, as it
       // leaves the Options container.
-      if (patch.valuesTag !== undefined && prior.valuesTag !== null) before.valuesTag = prior.valuesTag
+      if (patch.sourceTag !== undefined && prior.sourceTag !== null) before.sourceTag = prior.sourceTag
       historyStore.run({ kind: 'updatePropertyDefinition', id, before, after: patch }, id)
     }
     setDefinitions(prev => prev.map(d => d.id === id ? updated : d))

@@ -18,7 +18,7 @@ describe('bulletGlyphFor', () => {
   it('gives tags, fields and search nodes no clone form', () => {
     expect(bulletGlyphFor({ ...plain, isSearch: true, isClone: true })).toBe('search')
     expect(bulletGlyphFor({ ...plain, isTag: true, isClone: true })).toBe('tag')
-    expect(bulletGlyphFor({ ...plain, fieldType: 'url', isClone: true })).toBe('field-url')
+    expect(bulletGlyphFor({ ...plain, fieldType: 'search-result', isClone: true })).toBe('field-search-result')
   })
 })
 

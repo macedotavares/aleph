@@ -75,7 +75,14 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
-- [ ] [IMPROVEMENT] Property types: Text, Number, Date, Boolean and a new Search result, whose values are the nodes a search finds. URL, Image, File and Location go (formats belong to the renderer), and so does Values · Nodes tagged, whose clash with Type started this. Planned in [`docs/plans/property-types.md`](docs/plans/property-types.md), decided 2026-09-29.
+- [ ] [IMPROVEMENT] Hide ref count from fields in property tables. Filed 2026-09-30.
+  Claude, filing: the number beside a field's name is its definition's count of other places ("Referenced in 1 other place"), a decoration of the name's row; the table can drop it the way it drops the name's note.
+- [ ] [IMPROVEMENT] Add ref count (number of tagged items) to Tag list in Schema. Filed 2026-09-30.
+- [x] [IMPROVEMENT] In properties tables, allow keyboard navigation from the field name to the value. Filed 2026-09-30.
+  Status: done 2026-09-30. → and Tab on a field's name land at the start of its first value, or on the + row of an empty field, where typing starts one (`onNextCell`). Before, → reached a value only when one existed, skipped an empty field, and Tab went to the reference count.
+  And back, as you asked the same day: ← at the start of any value, from the left of a value's pill, or from an empty field's + row, and Shift+Tab, select the field's name (`onPrevCell`).
+- [x] [IMPROVEMENT] Property types: Text, Number, Date, Boolean and a new Search result, whose values are the nodes a search finds. URL, Image, File and Location go (formats belong to the renderer), and so does Values · Nodes tagged, whose clash with Type started this. Planned in [`docs/plans/property-types.md`](docs/plans/property-types.md), decided 2026-09-29.
+  Status: done 2026-09-29. Type · Search result asks for a tag and writes the search under the definition; with no search, any node. Fixed options hold values only. A file with the old types or Nodes tagged loads into the new shape. Checked by unit tests and 18 e2e specs.
 - [ ] [FEATURE] Default values and system variables in properties.
 - [x] [FEATURE] Tag colours: each tag takes one of 12 curated, distinct colours that adapt to the chrome's tint, for looks and for legibility, shown on the tag and on the node's bullet. Plan it. (Merges the earlier "custom tag tint" entry.)
   Added 2026-09-27: a node with more than one tag tints its bullet with a blend of its tags' colours, keeping the lightness unchanged.
@@ -106,6 +113,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Graph
 
+- [ ] [IMPROVEMENT] After #80 (bundle them together): color tagged nodes in graph view with their tag's color. The edges drawn between nodes take up a gradient going from one node's color to the other's. Filed 2026-09-29.
+  Claude, filing: #80 read as the Tag colours item (Properties & tags), so this is planned with it.
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
   Assessed 2026-09-27 on copies of the workspaces. `ACME.org` (599 nodes, 844 edges) gains 128 edges (+15%): 16 from calendar nodes, 9 counted again through clones, 53 from parents the graph doesn't show (the Library anchor alone, 7), and the busiest new hubs are container rows ("Notes": 7, "6. Stakeholders": 4). `showoff.org` (46 nodes, 44 edges) gains 15 (+34%), 7 of them from day nodes. So the three pitfalls are real, plus two more: anchors, and plain container rows turning into hubs. If you want it: off by default behind a panel toggle, leaving out anchors and calendar nodes, a clone's links counted once under its home placement, and only from children that aren't nodes of their own in the graph. Your call.
 
@@ -127,6 +136,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Sidebar
 
+- [ ] [BUG] Cycling through the three sidebar sections makes their heights change slightly and shift up and down a few pixels. Filed 2026-09-29.
 - [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
   Looked at 2026-09-27, not built: the pinned tree draws its own rows (`PinnedNode`), the parallel renderer the audit files as R4, and CLAUDE.md §10 says to consolidate before building next to one. The move itself is ready (a pin is a placement under Favorites, and `recordMovePlacement` undoes it). Two ways: R4 first, so the rows are `OutlineItem`s and drag comes with them; or drag on `PinnedNode` now, knowing R4 redoes it. Your call.
 

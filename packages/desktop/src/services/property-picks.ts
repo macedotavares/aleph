@@ -1,4 +1,4 @@
-import type { Block } from '@aleph/shared'
+import type { Block, PrimitiveType } from '@aleph/shared'
 import { generateKeyBetween } from '@aleph/shared'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { resolveOptions } from '../lib/property-options.js'
@@ -57,8 +57,8 @@ export async function addOptionAndPick(
 
 /**
  * A new node carrying `tag`, named `text`, picked, as one undo step: a
- * name typed into a property whose values are nodes with that tag
- * (docs/plans/tagged-reference-values.md). The tag files it in the Library.
+ * name typed into a search result whose source asks for that tag
+ * (docs/plans/property-types.md). The tag files it in the Library.
  */
 export async function createTaggedAndPick(
   valueId: string,
@@ -90,11 +90,29 @@ export async function restoreValue(valueId: string, from: ValueRef): Promise<voi
 }
 
 /**
+ * A new plain node named `text`, picked, as one undo step: a name typed into
+ * a search result with no source, where any node is a value. It is filed in
+ * the Library as a link target, as an @-mention's new node is, and becomes
+ * an orphan if the value goes. A value alone would not file it: that is how
+ * a freeform value lives, as the value and nowhere else.
+ */
+export async function createNodeAndPick(
+  valueId: string,
+  text: string,
+  prior: ValueRef | undefined,
+): Promise<void> {
+  await historyStore.batch('new-node-value', async () => {
+    const node = await localDataService.createLinkTarget(text)
+    await pickValue(valueId, prior, node.block)
+  }, valueId)
+}
+
+/**
  * The option a finished edit names: a link to one, or its name typed out,
  * ignoring case. Null when it names none.
  */
-export async function optionNamedBy(defId: string, content: string): Promise<Block | null> {
-  const options = (await resolveOptions(defId)).map((o) => o.block.block)
+export async function optionNamedBy(defId: string, type: PrimitiveType | undefined, content: string): Promise<Block | null> {
+  const options = (await resolveOptions(defId, type)).map((o) => o.block.block)
   const link = parseSoleLink(content)
   if (link) return options.find((o) => o.id === link.id) ?? null
   const typed = norm(content)

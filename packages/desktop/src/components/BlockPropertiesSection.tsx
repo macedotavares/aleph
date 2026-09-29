@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
+import type { BlockProperty } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
+import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -15,7 +17,7 @@ import { AdhocKeyCell } from './AdhocKeyCell.js'
 import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow } from '../lib/decoration.js'
 import { formatPropertyName } from '../lib/property-display.js'
-import { propertiesCollapseKey } from '../lib/property-keys.js'
+import { fieldFocusKey, propertiesCollapseKey } from '../lib/property-keys.js'
 import { Icon } from './Icon.js'
 
 export interface BlockPropertiesSectionProps {
@@ -68,6 +70,26 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   // its key pill (which calls `removeProperty`). Trashed (orphaned-from-
   // schema) rows still vanish once empty since they have no def to drive.
   const visible = properties.filter(p => p.source !== 'trashed' || p.values.length > 0)
+
+  // From a field's name to its value, as → or Tab moves along a table row:
+  // the caret lands at the start of the first value, or on the + row of an
+  // empty field, where typing starts one. Found by value id within this
+  // row, since a value's block can render elsewhere too.
+  const ctx = useOutlinerContext()
+  const valueCells = useRef(new Map<string, HTMLDivElement>())
+  const nameCells = useRef(new Map<string, HTMLDivElement>())
+  const toValue = useCallback((p: BlockProperty) => {
+    const first = p.values[0]
+    const row = first ? valueCells.current.get(p.id)?.querySelector(`[data-property-value-id="${first.id}"]`) : null
+    const target = row ? rowFocusable(row) : null
+    if (target) focusRowEdge(target, 'left')
+    else if (p.propertyId !== null) ctx.requestFocus(fieldFocusKey(p.blockId, placementId, p.propertyId))
+  }, [ctx, placementId])
+  // And back: ← at the start of a value, or Shift+Tab, selects the name.
+  const toName = useCallback((p: BlockProperty) => {
+    nameCells.current.get(p.id)?.querySelector<HTMLDivElement>('[data-pill-widget]')?.focus()
+  }, [])
+
   if (visible.length === 0 && trayDefs.length === 0) return null
   return (
     <div className="outline-item block-properties-item">
@@ -95,7 +117,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                 propertyId === null ? [] : tags.filter(t => !(tagSchemas.get(t)?.has(propertyId) ?? false))
               return (
                 <div key={p.id} className="property-table-row">
-                  <div className="property-table-key">
+                  <div
+                    className="property-table-key"
+                    ref={(el) => { if (el) nameCells.current.set(p.id, el); else nameCells.current.delete(p.id) }}
+                  >
                     {p.source === 'trashed' && (
                       <span
                         className="property-table-key-trashed"
@@ -150,6 +175,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         rowGestures={{
                           onDelete: () => { void removeProperty(defBlock.block.id) },
                           deleteLabel: 'Remove from this block',
+                          onNextCell: () => toValue(p),
                         }}
                         menuExtras={unbindingTags.map(tag => ({
                           label: `Add to #${displayTagName(tag)} fields`,
@@ -162,7 +188,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       <span className="property-table-key-name">{formatPropertyName(p.key)}</span>
                     )}
                   </div>
-                  <div className="property-table-values">
+                  <div
+                    className="property-table-values"
+                    ref={(el) => { if (el) valueCells.current.set(p.id, el); else valueCells.current.delete(p.id) }}
+                  >
                     <PropertyField
                       property={p}
                       placementId={placementId}
@@ -173,6 +202,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       onReorderValues={reorderValues}
                       onHoist={onHoist}
                       ancestorIds={ancestorIds}
+                      onToName={defBlock ? () => toName(p) : undefined}
                     />
                   </div>
                 </div>
