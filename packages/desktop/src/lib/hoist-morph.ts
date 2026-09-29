@@ -10,11 +10,34 @@
 // outside React, so a hoist that remounts the outliner (a clone or a tagged
 // node routes to the Library) still finds it.
 
-interface Origin {
+interface Origin extends MorphText {
   key: string
+  at: number
+}
+
+/** Where a rendering's words sit: the top-left of its glyphs, and their size. */
+export interface MorphText {
   x: number
   y: number
-  at: number
+  fontSize: number
+}
+
+// The text a morph carries, inside a row's text cell or the hoisted title.
+const TEXT = '.hoist-title, .block-editor-input, .pill-widget'
+
+/**
+ * The glyphs of the text in `el` (a row's text cell, the title, or the text
+ * itself). Measured on the words, so the two ends line up on what the eye
+ * follows: the row's text and the title differ in padding and line height
+ * as well as size. An empty text falls back to its box.
+ */
+export function morphText(el: Element): MorphText {
+  const text = el.matches(TEXT) ? el : (el.querySelector(TEXT) ?? el)
+  const range = document.createRange()
+  range.selectNodeContents(text)
+  const glyphs = range.getBoundingClientRect()
+  const box = glyphs.width > 0 ? glyphs : text.getBoundingClientRect()
+  return { x: box.left, y: box.top, fontSize: parseFloat(getComputedStyle(text).fontSize) }
 }
 
 // Long enough for the hoist's own fetches (breadcrumbs, the children
@@ -24,16 +47,15 @@ const FRESH_MS = 1000
 
 let origin: Origin | null = null
 
-/** Record the box `el` sits in as where the text arriving under `key` starts. */
+/** Record the text in `el` as where the text arriving under `key` starts. */
 export function recordMorphOrigin(key: string, el: Element | null | undefined): void {
   if (!el) return
-  const box = el.getBoundingClientRect()
-  origin = { key, x: box.left, y: box.top, at: performance.now() }
+  origin = { key, ...morphText(el), at: performance.now() }
 }
 
 /** A fresh origin recorded under `key`, if there is one. */
-export function morphOrigin(key: string): { x: number; y: number } | null {
+export function morphOrigin(key: string): MorphText | null {
   if (origin === null || origin.key !== key) return null
   if (performance.now() - origin.at > FRESH_MS) return null
-  return { x: origin.x, y: origin.y }
+  return { x: origin.x, y: origin.y, fontSize: origin.fontSize }
 }

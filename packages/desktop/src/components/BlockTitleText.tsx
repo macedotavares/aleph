@@ -1,7 +1,7 @@
 import { animate, motion, useMotionValue, type MotionStyle } from 'motion/react'
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { SPRING } from '../lib/motion.js'
-import { morphOrigin } from '../lib/hoist-morph.js'
+import { morphOrigin, morphText } from '../lib/hoist-morph.js'
 
 interface BlockTitleTextProps {
   // Where this rendering's text can fly in from (`lib/hoist-morph.ts`). A
@@ -30,10 +30,13 @@ interface BlockTitleTextProps {
  * The morph is a FLIP from a recorded origin. Motion's shared layout
  * (`layoutId`) measured the leaving end too late, after React had removed
  * the rows around it, so the title flew in from 124px off (measured
- * 2026-09-28). Now the navigation records the leaving end's box before
- * anything moves, and this text, on mount, starts there and slides into
- * place, translating only: the morph crosses a font-size boundary, and a
- * scale would stretch the glyphs.
+ * 2026-09-28). Now the navigation records the leaving end's glyphs before
+ * anything moves, and this text, on mount, starts on them at their size and
+ * travels into place as it grows (or shrinks, into a row) to its own. The
+ * scale is one factor for both axes, around the first glyph: motion's
+ * layout morph scaled a box's width and height apart, which stretched the
+ * glyphs. It flies above the rows it crosses, which are in place from the
+ * first frame and come later in the page.
  *
  * Tags and badges live OUTSIDE this wrapper, as siblings in the row's flex
  * container, so their reflow never moves the text.
@@ -55,22 +58,37 @@ export function BlockTitleText({
   const [origin] = useState(() => (morphKey === null ? null : morphOrigin(morphKey)))
   const x = useMotionValue(0)
   const y = useMotionValue(0)
+  const scale = useMotionValue(1)
   useLayoutEffect(() => {
     const el = own.current
     if (origin === null || el === null || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const to = el.getBoundingClientRect()
-    const dx = origin.x - to.left
-    const dy = origin.y - to.top
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
+    const to = morphText(el)
+    const dx = origin.x - to.x
+    const dy = origin.y - to.y
+    const s = origin.fontSize / to.fontSize
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(s - 1) < 0.01) return
+    // It grows around its first glyph, which is the point that travels
+    // from the origin's first glyph.
+    const box = el.getBoundingClientRect()
+    el.style.transformOrigin = `${to.x - box.left}px ${to.y - box.top}px`
     // The start has to hold from the very first paint. Motion draws its
     // values on its next frame and starts an animation a frame after that,
     // so the offset goes into the values it draws from, and onto the element
     // by hand for the paint that comes first.
     x.set(dx)
     y.set(dy)
-    el.style.transform = `translateX(${dx}px) translateY(${dy}px)`
-    void animate(x, 0, SPRING.view)
-    void animate(y, 0, SPRING.view)
+    scale.set(s)
+    el.style.transform = `translateX(${dx}px) translateY(${dy}px) scale(${s})`
+    el.style.position = 'relative'
+    el.style.zIndex = '1'
+    void Promise.all([
+      animate(x, 0, SPRING.view),
+      animate(y, 0, SPRING.view),
+      animate(scale, 1, SPRING.view),
+    ]).then(() => {
+      el.style.position = ''
+      el.style.zIndex = ''
+    })
     // Once, for the mount the navigation made.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -83,6 +101,7 @@ export function BlockTitleText({
       style={{
         x,
         y,
+        scale,
         // The text inside draws it (`::after`), and `attr()` only reads the
         // element's own attributes: a custom property reaches the children.
         ...(taskCount !== undefined ? { '--task-count': JSON.stringify(taskCount) } : {}),
