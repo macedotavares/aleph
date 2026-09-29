@@ -2303,6 +2303,7 @@ export function OutlineItem({
                     side === 'left' ? onEnterRow('', liveBlockContent) : onEnterRow(liveBlockContent, '')
                   }
                   onIndent={(outdent) => (outdent ? handleShiftTab() : handleTab())}
+                  onPrevCell={rowGestures?.onPrevCell}
                   onMove={(direction) => (direction === 'up' ? onMoveUpRow() : onMoveDownRow())}
                   onAltEnter={openNote}
                   onLinkMouseDown={handleLinkHoist}

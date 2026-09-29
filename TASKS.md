@@ -12,6 +12,9 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
+- [IMPROVEMENT] Hide ref count from fields in property tables.
+- [IMPROVEMENT] Add ref count (number of tagged items) to Tag list in Schema.
+
 ## Next up
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
@@ -75,6 +78,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 - [x] [IMPROVEMENT] In properties tables, allow keyboard navigation from the field name to the value. Filed 2026-09-30.
   Status: done 2026-09-30. → and Tab on a field's name land at the start of its first value, or on the + row of an empty field, where typing starts one (`onNextCell`). Before, → reached a value only when one existed, skipped an empty field, and Tab went to the reference count.
+  And back, as you asked the same day: ← at the start of any value, from the left of a value's pill, or from an empty field's + row, and Shift+Tab, select the field's name (`onPrevCell`).
 - [x] [IMPROVEMENT] Property types: Text, Number, Date, Boolean and a new Search result, whose values are the nodes a search finds. URL, Image, File and Location go (formats belong to the renderer), and so does Values · Nodes tagged, whose clash with Type started this. Planned in [`docs/plans/property-types.md`](docs/plans/property-types.md), decided 2026-09-29.
   Status: done 2026-09-29. Type · Search result asks for a tag and writes the search under the definition; with no search, any node. Fixed options hold values only. A file with the old types or Nodes tagged loads into the new shape. Checked by unit tests and 18 e2e specs.
 - [ ] [FEATURE] Default values and system variables in properties.

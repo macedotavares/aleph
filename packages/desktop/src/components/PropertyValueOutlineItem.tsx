@@ -16,6 +16,7 @@ import {
   untrackTextEdits,
 } from '../services/history/index.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
+import { getCursorOffset } from '../lib/editor-dom.js'
 import { propertyValueRow } from '../lib/decoration.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import {
@@ -91,6 +92,8 @@ interface PropertyValueOutlineItemProps {
   ancestorIds: string[]
   /** This row removed the field's last value; the field decides where the caret goes. */
   onLastValueRemoved?: () => void
+  /** Back along the table row to the field's name: ← at the start, Shift+Tab. */
+  onToName?: (() => void) | undefined
 }
 
 export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
@@ -132,6 +135,7 @@ function PropertyValueRow({
   onHoist,
   ancestorIds,
   onLastValueRemoved,
+  onToName,
   block,
 }: PropertyValueOutlineItemProps & { block: Block }) {
   const blockId = block.id
@@ -537,6 +541,18 @@ function PropertyValueRow({
 
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
+      // Back along the table row to the field's name, the way → and Tab came
+      // here: ← with the caret at the very start, or Shift+Tab from anywhere.
+      if (onToName && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const back = e.key === 'Tab'
+          ? e.shiftKey
+          : e.key === 'ArrowLeft' && !e.shiftKey && caretAtStart(e.currentTarget)
+        if (back) {
+          e.preventDefault()
+          onToName()
+          return true
+        }
+      }
       if (!suggestOpen(row)) return false
       if (e.key === 'ArrowDown') {
         e.preventDefault()
@@ -590,6 +606,7 @@ function PropertyValueRow({
     onReifyOnType: handleReifyOnType,
     onBulletHoist: handleBulletHoist,
     onEditorKeyDown: handleEditorKeyDown,
+    ...(onToName ? { onPrevCell: onToName } : {}),
     // The saved values and Options filter on what is typed. The fold into
     // OutlineItem dropped this, so the list kept filtering on the text the
     // value had when the row mounted.
@@ -613,7 +630,7 @@ function PropertyValueRow({
   }), [
     handleEnter, removeValue, handleShiftEnter, handleMoveUp, handleMoveDown,
     handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown,
-    optionsConstrained, blockId,
+    optionsConstrained, blockId, onToName,
   ])
 
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)
@@ -689,6 +706,12 @@ function PropertyValueRow({
       }
     />
   )
+}
+
+/** A collapsed caret at offset 0 of `el`. */
+function caretAtStart(el: HTMLElement): boolean {
+  const sel = window.getSelection()
+  return sel !== null && sel.isCollapsed && getCursorOffset(el) === 0
 }
 
 // The editor or pill of another value in this value's field. Found by VALUE

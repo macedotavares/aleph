@@ -77,6 +77,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
   // row, since a value's block can render elsewhere too.
   const ctx = useOutlinerContext()
   const valueCells = useRef(new Map<string, HTMLDivElement>())
+  const nameCells = useRef(new Map<string, HTMLDivElement>())
   const toValue = useCallback((p: BlockProperty) => {
     const first = p.values[0]
     const row = first ? valueCells.current.get(p.id)?.querySelector(`[data-property-value-id="${first.id}"]`) : null
@@ -84,6 +85,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     if (target) focusRowEdge(target, 'left')
     else if (p.propertyId !== null) ctx.requestFocus(fieldFocusKey(p.blockId, placementId, p.propertyId))
   }, [ctx, placementId])
+  // And back: ← at the start of a value, or Shift+Tab, selects the name.
+  const toName = useCallback((p: BlockProperty) => {
+    nameCells.current.get(p.id)?.querySelector<HTMLDivElement>('[data-pill-widget]')?.focus()
+  }, [])
 
   if (visible.length === 0 && trayDefs.length === 0) return null
   return (
@@ -112,7 +117,10 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                 propertyId === null ? [] : tags.filter(t => !(tagSchemas.get(t)?.has(propertyId) ?? false))
               return (
                 <div key={p.id} className="property-table-row">
-                  <div className="property-table-key">
+                  <div
+                    className="property-table-key"
+                    ref={(el) => { if (el) nameCells.current.set(p.id, el); else nameCells.current.delete(p.id) }}
+                  >
                     {p.source === 'trashed' && (
                       <span
                         className="property-table-key-trashed"
@@ -194,6 +202,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       onReorderValues={reorderValues}
                       onHoist={onHoist}
                       ancestorIds={ancestorIds}
+                      onToName={defBlock ? () => toName(p) : undefined}
                     />
                   </div>
                 </div>
