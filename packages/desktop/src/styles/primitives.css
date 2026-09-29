@@ -292,33 +292,33 @@
 }
 
 /* A tag chip opens its tag from anywhere on it. On hover the remove cross
-   takes the icon's slot, outside the fill, and the fill shrinks to the name
-   (D27). The left padding moves to the cross's right, so the chip keeps its
-   width and the name doesn't move. The fill is a layer of its own, since a
-   background can't start partway into its box with rounded ends. */
+   takes the tag icon's slot, and the fill shrinks to the name, leaving the
+   cross outside it (D27). The icon and the cross share one slot, centred on
+   the same point, so nothing moves between the states: 4px from the chip's
+   edge and 4px before the name, which sets the tag's ink 5px from the name
+   and the cross's 6px. The fill is a layer of its own, since a background
+   can't start partway into its box with rounded ends. */
 .block-tag:not(.block-tag--readonly) {
   position: relative;
   isolation: isolate;
   cursor: pointer;
+  padding-left: var(--space-2);
+  gap: var(--space-2);
 }
 
 .block-tag:not(.block-tag--readonly):hover {
   background: transparent;
-  padding-left: 0;
   transition: color var(--motion-quick) var(--ease-out);
 }
 
+/* From the end of the slot: the chip's left padding and the 13px slot. */
 .block-tag:not(.block-tag--readonly):hover::before {
   content: '';
   position: absolute;
-  inset: 0 0 0 calc(13px + var(--space-1));
+  inset: 0 0 0 calc(var(--space-2) + 13px);
   z-index: -1;
   border-radius: inherit;
   background: var(--accent-wash);
-}
-
-.block-tag:not(.block-tag--readonly):hover .block-tag-remove {
-  margin-right: var(--space-3);
 }
 
 .chip--warning,
