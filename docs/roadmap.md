@@ -184,7 +184,8 @@ U1's questions, as of 2026-09-29:
 6. The hoist morph's fallback: **moot**, the morph landed.
 
 **Settled** *(2026-09-27)*: what an outline row's hover changes stays
-instant, the highlight and the reference count's brightening. Other hover
+instant, the reference count's brightening among it. Since 2026-09-29 the
+row itself takes no hover highlight (`design-system.md` D32). Other hover
 states, in the outline or anywhere else, may animate (`design-system.md`
 rule 3).
 

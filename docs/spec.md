@@ -1616,7 +1616,7 @@ One row, in order:
 | State | How it shows |
 |---|---|
 | Default | — |
-| Hover | a quiet background, instant |
+| Hover | nothing on the row; what it reveals (the reference count, a chip's cross) switches instantly |
 | Focused | the caret alone, in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move) |
 | Selected | the accent at 12% behind the row |
 | Collapsed | a faint disc behind the bullet |

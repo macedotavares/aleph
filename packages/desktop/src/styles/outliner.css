@@ -42,22 +42,14 @@
   );
 }
 
-/* Subtle hover surface spanning the bullet, content (even when wrapped),
-   and any inline row extras (tags, tag input). The row is a wrapping flex
-   container, so the colored area grows naturally with the node.
-   It switches instantly, with no transition: the pointer crosses dozens of
-   rows on its way anywhere, and a fade on each reads as lag
-   (design-system.md, rule 3). */
-.outline-item-row:hover,
-.outline-item-row[data-hover-held] {
-  background: var(--surface-hover);
-}
+/* A row takes no hover highlight, as in Tana, Workflowy and Logseq: the
+   pointer crosses dozens of rows on its way anywhere (D32). */
 
-/* Marquee selection — covers the same bounding box as the hover surface so
-   the selected state reads as "a stronger version of hover". Tinted with
-   the indigo accent already used elsewhere (tag pills, focus rings). */
-.outline-item-row.is-selected,
-.outline-item-row.is-selected:hover {
+/* Marquee selection: the accent behind the row's whole box, the bullet,
+   the content (even when wrapped) and the inline extras (tags, tag input).
+   The row is a wrapping flex container, so the colored area grows with the
+   node. */
+.outline-item-row.is-selected {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
@@ -1980,18 +1972,6 @@ body.outliner-dnd-active * {
 
 .outline-item-add-row:hover .outline-item-add-toggle {
   color: var(--ink-faint);
-}
-
-.outline-item-add-row:hover {
-  background: var(--surface-hover);
-}
-
-/* Just clicked, and sliding down past the row it added: the pointer belongs
-   to the new row, which holds the wash until real hover reaches it
-   (AddBlockRow's hand-off). */
-.outline-item-add-row[data-settling] {
-  pointer-events: none;
-  background: none;
 }
 
 /* The words beside a labelled + (a tag page's "Add field"). They sit where a
