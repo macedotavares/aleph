@@ -696,6 +696,11 @@ export function useOutlinerDnD({
     }
 
     async function performPlacementToPlacement(state: DragState, target: DropTarget & { kind: 'placement' }) {
+      // One undo step for the whole drag, as a selection's Tab or Move to… is.
+      await historyStore.batch('drop', () => movePlacements(state, target), state.draggedBlockIds[0] ?? null)
+    }
+
+    async function movePlacements(state: DragState, target: DropTarget & { kind: 'placement' }) {
       const { newParentId, newParentPlacementId, insertBeforePlacementId } = target
 
       const oldByPlacement = new Map<string, { parentId: string; pos: string }>()

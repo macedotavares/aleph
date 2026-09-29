@@ -300,7 +300,16 @@ test.describe('moves', () => {
       await oneCommitEachWay(page, () => page.mouse.up(), after)
     })
   })
-})
+
+  test('a drag of two rows undoes in one step', async () => {
+    await withHome(async (page) => {
+      await caretIn(page, 'Charlie', 'end')
+      await page.keyboard.press('Shift+ArrowDown')
+      await page.keyboard.press('Shift+ArrowDown')
+      await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
+      const alpha = await rowOf(page, 'Alpha').boundingBox()
+      if (!alpha) throw new Error('rows not laid out')
+      await dragBullet(page, 'Charlie', { y: alpha.y + 3 })
       const after = ['Charlie', 'Delta four', 'Alpha', 'Bravo one', '  b1', '  b2', 'Echo']
       await oneCommitEachWay(page, () => page.mouse.up(), after)
     })
