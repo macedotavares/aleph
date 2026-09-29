@@ -2285,6 +2285,7 @@ export function OutlineItem({
                 blockId={item.block.id}
                 onEditCanonical={handlePillDoubleClick}
                 onDetach={onDetachOverride ?? onDeleteRow}
+                onNextCell={rowGestures?.onNextCell}
                 onLinkMouseDown={handleLinkHoist}
               />
             ) : (

@@ -46,6 +46,10 @@ export interface PillWidgetProps {
   onEnterSibling?: (side: 'left' | 'right') => void
   // Tab / Shift+Tab → indent / outdent. Omit to let Tab move focus naturally.
   onIndent?: (outdent: boolean) => void
+  // → and Tab on a read-only pill that names a table row's first cell: go to
+  // the cell beside it (a properties table's field name to its value).
+  // Omit to let → move to the next row and Tab to the next tab stop.
+  onNextCell?: (() => void) | undefined
   // Cmd/Ctrl+Shift+↑/↓ → move this row among its siblings, the same chord
   // the editor uses. Omit on pills that have no order to change.
   onMove?: (direction: 'up' | 'down') => void
@@ -84,6 +88,7 @@ export function PillWidget({
   onDetach,
   onEnterSibling,
   onIndent,
+  onNextCell,
   onMove,
   onAltEnter,
   onLinkMouseDown,
@@ -178,6 +183,9 @@ export function PillWidget({
         if (onIndent) {
           e.preventDefault()
           onIndent(e.shiftKey)
+        } else if (onNextCell && !e.shiftKey) {
+          e.preventDefault()
+          onNextCell()
         }
         return
       }
@@ -240,7 +248,7 @@ export function PillWidget({
         }
         if (k === 'ArrowRight') {
           e.preventDefault()
-          if (readOnly) ctx.focusNext()
+          if (readOnly) (onNextCell ?? ctx.focusNext)()
           else setSlot('caretRight')
           return
         }
@@ -289,7 +297,7 @@ export function PillWidget({
         if (onAddText) onAddText(e.key, 'left')
       }
     },
-    [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onMove, onAltEnter, readOnly],
+    [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onNextCell, onMove, onAltEnter, readOnly],
   )
 
   return (

@@ -72,6 +72,12 @@ export interface RowGestures {
    * ("Remove from search").
    */
   deleteLabel?: string
+  /**
+   * → and Tab on the row's read-only pill, in a table whose row this pill
+   * begins: go to the next cell. The properties table sends its field name
+   * to the field's first value, or to its + row when it has none.
+   */
+  onNextCell?: () => void
   /** Replaces the editor's paste handling. A single-cell surface collapses newlines. */
   onPaste?: (e: ClipboardEvent<HTMLDivElement>) => void
   /**

@@ -1774,6 +1774,11 @@ the pill, a space and the character. Tab, Shift+Tab, Cmd+Shift+↑/↓ and
 Alt+Enter act as on a row. Shift+Enter and Cmd+Enter act as Enter today,
 which is filed as a bug.
 
+A field's name in a properties table is a read-only pill: it has one stop,
+and typing does nothing. → and Tab move along the table row to the field's
+value, the caret at the start of its first value, or on the + row of an
+empty field, where typing starts one.
+
 A row holding only a link (a lone link that isn't yet a clone) behaves as
 text with a pill in it: Backspace right after the pill, or Delete right
 before it, selects it, with any text between deleted first, and a second
