@@ -15,6 +15,7 @@ import { recordAddToTagFields } from '../services/history/index.js'
 import { listingRow } from '../lib/decoration.js'
 import { formatPropertyName } from '../lib/property-display.js'
 import { propertiesCollapseKey } from '../lib/property-keys.js'
+import { Icon } from './Icon.js'
 
 export interface BlockPropertiesSectionProps {
   blockId: string
@@ -97,11 +98,12 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                   <div className="property-table-key">
                     {p.source === 'trashed' && (
                       <span
-                        className="material-symbols-rounded property-table-key-trashed"
+                        className="property-table-key-trashed"
+                        role="img"
                         aria-label="No longer in tag schema"
                         title="No longer in tag schema"
                       >
-                        delete
+                        <Icon name="delete" size={16} />
                       </span>
                     )}
                     {defBlock ? (

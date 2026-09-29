@@ -50,6 +50,7 @@ import { useRowUnder } from '../hooks/useRowUnder.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { formatDayLabel, parseDateFromCalendar, type CalendarMeta } from '../lib/calendar.js'
 import '../styles/outliner.css'
+import { Icon } from './Icon.js'
 
 export type { CalendarMeta }
 export { formatDayLabel }
@@ -887,7 +888,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
             aria-label="Pick a date"
             title="Pick a date"
           >
-            <span className="material-symbols-rounded">calendar_today</span>
+            <Icon name="calendar_ltr" size={16} />
           </button>
         </div>
       )}

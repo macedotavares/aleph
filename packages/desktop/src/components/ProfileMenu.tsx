@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { ContextMenu } from './ContextMenu.js'
 import { THEME_LABELS, useTheme, type ThemePreference } from '../hooks/useTheme.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { MENU_SECTIONS, SECTION_LABELS } from '../lib/sections.js'
 import { SectionIcon } from './SectionIcon.js'
+import { Icon } from './Icon.js'
 
 const ORDER: ThemePreference[] = ['system', 'light', 'dark']
 
-const ICONS: Record<ThemePreference, string> = {
-  system: 'contrast',
-  light: 'light_mode',
-  dark: 'dark_mode',
+// Fluent has no 16px drawing of the half-filled circle, so System takes the
+// 20px one.
+const ICONS: Record<ThemePreference, ReactElement> = {
+  system: <Icon name="dark_theme" size={20} className="app-menu-icon" />,
+  light: <Icon name="weather_sunny" size={16} className="app-menu-icon" />,
+  dark: <Icon name="weather_moon" size={16} className="app-menu-icon" />,
 }
 
 // Keep in step with `.app-menu`'s min-width in primitives.css. The menu is
@@ -106,9 +109,7 @@ export function ProfileMenu() {
         aria-expanded={anchor !== null}
         title="Profile and settings"
       >
-        <span className="material-symbols-rounded" aria-hidden="true">
-          account_circle
-        </span>
+        <Icon name="person_circle" size={20} />
       </button>
 
       {anchor && (
@@ -149,17 +150,10 @@ export function ProfileMenu() {
                     close()
                   }}
                 >
-                  {/* Icons are ligatures: left visible to assistive tech they
-                      are announced as the words "contrast" and "light_mode".
-                      aria-checked already carries the state the tick shows. */}
-                  <span className="material-symbols-rounded app-menu-icon" aria-hidden="true">
-                    {ICONS[option]}
-                  </span>
+                  {ICONS[option]}
                   {THEME_LABELS[option]}
                   {preference === option && (
-                    <span className="material-symbols-rounded app-menu-check" aria-hidden="true">
-                      check
-                    </span>
+                    <Icon name="checkmark" size={16} className="app-menu-check" />
                   )}
                 </button>
               ))}

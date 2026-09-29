@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { PortaledAutocomplete } from '../AutocompletePopups.js'
 import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
+import { Icon } from '../Icon.js'
 
 export interface PickerItem {
   id: string
@@ -153,9 +154,7 @@ export function PickerPopover({
             >
               <span className="picker-item-content">{item.content ?? item.label}</span>
               {selected && (
-                <span className="material-symbols-rounded picker-item-check" aria-hidden>
-                  check
-                </span>
+                <Icon name="checkmark" size={16} className="picker-item-check" />
               )}
             </button>
           )

@@ -7,6 +7,7 @@ import { ANCHOR_LABELS,
   displayTagName,
 } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { TagIcon } from './BulletShape.js'
 
 // The anchors' names, one map for the app (`@aleph/shared`).
 const ROOT_LABELS = ANCHOR_LABELS
@@ -52,7 +53,7 @@ export function SuggestionRow({ title, tags = [], ancestors = [] }: SuggestionRo
             <span className="suggestion-row-tags">
               {tags.map((tag) => (
                 <span key={tag} className="block-tag block-tag--readonly">
-                  <span className="material-symbols-rounded block-tag-icon" aria-hidden>sell</span>
+                  <TagIcon className="block-tag-icon" />
                   <span className="block-tag-name">{displayTagName(tag)}</span>
                 </span>
               ))}

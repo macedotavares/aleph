@@ -119,20 +119,19 @@ describe('ProfileMenu', () => {
     for (const item of items()) expect(item.closest('[role="menu"]')).not.toBeNull()
   })
 
-  it('hides the ligature icons from assistive tech', () => {
-    // The icons are ligatures, so an exposed one is read out as the literal
-    // word "contrast" or "light_mode" beside the label it decorates.
+  it('hides the icons from assistive tech', () => {
+    // They decorate a label that already says what they show.
     render(<ProfileMenu />)
     press(trigger())
-    for (const icon of document.querySelectorAll('.material-symbols-rounded')) {
-      expect(icon).toHaveAttribute('aria-hidden', 'true')
-    }
+    const icons = document.querySelectorAll('.icon')
+    expect(icons.length).toBeGreaterThan(0)
+    for (const icon of icons) expect(icon).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('opens the Library and Schema, which the sidebar leaves out', () => {
     render(<ProfileMenu />)
     press(trigger())
-    expect(sections().map(i => i.textContent)).toEqual(['library_booksLibrary', 'schemaSchema'])
+    expect(sections().map(i => i.textContent)).toEqual(['Library', 'Schema'])
     press(sections()[0] as HTMLElement)
     expect(screen.getByTestId('active-section')).toHaveTextContent('library')
     expect(menu()).toBeNull()

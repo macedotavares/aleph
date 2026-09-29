@@ -5,27 +5,13 @@
   cursor: default;
 }
 
-/* Material Symbols Rounded (outline) — used for all UI icons.
-   FILL=0 keeps the rounded variant outlined; size is set by font-size. */
-.material-symbols-rounded {
-  font-family: 'Material Symbols Rounded';
-  font-weight: normal;
-  font-style: normal;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
+/* Every UI icon: Fluent UI System Icons, drawn by `Icon` as an SVG in
+   `currentColor`, 1em square, so the surrounding font-size sizes it
+   (design-system D31). */
+.icon {
   display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  font-feature-settings: 'liga';
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
-  user-select: none;
   flex-shrink: 0;
+  user-select: none;
 }
 
 .outline-item {
@@ -736,15 +722,14 @@ body.outliner-dnd-active * {
 
 /* Leading-slot icon — either the tag shape (default) or the remove button
    (on hover). Both share a fixed-width slot so the pill doesn't jiggle
-   when the swap happens. */
+   when the swap happens. The tag is the tag bullet's own glyph (D30). */
 .block-tag-icon,
 .block-tag-remove {
   width: 13px;
   height: 13px;
-  font-size: var(--text-base) !important;
+  font-size: 13px;
   line-height: 1;
   color: inherit;
-  font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -784,7 +769,7 @@ body.outliner-dnd-active * {
 .block-tag.block-tag--readonly .block-tag-icon {
   width: 11px;
   height: 11px;
-  font-size: var(--text-micro) !important;
+  font-size: 11px;
 }
 
 .block-tag.block-tag--readonly .block-tag-name {
@@ -1449,7 +1434,7 @@ body.outliner-dnd-active * {
   border-color: var(--color-text);
 }
 
-.workspace-setup-btn .material-symbols-rounded {
+.workspace-setup-btn .icon {
   font-size: 24px;
   flex-shrink: 0;
 }
@@ -2385,10 +2370,6 @@ body.outliner-dnd-active * {
   font-weight: var(--weight-semibold);
 }
 
-.sidebar-item--active .sidebar-item-icon .material-symbols-rounded {
-  font-variation-settings: 'FILL' 1;
-}
-
 /* Right-aligned secondary button inside a sidebar row (e.g. Calendar's
    "go to Today" affordance). Hidden until row hover so the row stays
    visually quiet at rest. */
@@ -2608,7 +2589,7 @@ body.outliner-dnd-active * {
   padding: 2px 6px;
 }
 
-.calendar-nav-pick .material-symbols-rounded {
+.calendar-nav-pick .icon {
   font-size: var(--text-md);
 }
 
@@ -2654,7 +2635,7 @@ body.outliner-dnd-active * {
   color: var(--color-text);
 }
 
-.calendar-date-picker-step .material-symbols-rounded {
+.calendar-date-picker-step .icon {
   font-size: var(--icon-md);
 }
 
@@ -2792,9 +2773,8 @@ body.outliner-dnd-active * {
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-.remove-button .material-symbols-rounded {
+.remove-button .icon {
   font-size: 16px;
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
 }
 
 /* The chips of fields removed from this block, above the table. A flow row:
@@ -2985,7 +2965,7 @@ body.outliner-dnd-active * {
   background: var(--color-accent-bg-faint);
 }
 
-.date-property-trigger .material-symbols-rounded {
+.date-property-trigger .icon {
   font-size: var(--text-md);
 }
 
@@ -3057,15 +3037,17 @@ body.outliner-dnd-active * {
   margin-bottom: 12px;
 }
 
-/* Shared disclosure toggle (▶/▼ + uppercase label + optional count) — used
-   by the Properties section header and References subsection headers. */
+/* Shared disclosure toggle (a chevron + label + optional count) — used by
+   the Properties section header, a search node's setup and the References
+   subsection headers. */
 .disclosure-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  /* Left padding centers the 10px triangle icon at x=10px so it aligns with
-     sibling row bullets (.outline-item-toggle is 20px wide, bullet centered). */
-  padding: 4px 0 4px 5px;
+  gap: 5px;
+  /* Left padding centers the 12px chevron at x=10px so it aligns with
+     sibling row bullets (.outline-item-toggle is 20px wide, bullet centered),
+     and the label starts at 21px, where the body below lines up. */
+  padding: 4px 0 4px 4px;
   cursor: pointer;
   user-select: none;
   background: none;
@@ -3075,14 +3057,20 @@ body.outliner-dnd-active * {
 }
 
 .disclosure-toggle-icon {
-  font-size: var(--text-xs);
+  font-size: 12px;
   color: var(--color-text-faint);
-  width: 10px;
-  line-height: 1;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  /* Points right when closed and down when open, turning as it opens. */
+  transition: transform var(--motion-quick) var(--ease-out);
+}
+
+.disclosure-toggle.is-expanded .disclosure-toggle-icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-toggle-icon {
+    transition: none;
+  }
 }
 
 .disclosure-toggle-label {
@@ -3306,7 +3294,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   cursor: grabbing;
 }
 
-.search-clause-drag-handle .material-symbols-rounded {
+.search-clause-drag-handle .icon {
   font-size: var(--text-md);
 }
 

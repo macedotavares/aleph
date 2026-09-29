@@ -1,20 +1,18 @@
 import type { Section } from '../contexts/NavigationContext.js'
+import { Icon } from './Icon.js'
 
-// Beside the element that draws them, so the icon font's collector can read
-// the names (`scripts/build-icon-font.mjs` resolves a map in the same file).
-const SECTION_ICONS: Record<Section, string> = {
+const SECTION_ICONS = {
   home: 'home',
-  calendar: 'calendar_today',
-  library: 'library_books',
-  schema: 'schema',
-  graph: 'hub',
-}
+  calendar: 'calendar_ltr',
+  library: 'library',
+  schema: 'flowchart',
+  graph: 'molecule',
+} as const satisfies Record<Section, string>
 
-/** A main section's icon, in the sidebar and in the profile menu. */
-export function SectionIcon({ section, className }: { section: Section; className?: string }) {
-  return (
-    <span className={`material-symbols-rounded${className ? ` ${className}` : ''}`} aria-hidden="true">
-      {SECTION_ICONS[section]}
-    </span>
-  )
+/**
+ * A main section's icon, in the sidebar and in the profile menu. The sidebar's
+ * current section draws it filled, as the macOS sidebar does.
+ */
+export function SectionIcon({ section, active = false, className }: { section: Section; active?: boolean; className?: string }) {
+  return <Icon name={SECTION_ICONS[section]} size={16} filled={active} {...(className ? { className } : {})} />
 }

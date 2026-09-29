@@ -4,6 +4,7 @@
 // never a row of its own.
 
 import type { TaskState } from '@aleph/shared'
+import { Icon } from './Icon.js'
 
 export function TaskCheckbox({ state, onToggle }: { state: TaskState; onToggle: () => void }) {
   const done = state === 'done'
@@ -24,7 +25,7 @@ export function TaskCheckbox({ state, onToggle }: { state: TaskState; onToggle: 
       {/* Always there, and clipped away while open, so a tick draws it in
           on a transition. A glyph mounted by the tick, or a row that loads
           already done, would have nothing to transition from. */}
-      <span className="material-symbols-rounded task-checkbox-check" aria-hidden>check</span>
+      <Icon name="checkmark" size={12} className="task-checkbox-check" />
     </button>
   )
 }

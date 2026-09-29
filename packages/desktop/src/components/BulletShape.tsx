@@ -3,7 +3,7 @@ import type { BulletGlyph } from '../lib/bullet-glyph.js'
 
 // The bullet glyphs, each drawn in a 16×16 box in `currentColor`, from the
 // Figma sheet "Aleph node bullets" (node 2004:50). Custom SVG, like every
-// outliner bullet, never a Material Symbol (design-system D30).
+// outliner bullet, never an `Icon` (design-system D30).
 //
 // The field glyphs are Fluent UI's 12px Regular icons, moved into the box as
 // the sheet places them (the offset on each path). Number and image have no
@@ -49,6 +49,27 @@ export function BulletShape({ glyph, halo }: { glyph: BulletGlyph; halo: boolean
     <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
       {halo && <circle className="outline-item-bullet-halo" cx="8" cy="8" r="8" />}
       {GLYPHS[glyph]}
+    </svg>
+  )
+}
+
+/**
+ * The tag glyph alone, cropped to its shape, for the places a tag is named:
+ * its chip and the graph's tooltip. The chip and a tag's bullet draw the same
+ * tag. Sized by the surrounding font-size, like `Icon`.
+ */
+export function TagIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className ? `icon ${className}` : 'icon'}
+      width="1em"
+      height="1em"
+      viewBox="2.75 3.25 10 10"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {GLYPHS.tag}
     </svg>
   )
 }

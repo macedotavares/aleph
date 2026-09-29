@@ -8,6 +8,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
+import { Icon } from './Icon.js'
 
 interface GlobalSearchProps {
   onClose: () => void
@@ -103,7 +104,7 @@ export function GlobalSearch({ onClose }: GlobalSearchProps) {
     >
       <div className="global-search-modal" role="dialog" aria-label="Search">
         <div className="global-search-input-row">
-          <span className="material-symbols-rounded global-search-icon">search</span>
+          <Icon name="search" size={20} className="global-search-icon" />
           <input
             ref={inputRef}
             className="global-search-input"

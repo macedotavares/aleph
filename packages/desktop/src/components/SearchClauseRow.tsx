@@ -17,6 +17,8 @@ import { loadPropertyValueEntries } from '../lib/property-value-entries.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
 import { dayContextFromAncestors, formatIsoDateLabel, isoDateString, parseIsoDate } from '../lib/calendar.js'
 import type { ClauseDraft } from './SearchSetupPanel.js'
+import { Icon } from './Icon.js'
+import { Select } from './buttons/Select.js'
 
 // Op options per property type. Each option's label is self-contained
 // (it includes any negation directly: "is not", "is empty"), so the
@@ -237,7 +239,7 @@ export function SearchClauseRow({
         title="Drag to reorder"
         aria-label="Drag to reorder"
       >
-        <span className="material-symbols-rounded">drag_indicator</span>
+        <Icon name="re_order_dots_vertical" size={16} />
       </span>
       {clause.kind === 'tag' ? (
         <TagClauseEditor
@@ -313,7 +315,7 @@ function TagClauseEditor({
   return (
     <div className="search-clause-tag">
       <span className="search-clause-subject">Tag</span>
-      <select
+      <Select
         className="search-clause-op-select"
         value={current.key}
         onChange={(e) => {
@@ -329,7 +331,7 @@ function TagClauseEditor({
             {c.label}
           </option>
         ))}
-      </select>
+      </Select>
       {takesTags && (
         <ChipPicker
           noun="tag"
@@ -407,7 +409,7 @@ function RelationClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Node</span>
-      <select
+      <Select
         className="search-clause-op-select"
         value={clause.relation}
         onChange={(e) => onChange({ relation: e.target.value as SearchRelation })}
@@ -417,7 +419,7 @@ function RelationClauseEditor({
             {r.label}
           </option>
         ))}
-      </select>
+      </Select>
       {/* The picked node is a real outline row (rule §10, "everything is a
           node"): it wraps like any row, and its bullet, menu and editor
           work as they do in the outline. The query stores only its id. */}
@@ -487,14 +489,14 @@ function TextClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Text</span>
-      <select
+      <Select
         className="search-clause-op-select"
         value={clause.exact ? 'exact' : 'words'}
         onChange={(e) => onChange({ exact: e.target.value === 'exact' })}
       >
         <option value="words">contains</option>
         <option value="exact">contains exactly</option>
-      </select>
+      </Select>
       <input
         type="text"
         className="search-clause-input"
@@ -538,7 +540,7 @@ function TaskClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Task</span>
-      <select
+      <Select
         className="search-clause-op-select"
         value={selected.key}
         onChange={(e) => {
@@ -549,7 +551,7 @@ function TaskClauseEditor({
         {choices.map((c) => (
           <option key={c.key} value={c.key}>{c.label}</option>
         ))}
-      </select>
+      </Select>
     </div>
   )
 }
@@ -577,7 +579,7 @@ function ShapeClauseEditor({
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Shape</span>
-      <select
+      <Select
         className="search-clause-op-select"
         value={selected.key}
         onChange={(e) => {
@@ -588,7 +590,7 @@ function ShapeClauseEditor({
         {SHAPE_CHOICES.map((c) => (
           <option key={c.key} value={c.key}>{c.label}</option>
         ))}
-      </select>
+      </Select>
     </div>
   )
 }
@@ -613,7 +615,7 @@ function TimeClauseEditor({
         : null
   return (
     <div className="search-clause-body">
-      <select
+      <Select
         className="search-clause-op-select"
         value={clause.field}
         onChange={(e) => onChange({ field: e.target.value as TimeField })}
@@ -621,8 +623,8 @@ function TimeClauseEditor({
         <option value="created">Created</option>
         <option value="edited">Edited</option>
         <option value="done">Done</option>
-      </select>
-      <select
+      </Select>
+      <Select
         className="search-clause-op-select"
         value={clause.op}
         onChange={(e) => onChange({ op: e.target.value as 'before' | 'after' | 'within' })}
@@ -630,7 +632,7 @@ function TimeClauseEditor({
         <option value="before">before</option>
         <option value="after">after</option>
         <option value="within">in the last</option>
-      </select>
+      </Select>
       {clause.op === 'within' ? (
         <>
           <input
@@ -713,7 +715,7 @@ function PropertyClauseEditor({
 
   return (
     <div className="search-clause-property">
-      <select
+      <Select
         className="search-clause-property-select"
         value={clause.propertyId}
         onChange={(e) =>
@@ -730,8 +732,8 @@ function PropertyClauseEditor({
             {formatPropertyName(d.name)}
           </option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         className="search-clause-op-select"
         value={effectiveOp}
         onChange={(e) => handleOpChange(e.target.value as PropertyOp)}
@@ -741,7 +743,7 @@ function PropertyClauseEditor({
             {o.label}
           </option>
         ))}
-      </select>
+      </Select>
       {!isValueless && (
         // Dates keep their calendar, booleans their select; everything else
         // picks from the property's values.
@@ -913,7 +915,7 @@ function SingleValueEditor({
   }
   if (propType === 'boolean') {
     return (
-      <select
+      <Select
         className="search-clause-op-select"
         value={value?.raw ?? ''}
         onChange={(e) => setRaw(e.target.value)}
@@ -921,7 +923,7 @@ function SingleValueEditor({
         <option value="">—</option>
         <option value="true">true</option>
         <option value="false">false</option>
-      </select>
+      </Select>
     )
   }
   // text, url, image, location, file — plain text input.

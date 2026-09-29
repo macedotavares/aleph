@@ -19,15 +19,13 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /**
  * Whether a title only repeats what the element already shows in full: its
- * own text, icon glyphs left out (a Material Symbol's text is its ligature
- * name), with nothing clipped, inside it or by the few boxes around it that
+ * own text, with nothing clipped, inside it or by the few boxes around it that
  * hide overflow. Such a tooltip adds nothing.
  */
 function repeatsOwnText(el: HTMLElement, title: string): boolean {
   let shown = ''
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.parentElement?.closest('.material-symbols-rounded')) continue
     shown += node.textContent ?? ''
   }
   if (squash(shown) !== squash(title)) return false

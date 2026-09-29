@@ -1,4 +1,5 @@
 import type { MouseEvent, Ref } from 'react'
+import { Icon } from '../Icon.js'
 
 /**
  * The control that opens the date picker, beside a date or in its place.
@@ -31,7 +32,7 @@ export function DatePickerTrigger({
       aria-label={title}
     >
       {emptyLabel !== null && <span className="date-property-empty">{emptyLabel}</span>}
-      <span className="material-symbols-rounded">calendar_today</span>
+      <Icon name="calendar_ltr" size={16} />
     </button>
   )
 }

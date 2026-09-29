@@ -1,4 +1,6 @@
 import { displayTagName } from '@aleph/shared'
+import { Icon } from './Icon.js'
+import { TagIcon } from './BulletShape.js'
 
 interface TagChipProps {
   tag: string
@@ -20,12 +22,12 @@ export function TagChip({ tag, onOpen, onRemove }: TagChipProps) {
       onMouseDown={(e) => e.preventDefault()}
       onClick={onOpen}
     >
-      <span className="material-symbols-rounded block-tag-icon" aria-hidden>sell</span>
+      <TagIcon className="block-tag-icon" />
       <button
-        className="block-tag-remove material-symbols-rounded"
+        className="block-tag-remove"
         onClick={(e) => { e.stopPropagation(); onRemove() }}
         aria-label={`Remove tag ${name}`}
-      >close</button>
+      ><Icon name="dismiss" size={12} /></button>
       <button className="block-tag-name">{name}</button>
     </span>
   )

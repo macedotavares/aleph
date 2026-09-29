@@ -177,7 +177,6 @@
 
 .graph-tooltip-tag-icon {
   font-size: var(--text-base);
-  font-variation-settings: 'FILL' 0;
 }
 
 /* Anchored bottom-right so the floating titlebar doesn't blur over it. */
@@ -261,9 +260,8 @@
 }
 
 .graph-controls-chevron {
-  font-size: var(--icon-md) !important;
+  font-size: var(--icon-md);
   color: var(--ink-faint);
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
 .graph-controls--open .graph-controls-body {
@@ -359,17 +357,16 @@
   background: var(--surface-hover);
 }
 
-.graph-controls-action .material-symbols-rounded {
-  font-size: var(--text-md) !important;
+.graph-controls-action .icon {
+  font-size: var(--text-md);
   color: var(--ink-faint);
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
 .graph-controls-action--danger:hover {
   color: var(--color-error);
 }
 
-.graph-controls-action--danger:hover .material-symbols-rounded {
+.graph-controls-action--danger:hover .icon {
   color: var(--color-error);
 }
 

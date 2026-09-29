@@ -13,7 +13,7 @@
     "electron:build": "electron-vite build",
     "electron:dev": "electron-vite dev",
     "electron:preview": "electron-vite preview",
-    "icons": "node scripts/build-icon-font.mjs",
+    "icons": "node scripts/build-icons.mjs",
     "package": "electron-vite build && electron-builder --mac --dir",
     "postinstall": "install-electron",
     "test": "vitest run",

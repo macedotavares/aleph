@@ -1,5 +1,6 @@
 import type { RecentWorkspace } from '@aleph/shared'
 import { IS_MAC } from '../lib/keys.js'
+import { Icon } from './Icon.js'
 
 const REVEAL = IS_MAC ? 'Show in Finder' : 'Show in folder'
 
@@ -71,33 +72,31 @@ export function RecentWorkspaceRow({
           <span className="recent-workspace-dir">{displayDir}</span>
         </span>
         {current && (
-          <span className="material-symbols-rounded app-menu-check" aria-hidden="true">
-            check
-          </span>
+          <Icon name="checkmark" size={16} className="app-menu-check" />
         )}
       </button>
       {exists && (
         <button
           type="button"
           tabIndex={-1}
-          className="recent-workspace-reveal material-symbols-rounded"
+          className="recent-workspace-reveal"
           aria-label={`${REVEAL}: ${name}`}
           title={REVEAL}
           onClick={() => onReveal(path)}
         >
-          folder_open
+          <Icon name="folder_open" size={16} />
         </button>
       )}
       {forgettable && (
         <button
           type="button"
           tabIndex={-1}
-          className="recent-workspace-forget material-symbols-rounded"
+          className="recent-workspace-forget"
           aria-label={`Remove ${name} from recent workspaces`}
           title="Remove from recent workspaces"
           onClick={() => onForget(path)}
         >
-          close
+          <Icon name="dismiss" size={16} />
         </button>
       )}
     </div>

@@ -68,7 +68,7 @@ test('a legacy tag clause opens as "is one of" and widens with the picker', asyn
     await clause.locator('.search-clause-add-value').click()
     const popover = page.locator('.picker-popover')
     await expect(popover).toBeVisible()
-    await expect(popover.locator('.picker-item')).toHaveText(['albumcheck', 'book'])
+    await expect(popover.locator('.picker-item')).toHaveText(['album', 'book'])
 
     // Keyboard: down to book, Enter picks it.
     await page.keyboard.press('ArrowDown')

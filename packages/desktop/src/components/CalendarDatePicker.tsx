@@ -4,6 +4,7 @@ import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { MONTH_NAMES } from '../lib/calendar.js'
 import { popFrom } from '../lib/overlay-motion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { Icon } from './Icon.js'
 
 interface CalendarDatePickerProps {
   // Anchor rectangle in viewport coords; the popover positions itself just
@@ -175,7 +176,7 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
           onClick={() => stepMonth(-1)}
           aria-label="Previous month"
         >
-          <span className="material-symbols-rounded">chevron_left</span>
+          <Icon name="chevron_left" size={16} />
         </button>
         <span className="calendar-date-picker-title">
           {MONTH_NAMES[viewMonth]} {viewYear}
@@ -186,7 +187,7 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
           onClick={() => stepMonth(1)}
           aria-label="Next month"
         >
-          <span className="material-symbols-rounded">chevron_right</span>
+          <Icon name="chevron_right" size={16} />
         </button>
       </div>
       <div className="calendar-date-picker-weekdays">

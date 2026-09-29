@@ -4,10 +4,8 @@
 // Keyboard behaviour follows the ARIA radiogroup pattern: one tab stop for the
 // whole control, arrows move the selection.
 //
-// Labels only. An `icon` prop would have to reach the ligature span through a
-// variable, and `scripts/build-icon-font.mjs` cannot see a name that arrives
-// that way — the glyph would be dropped from the shipped subset and render as
-// its own name with no network.
+// Labels only, for now: nothing has asked for icons. `Icon`'s names are typed,
+// so a segment could carry one without the drift the icon font had.
 
 export interface Segment<T extends string> {
   id: T

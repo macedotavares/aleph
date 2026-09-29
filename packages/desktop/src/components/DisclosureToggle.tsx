@@ -1,3 +1,5 @@
+import { Icon } from './Icon.js'
+
 interface DisclosureToggleProps {
   expanded: boolean
   onToggle: () => void
@@ -7,8 +9,8 @@ interface DisclosureToggleProps {
 
 export function DisclosureToggle({ expanded, onToggle, label, count }: DisclosureToggleProps) {
   return (
-    <button className="disclosure-toggle" onClick={onToggle}>
-      <span className="disclosure-toggle-icon">{expanded ? '▼' : '▶'}</span>
+    <button className={expanded ? 'disclosure-toggle is-expanded' : 'disclosure-toggle'} onClick={onToggle}>
+      <Icon name="chevron_right" size={12} className="disclosure-toggle-icon" />
       <span className="disclosure-toggle-label">{label}</span>
       {count !== undefined && (
         <span className="disclosure-toggle-count">({count})</span>

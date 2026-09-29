@@ -31,6 +31,7 @@ import './styles/outliner.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
 import './styles/primitives.css'
+import { Icon } from './components/Icon.js'
 
 // Window dragging is CSS `-webkit-app-region` on the titlebar's inert spacer
 // elements (see outliner.css). Electron has no programmatic drag API, and
@@ -79,9 +80,7 @@ function MainTitlebar({
           aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
           title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
         >
-          <span className="material-symbols-rounded">
-            {sidebarOpen ? 'left_panel_close' : 'left_panel_open'}
-          </span>
+          <Icon name={sidebarOpen ? 'panel_left_contract' : 'panel_left_expand'} size={20} />
         </button>
         <button
           className="titlebar-btn"
@@ -90,7 +89,7 @@ function MainTitlebar({
           aria-label="Back"
           title="Back (⌘[)"
         >
-          <span className="material-symbols-rounded">arrow_back</span>
+          <Icon name="arrow_left" size={20} />
         </button>
         <button
           className="titlebar-btn"
@@ -99,7 +98,7 @@ function MainTitlebar({
           aria-label="Forward"
           title="Forward (⌘])"
         >
-          <span className="material-symbols-rounded">arrow_forward</span>
+          <Icon name="arrow_right" size={20} />
         </button>
       </div>
       <div className="main-titlebar-drag" />
@@ -153,12 +152,12 @@ function CalendarTodayButton() {
   return (
     <button
       type="button"
-      className="sidebar-item-action material-symbols-rounded"
+      className="sidebar-item-action"
       onClick={onClick}
       title="Go to Today"
       aria-label="Go to Today"
     >
-      today
+      <Icon name="calendar_today" size={16} />
     </button>
   )
 }
@@ -213,7 +212,7 @@ function Sidebar({
                   }
                 }}
               >
-                <span className="sidebar-item-icon"><SectionIcon section={s} /></span>
+                <span className="sidebar-item-icon"><SectionIcon section={s} active={activeSection === s} /></span>
                 <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
                 <CalendarTodayButton />
               </div>
@@ -230,7 +229,7 @@ function Sidebar({
               // reaches the button.
               onMouseDown={(e) => e.preventDefault()}
             >
-              <span className="sidebar-item-icon"><SectionIcon section={s} /></span>
+              <span className="sidebar-item-icon"><SectionIcon section={s} active={activeSection === s} /></span>
               <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
             </button>
           )

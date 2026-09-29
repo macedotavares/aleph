@@ -3,6 +3,7 @@ import { workspaceName } from '@aleph/shared'
 import { ContextMenu } from './ContextMenu.js'
 import { RecentWorkspaceRow } from './RecentWorkspaceRow.js'
 import { useWorkspaceSwitcher } from '../hooks/useWorkspaceSwitcher.js'
+import { Icon } from './Icon.js'
 
 const ITEM = '[role="menuitem"]'
 
@@ -116,9 +117,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
         <span className="sidebar-workspace-trigger-name">
           {busy ? 'Loading…' : path ? workspaceName(path) : 'No workspace'}
         </span>
-        <span className="material-symbols-rounded sidebar-workspace-trigger-icon" aria-hidden="true">
-          unfold_more
-        </span>
+        <Icon name="chevron_up_down" size={16} className="sidebar-workspace-trigger-icon" />
       </button>
 
       {anchor && (
@@ -144,9 +143,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
               className="app-menu-item"
               onClick={() => act(() => void createNew())}
             >
-              <span className="material-symbols-rounded app-menu-icon" aria-hidden="true">
-                add
-              </span>
+              <Icon name="add" size={16} className="app-menu-icon" />
               New workspace…
             </button>
             <button
@@ -155,9 +152,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
               className="app-menu-item"
               onClick={() => act(() => void openExisting())}
             >
-              <span className="material-symbols-rounded app-menu-icon" aria-hidden="true">
-                folder_open
-              </span>
+              <Icon name="folder_open" size={16} className="app-menu-icon" />
               Open…
             </button>
             {error && (

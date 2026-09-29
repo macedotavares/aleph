@@ -1,6 +1,7 @@
 import type { WorkspaceStatus } from '@aleph/shared'
 import { RecentWorkspaceRow } from './RecentWorkspaceRow.js'
 import { useWorkspaceSwitcher } from '../hooks/useWorkspaceSwitcher.js'
+import { Icon } from './Icon.js'
 
 interface WorkspaceSetupProps {
   status: WorkspaceStatus
@@ -63,7 +64,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
               onClick={() => void switchTo(status.path!)}
               disabled={busy}
             >
-              <span className="material-symbols-rounded">restart_alt</span>
+              <Icon name="arrow_counterclockwise" size={24} />
               <span>
                 <span className="workspace-setup-btn-title">Try again</span>
                 <span className="workspace-setup-btn-sub">
@@ -77,7 +78,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
             onClick={createNew}
             disabled={busy}
           >
-            <span className="material-symbols-rounded">create_new_folder</span>
+            <Icon name="folder_add" size={24} />
             <span>
               <span className="workspace-setup-btn-title">Create new workspace</span>
               <span className="workspace-setup-btn-sub">Choose a folder and a name for a new .org file</span>
@@ -89,7 +90,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
             onClick={openExisting}
             disabled={busy}
           >
-            <span className="material-symbols-rounded">folder_open</span>
+            <Icon name="folder_open" size={24} />
             <span>
               <span className="workspace-setup-btn-title">Open existing workspace</span>
               <span className="workspace-setup-btn-sub">Select a .org file you already have</span>

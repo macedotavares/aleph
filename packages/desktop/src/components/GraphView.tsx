@@ -20,6 +20,8 @@ import { localDataService } from '../services/local-data-service.js'
 import { chromeInset } from '../lib/chrome.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import '../styles/graph.css'
+import { Icon } from './Icon.js'
+import { TagIcon } from './BulletShape.js'
 
 type SimNode = SimulationNodeDatum & GraphNode & {
   fx?: number | null
@@ -927,9 +929,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           aria-expanded={panelOpen}
         >
           <span className="graph-controls-title">Graph</span>
-          <span className="material-symbols-rounded graph-controls-chevron">
-            {panelOpen ? 'expand_less' : 'expand_more'}
-          </span>
+          <Icon name={panelOpen ? 'chevron_up' : 'chevron_down'} size={16} className="graph-controls-chevron" />
         </button>
         {panelOpen && (
           <div className="graph-controls-body">
@@ -981,7 +981,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
                 className="graph-controls-action"
                 onClick={handleZoomToFit}
               >
-                <span className="material-symbols-rounded">center_focus_strong</span>
+                <Icon name="zoom_fit" size={16} />
                 Zoom to fit
               </button>
               <button
@@ -989,7 +989,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
                 className="graph-controls-action graph-controls-action--danger"
                 onClick={handleResetLayout}
               >
-                <span className="material-symbols-rounded">restart_alt</span>
+                <Icon name="arrow_counterclockwise" size={16} />
                 Reset layout
               </button>
             </div>
@@ -1024,7 +1024,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           <div className="graph-tooltip-label">
             {tooltip.node.kind === 'tag' && tooltip.node.tag ? (
               <>
-                <span className="material-symbols-rounded graph-tooltip-tag-icon" aria-hidden>sell</span>
+                <TagIcon className="graph-tooltip-tag-icon" />
                 {displayTagName(tooltip.node.tag)}
               </>
             ) : (
@@ -1033,7 +1033,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           </div>
           {tooltip.node.kind === 'block' && tooltip.node.tag && (
             <div className="graph-tooltip-tag">
-              <span className="material-symbols-rounded graph-tooltip-tag-icon" aria-hidden>sell</span>
+              <TagIcon className="graph-tooltip-tag-icon" />
               {displayTagName(tooltip.node.tag)}
             </div>
           )}

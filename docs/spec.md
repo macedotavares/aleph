@@ -381,7 +381,7 @@ The private graph runs on the user's machine alone. The published graph
 | Motion | `motion` 12, CSS transitions on shared tokens | built |
 | Floating UI | `@floating-ui/dom` | built |
 | Graph | d3-force, d3-zoom, d3-drag, d3-selection | built |
-| Icons | Material Symbols Rounded, a self-hosted subset (about 21 KB) | built |
+| Icons | Fluent UI System Icons, a committed set of path data (about 12 KB) | built |
 | Monorepo | pnpm workspaces, Turborepo, strict `tsconfig.base.json` | built |
 | Embeddings | Transformers.js with a quantised ONNX model, in a utility process | phase 1 (S1–S4) |
 | Mobile | SwiftUI, with the org parser in JavaScriptCore | phase 2 |

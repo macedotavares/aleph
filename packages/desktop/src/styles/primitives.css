@@ -218,14 +218,9 @@
   font-family: inherit;
   font-size: var(--text-small);
   cursor: pointer;
-  /* The platform arrow cannot be recoloured, so it is replaced with one drawn
-     in `currentColor` that follows the theme. */
+  /* The platform arrow cannot be recoloured, so it is hidden, and `Select`
+     draws Fluent's chevron over the right padding. */
   appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
-    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: right 12px center, right 7px center;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
   transition:
     border-color var(--motion-quick) var(--ease-out),
     background-color var(--motion-quick) var(--ease-out);
@@ -244,6 +239,24 @@
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* `Select`'s wrapper: the select, and its chevron over the right padding.
+   The chevron lets clicks through to the select. */
+.select-control {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.select-control-chevron {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--ink-muted);
+  pointer-events: none;
 }
 
 /* ──────────────────────────────────────────────────────────────────────────

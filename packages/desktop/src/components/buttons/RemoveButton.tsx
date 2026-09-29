@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react'
+import { Icon } from '../Icon.js'
 
 // Shared row-level remove button. One look, one behavior, used by
 // property rows, search clause rows, schema rows, portal panels — any
@@ -6,7 +7,7 @@ import type { MouseEvent } from 'react'
 // (tag chips, value chips inside chips, etc., which keep their own
 // inline × glyph because they're chip-internal).
 //
-// The button centers a Material Symbols "close" glyph in a 20×20
+// The button centers Fluent's `dismiss` icon in a 20×20
 // square. External alignment (vertical centering in a row, hover-
 // reveal opacity, etc.) is the parent's responsibility — the button
 // just slots in.
@@ -29,7 +30,7 @@ export function RemoveButton({ onClick, title = 'Remove', className }: RemoveBut
       title={title}
       aria-label={title}
     >
-      <span className="material-symbols-rounded" aria-hidden>close</span>
+      <Icon name="dismiss" size={16} />
     </button>
   )
 }
