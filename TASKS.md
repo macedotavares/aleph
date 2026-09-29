@@ -16,28 +16,19 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
-1. **U3a**, one-commit structural edits.
-   - [x] [IMPROVEMENT] Every structural edit lands in one commit, as Tab does: merge, indent and move of a selection, Move to…, drop, and undo's refetch. It removes a merge's doubled text and a split's vanishing tail (the plan's deeper item 2). Planned in [`docs/plans/u3a-one-commit-edits.md`](docs/plans/u3a-one-commit-edits.md); your answers, 2026-09-29: one commit lives in `DataVersion`, a merge hides the leaving row at the key, and the three items below join the stage.
-     Status: shipped 2026-09-29. Every frame of a split, a merge, a move, a drop, and their undo, reads as the outline before the edit or after it. A split keeps its tail until the new row is on screen, and text typed right after Enter goes to the new row, where it used to land in the row above. A merge that moves children opens the row that takes them, as Tab does; before, they vanished behind it. `e2e/one-commit-edits.spec.ts` (15 cases).
-   - [x] [BUG] A drag of several rows records one undo step per row, where Tab, move and Move to… on a selection are one step each (`performPlacementToPlacement` has no `historyStore.batch`). Found 2026-09-29 by the spec audit, read from the code.
-     Status: fixed 2026-09-29. A drag is one undo step, however many rows it moves.
-   - [x] [BUG] Dropping a row under a clone by drag doesn't make a local wrapper first, as Tab does, so the row becomes a child of the node on every page that shows it. Found 2026-09-29 by the spec audit, read from the code.
-     Status: fixed 2026-09-29. The clone becomes a local wrapper first, and the dropped rows go at the end of its own rows. One undo takes both back.
-   - [x] [IMPROVEMENT] A merge refused (the row above is a pill or the title, or the block has tags, properties, other renderings or references) does nothing, silently, where other refused gestures shake the row. Found 2026-09-29 by the spec audit.
-     Status: done 2026-09-29. Backspace at the start and Delete at the end shake the row whenever the merge can't happen.
-2. **T8**, table view in search nodes.
+1. **T8**, table view in search nodes.
    - [ ] [FEATURE] A search node scoped to one tag shows its results as a table: the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom.
-3. **T7**, tag inheritance.
+2. **T7**, tag inheritance.
    - [ ] [FEATURE] A tag extends another and inherits its fields and template; the child's field wins on a name collision.
-4. **T9**, tag-driven tasks.
+3. **T9**, tag-driven tasks.
    - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it.
-5. **X1**, export.
+4. **X1**, export.
    - [ ] [FEATURE] Export any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2).
-6. **S1–S4**, semantic search.
+5. **S1–S4**, semantic search.
    - [ ] [QUESTION] Semantic search, before S1: ship the model in the installer or download it on first run; accept EmbeddingGemma's license (the Gemma Terms of Use); one hybrid search box or a separate semantic mode.
    - [ ] [CHORE] For you, any time before S1: 20–30 queries against your real graph, each with the node or nodes it should bring back. Portuguese, English, cross-language pairs, slang and idioms, and very short notes. S1's evaluation runs on them.
    - [ ] [FEATURE] Search by meaning: local embeddings, hybrid with keyword search, in Cmd+F (S3) and as a search-node criterion (S4).
-7. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
+6. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
    - [ ] [QUESTION] The polish plan's question 2, before U3b: collapse on the first click at once, or keep the 250 ms wait. Question 5, the caret's shape, is the Styling item "Style the caret".
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.
@@ -93,6 +84,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] When a tag in use is deleted, the warning offers to replace it with another tag. Plan it: a replace is a merge, so it needs answers for nodes that already carry the other tag, for the fields the old tag bound, and for saved queries, which a rename rewrites and a delete leaves alone ([`docs/plans/tag-deletion.md`](docs/plans/tag-deletion.md)).
 - [ ] [QUESTION] Ad-hoc keys. There's no gesture to give a block a key none of its tags binds, and search nodes query definitions only, so an ad-hoc key (one typed in Emacs, or left when a binding went) can't be searched; under "Match all" with a tag clause, even a field those blocks carry ad hoc can't be. Draft 18 had both. Add them, or record ad-hoc keys as leftovers only? Found 2026-09-29 by the spec audit.
 - [ ] [QUESTION] Types on blocks. Draft 18 inferred a type from each block's content (a URL, a number, a date); nothing does now, `blocks.type` is always empty, and search has no type criterion. Bring it back, or drop it with the column? Found 2026-09-29 by the spec audit.
+- [ ] [BUG] The "Pessoas" search node has 4 unlinked mentions, two of which come from the field called "pessoas". Fields must be excluded from the unlinked mention suggestions. Filed 2026-09-29.
 
 ### Search
 
@@ -100,6 +92,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
   Claude, 2026-09-29: semantic search's S3 (phase 1) takes this in, so global search is reworked once, there.
 - [ ] [FEATURE] Global search finds text in notes, through an index of its own (the shared one would make "Link this" offer matches inside notes). Left out of O6 by decision.
+- [ ] [BUG] Search nodes on Home all show 1 reference each, but clicking one only shows its search configuration panel. Filed 2026-09-29.
+  Claude, 2026-09-29, filing: all four are pinned in the sidebar, and the reference count counts pins, which References never lists (the item below). Likely the same cause; not checked in the app.
 - [ ] [IMPROVEMENT] Places are counted three ways. The reference count counts pins that References never lists, so it can read "Referenced in 1 other place" over an empty list; the Shape criterion "is in more than one place" counts pins and trashed parents and leaves out stand-ins, the opposite of the clone rule on all three. Found 2026-09-29 by the spec audit, read from the code.
 
 ### Graph
@@ -146,9 +140,6 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] UI polish: add Apple-like glass transparency and blur effects to every popup, popover, picker, etc. Filed 2026-09-28.
   Claude, 2026-09-28, filing: every overlay paints through one primitive, `.overlay-surface` (design-system D15), so this is one change, and it starts there as a D entry: a material is a visual token. The trade-off to settle: legibility of small menu text over a busy outline, which is why macOS menus blur heavily and tint. It sits with Part 5 (`docs/plans/ui-polish.md`), whose inventory lists the overlays.
 - [ ] [FEATURE] Allow the user to choose a different subtle tint for the app's chrome (currently blue), picked with hue and saturation sliders. Aleph sets the lightness, and probably derives the accent colour too. Plan if needed.
-- [x] [IMPROVEMENT] Check https://www.figma.com/design/nvC1kxsAh4yd1g3aeBq31T/Aleph?node-id=2004-50&t=skfYoeXJyDIMeCyN-11 for the new bullet icons i want implemented. Take the SVG shapes only, not their color, and style them the same way you've been styling the current bullets. Tags and fields got new bullets too (fields' are type-specific). It's ok that we won't have the original/clone distinction for them now; it was unnecessarily confusing anyway. Filed 2026-09-28.
-  Claude, 2026-09-28, filing: the Figma file needs a signed-in session, which this machine's Claude doesn't have. Export the bullet SVGs into the repo (or paste their paths) and it's ready to build. The open diamond item under Outliner (a mention's clone) is about the same distinction on ordinary nodes, which this keeps.
-  Status: done 2026-09-29 (design-system D30). Every glyph from the sheet, in the bullet's own inks; collapsed rows show the sheet's disc behind the glyph. Number, Image and File, which the sheet lacks, are drawn from the same Fluent set; the Email icon waits for an Email type.
 
 ### Org file & data integrity
 
