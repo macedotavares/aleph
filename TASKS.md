@@ -12,9 +12,6 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- [IMPROVEMENT] Hide ref count from fields in property tables.
-- [IMPROVEMENT] Add ref count (number of tagged items) to Tag list in Schema.
-
 ## Next up
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
@@ -76,6 +73,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
+- [ ] [IMPROVEMENT] Hide ref count from fields in property tables. Filed 2026-09-30.
+  Claude, filing: the number beside a field's name is its definition's count of other places ("Referenced in 1 other place"), a decoration of the name's row; the table can drop it the way it drops the name's note.
+- [ ] [IMPROVEMENT] Add ref count (number of tagged items) to Tag list in Schema. Filed 2026-09-30.
 - [x] [IMPROVEMENT] In properties tables, allow keyboard navigation from the field name to the value. Filed 2026-09-30.
   Status: done 2026-09-30. → and Tab on a field's name land at the start of its first value, or on the + row of an empty field, where typing starts one (`onNextCell`). Before, → reached a value only when one existed, skipped an empty field, and Tab went to the reference count.
   And back, as you asked the same day: ← at the start of any value, from the left of a value's pill, or from an empty field's + row, and Shift+Tab, select the field's name (`onPrevCell`).
