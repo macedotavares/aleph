@@ -35,6 +35,10 @@ interface OutlinerContextValue {
   // (Tab/Shift+Tab). Used by handleBlur to suppress auto-trash — the per-instance
   // isProcessing ref doesn't survive unmount/remount, but this context-level set does.
   isBlockMoving: (blockId: string) => boolean
+  // A move is over once its row has focus again: clears the moving mark and
+  // a pending focus still aimed at the row. A move within one parent reorders
+  // the row without remounting it, so registerBlock never runs to clear them.
+  settleMove: (blockId: string) => void
   // While a marquee-action (multi-move / multi-delete) is in flight, blocks may
   // briefly blur as React reconciles the new DOM. Without this gate, handleBlur
   // would auto-trash empty blocks or convert sole-link blocks to clones —
@@ -69,6 +73,7 @@ const OutlinerContext = createContext<OutlinerContextValue>({
   requestFocus: () => {},
   forcePendingFocus: () => {},
   isBlockMoving: () => false,
+  settleMove: () => {},
   isBlurSuppressed: () => false,
   runWithBlurSuppressed: async (fn) => fn(),
   focusPrev: () => {},
@@ -198,6 +203,17 @@ export function OutlinerProvider({
 
   const isBlockMoving = useCallback((blockId: string) => {
     return movingBlocks.current.has(blockId)
+  }, [])
+
+  // Left set, the mark would skip the row's blur cleanup for good (an emptied
+  // row stayed, and was written as an empty heading), and the pending focus
+  // would pull the caret into the row at its next remount.
+  const settleMove = useCallback((blockId: string) => {
+    if (!movingBlocks.current.delete(blockId)) return
+    if (pendingFocus.current === blockId) {
+      pendingFocus.current = null
+      pendingFocusCol.current = null
+    }
   }, [])
 
   const blurSuppressDepth = useRef(0)
@@ -343,6 +359,7 @@ export function OutlinerProvider({
         requestFocus,
         forcePendingFocus,
         isBlockMoving,
+        settleMove,
         isBlurSuppressed,
         runWithBlurSuppressed,
         focusPrev,

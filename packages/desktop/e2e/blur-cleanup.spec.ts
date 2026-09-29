@@ -72,6 +72,33 @@ test.describe('leaving a row', () => {
     }
   })
 
+  // The audit of 2026-09-29 found a moved row never cleaned up: the move
+  // marked it as moving, and nothing cleared the mark when the row stayed
+  // mounted. No click between the move and the edit: a click refocuses the
+  // row, and would hide the bug.
+  test('a row moved with Cmd+Shift+↓ still goes when emptied', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      const before = await rowCount(page)
+      await editor(page, 'Alpha').click()
+      await page.keyboard.press('Meta+Shift+ArrowDown')
+      await expect(page.locator('.outline-item-row[data-row-key] .block-editor-input').first()).not.toHaveText('Alpha')
+      await page.waitForTimeout(300)
+      await page.keyboard.press('Meta+a')
+      await page.keyboard.press('Backspace')
+      await page.waitForTimeout(300)
+      await page.locator('.section-title').click()
+      await expect.poll(() => rowCount(page)).toBe(before - 1)
+      await page.waitForTimeout(1500)
+      expect(org(ws)).not.toMatch(/^\*+ *$/m)
+      expect(org(ws)).not.toContain('Alpha')
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('an emptied row with children stays, with them', async () => {
     const ws = await launchWith(SOURCE)
     try {

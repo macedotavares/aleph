@@ -1778,13 +1778,24 @@ export function OutlineItem({
   // the user emptied it, or it had no text to begin with.
   const editedSinceFocusRef = useRef(false)
   const handleFocusWithCloneWarning = useCallback(() => {
+    ctx.settleMove(item.block.id)
     editedSinceFocusRef.current = false
     nameAtFocusRef.current = divRef.current ? serializeEditorDOM(divRef.current) : item.block.content
     armCloneWarning()
     handleFocus()
     rowGestures?.onEditorFocus?.(nameAtFocusRef.current)
     if (fieldPickerEnabled) fieldPicker.onFocus()
-  }, [armCloneWarning, handleFocus, rowGestures, divRef, item.block.content, fieldPickerEnabled, fieldPicker])
+  }, [ctx, item.block.id, armCloneWarning, handleFocus, rowGestures, divRef, item.block.content, fieldPickerEnabled, fieldPicker])
+
+  // A row moved within its parent keeps its DOM, and may keep focus through
+  // the reorder, so no focus event settles the move: its new position does.
+  const placementPosition = item.placement?.position
+  useEffect(() => {
+    if (placementId === null || !ctx.isBlockMoving(item.block.id)) return
+    const active = document.activeElement
+    const row = active instanceof HTMLElement ? active.closest('[data-placement-id]') : null
+    if (row?.getAttribute('data-placement-id') === placementId) ctx.settleMove(item.block.id)
+  }, [ctx, item.block.id, placementId, placementPosition])
 
   const handleInputWithCloneWarning = useCallback(() => {
     editedSinceFocusRef.current = true
