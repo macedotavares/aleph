@@ -4,15 +4,31 @@
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { runMigrations } from './migrations.js'
 import { seedIfNeeded } from './seed.js'
 
 export const DB_FILENAME = 'aleph.db'
 
-/** Every file SQLite creates for the index, for the wipe-on-workspace-switch path. */
+/** Every file SQLite creates for the index. */
 export const DB_FILES = [DB_FILENAME, `${DB_FILENAME}-wal`, `${DB_FILENAME}-shm`] as const
+
+/**
+ * Delete the index, so the next open builds it from the org file: on a
+ * workspace switch, and when the index is corrupt.
+ */
+export function removeIndex(appDataDir: string): void {
+  for (const name of DB_FILES) {
+    const p = join(appDataDir, name)
+    if (!existsSync(p)) continue
+    try {
+      rmSync(p)
+    } catch (err) {
+      console.error(`[db] failed to remove ${p}:`, err)
+    }
+  }
+}
 
 /**
  * Open (creating if needed) the derived SQLite index, run every migration, and

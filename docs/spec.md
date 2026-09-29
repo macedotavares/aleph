@@ -424,6 +424,12 @@ time.
   dialog, default name `workspace.org`), "Open existing workspace", and
   recent workspaces. A configured file that has moved or gone shows
   "Workspace not found" with the same choices.
+- **One copy per workspace.** A second launch of Aleph brings the open
+  window forward. A second copy with its own data directory (a dev build
+  beside the packaged app) finds the workspace locked and shows "Workspace
+  already open", with "Try again". The lock is keyed by the file's real
+  path and kept in the system's temp folder, never in the synced folder; a
+  lock left by a crash is taken over.
 - **The switcher** in the sidebar lists up to five recent workspaces, the
   open one ticked, with Show in Finder and Remove on hover, then
   "New workspace…" and "Open…". A switch saves the choice, clears the index
@@ -433,7 +439,9 @@ time.
   and the recents), `aleph.db` (the index, shared by whichever workspace is
   open), and crash and startup logs.
 - **The index** is rebuilt from the file at every launch, and on a switch.
-  A corrupt `aleph.db` is not recovered today.
+  One that won't open or load is deleted and built again. A file that
+  still won't load is left exactly as it was: the app shows "Couldn't read
+  the workspace", with the error in `startup-error.log` and "Try again".
 
 Keeping one index per workspace, and switching without a relaunch, are open
 items.
@@ -443,8 +451,8 @@ items.
 Bring your own sync. The org file can sit in any folder that iCloud, Dropbox,
 Syncthing or git keeps in step, and each device builds its own index from it.
 It is safe while one machine runs Aleph at a time: Aleph neither watches the
-file nor checks it before writing, and nothing stops two Aleph processes
-opening the same file. The phone reads the synced file and sends its
+file nor checks it before writing. On one machine the workspace lock keeps a
+second copy off it (§4.2); across machines, nothing does. The phone reads the synced file and sends its
 captures in files of their own (phase 2, §9.7). Aleph-managed sync, once
 named as a possible source of revenue, is in no phase; phase 4 asks whether
 its collaboration machinery becomes sync between one author's devices.
@@ -2137,9 +2145,10 @@ opens on Today.
 ### 13.2 Launch and the Default View
 
 At launch the app reads its config. With no workspace it shows "Welcome to
-Aleph", and with a missing one "Workspace not found" (§4.2). With a workspace,
-it rebuilds the index from the file, writes the file back at once, and opens
-on today's day node. The window opens at 1200 × 800; its size and position
+Aleph", with a missing one "Workspace not found", with one open in another
+copy "Workspace already open", and with one it can't load "Couldn't read the
+workspace" (§4.2). Otherwise it rebuilds the index from the file, writes the
+file back at once, and opens on today's day node. The window opens at 1200 × 800; its size and position
 aren't remembered. Choosing another opening view is not built.
 
 ### 13.3 The Window

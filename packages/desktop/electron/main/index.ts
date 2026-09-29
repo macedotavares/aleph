@@ -6,10 +6,10 @@
 
 import { app, BrowserWindow, shell } from 'electron'
 import type { Database } from 'better-sqlite3'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { openDatabase, openReadonlyConnection } from './db/index.js'
+import { openReadonlyConnection } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { syncWorkspace } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
@@ -18,6 +18,8 @@ import { registerIpc } from './ipc/index.js'
 import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { buildAppMenu } from './menu.js'
 import { resolveWorkspace, type WorkspaceStatus } from './workspace.js'
+import { acquireWorkspaceLock } from './workspace-lock.js'
+import { openWorkspaceIndex } from './open-workspace.js'
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the
@@ -34,6 +36,7 @@ const ORG_FLUSH_DEBOUNCE_MS = 1000
 let ctx: Ctx | null = null
 let orgPath = ''
 let workspaceStatus: WorkspaceStatus = { path: null, status: 'not_configured' }
+let releaseWorkspaceLock: (() => void) | null = null
 
 /**
  * Debounced org writer.
@@ -196,25 +199,48 @@ function bootstrap(): void {
 
   workspaceStatus = resolveWorkspace(appDataDir)
 
+  // One writer per org file: another copy of Aleph with its own data
+  // directory may have this workspace open already (./workspace-lock.ts).
+  if (workspaceStatus.status === 'ready' && workspaceStatus.path !== null) {
+    const lock = acquireWorkspaceLock(workspaceStatus.path)
+    if (lock.held) releaseWorkspaceLock = lock.release
+    else workspaceStatus = { path: workspaceStatus.path, status: 'in_use' }
+  }
+
   // Only open the index when there is a usable workspace. Otherwise the
   // renderer shows the setup screen and calls the workspace channels, which
   // do not need a database.
+  let openedDb: Database | null = null
   if (workspaceStatus.status === 'ready' && workspaceStatus.path !== null) {
-    orgPath = workspaceStatus.path
-    const db = openDatabase(appDataDir)
-
-    try {
-      const content = readFileSync(orgPath, 'utf8')
-      loadWorkspace(db, content, {
+    const opened = openWorkspaceIndex(appDataDir, workspaceStatus.path, (d, content) =>
+      loadWorkspace(d, content, {
         // The template broadcast runs inside the load, so signalling the
         // flusher from it would be redundant — the caller syncs immediately
         // afterwards.
-        syncTagTemplate: (d, tag, now) =>
-          syncTagTemplate({ db: d, requestOrgSync: () => {} }, tag, now),
-      })
-    } catch (err) {
-      console.error('[org] failed to rebuild the index from the workspace:', err)
+        syncTagTemplate: (dd, tag, now) =>
+          syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
+      }),
+    )
+    if (opened.ok) {
+      openedDb = opened.db
+    } else {
+      // Nothing is written: the file stays as it is (./open-workspace.ts).
+      const detail = opened.error instanceof Error ? (opened.error.stack ?? opened.error.message) : String(opened.error)
+      console.error('[org] the workspace could not be loaded:', detail)
+      try {
+        writeFileSync(path.join(appDataDir, 'startup-error.log'), `${detail}\n`)
+      } catch {
+        // Nothing further to try.
+      }
+      workspaceStatus = { path: workspaceStatus.path, status: 'unreadable' }
+      releaseWorkspaceLock?.()
+      releaseWorkspaceLock = null
     }
+  }
+
+  if (openedDb !== null && workspaceStatus.path !== null) {
+    orgPath = workspaceStatus.path
+    const db = openedDb
 
     try {
       syncWorkspace(db, orgPath)
@@ -244,8 +270,21 @@ function bootstrap(): void {
 // A failure here leaves a window with no data and no explanation, so record
 // it where it can be found. Electron's main-process stdout does not reach a
 // terminal on macOS when launched from a bundle.
+// A second launch with the same data directory brings the first one's window
+// forward and goes. It must stop before bootstrap, whose first sync writes the
+// org file.
+const isFirstInstance = app.requestSingleInstanceLock()
+if (!isFirstInstance) app.quit()
+
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0]
+  if (win === undefined) return
+  if (win.isMinimized()) win.restore()
+  win.focus()
+})
+
 try {
-  bootstrap()
+  if (isFirstInstance) bootstrap()
 } catch (err) {
   const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
   console.error('[bootstrap] failed:', detail)
@@ -257,6 +296,7 @@ try {
 }
 
 void app.whenReady().then(() => {
+  if (!isFirstInstance) return
   buildAppMenu()
   createWindow()
   app.on('activate', () => {
@@ -267,6 +307,7 @@ void app.whenReady().then(() => {
 // One last synchronous write before exit, so the final second of edits is not
 // lost to the debounce.
 app.on('before-quit', flushNow)
+app.on('will-quit', () => releaseWorkspaceLock?.())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

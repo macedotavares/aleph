@@ -11,6 +11,9 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
     useWorkspaceSwitcher()
 
   const isMissing = status.status === 'missing'
+  const isInUse = status.status === 'in_use'
+  const isUnreadable = status.status === 'unreadable'
+  const canRetry = (isInUse || isUnreadable) && status.path !== null
   // The missing workspace is already named in the text above the list.
   const others = recents.filter(r => !r.current)
 
@@ -18,13 +21,31 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
     <div className="workspace-setup">
       <div className="workspace-setup-card">
         <h1 className="workspace-setup-title">
-          {isMissing ? 'Workspace not found' : 'Welcome to Aleph'}
+          {isMissing
+            ? 'Workspace not found'
+            : isInUse
+              ? 'Workspace already open'
+              : isUnreadable
+                ? 'Couldn’t read the workspace'
+                : 'Welcome to Aleph'}
         </h1>
         <p className="workspace-setup-sub">
           {isMissing ? (
             <>
               The workspace at <code>{status.path}</code> couldn't be found.
               Locate it on disk, or create a new one.
+            </>
+          ) : isInUse ? (
+            <>
+              The workspace at <code>{status.path}</code> is open in another
+              copy of Aleph. Close it there and try again, or open another
+              workspace.
+            </>
+          ) : isUnreadable ? (
+            <>
+              Aleph couldn’t read the workspace at <code>{status.path}</code>, and
+              left the file exactly as it was. The details are in
+              startup-error.log, in Aleph’s data folder.
             </>
           ) : (
             <>
@@ -36,8 +57,23 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
         </p>
 
         <div className="workspace-setup-actions">
+          {canRetry && (
+            <button
+              className="workspace-setup-btn workspace-setup-btn--primary"
+              onClick={() => void switchTo(status.path!)}
+              disabled={busy}
+            >
+              <span className="material-symbols-rounded">restart_alt</span>
+              <span>
+                <span className="workspace-setup-btn-title">Try again</span>
+                <span className="workspace-setup-btn-sub">
+                  {isInUse ? 'Once the other copy has closed it' : 'Open the same file again'}
+                </span>
+              </span>
+            </button>
+          )}
           <button
-            className="workspace-setup-btn workspace-setup-btn--primary"
+            className={canRetry ? 'workspace-setup-btn' : 'workspace-setup-btn workspace-setup-btn--primary'}
             onClick={createNew}
             disabled={busy}
           >

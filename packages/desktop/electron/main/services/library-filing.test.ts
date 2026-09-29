@@ -285,7 +285,7 @@ describe('deleteRendering', () => {
   it('keeps a node that other text mentions, filed as a link target', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
-      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`)
+      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`, null)
       expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(true)
@@ -323,7 +323,7 @@ describe('deleteRendering', () => {
   it('putting the place back takes the Library entry away again', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
-      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`)
+      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`, null)
       deleteRendering(ctx, placementUnder(ctx, alpha, HOME))
       createPlacement(ctx, alpha, HOME, 'a0', false)
       expect(inLibrary(ctx, alpha)).toBe(false)
@@ -333,8 +333,8 @@ describe('deleteRendering', () => {
   it('trashes an emptied node even when mentioned', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
-      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`)
-      updateBlock(ctx, alpha, '')
+      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`, null)
+      updateBlock(ctx, alpha, '', null)
       expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'trashed' })
     })
   })

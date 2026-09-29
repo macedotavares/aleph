@@ -4,21 +4,16 @@
 // helper from lib.rs.
 
 import { app, dialog, shell } from 'electron'
-import type { RecentWorkspace } from '@aleph/shared'
-import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import type { RecentWorkspace, WorkspaceStatus } from '@aleph/shared'
+import { existsSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, extname, join } from 'node:path'
-import { DB_FILES } from './db/index.js'
+import { removeIndex } from './db/index.js'
 import { loadConfig, saveConfig } from './config.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
 
-export type WorkspaceStatusKind = 'ready' | 'missing' | 'not_configured'
-
-export interface WorkspaceStatus {
-  path: string | null
-  status: WorkspaceStatusKind
-}
+export type { WorkspaceStatus, WorkspaceStatusKind } from '@aleph/shared'
 
 /**
  * Decide which workspace to open, migrating a legacy in-app-data workspace on
@@ -82,19 +77,6 @@ export function revealWorkspace(appDataDir: string, path: string): void {
   shell.showItemInFolder(path)
 }
 
-/** Remove the derived index so the next launch rebuilds it from the org file. */
-function wipeDb(appDataDir: string): void {
-  for (const name of DB_FILES) {
-    const p = join(appDataDir, name)
-    if (!existsSync(p)) continue
-    try {
-      rmSync(p)
-    } catch (err) {
-      console.error(`[workspace] failed to remove ${p}:`, err)
-    }
-  }
-}
-
 /** Relaunch so startup re-runs against the new workspace. */
 function restart(): void {
   app.relaunch()
@@ -107,7 +89,7 @@ export function setWorkspacePath(appDataDir: string, path: string): void {
   if (extname(path) !== '.org') throw AppError.invalidInput('Workspace must be a .org file')
 
   recordWorkspace(appDataDir, path)
-  wipeDb(appDataDir)
+  removeIndex(appDataDir)
   restart()
 }
 
@@ -127,7 +109,7 @@ export function createWorkspace(appDataDir: string, target: string): void {
   // Empty file — startup seeds the anchors and writes a fresh org.
   writeFileSync(target, '', 'utf8')
   recordWorkspace(appDataDir, target)
-  wipeDb(appDataDir)
+  removeIndex(appDataDir)
   restart()
 }
 

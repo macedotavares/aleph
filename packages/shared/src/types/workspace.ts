@@ -1,4 +1,13 @@
-export type WorkspaceStatusKind = 'ready' | 'missing' | 'not_configured'
+/**
+ * `in_use`: the configured file is open in another copy of Aleph on this
+ * machine (a dev build and the packaged app, say). Two writers on one org file
+ * would each overwrite the other's edits, so the second one stops at setup.
+ *
+ * `unreadable`: the file exists and couldn't be loaded, even into a fresh
+ * index. Aleph leaves it untouched and stops at setup, since writing the
+ * index back would replace the notes with whatever the index held.
+ */
+export type WorkspaceStatusKind = 'ready' | 'missing' | 'not_configured' | 'in_use' | 'unreadable'
 
 export interface WorkspaceStatus {
   path: string | null
