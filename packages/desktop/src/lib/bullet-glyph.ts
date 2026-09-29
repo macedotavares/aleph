@@ -26,3 +26,11 @@ export function bulletGlyphFor({ isSearch, isTag, fieldType, isClone }: BulletGl
   if (fieldType !== null) return `field-${fieldType}`
   return isClone ? 'diamond' : 'dot'
 }
+
+/**
+ * Whether the glyph is drawn in 1px lines. The dot and the diamond are
+ * solid; the others draw one ink step up so they read at the same weight.
+ */
+export function isLineGlyph(glyph: BulletGlyph): boolean {
+  return glyph !== 'dot' && glyph !== 'diamond'
+}

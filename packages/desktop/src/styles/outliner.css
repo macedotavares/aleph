@@ -305,6 +305,26 @@ body.outliner-dnd-active * {
   color: var(--accent); /* indigo-400 on hover */
 }
 
+/* Line glyphs (tag, search, the field icons) are 1px strokes where the dot
+   and the diamond are solid, so they draw one ink step up to read at the
+   same weight (D30): --ink-faint, --ink-muted on hover; on a tinted row,
+   --accent, --accent-hover on hover. */
+.outline-item-bullet.is-line {
+  color: var(--ink-faint);
+}
+
+.outline-item-bullet.is-line:hover {
+  color: var(--ink-muted);
+}
+
+.outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line {
+  color: var(--accent);
+}
+
+.outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line:hover {
+  color: var(--accent-hover);
+}
+
 /* Block context menu — portalled to <body>, opened on right-click of any
    block row. Position is set inline (top/left) by the ContextMenu primitive. */
 .block-context-menu {

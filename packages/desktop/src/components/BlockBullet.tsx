@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react'
-import type { BulletGlyph } from '../lib/bullet-glyph.js'
+import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
 import { BulletShape } from './BulletShape.js'
 
 interface BlockBulletProps {
@@ -87,10 +87,13 @@ export function BlockBullet({
   // `data-collapsed` name the drawing for the drag layer and the specs, so
   // neither reads it off the SVG's geometry.
   const halo = hasHiddenContent && collapsed
+  const bulletClasses = ['outline-item-bullet']
+  if (isLineGlyph(glyph)) bulletClasses.push('is-line')
+  if (passive) bulletClasses.push('is-passive')
   return (
     <span className={wrapperClasses.join(' ')}>
       <span
-        className={passive ? 'outline-item-bullet is-passive' : 'outline-item-bullet'}
+        className={bulletClasses.join(' ')}
         data-glyph={glyph}
         {...(halo ? { 'data-collapsed': '' } : {})}
         onMouseDown={handleMouseDown}

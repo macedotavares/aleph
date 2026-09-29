@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bulletGlyphFor, type BulletGlyphInput } from './bullet-glyph.js'
+import { bulletGlyphFor, isLineGlyph, type BulletGlyphInput } from './bullet-glyph.js'
 
 const plain: BulletGlyphInput = { isSearch: false, isTag: false, fieldType: null, isClone: false }
 
@@ -19,5 +19,15 @@ describe('bulletGlyphFor', () => {
     expect(bulletGlyphFor({ ...plain, isSearch: true, isClone: true })).toBe('search')
     expect(bulletGlyphFor({ ...plain, isTag: true, isClone: true })).toBe('tag')
     expect(bulletGlyphFor({ ...plain, fieldType: 'url', isClone: true })).toBe('field-url')
+  })
+})
+
+describe('isLineGlyph', () => {
+  it('is true for every glyph but the solid dot and diamond', () => {
+    expect(isLineGlyph('dot')).toBe(false)
+    expect(isLineGlyph('diamond')).toBe(false)
+    expect(isLineGlyph('search')).toBe(true)
+    expect(isLineGlyph('tag')).toBe(true)
+    expect(isLineGlyph('field-number')).toBe(true)
   })
 })
