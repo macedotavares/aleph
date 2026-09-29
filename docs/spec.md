@@ -1328,8 +1328,10 @@ What Delete does depends on the row:
 
 - **A row** ("Delete block" in the menu, Cmd+Shift+Backspace, the second
   Backspace on a pill, a selection's delete) removes that placement if the
-  node lives on elsewhere: another place, a tag, or a property value using
-  it. Otherwise the node is trashed. Deleting a pin always just unpins.
+  node lives on elsewhere: another place, a tag, a property value using it,
+  or a mention in text outside its own subtree. It then stays in the Library
+  as a link target. Otherwise the node is trashed, and so is a node left
+  with no text. Deleting a pin always just unpins.
 - **A top-level Library row** dissolves the node (§8.3).
 - **A row under Tags** deletes the tag. The dialog asks "Delete #tag?": "It
   is on N blocks, and M search nodes filter on it. The tag is removed
@@ -1358,7 +1360,8 @@ undo never brings back empty rows.
 ### 8.3 Deleting a Node With Several Places
 
 Deleting at one place removes that placement only. Deleting the last place
-trashes the node, with no warning; undo brings it back.
+trashes the node, with no warning, unless something still uses it (§8.1);
+undo brings it back.
 
 **Dissolving a Library row** deletes the node itself. When something uses it,
 a dialog comes first: "Delete "<text>"?" (or "Delete N Library nodes?"),

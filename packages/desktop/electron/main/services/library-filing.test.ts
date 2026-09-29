@@ -282,6 +282,35 @@ describe('deleteRendering', () => {
     })
   })
 
+  it('keeps a node that other text mentions, filed as a link target', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`)
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false })
+      expect(isTrashed(ctx, alpha)).toBe(false)
+      expect(inLibrary(ctx, alpha)).toBe(true)
+      expect(libraryOrphans(ctx.db)).not.toContain(alpha)
+    })
+  })
+
+  it('a mention from inside the node goes with it', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      createBlock(ctx, `back to [[id:${alpha}][Alpha]]`, null, alpha, 'a0')
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'trashed' })
+      expect(isTrashed(ctx, alpha)).toBe(true)
+    })
+  })
+
+  it('trashes an emptied node even when mentioned', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`)
+      updateBlock(ctx, alpha, '')
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'trashed' })
+    })
+  })
+
   it('refuses a Library row: that is a dissolve', () => {
     withCtx(ctx => {
       expect(() => deleteRendering(ctx, placementUnder(ctx, LONELY, LIBRARY))).toThrow(/dissolve/)

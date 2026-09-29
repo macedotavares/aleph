@@ -124,6 +124,29 @@ function linkedFromContent(db: Database, blockId: string, live: Set<string>): bo
   return rows.some(id => live.has(id))
 }
 
+/**
+ * Some live block's text links to it from outside its own subtree. A link
+ * from inside goes wherever the subtree goes, so it keeps nothing alive.
+ */
+function mentionedFromOutside(db: Database, blockId: string, live: Set<string>): boolean {
+  const below = new Set(
+    db
+      .prepare(
+        'WITH RECURSIVE below(id) AS (' +
+          'SELECT block_id FROM placements WHERE parent_id = ? ' +
+          'UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id' +
+          ') SELECT id FROM below',
+      )
+      .pluck()
+      .all(blockId) as string[],
+  )
+  const rows = db
+    .prepare("SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ?")
+    .pluck()
+    .all(blockId, blockId) as string[]
+  return rows.some(id => live.has(id) && !below.has(id))
+}
+
 /** Content links, property values, and saved searches that name it. */
 function isReferenced(db: Database, blockId: string, live: Set<string>): boolean {
   if (linkedFromContent(db, blockId, live)) return true
@@ -298,8 +321,11 @@ export function assertNotIntoLibrary(fromParentId: string | null, toParentId: st
 
 /**
  * What deleting one rendering does, decided here once: another place
- * remains, or the node is tagged, or a property value uses it → only this
- * placement goes; otherwise this was its last place and the node is trashed.
+ * remains, or the node is tagged, or a property value uses it, or text
+ * elsewhere mentions it → only this placement goes, and the filing rule keeps
+ * the node in the Library; otherwise this was its last place and the node is
+ * trashed. A node left without text goes whatever mentions it: an empty
+ * link target would only be clutter.
  */
 export function deleteDecision(
   db: Database,
@@ -313,11 +339,14 @@ export function deleteDecision(
     throw AppError.invalidInput('A Library row is deleted with dissolveLibraryNode.')
   }
   if (p.parent_id === FAVORITES_BLOCK_ID) return { blockId: p.block_id, parentId: p.parent_id, outcome: 'detach' }
-  const remaining = placesOutsideLibrary(db, p.block_id, liveBlocks(db), placementId)
+  const live = liveBlocks(db)
+  const remaining = placesOutsideLibrary(db, p.block_id, live, placementId)
   const values = db
     .prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?')
     .pluck()
     .get(p.block_id) as number
-  const keep = remaining > 0 || isTagged(db, p.block_id) || values > 0
+  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(p.block_id) as string
+  const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
+  const keep = remaining > 0 || isTagged(db, p.block_id) || values > 0 || mentioned
   return { blockId: p.block_id, parentId: p.parent_id, outcome: keep ? 'detach' : 'trash' }
 }
