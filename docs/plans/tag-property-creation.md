@@ -554,7 +554,7 @@ code" note, so it gets its own plan file before coding.
   would duplicate it.
 - Deleted: the `setBlockProperty` chain and its history command — no UI
   caller since the value cells stopped using it.
-- `SPEC.md` §5.4/§5.5 describe the creation flows.
+- `spec.md` §5.4/§5.5 describe the creation flows.
 - Verified: 7 unit cases (`org-sync/adhoc-properties.test.ts`, including
   the slug round-trip and byte-stability), 4 e2e
   (`e2e/adhoc-properties.spec.ts`), full suites green.
@@ -575,7 +575,7 @@ code" note, so it gets its own plan file before coding.
 - Slug round-trip test for promoted keys.
 - Delete `useBlockProperties.setProperty` and its IPC if nothing uses
   them.
-- `SPEC.md` (tag and property sections) gains the creation flows.
+- `spec.md` (tag and property sections) gains the creation flows.
 
 ---
 

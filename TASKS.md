@@ -18,20 +18,31 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
   Claude, 2026-09-28, filing: the last pass (`docs/plans/undo-coverage.md`, 2026-09-24) audited the data service's mutations, and `e2e/undo-coverage.spec.ts` covers the tag and property program. This asks for gestures, as typed: text edits, which undo through their own grouping (`beginTextEdit`), and structural keys. `renameTag` is still unrecorded by an old decision; the suite will say whether that's one of the breaks.
   Status: fixed 2026-09-28 ([`docs/plans/undo-gestures.md`](docs/plans/undo-gestures.md)). `e2e/undo-gestures.spec.ts` has 49 gestures, each undone, redone and undone again, then read back from the org file after a reload. 16 failed against the old build, and reading the code found six more. Nearly all had one cause: a key that acts on a row (Enter, a join, Tab, a paste of lines, a tag picked) recorded its step while the typing before it was still open, so the typing landed on top of it, inside it, or with stale text: a split undone kept both halves, a join undone looked like it deleted the row below, a `#tag` needed two presses. The typing now closes before the key, and undo goes back in the order things happened. Also: a blank row a step made and nobody used goes with that step, so undo no longer brings back empty rows; an undone row no longer clears redo on its way out; a tag's undo takes the tag it made and the Template rows it copied; a node made by a mention goes with the mention; the caret goes back where the text changed; a note a redo brings back no longer takes the caret. `renameTag` was recorded, as two steps, and is one now. Two questions are left, filed under Outliner.
 
-Part 3's queue is complete (2026-09-26). The queue now follows Part 1's
-order in [`docs/roadmap.md`](docs/roadmap.md). Each stage is one PR,
-planned in `docs/plans/` first.
+Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
-Nothing else queued: Stage 5 was parked 2026-09-27 (see Parked).
+1. **U2**, the polish plan's quick wins left ([`docs/plans/ui-polish.md`](docs/plans/ui-polish.md) §5).
+   - [ ] [QUESTION] The polish plan's questions 3 and 4, before U2: springs (zero bounce in the outline, and the hoist title's bounce), and whether reduced motion keeps fades. The proposals are in the plan's §2 and §7.
+   - [ ] [IMPROVEMENT] U2: literal durations onto the motion tokens and the row-hover fades instant, springs for row travel, overlay exits that leave toward their origin, the task tick drawing in.
+2. **U3a**, one-commit structural edits.
+   - [ ] [IMPROVEMENT] Every structural edit lands in one commit, as Tab does: merge, indent and move of a selection, Move to…, drop, and undo's refetch. It removes a merge's doubled text and a split's vanishing tail (the plan's deeper item 2).
+3. **T8**, table view in search nodes.
+   - [ ] [FEATURE] A search node scoped to one tag shows its results as a table: the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom.
+4. **T7**, tag inheritance.
+   - [ ] [FEATURE] A tag extends another and inherits its fields and template; the child's field wins on a name collision.
+5. **T9**, tag-driven tasks.
+   - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it.
+6. **X1**, export.
+   - [ ] [FEATURE] Export any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2).
+7. **S1–S4**, semantic search.
+   - [ ] [QUESTION] Semantic search, before S1: ship the model in the installer or download it on first run; accept EmbeddingGemma's license (the Gemma Terms of Use); one hybrid search box or a separate semantic mode.
+   - [ ] [CHORE] For you, any time before S1: 20–30 queries against your real graph, each with the node or nodes it should bring back. Portuguese, English, cross-language pairs, slang and idioms, and very short notes. S1's evaluation runs on them.
+   - [ ] [FEATURE] Search by meaning: local embeddings, hybrid with keyword search, in Cmd+F (S3) and as a search-node criterion (S4).
+8. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
+   - [ ] [QUESTION] The polish plan's question 2, before U3b: collapse on the first click at once, or keep the 250 ms wait. Question 5, the caret's shape, is the Styling item "Style the caret".
 
-After the queue:
+Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.
 
-- **Part 1, tag & property layer** (stages 7–9):
-  - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it (Stage 9, after O8).
-- **Part 2, publishing**: not started.
-- **Part 4, semantic search**: planned in [`docs/roadmap.md`](docs/roadmap.md) from a design brief; not sequenced, with five decisions to take first.
-- **Part 5, interaction polish**: the plan is written ([`docs/plans/ui-polish.md`](docs/plans/ui-polish.md), 2026-09-28), with six questions before U2. Not sequenced; the plan recommends U2 now.
-- **Ledgers**: open items in [`architecture-audit.md`](docs/architecture-audit.md) (R3, R4, R5, R6, R9, R12) and [`design-system.md`](docs/design-system.md).
+After phase 1: the mobile companion (phase 2, six questions before M1), publishing and the first public release (phase 3), multiplayer (4) and the federation network (5), all in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Open
 
@@ -79,6 +90,20 @@ After the queue:
 - [ ] [FEATURE] Pills and links inside a note, counted as references like a row's. Left out of O6 by decision.
 - [x] [IMPROVEMENT] Feedback when a gesture does nothing on purpose (Backspace at the start of a top-level Library row, Enter there, Tab on a first row): a visual bell such as the row wiggling, maybe with a short message that doesn't get in the way, a toast at the bottom right or a status-bar line. Most of these no-ops came with O7. A toast or a status bar is a new visual primitive, so it starts in `design-system.md`.
   Status: done 2026-09-28, the shake. A gesture refused on purpose shakes its row: Tab on a first row; Enter, Backspace or Delete at the top of the Library; Shift+Tab at the root or out of a day; a move past either end of a list. Under reduced motion, a brief tint instead. The very top of the outline stays silent, so holding Backspace doesn't shake the first row. The message half isn't built: a toast or a status line is a new primitive, for `design-system.md` first (D25). `e2e/row-bell.spec.ts`.
+- [ ] [BUG] A row moved with Cmd+Shift+↑/↓ is never cleaned up on blur afterwards: emptied later, it stays, and is written into the file as an empty heading (`*** `). The move marks the row as moving (`forcePendingFocus` adds it to `movingBlocks`), the row doesn't remount, so nothing clears the mark, and `handleBlur` bails on it. Its pending focus likely stays set too, which could pull focus into it on a later remount (not probed). Found 2026-09-29 by the spec audit, confirmed in the app.
+- [ ] [BUG] Shift+Enter and Cmd+Enter on a resting clone pill act as Enter: they make a sibling row, where a row makes a first child and cycles the checkbox. `PillWidget` ignores modifiers on Enter. Found 2026-09-29 by the spec audit, confirmed in the app.
+- [ ] [BUG] The `@` and `#` menus have no word boundary and never close on their own. Any `@` earlier in the row (an email address) reopens the mention menu at each keystroke after it, and while open it takes ↑, ↓ and Enter: Enter with no match creates a node from the rest of the line. The same for `#`. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] An @-mention of an ancestor becomes a clone under its own descendant: `convertToClone` has no ancestor check, where moves refuse a cycle. The outline tolerates the cycle (the row renders collapsed), so nothing breaks visibly. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] A place that became a local wrapper (children typed under a clone) stops looking like a clone: round bullet, plain inline link. Filing and the clone rule still count it as one of the node's places, and References lists it under "Mentioned in". D4's one clone rule, for look and behaviour, breaks there. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] A pasted line with leading spaces shows them on screen and loses them after a reload, the Org rule the Enter fix of 2026-09-28 handled; and blank lines in a multi-line paste become empty rows that stay. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] Copying a row that holds a pill loses the link: there is no copy handler, so the clipboard gets the label alone. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] A drag of several rows records one undo step per row, where Tab, move and Move to… on a selection are one step each (`performPlacementToPlacement` has no `historyStore.batch`). Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] Dropping a row under a clone by drag doesn't make a local wrapper first, as Tab does, so the row becomes a child of the node on every page that shows it. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [IMPROVEMENT] A merge refused (the row above is a pill or the title, or the block has tags, properties, other renderings or references) does nothing, silently, where other refused gestures shake the row. Found 2026-09-29 by the spec audit.
+- [ ] [IMPROVEMENT] Undo doesn't cover pinning and unpinning, graph positions, "Remove from this block" on a key in a block's Properties (a live path, `BlockPropertiesSection.tsx:143–150`, through the unrecorded `removeBlockProperty`), or a pill's automatic rename. Found 2026-09-29 by the spec audit.
+- [ ] [FEATURE] Rows on the clipboard: copy and cut of selected rows with their structure and links, a paste of Org or indented text that keeps its hierarchy (stars and indentation paste as text today), and a second Cmd+A that selects every row. Also Duplicate (Cmd+D), shown disabled in the row menu beside Complete. Found 2026-09-29 by the spec audit; all four were in Draft 18.
+- [ ] [QUESTION] Deleting a row with children, alone or in a selection, asks nothing; one undo brings it all back. Draft 18 asked first. Keep undo as the safety net, or ask above some size? Found 2026-09-29 by the spec audit.
+- [ ] [QUESTION] What the breadcrumbs mean. A hoist from a row or a References entry shows where you came from; a pill click, Cmd+. with no row, and a value with no place show where the node lives (its home path). Pick one meaning everywhere, or keep both by gesture? Found 2026-09-29 by the spec audit.
 
 ### Properties & tags
 
@@ -95,12 +120,16 @@ After the queue:
 - [ ] [QUESTION] When adding new (untagged) values to tag-scoped properties, Aleph automatically adds the expected tag. I like it, but find it slightly intrusive. Wouldn't it be better to show a "tag as #tag" button? Filed 2026-09-28.
   Claude, 2026-09-28: this reopens Q2 of [`docs/plans/tagged-reference-values.md`](docs/plans/tagged-reference-values.md) (2026-09-26), which chose to create the name as a tagged node. The trade-off: the property's options are the search for its tag, so a value left untagged is not among them. The next cell won't offer it, and the value doesn't meet the property's own scope. A button keeps that choice with you, at one more step per new value.
 - [ ] [IMPROVEMENT] When a tag in use is deleted, the warning offers to replace it with another tag. Plan it: a replace is a merge, so it needs answers for nodes that already carry the other tag, for the fields the old tag bound, and for saved queries, which a rename rewrites and a delete leaves alone ([`docs/plans/tag-deletion.md`](docs/plans/tag-deletion.md)).
+- [ ] [QUESTION] Ad-hoc keys. There's no gesture to give a block a key none of its tags binds, and search nodes query definitions only, so an ad-hoc key (one typed in Emacs, or left when a binding went) can't be searched; under "Match all" with a tag clause, even a field those blocks carry ad hoc can't be. Draft 18 had both. Add them, or record ad-hoc keys as leftovers only? Found 2026-09-29 by the spec audit.
+- [ ] [QUESTION] Types on blocks. Draft 18 inferred a type from each block's content (a URL, a number, a date); nothing does now, `blocks.type` is always empty, and search has no type criterion. Bring it back, or drop it with the column? Found 2026-09-29 by the spec audit.
 
 ### Search
 
 - [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
 - [ ] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
+  Claude, 2026-09-29: semantic search's S3 (phase 1) takes this in, so global search is reworked once, there.
 - [ ] [FEATURE] Global search finds text in notes, through an index of its own (the shared one would make "Link this" offer matches inside notes). Left out of O6 by decision.
+- [ ] [IMPROVEMENT] Places are counted three ways. The reference count counts pins that References never lists, so it can read "Referenced in 1 other place" over an empty list; the Shape criterion "is in more than one place" counts pins and trashed parents and leaves out stand-ins, the opposite of the clone rule on all three. Found 2026-09-29 by the spec audit, read from the code.
 
 ### Graph
 
@@ -109,6 +138,7 @@ After the queue:
 
 - [x] [IMPROVEMENT] Graph view currently displays "Fields" nodes (from tag configurations) and connected properties. It shouldn't. Filed 2026-09-28.
   Status: done 2026-09-28. A Fields container's bindings point at the property definitions, and each one drew an edge: the container and every bound property became nodes. The graph now leaves out any edge that touches a Fields container, so a property shows only where content links to it. `services/graph-data.test.ts`.
+- [ ] [BUG] A block with no `:ID:` loses its saved graph position at every load (it gets a new UUID), and the orphaned position rows are never trimmed, though the migration's comment says they are. Found 2026-09-29 by the spec audit, read from the code.
 
 ### Calendar & dates
 
@@ -121,6 +151,7 @@ After the queue:
   Claude, 2026-09-28, filing: a date mention's label is written into the file as the link's text (`[[id:…][Saturday, 26 September]]`), and a label that depends on the current year changes meaning when the year turns: a stored "Friday, 25 September" from 2026 would need its year from 1 January 2027. So the year belongs on screen, added when the day's year isn't this one, with the stored label left as it is (Emacs keeps reading it), or in every stored label, always. Which one?
 - [ ] [QUESTION] A date property's value still expands into the whole day under its bullet, the way a clone does. Should it stay a plain link, like a date @-mention?
 - [ ] [QUESTION] Day clones made before 2026-09-25 stay clones (`showoff.org`: the `25` row in 26 September). Convert them to date links on load?
+- [ ] [BUG] Today's node is chosen by the UTC date (`chronoToday`, commented "Keep it that way"), while its title, the Today button and search's `today` use local time, so near midnight they disagree. Found 2026-09-29 by the spec audit, read from the code.
 
 ### Sidebar
 
@@ -134,6 +165,7 @@ After the queue:
   Claude, 2026-09-28, filing: the path is what tells two workspaces with the same file name apart; (3) covers that once the tooltip goes. (3) needs one new main-process call (Electron's `shell.showItemInFolder`).
   Status: done 2026-09-28. (1) No path tooltips on the rows or on the sidebar trigger; the folder under each name still tells two files apart. (2) The tick sits in the remove button's place. (3) Show in Finder sits just before it on hover, on every row whose file is still there, the open one included; it closes the menu. The main process reveals only a path on the recent list. The button reuses the `folder_open` glyph of Open…, since the icon font is a subset and a new glyph means rebuilding it; say if you want a different one. `e2e/workspace-menu.spec.ts`, `WorkspaceMenu.test.tsx`.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
+- [ ] [IMPROVEMENT] The window's size and position aren't remembered; it opens at 1200 × 800 every time. Found 2026-09-29 by the spec audit.
 
 ### Styling
 
@@ -197,12 +229,23 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
   Status: done 2026-09-28. A Fields container's `:REQUIRED:` names each field by the key its values carry in a drawer (`:REQUIRED: hora`), and the loader reads a key or an id, so older files keep their flags. In your workspaces it changes one line, in `showoff.org`.
 - [ ] [QUESTION] Emacs, the decisions in `docs/plans/emacs-org-file.md`: the Library layout; `:CREATED:` in local time (a whole-file diff); datetree names for the calendar (`2026-09-24 Thursday`), so `org-capture` can file into it; keeping any `:ID:` read from the file (serves links from other files, conflicts with the lazy-ID rule); `:key+:` for a property's later values; Org's one-space rule before tags; a scheme of Aleph's own for `ref:`, if you use org-ref.
 - [ ] [FEATURE] Import from Obsidian, Tana, Workflowy and Notion. Filed 2026-09-27. The spec plans exports to Markdown and OPML (§15.2) and an Obsidian vault (§15.3, post-MVP); import is the reverse, and each source needs its own reader into the org file.
+- [ ] [BUG] Timestamps reset at every launch. A block with no drawer gets the load time as `created_at`, and every block gets it as `updated_at`, which the file never holds. After a relaunch, "Created in the last 7 days" matches nearly everything, and every list sorted by last edit (search results, the @ menu, global search) comes out in load order. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] Deleting a node's last place trashes it while content mentions still point at it, and every mention becomes a dangling, struck-through link. The filing rule keeps such a node as a link target; the delete rule counts tags and values and leaves out mentions (`library-filing.ts:321`). Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] An untagged node whose last place is deleted while a property value uses it keeps its text in the value, but its children and note have no heading left to live under, so the next launch would drop them. Found 2026-09-29 by the spec audit, read from the code and not yet reproduced.
+- [ ] [BUG] A corrupt `aleph.db` isn't recovered: opening the database sits outside the load's error handling (`index.ts:204`), so startup fails into `startup-error.log`. The index is derived, so it could be deleted and rebuilt. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [BUG] Nothing stops two Aleph processes opening the same workspace (no single-instance lock), and both write the file. Found 2026-09-29 by the spec audit, read from the code.
+- [ ] [QUESTION] Trash past the session. A trashed block leaves the file within a second and is gone at the next launch; undo is the only recovery, and there's no Trash view (`listTrash` is wired to IPC and unused). Keep it so, or keep trashed blocks recoverable, with a Trash view? Found 2026-09-29 by the spec audit.
+- [ ] [CHORE] Three writers produce invalid fractional keys: V5's `a${i}`, the legacy `:SCHEMA_KEYS:` loader, and the resurrection pass's `z${uuid.slice(0,4)}` (`load.ts:1039`). `positionAfterLast` falls back to a sibling count when the library rejects one. Found 2026-09-29 by the spec audit, read from the code.
 
 ### Tests & tooling
 
 - [x] [CHORE] Tier 3 editor tests for the blur-cleanup ladder, in `OutlineItem` and in a value's `RowGestures.onBlur`: an empty block is trashed; one with children, tags or other renderings is kept; a sole link becomes a clone. Needs a small `renderInOutliner` mock factory. Notes: `docs/archive/fixes-and-improvements.md:202`.
   Status: done 2026-09-28, as e2e in `e2e/blur-cleanup.spec.ts`: an empty plain row goes; an emptied row with children, or with a tag, stays. The sole-link case was already `library-home.spec.ts`; a value cell's ladder, `property-value-editing.spec.ts` and `value-children.spec.ts`. The jsdom mock factory wasn't built: `OutlineItem` needs six contexts mocked before it renders, and the real app tests the same ladder without them. Not covered: an emptied clone (a pill row, which edits in its own mode).
 - [ ] [CHORE] `org/uniorg-crosscheck.test.ts` fails on `ACME.org`, before any change of 2026-09-28's: heading 1246 is `isto   :nova-etiqueta:`, and Org reads no `-` in a tag, so uniorg keeps it in the title where Aleph reads a tag. The file was last saved 2026-09-25, before the load pass that renames `-` names to `_`; opening `ACME.org` once in Aleph rewrites it and the test passes. Found 2026-09-28 by the backlog autopilot.
+- [ ] [CHORE] Upgrade Vite to 6 or 7, and Vitest with it. electron-vite 5 imports a Vite 6+ type that Vite 5.4 doesn't export, so its build options type as unknown. Deferred out of the Electron port into A4, and still on Vite 5 (`packages/desktop/package.json`). Moved here from the roadmap 2026-09-29.
+- [ ] [CHORE] Tauri and Supabase leftovers: `packages/desktop/vite.config.ts` (the `TAURI_` env prefix, port 1420, `chrome105`), still used by the package's `build` and `dev` scripts; `shared/types/commands.ts` ("mirrors Rust structs", no importers); empty `src-tauri/` folders on disk; `docker-compose.yml` building a Dockerfile that doesn't exist, with Supabase variables; the API's config requiring Supabase env, its Bearer-token stub, and `.env.example`. The API's part goes with phase 3's N3. Found 2026-09-29 by the spec audit.
+- [ ] [CHORE] Code with no caller (CLAUDE.md, "No Orphaned Code"): the `aleph:toggle_maximize` channel; the `listTrash` and `getBacklinks` IPC; the value-row paths in `useOutlinerDnD`, unreachable since value rows can't be dragged. Found 2026-09-29 by the spec audit.
+- [ ] [CHORE] Stale comments and plan text: `canvasHooks.ts:92` (a Cmd+click on a bullet "navigates"; it folds), `load.ts:348` (`:SCHEMA:` "current encoding"), the REAL→TEXT note on `V3_MIGRATION` in `schema.ts` (it was V2), `useEditLinkLabel.ts` (brackets "dropped"; they're kept), `o6-block-notes.md` D2 (a note by Shift+Enter; it's Alt+Enter), `ui-polish.md` (undo's caret "goes to the end, never back"). `SCHEMA_VERSION` stopped at 16 while migrations went on to V25. Found 2026-09-29 by the spec audit.
 
 ## Parked
 

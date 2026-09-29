@@ -225,7 +225,7 @@ Possibly touched:
 ## Out of scope
 
 - Component primitives (`<Chip>`, `<Button>`, etc.) — those are D1+.
-- Dark mode token variants — post-MVP per `SPEC.md`.
+- Dark mode token variants — post-MVP per `spec.md`.
 - A Storybook or documented playground — defer until primitives
   exist to put in it.
 

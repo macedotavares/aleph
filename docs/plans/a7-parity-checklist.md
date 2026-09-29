@@ -103,7 +103,7 @@ Tick only what you actually exercised.
    `turbo.json`.
 3. Delete the now-unused `vite.config.ts` (the renderer builds through
    `electron.vite.config.ts`).
-4. Update `SPEC.md` §4 and §4.1, and `CLAUDE.md`'s repository structure.
+4. Update `spec.md` §4 and §4.1, and `CLAUDE.md`'s repository structure.
 5. Note in this file which fixtures were regenerated last, since
    `scripts/run-oracle.sh` stops working once the Rust is gone. Keep the
    generated fixtures committed at that point, or the differential tests

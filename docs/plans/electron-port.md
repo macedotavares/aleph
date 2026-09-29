@@ -2,7 +2,7 @@
 
 **Status**: proposed — not started. Decisions in §4 must be answered before Stage A1.
 **Author**: planning pass, 2026-09-11.
-**Supersedes**: `SPEC.md` §4 "Tech Stack" and §4.1 "Why Tauri" (both need rewriting; see §11).
+**Supersedes**: `spec.md` §4 "Tech Stack" and §4.1 "Why Tauri" (both need rewriting; see §11).
 
 ---
 
@@ -87,7 +87,7 @@ Beyond killing the six workarounds:
 - **One debugger.** Breakpoints across the whole data path instead of
   `eprintln!` on one side and DevTools on the other.
 - **Faster iteration.** No Rust compile in the edit loop.
-- **The spec already wanted this.** `SPEC.md` §4.2 names uniorg — a
+- **The spec already wanted this.** `spec.md` §4.2 names uniorg — a
   JS/TS org parser — as the intended parser. The Rust org layer was
   always the awkward half.
 
@@ -360,16 +360,16 @@ What this commits Aleph to:
   commerce.
 - **`packages/api` is unaffected as a hosted service.** GPL-3 is not
   AGPL-3, so running the instance server over a network is not
-  distribution. The managed-sync revenue path in `SPEC.md` §4.3 stays
+  distribution. The managed-sync revenue path in `spec.md` §4.3 stays
   open.
-- Coherent with the openness posture already in `SPEC.md` §17: open
+- Coherent with the openness posture already in `spec.md` §17: open
   block format, documented protocol, supported self-hosting.
 
 **Consequent tasks, in A0:**
 
 1. Add `LICENSE` at the repo root with the GPL-3.0 text.
 2. Set `"license": "GPL-3.0-or-later"` in every `package.json`.
-3. Add the standard header to `SPEC.md` §17 and `README` if one exists.
+3. Add the standard header to `spec.md` §17 and `README` if one exists.
 4. Note that `orga` (MIT) was the considered alternative, rejected in
    favour of a deliberate GPL-3 commitment. Recorded so the reasoning
    survives.
@@ -1209,9 +1209,9 @@ Per project hygiene, in the same commits as the work:
 
 | Doc | Change | Stage |
 |---|---|---|
-| `SPEC.md` §4 Tech Stack | Tauri → Electron in the layer table | A7 |
-| `SPEC.md` §4.1 "Why Tauri" | Rewrite as "Why Electron", including the §1.4 trade-offs honestly | A7 |
-| `SPEC.md` §4.2 | Org parser: JS library on the read path, hand-ported serializer (per D2) | A1 |
+| `spec.md` §4 Tech Stack | Tauri → Electron in the layer table | A7 |
+| `spec.md` §4.1 "Why Tauri" | Rewrite as "Why Electron", including the §1.4 trade-offs honestly | A7 |
+| `spec.md` §4.2 | Org parser: JS library on the read path, hand-ported serializer (per D2) | A1 |
 | `CLAUDE.md` | Repository structure; org format contract path moves from `src-tauri/src/org/mod.rs` to `packages/org` | A1, A7 |
 | `roadmap.md` | Add the port as a workstream; note the Part 3 freeze | A0 |
 | `LICENSE` | Create with GPL-3.0 text; set `license` in every `package.json` (per D8) | A0 |

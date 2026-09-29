@@ -15,7 +15,7 @@ first child". D2, D3, D4 as recommended.
   (`ACME.org`, `showoff.org`, `workspace.org`, `Sandbox.org`, both backups), so
   nothing needs migrating.
 - **Shift+Enter is taken.** It creates a first child, in rows and in pill edit
-  mode (`useBlockEditor.ts:380`), and `docs/SPEC.md` §11.4 lists it. No test
+  mode (`useBlockEditor.ts:380`), and `docs/spec.md` §11.4 lists it. No test
   presses it. The hoisted title swallows every Enter, so it is free there.
 - **No block content holds a newline.** Rows cancel line breaks, a multi-line
   paste becomes sibling rows, and the title flattens pastes. A note is the

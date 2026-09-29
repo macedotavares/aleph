@@ -1,0 +1,2638 @@
+# Aleph — Product Specification (Draft 19)
+
+> A tool for thought. Everything is a block. Every block is addressable. The network is open.
+
+---
+
+## About this document
+
+This is the product specification: what Aleph is, what it does, and the
+design decisions behind both. Draft 19 (2026-09-29) is a full refresh
+against the code. It describes the app as built, and marks what isn't
+built with the phase that plans it:
+
+- **(phase N)**: planned in that phase of [`roadmap.md`](./roadmap.md).
+- **(unscheduled)**: part of the product, in no phase yet.
+- **(undecided)**: not yet decided whether it is part of the product.
+- **(not built)**: described here, with no phase named.
+
+The documents around it:
+
+| Document | Holds |
+|---|---|
+| `CLAUDE.md` | How to build: the architectural rules and conventions every session follows. |
+| `docs/spec.md` | This file: what Aleph is and does. |
+| `docs/roadmap.md` | The phases ahead, in what order, and why. |
+| `TASKS.md` | Every open bug, idea and question, and the queue under Next up. |
+| `docs/plans/` | One plan per stage, with the decisions taken while building it. |
+| `docs/architecture-audit.md` | The ledger of view-layer drift from CLAUDE.md rule §10. |
+| `docs/design-system.md` | Tokens, primitives, and the visual ledger. |
+| `docs/archive/` | Frozen history. Nothing there is current guidance. |
+
+When this document and the code disagree, the difference is information.
+What is built, and what the roadmap and plans record, is current; a
+divergence is a bug only when the behaviour itself is worse. Update this
+file in the commit that changes what it describes.
+
+---
+
+## Changelog
+
+### Draft 19 (2026-09-29)
+
+- **Refreshed against the code.** Every section was checked against the
+  code, the plans and the backlog, and rewritten to match what is built.
+- **Five phases replace the MVP.** Local single player, a mobile companion,
+  publishing and the first public release, multiplayer, and the Aleph
+  Federation Network (§1.5). "Post-MVP" becomes a phase number,
+  "unscheduled" or "undecided".
+- **Electron.** The app moved from Tauri to Electron in September 2026, and
+  the Rust is gone (§4.1).
+- **What the build added**: the Home and Schema sections, a Library that
+  files itself, tags and properties as blocks, block notes, task blocks,
+  pills and clones with a home placement, the visual graph, the workspace
+  switcher, dark mode, app-wide undo, and the org file's full format (§18).
+- **The mobile companion** (§9.7) and **semantic search** (§13.6) are new.
+  AI is parked as undecided (§16).
+- **The embedded copy of `CLAUDE.md` is gone.** It had drifted from the
+  real file; the table above points at it.
+
+### Draft 18
+
+Programmable functions designed (§6.8): the block tree as the AST,
+a built-in primitive library, user-defined functions from `#function`,
+`#call`, `#bind` and `#ref` blocks, computed output as a system-owned
+annotation, local evaluation only.
+
+### Draft 17
+
+Decentralised identity and publishing: an ed25519 key pair as identity,
+NIP-05 style handle resolution, signed published blocks, `aleph.so` as the
+default instance with self-hosting first-class, and three address forms.
+Supabase removed. Carried forward from Draft 16: TipTap removed for a plain
+contenteditable per block, and the full outliner interaction model.
+
+---
+## 1. Vision & Motivation
+
+### 1.1 The Lineage
+
+Aleph belongs to a lineage of tools that believed knowledge could be
+networked, addressable, and free. Vannevar Bush's Memex imagined trails of
+associated thought that anyone could follow. Ted Nelson's Xanadu imagined
+every document in relation to every other, with no information ever lost. Tim Berners-Lee built the WWW as a tool for thought first, and a
+publishing medium second. More recently, ActivityPub proved that federated,
+open identity at scale is achievable.
+
+Aleph is a small attempt to act in the spirit of that lineage, knowing it
+will not be the next WWW and refusing to make decisions that close that door.
+
+### 1.2 The Immediate Problem
+
+Today's best tools for thought (Tana, Roam, Notion, Obsidian) are islands.
+Your knowledge lives in a silo owned by a company whose incentives are not
+yours. Data formats are proprietary. Collaboration happens within walled
+gardens. The block, the paragraph, the idea: none of it is addressable from
+the outside world.
+
+Aleph addresses a closed data format, the lack of offline support, the lack
+of true addressability, and an embedding model that splits originals from
+references.
+
+### 1.3 The Larger Ambition
+
+Aleph is more than a personal tool. Every user's workspace is a node in a
+larger graph of publicly addressable knowledge. A published block has a real
+address, `@alice@her-aleph.com/block-uuid`, that resolves across the network.
+Public blocks are embeddable by anyone. The data format is open org syntax.
+Self-hosting is a first-class deployment model.
+
+The goal is to be the best personal knowledge tool someone has ever used, and
+to make every architectural decision as if that tool might one day become
+infrastructure for a more open, networked, democratic web of thought.
+
+### 1.4 The Constraints
+
+Aleph is a solo passion project built with AI assistance. It gets the
+single-player tool right first, and every later step is judged by one
+question: does this open or close the door to the larger ambition?
+
+### 1.5 The Plan
+
+Five phases, in order (set 2026-09-29; the stages, rationale and open
+questions are in [`roadmap.md`](./roadmap.md)):
+
+1. **Local single player.** The desktop app, polished to the standard of an
+   Apple Design Award winner, with the features that complete it for one
+   person: table view in search nodes, tag inheritance, tag-driven tasks,
+   export, and semantic search. It ends when the app meets that bar in the
+   author's daily use, and ships to no one else.
+2. **A mobile companion.** A slim, native iPhone app that reads the whole
+   graph and captures into today's day node (§9.7).
+3. **Publishing, and the first public release.** Signed blocks at public
+   URLs, embeddable by other users, and the first build other people get:
+   signed, notarised, auto-updating, as a direct download (§9.2).
+4. **Multiplayer.** More than one person editing the same blocks (§9.6).
+5. **The Aleph Federation Network.** Workspaces as nodes of one open network
+   (§9.5, §17.4).
+
+Committed and in no phase yet (unscheduled): tabs and split view (§13.1), a
+command palette and slash commands, versioning (§8.5), functions (§6.8) and
+archival export (§15.3). AI is undecided (§16).
+
+What runs today, all of it local, with no server, no account and no network
+connection: the outliner with its keyboard model, drag and drop and
+selection; tags with typed fields and templates; the Home, Calendar, Library
+and Schema sections; search nodes; References; block notes and task blocks;
+the visual graph; global search; app-wide undo; dark mode; and a switcher
+between workspaces. The first public release, in phase 3, is where the
+old MVP's thin publishing lands.
+
+---
+
+## 2. Core Principles
+
+**On knowledge:**
+
+- Everything is a block. The block is the atom of thought.
+- A block that anything points at has a stable, addressable identity. A plain
+  block earns one when something needs it (§3.2), and a published block has a
+  global address (§9.3).
+- Every rendering of a block is the block. A clone is the node itself, shown
+  in another place; the file writes the node once, in full, at its home
+  (§7).
+- Knowledge is relational. References are first-class.
+
+**On openness:**
+
+- Your data is always yours. The workspace is a plain `.org` file, readable
+  by any text editor or Emacs without Aleph installed. Emacs needs a small
+  companion for one link type (§18.1).
+- The block format is open. Anyone could implement it; its written
+  specification is phase 5 work.
+- Self-hosting is a first-class deployment model (phase 3).
+- Every architectural decision keeps the door open to federation.
+
+**On people:**
+
+- Discussion happens in the graph: no meta-blocks, no comment threads.
+- No social gimmicks. Relationships between users are expressed through
+  regular blocks.
+- Author identity can be erased; content that others have built on cannot be
+  unilaterally destroyed (phase 3 onward).
+- From the outside world's perspective, a published block is either alive or
+  orphaned. The trash is the author's alone.
+
+**On AI** (undecided, §16): if AI comes, it writes to a sandbox the user
+approves before anything commits, and it is a collaborator. The graph
+belongs to its human builders.
+
+---
+## 3. Architectural Principles
+
+The rules themselves live in `CLAUDE.md`, which every session reads. This
+section explains the shape they produce.
+
+### 3.1 Monorepo Structure
+
+```
+aleph/
+  packages/
+    desktop/               the Electron app
+      electron/main/       main process: window, menu, workspace, config
+        db/                SQLite: schema, migrations, anchor seed
+        org-sync/          org file → index (load.ts), index → org file
+        services/          local business logic (blocks, placements, search,
+                           library filing, trash, graph, calendar, tags…)
+        ipc/               the IPC registry: routing only
+      electron/preload/    the renderer's one bridge (contextBridge)
+      src/                 the React renderer: components, hooks, contexts,
+                           lib, services (the data service and undo), styles
+      e2e/                 Playwright specs, run against the packaged app
+    org/                   the org parser and serializer, pure TypeScript
+    shared/                types, constants, link, tag and day helpers
+    api/                   the instance server for the published graph
+  docs/                    spec, roadmap, plans, ledgers, archive
+  CLAUDE.md  TASKS.md  LICENSE
+```
+
+New capabilities are added as new packages. `packages/org` came with the
+Electron port; `packages/embeddings` (semantic search, phase 1) and
+`packages/mobile` (phase 2) are planned.
+
+`packages/api` is a skeleton today: Express and tRPC with one
+`blocks.health` query and a Supabase client left from Draft 16. Phase 3
+rebuilds it.
+
+### 3.2 The Org File Is the Source of Truth
+
+A workspace is a single `.org` file. It is the canonical store for the
+private graph, and it stays valid Org: open it in Emacs, edit it, sync it
+with Dropbox or git. SQLite is a derived index, rebuilt from the file at
+every launch.
+
+**The hierarchy.** Heading nesting is parent and child; heading sequence is
+sibling order. A block's text is its heading; lines under the heading are its
+note. A block that something needs to address carries a `:PROPERTIES:` drawer
+with its `:ID:`. A plain block has no drawer and gets a fresh UUID at every
+load. The conditions that earn a drawer are in §18.1 and `CLAUDE.md`, and no
+block gets one "for safety".
+
+**The write path.**
+
+1. An edit in the renderer calls the local data service, which crosses the
+   preload bridge to the main process.
+2. A main-process service writes SQLite synchronously and asks for an org
+   sync.
+3. After 1 s without further writes, the whole index is serialized on a
+   second, read-only connection and written to a temporary file that
+   replaces the org file.
+4. On quit, a final write runs synchronously.
+
+The index is written first, and the file follows within about a second. That
+keeps file I/O off the keystroke path (`docs/plans/org-sync-refactor.md`). A
+crash inside that second loses those edits; a normal quit loses nothing.
+
+**One writer.** Aleph reads the file once, at launch, and nothing watches it.
+An edit made outside Aleph while it runs is overwritten by the next write
+(live reload is an open item). The phone never writes the file (phase 2), and
+multiplayer has to settle what the file means for shared blocks (phase 4).
+
+**What lives only in SQLite.** Three tables survive the rebuild: the trash
+list, the graph's node positions, and the schema version. They are local
+conveniences; losing the index loses them and nothing else.
+
+### 3.3 Two Layers, Clean Interface
+
+- **The private graph**: the org file and its index. No server, no account,
+  no network connection.
+- **The published graph** (phase 3): instance-hosted, reached through tRPC,
+  authorised by the author's key pair.
+
+The UI never conflates them. Local operations go through the local data
+service; remote ones will go through a published data service with the same
+interface for the remote subset, so components and hooks never know which
+layer they are talking to.
+
+### 3.4 The Renderer Never Touches the Database
+
+The window runs sandboxed, with context isolation and no Node integration.
+Its only reach into the app is `window.aleph`, from the preload script.
+
+- **One generic channel**, `aleph:invoke(channel, args)`, dispatches to about
+  ninety main-process handlers through `electron/main/ipc/registry.ts`, which
+  routes and does nothing else. Their names are the old Tauri command names
+  (`get_children`, `create_block`, `move_placement`, …). A handler's failure
+  comes back wrapped with its channel and a summary of its arguments.
+- **App-level channels** cover the workspace (status, create, open, recents,
+  reveal in Finder), opening a URL in the browser, and the native theme.
+- **One push channel**, `aleph:graph-changed`, tells the renderer the index
+  changed. It is debounced into a quick topic and a settled topic, which is
+  how live search nodes re-run.
+- **The local data service** (`src/services/local-data-service.ts`) is the
+  renderer's typed interface over those channels. The undo layer wraps it
+  (§11.6).
+
+Hooks are the intended bridge between components and the service
+(`CLAUDE.md` rule §2). In practice eighteen components import the data
+service directly; `docs/architecture-audit.md` is where that gets weighed.
+
+### 3.5 Shared Types First
+
+One TypeScript definition serves the main process, the preload and the
+renderer. `packages/shared` holds the types (blocks, search queries, graph,
+property capabilities, workspace, theme), the anchor IDs and labels, and the
+helpers for tag names, Org link labels and day labels. Types come before the
+code that uses them.
+
+### 3.6 Environment Variables
+
+The published layer takes its URLs, ports and keys from environment
+variables through one config module, each listed in `.env.example`. The local
+layer has no environment-specific configuration. Development-only switches
+exist in the main process (`ALEPH_BACKGROUND=1` for a hidden window,
+`ALEPH_SHOT*` for window captures, `ALEPH_PERF` for the perf test) and change
+no product behaviour.
+
+### 3.7 Rendering Decoupled from Querying
+
+A search node stores a query, `SearchQuery { filter, limit? }`, as JSON in
+its drawer. The main process compiles it to SQL. The query carries no view:
+the outline renderer is the only one today, and the table view (phase 1, T8)
+is a second renderer over the same results.
+
+### 3.8 AI Provider Abstraction
+
+No component or service calls an AI provider directly; any AI call would go
+through a provider-agnostic interface. There is no AI code, and AI is
+undecided (§16). Semantic search uses a local embedding model behind its own
+small interface (§13.6).
+
+### 3.9 Published Graph Block Integrity
+
+Every published block will carry its author's public key, a signature over
+its canonical JSON, and its timestamps, and the instance verifies the
+signature before storing it (phase 3, §9.3).
+
+### 3.10 Scalability
+
+The instance server keeps no in-memory shared state, and background jobs are
+queueable and retriable. The server holds no state yet; the rule binds
+phase 3's API and any relay phase 4 adds.
+
+### 3.11 Decorate, Don't Duplicate
+
+Every block has one rendering primitive, `OutlineItem`, and every surface
+that shows a block renders through it: the outline, References, search
+results, a tag's `Fields`, a hoisted page, the graph's preview. What differs
+by context is a decoration keyed off the block's kind and where it sits. A
+parallel component for a special case is a refactor signal.
+`docs/architecture-audit.md` tracks the exceptions left (the hoisted title,
+the sidebar's pinned tree, two breadcrumb primitives). Phase 2's read-only
+SwiftUI outline is a documented exception.
+
+### 3.12 Standing Invariants
+
+- **The same block shows the same affordances on every surface that renders
+  it.** `e2e/row-consistency.spec.ts` asserts it across the Properties anchor,
+  a hoisted page, a properties pane and a tag's `Fields`, and
+  `listingRow({ editors })` makes every call site decide.
+- **No production path loses data.** A one-way format transition may drop
+  what older files held. A path that can drop something during normal use is
+  a bug, guarded by a test once found
+  (`org-sync/tag-schema-roundtrip.test.ts` is the pattern).
+
+---
+
+## 4. Tech Stack
+
+The private graph runs on the user's machine alone. The published graph
+(phase 3) adds an instance server that users who never publish never need.
+
+| Layer | Technology | Status |
+|---|---|---|
+| Desktop shell | Electron 44, built with electron-vite 5 | built |
+| Packaging | electron-builder 26: macOS dmg and zip (arm64, x64), Windows nsis, Linux AppImage and deb | built, unsigned |
+| Frontend | React 18, TypeScript 5 | built |
+| Block editor | A plain `contenteditable` per block | built |
+| Canonical store | One `.org` file per workspace | built |
+| Local index | SQLite through better-sqlite3, in the main process (WAL, FTS5) | built |
+| Org parser and serializer | `packages/org`: a hand-written line scanner and serializer | built |
+| Positions | TEXT keys from `fractional-indexing` | built |
+| Motion | `motion` 12, CSS transitions on shared tokens | built |
+| Floating UI | `@floating-ui/dom` | built |
+| Graph | d3-force, d3-zoom, d3-drag, d3-selection | built |
+| Icons | Material Symbols Rounded, a self-hosted subset (about 21 KB) | built |
+| Monorepo | pnpm workspaces, Turborepo, strict `tsconfig.base.json` | built |
+| Embeddings | Transformers.js with a quantised ONNX model, in a utility process | phase 1 (S1–S4) |
+| Mobile | SwiftUI, with the org parser in JavaScriptCore | phase 2 |
+| Identity | ed25519 key pair, local and encrypted | phase 3 |
+| Handle resolution | Well-known HTTPS endpoint (NIP-05 style) | phase 3 |
+| Instance server | Node.js (TypeScript), Express, tRPC | skeleton; phase 3 |
+| Instance DB | PostgreSQL hosted, SQLite self-hosted (the split is open) | phase 3 |
+| File storage | Instance-local or S3-compatible (open) | phase 3 |
+| Containerisation | Docker Compose | stale; phase 3 |
+| Collaboration | A CRDT, Yjs or Automerge | phase 4 |
+
+Aleph is licensed GPL-3.0-or-later (`LICENSE`, every `package.json`). The
+instance server run as a hosted service is not distribution under GPL-3, so a
+hosted instance stays open to any business model.
+
+### 4.1 Why Electron
+
+Aleph started on Tauri and moved to Electron in September 2026; the Rust was
+deleted on 2026-09-22. The reasons are in `docs/plans/electron-port.md`:
+
+- **WebKit's defects.** Tauri uses the system WebView, which on macOS is
+  WKWebView. Aleph had grown six structural workarounds for it, one of them a
+  parallel rendering path built around a WebKit caret behaviour.
+- **The ecosystem.** Every reference implementation in this category runs on
+  Chromium, and so does the tooling around it.
+- **One language.** The main process, the parser and the UI are all
+  TypeScript, with one set of types.
+
+The cost is a larger app and a heavier runtime, which Tauri avoided. Removing
+the WebKit workarounds that are no longer needed is stage A8, which runs
+alongside phase 1.
+
+### 4.2 Workspaces and Local Storage
+
+A workspace is an `.org` file wherever the user puts it. One is open at a
+time.
+
+- **First run** shows "Welcome to Aleph": "Create new workspace" (a save
+  dialog, default name `workspace.org`), "Open existing workspace", and
+  recent workspaces. A configured file that has moved or gone shows
+  "Workspace not found" with the same choices.
+- **The switcher** in the sidebar lists up to five recent workspaces, the
+  open one ticked, with Show in Finder and Remove on hover, then
+  "New workspace…" and "Open…". A switch saves the choice, clears the index
+  and relaunches the app.
+- **App data** lives in the user-data directory (on macOS,
+  `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
+  and the recents), `aleph.db` (the index, shared by whichever workspace is
+  open), and crash and startup logs.
+- **The index** is rebuilt from the file at every launch, and on a switch.
+  A corrupt `aleph.db` is not recovered today.
+
+Keeping one index per workspace, and switching without a relaunch, are open
+items.
+
+### 4.3 Cross-Device Sync (Private Graph)
+
+Bring your own sync. The org file can sit in any folder that iCloud, Dropbox,
+Syncthing or git keeps in step, and each device builds its own index from it.
+It is safe while one machine runs Aleph at a time: Aleph neither watches the
+file nor checks it before writing, and nothing stops two Aleph processes
+opening the same file. The phone reads the synced file and sends its
+captures in files of their own (phase 2, §9.7). Aleph-managed sync, once
+named as a possible source of revenue, is in no phase; phase 4 asks whether
+its collaboration machinery becomes sync between one author's devices.
+
+### 4.4 Publishing Flow (phase 3)
+
+Publishing signs a block with the author's private key and pushes it to an
+instance, which verifies the signature and stores it. The block gets a public
+HTTPS URL. Updates are manual: the author pushes changes when ready.
+Unpublishing removes the block from the instance and leaves the org file
+alone.
+
+### 4.5 Instance Hosting (phase 3)
+
+The default instance is `aleph.so`. Self-hosting runs the same `packages/api`
+under Docker Compose. An author can publish to any compatible instance;
+switching instances changes neither their identity (the key pair) nor their
+block addresses (`pubkey:block-uuid`). One instance hosts many authors, each
+isolated by public key.
+
+### 4.6 Handle Registration (phase 3)
+
+An instance serves `GET /.well-known/aleph.json` from a `handles` table, so
+registering a handle is a row and resolution works at once. An operator can
+serve their own static `/.well-known/aleph.json` elsewhere; the instance
+verifies publishes by public key regardless of where the handle resolves.
+
+### 4.7 Packaging and Distribution
+
+`pnpm package` builds `Aleph.app` for the local machine; `pnpm dist` builds
+the dmg and zip. Builds are unsigned today, so macOS reports a downloaded
+copy as damaged, and nothing auto-updates. The zip target is kept because it
+carries auto-update's metadata. The first public release (phase 3, R1) adds
+Developer ID signing and notarisation, notify-only updates, onboarding, and a
+direct download outside the App Store.
+
+### 4.8 Tests
+
+Tests are a tool run on demand; they don't gate builds.
+
+- **Vitest** in every package. The desktop runs two projects: `renderer`
+  (jsdom, Testing Library) and `main` (Node, against real SQLite databases in
+  temporary directories).
+- **Playwright** drives the packaged app from `packages/desktop/e2e/` (56
+  specs). Each test gets its own user-data directory and a temporary org
+  file, in a hidden window (`ALEPH_BACKGROUND=1`).
+- **The perf test**, `org-sync/pipeline-perf.test.ts`, runs with
+  `pnpm test:perf`.
+
+The critical paths `CLAUDE.md` lists must have tests: the org → index sync,
+promotion and demotion, edit propagation, detachment on trash, and, from
+phase 3, publishing, signing, handle resolution and every write procedure.
+
+---
+## 5. Block Model
+
+### 5.1 Everything is a Block
+
+The workspace is a tree, and a graph, of blocks. A block has:
+
+- **Text**: its heading, plain text with inline links (§5.2).
+- **A note**: plain body text under the heading (§5.7).
+- **Placements**: where it appears. Nesting and sequence in the file give the
+  first; a node can appear in more places (§7).
+- **Tags**, from zero to many (§5.4).
+- **Property values**, typed by the fields its tags bind (§5.5).
+- **A kind**, for the few blocks that are more than content: `search` (a
+  search node), and the system containers `fields`, `template` and
+  `options`, each identified by its kind alone.
+- **A task state**: none, open or done, with the time it was done (§5.6).
+- **A planning line**, `SCHEDULED:` or `DEADLINE:` from Emacs, kept as
+  written and not editable in the app.
+- **Template marks** on a row copied from a tag's Template.
+- **An ID**, when something needs to address it. A plain block has none in
+  the file and gets a fresh UUID at every load (§3.2, §18.1).
+- **Timestamps**: `created_at` is written as `:CREATED:` (UTC, to the
+  minute) on blocks with a drawer. `updated_at` lives only in the index.
+
+A block with no drawer, and every block's `updated_at`, is re-stamped with
+the load time at every launch. That undermines the Created and Edited search
+criteria and ordering by recency, and it is filed as a bug.
+
+Private blocks have no author: the workspace is single-user by definition.
+Published blocks carry `author_pubkey` and `signature` (phase 3, §9.3).
+
+Where a block sits decides what it can do. Its role (anchor, search node,
+calendar year, month or day, property definition, or ordinary content)
+decides whether it takes a checkbox, a note, structural keys, dragging and
+which editors (`src/lib/decoration.ts`).
+
+### 5.2 Org Syntax as the Block Format
+
+A block's text is Org heading text: plain text, with links inside it.
+
+- **A link** is `[[id:uuid][label]]`, drawn as a pill. A label holding `]` is
+  escaped the way Org escapes it, with a zero-width space.
+- **A reference** is `[[ref:uuid][label]]`, written only as a whole heading:
+  an @-mention's clone, or a binding in a tag's `Fields` (§7.1).
+- **A web address** in the text is recognised on screen and opens in the
+  browser on Cmd+click. It stays plain text in the file.
+- **Inline markup** (`*bold*`, `/italic/`, `=code=`) is not built.
+
+Heading text never holds a line break; a paste of several lines becomes
+several rows.
+
+**Emacs.** The file is valid Org and reads in Emacs, with caveats recorded
+in `docs/plans/emacs-org-file.md`:
+
+- `ref:` links need a small elisp companion, given in that document.
+- Every workspace shares the eight anchor IDs, so Emacs's `org-id` reports
+  duplicates across workspaces.
+- An `:ID:` Emacs adds to a plain heading is dropped at Aleph's next save.
+- Edits made in Emacs while Aleph runs are overwritten (§3.2).
+- What Emacs writes and Aleph used to lose now survives a save: the lines
+  before the first heading, `:LOGBOOK:` and other drawers (kept as note
+  text), `SCHEDULED:` and `DEADLINE:`, and an indented drawer.
+
+### 5.3 Types
+
+A type belongs to a property definition, and it decides how the values of
+that field are entered and checked. The types, in the order the type menu
+shows them:
+
+| Type | Entry | Check | Fixed options and saved values |
+|---|---|---|---|
+| Text | the row editor; can hold @-mentions beside text | none | yes |
+| Number | the row editor | "not a number"; search compares numerically | yes |
+| Date | a calendar picker ("Pick a date"); the value links to the day node | none | no |
+| Boolean | a checkbox, stored `true` or `false` | "not a boolean" | no |
+| URL | the row editor; an address with no scheme reads as `https://` | "not a url" | yes |
+| Image | the row editor, as text | none | no |
+| File | the row editor, as text | none | no |
+| Location | the row editor | none | yes |
+
+A setting that doesn't apply to a type is kept and not enforced. Not built:
+a date-and-time type (a new type or a flag on Date is open), editors for
+Image, File and Location that copy into an `assets/` folder beside the org
+file, and number display in the system's locale.
+
+Blocks themselves have no type. Draft 18 inferred one from each block's
+content; nothing detects one today, and whether that returns is an open
+question.
+
+### 5.4 Supertags
+
+A tag is a typed schema applied to blocks: `*** Mike  :pessoa:`. It is
+also a block, under Schema › Tags (`**** pessoa`), with no drawer: its name
+is its identity. Applying a user tag files the block in the Library (§7.2).
+There are no system tags. Calendar and Schema blocks stay out of the Library
+by where they sit.
+
+**Names.** A typed name is made canonical: lower case, keeping letters,
+digits, `_` and Org's `@`, `#` and `%`, with anything else collapsed to one
+`_`. The UI shows every `_` as a space. A tag written with `-` before
+2026-09-27 is renamed to its `_` form on load, unless that name is taken.
+
+**A tag is born** from any of three gestures, and each makes the same bare
+tag block:
+
+- typing a row under Schema › Tags (the name is made canonical when the row
+  is left);
+- typing `#name` in a row or a title, where the menu lists matching tags and
+  offers "Create #name";
+- the row menu's "Add tag", or "Add tag to N blocks" on a selection.
+
+**Renaming** a tag's row, or its page title, renames it on every block,
+template copy, binding and saved search that uses it. A name already in use
+is refused, and the row says "name taken".
+
+**A tag's page** is its block, hoisted. It holds up to two containers,
+identified by `:KIND:`:
+
+- **Fields** (`:KIND: fields`): one `[[ref:…]]` binding per property
+  definition. Rows typed here bind as fields. The picker lists matching
+  definitions with their type and "on N #tag blocks", greys out those already
+  bound, offers a drawer key some blocks already use as "Create property from
+  "key"", and ends with "+ Create property "…"". An @-mention of a definition,
+  or a definition pasted as a reference, binds too. Binding gives every block
+  carrying the tag an empty row for the field; unbinding drops empty rows and
+  keeps rows with values as ad-hoc keys.
+- **Template** (`:KIND: template`): rows copied onto every block the tag is
+  applied to, first among its children, each copy marked with its tag and
+  source and drawn with a tinted bullet. Templates are live: a row added to
+  the Template reaches every block carrying the tag, an edit to a template
+  row updates the copies whose text still matches, and deleting one removes
+  the copies nobody edited. Removing the tag from a block leaves its copies.
+
+A bare tag has neither container until asked for. The page offers "+ Add
+field" (after Fields, or first when there is none) and "+ Add template
+content" (until a Template exists), and the row menu offers "Turn into
+Fields" and "Turn into Template". A new row typed directly on the tag waits
+for its name: "Fields" or "Template" makes that container, and anything else
+moves into the Template. Named rows, drags and pastes go into the Template at
+once. Nothing is promoted to a container by its name on load.
+
+**Deleting a tag** asks first (§8.1). Blocks lose it, its bindings go, rows
+with values stay as ad-hoc keys, and saved searches keep naming it. One undo
+restores everything.
+
+**Tag chips** follow a row's text and a title's. The whole chip opens the
+tag's page; on hover a cross to remove it sits outside the chip's fill. A
+tagged row's bullet takes the accent tint.
+
+Not built: tag colours (twelve curated colours, blended on a bullet for a
+node with several tags), inheritance (phase 1, T7), tag-driven tasks
+(phase 1, T9), "replace with another tag" on delete, and inverse relations
+(T5, parked).
+
+### 5.5 Properties
+
+**Definitions are workspace-global, matched by name.** A definition is a row
+under Schema › Properties; a tag binds it in its `Fields`. The same `due-date`
+on two tags is one definition, with one type, and a type change from either
+tag changes it everywhere. Per-tag overrides would be a separate scope.
+
+A definition is created by typing a row under Properties (placeholder
+"Property name") or by naming a new field in a tag's `Fields`. It opens onto
+its settings, rows with a hollow `◦` bullet:
+
+- **Type**: one of the types in §5.3 (default Text).
+- **Multi**: Single or Multiple (default Multiple).
+- **Values**: Freeform, Fixed options, or Nodes tagged (default Freeform).
+- **Suggest saved**: On or Off (default On).
+
+Values and Suggest saved show for Text, Number, URL and Location only. A row
+under Properties is always a definition and can't be moved out; a duplicate
+name says "name taken", and a definition left empty is trashed. Its
+References show "Used by tags" and "Appears as <name>".
+
+**Values are nodes.** Every value is a block with no placement of its own,
+written on the drawer line of the block that holds it as a link:
+`:idade: [[id:…][13]]`. Text beside a pill is written whole on its line
+(`:director: Directed by [[id:…][Chen Ka-wing]]`), and the pill counts as a
+reference to its target. A hand-typed `:mood: happy` becomes a link line at
+the next save. A value can point at any node, a search node or a day. Value
+cells render through the same row as any block: Enter adds a value
+(Multiple only), Backspace removes one, and moving a row reorders values.
+Values keep no children.
+
+**Fixed options** (`:VALUES: fixed`) take their options from the definition's
+`Options` container, and the cell keeps only a pick. Typing filters the
+options and Enter picks the first match; a name that is no option is offered
+last as `Add "…" to options`. Typing on a pick starts a new one, and the old
+pick comes back if the edit ends without one.
+
+**Nodes tagged** (`:VALUES: tagged`) makes each value a reference to a node
+carrying the tag. The setting writes a search node, "Nodes tagged <tag>",
+into `Options`, so a node tagged later joins the options and a clause added
+to that search narrows them. A name that matches no node is offered as
+`New #project "Mercury"`, which creates the node with the tag.
+
+**Suggest saved** lists the values already used for the field. With Fixed
+options it lists the options first, then the saved values; picking a saved
+value doesn't add it to the options.
+
+**The `Options` container** (`:KIND: options`) appears with Fixed options or
+Nodes tagged, and stays, unenforced, when the setting changes back. Each of
+its children is a source: a leaf gives itself, a child with children gives
+its children, and a search node gives its results, up to 200.
+
+**Required fields.** The flag belongs to the binding: the word "required" or
+"optional" on the field's row in a tag's `Fields`, where a click flips it.
+`:REQUIRED:` on the `Fields` container lists the drawer keys it marks. An
+empty required field says "Required" in the block's Properties. A tag that
+leaves a required field empty asks for it at once: the row opens and the
+caret goes to the first missing field, where typing starts the value and
+Escape returns to the row's text. On a selection, each row missing a field
+opens and the caret stays. Boolean fields never ask. Nothing waits on a
+required field.
+
+**Help text.** A definition's note shows in an empty value cell of that
+field, in faint ink: its first line, cut short if long.
+
+**Ad-hoc keys** are drawer keys no definition's name matches: a key typed in
+Emacs, or values left when a tag or binding went. They show with the word
+"ad hoc". "Turn into property" gives the key a Text definition, and "Add to
+#tag fields" does that and binds it in one step. The same entry appears on a
+definition's key for each of the block's tags that doesn't bind it. There is
+no gesture to give a block a key none of its tags binds, and search nodes
+query definitions only; both are open questions.
+
+**In a block's Properties**, the section under a row expands with the row.
+Empty fields its tags bind show a `+` row, and a tray offers the tags'
+fields not yet on the block as "+ Name".
+
+Not built: default values and system variables.
+
+### 5.6 Tasks
+
+Any content block can be a task: a checkbox between its bullet and its text,
+unticked or ticked. In the org file the state is Org's own keyword, first on
+the heading (`*** TODO Buy milk`, `*** DONE Call the plumber  :home:`). Only
+`TODO` and `DONE`, upper case, are read; `NEXT`, `WAIT` and priorities stay
+text. A task earns no drawer for its state. Typing `[] `, `[ ] ` or `TODO `
+first on a row, or in a hoisted title, makes one.
+
+- **Cmd+Enter** cycles, as Org's own key does: a plain row gets an unticked
+  box, an unticked box is ticked, a ticked one comes off. A click on the box
+  ticks and unticks it. The row menu's "Add checkbox" / "Remove checkbox"
+  adds or removes it. On a selection, Cmd+Enter gives every plain row a box
+  when all are plain, otherwise ticks every box, or removes them all when all
+  are ticked.
+- **Enter on a task makes another task.** Enter on an empty task takes its
+  box off and leaves the row where it is; the next Enter outdents it, the way
+  a checklist ends.
+- **A finished task** is struck through and muted. When it was ticked is
+  kept on Org's planning line, `CLOSED: [2026-09-26 Sat 14:05]`, in local
+  time as Emacs writes it, beside any `SCHEDULED:` or `DEADLINE:`. Unticking
+  removes it.
+- **A row with tasks directly under it** shows how many are done, "2/5",
+  after its text, open or collapsed. A day in the month view shows its count.
+- **Only content.** Anchors, calendar levels, tag blocks, property
+  definitions, containers, search nodes and value cells take no checkbox.
+
+The box appears wherever the block renders: outlines, References, search
+results and the hoisted title. A search node finds tasks with its Task
+criterion, and when they were done with the Date criterion's "Done" field
+(§6.7). A tag that makes its nodes tasks, with the box mapped onto a field,
+is phase 1's T9.
+
+### 5.7 Notes
+
+A note is plain text under a block's heading, after its drawer: a
+description, a comment, a paragraph that belongs to the row without being a
+child of it. It earns no drawer.
+
+- **Opening one**: Alt+Enter, the row menu's "Add note" / "Edit note", or a
+  click on it. Alt+Enter or Escape returns to the row's text.
+- **It shows** under the row's text, full width, smaller and in muted ink,
+  even while the row is collapsed. The placeholder reads "Add a note…".
+- **Keys inside**: Enter makes a new row below, where Enter at the end of the
+  row's text would put it; Aleph never types a line break into a note, and a
+  multi-line note written in Emacs is kept. ↑ at the start goes to the row's
+  text, ↓ at the end to the next row. Backspace in an empty note removes it.
+  A paste joins its lines with spaces.
+- **In the file**, a note line that would read as Org structure gets Org's
+  comma escape.
+- **What a note does to its row**: it keeps an empty row from going on blur,
+  and keeps a lone link from becoming a clone. A merge joins two notes with a
+  blank line.
+- **Where**: a property definition's note is its help text (§5.5), and a
+  day's note shows under the day's title. Value cells take no note.
+
+A note is plain text: pills and links inside one, and finding a note's text
+in global search, are open items.
+
+---
+
+## 6. Special Block Types
+
+Eight anchors give the workspace its shape. Each has a fixed ID, shared by
+every workspace, and each is restored at every launch: taken out of the
+trash, given one placement at its parent, and moved there with its subtree if
+found elsewhere. An anchor's label is written when it is created; after that
+the file's text wins.
+
+| Anchor | In the file | In the app |
+|---|---|---|
+| Root | `* Root` | never shown |
+| Home | `** Home`, Root's first child | Home, first in the sidebar |
+| Library | `** Library` | Library, in the profile menu |
+| Calendar | `** Calendar` | Calendar, in the sidebar |
+| Schema | `** Schema` | Schema, in the profile menu |
+| Tags | `*** Tags`, under Schema | Schema's Tags segment |
+| Properties | `*** Properties`, under Schema | Schema's Properties segment |
+| Favorites | `** Favorites` | the sidebar's "Pinned" section |
+
+Root and Schema are never a view of their own.
+
+### 6.1 Root
+
+One per workspace: the single level-1 heading Aleph writes, holding the
+anchors. Another level-1 heading, written by hand, loads with no parent and
+is written back only if something links to it.
+
+### 6.2 Home
+
+The user's own outline: where a permanent structure is built, as the day
+nodes hold what is captured day to day. Its icon is `home`. "Move to…"
+offers Today and Home first. The app opens on Today (§6.4).
+
+### 6.3 Library
+
+The workspace's registry, kept by the app (§7.2, §7.3). The user writes
+nothing into it directly: no new rows, and nothing moved, dragged, pasted or
+indented in as a direct child ("The Library files itself: new rows go to
+Home."). Moving a row out, to Home with "Move to…", is allowed, and inside a
+Library node everything works as anywhere else. It holds tagged nodes,
+clones, link targets with no place, and orphans. Its filter reads "All ·
+Orphans (N)", and an empty filter says "No orphans.".
+
+Never filed: anchors, calendar years, months and days, tag blocks,
+property definitions, and `Fields` and `Template` containers. An `Options`
+container, its options and the rows inside a Template follow the ordinary
+rule.
+
+The Library entry is no place the user put the node, so it stays out of the
+reference count, References' "Cloned in" and "Mentioned in", and the Shape
+criterion. On its top-level rows, Enter, Tab, Shift+Tab and merges ring the
+bell, Shift+Enter still makes a first child, and a row emptied there goes
+only when it is an orphan. Deleting a top-level row dissolves the node
+(§8.3).
+
+Its place in the profile menu is on trial (2026-09-26), and the Library's
+layout in the file is an open Emacs decision.
+
+### 6.4 Calendar
+
+Daily nodes, in `** Calendar` as year, month and day: `*** 2026`,
+`**** September`, `***** 25`. A day's heading is its number. Days are kept in
+date order, and each load sorts an older file. A calendar level with nothing
+in it is not written: a day survives with children, a note, tags, values, or
+a link to it.
+
+- **Today's node** is made when the app opens, and the app opens on it.
+  Choosing another opening view is not built.
+- **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September",
+  and "Today, Friday, 25 September" for today.
+- **Moving about**: "Previous day", "Today" and "Next day" on a day, and a
+  month picker ("Pick a date") with each day's count of items. The sidebar's
+  "Go to Today" shows when you are elsewhere.
+- **Only days hold rows.** Typing under the Calendar, a year or a month is
+  refused ("Cannot create blocks directly under Calendar. Use the calendar
+  to navigate to a day.").
+- **A day is the one original of its date.** Every date mention links to it,
+  labelled with the day's title without "Today". It is never cloned and never
+  filed. A date property's value links to the day too, labelled in ISO form
+  in the drawer.
+- Calendar levels take no checkbox, appear in no search results and have no
+  title menu.
+
+Today's node is chosen by the UTC date while its title reads local time, so
+the two disagree near midnight; that is filed as a bug. Not built: natural
+language dates, a continuous-scroll calendar, and datetree names Emacs can
+capture into.
+
+### 6.5 Schema
+
+The workspace's configuration home, and the parent of Tags and Properties.
+The app shows it as one section, titled "Schema" above a segmented control,
+Tags | Properties, that stays at every depth inside it. It lands on Tags, and
+a change of segment is a step in Back and Forward. Schema itself is never a
+breadcrumb or a row.
+
+Tag blocks are written without a drawer, definitions are written from the
+index, and containers are known by `:KIND:` (§18.1). Schema blocks stay out
+of search results and out of the graph.
+
+### 6.6 Properties
+
+The anchor for property definitions, under Schema. Definitions, their
+settings and their values are in §5.5. A definition is the same row under
+this anchor, hoisted, in a block's Properties and in a tag's `Fields`, and
+`e2e/row-consistency.spec.ts` holds it to that.
+
+### 6.7 Search Nodes
+
+A search node is a block that holds a query and shows its results as its
+children, live.
+
+**Making one**: type `?` as the only character of an empty row (the space
+after it is dropped), or use the row menu's "Turn into search node"; "Turn
+into plain block" reverses it. An untitled one reads "Untitled search". In
+the file it is `:KIND: search` with a one-line `:QUERY:` holding JSON; a
+property clause names its property by name.
+
+**The panel** under the title is a "Search" disclosure: "Match all | any
+of", the clauses (dragged by a grip to reorder), "No filters yet. Add one
+below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text", "+ Date",
+"+ Task", "+ Shape".
+
+**The criteria:**
+
+- **Tag**: is one of, is all of, is none of, has a tag, has no tag.
+- **Property**: by the field's type. Text, URL, Image, File and Location
+  take is, is not, is one of, is all of, is set, is empty; Number adds <, ≤,
+  >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, with Today and
+  Now; Boolean takes is, is set, is empty. The value picker lists the
+  options, then the values in use with a count; an unused option is dimmed,
+  and a value nothing holds any more is muted. A range takes free entry,
+  offered as `Use "42"`. Under "Match all" with a tag clause, the property
+  list narrows to the fields the tags bind.
+- **Node**: child of, parent of, descendant of, ancestor of, links to,
+  linked from, references, against a picked node. Clones count; pins don't.
+- **Text**: "contains" matches every word as a prefix; "contains exactly"
+  matches the phrase. Notes are not searched.
+- **Date**: Created, Edited or Done; before, after, or in the last N days;
+  a day or today.
+- **Task**: is open, is done, is a task, is not done, is not a task.
+- **Shape**: has children, has no children, is in more than one place, is in
+  one place.
+
+**Results** leave out the search node and its ancestors, anchors, calendar
+levels, tag blocks, definitions, containers, trashed blocks and value blocks
+with no place. They are sorted by last edit, newest first, up to 200. Each
+result is the node itself (its Library entry when filed), with its checkbox
+and tags, editable in place. An empty query returns nothing.
+
+**Live results**: a search node on screen runs its query again after any
+write, wherever it was made. A collapsed one waits until the writes pause,
+and runs at once when opened. While the last click or focus landed inside
+it, a result that stops matching stays where it was, and leaves at the next
+click or focus outside, so a row doesn't vanish under the hand working on
+it. A task ticked in a result list stays there, struck through, until then.
+
+A search node can be an option source for a field, a property value, and a
+pinned item in the sidebar.
+
+Not built: a type criterion, clauses relative to the search node itself (its
+parent, its page), a table view (phase 1, T8), a criterion by meaning
+(phase 1, S4), and factory-default search nodes for a new workspace.
+
+### 6.8 Functions (unscheduled)
+
+Designed in Draft 18. Nothing is built, and no phase plans it. Three things
+built since would meet the design as written, so it needs a planning pass
+before any code:
+
+- `#function`, `#call`, `#bind` and `#ref` would be user tags, and a tagged
+  node is filed in the Library, its full heading written there with link
+  lines where it sat (§7.2). The tree-as-AST layout below would not survive
+  a save.
+- Applying a tag seeds its fields and Template rows, and asks for required
+  fields (§5.4, §5.5).
+- Tasks are Org's `TODO`/`DONE` keyword (§5.6). A filter such as
+  `filter(children(this), #task)` becomes the Task criterion, or a
+  tag-driven task (phase 1, T9).
+
+#### Design philosophy
+
+Aleph does not define a custom programming language and does not embed a general-purpose runtime. The function system rests on two decisions:
+
+1. **The block tree is the AST.** Nesting is composition. An operator block applied to its children is a function call — the same model as LISP. `(+ 1 2)` is a `#call` block with operator `+` and children `1` and `2`.
+2. **Primitives are the language.** A well-chosen set of built-in operators covers the overwhelming majority of real use cases. User-defined functions compose primitives into reusable abstractions. No new syntax is needed.
+
+Functions are fully representable as org file structure. The evaluator reads the tree; it does not parse a separate language.
+
+---
+
+#### Built-in primitive library
+
+| Category     | Operators |
+|--------------|-----------|
+| Arithmetic   | `+`, `-`, `*`, `/`, `^`, `mod` |
+| Comparison   | `=`, `!=`, `<`, `>`, `<=`, `>=` |
+| Logic        | `if`, `and`, `or`, `not` |
+| String       | `concat`, `split`, `trim`, `length`, `uppercase`, `lowercase` |
+| Block queries | `children`, `parent`, `siblings`, `filter`, `count`, `sum`, `find`, `sort` |
+| Date/time    | `now`, `date`, `days-between`, `format-date` |
+
+Block query primitives treat the block graph as a first-class data structure. `filter(children(this), #task)` returns all task-tagged child blocks of the current block. These are what make Aleph's function system distinct from a spreadsheet formula language.
+
+---
+
+#### Block types
+
+| Tag | Role |
+|-----|------|
+| `#function` | A named, reusable function definition |
+| `#call` | An expression node; heading text is the operator or function name; children are arguments |
+| `#bind` | A named intermediate value within a function body |
+| `#ref` | A reference to a parameter, a `#bind`, or any other block in the graph by name or ID |
+
+---
+
+#### Function definition structure
+
+```
+- function-name  #function
+  - args
+    - param-1
+    - param-2
+  - body
+    - intermediate  #bind  → computed      ← named intermediate value
+      - operator  #call
+        - param-1  #ref
+        - param-1  #ref
+    - result-expr  #call  → computed       ← last sibling = return value
+      - ...
+```
+
+**Structural rules:**
+
+- `args` — parameter declarations. Names only; no types in the first version.
+- `body` — the function body. Children are `#bind` or `#call` nodes. **The last sibling in `body` is the return value.** No `return` keyword needed — position carries the meaning (Clojure `let` convention).
+- `#bind` — names an intermediate computation. Its children form a full expression tree. Used to keep deep nesting readable without abandoning the compositional model.
+- `#call` — an expression node. Its heading text is the operator (built-in primitive or user-defined function name). Its children are the arguments, evaluated left-to-right, top-to-bottom.
+- `#ref` — a reference to a named value. Can reference a parameter, a `#bind` in scope, or any block in the graph (by block ID or name).
+- `this` — a reserved `#ref` keyword meaning the block in which a function call appears.
+
+**Computed output** — each `#call` and `#bind` block displays its evaluated result as a read-only annotation (`→ value`). This annotation is system-owned and never user-authored. It is visually distinct (greyed, non-editable) to make the boundary between authored structure and computed result unambiguous. Computed results are not stored in the org file — they are re-evaluated on load.
+
+---
+
+#### Examples
+
+**Example 1 — Defining and calling a pure function**
+
+`hypotenuse(a, b) = √(a² + b²)`
+
+Definition:
+```
+- hypotenuse  #function
+  - args
+    - a
+    - b
+  - body
+    - sq-a  #bind  → 9
+      - *  #call
+        - a  #ref
+        - a  #ref
+    - sq-b  #bind  → 16
+      - *  #call
+        - b  #ref
+        - b  #ref
+    - sqrt  #call  → 5          ← return value
+      - +  #call
+        - sq-a  #ref
+        - sq-b  #ref
+```
+
+Call site (anywhere in the graph):
+```
+- hypotenuse  #call  → 5
+  - 3
+  - 4
+```
+
+---
+
+**Example 2 — Block query function**
+
+Count all task-tagged children of a given block:
+
+```
+- count-tasks  #function
+  - args
+    - target
+  - body
+    - count  #call  → 4         ← return value
+      - filter  #call
+        - children  #call
+          - target  #ref
+        - #task
+```
+
+Call site using `this`:
+```
+- count-tasks  #call  → 4
+  - this  #ref
+```
+
+---
+
+**Example 3 — Inline conditional**
+
+Using the built-in `if` primitive directly without wrapping it in a named function:
+
+```
+- if  #call  → "overdue"
+  - <  #call
+    - due-date  #ref
+    - now  #call
+  - "overdue"
+  - "on track"
+```
+
+---
+
+#### Org file representation
+
+Functions are stored as ordinary org headings. `#function`, `#call`, `#bind`, and `#ref` are org tags. The tree structure encodes the AST entirely. No special org syntax is required beyond standard headings and tags.
+
+```org
+* hypotenuse  :function:
+** args
+*** a
+*** b
+** body
+*** sq-a  :bind:
+**** *  :call:
+***** a  :ref:
+***** a  :ref:
+*** sq-b  :bind:
+**** *  :call:
+***** b  :ref:
+***** b  :ref:
+*** sqrt  :call:
+**** +  :call:
+***** sq-a  :ref:
+***** sq-b  :ref:
+```
+
+Computed annotations (`→ value`) are ephemeral UI state. They are not written to the org file.
+
+---
+
+#### Evaluation model
+
+Functions are evaluated **locally, by the desktop app**. The evaluator is part of `packages/desktop`. Block query primitives operate on the local SQLite index. There is no server-side evaluation of user-defined functions.
+
+| Stage | Where evaluated | Scope |
+|-------|----------------|-------|
+| First version | The desktop app | Private graph only |
+| With publishing (phase 3) | Each client locally | Published `#function` blocks are portable block-tree data; the embedder's client evaluates them |
+| Never | Instance server | Server-side evaluation of user-defined functions |
+
+**Why the instance never evaluates functions:** User-defined logic running on a shared server is a security and scaling problem. The instance stores blocks and never executes them, as a property of the model.
+
+**Published functions are data.** A `#function` block on the published graph is a block tree. Any client with an evaluator can run it. Publishing a function is the same act as publishing any other block: sign it, send it to the instance, done. No special handling required.
+
+**Block query scope for published functions.** When a published function uses block query primitives (`children`, `parent`, `filter`, etc.), those queries resolve against the **caller's local graph**. `this` refers to the block in the caller's workspace where the call appears. Functions are therefore useful for local computation and remain publishable without any special evaluation infrastructure.
+
+---
+
+#### Extensibility path
+
+The primitive library covers the overwhelming majority of practical use cases. User-defined functions composing primitives are the extensibility mechanism.
+
+A **`#native` escape hatch** — a block type holding a JavaScript string evaluated in a sandboxed Worker — is the planned extension point for complex cases, deferred beyond the first version. It requires sandboxing design, security review, and a clear UX model for the boundary between authored structure and executed code.
+
+There is no plan for a custom language.
+
+---
+
+---
+## 7. Nodes, Places and Clones
+
+### 7.1 One Block, Many Places
+
+A block exists once. Each place it appears in the outline is a **placement**:
+a row in the index with its block, its parent and its position. Every
+placement shows the same block, so an edit made through one shows through
+all of them.
+
+The words the app and this document use:
+
+- **Node**: a block, seen as a thing in its own right.
+- **Placement**: one row in the outline where a node appears.
+- **Place**: a placement outside the Library. The Library entry, a pin in
+  the sidebar, and a placement under a trashed parent are not places.
+- **Home**: the node's Library entry, when it has one. The file writes the
+  node in full there, heading, note and children; every other placement is a
+  one-line link heading (§18.1). A node without a Library entry is written in
+  full at its earliest placement.
+- **Stand-in** (internal): a row whose whole text is one link to the node.
+  Its places count as the node's places.
+
+A placement has a kind. A **reference placement** comes from an @-mention
+that became a clone, or from a binding in a tag's `Fields`, and is written
+`[[ref:…]]`. Any other placement is the node's own, written `[[id:…]]`. A node
+appears at most once under any one parent.
+
+**A link target is always a node.** A row that holds nothing but a link
+stands in for its target and is never itself linked to: every write resolves
+the chain first, so a link, a clone, a value or a search result always points
+at the node. A link that would point back at its own block becomes plain
+text, and a block cannot be a clone of itself.
+
+**Templates are copies.** A tag's `Template` rows are copied into each node
+the tag is applied to, remembering their source. Editing the source updates
+the copies whose text still matches it; a copy someone edited keeps its text.
+
+### 7.2 Filing in the Library
+
+The Library files itself. A node is filed, meaning it gets a Library entry,
+when:
+
+- it carries a user tag;
+- it has two or more places;
+- its one place is a clone made by an @-mention;
+- it has no place and live content links to it (a **link target**), such as a
+  node made with "+ Create" in the @ menu.
+
+Filing happens at once, in the same step as the change that caused it, and
+undo reverses both. A load runs the same rule over the whole workspace.
+Anchors, everything under Schema, and calendar years, months and days are
+never filed. New entries go at the end of the Library.
+
+Filing moves nothing on screen, and it changes how rows look: once a node
+has two or more places, each place shows it as a clone (§7.4).
+
+**A lone @-mention becomes a clone.** A row whose whole text is one mention
+shows as a pill while you type, and on blur it turns into a reference
+placement of the node. It stays a row holding the link when the target is a
+calendar day, the row has a note or children, it is a task, its parent
+already holds the node, it sits at the Library's top level, or it sits under
+Properties.
+
+### 7.3 Leaving the Library
+
+An untagged node's Library entry goes when the node is down to one place of
+its own. The next write moves the full heading to that place. A mention's
+clone as the last place keeps the entry, and so does a stand-in's place.
+
+A node with no place stays filed while something references it: a link in
+content, a property value, or a saved search's target. With nothing
+referencing it either, it is an **orphan**. Orphans are computed, never
+stored: the row carries an "Orphan" chip ("Nothing links here, and it has no
+place outside the Library."), and the Library's filter reads
+"All · Orphans (N)".
+
+Nothing moves into or out of the Library by hand, except "Move to…" Home,
+which is the way out, and the undo of that move.
+
+### 7.4 How a Clone Looks and Behaves
+
+**The clone rule.** A row draws and behaves as a clone when:
+
+- the node is filed, and the row is one of two or more places, or a reference
+  placement;
+- the node is not filed, and the row is a reference placement with at least
+  one other place.
+
+A Library entry is never a clone. The rule runs in the main process for
+every row it returns, and live in the row while you edit.
+
+**At rest**, a clone's text is a pill. It takes focus and a caret drawn on
+either side, and its text is read-only until a double-click. It reads like plain text. The diamond bullet is its one
+permanent mark, focus draws an accent outline around the text, and a
+selected pill fills with the accent.
+
+**Editing through a clone:**
+
+- **A double-click** edits the node's own text, everywhere it appears. The
+  first keystroke shows "editing in N places" for 2.5 s.
+- **Typing beside the pill** makes a new block that holds the link and the
+  typed character, separated by a space. The node is untouched; the row is
+  now a mention.
+- **Children typed under a clone** go into a local wrapper. Tab or
+  Shift+Enter under a clone first turns the placement into a new block that
+  links to the node and owns the local children. When its last child goes,
+  the wrapper folds back into a placement of the node.
+- **Enter** makes an empty sibling above or below, by the caret's side; it
+  never splits the node. **`#`** tags the node itself.
+- **Backspace** right against the pill selects it, and a second press removes
+  the placement. Cmd+Backspace from its right, Cmd+Delete from its left, or
+  Cmd+Shift+Backspace from either side removes it in one press.
+- **A merge** never swallows a block that has tags, properties, other
+  renderings or references.
+
+Each placement keeps its own collapse state. On listing surfaces (References
+entries, search results) a clone edits as text, and keeps its diamond.
+
+**Property values are references.** A value points at a block. It draws as a
+clone when its target has more than one rendering, placements and values
+counted together. Shift+Enter under a value whose target has a place adds a
+child to the node itself; under a value with no node of its own, the row
+shakes (the visual bell). A double-click on the value's bullet opens the node.
+
+**Link labels.** A mention is written `[[id:uuid][label]]`. A label that
+equals its target's text follows the target's renames, in the file and on
+screen. A custom label (right-click → "Edit label", or text selected before
+typing `@`) stays; clearing it, or setting it back to the target's text,
+makes it follow again. A label holding `]` is escaped the way Org escapes it,
+with a zero-width space.
+
+**Days are always linked.** A date mention stays a link labelled "Friday, 25
+September", and a day is never cloned.
+
+### 7.5 References
+
+Every node shows what points at it, in a References section at the bottom of
+its hoisted page and, from the count on any row, inline under that row. It
+groups mentions, clones, property values, tagged blocks, the tags that bind
+a field, and unlinked mentions; §11.14 has the details. "Cloned in" is how a
+clone reaches its other places.
+
+---
+
+## 8. Deletion & Link Integrity
+
+### 8.1 The Deletion Model
+
+A deleted block goes to the trash, a table in the index, and leaves the org
+file at the next write. Recovery is undo, for the session: there is no Trash
+view, and a trashed block is gone once the app relaunches. A link to a
+trashed node is struck through in subdued ink and goes nowhere.
+
+What Delete does depends on the row:
+
+- **A row** ("Delete block" in the menu, Cmd+Shift+Backspace, the second
+  Backspace on a pill, a selection's delete) removes that placement if the
+  node lives on elsewhere: another place, a tag, or a property value using
+  it. Otherwise the node is trashed. Deleting a pin always just unpins.
+- **A top-level Library row** dissolves the node (§8.3).
+- **A row under Tags** deletes the tag. The dialog asks "Delete #tag?": "It
+  is on N blocks, and M search nodes filter on it. The tag is removed
+  everywhere. Property values are kept." It adds "Those searches will stop
+  matching until you edit them." when searches use it.
+- **A property definition** is trashed and unbound from every tag.
+- **A tag's Template row** takes with it the copies nobody edited.
+
+A trashed block's children go with it, unless they are placed elsewhere
+too. Every one of these undoes in one step.
+
+### 8.2 Emptied Blocks
+
+A row left empty goes on blur when it was emptied in that visit, or was
+empty to begin with, and has no tags, no children, no note and no other
+rendering. It goes through the same rule as a delete, so a node that lives
+on elsewhere only loses that placement. Rows with children, tags or a note
+stay, and so do search nodes and anchors; a top-level Library row goes only
+when it is an orphan. Backspace on an empty row removes it the same way and
+puts the caret at the end of the row above. A property value left empty
+removes the value.
+
+A blank row a step created and nobody used goes with that step's undo, so
+undo never brings back empty rows.
+
+### 8.3 Deleting a Node With Several Places
+
+Deleting at one place removes that placement only. Deleting the last place
+trashes the node, with no warning; undo brings it back.
+
+**Dissolving a Library row** deletes the node itself. When something uses it,
+a dialog comes first: "Delete "<text>"?" (or "Delete N Library nodes?"),
+"It appears in N places, is mentioned in N blocks, and is used by N
+property values. Each place keeps a plain copy of the text and its
+children. Mentions keep their label as plain text. Property values keep
+their text. It can be brought back with Undo." An orphan goes without a
+dialog. Each place gets a plain copy of the node's text, note and children,
+each mention's link becomes its label, each value points at a plain copy,
+and the node is trashed. Undo restores the file byte for byte.
+
+The Library's top level takes no structure: Enter, Backspace at a row's
+start, Delete at the end of the row above, and Enter in a note all ring the
+visual bell there, and a multi-line paste joins its lines into the row.
+
+### 8.4 Cycles
+
+A move into a block's own subtree is refused ("A block cannot move inside
+itself."), following every clone path; a drop there is cancelled. Where a
+cycle exists through clones, the outline tolerates it: a block already on
+its own ancestor chain renders collapsed, breadcrumbs stop at fifteen
+levels, and the file writes the heading once. Refusing an @-mention clone of
+an ancestor is an open bug.
+
+### 8.5 Versioning & the Detachment Flow (unscheduled)
+
+Designed, and in no phase yet.
+
+- **Versioning.** A new version saved on blur, a cap per block (about
+  50–100), the oldest silently pruned. History is scoped to the block's
+  public life; its earlier history stays private to the author.
+- **Detached embeds.** When a published block is permanently deleted, its
+  content survives where others embed it, marked as detached. The author's
+  identity is stripped. Each embedder chooses which version to keep.
+  Restoring it from the trash notifies embedders and offers to re-link.
+- **Notifications.** Needed for those prompts and notices; to be designed
+  with this layer.
+
+"Orphan" in the app now names a Library node nothing uses (§7.3), so this
+flow speaks of detached embeds.
+
+---
+## 9. Network & User Model
+
+### 9.1 Private Graph (Default)
+
+The private graph is fully local: no account, no server, no network
+connection. The renderer's content security policy allows no remote
+connections, and links to the web open in the system browser. This is the
+default experience and, for phases 1 and 2, the only one.
+
+### 9.2 Publishing: the Gateway to the Network (phase 3)
+
+Publishing is a deliberate act: the move from private thought to public
+knowledge. The flow:
+
+1. On first publish, the author sets up a handle and an instance (default
+   `aleph.so`). No password and no account: the key pair is the identity,
+   generated at that moment.
+2. The author right-clicks a block and chooses Publish. Unpublish and Update
+   sit beside it, and a published row carries a decoration.
+3. The block is signed with the author's private key and pushed to the
+   instance.
+4. The instance verifies the signature and serves the block at
+   `https://instance/@handle/block-uuid`, as a readable page and as JSON.
+5. Other Aleph users embed it by mention, with the display address
+   `@alice@aleph.so/block-uuid`.
+
+Updates are manual pushes. Unpublishing removes the block from the instance;
+the org file is unaffected. A published block needs a stable `:ID:`, so being
+published will be a condition that earns a drawer (§18.1).
+
+### 9.3 Identity & Handle Resolution (phase 3)
+
+Identity is a local ed25519 key pair, with no central provider.
+
+- **Key pair**: generated on first publish, stored encrypted in the app's data
+  directory, behind a passphrase or in the Keychain (decided in stage N1). The
+  public key is the stable identity. Nobody who never publishes needs one.
+- **Handle**: a human-readable alias, `@alice@her-aleph.com`. The domain only
+  says where the name resolves; identity stays with the key.
+- **Resolution**: `@alice@her-aleph.com` resolves by fetching
+  `https://her-aleph.com/.well-known/aleph.json`, which returns
+  `{ "names": { "alice": "<pubkey-hex>" } }`. Anyone who controls a domain can
+  host a resolver.
+- **Migration**: an author moves to another instance or handle by updating
+  their resolver and publishing a key-migration event signed by the old key
+  (phase 5).
+
+**Block addresses** have three forms (§17.3): the display address
+`@alice@her-aleph.com/block-uuid`, the HTTPS URL
+`https://her-aleph.com/@alice/block-uuid`, and the canonical
+`pubkey:block-uuid`, which is what Aleph stores.
+
+**Content signing**: a published block is signed over
+`{ id, content, type, parent_id, created_at, updated_at }`, with typed
+property values in the same canonical JSON. Any client can verify authorship
+without asking an authority, so a cached block stays verifiable when its
+instance is offline. What `parent_id` means for a block with several
+placements is settled in stage N2.
+
+### 9.4 Public Blocks (phase 3)
+
+- Read-only for anyone with the link.
+- A visitor can copy a block into their own workspace (a deep, detached copy)
+  or embed it as a live read-only mirror. An embedded remote block renders
+  through the same row as any other, with a read-only, remote decoration, and
+  shows a tombstone when its source is unreachable.
+- Edit sharing and per-user grants are phase 4's question.
+
+### 9.5 Cross-Workspace Addressing (phase 5)
+
+`@alice@her-aleph.com/search-term` addresses public blocks across the
+network, and a user's public workspace can be browsed as a profile.
+Discovery, search across instances, caching and the protocol between
+instances are phase 5's decide-first list.
+
+### 9.6 Multiplayer (phase 4)
+
+Real-time collaborative editing, CRDT-based (Yjs or Automerge). Before any
+code, phase 4 decides what is shared (a subtree, a published block with
+grants, a workspace), what the org file means for a shared subtree, how
+changes travel, how grants are signed, and what undo means with a second
+author.
+
+### 9.7 The Mobile Companion (phase 2)
+
+A slim iPhone app, native SwiftUI, for reading the graph and capturing into
+it.
+
+- **It reads the whole graph, read-only**: Home, the Calendar and the
+  Library, any node's outline, its links and mentions, tags, fields and
+  notes. The org file comes from the synced folder, parsed on the phone by
+  the same `packages/org` code, running in JavaScriptCore.
+- **It captures into today's day node.** A capture lands under the day it was
+  made. Sorting captures means moving rows off the day node, on the desktop.
+- **It never writes the org file.** Captures go to files of their own in the
+  same synced folder, and the desktop files each one under its day, making
+  the day's node if needed. The org file keeps one writer. Until a capture is
+  filed, the phone shows it as pending under its day.
+- **Search** starts as keyword search. The embedding model stays possible on
+  iOS through ONNX.
+- **Its outline is a second renderer**, the one documented exception to
+  §3.11, kept small because it never edits.
+
+The capture file's shape, when the desktop files captures, what a capture can
+hold, which sync folders and devices are supported, and how the graph step
+(placements, clones, filing) reaches the phone are decided before its first
+stage (roadmap, phase 2).
+
+---
+## 10. Editor & Interaction Model
+
+### 10.1 Editor Approach: Plain Contenteditable Per Block
+
+Each row's text is a plain `<div contenteditable>`. There is no editor
+framework (TipTap, Lexical, ProseMirror). The browser owns the text while you
+type, and tree operations (split, merge, indent, move) are string and DOM
+operations on that row, followed by service calls.
+
+Four surfaces use something else, each for a reason:
+
+- **A resting clone** is a pill widget: focusable, with its own drawn caret,
+  its text read-only until a double-click (§7.4).
+- **A note** is a `<textarea>` (§5.7).
+- **A typed value cell** (a date, a checkbox) shows its control in place of
+  the editor.
+- **Calendar rows** are read-only labels.
+
+**Writing.** The DOM holds the text as you type; nothing re-renders the row
+per keystroke. A save goes to the index 300 ms after the last key, and at
+once on blur and before any key that acts on the row (Enter, a join, Tab, a
+move, a delete, a multi-line paste). Structural edits await their writes and
+then refresh the lists they touched, in one frame. The org file follows
+about a second after the last write (§3.2). The editor's content is seeded
+once per element and never replaced by a re-render mid-edit; it is rewritten
+only by an explicit path (a pill following its target's rename, undo and
+redo, a tag's name committed on blur).
+
+**Why.** Editor frameworks own a document model that competes with the
+file's. Keeping the browser's own editing, one row at a time, keeps typing
+immediate and the file the one truth.
+
+Spellcheck, autocorrect and autocapitalisation are off in rows today;
+honouring the system's text services is an open item.
+
+### 10.2 Mentions
+
+Typing `@` opens a menu that finds blocks by their text or tags; a pick
+inserts a pill, `[[id:uuid][label]]`, and "+ Create" makes a new node filed
+in the Library. A row that is nothing but a mention becomes a clone on blur
+(§7.2). Keys and search details are in §11.10. Mentions work in rows and value
+cells; the hoisted title and notes don't take them yet.
+
+### 10.3 Collapsing & Hoisting
+
+There is no chevron. Collapse and hoist both live on the bullet:
+
+- **One click** folds or unfolds a row that has something to hide (children,
+  properties, a search node's setup, a definition's settings). It waits
+  250 ms to rule out a double-click; answering at once is an open question.
+- **A double-click** hoists the row.
+- **A press and drag** moves it (§11.9).
+
+The bullet shows the state: a plain dot for a row with nothing hidden, the
+same dot with a ring around it when collapsed with hidden content. An
+expanded parent draws a vertical guide line down its children.
+
+Keys: Cmd+↓ expands and Cmd+↑ collapses the focused row; Cmd+Opt+→ and
+Cmd+Opt+← expand or collapse one level at a time across the view; Cmd+.
+hoists and Cmd+Shift+. goes up a level. Moving a collapsed row moves its
+hidden children. Deleting one removes them too, with no prompt; undo brings
+them back whole.
+
+Collapse state is kept per placement, so each clone folds on its own, and
+per view, in local storage. It never enters the org file. The main outline
+starts with rows collapsed.
+
+---
+
+## 11. Outliner UI
+
+### 11.1 Block Anatomy
+
+One row, in order:
+
+- **Gutter**: a 20 px column holding the bullet, which is also the drag
+  handle.
+- **Bullet**: a dot; a ring around it when collapsed with hidden content; a
+  diamond for a clone or a lone link; a magnifier for a search node; a hollow
+  `◦` for a definition's settings rows. It takes the accent tint on a tagged
+  row, and a second tint on a row copied from a template.
+- **Checkbox**, on a task.
+- **Text**: the editor, with pills inline.
+- **After the text**: the task count ("2/5"), tag chips, trailing chips (a
+  definition's type and multi flag, "Orphan", "name taken"), and the
+  reference count.
+- **The note**, on its own line under the text.
+- **Below the row**: a definition's settings rows, a search node's setup
+  panel, a peek into a linked node, the block's Properties, the References
+  opened from its count, then its children, indented 24 px.
+
+### 11.2 Block States
+
+| State | How it shows |
+|---|---|
+| Default | — |
+| Hover | a quiet background, instant |
+| Focused | the caret alone, in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move) |
+| Selected | the accent at 12% behind the row |
+| Collapsed | a ring around the bullet |
+| Hoisted | the block becomes the page's title, under its breadcrumbs |
+| Clone | a diamond bullet; the text is a pill (§7.4) |
+| Pill selected | filled with the accent |
+| Editing through a clone | "editing in N places", for 2.5 s |
+| Task done | struck through and muted |
+| Template copy | the second bullet tint |
+| Orphan | an "Orphan" chip (§7.3) |
+| Link to a trashed node | struck through, subdued, inert |
+| Refused gesture | the row shakes (the visual bell); a brief tint under reduced motion |
+| Being dragged | the source rows dim to 40% |
+
+### 11.3 Focus and Cursor Management
+
+The caret goes where the gesture points:
+
+| After | Focus and caret |
+|---|---|
+| Enter mid-text (split) | the new row, at its start |
+| Enter at the start of a row | the new empty row above |
+| Backspace merge | the row above, at the join (measured in visible text; a pill counts as its label) |
+| Tab / Shift+Tab | the same row, same column |
+| Cmd+Shift+↑ / ↓ | the same row, same offset |
+| Deleting a row (any way) | the end of the row above; with a pill above, its right side; at the top of a hoisted view, the title |
+| Shift+Enter | the new first child |
+| A multi-line paste | the end of the last new row |
+| A mention picked | after the pill |
+| Typing beside a clone | after the typed character; keys typed meanwhile are held and replayed |
+| `[] ` | the start of the text |
+| Cmd+. / Cmd+Shift+. | the title / back on the row |
+| Undo or redo | where the text changed, or the end of the row the step touched, if it is on screen |
+| A row selection | nowhere: the caret leaves while rows are selected |
+
+**↑ and ↓ keep the x position.** Inside a wrapped row they move a visual line
+at a time, and leave only from its first or last line, landing on the next
+row's nearest line at the same x. A run of presses keeps that x past short
+rows. The hoisted title is the row above the first row; notes are skipped.
+
+**Focus continuity.** Aleph remembers the last focused row. If focus falls
+away by accident, it comes back: the same element, else the same placement,
+else the same block, else the row above. With nothing focused, ↑ and ↓ and
+Enter resume on the remembered row. It stays out of the way for 300 ms after
+a click or Escape, while rows are selected, and while an overlay is open.
+Escape in a row ends the edit.
+
+Most focus lands a frame after the gesture; a merge lands at once. When
+virtualisation comes (parked), the focused row stays mounted.
+
+### 11.4 Keyboard Model
+
+Keys are shown as on the Mac. Elsewhere Ctrl takes Cmd's place. On the Mac,
+Ctrl chords go to the text as Emacs keys (Ctrl+F, Ctrl+K, Ctrl+Y), and
+Ctrl+click is a right-click.
+
+#### Structural
+
+| Key | Where | Does |
+|---|---|---|
+| Enter | mid-text | Split: the text after the caret moves to a new row, without its leading spaces (an Org heading can't start with one). The new row is the first child if the row shows children, else the next sibling. |
+| Enter | end of text | A new empty row: first child if the row shows children, else next sibling. |
+| Enter | start of a non-empty row | A new empty sibling above. |
+| Enter | empty row | Outdent; each further Enter outdents again. At the view's top level, nothing. |
+| Enter | task | The new row is a task; on an empty task, the box comes off. |
+| Shift+Enter | any row | A new first child; the row opens. Under a clone, the row becomes a local wrapper first. |
+| Alt+Enter | row, pill, title | Open the note, caret at its end. |
+| Backspace | start of a row with text | Merge into the text row above, in visible order. Nothing when the row above is a pill or the title, or when this block has tags, properties, other renderings or references. |
+| Backspace | empty row | Remove it (§8.2). With children, a note or other renderings, the row stays and the caret moves up. |
+| Backspace | empty search node title | Back to a plain row; the results stay as its children. |
+| Delete | end of text | Merge the next visible row into this one: its children follow, notes join. Same guards as Backspace. |
+| Cmd+Backspace / Cmd+Delete | in text | Delete to the start / end of the line; at the row's edge, merge. |
+| Cmd+Shift+Backspace / Delete | row or pill | Delete the row (§8.1). |
+| Tab | row | Make it the last child of the sibling above, which opens. Under a clone, a wrapper first. The bell on a first sibling. |
+| Shift+Tab | row | Move it to just after its parent. The bell at the view's top level, in a day, or across the Library's top level. |
+| Cmd+Shift+↑ / ↓ | row or pill | Move it among its siblings; the bell at either end. |
+
+#### Collapse, hoist, navigation
+
+| Key or gesture | Does |
+|---|---|
+| Cmd+↓ / Cmd+↑ | Expand / collapse the focused row (the first row when nothing is focused). |
+| Cmd+Opt+→ / ← | Expand / collapse one level across the view. |
+| Cmd+. / Cmd+Shift+. | Hoist the focused row / go up one level. |
+| Cmd+[ / Cmd+] | Back / Forward. |
+| Bullet: click, double-click, drag | Fold / hoist / move (§10.3). |
+| Click a pill | Go to its target. |
+| Alt+click a link | Peek at the node in place, under the row; Escape closes. |
+| Cmd+click a web address | Open it in the browser. |
+| Right-click (Ctrl+click) | The row menu (§11.13). |
+| Cmd+F | Global search (§13.5). |
+
+#### Moving the caret
+
+| Key | Does |
+|---|---|
+| ↑ / ↓ | By visual line; leave the row from its first or last line (§11.3). On the first row with nothing above, ↑ goes to the start; on the last row, ↓ goes to the end, then on to References. |
+| Opt+↑ / Opt+↓ | By paragraph, a row being one: to the start of the row above, the end of the row below. |
+| Cmd+← / Cmd+→ | Start or end of the line; on a pill, its left or right side. |
+| Opt+← / Opt+→ | By word; a pill counts as one. |
+| Escape | Close the open menu; otherwise end the edit. |
+
+#### Selection
+
+| Key or gesture | Does |
+|---|---|
+| Shift+↑ / ↓ | Extend the text selection. At the start or end of the text, the next press selects the row; after that each press grows or shrinks the selection by a row. On a pill, the row is selected at once. |
+| Cmd+A | Select the row's text. |
+| Shift+click | Select the range from the anchor, across levels. |
+| Cmd+click | Add or remove a row. |
+| Drag from empty space, or out of a row's text | A marquee; Cmd+drag adds one. |
+| ↑ / ↓ / Enter | End the selection; the caret returns to the row it started from. |
+| Escape, or a plain click | Clear the selection. |
+
+#### On a selection
+
+| Key | Does |
+|---|---|
+| Backspace / Delete | Delete every selected row, as one step (§8.1). |
+| Tab / Shift+Tab | Indent or outdent each run of selected siblings. |
+| Cmd+↑ / ↓ (with or without Shift) | Move the selected rows one slot. |
+| Cmd+Enter | Cycle their checkboxes (§5.6). |
+
+#### Typed triggers
+
+| Typed | Does |
+|---|---|
+| `@` | The mention menu (§11.10). With text selected, links the selection. |
+| `#` | The tag menu (§11.10). On a pill row, it tags the pill's target. |
+| `?`, alone on an empty row | Turns the row into a search node. |
+| `[] `, `[ ] `, `TODO ` at the start | Makes the row a task. |
+
+#### A resting clone pill
+
+A clone pill has three stops: the caret on its left, the pill selected, the
+caret on its right. ← and → step through them and then leave to the next
+row; Cmd or Opt+←/→ jump to either side. From the right, Backspace selects
+the pill and a second press removes the placement; Delete does the same from
+the left. Enter on the selected pill edits the node's text; from either side
+it makes an empty row there. A printable key makes a local wrapper holding
+the pill, a space and the character. Tab, Shift+Tab, Cmd+Shift+↑/↓ and
+Alt+Enter act as on a row. Shift+Enter and Cmd+Enter act as Enter today,
+which is filed as a bug.
+
+A row holding only a link (a lone link that isn't yet a clone) behaves as
+text with a pill in it: Backspace right after the pill, or Delete right
+before it, selects it, with any text between deleted first, and a second
+press deletes the row.
+
+#### Undo
+
+Cmd+Z undoes; Cmd+Shift+Z and Cmd+Y redo (§11.6).
+
+Not built: Cmd+D to duplicate (the menu's "Duplicate" is disabled),
+Cmd+Home and Cmd+End, and a second Cmd+A that selects every row.
+
+### 11.5 Split and Merge Semantics
+
+Split and merge are string operations on the row's text, with links intact:
+a pill is atomic and never cut.
+
+**Split (Enter mid-text):**
+
+1. The typing step closes and the pending save goes.
+2. The text splits at the caret into head and tail. The row keeps the head
+   at once, in the DOM.
+3. A new row takes the tail, without its leading spaces: the first child if
+   the row shows children, else the next sibling. A task passes on an
+   unticked box. Tags, properties and the note stay with the head.
+4. Both writes are one undo step.
+5. The caret goes to the start of the new row.
+
+**Merge (Backspace at the start):**
+
+1. The target is the text row directly above in visible order. A pill or the
+   title above stops the merge.
+2. The merge is refused when this block has tags, properties, other
+   renderings or references.
+3. The join point is the length of the row above, in visible text.
+4. The row above takes both texts, with no separator, and the caret goes to
+   the join at once, before the writes.
+5. This block's children move to the end of the row above's; the two notes
+   join with a blank line.
+6. This block goes to the trash. An emptied wrapper folds back into a clone.
+7. One undo step.
+
+Delete at the end of a row merges the next visible row into it, the mirror of
+the above.
+
+### 11.6 Undo / Redo
+
+Undo is a command log over the data service (`src/services/history/`). The
+undo layer wraps the data service and records a typed inverse for each
+change; a change whose inverse needs the state before it is recorded where
+it is made. A step may batch several commands. The log holds 500 steps, lives
+in memory, and ends with the session or a workspace switch. A step that fails
+to replay is skipped, and its batch still moves between the stacks.
+
+**Typing is one step per visit to a row.** A step opens on focus and closes
+on blur, before undo or redo, when another row's step opens, and before any
+key that acts on the row. A pause never splits it. Whether a caret move by
+click or arrow should start a new step, as a Mac text field does, is an open
+question.
+
+**How steps group:**
+
+- Undo takes the key's step first, then the typing before it.
+- A mention is part of the typing, and a node it created goes with it; the
+  same for text turned into a link to a new node.
+- A `#tag` picked leaves no `#query` behind in history.
+- A blank row a step made and nobody used goes with that step.
+- Tagging undoes the tag, the tag's block if it was new, and the Template
+  rows it seeded.
+- Renaming a tag is one step. A pick in a fixed-options cell is the step; the
+  typing that filtered it isn't.
+- A note keeps its own step per visit, and while focused it uses the
+  textarea's native undo, as the tag field and pickers do.
+
+The native undo of rows is off: Aleph takes Cmd+Z before the browser, and the
+Edit menu has no Undo item.
+
+Covered by `e2e/undo-gestures.spec.ts` (49 gestures, each undone, redone and
+undone again, then read back from the file after a reload) and
+`e2e/undo-coverage.spec.ts`. Not recorded yet: pinning and unpinning, graph
+positions, removing a key from a block's Properties, and a pill's automatic
+rename.
+
+### 11.7 Paste Handling
+
+Only plain text is read, and rich formatting is dropped.
+
+- **One line** goes in at the caret, replacing any selection.
+- **Several lines**: the row keeps its text before the caret plus the first
+  line; the other lines become new siblings after it, and the text after the
+  caret ends the last one. The caret ends at the end of the last new row.
+  One undo step.
+- **Where lines can't be rows**, they join with spaces: a top-level Library
+  row, the hoisted title, a value cell, a note.
+- **Links**: `[[id:…][…]]` text pasted in is saved as typed, so it is a real
+  link in the file. Web addresses stay text.
+
+Not built: a paste of Org or indented text that keeps its hierarchy (stars
+and indentation are pasted as text today), and copying rows with their links
+(a copied pill yields its label alone).
+
+### 11.8 Multi-Block Selection Model
+
+Selecting rows and editing text are separate modes: while rows are selected
+there is no caret, and the caret coming back into a row ends the selection.
+
+**By keyboard**, Shift+↑/↓ runs out of text and on into rows (§11.4). **By
+mouse**, a drag from empty space or out of a row's text draws a marquee after
+4 px, scrolling at the view's edges; Cmd+click toggles a row; Shift+click
+takes the range from the anchor; Cmd+drag adds a marquee. A Cmd or Shift
+click on a link, a tag, a bullet or a button keeps that element's own
+meaning. Escape or a plain click clears, and a hoist or a section switch
+clears too.
+
+**Acting on a selection**, each as one undo step:
+
+- **Delete**: a value row loses its value; a top-level Library row dissolves
+  (with one dialog for all); any other row follows §8.1.
+- **Tab / Shift+Tab**: each run of selected siblings goes under the nearest
+  unselected sibling above, or out past its parent. Every list touched
+  repaints in one frame.
+- **Move**: Cmd(+Shift)+↑/↓ moves the rows one slot.
+- **Checkboxes**: Cmd+Enter (§5.6).
+- **The row menu**: "Move N blocks to…" (a picker offering Today, Home and
+  recent blocks. It leaves out the rows themselves, their descendants, anchors other
+  than Home, the Library or search nodes; the rows go to the end), "Add tag
+  to N blocks" (opening rows that miss a required field), "Delete N blocks".
+- **Dragging** a selected row's bullet drags them all.
+
+Not built: copy and cut of a selection.
+
+### 11.9 Drag and Drop
+
+A row drags by its bullet, after 4 px; a press without a move is a click.
+
+- **The drop line** is 2 px, its depth following the pointer, 20 px a level.
+  Resting 200 ms on the middle of a collapsed row with children switches to
+  a highlight: drop inside, as the last child. Hovering 500 ms over a
+  collapsed row opens it.
+- **Several rows**: dragging a selected row drags the selection; the ghost
+  shows the first row's text and a count.
+- **While dragging**, the source rows dim, the view scrolls at its edges, and
+  Escape cancels.
+- **Refused drops**: into the dragged subtree, a cycle through clones, and
+  into or out of the Library's top level (reordering inside it is fine).
+- **After a drop**, the new parent opens and the first row takes focus.
+  Dropping on an empty view puts the rows at the end of the hoisted block.
+
+Not draggable: value rows, rows on listing surfaces (References entries,
+Properties keys, search-clause targets), and anything in the sidebar. Search
+clauses reorder by their own grip, live; graph nodes drag to a new position.
+Rows make room under the pointer only in U3's live drag (phase 1).
+
+### 11.10 The @ and # Menus
+
+**The @ menu** opens when the text before the caret has an `@`. Its query is
+the text after that `@`.
+
+- **Search**: a prefix match on block text, or a substring of a tag name;
+  newest edit first, 20 results, clones folded into their node, the trashed
+  left out. It waits 150 ms after a key. Each result shows its title, tags
+  and a breadcrumb. An empty query shows none.
+- **The list** starts with "+ Create "<query>"" ("+ Create new block" when
+  nothing is typed, named "Untitled"), then the results, or "No results".
+- **Keys**: ↑/↓ move, ↑ from the first result reaches Create; Enter picks,
+  or creates when nothing is highlighted; Cmd+Enter always creates; Escape
+  closes.
+- **A pick** inserts `[[id:uuid][label]]` as a pill, labelled with the
+  block's title ("Friday, 8 May" for a day). One undo takes the pill and any
+  node it created.
+- **With text selected**, `@` opens a picker with a "Search" field, filtered
+  by the selection, and "+ Create "<label>""; the selection becomes the
+  pill's fixed label.
+- `#` typed right after a lone mention tags the mentioned node.
+
+Not built: fuzzy matching and weighting tagged nodes (phase 1, S3), and
+`@alice@` search across workspaces (phase 5).
+
+**The # menu** opens on the last `#` before the caret, after any `@`.
+
+- **Search**: the tags under Schema › Tags and any tag in use, by substring
+  and case-insensitive, a typed space matching `_`; alphabetical. A bare `#`
+  lists every tag.
+- **The list**: "+ Create #name" first when the name is new, then "#name"
+  items shown with spaces, or "No tags yet".
+- **Keys**: the first match is highlighted, or Create when there is none;
+  Enter applies it; Escape closes. If the results are behind what was typed,
+  Enter searches what was typed and takes its first match, or creates it,
+  and keys typed right after wait for the tag.
+- **The effect**: the `#query` leaves the text and a chip appears; a new tag
+  makes its block under Tags and seeds its Template rows; a required field
+  left empty opens the row's Properties with the caret in it; on a row that
+  is only a link, the tag goes to the target. One undo step.
+
+The same menu serves the hoisted title and the "Add tag" field ("tag
+name…", "tag N blocks…").
+
+### 11.11 Clones and Links on Screen
+
+How a clone looks and edits is §7.4. Two gestures reach a linked node
+without leaving the page:
+
+- **A click** on a link hoists to its target.
+- **Alt+click** opens a peek: the linked node's row, children and
+  properties, editable in place under the row, with a close button and an
+  add-child row. Escape or a second Alt+click closes it, and Alt+click on
+  another link swaps it. It works inside References too.
+
+An inline link is accent text on a hairline underline that fills in on
+hover.
+
+### 11.12 Hoisting & Breadcrumbs
+
+A hoisted page shows, in order: the breadcrumbs, the title, the block's
+Properties (or a search node's setup), its children, and References.
+
+**Ways in**: a double-click on the bullet, Cmd+. on the focused row, a click
+on a pill, a References entry, a global search result, a tag chip (its page),
+a pinned item. Anchors don't hoist. **Ways out**: Cmd+Shift+. up a level, a
+breadcrumb, Back.
+
+**The breadcrumbs** start at the section's anchor ("Home", "Calendar",
+"Library", "Tags", "Properties"); Root and Schema are never shown, and the
+hoisted block is the title and has no crumb. Crumbs are cut at 30 characters,
+with the full label in a tooltip only when cut. Days read "Friday, 1 May",
+tags read with spaces. At a section's root there is no bar and it takes no
+space.
+
+**The path remembers where you came from.** A hoist keeps the path of the row
+it came from, or the path a References entry names; Cmd+. reads it from the
+rows around the focused one. The node's home path is used when no row is
+behind the hoist, for a value with no place of its own, and for a pill click.
+Unhoisting returns along the path, and the title flies back into its row (a
+FLIP over 280 ms, both ways; under reduced motion it appears). Whether the
+trail should mean where you came from or where the node lives, in every case,
+is an open question.
+
+**The title is a row** for ↑/↓, with the row's menu, Alt+Enter for its note,
+Cmd+Enter and `[] ` for a checkbox, and the # menu. Enter does nothing there
+and a paste stays on one line. It is its own renderer today (audit R12).
+
+**Back and Forward** (Cmd+[ and Cmd+], and the titlebar's buttons) step
+through the views visited this session: sections, Schema segments, graph
+focus, hoisted blocks. A new visit clears Forward. Clicking a section in the
+sidebar returns to the last view you had there.
+
+**The Calendar** titles its levels (§6.4). A day adds Previous day, Today,
+Next day and the date picker.
+
+Not built: sticky breadcrumbs as the page scrolls, and stacked headings.
+
+### 11.13 The Row Menu
+
+Right-click on a row (Ctrl+click on the Mac), with the entries its role
+allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
+Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Pin to
+sidebar / Unpin from sidebar · Turn into search node / Turn into plain
+block · Turn into Fields / Turn into Template · Show in graph · Delete block
+/ Delete N blocks / Remove from search. "Complete" and "Duplicate" show,
+disabled. The browser's own context menu never appears.
+
+### 11.14 References
+
+A node's References sit at the bottom of its hoisted page, hidden when there
+are none, under the heading "References". The count on any row (the number
+of other references) opens the same section inline under that row.
+
+Groups, each a disclosure with a count, in order:
+
+1. **Tagged with this**, on a tag: the blocks carrying it.
+2. **Mentioned in**: blocks whose text links to the node, newest edit first.
+3. **Cloned in**: each other place, drawn as its parent's row, under a
+   breadcrumb to the grandparent. It leaves out the place you came from, the
+   Library, Favorites and trashed parents.
+4. **Appears as <property>**, one group per field: the blocks whose value is
+   the node, or holds a pill of it.
+5. **Used by tags**, on a definition: the tags whose `Fields` bind it.
+6. **Unlinked mentions**, collapsed by default: whole-word matches of the
+   node's text in blocks that don't link to it yet, each with "Link this".
+
+Each entry is a clickable breadcrumb above the full row, editable. Entries
+start collapsed, can't be dragged or indented, and don't show as pills. A
+double-click on an entry's bullet hoists along its path. Each group shows 20
+entries at a time, with "Show more…".
+
+The search criterion "references" (§6.7) matches the same links, clones and
+values from the other side.
+
+---
+## 12. Visual Graph
+
+### 12.1 Overview
+
+A full-window view of the workspace as a network, opened from the sidebar's
+"Graph" (icon `hub`). The canvas runs behind the translucent sidebar, and the
+titlebar stays frosted over it. While loading it reads "Loading graph…"; with
+nothing to show, "No connections yet — tag or link some blocks to see them
+here."
+
+### 12.2 What It Shows
+
+One global graph.
+
+- **Nodes**: every tagged block, every block at either end of a link, and one
+  node per tag in use, labelled `#name`.
+- **Left out**: anchors, trashed blocks, rows whose only content is one link,
+  and anything touching a tag's `Fields` container.
+- **Labels**: the block's text, links read as their labels, cut at 80
+  characters; days read "Friday, 25 September"; an empty block reads
+  "(empty)".
+
+"Show in graph" in the row menu opens the same graph framed on that node and
+its neighbours, with a ring around it for four seconds. A local graph with a
+chosen depth is not built.
+
+### 12.3 Edges
+
+- **Links**: property values that point at a block, inline links, and
+  reference placements (clones), all drawn as plain lines, undirected.
+- **Tags**: a dashed line from a block to each of its tags.
+
+Nesting draws no edge, and neither do pins or Library filing. Counting a
+child's links as its parent's was assessed and waits on a decision.
+Edges across workspaces come with phase 5.
+
+### 12.4 Node Visuals
+
+Size follows connections: a radius of base + √degree × factor, larger for
+tagged blocks and tags than for untagged ones. The graph is greyscale by
+decision: a tagged block is a faint disc, an untagged one a smaller, fainter
+disc, a tag a ring. The accent appears only on hover and selection.
+
+### 12.5 Layout
+
+d3-force, with link, charge and collision forces. On first open, nodes are
+placed from a hash of their ID, so the same workspace opens the same way.
+Positions are saved when the layout settles, and a saved node is pinned where
+it was; a new node starts at the centre of its placed neighbours. Dragging a
+node saves it on drop and lets its neighbours follow.
+
+Positions live in the index, keyed by block ID, so they survive a reload and
+are lost when the index is (on a workspace switch, for one). A block with no
+`:ID:` gets a new one at every load and loses its saved place. "Reset layout"
+clears them all.
+
+### 12.6 Interaction
+
+- **Hover**: a tooltip with the label and the first tag ("Tag" for a tag);
+  the node, its neighbours and their edges light up in the accent, and the
+  rest dims.
+- **Alt+hover** on a block opens a preview: the node and its first level as
+  real rows. It stays while the pointer is inside it; Escape closes it.
+- **A click** keeps the highlight; a click on empty canvas clears it. **A
+  double-click** goes to the node, or to a tag's page.
+- **Zoom** with a pinch or Cmd+scroll, around the pointer; a plain scroll or
+  a two-finger swipe pans, and so does dragging the canvas. The range is 0.2×
+  to 4×. Labels show from 1.2× unless "Always show labels" is on.
+
+### 12.7 Controls and Filtering
+
+A frosted card at the top right, titled "Graph", folds away. It holds a
+"Search" field ("Find a node…") that highlights matching labels and tag
+names and frames them, the switches "Show untagged" and "Always show labels",
+and the buttons "Zoom to fit" and "Reset layout". A badge at the bottom right
+reads "N nodes · M edges". The card's state and the camera last for the
+session.
+
+Not built: filtering by tag, depth or date.
+
+---
+
+## 13. UI & Layout
+
+### 13.1 Tabs (unscheduled)
+
+Any block openable in its own tab, in a tab bar that persists across
+sessions, with split view. In no phase yet. Today one view shows at a time,
+Back and Forward step through the session's views (§11.12), and each launch
+opens on Today.
+
+### 13.2 Launch and the Default View
+
+At launch the app reads its config. With no workspace it shows "Welcome to
+Aleph", and with a missing one "Workspace not found" (§4.2). With a workspace,
+it rebuilds the index from the file, writes the file back at once, and opens
+on today's day node. The window opens at 1200 × 800; its size and position
+aren't remembered. Choosing another opening view is not built.
+
+### 13.3 The Window
+
+**The sidebar** is a region of the window, under macOS's sidebar material:
+
+- **The workspace switcher** at the top (§4.2): the workspace's name, and a
+  menu of recent workspaces.
+- **Sections**: Home, Calendar (with "Go to Today" beside it when you are
+  elsewhere), Graph. Each remembers the last view you had in it.
+- **Pinned**, when anything is pinned: a tree of pinned blocks, collapsed by
+  default; a pinned search node lists its live results. "Pin to sidebar" in
+  the row menu adds one, and a right-click unpins it. A pin is a placement
+  under the Favorites anchor, and never counts as a place (§7.1). Reordering
+  pins by dragging waits on audit item R4.
+
+It resizes from 180 to 420 px (default 220), and hides and shows from the
+titlebar. Its icons take the accent; the selected row gets a fill and a
+semibold label.
+
+**The titlebar** is one frosted band across the window, shown once content
+scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left;
+"Profile and settings" on the right. The traffic lights sit in the sidebar's
+top strip, and the gap they need opens and closes with the sidebar.
+
+**The profile menu** holds Library and Schema, then "Appearance": "Match
+system", "Light", "Dark". Library and Schema moved here on 2026-09-26, on
+trial. A settings pane with sections, starting with Appearance, is an open
+item.
+
+**Native menus**: Aleph, File, Edit, View, Window and Help. The Edit menu
+leaves out Undo and Redo on purpose (§11.6).
+
+**Chrome takes no selection.** Only what you type into selects, by drag or
+Cmd+A. Every `title` in the app shows in its own tooltip.
+
+### 13.4 Appearance
+
+Light and dark, following the system by default, with the choice in the
+profile menu, applied before the first paint and passed to the system so
+native controls match. Motion follows `prefers-reduced-motion`. Tokens,
+primitives and the motion language are in `docs/design-system.md`.
+
+### 13.5 Global Search
+
+Cmd+F opens a search over the workspace ("Search blocks…"), ahead of the
+browser's find. It matches block text by prefix, or a tag name, leaves out
+the trash, and lists up to 20 results, newest edit first, each with its tags
+and path; clones fold into their node. A result hoists to its block; a tag
+opens its page. Notes are not searched.
+
+Fuzzy matching, weighting and grouping come with S3 (§13.6).
+
+### 13.6 Semantic Search (phase 1, S1–S4)
+
+Natural-language search that matches on meaning: a note reading "i'm beat.
+off to bed" comes back for "tired", and for "cansado".
+
+- **Local and generative-free.** Embeddings only, run on the user's machine,
+  offline, inside the app: nothing to install separately and no API calls.
+- **Multilingual**, across languages: a Portuguese query finds an English
+  note, and the reverse.
+- **Hybrid.** Keyword search and semantic search run side by side, merged by
+  reciprocal rank fusion, so names, codes and dates still match exactly.
+- **The model** runs through Transformers.js in a utility process, behind a
+  small interface that keeps it swappable. EmbeddingGemma-300M is the
+  recommended default, multilingual-e5-small the alternative; an evaluation
+  on the author's own queries chooses.
+- **Vectors** are keyed by the model and a hash of the text, in a store the
+  index rebuild leaves alone, and only changed text is embedded again.
+- **Where it shows**: in global search (S3), and as a search-node criterion
+  by meaning (S4).
+
+The model's delivery (bundled or downloaded), its licence and the search
+box's form are decided before S1 (roadmap, phase 1).
+
+---
+
+## 14. Auth (phase 3)
+
+Authentication is cryptographic. Identity is an ed25519 key pair, generated
+on first publish and stored encrypted on the user's machine: behind a
+passphrase that never leaves the device, or in the Keychain. When publishing,
+the client signs each block with the private key and the instance verifies
+the signature. No password, no session token, no third-party provider.
+
+Backing up the key is the user's responsibility; exporting an encrypted key
+bundle, and recovery from a lost passphrase, come later. Nothing is built.
+The instance skeleton's placeholder token check, from the Supabase era, goes
+in stage N3.
+
+---
+
+## 15. Export & Import
+
+### 15.1 The Org File
+
+The org file is the primary export. A user can copy or move it at any time,
+and read it in Emacs or any Org tool. Aleph rewrites it at launch and after
+each burst of edits, in its own canonical layout. The graph's layout, the
+trash list and view state (collapse, sidebar width, theme) are not in it.
+
+### 15.2 Manual Export (phase 1, X1)
+
+On demand, any block or subtree, to org, Markdown (Obsidian-flavoured), OPML
+and HTML. The planning pass settles what each construct becomes in each
+format (clones, mentions, tags, fields, notes, tasks, date links, search
+nodes), where the command lives, and where the export goes.
+
+### 15.3 Archival Export (unscheduled)
+
+Silent and hourly in the background: an Obsidian vault on disk derived from
+the org file, with day files, tagged blocks as files in `Library/`, an index,
+and untagged blocks nested in their parents' files, linked with `[[links]]`
+and `![[embeds]]`.
+
+### 15.4 Import (not built)
+
+From Obsidian, Tana, Workflowy and Notion, each through its own reader into
+the org file. It fits the first release's onboarding (phase 3).
+
+---
+
+## 16. AI Features (undecided)
+
+AI is parked, undecided, since 2026-09-29, and no phase plans a generative
+feature. Draft 18 planned four tiers over a provider-agnostic layer with
+user-supplied keys:
+
+- **Inline block AI**: writing help, filling fields, suggesting tags,
+  generating structure.
+- **Graph-aware chat**: chat about a block, with read-only access to the
+  graph and every write through a sandbox.
+- **Semantic search**: now a search feature, local and generative-free
+  (§13.6).
+- **Agentic functions**: triggered by schedule or event, watching the
+  network, output to a sandbox for approval.
+
+If AI returns, the principles in §2 and `CLAUDE.md` rule §8 hold: a provider
+behind one interface, and nothing committed without the user's approval.
+
+---
+
+## 17. Deployment & Openness
+
+### 17.1 Hosting Model (phase 3)
+
+Aleph is hosted by its author and open to any user, and self-hosting is
+supported and documented. Self-hosted deployment is Docker Compose, running
+the same `packages/api`. The desktop app needs no server at all; an instance
+matters only to publishing. Today's `docker-compose.yml` still points at the
+Supabase-era skeleton and gets rebuilt in stage N3.
+
+### 17.2 Open Block Format
+
+The block format is Org syntax, an established, documented open standard.
+The org file is the export, and any developer can read a workspace without
+Aleph. §18.1 documents what Aleph writes; a standalone specification of the
+format is phase 5 work.
+
+### 17.3 Public Block Addressability (phase 3)
+
+| Form | Example | Used for |
+|------|---------|----------|
+| Display address | `@alice@her-aleph.com/block-uuid` | Mentions, sharing as text |
+| HTTPS URL | `https://her-aleph.com/@alice/block-uuid` | Browser navigation, HTTP fetch |
+| Canonical address | `pubkey:block-uuid` | Stored inside Aleph, stable forever |
+
+**Mapping**: strip `@domain` from the handle and prepend `https://domain/`,
+so `@alice@her-aleph.com/block-uuid` becomes
+`https://her-aleph.com/@alice/block-uuid`. The URL returns a rendered page
+and JSON, chosen by content negotiation. The wire format is plain JSON with
+a documented schema; JSON-LD is a later layer.
+
+### 17.4 Federation (phase 5)
+
+The address syntax, the well-known resolution and ed25519 signing are
+structurally compatible with federated identity: no instance is
+authoritative for identity, and any compatible server can host any user's
+blocks. Phase 5 decides the protocol between instances (Aleph's own,
+ActivityPub, the AT Protocol, or Aleph's own with a bridge), discovery and
+search across them, caching and tombstones, and key migration.
+
+### 17.5 Licence
+
+GPL-3.0-or-later, for every package. Source comes with every binary, and
+derivative works stay GPL. Selling Aleph is permitted. Running
+`packages/api` as a hosted service is not distribution under GPL-3, so a
+hosted instance or a managed service stays open to any model.
+
+---
+## 18. Data Model
+
+### 18.1 The Org File
+
+The format contract is `packages/org/src/serialize.ts`; this section
+describes what it writes. A small workspace:
+
+```org
+* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: [2026-09-11 Fri 09:00]
+:END:
+** Home
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000008
+:CREATED: [2026-09-26 Sat 10:12]
+:END:
+*** Projects
+**** [[id:5b0c…][Mercury]]
+** Library
+:PROPERTIES: …
+*** Mercury  :project:
+:PROPERTIES:
+:ID: 5b0c…
+:CREATED: [2026-09-20 Sun 16:40]
+:estado: [[id:9e1a…][activo]]
+:END:
+A launch planned for the spring.
+**** TODO Draft the brief
+** Calendar
+:PROPERTIES: …
+*** 2026
+**** September
+***** 25
+****** Call Rafael about [[id:5b0c…][Mercury]]
+** Schema
+:PROPERTIES: …
+*** Tags
+:PROPERTIES: …
+**** project
+***** Fields
+:PROPERTIES:
+:ID: …
+:CREATED: …
+:KIND: fields
+:END:
+****** [[ref:3f2d…][estado]]
+*** Properties
+:PROPERTIES: …
+**** estado
+:PROPERTIES:
+:ID: 3f2d…
+:CREATED: …
+:TYPE: text
+:MULTI: false
+:VALUES: fixed
+:END:
+***** Options
+…
+** Favorites
+:PROPERTIES: …
+```
+
+**The layout.** Any lines before the first heading (a `#+title:`, a
+`#+startup:`) are kept and written back first. Then one tree, `* Root`, with
+the anchors as its children in a fixed order: Home, Library, Calendar,
+Schema (holding Tags and Properties), Favorites. The file ends with a
+newline; blank lines appear only inside notes.
+
+**A heading** is `{stars} {TODO |DONE }{text}{  :tag1:tag2:}`: one space after
+the stars (an empty row is `*** ` with its trailing space), an optional task
+keyword, the text, then tags after exactly two spaces, sorted. Tag names
+allow letters, digits, `_`, `@`, `#` and `%`.
+
+**The planning line** sits directly under the heading: `CLOSED: [YYYY-MM-DD
+Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
+`DEADLINE: <…>`, kept as written.
+
+**The drawer**, in a fixed key order:
+
+```
+:PROPERTIES:
+:ID: <uuid>
+:CREATED: [YYYY-MM-DD Dow HH:MM]        UTC
+:KIND: search|fields|template|options
+:QUERY: <one-line JSON>                 search nodes
+:TEMPLATE_TAG: <tag>                    template copies
+:TEMPLATE_SOURCE: <uuid>                template copies
+:REQUIRED: <key> <key>                  Fields containers
+:<key>: <value>                         one line per value
+:END:
+```
+
+A property definition's drawer holds `:ID:`, `:CREATED:`, `:TYPE:`,
+`:MULTI:`, and `:VALUES: fixed|tagged` and `:SUGGEST: false` only when they
+differ from the defaults. The reserved keys are `ID CREATED SCHEMA_KEYS
+SCHEMA TYPE MULTI REQUIRED VALUES SUGGEST KIND QUERY TEMPLATE_TAG
+TEMPLATE_SOURCE`, case-sensitive. `:CREATED:` reads in four forms (with or
+without the time, RFC 3339, epoch milliseconds) and is written in the first.
+
+**A drawer is written only when needed.** A block gets one when it is:
+
+- an anchor;
+- linked to, from text, from a property value, or as a saved search's
+  target;
+- in more than one place;
+- tagged;
+- holding property values;
+- of a reserved kind;
+- a heading that is only a link and has children (a wrapper), a note, a task
+  keyword or a planning line, or whose target its parent also holds;
+- a link to a calendar year, month or day;
+- a template copy or a template source.
+
+Property definitions always get one. Tag blocks never do: a tag's name is its
+identity. Plain blocks never do, and a note earns none. `CLAUDE.md` holds the
+rule; "for safety" is never a reason. Being published will be a condition
+(phase 3).
+
+**A note** is the body text under a heading, after its drawer and before its
+children. A line that would read as structure (`* …`, `:PROPERTIES:`, a
+planning keyword) gets Org's comma escape. Notes are written with LF line
+endings, no trailing spaces, and no blank lines at either end.
+
+**Links:**
+
+- **Inline**: `[[id:<uuid>][<label>]]`. A `]` that would close the label gets
+  a zero-width space after it.
+- **Placement lines**: a heading with no drawer whose whole text is one link
+  is a placement of the linked node: `[[id:…]]` for the node's own,
+  `[[ref:…]]` for a reference placement (§7.1). It loads as a placement only
+  when it has no note, task keyword, planning line or children; otherwise it
+  is a block of its own holding the link.
+- **Dates**: `[[id:<day-uuid>][Friday, 25 September]]` in text. A date
+  property's value is `:hora: [[id:…][2026-09-25]]`.
+
+**Property values.** The key is the definition's drawer key: the slug of its
+name (lower case, separators collapsed to `_`); `slug@<first 8 characters of
+the id>` when two names share a slug; `prop@<uuid>` for a name that won't
+slug. Ad-hoc keys are written as found. A value line is a link (a reference
+value), or text holding pills, written whole. A repeated key is a
+multi-valued field. Older files with several links space-joined on one line
+read back as several values.
+
+**The anchors' subtrees:**
+
+- **Home**: the user's outline.
+- **Library**: filed nodes, in full (§7.2).
+- **Calendar**: `*** 2026` / `**** September` / `***** 25`, in date order;
+  empty levels aren't written.
+- **Schema › Tags**: one heading per tag, no drawer, holding its `Fields`
+  (bindings as `[[ref:<definition>][name]]`, with `:REQUIRED:`) and its
+  `Template`.
+- **Schema › Properties**: one heading per definition, written from the
+  index, with its note, its `Options` container and any other content.
+- **Favorites**: pins, as placement lines.
+
+**Read from older files, and no longer written**: `:SCHEMA:` and `:SCHEMA_KEYS:` on tag
+blocks, bindings as link lines directly under a tag, level-1 `* Tags` and
+`* Properties`, bare epoch `:CREATED:`, space-joined values, `-` in tag
+names, `:REQUIRED:` holding definition IDs, and anchors in the wrong place
+(moved to their parent with their subtrees).
+
+**Repairs at load.** Loading runs a fixed sequence of repair passes: blocks
+present in the file come out of the trash; tags with spaces or `-` are
+folded into their canonical names; each tag gets its containers and copies of
+system containers are removed; templates reach every tagged block; link
+targets with no heading are rebuilt; duplicate placements collapse; schema
+and calendar blocks leave the Library; the calendar is sorted; and the
+Library's filing is reconciled. Each one is idempotent.
+
+### 18.2 The SQLite Index (Derived)
+
+`aleph.db` in the user-data directory, opened by better-sqlite3 in WAL mode,
+with a second read-only connection for the org writer. One index serves
+whichever workspace is open; a switch clears it.
+
+| Table | Holds |
+|---|---|
+| `blocks` | `id`, `content`, `note`, `kind`, `task_state`, `closed_at`, `planning`, `template_tag`, `template_source_id`, `created_at`, `updated_at` (and `type`, always empty) |
+| `placements` | `id`, `block_id`, `parent_id` (a block), `position` (TEXT), `is_reference`, `created_at`; one per block and parent |
+| `block_tags` | `block_id`, `tag` (the name) |
+| `block_properties` | one row per block and key: `key`, `property_id`, `source` (`tag`, `adhoc`, or `trashed` when its binding went) |
+| `block_property_values` | the values of a block property, in order, each with its `ref_block_id` |
+| `property_definitions` | `id` (the definition's block), `type`, `multi`, `values_mode`, `suggest_saved` |
+| `tag_properties` | `tag`, `property_id`, `position`, `required`: derived from each tag's `Fields` |
+| `block_search_queries` | a search node's query JSON |
+| `blocks_fts` | FTS5 over block text, kept by triggers and rebuilt after each load |
+| `org_preamble` | the lines before the first heading |
+| `trash` | trashed block IDs and when; survives the rebuild |
+| `graph_node_positions` | graph layout; survives the rebuild |
+| `schema_version` | the migration counter; survives the rebuild |
+| `tag_schemas` | legacy, emptied at every load |
+
+**Migrations** are forward-only and all live in
+`electron/main/db/migrations.ts`. `CLAUDE.md` rule §6 asks for one file
+each; the next schema-changing PR splits them (roadmap, phase 1). The stored
+version counter stopped at 16 while the migrations went on to V25 as
+idempotent probes, so it no longer identifies the schema.
+
+### 18.3 Special Block IDs
+
+| Anchor | ID | Parent |
+|---|---|---|
+| Root | `00000000-0000-0000-0000-000000000001` | none |
+| Library | `…000002` | Root |
+| Calendar | `…000003` | Root |
+| Tags | `…000004` | Schema |
+| Properties | `…000005` | Schema |
+| Favorites | `…000006` | Root |
+| Schema | `…000007` | Root |
+| Home | `…000008` | Root, first |
+
+The constants live in `packages/shared/src/constants/index.ts`. Every
+workspace shares them.
+
+### 18.4 Positions
+
+Sibling order in the index is a TEXT key from the `fractional-indexing`
+package, compared bytewise, so a move writes one row. At load, keys come
+from heading sequence (`a0`…`a9`, `b00`…`b99`, …). Positions are never
+written to the file: heading order is the truth.
+
+### 18.5 Published Graph Schema (phase 3)
+
+Stored by the instance server. PostgreSQL for hosted deployments, and maybe
+SQLite for self-hosted ones (stage N3 decides). The starting point:
+
+```sql
+-- published_blocks: blocks pushed to this instance
+CREATE TABLE published_blocks (
+  id            TEXT PRIMARY KEY,         -- UUID v4, matches the block's :ID:
+  author_pubkey TEXT NOT NULL,            -- ed25519 public key (hex)
+  content       TEXT NOT NULL,            -- org syntax block content
+  type          TEXT,                     -- reserved
+  parent_id     TEXT,                     -- canonical parent (pubkey:uuid or null)
+  signature     TEXT NOT NULL,            -- ed25519 signature (hex)
+  created_at    TIMESTAMPTZ NOT NULL,
+  updated_at    TIMESTAMPTZ NOT NULL
+);
+
+-- handles: short name → pubkey, served at /.well-known/aleph.json.
+-- An operator may serve a static file instead; the instance verifies
+-- publishes by pubkey regardless.
+CREATE TABLE handles (
+  name          TEXT PRIMARY KEY,         -- e.g. "alice"
+  pubkey        TEXT NOT NULL UNIQUE,     -- ed25519 public key (hex)
+  created_at    TIMESTAMPTZ NOT NULL
+);
+```
+
+Typed property values join the signed canonical JSON (stage N2), and the
+schema grows with phases 4 and 5.
+
+### 18.6 Indexes
+
+Placements by block and by parent, with a unique pair; tags by block and by
+name; block properties by block and by definition, unique per block and key;
+values by property and by referenced block, unique per property and
+position; tag properties by tag; trash by date; blocks by last edit; and the
+FTS5 table with its three triggers.
+
+---
+
+## 19. Open Questions & Deferred Decisions
+
+**Settled:**
+
+| Topic | Decision |
+|---|---|
+| Desktop framework | Electron (2026-09-11) |
+| Block ID format | UUID v4, lazy: only blocks with a drawer keep one |
+| Canonical store | One org file per workspace |
+| Local index | SQLite through better-sqlite3, rebuilt at every launch |
+| Org parser and serializer | Hand-written, in `packages/org` |
+| Block editor | A plain contenteditable per row |
+| Location model | Blocks and placements, with reference placements |
+| Undo | A command log over the data service, per session |
+| Graph library | d3-force |
+| Multi-workspace | Several workspaces, one open at a time |
+| Identity model, handle resolution, address forms, signing | Decided in Draft 17; built in phase 3 |
+| Author in private blocks | None |
+| Mobile | A native SwiftUI iPhone app that reads the graph and captures into today (phase 2) |
+| Semantic search | Local embeddings, hybrid with keywords, no vector database at first (phase 1) |
+| Licence | GPL-3.0-or-later |
+
+**Open:**
+
+| Topic | Where it gets decided |
+|---|---|
+| The phone's capture file, sync folders, devices | Phase 2, before M1 |
+| Key storage (passphrase or Keychain) | Phase 3, N1 |
+| Instance DB split, migration tool, file storage | Phase 3, N3 |
+| Key backup and recovery; keys across devices | Phase 3 and later |
+| What `parent_id` means for a block in several places | Phase 3, N2 |
+| CRDT library, and what the org file means for shared blocks | Phase 4 |
+| The federation protocol, JSON-LD, the open format spec | Phase 5 |
+| AI | Undecided (§16) |
+| Virtualisation library | When virtualisation comes back from Parked |
+| Tabs and split view, command palette, versioning and its cap, functions, archival export | Unscheduled |
+| One index per workspace; switching without a relaunch | `TASKS.md` |
+| Live reload of outside edits; a single-instance lock | `TASKS.md` |
+| Block-level types; ad-hoc keys on any block and in search | `TASKS.md` |
+| Aleph-managed sync | In no phase |
+| aleph-mode (a headless Emacs client) | A community target |
+| Contextual per-instance children | Not yet designed |
+| Notifications | With versioning |

@@ -734,3 +734,417 @@ task was done, as Org's `CLOSED:` line, so the Date criterion can ask for
 "Done within 7 days". A ticked result stays in its list until the view
 reloads. All three decisions are in the plan:
 [`plans/o8b-tasks-in-search.md`](../plans/o8b-tasks-in-search.md).
+
+---
+
+## Moved 2026-09-29, at the five-phase restructure
+
+The roadmap was reorganised from Parts into five phases on 2026-09-29. What
+did not carry forward is kept here verbatim: the status table of 2026-09-26,
+the Electron port index (Part 0), the tag layer's opening, cross-cutting
+concerns, Stage 5 and order (Part 1), the whole of Part 3, and Part 5's
+brief and codebase notes. Parts 2 and 4, and Part 1's Stages 7–9, carry
+on in `docs/roadmap.md` under their phases.
+
+### Where things stand (2026-09-26)
+
+| Workstream | State |
+|---|---|
+| **Part 0 — Electron port** | Part A closed 2026-09-22 (Rust deleted). Part B, the visual overhaul, is ungated; A8 is open. |
+| **Tag & property outline program** | Complete 2026-09-24, with its creation follow-on. Plans: [`tag-property-outline.md`](../plans/tag-property-outline.md), [`tag-property-creation.md`](../plans/tag-property-creation.md). |
+| **Part 1 — Tag & property layer** | Stages 1–4 and 6 shipped; 5, 7–9 open. |
+| **Part 2 — Publishing & MVP** | Not started. |
+| **Part 3 — Outliner fundamentals** | Complete 2026-09-26: O1–O8 and O8b shipped. |
+| **Part 4 — Semantic search** | Planned 2026-09-26 from a design brief; not sequenced. Five decisions first. |
+| **Part 5 — Interaction polish** | Added 2026-09-27 from a design brief; not sequenced. U1, the plan, written 2026-09-28 ([`plans/ui-polish.md`](../plans/ui-polish.md)): six questions before U2. |
+| **View-layer consolidation** | [`architecture-audit.md`](../architecture-audit.md). Open: R3, R4, R5, R6, R9, R12. |
+| **Design system** | [`design-system.md`](../design-system.md). |
+| **Surface consolidation** | Mostly done 2026-09-24; the rest needs design answers. [`plans/surface-consolidation.md`](../plans/surface-consolidation.md). |
+
+When the user asks "what's next?", the answer is the first stage under
+**Next up** in `TASKS.md`, unless they name something else. It mirrored
+Part 3's queue until that completed; since 2026-09-26 it follows Part 1's
+suggested order. Check the audit and design-system ledgers alongside it.
+
+Each stage ships as its own PR with a planning pass first. **Don't batch
+stages.**
+
+### Part 0 — Electron port
+
+The full plan, decisions log and risk register live in
+[`plans/electron-port.md`](../plans/electron-port.md). This is the index
+only; don't duplicate detail here.
+
+**Why**: accumulated WKWebView-specific defects (six structural
+workarounds, including an entire parallel rendering path built around a
+WebKit caret behaviour), plus ecosystem alignment — every reference
+implementation in this category runs on Chromium — and collapsing two
+languages into one.
+
+**Part A — parity on a frozen UI.** No intentional visual or feature
+change, so the result can be diffed against the Tauri build and the org
+file byte-compared.
+
+| Stage | What | Status |
+|---|---|---|
+| A0 | Scaffold + licensing | ✅ shipped 2026-09-11 |
+| A1 | `packages/org` — parser + serializer, differential harness | ✅ shipped 2026-09-11 |
+| A2 | Database layer — 18 migrations, seed | ✅ shipped 2026-09-11 |
+| A3 | Main-process services + the org fold | ✅ shipped 2026-09-11 |
+| A4 | IPC bridge + preload; renderer repointed | ✅ shipped 2026-09-11 |
+| A5 | Shell, window, dialogs, icon font, CSP | ✅ shipped 2026-09-11 |
+| A6 | Build and packaging | ✅ shipped 2026-09-11 |
+| A7 | Parity verification; Rust removal | ✅ closed 2026-09-22 — Rust deleted, differential parity abandoned |
+| A8 | Reclaim the WebKit workarounds | open — no longer gated on anything |
+
+**Where it stands.** Part A is closed. The app runs on Electron against a
+real workspace, packaged and unpackaged. `src-tauri` and every
+oracle-dependent test are deleted, so byte-for-byte parity against the
+Rust is no longer measurable and is no longer the standard. 270
+TypeScript tests pass.
+
+**What replaced the parity bar** (decided 2026-09-22). The question
+Part A was answering — "does the TypeScript behave exactly like the
+Rust?" — is retired. The standard now is that **no production path
+loses data**. Prior versions of the org file carry no weight; a
+one-way format transition that drops something is acceptable, and a
+path that can drop something during normal use is not. Guard each one
+with a test as it is found. `org-sync/tag-schema-roundtrip.test.ts` is
+the pattern: four properties covering loader, serializer, a second
+pass, and a dangling reference.
+
+**Part B — the visual overhaul.** Ungated. Executes the existing
+`design-system.md` (D1–D5) and `architecture-audit.md` ledgers.
+Includes dark mode (`archive/fixes-and-improvements.md:100`) and motion (`:39`).
+B0–B3 shipped 2026-09-11/14; window chrome and the icon scale (D11, D12)
+shipped 2026-09-22.
+
+**The Schema section** ✅ *(shipped 2026-09-24)* — plan in
+[`plans/schema-section.md`](../plans/schema-section.md). One sidebar entry
+replaces Tags and Properties, with a segmented switcher as the section's
+fixed chrome, and the org file grows a `Schema` anchor that owns both.
+Schema blocks stop taking Library placements: `difficulty` and `company`
+were listed among the Library's own children, because binding a property
+into a tag's `Fields` container runs `convertToClone`. Migration is a
+repair pass on load, one-way, verified against the real workspace — the
+whole-file diff is the anchor, the depth shift, and those two lines.
+
+**Key decisions already locked** (full log in the plan): `better-sqlite3`;
+uniorg for the org read path with a hand-ported serializer; **Aleph is
+GPL-3.0-or-later**; org bugs ported faithfully and fixed after parity;
+CSS drag regions on inert spacers only; self-hosted 21 KB icon-font
+subset; auto-update deferred.
+
+#### Deferred out of the port
+
+- **Distribution and auto-update** — deferred at D6. macOS auto-update
+  is hard-gated on a $99/yr Apple signed identity, and there is no
+  second user yet. Revisit when someone other than the author needs a
+  build; do notify-only first. Keep the zip bundle target so nothing is
+  foreclosed.
+- **Vite 6/7 + Vitest upgrade** — electron-vite 5 imports a Vite 6+
+  type that Vite 5.4 doesn't export, so its build options type as
+  unknown. Scheduled into A4, where the renderer retargets anyway.
+
+
+### Part 1 — Tag & Property Layer
+
+The tag/property layer is the most leveraged surface in Aleph: every
+improvement ripples into Search nodes, References, the inline block UI,
+and (eventually) the shape of signed published blocks. Today it's
+roughly Notion-grade for the basics; the goal is to close the gap to a
+Tana-grade structured-graph experience, stage by stage.
+
+Stages 1 and 2 shipped (2026-05-07, 2026-05-08); their write-ups and the
+pre-Stage-1 baseline are in the archive.
+
+**Notes on shared definitions** (UX surprise to flag): Property
+definitions are workspace-global and matched by name. If `due-date`
+is already used by another tag, adding it to a new tag reuses the
+existing definition (and its type). Changing the type from any
+tag's schema panel changes it everywhere. The current model. If
+per-tag type overrides are wanted, that's a separate scope.
+
+#### Cross-cutting concerns (decide once, before Stage 3)
+
+Status 2026-09-26, with Stage 3 shipped: #1 is superseded (options are
+blocks in an `Options` container, the declaration a drawer key), #2 is
+settled, and #3 and #4 wait for the stages that touch them.
+
+1. **PrimitiveType extension.** Today `PrimitiveType` is one of
+   `text|url|image|number|date|location|file|boolean`
+   (`packages/shared/src/types/block.ts`). Recommendation: keep
+   `PrimitiveType` as is; add structured optional fields to
+   `PropertyDefinition` (`options?: string[]`,
+   `referenceTagFilter?: string`, `inverseName?: string`,
+   `inverseInline?: boolean`). Avoids forking the type enum across
+   schema, search, and editors.
+2. **Org serialization.** Settled: one `:KEY:` line per value has been
+   written since 2026-05-11, and O5 (2026-09-25) added the round-trip test
+   through SQLite. The legacy space-joined form still parses. A value that
+   holds text beside a pill is written on its line, whole.
+3. **Signed-block round-trip.** Whatever shape we land for typed
+   values must serialize cleanly to canonical JSON (SPEC §9.3). Keep
+   the wire shape on `TypedValue` in
+   `packages/shared/src/types/search.ts` and reuse it as the
+   "property value over the wire" type. Don't invent a parallel
+   published shape later.
+4. **Migration discipline.** `electron/main/db/migrations.ts` holds every
+   migration in one file. CLAUDE
+   rule §6 wants per-version files. Worth splitting before adding
+   more tables. Not a hard blocker — call it out in the next
+   schema-changing PR if not done by then.
+
+#### Carried over from Stage 1 (open)
+
+- **Datetime variant** of the date editor — needs either a new
+  `PrimitiveType` (`'datetime'`, with all the ripples), or a flag on
+  `PropertyDefinition`. Recommendation: a flag, but defer the
+  decision until users feel the gap.
+- **`image` / `file` / `location` editors** — file picker that
+  copies into a workspace assets folder. Needs the assets folder
+  convention defined first (recommend `assets/` next to the org
+  file). Defer to its own micro-stage when needed.
+- **Number formatting** — locale-aware *display* (vs. the editing
+  representation) on read-only views. Currently both are raw.
+
+#### Stage 5 — Inline inverse relations on the referenced block (S)
+
+**Parked 2026-09-27** (`TASKS.md`, Parked). The feature is general: any
+property whose values point at nodes. Planning found the grouping already
+there (References → "Appears as company"); what is left is the name and
+the placement. The shape is undecided: a search node with a "this node"
+clause in the pointed-at tag's Template, or `:INVERSE:` on the
+definition feeding a section under Properties. The write-up below
+predates both.
+
+**Goal**: when you open a `#project`, its tasks appear *inline* as
+a typed backlink section ("Tasks: …"), not buried in a generic
+"Appears as property" group.
+
+**Already there**: `PropertyReferenceGroup` already groups by
+property. Gap: naming and surfacing.
+
+**Type changes**:
+- `PropertyDefinition.inverseName?: string` — display name on the
+  referenced side (e.g. property `project` → inverse name `Tasks`).
+- `PropertyDefinition.inverseInline?: boolean` — when true, the
+  inverse group renders inline near the block's content rather than
+  only in the references panel.
+
+**UI**: in `BlockPropertiesSection` (or a sibling), look up
+PropertyDefinitions where this block's tag matches
+`referenceTagFilter`. Render those groups inline with `inverseName`
+as the label. Keep "Appears as property" as the catchall fallback.
+
+**Decision (recommendation)**: render as a list of one-line block
+summaries for v1; table view comes in Stage 8 and supersedes this
+presentation when reached.
+
+**Verification**: open a `#project` with three tasks pointing at
+it; see a "Tasks" section listing the three blocks; click-to-
+navigate works.
+
+#### Part 1, suggested order
+
+```
+1, 2, 3, 4, 6 (done) → 8 → 7 → 9   (5 parked)
+```
+
+Rationale:
+- **1 first** — enables comparisons in search and unblocks (8). Pure
+  polish, low risk. ✅ Shipped.
+- **2 next** — biggest single feel improvement; independent.
+- **3 → 4** — enum + reference are the two "data-shape" upgrades.
+  Together they make properties feel like a real schema. 3 first
+  because it's smaller.
+- **6 before 5** — required fields adds discipline that the inline
+  inverse view in (5) benefits from (clean data → useful inverse
+  views). ✅ Shipped.
+- **5 before 8** — inverse relations inline is a small layout
+  primitive that table view (8) reuses.
+- **8 before 7** — table view is more visible than inheritance and
+  lands faster. Inheritance is polish once tag definitions feel
+  rich enough to deserve hierarchy.
+- **9 last** — it is gated on Part 3 O8 regardless, and it wants 3's
+  select type to already exist so the status mapping has real option
+  values to point at.
+
+### Part 3 — Outliner Fundamentals
+
+The open items that affect **basic outline features and behaviour**, the
+interactions a user touches every session, grouped so each stage is one
+coherent pass over a shared surface. `TASKS.md` lists each stage's items
+under Next up.
+
+| Stage | What | Shipped | Plan |
+|---|---|---|---|
+| O1 | Properties panel default state | 2026-08-28 | [`o1-value-field-text-semantics.md`](../plans/o1-value-field-text-semantics.md) |
+| O2 | Popover & picker consolidation | 2026-09-25 | [`o2-popover-picker-consolidation.md`](../plans/o2-popover-picker-consolidation.md) |
+| O2b | Search node criteria & value picker | 2026-09-25 | [`o2b-search-criteria.md`](../plans/o2b-search-criteria.md) |
+| O3 | Selection model & batch operations | 2026-09-25 | [`o3-selection-batch.md`](../plans/o3-selection-batch.md) |
+| O4 | Focus continuity & titles as rows | 2026-09-25 | [`o4-titles-as-rows.md`](../plans/o4-titles-as-rows.md) |
+| O5 | Value serialization & mixed-content values | 2026-09-25 | [`o5-value-serialization.md`](../plans/o5-value-serialization.md) |
+| O6 | Block notes | 2026-09-26 | [`o6-block-notes.md`](../plans/o6-block-notes.md) |
+| O7 | Home, and a Library that files itself | 2026-09-26 | [`o7-home-and-library.md`](../plans/o7-home-and-library.md) |
+| O8 | Task blocks: checkbox and count | 2026-09-26 | [`o8-task-blocks.md`](../plans/o8-task-blocks.md) |
+| O8b | Tasks in search nodes | 2026-09-26 | [`o8b-tasks-in-search.md`](../plans/o8b-tasks-in-search.md) |
+
+#### Suggested order
+
+```
+O1 → O2 → O3 → O4 → O5 → O6 → O7 → O8 → O8b
+```
+
+Rationale:
+- **O1 first** — the only open item that's a *lost* capability rather
+  than a missing one, and it lands in files touched by the read-only
+  key-pill work (2026-08-27).
+- **O2 next** — builds the node picker that O3's batch-move reuses,
+  on the popover primitive rewritten 2026-08-27.
+- **O2b right after O2** — the new search criteria need a node to point
+  at ("descendant of X", "links to X"), and O2 is where that picker is
+  built. Split out of O2 on 2026-09-25 so O2 stays one PR.
+- **O3 → O4** — one continuous pass over selection, focus and
+  keyboard. Splitting them means touching `SelectionContext` and the
+  DnD hooks three separate times.
+- **O5 whenever Part 1 Stage 3 is picked up** — it is a hard prereq
+  for that stage (cross-cutting #2). Jump it up the queue if the
+  tag/property workstream moves first.
+- **O6 late** — foundational but standalone, and it wants the row
+  primitive to have settled after O3/O4.
+- **O7** — was the smallest of the set; the 2026-09-26 decisions grew it
+  into Home and a Library the app keeps (M).
+- **O8 last by number, not by value** — it's the only *new feature* in
+  Part 3 and it's gated on O5's serializer work. Everything before it
+  repairs or completes behaviour that already exists, which is why they
+  sort ahead.
+
+#### Decisions log
+
+Settled questions, kept here so they aren't relitigated:
+
+- **Search query storage** → keep JSON, store property key
+  instead of `propertyId` UUID. See O2. *(2026-08-27)*
+- **Mixed text+pill values** → written on the value's drawer line, whole,
+  and a pill inside a value counts as a reference to its target. Replaces
+  "promote mixed content only" (2026-08-27). See
+  [`plans/o5-value-serialization.md`](../plans/o5-value-serialization.md).
+  *(2026-09-25)*
+- **The Library files itself** → it holds tagged nodes, clones (two or
+  more other places), link targets with no place, and orphans, which are
+  marked and filterable; no manual writes; a new Home section for the
+  user's outline. Replaces "orphaned Library copies → keep, make visible"
+  (2026-08-27). See O7. *(2026-09-26)*
+- **Search results leave out the workspace's structure**: anchors,
+  calendar year/month/day nodes, tag blocks, property definitions and
+  their containers. Calendar nodes may come back when a criterion needs
+  them. The tag list behind pickers and `#` is uncapped. *(2026-09-25)*
+
+#### Parked
+
+**Virtualization** stays deferred on its own stated triggers (thousands of
+library items, or slow initial paint despite phase A+B). O3 and O4 both
+assume mounted rows, so its foundation work would need redoing after them.
+The item and its notes are in `TASKS.md` under Parked.
+
+
+### Part 5 — Interaction polish
+
+From a design brief the author wrote, added 2026-09-27. Not yet sequenced.
+
+#### Goal
+
+Bring Aleph's feel up to Things, iA Writer and macOS system UI. That kind
+of polish lives in micro-animations, layout transitions and small physical
+details, such as a text caret that breathes. Today's caret blinks hard. The
+pass adds no features.
+
+#### The planning pass the brief asks for
+
+A written plan and no implementation code, in `docs/plans/ui-polish.md`.
+It reads `CLAUDE.md` and `spec.md` in full first, §10 (Editor & Interaction
+Model) and §11 (Outliner UI) especially, and covers eight things:
+
+1. **Inventory.** Read from the current code, which has moved past the spec
+   in places: what each outliner interaction does today (an instant snap, no
+   transition, the browser's default) and where it feels mechanical or
+   abrupt. Block create, split and merge; indent and outdent; collapse and
+   expand; hoist and unhoist; focus and caret movement; drag and drop;
+   multi-block selection; the References section; @-mention autocomplete.
+2. **Motion language.** A small, named set of principles: what animates and
+   what stays instant (typing is never touched, §10.1); durations and
+   easing, with spring parameters where they fit; how structural changes
+   (create, delete, indent, collapse) differ from ambient state (focus,
+   hover, selection).
+3. **The caret.** How to make it breathe inside a plain contenteditable: a
+   CSS animation on the native caret, or suppressing it and drawing one, and
+   what each costs given that contenteditable owns the DOM selection.
+4. **Technical approach.** CSS transitions and keyframes with custom
+   properties, the Web Animations API, and libraries (motion, react-spring,
+   auto-animate), judged against three constraints: nothing interrupts the
+   write path (§10.1), the focused row stays mounted (§11.3), and undo
+   (§11.6) is never confused by DOM changes an animation makes. One
+   recommendation, with what it rules out and why.
+5. **A prioritised list.** Quick wins (low risk, high visual payoff) and
+   deeper investments (groundwork first), each with its treatment and a
+   rough size.
+6. **The rules.** The plan checked against `CLAUDE.md` (no business logic in
+   components, no orphaned code, and the rest), flagging anything that needs
+   an exception.
+7. **Reduced motion.** Where `prefers-reduced-motion` gates or simplifies
+   each item.
+8. **Timing.** Whether this pass is premature, said plainly.
+
+It ends with the questions the author has to decide before any
+implementation starts.
+
+#### Notes from the codebase (Claude, 2026-09-27)
+
+The brief was written away from the code, and some of its premises have
+moved:
+
+- **Aleph is past its first build.** The brief calls it pre-first-build. The
+  outliner it wants polished is complete (Part 3, 2026-09-26), Part 2's
+  publishing is the MVP gap, and Next up has been empty since Stage 5 was
+  parked. Item 8 weighs this pass against Part 2 and Part 1's stages 7–9.
+- **A motion layer exists.** `motion` 12 (what Framer Motion became) is
+  installed, and `MotionConfig reducedMotion="user"` wraps the app in
+  `main.tsx`. Timing tokens in `lib/motion.ts` mirror `--motion-*` and
+  `--ease-*` in `styles/tokens.css`: three durations (120, 180, 280 ms), one
+  cubic-bezier, no springs; reduced motion zeroes the CSS durations. Six
+  components animate through `motion`. Expand and collapse animate height
+  and opacity (`BlockRowShell`), Tab and Shift+Tab slide the row into its
+  new parent on a `layoutId` morph, and the hoist title fades. About 40 CSS
+  transitions and five keyframes cover the rest. Item 4 starts from this
+  layer: keep it, extend it, or replace it, and a replacement has to pay
+  for the migration.
+- **Two motion principles exist.** `design-system.md` rules 3 and 4: motion
+  answers an action, and nothing animates on hover in the outline; a move is
+  carried by the thing that moves, and presence animations belong to content
+  that appears and disappears. The motion language extends these and lands
+  in `design-system.md`, which owns them. Rule 3 also barred hover
+  animation in the outline; on 2026-09-27 the author narrowed that to what
+  a row's hover changes (the highlight, the reference count), so the motion
+  language covers every other hover state.
+- **No virtualiser exists.** Virtualization is Parked. §11.3's rule still
+  binds animation: exit and layout animations leave the focused row mounted.
+- **Undo records service calls.** The stack is a command log over the data
+  service (`services/history/`: `RecordedLocalDataService` and the `record*`
+  helpers). §11.6 still places it in `useBlockEditor`. DOM changes made by
+  an animation never reach it; the risk left is timing, an undo or a fast
+  keystroke landing mid-animation.
+- **The caret has two halves.** Editors use the browser's native caret. The
+  pill's caret is a drawn element (`.pill-caret` in `outliner.css`) on a
+  1.1 s ease-in-out opacity loop. The Styling item in `TASKS.md` notes that
+  Electron 44's Chromium likely supports `caret-animation: manual`, which
+  stops the native blink so a keyframed `caret-color` can fade it. Item 3
+  checks that first: it would spare drawing a caret over a contenteditable.
+- **There are no tabs.** The brief's "tab switching" has nothing to
+  inventory. The nearest surfaces are sidebar navigation and hoisting.
+- **Items already filed** that this Part would take in: the caret (Styling),
+  the visual bell for a gesture that does nothing on purpose (Outliner),
+  dragging pinned nodes with a live reorder (Sidebar, waiting on R4), and
+  the hoist morph (Styling; notes at
+  `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
+  (`:39`); this Part carries that thread.

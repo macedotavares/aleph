@@ -4,12 +4,12 @@ You are helping build Aleph, a block-based tool for thought and open knowledge n
 The full product specification is at `docs/spec.md`. Read it when you need
 deeper context on any feature or design decision.
 
-**The spec is out of date in many places.** Its general principles still
-hold, but many feature and UI decisions have diverged since it was written:
-there is no chevron, for one, since collapse and hoist both live on the
-bullet. What is built, and what `docs/roadmap.md`, `docs/plans/` and
-`TASKS.md` record, is current. A divergence from the spec is information;
-it is a bug only when the behaviour itself is worse. When the spec seriously
+**The spec describes the app as built** since Draft 19 (2026-09-29), a
+full refresh against the code, and marks what isn't built with its phase.
+It drifts between refreshes. What is built, and what `docs/roadmap.md`,
+`docs/plans/` and `TASKS.md` record, is current. A divergence from the spec
+is information; it is a bug only when the behaviour itself is worse. Update
+the spec in the commit that changes what it describes. When the spec seriously
 conflicts with what's built or planned, or following it would harm the
 product or its development, use judgement and ask. Never justify a change
 by "the spec says so".
@@ -18,8 +18,8 @@ by "the spec says so".
 user writes bugs and ideas in, and the only place items live. It has:
 
 - an **Inbox** of raw entries, in whatever form the user wrote them;
-- **Next up**: any `[CRITICAL]` bug, then the Part 3 queue (O5 → O8) with
-  the items each stage takes;
+- **Next up**: any `[CRITICAL]` bug, then the current phase's queue from
+  `docs/roadmap.md`, with the items each stage takes;
 - open items grouped by area, each tagged `[BUG]`, `[IMPROVEMENT]`,
   `[FEATURE]`, `[QUESTION]` or `[CHORE]`;
 - **Parked** items, each with what would bring it back.
@@ -38,12 +38,14 @@ and the design notes for stages still ahead. It holds no item lists.
 `CLAUDE.md` is *how* to build, `docs/spec.md` is the original *what*,
 `docs/roadmap.md` is *in what order and why*, `TASKS.md` is *what's open*.
 
-**Part 3 of the roadmap ("Outliner Fundamentals") is an ordered queue:
-O1 → O8.** Work it in order. The sequencing has explicit reasons written
-next to it, so if a stage looks skippable, check its rationale before
-reordering, and never reorder silently. Some stages carry a "decide first"
-or "decision required" note: raise that question and get an answer before
-writing code for that stage.
+**The roadmap is five phases, worked in order**: local single player, a
+mobile companion, publishing and the first public release, multiplayer,
+and the Aleph Federation Network. Each phase with stages has an ordered
+queue. Work it in order. The sequencing has explicit reasons written next
+to it, so if a stage looks skippable, check its rationale before
+reordering, and never reorder silently. Phases and stages carry "decide
+first" notes: raise those questions and get answers before writing code
+for that stage.
 
 Per the roadmap's own conventions: **one stage per PR, don't batch
 stages**, and plan the stage in `docs/plans/<stage-name>.md` before
@@ -74,12 +76,20 @@ These instructions apply to every session. Follow them without exception.
 
 aleph/
   packages/
-    desktop/    ← Tauri shell + React frontend (TypeScript) — the client
+    desktop/    ← Electron app (TypeScript) — the client
+      electron/main/   ← main process: SQLite, org sync, services, IPC registry
+      electron/preload/← the renderer's one bridge
+      src/             ← React renderer
+      e2e/             ← Playwright specs against the packaged app
+    org/        ← Org parser and serializer (pure TypeScript) — the format contract
     api/        ← Instance server for the published graph (Node.js, TypeScript) — the server
     shared/     ← Shared types, constants, utilities
   docs/
-    spec.md     ← Full product specification (read this for context)
+    spec.md     ← Product specification (read this for context)
+    roadmap.md  ← The phases, in order, and why
+    plans/      ← One plan per stage
   CLAUDE.md     ← This file
+  TASKS.md      ← The backlog
   docker-compose.yml
   .env.example
 
@@ -90,19 +100,22 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 ## The Org File Is the Source of Truth
 
 The workspace is a single `.org` file. This is the canonical store for the private graph.
-SQLite is a derived index — it is populated by parsing the org file and is always rebuildable
-from it. Never treat SQLite as the primary write target for local data.
+SQLite is a derived index: it is rebuilt from the org file at every launch. Anything the
+user makes must reach the file; only local conveniences (the trash list, graph positions)
+live in SQLite alone.
 
-The write path is:
-  User edits in the UI → Aleph writes to the org file → org file is parsed → SQLite index updated
+The write path is (`docs/plans/org-sync-refactor.md`):
+  User edits in the UI → local data service → a main-process service writes SQLite →
+  a debounced flusher serializes the whole index to the org file (1 s after the last
+  write, and on quit). At launch the org file is parsed and the index rebuilt.
 
 The org file structure encodes the block hierarchy:
   - Org heading nesting = parent/child relationships
   - Org heading sequence = sibling order
-  - Org IDs (`:PROPERTIES: :ID: uuid :END:`) = stable block addresses
+  - Org IDs (`:PROPERTIES: :ID: uuid :END:`) = stable block addresses, for the blocks
+    that carry a drawer (below)
 
-The SQLite index exists for fast querying only. If it is deleted or corrupt, it is rebuilt
-from the org file. It is never the source of truth.
+The SQLite index exists for fast querying. It is never the source of truth.
 
 ### Org File Serialization Rules
 
@@ -114,9 +127,10 @@ contract.
 1. **Property drawers are written only when needed.** A block gets a
    `:PROPERTIES:` drawer (with `:ID:` and `:CREATED:`) only if at least one
    of these conditions is true:
-   - It is an anchor block (Root, Home, Library, Days, Schema, Tags,
+   - It is an anchor block (Root, Home, Library, Calendar, Schema, Tags,
      Properties, Favorites)
-   - It is referenced by an `[[id:…]]` link in another block's content
+   - It is referenced by an `[[id:…]]` link in another block's content, by
+     a property value, or as a saved search's target
    - It has one or more supertags
    - It has one or more non-empty property values
    - It has a reserved `:KIND:` — `search`, or one of the system containers
@@ -127,7 +141,8 @@ contract.
 
    The serializer has further, internal reasons to keep a drawer (clones,
    wrappers, date links, noted and task links, template sources and copies); see
-   `packages/org/src/serialize.ts`.
+   `packages/org/src/serialize.ts`. Property definitions always get one. Tag
+   blocks never do: a tag's name is its identity.
 
    Plain blocks with no links, tags, or properties must **not** receive a
    property drawer. They get a fresh UUID on each load — this is by design.
@@ -137,7 +152,7 @@ contract.
 2. **Never add `:ID:` "for safety" or "to ensure stable round-trips."**
    Giving every block a persistent ID defeats the purpose of the lazy-ID
    design and makes the org file unreadable. If a block needs a stable ID,
-   one of the four conditions above must be true.
+   one of the conditions above must be true.
 
 ---
 
@@ -161,13 +176,14 @@ These are non-negotiable. Never violate them, even for speed or convenience.
 ### 1. Components never touch data directly
 All local data access goes through the local data service.
 All remote data access goes through tRPC procedures.
-Business logic lives in `packages/desktop/src/services/` or `packages/api/services/`.
+Business logic lives in `packages/desktop/electron/main/services/` or `packages/api/services/`.
 Never put business logic in components, hooks, or routers.
 
 ### 2. One responsibility per file
 - tRPC routers → routing only, call service functions
 - `api/services/` → remote business logic only
-- `desktop/src/services/` → local business logic only
+- `desktop/electron/main/services/` → local business logic only
+- `desktop/src/services/` → the renderer's data service and undo history, no business logic
 - React components → render UI only, call hooks
 - `desktop/src/hooks/` → data fetching and state, bridge between components and services
 
