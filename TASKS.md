@@ -23,7 +23,8 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
      Status: fixed 2026-09-29. A drag is one undo step, however many rows it moves.
    - [x] [BUG] Dropping a row under a clone by drag doesn't make a local wrapper first, as Tab does, so the row becomes a child of the node on every page that shows it. Found 2026-09-29 by the spec audit, read from the code.
      Status: fixed 2026-09-29. The clone becomes a local wrapper first, and the dropped rows go at the end of its own rows. One undo takes both back.
-   - [ ] [IMPROVEMENT] A merge refused (the row above is a pill or the title, or the block has tags, properties, other renderings or references) does nothing, silently, where other refused gestures shake the row. Found 2026-09-29 by the spec audit.
+   - [x] [IMPROVEMENT] A merge refused (the row above is a pill or the title, or the block has tags, properties, other renderings or references) does nothing, silently, where other refused gestures shake the row. Found 2026-09-29 by the spec audit.
+     Status: done 2026-09-29. Backspace at the start and Delete at the end shake the row whenever the merge can't happen.
 2. **T8**, table view in search nodes.
    - [ ] [FEATURE] A search node scoped to one tag shows its results as a table: the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom.
 3. **T7**, tag inheritance.

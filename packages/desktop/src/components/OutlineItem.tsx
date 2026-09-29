@@ -942,16 +942,17 @@ export function OutlineItem({
   // Phase B: merge transfers children to the surviving block.
   const handleMergeWithPrev = useCallback(
     async (currentContent: string) => {
-      if (PROTECTED_IDS.has(item.block.id)) return
-      if (atLibraryTop) { ringRowBell(divRef.current); return }
       if (isProcessing.current) return
+      // A merge refused (nothing to join above, a pill or the title there, a
+      // block held elsewhere) shakes the row, as other refused keys do.
+      if (PROTECTED_IDS.has(item.block.id) || atLibraryTop) { ringRowBell(divRef.current); return }
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
-      if (!prevInfo) return
+      if (!prevInfo) { ringRowBell(divRef.current); return }
       isProcessing.current = true
       try {
         // The merge trashes this row's block: not one that is held or
         // pointed at anywhere else.
-        if (!(await canMergeAway(item.block.id))) return
+        if (!(await canMergeAway(item.block.id))) { ringRowBell(divRef.current); return }
         const prevContent = serializeEditorDOM(prevInfo.el)
         const mergedContent = prevContent + currentContent
         // Cursor lands at the join in visible-text space, where prev's
@@ -1018,16 +1019,16 @@ export function OutlineItem({
 
   const handleMergeWithNext = useCallback(async () => {
     if (isProcessing.current) return
+    // Refused, it shakes the row, as in handleMergeWithPrev.
     const nextInfo = ctx.getNextEditorInfo(item.block.id)
-    if (!nextInfo) return
-    if (PROTECTED_IDS.has(nextInfo.blockId)) return
+    if (!nextInfo || PROTECTED_IDS.has(nextInfo.blockId)) { ringRowBell(divRef.current); return }
     // Merging would delete the next row: a Library node goes only by Delete.
     if (nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.parentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return }
     isProcessing.current = true
     try {
       // The merge trashes the next row's block: not one that is held or
       // pointed at anywhere else.
-      if (!(await canMergeAway(nextInfo.blockId))) return
+      if (!(await canMergeAway(nextInfo.blockId))) { ringRowBell(divRef.current); return }
       const nextChildren = await localDataService.getChildren(nextInfo.blockId)
       const currentContent = divRef.current ? serializeEditorDOM(divRef.current) : ''
       const nextContent = serializeEditorDOM(nextInfo.el)

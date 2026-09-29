@@ -226,6 +226,15 @@ test.describe('split and merge', () => {
       await oneCommitEachWay(page, () => page.keyboard.press('Backspace'), after)
     })
   })
+
+  test('a refused merge shakes the row', async () => {
+    await withHome(async (page) => {
+      await caretIn(page, 'Alpha', 0)
+      await page.keyboard.press('Backspace')
+      await expect(rowOf(page, 'Alpha')).toHaveAttribute('data-bell', '')
+      await expectScreen(page, HOME)
+    })
+  })
 })
 
 // ---- moves ----------------------------------------------------------------

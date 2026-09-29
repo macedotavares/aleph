@@ -1681,7 +1681,7 @@ Ctrl+click is a right-click.
 | Enter | task | The new row is a task; on an empty task, the box comes off. |
 | Shift+Enter | any row | A new first child; the row opens. Under a clone, the row becomes a local wrapper first. |
 | Alt+Enter | row, pill, title | Open the note, caret at its end. |
-| Backspace | start of a row with text | Merge into the text row above, in visible order. Nothing when the row above is a pill or the title, or when this block has tags, properties, other renderings or references. |
+| Backspace | start of a row with text | Merge into the text row above, in visible order. Refused, with a shake, when the row above is a pill or the title, or when this block has tags, properties, other renderings or references. |
 | Backspace | empty row | Remove it (§8.2). With children, a note or other renderings, the row stays and the caret moves up. |
 | Backspace | empty search node title | Back to a plain row; the results stay as its children. |
 | Delete | end of text | Merge the next visible row into this one: its children follow, notes join. Same guards as Backspace. |
@@ -1799,7 +1799,8 @@ The same holds for undo and redo.
 1. The target is the text row directly above in visible order. A pill or the
    title above stops the merge.
 2. The merge is refused when this block has tags, properties, other
-   renderings or references.
+   renderings or references. A refused merge shakes the row (the visual
+   bell), as other refused keys do.
 3. The join point is the length of the row above, in visible text.
 4. The row above takes both texts, with no separator, and the caret goes to
    the join at once, before the writes. This row hides at once, keeping its
