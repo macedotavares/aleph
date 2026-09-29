@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
@@ -36,6 +36,9 @@ import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { materializeSearchAsPlain } from '../services/search-node.js'
 import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
+import { TagSettingsRows } from './TagSettingsRows.js'
+import { useIsTagBlock, useTagColors } from '../hooks/useTagColors.js'
+import { blendTagTints, tagTintVar } from '../lib/tag-tint.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { rowKeyFor } from '../lib/row-key.js'
@@ -288,6 +291,12 @@ export function OutlineItem({
   // under them can tell which tag they configure.
   const isTagBlock = item.placement?.parentId === TAGS_BLOCK_ID
   const childTagContext = isTagBlock ? item.block.content : (tagContext ?? null)
+  // The block is a named, live tag: a fact about the block, where
+  // `isTagBlock` is about this placement. It gives a tag drawn in a
+  // references panel or a portal the tag glyph and its Colour row too, and
+  // it leaves out a blank row under Tags, which has no colour to set yet
+  // (docs/plans/tag-colours.md).
+  const isLiveTag = useIsTagBlock(item.block.id)
 
   // Subscribe to the canonical block's content directly so a clone-pill
   // row stays in sync with edits made via OTHER clone rows (or edits
@@ -312,7 +321,9 @@ export function OutlineItem({
   // the block itself — so the role has to be known before the collapse key
   // and the disclosure state, both of which depend on it.
   const isPropertyDefinition = role.role === 'property-definition'
-  const hasSettingsRows = isPropertyDefinition && decoration.editors
+  const hasDefinitionRows = isPropertyDefinition && decoration.editors
+  // A tag opens into its Colour row the same way.
+  const hasSettingsRows = hasDefinitionRows || (isLiveTag && decoration.editors)
 
   // Collapse state is keyed per placement, not per block — clones each keep
   // their own expanded/collapsed state so toggling one occurrence doesn't
@@ -320,14 +331,15 @@ export function OutlineItem({
   // (defaults to collapsed) to bound recursion; explicit overrides win.
   //
   // A definition takes a `propdef:` key so it starts collapsed: a tag's
-  // fields should read as a list of names until you ask about one.
+  // fields should read as a list of names until you ask about one. A tag
+  // keeps the plain key, so naming a blank row under Tags pops nothing open.
   const effectiveCollapseKey =
-    collapseKey ?? (hasSettingsRows ? `propdef:${rowKey}` : rowKey)
+    collapseKey ?? (hasDefinitionRows ? `propdef:${rowKey}` : rowKey)
   const { collapsed } = useBlockCollapse(effectiveCollapseKey)
   // A definition with no name yet is one the user just created: it opens
   // onto its settings, so a new property shows at once what can be set.
   // Once it has a name it reads as a name, collapsed, like every other.
-  const isUnnamedDefinition = hasSettingsRows && item.block.content.trim() === ''
+  const isUnnamedDefinition = hasDefinitionRows && item.block.content.trim() === ''
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   // The row the menu was opened on, so `move to…` can open its picker under
   // it once the menu has closed.
@@ -351,6 +363,26 @@ export function OutlineItem({
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   const { navigateToTag, navigateToGraphFocused } = useNavigationContext()
+  // The bullet's colour (docs/plans/tag-colours.md): a tag's own row takes
+  // its colour; a tagged row blends its tags' colours in oklab, leaving out
+  // a tag with none yet; a row with no tags that a template seeded takes the
+  // template's tag colour. Undefined leaves the bullet on the accent.
+  const tagColors = useTagColors()
+  const bulletTint = useMemo((): string | undefined => {
+    const ownName = tagColors.byId.get(item.block.id)
+    const ownColor = ownName === undefined ? undefined : tagColors.byName.get(ownName)
+    if (ownColor !== undefined) return tagTintVar(ownColor)
+    if (tags.length > 0) {
+      const tints: string[] = []
+      for (const tag of tags) {
+        const color = tagColors.byName.get(tag)
+        if (color !== undefined) tints.push(tagTintVar(color))
+      }
+      return blendTagTints(tints) ?? undefined
+    }
+    const templateColor = item.block.templateTag ? tagColors.byName.get(item.block.templateTag) : undefined
+    return templateColor === undefined ? undefined : tagTintVar(templateColor)
+  }, [tagColors, item.block.id, tags, item.block.templateTag])
 
   const closeTagInput = useCallback(() => {
     setTagInputOpen(false)
@@ -1782,7 +1814,9 @@ export function OutlineItem({
   const definitionTypes = usePropertyDefinitionTypes()
   const bulletGlyph = bulletGlyphFor({
     isSearch: isSearchKind,
-    isTag: isTagBlock,
+    // The fact wins over the placement: a tag block drawn anywhere takes
+    // the tag glyph.
+    isTag: isTagBlock || isLiveTag,
     fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
     isClone: isCloneRendering || isVirtualPill || !!asClonePill,
   })
@@ -2169,6 +2203,7 @@ export function OutlineItem({
               onHoist={onHoist}
               tinted={tags.length > 0}
               templated={!!item.block.templateTag}
+              tint={bulletTint}
               collapseKey={effectiveCollapseKey}
               passive={isInNonCollapsibleHost}
             />
@@ -2249,8 +2284,9 @@ export function OutlineItem({
           hasHiddenContent={bulletHasHiddenContent}
           glyph={bulletGlyph}
           onHoist={hoistFromBullet}
-          tinted={tags.length > 0}
+          tinted={tags.length > 0 || isLiveTag}
           templated={!!item.block.templateTag}
+          tint={bulletTint}
           collapseKey={effectiveCollapseKey}
           passive={isInNonCollapsibleHost}
         />
@@ -2446,7 +2482,9 @@ export function OutlineItem({
       below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || isSearchKind || hasSettingsRows || belowSlotAppend != null) ? (
         <>
           {hasSettingsRows && !collapsed && (
-            <PropertySettingsRows propertyId={item.block.id} />
+            isPropertyDefinition
+              ? <PropertySettingsRows propertyId={item.block.id} />
+              : <TagSettingsRows tagId={item.block.id} />
           )}
           {isSearchKind && (
             <SearchSetupPanel

@@ -4,10 +4,9 @@ import { ANCHOR_LABELS,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
-  displayTagName,
 } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
-import { TagIcon } from './BulletShape.js'
+import { TagChip } from './TagChip.js'
 
 // The anchors' names, one map for the app (`@aleph/shared`).
 const ROOT_LABELS = ANCHOR_LABELS
@@ -52,10 +51,7 @@ export function SuggestionRow({ title, tags = [], ancestors = [] }: SuggestionRo
           {tags.length > 0 && (
             <span className="suggestion-row-tags">
               {tags.map((tag) => (
-                <span key={tag} className="block-tag block-tag--readonly">
-                  <TagIcon className="block-tag-icon" />
-                  <span className="block-tag-name">{displayTagName(tag)}</span>
-                </span>
+                <TagChip key={tag} tag={tag} readOnly />
               ))}
             </span>
           )}

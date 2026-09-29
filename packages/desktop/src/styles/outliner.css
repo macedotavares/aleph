@@ -263,30 +263,28 @@ body.outliner-dnd-active * {
   background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
-/* Tagged-row bullet tint — echoes the tag pill's indigo palette. */
-.outline-item-toggle.tag-tinted {
-  color: var(--accent-edge); /* indigo-300, soft enough to scan without shouting */
+/* Tagged-row bullet tint: the tag's colour, read through `--tag-tint`,
+   which `BlockBullet` sets from the row's tags (several blend in oklab,
+   docs/plans/tag-colours.md). Unset, every rule falls back to the accent,
+   so an untagged surface looks as it did. A solid glyph (dot, diamond)
+   sits one step lighter at rest, mixed into the surface; hover lifts it
+   to the full tint. */
+.outline-item-toggle:is(.tag-tinted, .template-tinted) {
+  color: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tint-soft), var(--surface));
 }
 
-.outline-item-toggle.tag-tinted .outline-item-bullet:hover {
-  color: var(--accent); /* indigo-400 on hover */
+.outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet:hover {
+  color: var(--tag-tint, var(--accent));
 }
 
-/* Template-seeded row bullet — uses the same indigo accent as tag-tinted
-   for now (visual distinction will come once custom tag colors land and
-   the template bullet can carry its source tag's hue). */
-.outline-item-toggle.template-tinted {
-  color: var(--accent-edge); /* indigo-300 */
-}
-
-.outline-item-toggle.template-tinted .outline-item-bullet:hover {
-  color: var(--accent); /* indigo-400 on hover */
-}
+/* Template-seeded row bullet: the same steps in its source tag's colour,
+   which `OutlineItem` passes as the tint when the row has no tags of its
+   own. A row's own tags win over its template tint. */
 
 /* Line glyphs (tag, search, the field icons) are 1px strokes where the dot
    and the diamond are solid, so they draw one ink step up to read at the
    same weight (D30): --ink-faint, --ink-muted on hover; on a tinted row,
-   --accent, --accent-hover on hover. */
+   the full tint, and on hover the tint pressed toward ink. */
 .outline-item-bullet.is-line {
   color: var(--ink-faint);
 }
@@ -296,11 +294,11 @@ body.outliner-dnd-active * {
 }
 
 .outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line {
-  color: var(--accent);
+  color: var(--tag-tint, var(--accent));
 }
 
 .outline-item-toggle:is(.tag-tinted, .template-tinted) .outline-item-bullet.is-line:hover {
-  color: var(--accent-hover);
+  color: color-mix(in oklab, var(--tag-tint, var(--accent)) calc(100% - var(--tint-press)), var(--ink));
 }
 
 /* The active row, the one holding focus, marks itself in the gutter: its
@@ -316,11 +314,11 @@ body.outliner-dnd-active * {
 }
 
 .outline-item-row:focus-within > .outline-item-toggle:is(.tag-tinted, .template-tinted) > .outline-item-bullet[data-glyph] {
-  color: var(--accent);
+  color: var(--tag-tint, var(--accent));
 }
 
 .outline-item-row:focus-within > .outline-item-toggle:is(.tag-tinted, .template-tinted) > .outline-item-bullet[data-glyph].is-line {
-  color: var(--accent-hover);
+  color: color-mix(in oklab, var(--tag-tint, var(--accent)) calc(100% - var(--tint-press)), var(--ink));
 }
 
 /* Block context menu — portalled to <body>, opened on right-click of any
@@ -721,8 +719,7 @@ body.outliner-dnd-active * {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: var(--color-accent-bg);
-  color: var(--color-accent-strong);
+  /* Its colours, the tag's own, are the chip rules in primitives.css. */
   border-radius: var(--radius-md);
   /* Pinned to 20px so tag pills and the ref-count badge match exactly. */
   height: 20px;

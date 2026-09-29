@@ -340,6 +340,9 @@ export class RecordedLocalDataService implements LocalDataService {
   // Recorded by its caller (`commitTagName`), which makes the typing that
   // renamed the tag's row and the rename one step.
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
+  listTagColors() { return this.raw.listTagColors() }
+  // Choosing a colour is outside undo (docs/plans/tag-colours.md), like a pin.
+  setTagColor(tagId: string, color: string) { return this.raw.setTagColor(tagId, color) }
 
   // Tag DELETE is undoable, but not from here: one call removes the tag from
   // every carrier, unbinds every schema property and trashes the tag block,

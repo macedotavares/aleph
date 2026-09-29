@@ -651,13 +651,25 @@ with values stay as ad-hoc keys, and saved searches keep naming it. One undo
 restores everything.
 
 **Tag chips** follow a row's text and a title's. The whole chip opens the
-tag's page; on hover a cross to remove it sits outside the chip's fill. A
-tagged row's bullet takes the accent tint.
+tag's page; on hover a cross to remove it sits outside the chip's fill.
 
-Not built: tag colours (twelve curated colours, blended on a bullet for a
-node with several tags), inheritance (phase 1, T7), tag-driven tasks
-(phase 1, T9), "replace with another tag" on delete, and inverse relations
-(T5, parked).
+**Every tag has a colour**, one of twelve named hues (red, orange, amber,
+lime, green, teal, cyan, blue, indigo, violet, magenta, rose), kept on the
+tag block as `:COLOR: teal` and chosen on a `◦ Colour` settings row on the
+tag's page or under its row, from a popover of twelve swatches. A tag with
+no colour gets one when it is first seen: the least-used colour, tags in
+file order, so the first twelve tags all differ, and the choice is written
+to the file so it never shifts. The colour shows on the tag's chip
+(the name and glyph in it, a wash behind), on a tagged row's bullet at the
+bullet's usual weight (a row with several tags blends them, the lightness
+held, opposed hues fading toward the ink), on a template-seeded row's bullet
+(its source tag's colour, unless the row has tags of its own) and in the
+graph (§12.4). The twelve share one lightness and chroma per theme, quieter
+than the accent, so a page of tagged rows stays readable
+([`docs/plans/tag-colours.md`](plans/tag-colours.md)).
+
+Not built: inheritance (phase 1, T7), tag-driven tasks (phase 1, T9),
+"replace with another tag" on delete, and inverse relations (T5, parked).
 
 ### 5.5 Properties
 
@@ -2109,9 +2121,15 @@ Edges across workspaces come with phase 5.
 ### 12.4 Node Visuals
 
 Size follows connections: a radius of base + √degree × factor, larger for
-tagged blocks and tags than for untagged ones. The graph is greyscale by
-decision: a tagged block is a faint disc, an untagged one a smaller, fainter
-disc, a tag a ring. The accent appears only on hover and selection.
+tagged blocks and tags than for untagged ones. A tagged block is a disc in
+its first tag's colour, a tag a ring in its colour, an untagged block a
+smaller disc in faint ink (§5.4, tag colours). An edge between two coloured
+nodes runs a gradient from one colour to the other; with one untagged end
+it fades from the colour to the edge's grey; between untagged nodes it is
+grey. The resting weights sit on the ink steps the greyscale graph used, so
+the canvas reads as a calm topology with colour in it. Hover lifts the
+hovered node, its neighbours and their edges to their full colour, the
+accent where there is none, and dims the rest.
 
 ### 12.5 Layout
 

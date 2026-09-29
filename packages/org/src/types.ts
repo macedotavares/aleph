@@ -54,6 +54,13 @@ export interface OrgBlock {
   /** `:TEMPLATE_SOURCE:`. */
   templateSourceId: string | null
   /**
+   * `:COLOR:`, a tag block's colour (docs/plans/tag-colours.md): one of the
+   * twelve names in `@aleph/shared`, validated by the loader. Read on any
+   * heading, so the value is not validated here; the loader keeps it only on
+   * a block directly under Tags, and the writer emits it only there.
+   */
+  color: string | null
+  /**
    * The body lines under the heading, as the block's note (O6): unescaped and
    * normalised by `normalizeNote`. Empty when there are none.
    */
@@ -101,6 +108,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'QUERY',
   'TEMPLATE_TAG',
   'TEMPLATE_SOURCE',
+  'COLOR',
 ]
 
 // The container kinds are defined in `@aleph/shared` (rule §3: the type is

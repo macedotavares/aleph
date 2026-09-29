@@ -26,9 +26,21 @@ import { ContextMenu } from './ContextMenu.js'
 // them IS a real block and keeps the ordinary bullet — the difference
 // between chrome and content stays visible in one glance.
 
-interface Choice<T> {
+export interface Choice<T> {
   value: T
-  label: string
+  /** What the popover and the row's value show; a node when a mark goes
+   *  beside the word (a tag's colour swatch, `TagSettingsRows`). */
+  label: ReactNode
+  /** The label as text, for the value's accessible name when `label` is a
+   *  node. */
+  text?: string
+}
+
+/** A choice's label as text: `text`, or `label` when that is a string. */
+function choiceText<T>(choice: Choice<T> | undefined): string {
+  if (choice === undefined) return 'unset'
+  if (choice.text !== undefined) return choice.text
+  return typeof choice.label === 'string' ? choice.label : String(choice.value)
 }
 
 const TYPE_CHOICES: Choice<PrimitiveType>[] = (
@@ -68,7 +80,7 @@ function SettingsBullet() {
  * it as it appears, for a choice that asks a question of its own (Nodes
  * tagged asks which tag).
  */
-function ChoiceButton<T>({
+export function ChoiceButton<T>({
   label,
   value,
   choices,
@@ -114,7 +126,7 @@ function ChoiceButton<T>({
         onClick={toggle}
         onMouseDown={(e) => e.stopPropagation()}
         aria-haspopup="listbox"
-        aria-label={`${label}: ${current?.label ?? 'unset'}`}
+        aria-label={`${label}: ${choiceText(current)}`}
       >
         {current?.label ?? emptyLabel}
       </button>
@@ -150,7 +162,7 @@ function ChoiceButton<T>({
  * popover. Nothing is right-aligned, which is the whole point. `after`
  * follows the value on the same line (the tag of Nodes tagged).
  */
-function SettingRow<T>({
+export function SettingRow<T>({
   label,
   value,
   choices,

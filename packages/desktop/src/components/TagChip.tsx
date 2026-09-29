@@ -1,11 +1,17 @@
+import type { CSSProperties } from 'react'
 import { displayTagName } from '@aleph/shared'
 import { Icon } from './Icon.js'
 import { TagIcon } from './BulletShape.js'
+import { useTagColors } from '../hooks/useTagColors.js'
+import { tagTintVar } from '../lib/tag-tint.js'
 
 interface TagChipProps {
   tag: string
-  onOpen: () => void
-  onRemove: () => void
+  onOpen?: (() => void) | undefined
+  onRemove?: (() => void) | undefined
+  // A label only: no remove cross and nothing to open. The suggestion rows
+  // draw their tags this way.
+  readOnly?: boolean | undefined
 }
 
 /**
@@ -13,19 +19,34 @@ interface TagChipProps {
  * hover the remove cross takes the icon's place, outside the chip's fill
  * (design-system D27). The name stays a button, so the keyboard reaches it,
  * and its click bubbles up to the chip.
+ *
+ * The chip reads its tag's colour itself and sets it as `--tag-tint`, so
+ * every surface that draws a tag gets the colour with nothing to pass
+ * (docs/plans/tag-colours.md). A tag with no colour yet keeps the accent.
  */
-export function TagChip({ tag, onOpen, onRemove }: TagChipProps) {
+export function TagChip({ tag, onOpen, onRemove, readOnly = false }: TagChipProps) {
   const name = displayTagName(tag)
+  const color = useTagColors().byName.get(tag)
+  const style = color !== undefined ? ({ '--tag-tint': tagTintVar(color) } as CSSProperties) : undefined
+  if (readOnly) {
+    return (
+      <span className="block-tag block-tag--readonly" style={style}>
+        <TagIcon className="block-tag-icon" />
+        <span className="block-tag-name">{name}</span>
+      </span>
+    )
+  }
   return (
     <span
       className="block-tag"
+      style={style}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onOpen}
     >
       <TagIcon className="block-tag-icon" />
       <button
         className="block-tag-remove"
-        onClick={(e) => { e.stopPropagation(); onRemove() }}
+        onClick={(e) => { e.stopPropagation(); onRemove?.() }}
         aria-label={`Remove tag ${name}`}
       ><Icon name="dismiss" size={12} /></button>
       <button className="block-tag-name">{name}</button>

@@ -1,0 +1,133 @@
+// Tag colours through the loader (docs/plans/tag-colours.md): a file's
+// `:COLOR:` lines load, every tag without one is assigned in placement
+// order, and the assignment reaches the next save and holds from then on.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { TAG_COLOR_NAMES } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { addTag, deleteTag } from '../services/blocks.js'
+import { ensureTagColors, listTagColors } from '../services/tag-colors.js'
+import type { Ctx } from '../services/context.js'
+import { loadWorkspace } from './load.js'
+import { serializeWorkspace } from './sync.js'
+
+const LIBRARY = '00000000-0000-0000-0000-000000000002'
+const TAGS = '00000000-0000-0000-0000-000000000004'
+const NOTE = 'aa000000-0000-4000-a000-000000000001'
+const STAMP = '[2026-09-29 Tue 23:40]'
+
+/** The id of the n-th tag in a fixture, 1-based. */
+function tagId(n: number): string {
+  return `bb000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+}
+
+/**
+ * A workspace whose Tags hold the given tags, in that order, each with the
+ * `:COLOR:` it names (or none), and one note in the Library.
+ */
+function workspace(tags: Array<[name: string, color?: string]>): string {
+  const tagBlocks = tags
+    .map(([name, color], i) =>
+      `*** ${name}\n:PROPERTIES:\n:ID: ${tagId(i + 1)}\n:CREATED: ${STAMP}\n` +
+      (color !== undefined ? `:COLOR: ${color}\n` : '') +
+      ':END:\n',
+    )
+    .join('')
+  return (
+    `* Root\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000001\n:CREATED: ${STAMP}\n:END:\n` +
+    `** Library\n:PROPERTIES:\n:ID: ${LIBRARY}\n:CREATED: ${STAMP}\n:END:\n` +
+    `*** A note\n:PROPERTIES:\n:ID: ${NOTE}\n:CREATED: ${STAMP}\n:END:\n` +
+    `** Tags\n:PROPERTIES:\n:ID: ${TAGS}\n:CREATED: ${STAMP}\n:END:\n` +
+    tagBlocks
+  )
+}
+
+function withCtx<T>(text: string, fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-tagcolours-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, text)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** The live tags' colours, in placement order. */
+function colours(ctx: Ctx): string[] {
+  return listTagColors(ctx).map(c => c.color)
+}
+
+const TWELVE: Array<[string]> = TAG_COLOR_NAMES.map((_, i) => [`tag${String(i + 1).padStart(2, '0')}`])
+
+describe('the loader', () => {
+  it("keeps a file's colours", () => {
+    const list = withCtx(workspace([['pessoa', 'teal'], ['lugar', 'rose']]), listTagColors)
+    expect(list).toEqual([
+      { tagId: tagId(1), tag: 'pessoa', color: 'teal' },
+      { tagId: tagId(2), tag: 'lugar', color: 'rose' },
+    ])
+  })
+
+  it('gives twelve tags twelve distinct colours, in placement order', () => {
+    expect(withCtx(workspace(TWELVE), colours)).toEqual([...TAG_COLOR_NAMES])
+  })
+
+  it('skips the colours already taken and continues after the last seen', () => {
+    // `b` holds teal. `a` takes the first free name; after teal the walk
+    // goes on from cyan, so `c` and `d` take cyan and blue.
+    expect(withCtx(workspace([['a'], ['b', 'teal'], ['c'], ['d']]), colours)).toEqual([
+      'red',
+      'teal',
+      'cyan',
+      'blue',
+    ])
+  })
+
+  it('repeats the least-used hue once the twelve are taken', () => {
+    const list = withCtx(workspace([...TWELVE, ['tag13'], ['tag14']]), colours)
+    expect(list.slice(0, 12)).toEqual([...TAG_COLOR_NAMES])
+    // After rose the walk wraps to red, then orange.
+    expect(list.slice(12)).toEqual(['red', 'orange'])
+  })
+
+  it('reads a name outside the twelve as unset', () => {
+    const [list, text] = withCtx(workspace([['a', 'purple'], ['b', 'Teal']]), ctx => [colours(ctx), serializeWorkspace(ctx.db)])
+    expect(list).toEqual(['red', 'orange'])
+    expect(text).not.toContain('purple')
+    expect(text).not.toContain(':COLOR: Teal')
+  })
+
+  it('writes the assigned names on the first save, and a reload assigns nothing', () => {
+    const [first, assignedAgain, second] = withCtx(workspace([['a'], ['b', 'teal'], ['c']]), (ctx) => {
+      const text = serializeWorkspace(ctx.db)
+      loadWorkspace(ctx.db, text)
+      return [text, ensureTagColors(ctx.db), serializeWorkspace(ctx.db)] as const
+    })
+    expect(first).toContain(`*** a\n:PROPERTIES:\n:ID: ${tagId(1)}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: red\n:END:\n`)
+    expect(first).toContain(':COLOR: teal\n')
+    expect(first).toContain(':COLOR: cyan\n')
+    expect(assignedAgain).toBe(0)
+    expect(second).toBe(first)
+  })
+
+  it('leaves a trashed tag out of the count', () => {
+    withCtx(workspace(TWELVE), (ctx) => {
+      deleteTag(ctx, 'tag05')
+      expect(colours(ctx)).not.toContain('green')
+      // The next tag takes the hue nothing live holds, whatever the cursor.
+      addTag(ctx, NOTE, 'tag13')
+      expect(colours(ctx).at(-1)).toBe('green')
+      // The trashed tag keeps its row, for undo.
+      expect(ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tagId(5))).toBe('green')
+      expect(serializeWorkspace(ctx.db)).not.toContain('tag05')
+    })
+  })
+})

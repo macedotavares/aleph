@@ -1,5 +1,5 @@
-import { displayTagName } from '@aleph/shared'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { displayTagName, type TagColorName } from '@aleph/shared'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   forceCollide,
   forceLink,
@@ -17,7 +17,9 @@ import { useGraphData } from '../hooks/useGraphData.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { useTagColors } from '../hooks/useTagColors.js'
 import { chromeInset } from '../lib/chrome.js'
+import { tagTintVar } from '../lib/tag-tint.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import '../styles/graph.css'
 import { Icon } from './Icon.js'
@@ -31,6 +33,135 @@ type SimNode = SimulationNodeDatum & GraphNode & {
 type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
 const LABEL_ZOOM_THRESHOLD = 1.2
+
+// How a gradient edge names its paint server. True: `--edge-stroke` holds the
+// `url(#edge-gradient-N)` and the stylesheet's stroke rule reads it, the same
+// seam a plain colour goes through. The verify stage checks in the packaged
+// app that a `url(#…)` inside a custom property resolves against the
+// document. False is the fallback: the line takes its stroke inline and a
+// `graph-edge--gradient` class whose highlight rule changes only the width.
+const GRADIENT_VIA_VAR: boolean = true
+
+// The SVG elements the build effect makes, indexed as the simulation is, so
+// the tint effect can decorate them without touching the simulation.
+interface GraphEls {
+  lineEls: SVGLineElement[]
+  edgeEndpoints: Array<{ sourceId: string; targetId: string }>
+  nodeEls: Map<string, SVGGElement>
+  // One per edge, indexed like `lineEls`: a gradient for an edge whose ends
+  // differ in colour, null for the rest. `paint()` copies each line's
+  // endpoints to its gradient.
+  gradientEls: (SVGLinearGradientElement | null)[]
+  defs: SVGDefsElement
+}
+
+// The rest weights of a tinted node and a tinted edge stop, mixed toward the
+// surface in oklab (docs/plans/tag-colours.md, "The palette"). The disc mix
+// is a token on `.graph-view` (graph.css) because it differs per theme.
+function discTint(tint: string): string {
+  return `color-mix(in oklab, ${tint} var(--graph-disc-mix), var(--surface))`
+}
+function stopTint(tint: string): string {
+  return `color-mix(in oklab, ${tint} 26%, var(--surface))`
+}
+
+// Tag colours (docs/plans/tag-colours.md). A block's disc fills with its
+// first tag's colour, a tag's ring strokes in it, and an edge whose two ends
+// differ runs a gradient between them. Everything is a custom property the
+// stylesheet reads with today's colour as the fallback, so an untinted node
+// or edge looks as it did. Decorates the elements the build effect made and
+// never touches the simulation; idempotent, so the build effect and the
+// colour effect both call it.
+function applyTagTints(
+  els: GraphEls,
+  simNodes: readonly SimNode[],
+  tagColors: ReadonlyMap<string, TagColorName>,
+): void {
+  const { lineEls, edgeEndpoints, nodeEls, gradientEls, defs } = els
+
+  const tintOf = new Map<string, string>()
+  for (const n of simNodes) {
+    const name = n.tag ? tagColors.get(n.tag) : undefined
+    if (name) tintOf.set(n.id, tagTintVar(name))
+  }
+
+  for (const n of simNodes) {
+    const g = nodeEls.get(n.id)
+    if (!g) continue
+    const tint = tintOf.get(n.id)
+    if (tint === undefined) {
+      g.style.removeProperty('--node-tint')
+      g.style.removeProperty('--node-tint-hi')
+      continue
+    }
+    g.style.setProperty('--node-tint', n.kind === 'tag' ? tint : discTint(tint))
+    g.style.setProperty('--node-tint-hi', tint)
+  }
+
+  for (let i = 0; i < lineEls.length; i++) {
+    const line = lineEls[i]!
+    const { sourceId, targetId } = edgeEndpoints[i]!
+    const a = tintOf.get(sourceId) ?? null
+    const b = tintOf.get(targetId) ?? null
+    const dropGradient = () => {
+      const grad = gradientEls[i]
+      if (grad) {
+        grad.remove()
+        gradientEls[i] = null
+      }
+      line.style.removeProperty('stroke')
+      line.classList.remove('graph-edge--gradient')
+    }
+    if (a === null && b === null) {
+      dropGradient()
+      line.style.removeProperty('--edge-stroke')
+      line.style.removeProperty('--edge-stroke-hi')
+      continue
+    }
+    if (a === b) {
+      dropGradient()
+      line.style.setProperty('--edge-stroke', stopTint(a!))
+      line.style.setProperty('--edge-stroke-hi', a!)
+      continue
+    }
+    // The ends differ. An untagged end runs from the edge's own grey and
+    // lifts to the accent, as an untinted edge does.
+    let grad = gradientEls[i]
+    if (!grad) {
+      grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
+      grad.setAttribute('id', `edge-gradient-${i}`)
+      grad.setAttribute('class', 'graph-edge-gradient')
+      grad.setAttribute('gradientUnits', 'userSpaceOnUse')
+      for (const attr of ['x1', 'y1', 'x2', 'y2'] as const) {
+        grad.setAttribute(attr, line.getAttribute(attr) ?? '0')
+      }
+      const stopA = document.createElementNS('http://www.w3.org/2000/svg', 'stop')
+      stopA.setAttribute('offset', '0')
+      const stopB = document.createElementNS('http://www.w3.org/2000/svg', 'stop')
+      stopB.setAttribute('offset', '1')
+      grad.append(stopA, stopB)
+      // The line may be mid-hover when a colour changes.
+      grad.classList.toggle('is-highlighted', line.classList.contains('is-highlighted'))
+      grad.classList.toggle('is-subdued', line.classList.contains('is-subdued'))
+      defs.appendChild(grad)
+      gradientEls[i] = grad
+    }
+    grad.style.setProperty('--stop-a', a === null ? 'var(--rule-strong)' : stopTint(a))
+    grad.style.setProperty('--stop-b', b === null ? 'var(--rule-strong)' : stopTint(b))
+    grad.style.setProperty('--stop-a-hi', a ?? 'var(--color-accent)')
+    grad.style.setProperty('--stop-b-hi', b ?? 'var(--color-accent)')
+    const paintServer = `url(#edge-gradient-${i})`
+    if (GRADIENT_VIA_VAR) {
+      line.style.setProperty('--edge-stroke', paintServer)
+      line.style.setProperty('--edge-stroke-hi', paintServer)
+    } else {
+      line.style.removeProperty('--edge-stroke')
+      line.style.removeProperty('--edge-stroke-hi')
+      line.style.stroke = paintServer
+      line.classList.add('graph-edge--gradient')
+    }
+  }
+}
 
 function hashString(s: string): number {
   let h = 2166136261 >>> 0
@@ -109,6 +240,17 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   // the build effect, called from outer effects keyed on the relevant state.
   const applyFocusRef = useRef<((id: string | null) => void) | null>(null)
   const applySearchRef = useRef<((ids: Set<string>) => void) | null>(null)
+  // The elements the build effect made, for the tint effect below. Null
+  // between builds.
+  const graphElsRef = useRef<GraphEls | null>(null)
+  const { byName: tagColors } = useTagColors()
+  // The latest map, for the build effect: it tints what it makes without
+  // depending on the map, which would rebuild the simulation on a colour
+  // change.
+  const tagColorsRef = useRef(tagColors)
+  useEffect(() => {
+    tagColorsRef.current = tagColors
+  }, [tagColors])
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
   // Use getBlockBreadcrumbs (not getBlockAncestors) so property-value
   // orphans — date cells, name cells, anything created inline in a
@@ -284,6 +426,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     // string IDs — d3-force replaces them with SimNode objects once the
     // simulation starts, so reading IDs later requires a typecheck.
     const lineEls: SVGLineElement[] = []
+    const gradientEls: (SVGLinearGradientElement | null)[] = []
     const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
     const adjacency = new Map<string, Set<string>>()
     function linkAdjacency(a: string, b: string) {
@@ -300,6 +443,11 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     }
 
     edgesGroup.innerHTML = ''
+    // The edge gradients live here, so the wipe above takes them too. Where
+    // they sit changes nothing: a gradient in user space takes the
+    // referencing line's, the zoom group's transform included.
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
+    edgesGroup.appendChild(defs)
     for (const e of simEdges) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
       const sourceId = typeof e.source === 'string' ? e.source : (e.source as SimNode).id
@@ -309,6 +457,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       line.setAttribute('class', classes.join(' '))
       edgesGroup.appendChild(line)
       lineEls.push(line)
+      gradientEls.push(null)
       edgeEndpoints.push({ sourceId, targetId })
       linkAdjacency(sourceId, targetId)
       linkAdjacency(targetId, sourceId)
@@ -470,10 +619,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const labelEls = new Map<string, SVGTextElement>()
     nodesGroup.innerHTML = ''
 
+    // A gradient edge's stops switch on the same classes as its line. The
+    // gradient sits in <defs>, inherits from the SVG root and can't read the
+    // line's class, so the toggle reaches both.
     function applyHover(hoveredId: string | null) {
       if (hoveredId === null) {
         for (const g of nodeEls.values()) g.classList.remove('is-highlighted', 'is-subdued')
         for (const line of lineEls) line.classList.remove('is-highlighted', 'is-subdued')
+        for (const grad of gradientEls) grad?.classList.remove('is-highlighted', 'is-subdued')
         return
       }
       const neighbors = adjacency.get(hoveredId) ?? new Set<string>()
@@ -488,6 +641,11 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         const line = lineEls[i]!
         line.classList.toggle('is-highlighted', on)
         line.classList.toggle('is-subdued', !on)
+        const grad = gradientEls[i]
+        if (grad) {
+          grad.classList.toggle('is-highlighted', on)
+          grad.classList.toggle('is-subdued', !on)
+        }
       }
     }
     // The node under the pointer, so pressing Alt while already hovering
@@ -554,6 +712,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       nodeEls.set(n.id, g)
       labelEls.set(n.id, text)
     }
+    graphElsRef.current = { lineEls, edgeEndpoints, nodeEls, gradientEls, defs }
+    applyTagTints(graphElsRef.current, simNodes, tagColorsRef.current)
 
     // Track current zoom level so the tick handler can decide whether to
     // paint label elements (toggled in the zoom 'zoom' handler).
@@ -815,10 +975,23 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         const s = e.source as SimNode
         const t = e.target as SimNode
         const line = lineEls[i]!
-        line.setAttribute('x1', String(s.x ?? 0))
-        line.setAttribute('y1', String(s.y ?? 0))
-        line.setAttribute('x2', String(t.x ?? 0))
-        line.setAttribute('y2', String(t.y ?? 0))
+        const x1 = String(s.x ?? 0)
+        const y1 = String(s.y ?? 0)
+        const x2 = String(t.x ?? 0)
+        const y2 = String(t.y ?? 0)
+        line.setAttribute('x1', x1)
+        line.setAttribute('y1', y1)
+        line.setAttribute('x2', x2)
+        line.setAttribute('y2', y2)
+        // A gradient edge's colour runs from end to end in user space, so
+        // the gradient follows the line.
+        const grad = gradientEls[i]
+        if (grad) {
+          grad.setAttribute('x1', x1)
+          grad.setAttribute('y1', y1)
+          grad.setAttribute('x2', x2)
+          grad.setAttribute('y2', y2)
+        }
       }
       for (const n of simNodes) {
         const g = nodeEls.get(n.id)
@@ -867,6 +1040,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       fitToViewportRef.current = null
       applyFocusRef.current = null
       applySearchRef.current = null
+      graphElsRef.current = null
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
       clearPendingClick()
@@ -879,6 +1053,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       nodesGroup.innerHTML = ''
     }
   }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide])
+
+  // A colour picked while the graph is open tints the elements again, the
+  // simulation untouched. The build effect tints what it makes itself, so a
+  // rebuild for any reason paints coloured from its first frame.
+  useEffect(() => {
+    const els = graphElsRef.current
+    if (els) applyTagTints(els, simNodes, tagColors)
+  }, [tagColors, simNodes, simEdges])
 
   // Apply / clear the focus highlight whenever the prop or the underlying
   // simulation changes. Depends on simNodes so a graph rebuild re-applies
@@ -903,6 +1085,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   if (loading && !data) {
     return <div className="graph-view graph-view--loading">Loading graph…</div>
   }
+
+  // The tooltip's tag glyph and name take the tag's colour through the same
+  // seam as the chip: `--tag-tint` on the element, today's ink as the
+  // fallback.
+  const tooltipTagName = tooltip?.node.tag ? tagColors.get(tooltip.node.tag) : undefined
+  const tooltipTint = tooltipTagName
+    ? ({ '--tag-tint': tagTintVar(tooltipTagName) } as CSSProperties)
+    : undefined
 
   if (data && data.nodes.length === 0) {
     return (
@@ -1021,7 +1211,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           className="graph-tooltip"
           style={{ left: tooltip.pageX + 14, top: tooltip.pageY + 14 }}
         >
-          <div className="graph-tooltip-label">
+          <div className="graph-tooltip-label" style={tooltip.node.kind === 'tag' ? tooltipTint : undefined}>
             {tooltip.node.kind === 'tag' && tooltip.node.tag ? (
               <>
                 <TagIcon className="graph-tooltip-tag-icon" />
@@ -1032,7 +1222,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
             )}
           </div>
           {tooltip.node.kind === 'block' && tooltip.node.tag && (
-            <div className="graph-tooltip-tag">
+            <div className="graph-tooltip-tag" style={tooltipTint}>
               <TagIcon className="graph-tooltip-tag-icon" />
               {displayTagName(tooltip.node.tag)}
             </div>

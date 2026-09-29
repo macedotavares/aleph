@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { MONTH_NAMES, canonicalTagName, generateKeyBetween } from '@aleph/shared'
+import { MONTH_NAMES, canonicalTagName, generateKeyBetween, isTagColorName } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -40,6 +40,7 @@ import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calenda
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
+import { ensureTagColors } from '../services/tag-colors.js'
 
 export interface LoadOptions {
   /**
@@ -104,6 +105,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'tag_properties',
       'property_definitions',
       'block_search_queries',
+      'tag_colors',
       'placements',
       'blocks',
       'org_preamble',
@@ -467,6 +469,7 @@ function loadBlockTree(
   const insertClonePlacement = db.prepare(
     'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
   )
+  const insertTagColor = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
   const insertProp = db.prepare(
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -669,6 +672,12 @@ function loadBlockTree(
 
     if (parentId !== null) {
       insertPlacement.run(randomUUID(), blockId, parentId, nextPosition(parentId), now)
+      // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
+      // under Tags when it is one of the twelve names. Anything else reads as
+      // unset, and the repair pass assigns one the next save writes.
+      if (parentId === TAGS_BLOCK_ID && isTagColorName(block.color)) {
+        insertTagColor.run(blockId, block.color)
+      }
     }
 
     // Group drawer values by key. Two shapes feed in: the legacy one line
@@ -990,6 +999,13 @@ function runRepairPasses(
   //     child of the tag block, a broadcast sourced from the tag block would
   //     clone the container itself onto every tagged block in the workspace.
   ensureTagContainers(db, now)
+
+  // 3b'. Give every tag a colour (docs/plans/tag-colours.md). A tag typed in
+  //      Emacs has no `:COLOR:`, and one with a name outside the twelve reads
+  //      as unset; both take the next colour the walk gives, and the initial
+  //      sync after this load writes it to the file. Idempotent: a tag with
+  //      a colour keeps it.
+  ensureTagColors(db)
 
   // 3c. Remove template copies that were cloned from a system container.
   //

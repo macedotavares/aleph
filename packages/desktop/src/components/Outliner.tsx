@@ -20,6 +20,8 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
+import { TagSettingsRows } from './TagSettingsRows.js'
+import { useIsTagBlock } from '../hooks/useTagColors.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
@@ -133,6 +135,9 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // (`displayTagName`) and stored in the Org form when the title is left
   // (`commitTagName`), as in the Tags outline.
   const isTagTitle = ancestorIds[ancestorIds.length - 1] === TAGS_BLOCK_ID
+  // The block is a named, live tag, whatever the hoist stack says; what
+  // gives the title its Colour row (docs/plans/tag-colours.md).
+  const isTagBlock = useIsTagBlock(blockId)
   const textAtFocus = useRef('')
 
   // Paint initial content exactly once, when the block first loads.
@@ -482,6 +487,10 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         // settings rows it shows as a row anywhere else. Same block, same
         // affordances: the rule the program exists to enforce.
         <PropertySettingsRows propertyId={blockId} />
+      )}
+      {isTagBlock && decoration.editors && (
+        // A tag's Colour row, under its title as under its row.
+        <TagSettingsRows tagId={blockId} />
       )}
       {(tags.length > 0 || tagInputOpen) && (
         <div className="hoist-title-tags">

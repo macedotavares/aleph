@@ -17,6 +17,7 @@ import * as search from '../services/search.js'
 import * as graph from '../services/graph.js'
 import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
+import * as tagColors from '../services/tag-colors.js'
 import * as adhoc from '../services/adhoc-properties.js'
 import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
@@ -55,6 +56,8 @@ export const HANDLERS: Record<string, Handler> = {
   unbind_typed_field_row: (c, x) => blocks.unbindTypedFieldRow(c, a(x, 'bound')),
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
+  list_tag_colors: c => tagColors.listTagColors(c),
+  set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
   search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blocks.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),

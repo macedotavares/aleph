@@ -8,7 +8,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import type { TaskState } from '@aleph/shared'
+import { isTagColorName, type TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -397,6 +397,22 @@ export function loadSerializeData(db: Database): SerializeData {
     else requiredByContainer.set(r.container_id, [key])
   }
 
+  // 9. Tag colours (docs/plans/tag-colours.md), on the live tag blocks: a
+  //    trashed tag keeps its row for undo and is not written; a blank row
+  //    has no heading to carry one.
+  const tagColors = new Map<string, string>()
+  for (const r of db
+    .prepare(
+      'SELECT c.tag_id AS tag_id, c.color AS color FROM tag_colors c ' +
+        'JOIN placements p ON p.block_id = c.tag_id ' +
+        'JOIN blocks b ON b.id = c.tag_id ' +
+        "WHERE p.parent_id = ? AND b.content != '' " +
+        'AND b.id NOT IN (SELECT block_id FROM trash)',
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; color: string }>) {
+    if (isTagColorName(r.color)) tagColors.set(r.tag_id, r.color)
+  }
+
   return {
     blocks,
     tags,
@@ -416,6 +432,7 @@ export function loadSerializeData(db: Database): SerializeData {
     taskStates,
     closedAt,
     planning,
+    tagColors,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }

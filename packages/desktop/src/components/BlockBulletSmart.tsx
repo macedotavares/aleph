@@ -10,9 +10,11 @@ interface BlockBulletSmartProps {
   onHoist: (blockId: string, ancestorIds: string[]) => void
   tinted?: boolean
   // True when the block was seeded by a tag template — bullet is rendered
-  // in a distinct accent color so the user can spot template content at
+  // in the template's tag colour so the user can spot template content at
   // a glance.
   templated?: boolean
+  // The tag's colour for the bullet. Forwarded to BlockBullet.
+  tint?: string | undefined
   // Override the key under which collapse state is stored. Defaults to the
   // bare blockId. Property-value renderings pass a `propvalue:<value-id>`
   // key so their collapse state is scoped to the value field rather than
@@ -33,6 +35,7 @@ export function BlockBulletSmart({
   onHoist,
   tinted,
   templated,
+  tint,
   collapseKey,
   passive,
 }: BlockBulletSmartProps) {
@@ -46,6 +49,7 @@ export function BlockBulletSmart({
       onHoist={() => onHoist(blockId, ancestorIds)}
       tinted={tinted}
       templated={templated}
+      tint={tint}
       passive={passive}
     />
   )

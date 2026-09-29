@@ -291,6 +291,17 @@
   color: var(--ink-muted);
 }
 
+/* A tag chip draws in its tag's colour, read through `--tag-tint`, which
+   `TagChip` sets on itself (docs/plans/tag-colours.md). The wash is one
+   token that both fills read, the resting background here and D27's hover
+   layer below, so the two can't drift. Unset, the tint falls back to the
+   accent and the chip looks as it did. The cross stays `--danger`. */
+.block-tag {
+  --tag-wash: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tag-wash-mix), var(--surface));
+  background: var(--tag-wash);
+  color: var(--tag-tint, var(--accent));
+}
+
 /* A tag chip opens its tag from anywhere on it. On hover the remove cross
    takes the tag icon's slot, and the fill shrinks to the name, leaving the
    cross outside it (D27). The icon and the cross share one slot, centred on
@@ -318,7 +329,7 @@
   inset: 0 0 0 calc(var(--space-2) + 13px);
   z-index: -1;
   border-radius: inherit;
-  background: var(--accent-wash);
+  background: var(--tag-wash);
 }
 
 .chip--warning,
@@ -1020,6 +1031,18 @@
 .settings-popover-item.is-current {
   color: var(--accent);
   font-weight: var(--weight-medium);
+}
+
+/* The dot before a colour's name, in a tag's Colour row and its popover:
+   the tint itself, small enough to read as a mark beside the word. */
+.settings-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  margin-right: var(--space-2);
+  vertical-align: middle;
 }
 
 /* The `required` / `optional` word on a binding row inside a tag's Fields

@@ -30,6 +30,12 @@ export function bridgeBump(topics?: string[]): void {
 export const PROPERTY_DEFINITIONS_TOPIC = 'property-definitions'
 
 /**
+ * The tag colour map (`TagColorsContext`). Every main-process write refreshes
+ * it through `GRAPH_CHANGED_TOPIC`; the picker bumps this one for immediacy.
+ */
+export const TAG_COLORS_TOPIC = 'tag-colors'
+
+/**
  * Any write the main process made, whoever made it. A search node on screen
  * listens to it and runs its query again (`useSearchResults`). The graph
  * view's own `graph` topic is a different one.

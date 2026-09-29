@@ -5,9 +5,11 @@
 // by joining against this table.
 
 import type { Block } from '@aleph/shared'
+import { TAGS_BLOCK_ID } from '@aleph/org'
 import { fieldsParentsOfBlock, reconcileTagFields } from './blocks.js'
 import { AppError, nowMs, toBlock, type BlockRow, type Ctx } from './context.js'
 import { reconcileSubtree } from './library-filing.js'
+import { ensureTagColors } from './tag-colors.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
   const now = nowMs()
@@ -123,6 +125,14 @@ export function restoreBlock(ctx: Ctx, blockId: string): void {
   for (const fields of fieldsParentsOfBlock(ctx, blockId)) reconcileTagFields(ctx, fields)
   // And the subtree is back in the outline, with the places it brings.
   reconcileSubtree(ctx, blockId)
+  // A restored tag is live again. Its colour row survived the trash; one
+  // whose row is gone takes a colour here (docs/plans/tag-colours.md).
+  const isTag =
+    (ctx.db
+      .prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)')
+      .pluck()
+      .get(blockId, TAGS_BLOCK_ID) as number | undefined) ?? 0
+  if (isTag !== 0) ensureTagColors(ctx.db)
 
   ctx.requestOrgSync()
 }

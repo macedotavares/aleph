@@ -67,6 +67,7 @@ import { assertNotIntoLibrary, fileInLibrary, reconcileLibraryFiling } from './l
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
+import { ensureTagColors } from './tag-colors.js'
 import { setValuesTag, valuesTagOf } from './tagged-values.js'
 
 // --- binding helpers --------------------------------------------------------
@@ -144,6 +145,8 @@ export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string
   db.prepare(
     'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
   ).run(placementId, blockId, TAGS_BLOCK_ID, pos, now)
+  // A tag takes its colour when it comes to exist (docs/plans/tag-colours.md).
+  ensureTagColors(db)
   return blockId
 }
 
@@ -564,10 +567,15 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
   // The tag block itself, when it still carries the old name. Renaming the
   // row in the Tags outline has already saved the new one by the time this
   // runs; undo arrives with the block still named `newName`'s inverse.
-  db.prepare(
-    'UPDATE blocks SET content = ?, updated_at = ? WHERE content = ? AND id IN ' +
-      '(SELECT block_id FROM placements WHERE parent_id = ?)',
-  ).run(newName, now, oldName, TAGS_BLOCK_ID)
+  const tagBlocks = db
+    .prepare(
+      'UPDATE blocks SET content = ?, updated_at = ? WHERE content = ? AND id IN ' +
+        '(SELECT block_id FROM placements WHERE parent_id = ?)',
+    )
+    .run(newName, now, oldName, TAGS_BLOCK_ID).changes
+  // A blank Tags row named this way is a tag that just came to exist
+  // (docs/plans/tag-colours.md); a tag with a colour keeps it.
+  if (tagBlocks > 0) ensureTagColors(db)
 
   // Template copies are marked with the tag's name; left alone, the next
   // template sync would not recognise them and seed a second set.
@@ -1525,6 +1533,10 @@ export function updateBlock(
   if (rows === 0) {
     throw AppError.notFound(id)
   }
+
+  // A blank Tags row just named is a tag that came to exist, and takes its
+  // colour here (docs/plans/tag-colours.md).
+  if (isTagRow > 0 && (priorContent ?? '').trim() === '' && content.trim() !== '') ensureTagColors(db)
 
   // If this block is a template source (has copies elsewhere via
   // `template_source_id`), propagate the content change to copies

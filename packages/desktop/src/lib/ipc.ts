@@ -31,6 +31,7 @@ import type {
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
+  TagColor,
   TagSchemaProperty,
   ThemePreference,
   UnlinkedMentions,
@@ -343,6 +344,15 @@ export async function addTag(blockId: string, tag: string): Promise<AddedTag> {
 
 export async function removeTag(blockId: string, tag: string): Promise<void> {
   return invoke<void>('remove_tag', { blockId, tag })
+}
+
+/** Every live tag's colour (docs/plans/tag-colours.md). */
+export async function listTagColors(): Promise<TagColor[]> {
+  return invoke<TagColor[]>('list_tag_colors')
+}
+
+export async function setTagColor(tagId: string, color: string): Promise<void> {
+  return invoke<void>('set_tag_color', { tagId, color })
 }
 
 export async function renameTag(oldName: string, newName: string): Promise<void> {

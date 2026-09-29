@@ -90,6 +90,53 @@
   --warn-wash: #fbf0dc;
   --ok: #1f6b4a;
 
+  /* ── Tag colours ───────────────────────────────────────────────────────
+     Twelve, in OKLCH at one lightness and one chroma, so they differ in hue
+     alone (docs/plans/tag-colours.md). Thirty degrees apart, offset so none
+     sits on the accent (h 272 light, 278 dark; indigo and violet are 12°
+     and 18° off it). The names are hue labels chosen from the dark
+     rendering, and they are written into the user's file for good: here in
+     the light theme amber renders ochre, lime olive and blue a teal-blue.
+     Nobody "fixes" the names later.
+
+     Measured (WCAG, sRGB): text on white 5.4:1 (cyan, the floor) to 6.4:1
+     (rose); on the chip's 10% wash 4.68 to 5.54. The 4.5:1 floor for 12px
+     text holds on every surface. At fixed OKLCH lightness the spread across
+     the wheel is about 1.0:1, so one lightness is right and no hue needs its
+     own. C 0.10 keeps all twelve inside sRGB except cyan, which clips by
+     0.015; the accent is C 0.189, and twelve colours that sit on every
+     tagged row stay quieter than the one accent (direction rule 2).
+
+     No mix toward the accent: in oklch a 10% mix rotates the hues 90° from
+     the accent by 14–17° and leaves the spacing at 27°–63°. The palette
+     adapts to the chrome's tint through the surface: every derived step is
+     a mix toward `--surface` or `--ink`, so a tinted chrome carries into
+     each wash and soft step.
+
+     The steps are mixed in oklab, hue-stable toward a near-neutral (an
+     oklch mix would drag red toward rose on the dark surface, C 0.014
+     h 279). `--tint-soft` is a solid glyph at rest, mixed into the surface;
+     `--tint-press` a line glyph on hover or focus, mixed toward ink;
+     `--tag-wash-mix` the chip's wash. Read through `--tag-tint`, which a
+     tagged row or chip sets; unset, every rule falls back to the accent. */
+  --tag-l: 0.50;
+  --tag-c: 0.10;
+  --tag-red: oklch(var(--tag-l) var(--tag-c) 20);
+  --tag-orange: oklch(var(--tag-l) var(--tag-c) 50);
+  --tag-amber: oklch(var(--tag-l) var(--tag-c) 80);
+  --tag-lime: oklch(var(--tag-l) var(--tag-c) 110);
+  --tag-green: oklch(var(--tag-l) var(--tag-c) 140);
+  --tag-teal: oklch(var(--tag-l) var(--tag-c) 170);
+  --tag-cyan: oklch(var(--tag-l) var(--tag-c) 200);
+  --tag-blue: oklch(var(--tag-l) var(--tag-c) 230);
+  --tag-indigo: oklch(var(--tag-l) var(--tag-c) 260);
+  --tag-violet: oklch(var(--tag-l) var(--tag-c) 290);
+  --tag-magenta: oklch(var(--tag-l) var(--tag-c) 320);
+  --tag-rose: oklch(var(--tag-l) var(--tag-c) 350);
+  --tint-soft: 32%;
+  --tint-press: 22%;
+  --tag-wash-mix: 10%;
+
   /* ── Elevation ─────────────────────────────────────────────────────────
      Three steps, tinted with the ink hue so shadows never look like soot. */
   --shadow-sm: 0 1px 2px rgb(21 22 30 / 0.06), 0 0 0 1px rgb(21 22 30 / 0.04);
@@ -306,6 +353,16 @@
   --warn-wash: #33280f;
   --ok: #62c39b;
 
+  /* Tag colours lift with the accent. L 0.72 sits just above it (0.70) in
+     the band of the status inks (`--danger` 0.718, `--ok` 0.747), so tags
+     read as the same family. Measured: text on `--surface` 6.5 to 7.2:1;
+     on the 14% wash 5.36 to 5.86. The steps rise with the surface. */
+  --tag-l: 0.72;
+  --tag-c: 0.11;
+  --tint-soft: 42%;
+  --tint-press: 26%;
+  --tag-wash-mix: 14%;
+
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
   --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
   --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
@@ -345,6 +402,12 @@
     --warn: #e0b268;
     --warn-wash: #33280f;
     --ok: #62c39b;
+
+    --tag-l: 0.72;
+    --tag-c: 0.11;
+    --tint-soft: 42%;
+    --tint-press: 26%;
+    --tag-wash-mix: 14%;
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
     --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);

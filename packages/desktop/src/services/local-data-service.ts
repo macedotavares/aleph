@@ -22,6 +22,7 @@ import type {
   PropertyValue,
   ReferenceEntry,
   SearchQuery,
+  TagColor,
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
@@ -122,6 +123,9 @@ export interface LocalDataService {
   addTag(blockId: string, tag: string): Promise<AddedTag>
   removeTag(blockId: string, tag: string): Promise<void>
   renameTag(oldName: string, newName: string): Promise<void>
+  /** Every live tag's colour (docs/plans/tag-colours.md). */
+  listTagColors(): Promise<TagColor[]>
+  setTagColor(tagId: string, color: string): Promise<void>
   deleteTag(tag: string): Promise<DeletedTag>
   unbindTypedFieldRow(bound: BoundFieldRow): Promise<void>
   getTagUsage(tag: string): Promise<TagUsage>
@@ -270,6 +274,8 @@ class ElectronLocalDataService implements LocalDataService {
   addTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.addTag(blockId, tag), blockId), blockId) }
   removeTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.removeTag(blockId, tag), blockId), blockId) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
+  listTagColors() { return ipc.listTagColors() }
+  setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   deleteTag(tag: string) { return touchesLibrary(ipc.deleteTag(tag)) }
   unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }

@@ -230,6 +230,11 @@ function writeBlock(
       out.push(`:ID: ${tagBlockId}\n`)
       out.push(`:CREATED: ${formatOrgTimestamp(tagCreated)}\n`)
       out.push(`:UPDATED: ${formatOrgTimestamp(entry?.[2] ?? tagCreated)}\n`)
+      // The tag's colour, after its times (docs/plans/tag-colours.md). Only
+      // a tag block carries one: a `:COLOR:` read on any other heading is
+      // never written back.
+      const color = data.tagColors.get(tagBlockId)
+      if (color !== undefined && color !== '') out.push(`:COLOR: ${color}\n`)
       out.push(':END:\n')
       for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
       // A tag's children are its `Fields` and `Template` containers, which

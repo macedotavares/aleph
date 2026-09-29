@@ -69,6 +69,11 @@ export interface SerializeData {
    * after `CLOSED:` on the same line. Blocks with none are absent.
    */
   planning: Map<string, string>
+  /**
+   * Tag block id -> its colour name (docs/plans/tag-colours.md). Written by
+   * the tag-block writer alone; a tag with none is absent.
+   */
+  tagColors: Map<string, string>
   /** The lines before the first heading, each ending in a newline, or ''. */
   preamble: string
 }
@@ -93,6 +98,7 @@ export function emptySerializeData(): SerializeData {
     taskStates: new Map(),
     closedAt: new Map(),
     planning: new Map(),
+    tagColors: new Map(),
     preamble: '',
   }
 }

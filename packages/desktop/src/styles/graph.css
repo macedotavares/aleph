@@ -9,6 +9,22 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  /* A tinted block disc at rest: the tag's colour mixed into the surface in
+     oklab, at the weight that lands on `--ink-faint` (docs/plans/tag-colours.md,
+     "The palette"). The other rest weights are the same in both themes and
+     live in GraphView.tsx; this one differs, so it is a token with the
+     theme pair tokens.css uses. */
+  --graph-disc-mix: 70%;
+}
+
+:root[data-theme='dark'] .graph-view {
+  --graph-disc-mix: 63%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .graph-view {
+    --graph-disc-mix: 63%;
+  }
 }
 
 /* The graph's background, on a layer that outlives the graph (rendered by
@@ -59,11 +75,33 @@
 
 .graph-edge {
   /* Full strength: lighter than any node, darker than the canvas. At 0.7 it
-     all but vanished into the page. */
-  stroke: var(--rule-strong);
+     all but vanished into the page. `--edge-stroke` is a colour, or the
+     `url(#edge-gradient-N)` of an edge whose ends differ; the transition on
+     stroke can't tween between a colour and a paint server, so a gradient
+     edge snaps between its rest and highlighted stops, which is harmless. */
+  stroke: var(--edge-stroke, var(--rule-strong));
   stroke-width: 1;
   opacity: 1;
   transition: stroke var(--motion-quick) var(--ease-out), opacity var(--motion-quick) var(--ease-out);
+}
+
+/* A gradient edge's stops. The gradient sits in <defs>, so GraphView sets
+   the stop colours on the gradient element itself and toggles
+   `is-highlighted` there as it does on the line. */
+.graph-edge-gradient stop:first-child {
+  stop-color: var(--stop-a);
+}
+
+.graph-edge-gradient stop:last-child {
+  stop-color: var(--stop-b);
+}
+
+.graph-edge-gradient.is-highlighted stop:first-child {
+  stop-color: var(--stop-a-hi);
+}
+
+.graph-edge-gradient.is-highlighted stop:last-child {
+  stop-color: var(--stop-b-hi);
 }
 
 .graph-edge--supertag {
@@ -80,13 +118,23 @@
   transition: stroke-width var(--motion-quick) var(--ease-out), fill var(--motion-quick) var(--ease-out), stroke var(--motion-quick) var(--ease-out);
 }
 
-/* Greyscale defaults — colour-coding is reserved for the hover-highlight
-   state so the graph reads as a calm topology by default. Each level one ink
-   step apart, so nodes, edges and the canvas read as three things: a tagged
-   node, then an untagged one, then the edges. A block is a flat disc with no
-   outline. A tag is a ring with no fill, so the ring is the node itself. */
+/* The rest ladder. Each level one ink step apart, so nodes, edges and the
+   canvas read as three things: a tagged node, then an untagged one, then the
+   edges. A block is a flat disc with no outline. A tag is a ring with no
+   fill, so the ring is the node itself.
+
+   A tagged node and its edges carry the tag's colour at the weight that
+   lands on the same step (docs/plans/tag-colours.md, "The palette"): the
+   disc is the tint mixed into the surface at `--graph-disc-mix` (`--ink-faint`'s
+   lightness), an edge stop the tint at 26% (`--rule-strong`'s L 0.87), and a
+   tag's ring the full tint (L 0.50 against `--ink-muted` 0.46; dark 0.72
+   against 0.71). So the canvas stays a calm topology with colour in it. The
+   mixes are opaque and never `stroke-opacity`: edges cross and stack where
+   dense, and at 0.7 opacity they vanished (`.graph-edge` above). GraphView
+   sets the tints as custom properties; unset, every rule falls back to the
+   ink step, so an untagged node or edge looks as it did. */
 .graph-node--block circle {
-  fill: var(--ink-faint);
+  fill: var(--node-tint, var(--ink-faint));
   stroke: none;
 }
 
@@ -96,7 +144,7 @@
 
 .graph-node--tag circle {
   fill: transparent;
-  stroke: var(--ink-muted);
+  stroke: var(--node-tint, var(--ink-muted));
 }
 
 .graph-node--tag:hover circle {
@@ -125,23 +173,23 @@
   fill: var(--ink-muted);
 }
 
-/* Hover-highlight: the hovered node and its 1-hop neighbours light up in
-   the accent colour; everything else is dimmed so the local subgraph
-   reads at a glance. */
+/* Hover-highlight: the hovered node and its 1-hop neighbours light up,
+   a tinted one in its full tint (label too) and the rest in the accent;
+   everything else is dimmed so the local subgraph reads at a glance. */
 .graph-node.is-subdued {
   opacity: 0.5;
 }
 
 .graph-node.is-highlighted.graph-node--block circle {
-  fill: var(--color-accent);
+  fill: var(--node-tint-hi, var(--color-accent));
 }
 
 .graph-node.is-highlighted.graph-node--tag circle {
-  stroke: var(--color-accent);
+  stroke: var(--node-tint-hi, var(--color-accent));
 }
 
 .graph-node.is-highlighted .graph-node-label {
-  fill: var(--color-accent);
+  fill: var(--node-tint-hi, var(--color-accent));
 }
 
 .graph-edge.is-subdued {
@@ -149,8 +197,15 @@
 }
 
 .graph-edge.is-highlighted {
-  stroke: var(--color-accent);
+  stroke: var(--edge-stroke-hi, var(--color-accent));
+  stroke-width: 2;
   opacity: 1;
+}
+
+/* The fallback for a gradient edge (GRADIENT_VIA_VAR false in GraphView):
+   its stroke is set inline, so the highlight changes only the width. */
+.graph-edge--gradient.is-highlighted {
+  stroke-width: 2;
 }
 
 /* Its look is the app's tooltip (primitives.css, design-system D26). */
@@ -166,10 +221,12 @@
   gap: 4px;
 }
 
+/* The tag glyph and name take the tag's colour through `--tag-tint`, set on
+   the element by GraphView, with today's ink as the fallback. */
 .graph-tooltip-tag {
   margin-top: 4px;
   font-size: var(--text-xs);
-  color: var(--ink-ghost);
+  color: var(--tag-tint, var(--ink-ghost));
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -177,6 +234,12 @@
 
 .graph-tooltip-tag-icon {
   font-size: var(--text-base);
+}
+
+/* A tag node's tooltip names the tag in its label; the glyph there takes
+   the tint too. */
+.graph-tooltip-label .graph-tooltip-tag-icon {
+  color: var(--tag-tint, currentColor);
 }
 
 /* Anchored bottom-right so the floating titlebar doesn't blur over it. */

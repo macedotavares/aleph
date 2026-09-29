@@ -39,6 +39,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 - **Writes:** `:ID:` and `:CREATED:` first, then reserved keys, then one line per value (`org/serialize.ts:178-206`). User keys are lowercase slugs, `slug@1a2b3c4d` on a collision, `prop@<uuid>` in legacy files (`org/slugify.ts:40-79`). Unknown keys such as `:CUSTOM_ID:` are kept verbatim (`main/org-sync/serialize-data.ts:262-267`).
 - **Org:** valid drawers that fold to one line **(Org)**. Org compares keys without case **(Org)**; Aleph's reserved list is case-sensitive (`org/types.ts:70-90`). A user property named Created, ID, Type or Kind shares a key with Aleph's own in Emacs, and Category, Visibility, Todo, Tags, Priority or Scheduled mean something there **(Org)**.
 - **Verdict:** the drawer is fine; the collisions are adaptable.
+- **`COLOR`, since 2026-09-30:** a tag block's colour, `:COLOR: teal`, one of twelve names, written after `:UPDATED:` (`org/serialize.ts`, `docs/plans/tag-colours.md`). The key is reserved, so a hand-written `:COLOR:` on an ordinary heading no longer round-trips as an ad-hoc property; it is read, ignored off a tag block, and dropped at the next save. That is the trade-off taken. A user property named `color` serializes as `:color:` and is safe, since the check is case-sensitive like every reserved key. A value outside the twelve reads as unset, and the next save writes the assigned name.
 
 ### Property values
 

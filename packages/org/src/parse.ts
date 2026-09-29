@@ -130,6 +130,7 @@ interface Accum {
   queryJson: string | null
   templateTag: string | null
   templateSourceId: string | null
+  color: string | null
   noteLines: string[]
   task: TaskState | null
   closedAt: number | null
@@ -160,6 +161,7 @@ function emptyAccum(): Accum {
     queryJson: null,
     templateTag: null,
     templateSourceId: null,
+    color: null,
     noteLines: [],
     task: null,
     closedAt: null,
@@ -201,6 +203,7 @@ export function parse(content: string): OrgBlock[] {
       queryJson: cur.queryJson,
       templateTag: cur.templateTag,
       templateSourceId: cur.templateSourceId,
+      color: cur.color,
       note: normalizeNote(cur.noteLines.join('\n')),
       task: cur.task,
       closedAt: cur.closedAt,
@@ -317,6 +320,11 @@ export function parse(content: string): OrgBlock[] {
         cur.templateTag = emptyToNull(t.slice(':TEMPLATE_TAG:'.length))
       } else if (t.startsWith(':TEMPLATE_SOURCE:')) {
         cur.templateSourceId = emptyToNull(t.slice(':TEMPLATE_SOURCE:'.length))
+      } else if (t.startsWith(':COLOR:')) {
+        // A tag block's colour (docs/plans/tag-colours.md). Reserved, so it
+        // needs its own arm: the generic branch below drops a reserved key
+        // it has no arm for.
+        cur.color = emptyToNull(t.slice(':COLOR:'.length))
       } else if (t.startsWith(':')) {
         const rest = t.slice(1)
         const colon = rest.indexOf(':')

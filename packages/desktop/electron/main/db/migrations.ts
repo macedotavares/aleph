@@ -302,6 +302,14 @@ export function runMigrations(db: Database): void {
   // V25: the lines before the file's first heading (`#+title:`), which
   // belong to no block. One row at most (change 1).
   db.exec('CREATE TABLE IF NOT EXISTS org_preamble (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL);')
+  // V26: a tag's colour (docs/plans/tag-colours.md), keyed by the tag block's
+  // id so a rename moves nothing. A trashed tag keeps its row, which is what
+  // lets undo bring the colour back; the cascade is a safety net for a hard
+  // delete. Rebuilt from the file at every load, like the other org-derived
+  // tables.
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS tag_colors (tag_id TEXT PRIMARY KEY REFERENCES blocks(id) ON DELETE CASCADE, color TEXT NOT NULL);',
+  )
 
   if (version < schema.SCHEMA_VERSION) {
     db.prepare('DELETE FROM schema_version').run()

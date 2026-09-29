@@ -1,0 +1,200 @@
+// Tag colours, end to end (docs/plans/tag-colours.md).
+//
+// A tag with no `:COLOR:` gets one at load, in placement order under Tags:
+// the first takes red, the second orange, and the initial sync writes both
+// to the file. The colour shows on the tag's chip and on the tagged row's
+// bullet at first paint, a row with two tags blends them, the Colour row on
+// the tag's page changes it and a reopen keeps it, and the graph fills the
+// tagged block's disc with it and runs a gradient along an edge whose ends
+// differ.
+//
+// Every colour is compared against a probe element carrying the same CSS
+// expression, so the assertions hold whatever the tokens' values are.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import type { Page } from 'playwright'
+
+const STAMP = '[2026-09-30 Wed 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+
+const ALPHA_ROW = 'ab000000-0000-4000-a000-000000000001'
+const BETA_ROW = 'ab000000-0000-4000-a000-000000000002'
+const BOTH_ROW = 'ab000000-0000-4000-a000-000000000003'
+const PLAIN_ROW = 'ab000000-0000-4000-a000-000000000004'
+const ALPHA_TAG = 'ab000000-0000-4000-a000-0000000000a1'
+const BETA_TAG = 'ab000000-0000-4000-a000-0000000000b1'
+
+/** Home holds three tagged rows and a plain one the alpha row links to. Neither tag has a colour. */
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha row [[id:${PLAIN_ROW}][Plain row]]  :alpha:
+${drawer(ALPHA_ROW)}*** Beta row  :beta:
+${drawer(BETA_ROW)}*** Both row  :alpha:beta:
+${drawer(BOTH_ROW)}*** Plain row
+${drawer(PLAIN_ROW)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** alpha
+${drawer(ALPHA_TAG)}*** beta
+${drawer(BETA_TAG)}`
+
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+function row(page: Page, blockId: string) {
+  return page
+    .locator('.outline-item-row')
+    .filter({ has: page.locator(`.block-editor-input[data-block-id="${blockId}"]`) })
+    .first()
+}
+
+/**
+ * A CSS colour expression, as the browser resolves it on an element under
+ * `root` (the document body unless a scoped token is needed). Both sides of
+ * every comparison go through `getComputedStyle`, so the strings match
+ * whatever colour space Chromium serialises to.
+ */
+async function resolve(page: Page, expr: string, root = 'body'): Promise<string> {
+  return page.evaluate(([expr, root]) => {
+    const host = document.querySelector(root)!
+    const probe = document.createElement('span')
+    probe.style.color = expr
+    host.appendChild(probe)
+    const out = getComputedStyle(probe).color
+    probe.remove()
+    return out
+  }, [expr, root] as const)
+}
+
+const soft = (tint: string) => `color-mix(in oklab, ${tint} var(--tint-soft), var(--surface))`
+
+async function colorOf(page: Page, blockId: string) {
+  const r = row(page, blockId)
+  return {
+    chip: await r.locator('.block-tag-name').first().evaluate(el => getComputedStyle(el).color),
+    bullet: await r.locator('.outline-item-bullet').first().evaluate(el => getComputedStyle(el).color),
+  }
+}
+
+test('the first two tags take red and orange, on the chip, the bullet and in the file', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await expect(row(page, ALPHA_ROW).locator('.block-tag-name')).toHaveText(['alpha'])
+
+    const red = await resolve(page, 'var(--tag-red)')
+    const orange = await resolve(page, 'var(--tag-orange)')
+    expect(red).not.toBe(orange)
+
+    // The chip's name is the full tint; a solid bullet at rest is the soft
+    // step and lifts to the full tint under the pointer.
+    const alpha = await colorOf(page, ALPHA_ROW)
+    expect(alpha.chip).toBe(red)
+    expect(alpha.bullet).toBe(await resolve(page, soft('var(--tag-red)')))
+    const beta = await colorOf(page, BETA_ROW)
+    expect(beta.chip).toBe(orange)
+    expect(beta.bullet).toBe(await resolve(page, soft('var(--tag-orange)')))
+
+    const bullet = row(page, ALPHA_ROW).locator('.outline-item-bullet').first()
+    await bullet.hover()
+    expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(red)
+    await page.mouse.move(0, 0)
+
+    // Two tags blend into a colour that is neither.
+    const both = await colorOf(page, BOTH_ROW)
+    expect(both.bullet).not.toBe(alpha.bullet)
+    expect(both.bullet).not.toBe(beta.bullet)
+
+    // The initial sync wrote the assignment to the file.
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* alpha\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: red\n/)
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* beta\n:PROPERTIES:\n:ID: [^\n]+\n:CREATED: [^\n]+\n:UPDATED: [^\n]+\n:COLOR: orange\n/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the Colour row changes the tag, and a reopen keeps it', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    let page = ws.page
+    await gotoSection(page, 'Home')
+    const teal = await resolve(page, 'var(--tag-teal)')
+
+    // The chip opens the tag's page, where the Colour row sits under the title.
+    await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
+    const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/red/i)
+
+    await colourRow.locator('.settings-row-value').click()
+    await page.locator('.settings-popover').getByText('Teal', { exact: true }).click()
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
+    // The swatch before the word is the tint itself.
+    expect(await colourRow.locator('.settings-swatch').evaluate(el => getComputedStyle(el).backgroundColor)).toBe(teal)
+
+    await gotoSection(page, 'Home')
+    expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
+    await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
+    expect(org(ws)).not.toContain(':COLOR: red\n')
+
+    page = await ws.reopen()
+    await gotoSection(page, 'Home')
+    expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
+    expect(org(ws)).toContain(':COLOR: teal\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradient', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    const alphaNode = page.locator(`[data-graph-node="${ALPHA_ROW}"]`)
+    await expect(alphaNode).toBeVisible()
+    await page.waitForTimeout(2500) // the layout settles
+
+    // `--graph-disc-mix` lives on `.graph-view`, so the probe sits inside it.
+    const disc = await resolve(page, 'color-mix(in oklab, var(--tag-red) var(--graph-disc-mix), var(--surface))', '.graph-view')
+    expect(await alphaNode.locator('circle').evaluate(el => getComputedStyle(el).fill)).toBe(disc)
+    const ring = page.locator('[data-graph-node="tag:alpha"] circle')
+    expect(await ring.evaluate(el => getComputedStyle(el).stroke)).toBe(await resolve(page, 'var(--tag-red)'))
+
+    // The line between the alpha row and the plain row: its ends are the two
+    // nodes' positions, read in the same task as the lines' endpoints.
+    const edge = await page.evaluate(([a, b]) => {
+      const at = (id: string) => {
+        const m = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(
+          document.querySelector(`[data-graph-node="${id}"]`)!.getAttribute('transform') ?? '',
+        )!
+        return [Number(m[1]), Number(m[2])] as const
+      }
+      const [ax, ay] = at(a)
+      const [bx, by] = at(b)
+      const near = (x: string | null, y: string | null, px: number, py: number) =>
+        x !== null && y !== null && Math.abs(Number(x) - px) < 1e-6 && Math.abs(Number(y) - py) < 1e-6
+      for (const line of document.querySelectorAll<SVGLineElement>('.graph-edge')) {
+        const x1 = line.getAttribute('x1'), y1 = line.getAttribute('y1')
+        const x2 = line.getAttribute('x2'), y2 = line.getAttribute('y2')
+        const forward = near(x1, y1, ax, ay) && near(x2, y2, bx, by)
+        const backward = near(x1, y1, bx, by) && near(x2, y2, ax, ay)
+        if (!forward && !backward) continue
+        const stroke = getComputedStyle(line).stroke
+        const ref = /url\("?#([^")]+)"?\)/.exec(stroke)
+        const grad = ref ? document.getElementById(ref[1]!) : null
+        const stops = grad ? [...grad.querySelectorAll('stop')].map(s => getComputedStyle(s).stopColor) : []
+        return { stroke, gradient: grad?.tagName ?? null, stops }
+      }
+      return null
+    }, [ALPHA_ROW, PLAIN_ROW] as const)
+    expect(edge).not.toBeNull()
+    expect(edge!.stroke.startsWith('url(')).toBe(true)
+    expect(edge!.gradient).toBe('linearGradient')
+    expect(edge!.stops).toHaveLength(2)
+    expect(edge!.stops[0]).not.toBe(edge!.stops[1])
+  } finally {
+    await ws.close()
+  }
+})

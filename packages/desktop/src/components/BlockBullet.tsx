@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react'
+import type { CSSProperties } from 'react'
 import { isLineGlyph, type BulletGlyph } from '../lib/bullet-glyph.js'
 import { BulletShape } from './BulletShape.js'
 
@@ -9,12 +10,16 @@ interface BlockBulletProps {
   glyph: BulletGlyph
   onToggleCollapse: () => void
   onHoist: () => void
-  // When true, the bullet takes on the tag accent color so tagged rows
-  // are scannable at a glance.
+  // When true, the bullet takes on the tag colour so tagged rows are
+  // scannable at a glance.
   tinted?: boolean | undefined
-  // When true, the bullet renders in the template accent color — flags
+  // When true, the bullet renders in the template's tag colour — flags
   // blocks that were seeded by tag-template application.
   templated?: boolean | undefined
+  // The tag's colour, a CSS colour expression, set as `--tag-tint` on the
+  // wrapper: the tinted rules read it and fall back to the accent when it is
+  // unset (docs/plans/tag-colours.md). Several tags arrive as one blend.
+  tint?: string | undefined
   // Drop the pointer cursor on hover. Used by the in-place portal panel,
   // where the bullet's single-click toggle is suppressed and there's no
   // useful interaction to advertise.
@@ -29,6 +34,7 @@ export function BlockBullet({
   onHoist,
   tinted = false,
   templated = false,
+  tint,
   passive = false,
 }: BlockBulletProps) {
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -90,8 +96,9 @@ export function BlockBullet({
   const bulletClasses = ['outline-item-bullet']
   if (isLineGlyph(glyph)) bulletClasses.push('is-line')
   if (passive) bulletClasses.push('is-passive')
+  const style = tint !== undefined ? ({ '--tag-tint': tint } as CSSProperties) : undefined
   return (
-    <span className={wrapperClasses.join(' ')}>
+    <span className={wrapperClasses.join(' ')} style={style}>
       <span
         className={bulletClasses.join(' ')}
         data-glyph={glyph}
