@@ -5,6 +5,7 @@ import { contentToPlainText } from '../lib/render-links.js'
 import { dayContextFromAncestors, formatDayNodeLabel } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
+import { Icon } from './Icon.js'
 
 // The anchors' names, one map for the app (`@aleph/shared`).
 const ROOT_LABELS = ANCHOR_LABELS
@@ -96,7 +97,7 @@ export function ListedBlockEntry({
                 >
                   {truncated}
                 </button>
-                <span className="references-entry-breadcrumb-sep">›</span>
+                <span className="references-entry-breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
               </span>
             )
           })}

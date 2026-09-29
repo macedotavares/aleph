@@ -10,6 +10,7 @@ import { useBlock } from '../hooks/useBlock.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
 import { formatPropertyName } from '../lib/property-display.js'
+import { Icon } from './Icon.js'
 
 // The anchors' names, one map for the app (`@aleph/shared`).
 const ROOT_LABELS = ANCHOR_LABELS
@@ -120,7 +121,7 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext 
               isTag={hoistStack[c.index - 1] === TAGS_BLOCK_ID}
               onClick={() => onNavigate(c.index)}
             />
-            <span className="breadcrumb-sep">›</span>
+            <span className="breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
           </span>
         )
       })}
@@ -135,7 +136,7 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext 
               </span>
             )
           })()}
-          <span className="breadcrumb-sep">›</span>
+          <span className="breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
         </span>
       )}
     </nav>

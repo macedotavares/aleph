@@ -20,8 +20,8 @@ interface IconProps<N extends IconName> {
 }
 
 export function Icon<N extends IconName>({ name, size, filled = false, className }: IconProps<N>) {
-  const drawing = FLUENT_ICONS[name][size] as { regular: string; filled?: string }
-  const d = filled && drawing.filled !== undefined ? drawing.filled : drawing.regular
+  const drawing = FLUENT_ICONS[name][size] as { regular: readonly string[]; filled?: readonly string[] }
+  const paths = filled && drawing.filled !== undefined ? drawing.filled : drawing.regular
   return (
     <svg
       className={className ? `icon ${className}` : 'icon'}
@@ -32,7 +32,7 @@ export function Icon<N extends IconName>({ name, size, filled = false, className
       aria-hidden="true"
       focusable="false"
     >
-      <path d={d} />
+      {paths.map((d) => <path key={d} d={d} />)}
     </svg>
   )
 }

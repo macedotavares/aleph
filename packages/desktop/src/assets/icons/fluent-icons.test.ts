@@ -9,7 +9,7 @@ const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, 'icons.man
   icons: Record<string, Record<string, string[]>>
 }
 
-function shape(icons: Record<string, Record<string, Record<string, string>>>) {
+function shape(icons: Record<string, Record<string, Record<string, readonly string[]>>>) {
   return Object.fromEntries(
     Object.entries(icons).map(([name, sizes]) => [
       name,
@@ -26,13 +26,16 @@ describe('the Fluent icon set', () => {
         Object.fromEntries(Object.entries(sizes).map(([size, variants]) => [size, [...variants].sort()])),
       ]),
     )
-    expect(shape(FLUENT_ICONS as unknown as Record<string, Record<string, Record<string, string>>>)).toEqual(want)
+    expect(shape(FLUENT_ICONS as unknown as Record<string, Record<string, Record<string, readonly string[]>>>)).toEqual(want)
   })
 
   it('has path data in every drawing', () => {
-    for (const sizes of Object.values(FLUENT_ICONS as unknown as Record<string, Record<string, Record<string, string>>>)) {
+    for (const sizes of Object.values(FLUENT_ICONS as unknown as Record<string, Record<string, Record<string, readonly string[]>>>)) {
       for (const variants of Object.values(sizes)) {
-        for (const d of Object.values(variants)) expect(d).toMatch(/^M/)
+        for (const paths of Object.values(variants)) {
+          expect(paths.length).toBeGreaterThan(0)
+          for (const d of paths) expect(d).toMatch(/^[Mm]/)
+        }
       }
     }
   })
