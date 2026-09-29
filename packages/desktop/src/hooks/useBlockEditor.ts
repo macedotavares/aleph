@@ -10,11 +10,13 @@ import {
   getCursorOffset,
   getSelectionRange,
   insertPillAtCursor,
+  linkifyAfterInput,
   serializeEditorDOM,
   setCursorAt,
   setCursorAtEnd,
   setEditorContent,
   splitAtCursor,
+  syncAutoLinks,
 } from '../lib/editor-dom.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { ringRowBell } from '../lib/row-bell.js'
@@ -376,6 +378,8 @@ export function useBlockEditor({
   const handleEditorBlur = useCallback(() => {
     const el = divRef.current
     if (!el) return
+    // Leaving the row ends the word being typed: a URL there is a link now.
+    syncAutoLinks(el, null)
     const content = serializeEditorDOM(el)
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
@@ -626,7 +630,7 @@ export function useBlockEditor({
     [ctx, divRef, closeMention, closeTag, closeTypingRun, selectRowFrom],
   )
 
-  const handleInput = useCallback(() => {
+  const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
     const el = divRef.current
     if (!el) return
     // Ensure a trailing text node when the last child is an atomic
@@ -692,6 +696,9 @@ export function useBlockEditor({
       if (isTagOpenRef.current) closeTag()
     }
 
+    // A URL becomes a link once its word is done (a space after it).
+    linkifyAfterInput(el, { event: e.nativeEvent })
+
     // Update the active typing run with the latest serialized content. The
     // coalescer commits a single updateBlock command at flush time (idle /
     // blur / structural action / before any undo); we keep `after` current
@@ -725,6 +732,8 @@ export function useBlockEditor({
         // A single row takes several lines as one, joined by spaces.
         const text = lines.length === 1 ? lines[0] : lines.map((l) => l.trim()).filter((l) => l !== '').join(' ')
         document.execCommand('insertText', false, text)
+        // A pasted URL arrives whole: it is a link at once.
+        linkifyAfterInput(el, { wrapAll: true })
         return
       }
 

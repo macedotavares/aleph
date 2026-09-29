@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { formatOrgLink, unescapeOrgLabel } from '@aleph/shared'
-import { linkifyTextToHtml, splitUrlSegments } from './render-links.js'
+import { AUTO_LINK_HINT, linkifyTextToHtml, splitUrlSegments } from './render-links.js'
 
 // A label may hold a `]` that Org's escape follows with a zero-width space
 // (`escapeOrgLabel`); an unescaped `]]` still ends it.
@@ -123,8 +123,113 @@ function appendLinkifiedText(parent: Node, text: string): void {
 function buildAutoLink(url: string): HTMLSpanElement {
   const span = document.createElement('span')
   span.className = 'auto-link'
+  span.title = AUTO_LINK_HINT
   span.textContent = url
   return span
+}
+
+function isAutoLink(node: Node): boolean {
+  return node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).classList.contains('auto-link')
+}
+
+type Segment = { kind: 'text' | 'url'; value: string }
+
+/** Adjacent text segments as one, empty ones dropped. An empty link stays,
+ * so a span the browser emptied is noticed and removed. */
+function mergeText(segments: Segment[]): Segment[] {
+  const out: Segment[] = []
+  for (const seg of segments) {
+    if (seg.kind === 'text' && seg.value === '') continue
+    const last = out[out.length - 1]
+    if (seg.kind === 'text' && last?.kind === 'text') last.value += seg.value
+    else out.push({ ...seg })
+  }
+  return out
+}
+
+/**
+ * Bring the `.auto-link` spans in line with the text, after an edit the
+ * browser made itself: typing, a paste, a deletion. `setEditorContent`
+ * wraps URLs when it writes a row, and typed text never passes through it,
+ * so a typed URL stayed plain until the row was drawn again.
+ *
+ * `typingAt` is the caret's visible offset while the user types. The word
+ * it sits in is still being typed, so a URL there stays plain until a
+ * space, Enter or leaving the row ends the word; without that, `https://www.`
+ * would flash in and out of a link at every dot. Null links every URL.
+ *
+ * Only text nodes and `.auto-link` spans are touched, and only a run that
+ * differs from what its text asks for. Pills are left alone, and the text
+ * never changes, so neither does the content. Returns whether the DOM
+ * changed; the caller puts the caret back.
+ */
+export function syncAutoLinks(el: HTMLElement, typingAt: number | null): boolean {
+  let changed = false
+  let offset = 0
+  let run: ChildNode[] = []
+  let runStart = 0
+  const flush = () => {
+    if (run.length > 0 && syncRun(el, run, typingAt === null ? null : typingAt - runStart)) changed = true
+    run = []
+  }
+  for (const node of Array.from(el.childNodes)) {
+    if (node.nodeType === Node.TEXT_NODE || isAutoLink(node)) {
+      if (run.length === 0) runStart = offset
+      run.push(node)
+    } else {
+      flush()
+    }
+    offset += (node.textContent ?? '').length
+  }
+  flush()
+  return changed
+}
+
+/** One run of text nodes and links between pills; `caret` is run-relative. */
+function syncRun(el: HTMLElement, run: ChildNode[], caret: number | null): boolean {
+  const text = run.map(n => n.textContent ?? '').join('')
+  // The word under the caret: from the whitespace before it to the one after.
+  let wordStart = -1
+  let wordEnd = -1
+  if (caret !== null && caret >= 0 && caret <= text.length) {
+    wordStart = caret
+    while (wordStart > 0 && !/\s/.test(text[wordStart - 1]!)) wordStart--
+    wordEnd = caret
+    while (wordEnd < text.length && !/\s/.test(text[wordEnd]!)) wordEnd++
+  }
+  let at = 0
+  const want = mergeText(splitUrlSegments(text).map(seg => {
+    const start = at
+    at += seg.value.length
+    const typing = seg.kind === 'url' && start < wordEnd && at > wordStart
+    return typing ? { kind: 'text' as const, value: seg.value } : seg
+  }))
+  const have = mergeText(run.map(n => ({
+    kind: isAutoLink(n) ? 'url' as const : 'text' as const,
+    value: n.textContent ?? '',
+  })))
+  if (want.length === have.length && want.every((w, i) => w.kind === have[i]!.kind && w.value === have[i]!.value)) {
+    return false
+  }
+  const before = run[run.length - 1]!.nextSibling
+  for (const n of run) n.remove()
+  for (const seg of want) {
+    el.insertBefore(seg.kind === 'url' ? buildAutoLink(seg.value) : document.createTextNode(seg.value), before)
+  }
+  return true
+}
+
+/**
+ * `syncAutoLinks` after an input, with the caret kept where it was.
+ * Skipped mid-composition, where the IME owns the text node (a dead key's
+ * accent waiting for its letter). `wrapAll` links the URL under the caret
+ * too, for a paste, which arrives whole.
+ */
+export function linkifyAfterInput(el: HTMLElement, opts: { event?: Event; wrapAll?: boolean } = {}): void {
+  if ((opts.event as InputEvent | undefined)?.isComposing) return
+  const caret = getCursorOffsetWithin(el)
+  const changed = syncAutoLinks(el, opts.wrapAll ? null : caret ?? null)
+  if (changed && caret !== undefined) setCursorAt(el, caret)
 }
 
 /** If the last child is a pill, append a zero-width-space text node so

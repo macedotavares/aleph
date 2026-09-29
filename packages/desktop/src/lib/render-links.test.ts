@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AUTO_LINK_HINT,
   contentToPlainText,
   linkifyTextToHtml,
   normalizeAutoLinkUrl,
@@ -129,13 +130,13 @@ describe('splitUrlSegments', () => {
 describe('linkifyTextToHtml', () => {
   it('wraps detected URLs in `.auto-link` spans', () => {
     const html = linkifyTextToHtml('visit example.com today')
-    expect(html).toContain('<span class="auto-link">example.com</span>')
+    expect(html).toContain(`<span class="auto-link" title="${AUTO_LINK_HINT}">example.com</span>`)
   })
 
   it('escapes HTML in non-URL text', () => {
     const html = linkifyTextToHtml('1 < 2 see foo.com')
     expect(html).toContain('1 &lt; 2 see')
-    expect(html).toContain('<span class="auto-link">foo.com</span>')
+    expect(html).toContain(`<span class="auto-link" title="${AUTO_LINK_HINT}">foo.com</span>`)
   })
 
   it('escapes HTML inside URL text too', () => {

@@ -548,7 +548,9 @@ A block's text is Org heading text: plain text, with links inside it.
 - **A reference** is `[[ref:uuid][label]]`, written only as a whole heading:
   an @-mention's clone, or a binding in a tag's `Fields` (§7.1).
 - **A web address** in the text is recognised on screen and opens in the
-  browser on Cmd+click. It stays plain text in the file.
+  browser on Cmd+click, which its tooltip says. A typed address becomes a
+  link once its word ends (a space, Enter, or leaving the row); a pasted
+  one at once. It stays plain text in the file.
 - **Inline markup** (`*bold*`, `/italic/`, `=code=`) is not built.
 
 Heading text never holds a line break; a paste of several lines becomes

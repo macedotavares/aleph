@@ -14,6 +14,10 @@ export function escapeHtml(s: string): string {
 
 import { UNTITLED_SEARCH_LABEL, unescapeOrgLabel } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
+import { IS_MAC } from './keys.js'
+
+/** A URL link's tooltip: a plain click edits it, so say how it opens. */
+export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl-click to open'
 
 // URL detection runs in three branches (tried in regex-alternative order
 // — leftmost wins, lastIndex advances past the consumed text):
@@ -96,7 +100,7 @@ export function linkifyTextToHtml(text: string): string {
   return splitUrlSegments(text)
     .map((seg) =>
       seg.kind === 'url'
-        ? `<span class="auto-link">${escapeHtml(seg.value)}</span>`
+        ? `<span class="auto-link" title="${escapeHtml(AUTO_LINK_HINT)}">${escapeHtml(seg.value)}</span>`
         : escapeHtml(seg.value),
     )
     .join('')

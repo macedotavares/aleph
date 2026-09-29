@@ -1849,10 +1849,10 @@ export function OutlineItem({
     if (row?.getAttribute('data-placement-id') === placementId) ctx.settleMove(item.block.id)
   }, [ctx, item.block.id, placementId, placementPosition])
 
-  const handleInputWithCloneWarning = useCallback(() => {
+  const handleInputWithCloneWarning = useCallback((e: React.FormEvent<HTMLDivElement>) => {
     editedSinceFocusRef.current = true
     tickCloneWarning()
-    handleInput()
+    handleInput(e)
     // Re-evaluate the sole-link state from live DOM so the row flips
     // into / out of the virtual-pill visual on the same input tick
     // — no waiting for the 300ms autosave roundtrip.

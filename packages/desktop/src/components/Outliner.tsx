@@ -34,7 +34,7 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
-import { deleteTagQuery, deleteVisibleRange, getCursorOffset, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent } from '../lib/editor-dom.js'
+import { deleteTagQuery, deleteVisibleRange, getCursorOffset, linkifyAfterInput, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, syncAutoLinks } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { isModKey } from '../lib/keys.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -168,7 +168,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     tagAnchorRef.current = -1
   }, [])
 
-  const handleInput = useCallback(() => {
+  const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
     const el = ref.current
     if (!el) return
     // Detect # query at the caret. Visible text is what the user sees and
@@ -193,6 +193,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     } else if (tagAnchorRef.current !== -1) {
       closeTag()
     }
+    // A URL becomes a link once its word is done, as in a row.
+    linkifyAfterInput(el, { event: e.nativeEvent })
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -211,6 +213,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const handleBlur = useCallback(() => {
     const el = ref.current
     if (!el) return
+    syncAutoLinks(el, null)
     const content = serializeEditorDOM(el)
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
@@ -452,6 +455,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
             if (text == null) return
             e.preventDefault()
             document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '))
+            linkifyAfterInput(e.currentTarget, { wrapAll: true })
           }}
         />
       </BlockTitleText>

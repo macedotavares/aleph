@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM } from './editor-dom.js'
+import { deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, syncAutoLinks } from './editor-dom.js'
 
 const ZWSP = '​'
 
@@ -190,5 +190,73 @@ describe('a link label that holds a ]', () => {
     pill.textContent = 'a]]b]'
     el.appendChild(pill)
     expect(serializeEditorDOM(el)).toBe(`[[id:W][a]${ZWSP}]b]${ZWSP}]]`)
+  })
+})
+
+// Typed text never passes through setEditorContent, so the links are
+// brought in line with the text after each input and on leaving the row.
+describe('syncAutoLinks', () => {
+  // The editor's children as `text` and `[link]`, for compact assertions.
+  function shape(el: HTMLElement): string {
+    return Array.from(el.childNodes).map(n =>
+      (n as HTMLElement).classList?.contains('auto-link') ? `[${n.textContent}]`
+        : (n as HTMLElement).classList?.contains('inline-link') ? `<${n.textContent}>`
+        : n.textContent,
+    ).join('|')
+  }
+  function typed(text: string): HTMLDivElement {
+    const el = makeEditor()
+    el.appendChild(document.createTextNode(text))
+    return el
+  }
+
+  it('links a URL once a space ends it', () => {
+    const el = typed('see https://x.com ')
+    expect(syncAutoLinks(el, 18)).toBe(true)
+    expect(shape(el)).toBe('see |[https://x.com]| ')
+  })
+
+  it('leaves the URL being typed plain, dots and all', () => {
+    const el = typed('see https://www.')
+    expect(syncAutoLinks(el, 16)).toBe(false)
+    expect(shape(el)).toBe('see https://www.')
+  })
+
+  it('links every URL when the row is left', () => {
+    const el = typed('see https://x.com')
+    expect(syncAutoLinks(el, null)).toBe(true)
+    expect(shape(el)).toBe('see |[https://x.com]')
+  })
+
+  it('takes a space typed at the end of a link out of it', () => {
+    const el = seed('https://x.com')
+    el.firstChild!.textContent = 'https://x.com\u00A0'
+    expect(syncAutoLinks(el, 14)).toBe(true)
+    expect(shape(el)).toBe('[https://x.com]|\u00A0')
+  })
+
+  it('unlinks text that is no longer a URL', () => {
+    const el = seed('a example.com b')
+    el.childNodes[1]!.textContent = 'example.c'
+    expect(syncAutoLinks(el, null)).toBe(true)
+    expect(shape(el)).toBe('a example.c b')
+  })
+
+  it('changes nothing when the links already match', () => {
+    const el = seed('a https://x.com b')
+    const before = Array.from(el.childNodes)
+    expect(syncAutoLinks(el, 17)).toBe(false)
+    expect(Array.from(el.childNodes)).toEqual(before)
+  })
+
+  it('leaves pills alone and keeps the content', () => {
+    const el = seed('[[id:P][Pill]] https://x.com and more')
+    el.appendChild(document.createTextNode(' www.y.org '))
+    const pill = el.querySelector('.inline-link')
+    const content = serializeEditorDOM(el)
+    syncAutoLinks(el, null)
+    expect(el.querySelector('.inline-link')).toBe(pill)
+    expect(serializeEditorDOM(el)).toBe(content)
+    expect(shape(el)).toBe('<Pill>| |[https://x.com]| and more |[www.y.org]| ')
   })
 })
