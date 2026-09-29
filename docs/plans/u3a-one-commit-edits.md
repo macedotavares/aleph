@@ -154,6 +154,20 @@ What differs from the approach above, and why.
   it was the node's own (`[[id:…]]`). `convertToClone` always writes a
   reference. It predates U3a.
 
+Measured in the packaged app, the build before U3a against this one (two
+samples of this one):
+
+| | Before | After |
+|---|---|---|
+| Undo on a page of 300 rows, key to screen | 175–268 ms | 59–72 ms |
+| Held Cmd+Shift+↓, 50 ms apart: largest change of speed between frames | 15.3 px | 8.6, 8.9 px |
+| The same, 110 ms apart | 5.3 px | 3.2, 4.6 px |
+
+Undo got faster because the 300 lists on screen come back in one IPC call,
+where each used to make its own. The held key's single fast frames, which
+U2 put down to commits landing, are about halved at 50 ms; at 110 ms the
+difference is within the noise.
+
 `e2e/one-commit-edits.spec.ts`, 15 cases: on the build before U3a, 8 fail
 every run (split, both merges, text typed after Enter, the refused merge,
 the drag of two rows, the drop under a clone) and 2 fail on some runs (Tab
