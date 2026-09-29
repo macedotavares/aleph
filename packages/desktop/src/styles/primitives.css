@@ -948,8 +948,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  /* Aligns with a child row's text: the bullet column plus its indent. */
-  padding: 2px 0 2px var(--space-5);
+  /* No indent of its own: the 20px bullet column and the 4px gap are a
+     row's, so the `◦` sits on the sibling rows' bullets and the word where
+     their text starts. A 12px left padding put both one step to the right
+     (measured 2026-09-30 on a tag page, against its Fields row). */
+  padding: 2px 0;
   font-size: var(--text-base);
   line-height: var(--leading-base);
   color: var(--ink-muted);

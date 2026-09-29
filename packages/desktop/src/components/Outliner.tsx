@@ -30,13 +30,14 @@ import { TaskCheckbox } from './TaskCheckbox.js'
 import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
 import { countTasks, typedTaskPrefix } from '../lib/task.js'
+import { findTriggerQuery } from '../lib/trigger-query.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
-import { deleteTagQuery, deleteVisibleRange, getCursorOffset, linkifyAfterInput, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, syncAutoLinks } from '../lib/editor-dom.js'
+import { deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, syncAutoLinks } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { isModKey } from '../lib/keys.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -191,10 +192,13 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       visible = el.textContent ?? ''
       cursor = 0
     }
-    const hashIdx = visible.slice(0, cursor).lastIndexOf('#')
-    if (hashIdx !== -1) {
-      setTagQuery(visible.slice(hashIdx + 1, cursor))
-      tagAnchorRef.current = hashIdx
+    // A paste is text, whatever it holds; the menu opens on typing alone,
+    // and only where a word starts (`findTriggerQuery`).
+    const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
+    const trigger = pasted ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el))
+    if (trigger?.kind === 'tag') {
+      setTagQuery(trigger.query)
+      tagAnchorRef.current = trigger.index
     } else if (tagAnchorRef.current !== -1) {
       closeTag()
     }
@@ -226,6 +230,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       void saveContent(content)
     }
     flushTextEdit()
+    // The tag menu closes with the title: Escape reaches the editor alone.
+    if (tagAnchorRef.current !== -1) closeTag()
     // Sent after the pending save, and IPC keeps the order, so the stored
     // name ends in its Org form.
     if (isTagTitle && content.trim() !== '') {
@@ -235,7 +241,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         bump()
       })
     }
-  }, [saveContent, isTagTitle, blockId, bump])
+  }, [saveContent, isTagTitle, blockId, bump, closeTag])
 
 
   // Strip the `#query` text from the title and persist + apply the tag.

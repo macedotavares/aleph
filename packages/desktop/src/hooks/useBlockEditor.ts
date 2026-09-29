@@ -11,6 +11,7 @@ import {
   getSelectionRange,
   insertPillAtCursor,
   linkifyAfterInput,
+  elementEndOffsets,
   serializeEditorDOM,
   setCursorAt,
   setCursorAtEnd,
@@ -19,6 +20,7 @@ import {
   syncAutoLinks,
 } from '../lib/editor-dom.js'
 import { typedTaskPrefix } from '../lib/task.js'
+import { findTriggerQuery } from '../lib/trigger-query.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { isModKey } from '../lib/keys.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -387,7 +389,13 @@ export function useBlockEditor({
       void saveContent(content)
     }
     flushTextEdit()
-  }, [divRef, saveContent])
+    // A menu open on the row closes with it. Nothing else could once the
+    // row has lost the keys: Escape reaches the editor alone. A click on a
+    // suggestion keeps the focus here (its button prevents the mousedown),
+    // so it lands before this runs.
+    if (isMentionOpenRef.current) closeMention()
+    if (isTagOpenRef.current) closeTag()
+  }, [divRef, saveContent, closeMention, closeTag])
 
   const handleKeyDown = useCallback(
     async (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -677,19 +685,20 @@ export function useBlockEditor({
       void onTaskPrefix()
     }
     // With a prefix just removed, the caret sits at the start: nothing is
-    // before it to open a popup on.
-    const beforeCursor = prefix > 0 ? '' : visible.slice(0, cursorOffset)
-    const atIdx = beforeCursor.lastIndexOf('@')
-    const hashIdx = beforeCursor.lastIndexOf('#')
-    if (hashIdx !== -1 && hashIdx > atIdx) {
-      setTagQuery(beforeCursor.slice(hashIdx + 1))
-      tagAnchorRef.current = hashIdx
-      setTagAnchor(hashIdx)
+    // before it to open a popup on. A paste is text, whatever it holds: the
+    // menus open on typing alone, and only where a word starts
+    // (`findTriggerQuery`).
+    const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
+    const trigger = prefix > 0 || pasted ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el))
+    if (trigger?.kind === 'tag') {
+      setTagQuery(trigger.query)
+      tagAnchorRef.current = trigger.index
+      setTagAnchor(trigger.index)
       if (isMentionOpenRef.current) closeMention()
-    } else if (atIdx !== -1) {
-      setMentionQuery(beforeCursor.slice(atIdx + 1))
-      mentionAnchorRef.current = atIdx
-      setMentionAnchor(atIdx)
+    } else if (trigger?.kind === 'mention') {
+      setMentionQuery(trigger.query)
+      mentionAnchorRef.current = trigger.index
+      setMentionAnchor(trigger.index)
       if (isTagOpenRef.current) closeTag()
     } else {
       if (isMentionOpenRef.current) closeMention()

@@ -1,0 +1,48 @@
+// The `#` and `@` triggers that open the tag and mention menus while typing.
+//
+// A trigger opens a menu only where a word starts: at the start of the text
+// or after whitespace. A `#` inside a URL's fragment or an `@` inside an
+// email address is text, and the menus used to open on both and reopen at
+// every keystroke after them (TASKS.md, 2026-09-29). A tag name holds no
+// whitespace, so the tag menu closes at the first space after `#`; a
+// mention's query may span words ("@Ana Martins"), so it stays open.
+
+export interface TriggerQuery {
+  kind: 'tag' | 'mention'
+  /** Where the trigger character sits in the text. */
+  index: number
+  /** The text between the trigger and the caret. */
+  query: string
+}
+
+function startsWord(text: string, index: number, boundaries: ReadonlySet<number>): boolean {
+  return index === 0 || boundaries.has(index) || /\s/u.test(text[index - 1]!)
+}
+
+const NO_BOUNDARIES: ReadonlySet<number> = new Set()
+
+/**
+ * The trigger the caret is typing after, if any: the nearest `#` or `@`
+ * before the caret that starts a word, `#` only while its query has no
+ * whitespace. `boundaries` are further word starts in the text: where a
+ * pill or a link ends (`elementEndOffsets`), since a `#` typed right after
+ * a pill is a new word though the pill's label precedes it.
+ */
+export function findTriggerQuery(
+  text: string,
+  cursor: number,
+  boundaries: ReadonlySet<number> = NO_BOUNDARIES,
+): TriggerQuery | null {
+  const before = text.slice(0, cursor)
+  let hashIdx = before.lastIndexOf('#')
+  while (hashIdx !== -1 && !startsWord(before, hashIdx, boundaries)) hashIdx = before.lastIndexOf('#', hashIdx - 1)
+  let atIdx = before.lastIndexOf('@')
+  while (atIdx !== -1 && !startsWord(before, atIdx, boundaries)) atIdx = before.lastIndexOf('@', atIdx - 1)
+  if (hashIdx !== -1 && hashIdx > atIdx) {
+    const query = before.slice(hashIdx + 1)
+    if (/\s/u.test(query)) return null
+    return { kind: 'tag', index: hashIdx, query }
+  }
+  if (atIdx !== -1) return { kind: 'mention', index: atIdx, query: before.slice(atIdx + 1) }
+  return null
+}

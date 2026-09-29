@@ -293,6 +293,22 @@ export function getCursorOffset(el: HTMLElement): number {
   return preRange.toString().length
 }
 
+/**
+ * The offsets in `el`'s visible text where an element child (a pill, a
+ * link) ends. A word starts there too: a `#` typed right after a pill opens
+ * the tag menu, though the pill's label precedes it in the text
+ * (`findTriggerQuery`).
+ */
+export function elementEndOffsets(el: HTMLElement): Set<number> {
+  const out = new Set<number>()
+  let offset = 0
+  for (const node of el.childNodes) {
+    offset += node.textContent?.length ?? 0
+    if (node.nodeType === Node.ELEMENT_NODE) out.add(offset)
+  }
+  return out
+}
+
 /** `getCursorOffset`, when the selection is inside `el`; undefined otherwise. */
 export function getCursorOffsetWithin(el: HTMLElement): number | undefined {
   const sel = window.getSelection()
