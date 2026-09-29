@@ -4,7 +4,7 @@ Phase 1's first open stage (`docs/roadmap.md`, U — Interaction polish): the
 polish plan's deeper item 2 (`plans/ui-polish.md` §5). Size M. No schema
 change.
 
-**Status: planned 2026-09-29.** Three questions at the end, before code.
+**Status: planned 2026-09-29.** The three questions at the end were answered the same day, each as recommended: all three filed items join the stage, one commit lives in `DataVersion`, and a merge hides the leaving row at the key.
 
 ## The problem
 
