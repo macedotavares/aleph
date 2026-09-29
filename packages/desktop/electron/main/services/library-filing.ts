@@ -320,6 +320,18 @@ export function assertNotIntoLibrary(fromParentId: string | null, toParentId: st
 }
 
 /**
+ * A node that outlived the delete of its last place and has no placement
+ * left is filed, so it keeps a heading for its note and children. The filing
+ * rule can't do this itself: a free-text value is a block with no placement
+ * too, and must stay one. The delete knows the node had a place.
+ */
+export function fileIfUnplaced(db: Database, blockId: string): void {
+  if (filedApart(db, blockId) || isTrashed(db, blockId)) return
+  const placed = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(blockId) as number
+  if (placed === 0) addLibraryPlacement(db, blockId)
+}
+
+/**
  * What deleting one rendering does, decided here once: another place
  * remains, or the node is tagged, or a property value uses it, or text
  * elsewhere mentions it → only this placement goes, and the filing rule keeps

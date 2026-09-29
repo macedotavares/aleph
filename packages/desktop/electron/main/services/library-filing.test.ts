@@ -302,6 +302,34 @@ describe('deleteRendering', () => {
     })
   })
 
+  it('a node a property value uses keeps its children and note through the next launch', () => {
+    const GAMMA = 'ee000000-0000-4000-a000-000000000008'
+    const source = SOURCE.replace(
+      '*** Task\n',
+      `*** Gamma\n${drawer(GAMMA)}Gamma's note\n**** gamma child\n*** Task\n`,
+    ).replace(`:status: [[id:${VALUE}][Value]]`, `:status: [[id:${GAMMA}][Gamma]]`)
+    const text = withCtx(ctx => {
+      expect(deleteRendering(ctx, placementUnder(ctx, GAMMA, HOME))).toEqual({ kind: 'detached', isReference: false })
+      expect(inLibrary(ctx, GAMMA)).toBe(true)
+      return serializeWorkspace(ctx.db)
+    }, source)
+    withCtx(ctx => {
+      expect(getBlock(ctx, GAMMA).note).toBe("Gamma's note")
+      expect(getChildren(ctx, GAMMA).map(c => c.block.content)).toEqual(['gamma child'])
+      expect(libraryOrphans(ctx.db).has(GAMMA)).toBe(false)
+    }, text)
+  })
+
+  it('putting the place back takes the Library entry away again', () => {
+    withCtx(ctx => {
+      const alpha = idOf(ctx, 'Alpha')
+      updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`)
+      deleteRendering(ctx, placementUnder(ctx, alpha, HOME))
+      createPlacement(ctx, alpha, HOME, 'a0', false)
+      expect(inLibrary(ctx, alpha)).toBe(false)
+    })
+  })
+
   it('trashes an emptied node even when mentioned', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')

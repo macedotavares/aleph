@@ -1329,8 +1329,8 @@ What Delete does depends on the row:
 - **A row** ("Delete block" in the menu, Cmd+Shift+Backspace, the second
   Backspace on a pill, a selection's delete) removes that placement if the
   node lives on elsewhere: another place, a tag, a property value using it,
-  or a mention in text outside its own subtree. It then stays in the Library
-  as a link target. Otherwise the node is trashed, and so is a node left
+  or a mention in text outside its own subtree. A node left with no
+  placement then lives in the Library, note and children with it. Otherwise the node is trashed, and so is a node left
   with no text. Deleting a pin always just unpins.
 - **A top-level Library row** dissolves the node (§8.3).
 - **A row under Tags** deletes the tag. The dialog asks "Delete #tag?": "It
