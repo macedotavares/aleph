@@ -1,42 +1,116 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { setBumpBridge } from '../services/data-version-bridge.js'
+import { localDataService } from '../services/local-data-service.js'
 
-type BumpFn = (topics?: string[]) => void
+/**
+ * `afterNotify` runs right after the topics are notified, before React paints
+ * what they changed: undo writes a row's text into its editor there, in the
+ * frame its lists land.
+ */
+type BumpFn = (topics?: string[], afterNotify?: () => void) => void
+type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
 
 interface DataVersionContextValue {
   /** Subscribe to a specific topic. Returns the current version for that topic. */
   subscribe: (topic: string, callback: () => void) => () => void
   getVersion: (topic: string) => number
-  /** Bump one or more topics. If no topics given, bumps the global topic (all hooks refresh). */
+  /**
+   * Bump one or more topics. If no topics given, bumps the global topic (all
+   * hooks refresh).
+   *
+   * A structural edit lands in one commit (`docs/plans/u3a-one-commit-edits.md`):
+   * the children lists a bump names (`children:<id>`), or every mounted list
+   * on a global bump, are fetched first, in one call, and handed to their
+   * `useChildren` hooks together. Left to refetch one by one, the lists
+   * landed in separate commits, and the outline painted frames with a row in
+   * two places or in none. Other topics notify at once.
+   */
   bump: BumpFn
   /**
-   * Stash a children list for a given parent so that the next `useChildren`
-   * re-render for that parent uses it directly instead of awaiting a fresh
-   * SQLite fetch. Used by ops that move a block between parents (Tab indent,
-   * Shift+Tab dedent) so both useChildren hooks update in the same render
-   * — without this, each fetch resolves independently and React paints an
-   * intermediate frame with the moved block in neither (or both) lists.
-   * The override is consumed (one-shot) and discarded after read.
+   * Fill a children list before it mounts, so it renders full on its first
+   * frame: the hoist and unhoist hand the new view its rows this way. Read
+   * by the next `useChildren` of that parent, while no bump has touched the
+   * list since, and soon after or never.
    */
-  setChildrenOverride: (parentKey: string, items: BlockWithPlacement[]) => void
-  consumeChildrenOverride: (parentKey: string) => BlockWithPlacement[] | undefined
+  primeChildren: (parentKey: string, items: BlockWithPlacement[]) => void
+  /**
+   * The list a bump or a prime left for this parent at this version, if any.
+   * Read during render, so every `useChildren` a bump notifies shows its rows
+   * in the render the notification causes: one commit, and every copy of a
+   * list (a node shown in two places) in it.
+   */
+  readChildren: (parentKey: string, version: number) => BlockWithPlacement[] | undefined
+  /** A `useChildren` has kept the list it read; a prime is spent. */
+  keptChildren: (parentKey: string) => void
+  /** A `useChildren` says its list is on screen, so a global bump refreshes it. */
+  registerChildrenList: (parentKey: string) => () => void
+  /**
+   * A bump is fetching this list. A `useChildren` that mounts meanwhile (a
+   * host Tab or a drop just expanded) waits for it, where its own fetch
+   * could land a commit ahead of the other lists.
+   */
+  isRefreshing: (parentKey: string) => boolean
 }
 
 const GLOBAL_TOPIC = '*'
+const CHILDREN_PREFIX = 'children:'
+
+/** Topic key of a children list: the parent's id, or `null` for the roots. */
+function parentOfKey(key: string): string | null {
+  return key === 'null' ? null : key
+}
+
+interface Stash {
+  items: BlockWithPlacement[]
+  /** The topic version the list is for; read at any other, it's stale. */
+  version: number
+  /** A bump's stash lives until its commit is over; a prime until kept, or briefly. */
+  kind: 'bump' | 'prime'
+  /** When a prime was made, or which bump made the list. */
+  at: number
+}
+
+/**
+ * How long a prime waits for its list to mount. The hoist mounts it within a
+ * frame or two; one left longer would show rows from before later edits.
+ */
+const PRIME_TTL_MS = 1000
+
+/**
+ * How deep a bump follows rows that appear for the first time. A subtree an
+ * undo brings back mounts one level per row; past this, deeper lists fetch
+ * for themselves.
+ */
+const NEW_ROW_DEPTH = 4
 
 export const DataVersionContext = createContext<DataVersionContextValue>({
   subscribe: () => () => {},
   getVersion: () => 0,
   bump: () => {},
-  setChildrenOverride: () => {},
-  consumeChildrenOverride: () => undefined,
+  primeChildren: () => {},
+  readChildren: () => undefined,
+  keptChildren: () => {},
+  registerChildrenList: () => () => {},
+  isRefreshing: () => false,
 })
 
-export function DataVersionProvider({ children }: { children: React.ReactNode }) {
+export function DataVersionProvider({
+  children,
+  fetchLists = (ids) => localDataService.getChildrenOf(ids),
+}: {
+  children: React.ReactNode
+  /** How lists are fetched; tests pass their own. */
+  fetchLists?: FetchLists
+}) {
   const versions = useRef(new Map<string, number>())
   const listeners = useRef(new Map<string, Set<() => void>>())
-  const childrenOverrides = useRef(new Map<string, BlockWithPlacement[]>())
+  const stashes = useRef(new Map<string, Stash>())
+  const mountedLists = useRef(new Map<string, number>())
+  const refreshing = useRef(new Map<string, number>())
+  const bumpCount = useRef(0)
+  const fetchRef = useRef(fetchLists)
+  fetchRef.current = fetchLists
 
   const getVersion = useCallback((topic: string): number => {
     return (versions.current.get(topic) ?? 0) + (versions.current.get(GLOBAL_TOPIC) ?? 0)
@@ -55,13 +129,101 @@ export function DataVersionProvider({ children }: { children: React.ReactNode })
     }
   }, [])
 
-  const bump: BumpFn = useCallback((topics?: string[]) => {
-    const targets = topics && topics.length > 0 ? topics : [GLOBAL_TOPIC]
-    for (const topic of targets) {
+  const notify = useCallback((topics: string[]) => {
+    for (const topic of topics) {
       versions.current.set(topic, (versions.current.get(topic) ?? 0) + 1)
       listeners.current.get(topic)?.forEach(cb => cb())
     }
   }, [])
+
+  /**
+   * The lists asked for, and the lists of rows that appear in them for the
+   * first time: a row an undo brings back, or a merge moves, mounts its own
+   * list in the same commit, and would otherwise fetch it a frame late.
+   */
+  const fetchWithNewRows = useCallback(async (first: string[]) => {
+    const keys = [...first]
+    const lists = await fetchRef.current(first.map(parentOfKey))
+    const known = new Set([...first, ...mountedLists.current.keys()])
+    let batch = lists
+    for (let depth = 0; depth < NEW_ROW_DEPTH; depth++) {
+      const fresh = [...new Set(batch.flat().map((row) => row.block.id))].filter((id) => !known.has(id))
+      if (fresh.length === 0) break
+      fresh.forEach((id) => known.add(id))
+      batch = await fetchRef.current(fresh)
+      keys.push(...fresh)
+      lists.push(...batch)
+    }
+    return { keys, lists }
+  }, [])
+
+  const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void) => {
+    const global = topics === undefined || topics.length === 0
+    const listTopics = global ? [] : [...new Set(topics.filter(t => t.startsWith(CHILDREN_PREFIX)))]
+    if (!global) {
+      const others = topics.filter(t => !t.startsWith(CHILDREN_PREFIX))
+      if (others.length > 0) notify(others)
+      if (listTopics.length === 0) {
+        afterNotify?.()
+        return
+      }
+    }
+    const keys = global
+      ? [...mountedLists.current.keys()]
+      : listTopics.map(t => t.slice(CHILDREN_PREFIX.length))
+    const toNotify = global ? [GLOBAL_TOPIC] : listTopics
+    if (keys.length === 0) {
+      notify(toNotify)
+      afterNotify?.()
+      return
+    }
+    const settle = () => {
+      for (const key of keys) {
+        const n = (refreshing.current.get(key) ?? 1) - 1
+        if (n <= 0) refreshing.current.delete(key)
+        else refreshing.current.set(key, n)
+      }
+    }
+    for (const key of keys) refreshing.current.set(key, (refreshing.current.get(key) ?? 0) + 1)
+    const notified = new Set(keys)
+    fetchWithNewRows(keys).then(
+      ({ keys: fetched, lists }) => {
+        settle()
+        // Every list is stashed for the version its hook will read once
+        // notified, then all are notified in one go, so React renders them
+        // in one commit. A new row's list isn't notified: its hook mounts
+        // in that commit, at the version it has now.
+        const at = ++bumpCount.current
+        fetched.forEach((key, i) => {
+          stashes.current.set(key, {
+            items: lists[i]!,
+            version: getVersion(CHILDREN_PREFIX + key) + (global || notified.has(key) ? 1 : 0),
+            kind: 'bump',
+            at,
+          })
+        })
+        notify(toNotify)
+        afterNotify?.()
+        // A notified update renders, and its effects run, before the next
+        // task, so a stash no hook kept by then belongs to a list that went
+        // away. Left, a later mount of that parent would read it stale. A
+        // later bump's stash for the same list stays.
+        setTimeout(() => {
+          for (const key of fetched) {
+            const s = stashes.current.get(key)
+            if (s?.kind === 'bump' && s.at === at) stashes.current.delete(key)
+          }
+        }, 0)
+      },
+      (err: unknown) => {
+        // The hooks fetch for themselves, as before.
+        settle()
+        console.error('children refresh failed', err)
+        notify(toNotify)
+        afterNotify?.()
+      },
+    )
+  }, [getVersion, notify, fetchWithNewRows])
 
   // Expose the bump to the service-layer bridge so non-React code can
   // emit topic bumps too. Runs once per Provider mount.
@@ -69,26 +231,48 @@ export function DataVersionProvider({ children }: { children: React.ReactNode })
     setBumpBridge(bump)
   }, [bump])
 
-  const setChildrenOverride = useCallback(
-    (parentKey: string, items: BlockWithPlacement[]) => {
-      childrenOverrides.current.set(parentKey, items)
-    },
-    [],
-  )
+  const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[]) => {
+    stashes.current.set(parentKey, {
+      items,
+      version: getVersion(CHILDREN_PREFIX + parentKey),
+      kind: 'prime',
+      at: performance.now(),
+    })
+  }, [getVersion])
 
-  const consumeChildrenOverride = useCallback((parentKey: string) => {
-    const v = childrenOverrides.current.get(parentKey)
-    if (v !== undefined) childrenOverrides.current.delete(parentKey)
-    return v
+  const readChildren = useCallback((parentKey: string, version: number) => {
+    const s = stashes.current.get(parentKey)
+    if (s === undefined || s.version !== version) return undefined
+    if (s.kind === 'prime' && performance.now() - s.at > PRIME_TTL_MS) return undefined
+    return s.items
   }, [])
+
+  const keptChildren = useCallback((parentKey: string) => {
+    if (stashes.current.get(parentKey)?.kind === 'prime') stashes.current.delete(parentKey)
+  }, [])
+
+  const registerChildrenList = useCallback((parentKey: string) => {
+    const counts = mountedLists.current
+    counts.set(parentKey, (counts.get(parentKey) ?? 0) + 1)
+    return () => {
+      const n = (counts.get(parentKey) ?? 1) - 1
+      if (n <= 0) counts.delete(parentKey)
+      else counts.set(parentKey, n)
+    }
+  }, [])
+
+  const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])
 
   return (
     <DataVersionContext.Provider value={{
       subscribe,
       getVersion,
       bump,
-      setChildrenOverride,
-      consumeChildrenOverride,
+      primeChildren,
+      readChildren,
+      keptChildren,
+      registerChildrenList,
+      isRefreshing,
     }}>
       {children}
     </DataVersionContext.Provider>
@@ -111,7 +295,6 @@ export function useDataVersion() {
   return {
     version,
     bump: ctx.bump,
-    setChildrenOverride: ctx.setChildrenOverride,
-    consumeChildrenOverride: ctx.consumeChildrenOverride,
+    primeChildren: ctx.primeChildren,
   }
 }

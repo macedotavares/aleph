@@ -32,6 +32,11 @@ interface UseBlockEditorProps {
   initialContent: string
   divRef: React.RefObject<HTMLDivElement | null>
   onEnter: (head: string, tail: string) => void
+  // Enter mid-text leaves the tail in the row: `onEnter`'s owner cuts the row
+  // to its head in the commit that shows the new row, so the tail goes from
+  // one row to the next in one frame (docs/plans/u3a-one-commit-edits.md).
+  // Without it, the row is cut at the key.
+  holdSplitTail?: boolean
   // Called when Enter is pressed on an empty block. OutlineItem provides outdent
   // at depth > 0, no-op at root.
   onEnterEmpty: () => void
@@ -85,6 +90,7 @@ export function useBlockEditor({
   initialContent,
   divRef,
   onEnter,
+  holdSplitTail = false,
   onEnterEmpty,
   onShiftEnter,
   onAltEnter,
@@ -190,6 +196,8 @@ export function useBlockEditor({
 
   const singleRowRef = useRef(singleRow)
   singleRowRef.current = singleRow
+  const holdSplitTailRef = useRef(holdSplitTail)
+  holdSplitTailRef.current = holdSplitTail
 
   // Stable ref so keydown handler never needs to be recreated when callbacks change.
   const handlersRef = useRef({
@@ -484,11 +492,12 @@ export function useBlockEditor({
           return
         }
 
-        // Normal split — update DOM immediately so the current block shows `head`.
-        // The new row drops the spaces it would start with: a heading can't
-        // start with one in Org, so the file loses them on the next load, and
-        // the row should read now as it will then.
-        setEditorContent(el, head)
+        // Normal split: the current block shows `head`, at once or, held, in
+        // the commit that shows the new row. The new row drops the spaces it
+        // would start with: a heading can't start with one in Org, so the
+        // file loses them on the next load, and the row should read now as
+        // it will then.
+        if (!holdSplitTailRef.current) setEditorContent(el, head)
         handlersRef.current.onEnter(head, tail.replace(/^\s+/u, ''))
         return
       }

@@ -491,6 +491,15 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
   return items
 }
 
+/**
+ * Several parents' children in one call, in the order asked. The renderer
+ * refreshes every list a structural edit touched together, so they land in
+ * one commit (`docs/plans/u3a-one-commit-edits.md`).
+ */
+export function getChildrenOf(ctx: Ctx, parentIds: (string | null)[]): BlockWithPlacement[][] {
+  return parentIds.map((parentId) => getChildren(ctx, parentId))
+}
+
 // --- placement CRUD --------------------------------------------------------
 
 /** What `routeUnderTag` needs to know about a block. */

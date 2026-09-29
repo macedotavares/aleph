@@ -696,6 +696,8 @@ export function useOutlinerDnD({
     }
 
     async function performPlacementToPlacement(state: DragState, target: DropTarget & { kind: 'placement' }) {
+      const { newParentId, newParentPlacementId, insertBeforePlacementId } = target
+
       const oldByPlacement = new Map<string, { parentId: string; pos: string }>()
       const distinctOldParents = Array.from(new Set(state.startParentBlockIds))
       for (const pid of distinctOldParents) {
@@ -714,7 +716,7 @@ export function useOutlinerDnD({
         const oldParentId = old?.parentId ?? state.startParentBlockIds[i] ?? null
         const oldPos = old?.pos ?? ''
 
-        const siblings = await localDataService.getChildren(target.newParentId)
+        const siblings = await localDataService.getChildren(newParentId)
         const otherDragged = new Set(
           state.placementIds.filter((p, idx) => p !== placementId && idx > i),
         )
@@ -727,9 +729,9 @@ export function useOutlinerDnD({
         if (lastMovedPlacementId) {
           const prev = filtered.findIndex((s) => s.placement.id === lastMovedPlacementId)
           idx = prev >= 0 ? prev + 1 : filtered.length
-        } else if (target.insertBeforePlacementId) {
+        } else if (insertBeforePlacementId) {
           const found = filtered.findIndex(
-            (s) => s.placement.id === target.insertBeforePlacementId,
+            (s) => s.placement.id === insertBeforePlacementId,
           )
           idx = found >= 0 ? found : filtered.length
         } else {
@@ -739,12 +741,15 @@ export function useOutlinerDnD({
         const after = idx < filtered.length ? filtered[idx]!.placement.position : null
         const newPos = generateKeyBetween(before, after)
 
-        await recordMovePlacement(placementId, oldParentId, oldPos, target.newParentId, newPos)
+        await recordMovePlacement(placementId, oldParentId, oldPos, newParentId, newPos)
         lastMovedPlacementId = placementId
       }
 
+      // The host opens before the lists refresh, so its rows arrive in the
+      // same commit as the source list's (DataVersion's one-commit rule).
+      if (newParentPlacementId) collapseRef.current.ensureExpanded(newParentPlacementId)
       const topics = new Set<string>()
-      topics.add(`children:${target.newParentId}`)
+      topics.add(`children:${newParentId}`)
       for (const p of state.startParentBlockIds) topics.add(`children:${p}`)
       bump([...topics])
       if (state.draggedBlockIds[0]) {

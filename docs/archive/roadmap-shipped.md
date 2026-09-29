@@ -1149,6 +1149,24 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, U3a — one-commit structural edits (✅ shipped 2026-09-29)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **U3a next.** One-commit structural edits fix visible glitches (a merge's
+  doubled text, a split's vanishing tail, two live `layoutId`s for a frame),
+  and they are the groundwork for row entrances and live drag.
+
+What shipped (`docs/plans/u3a-one-commit-edits.md`): a bump of children
+lists fetches them first, in one call, with the lists of rows new to the
+screen, and every `useChildren` reads its rows in the render the
+notification causes, so a structural edit and its undo land in one commit.
+A merge hides its leaving row at the key, and opens the row that takes the
+children; a split keeps its tail until the new row is on screen, and text
+typed in that wait goes to the new row; undo writes its text in the frame
+its lists land. The drop is one undo step and makes a local wrapper under a
+clone; a refused merge shakes the row.
+
 ## Phase 1, U2 — the polish plan's quick wins (✅ shipped 2026-09-29)
 
 Moved from `docs/roadmap.md`'s queue rationale when it shipped:

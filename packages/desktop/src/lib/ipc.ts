@@ -181,6 +181,12 @@ export async function getChildren(
   return invoke<BlockWithPlacement[]>('get_children', { parentId })
 }
 
+export async function getChildrenOf(
+  parentIds: (string | null)[],
+): Promise<BlockWithPlacement[][]> {
+  return invoke<BlockWithPlacement[][]>('get_children_of', { parentIds })
+}
+
 export async function createPlacement(
   blockId: string,
   parentId: string | null,

@@ -912,7 +912,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 // `OutlinerShell` so every top-level outline view gets them by default.
 export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
   const { view, navigateToBlock } = useNavigationContext()
-  const { setChildrenOverride } = useDataVersion()
+  const { primeChildren } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
@@ -997,8 +997,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
       // Prefetch the hoisted block's children, so its list has them the
       // moment the view flips and the title lands over a filled list.
       try {
-        const list = await localDataService.getChildren(blockId)
-        setChildrenOverride(blockId, list)
+        primeChildren(blockId, await localDataService.getChildren(blockId))
       } catch {
         // Best-effort: without it the list fills in a moment later.
       }
@@ -1017,7 +1016,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
       setPropertyContext(newCtx)
       navigateToBlock(blockId, newStack, newCtx)
     },
-    [navigateToBlock, setChildrenOverride],
+    [navigateToBlock, primeChildren],
   )
 
   const navigateTo = useCallback(async (index: number) => {
@@ -1030,7 +1029,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
     let destChildren: Awaited<ReturnType<typeof localDataService.getChildren>> | null = null
     try {
       destChildren = await localDataService.getChildren(ancestor)
-      setChildrenOverride(ancestor, destChildren)
+      primeChildren(ancestor, destChildren)
     } catch {}
     // On unhoist the title flies back into its row: whichever row of the
     // destination view renders the block that was hoisted. The title's box
@@ -1045,7 +1044,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
     // property-field suffix no longer applies.
     setPropertyContext(null)
     navigateToBlock(ancestor, newStack, null)
-  }, [navigateToBlock, setChildrenOverride])
+  }, [navigateToBlock, primeChildren])
 
   const navigateToDate = useCallback((path: { dayId: string; monthId: string; yearId: string }) => {
     const newStack = [rootId, path.yearId, path.monthId]

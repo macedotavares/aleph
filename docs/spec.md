@@ -1775,16 +1775,24 @@ Cmd+Home and Cmd+End, and a second Cmd+A that selects every row.
 Split and merge are string operations on the row's text, with links intact:
 a pill is atomic and never cut.
 
+Every structural edit lands in one frame: the lists it touched are fetched
+together and shown in one React commit, so no frame shows a row in two
+places, in none, or its text twice (`docs/plans/u3a-one-commit-edits.md`).
+The same holds for undo and redo.
+
 **Split (Enter mid-text):**
 
 1. The typing step closes and the pending save goes.
-2. The text splits at the caret into head and tail. The row keeps the head
-   at once, in the DOM.
+2. The text splits at the caret into head and tail. The row keeps all its
+   text until the new row is on screen; in that frame it keeps the head and
+   the new row shows the tail.
 3. A new row takes the tail, without its leading spaces: the first child if
    the row shows children, else the next sibling. A task passes on an
    unticked box. Tags, properties and the note stay with the head.
 4. Both writes are one undo step.
-5. The caret goes to the start of the new row.
+5. The caret goes to the start of the new row. Text typed before it gets
+   there goes into the new row too; any other edit in that wait is dropped.
+   The same for Enter at a row's start or end.
 
 **Merge (Backspace at the start):**
 
@@ -1794,9 +1802,11 @@ a pill is atomic and never cut.
    renderings or references.
 3. The join point is the length of the row above, in visible text.
 4. The row above takes both texts, with no separator, and the caret goes to
-   the join at once, before the writes.
-5. This block's children move to the end of the row above's; the two notes
-   join with a blank line.
+   the join at once, before the writes. This row hides at once, keeping its
+   height; the rows below close up once the writes are done.
+5. This block's children move to the end of the row above's, which opens to
+   show them, in the frame the rows close up; the two notes join with a
+   blank line.
 6. This block goes to the trash. An emptied wrapper folds back into a clone.
 7. One undo step.
 
@@ -1834,6 +1844,10 @@ question.
 
 The native undo of rows is off: Aleph takes Cmd+Z before the browser, and the
 Edit menu has no Undo item.
+
+An undo's text changes land in the frame its rows come back or go: the
+replay holds the text it writes into editors until every list on screen has
+been fetched again.
 
 Covered by `e2e/undo-gestures.spec.ts` (49 gestures, each undone, redone and
 undone again, then read back from the file after a reload) and

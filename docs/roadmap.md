@@ -42,7 +42,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). Next: U3a, one-commit structural edits. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). Next: T8, the table view. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -119,14 +119,12 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a → T8 → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
+U2 ✅ → U3a ✅ → T8 → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
 ```
 
 Rationale:
 - **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
-- **U3a next.** One-commit structural edits fix visible glitches (a merge's
-  doubled text, a split's vanishing tail, two live `layoutId`s for a frame),
-  and they are the groundwork for row entrances and live drag.
+- **U3a next** (✅ shipped 2026-09-29; its rationale is archived).
 - **T8 → T7 → T9**, the former Part 1's order. The table view is the most
   visible and lands fastest. Inheritance is polish once tag definitions are
   rich enough to deserve a hierarchy. T9's prerequisites, task blocks (O8)
@@ -169,7 +167,7 @@ anything moves.
 |---|---|---|---|
 | U1 | The plan | S | ✅ written 2026-09-28 |
 | U2 | The quick wins left: hygiene (literal durations onto the tokens, the row-hover fades instant), springs for row travel, overlay exits and their origin, the task tick | S–M | ✅ shipped 2026-09-29 |
-| U3a | One-commit structural edits (the plan's deeper item 2) | M | open |
+| U3a | One-commit structural edits (the plan's deeper item 2) | M | ✅ shipped 2026-09-29 |
 | U3b | Row entrances and exits, undo shows what it changed, view-level transitions, collapse without the wait (deeper items 3, 5, 6, 7), and the drawn caret if its shape still matters | M–L | open |
 | — | Live drag and drop (deeper item 4) | L | with virtualization (Parked) |
 
@@ -433,7 +431,7 @@ way.
   The item and what would bring it back are in `TASKS.md`, Parked; the old
   write-up is in the archive.
 - **Virtualization**, on its own triggers (thousands of Library items, or a
-  slow first paint). U3a and live drag share its foundation. `TASKS.md`,
+  slow first paint). Live drag shares its foundation. `TASKS.md`,
   Parked.
 
 ---

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
@@ -43,6 +43,8 @@ import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import { selectedPlacementRows, selectedTagTargets } from '../lib/selected-tag-targets.js'
 import { commitTagName } from '../services/tag-names.js'
 import { canMergeAway } from '../services/merge-guard.js'
+import { hideLeavingRow } from '../lib/leaving-row.js'
+import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
@@ -363,7 +365,7 @@ export function OutlineItem({
   // `refreshVirtualPill`; set once it exists.
   const refreshVirtualPillRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
-  const { bump, setChildrenOverride } = useDataVersion()
+  const { bump } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
   useEffect(() => {
     if (isUnnamedDefinition && collapseKey === undefined) ensureExpanded(effectiveCollapseKey)
@@ -599,6 +601,24 @@ export function OutlineItem({
     return () => { cancelled = true }
   }, [item.block.id, placementId, blockTopicVersion])
 
+  // Enter mid-text holds the row's tail (`holdSplitTail`) until the new row
+  // is in a list this row renders, its siblings or its children, and cuts
+  // the row to its head in that commit, before paint: the tail goes from one
+  // row to the next in one frame (docs/plans/u3a-one-commit-edits.md §3).
+  const pendingCutRef = useRef<{ newBlockId: string; head: string } | null>(null)
+  const applyPendingCut = useCallback(() => {
+    const cut = pendingCutRef.current
+    pendingCutRef.current = null
+    const el = divRef.current
+    if (cut !== null && el !== null && serializeEditorDOM(el) !== cut.head) setEditorContent(el, cut.head)
+  }, [])
+  useLayoutEffect(() => {
+    const cut = pendingCutRef.current
+    if (cut === null) return
+    const id = cut.newBlockId
+    if (siblings.some((s) => s.block.id === id) || children.some((c) => c.block.id === id)) applyPendingCut()
+  }, [siblings, children, applyPendingCut])
+
   // A1 + normal Enter: create sibling above (cursor at start) or split block.
   const handleEnter = useCallback(
     async (head: string, tail: string) => {
@@ -615,6 +635,14 @@ export function OutlineItem({
       // row gets an unticked box, in the same undo step.
       const carryTask = async (newBlockId: string) => {
         if (taskState !== null) await recordSetTaskState(newBlockId, null, 'todo')
+      }
+      // Text typed before the caret reaches the new row goes there.
+      const hold = divRef.current ? holdEnterTyping(divRef.current) : null
+      let landed = false
+      const landIn = (newBlockId: string, col?: number) => {
+        ctx.requestFocus(newBlockId, col)
+        hold?.landIn(newBlockId)
+        landed = true
       }
       try {
         await historyStore.batch('enter-split', async () => {
@@ -635,7 +663,7 @@ export function OutlineItem({
             )
             await carryTask(created.block.id)
             bump([`children:${parentBlockId}`])
-            ctx.requestFocus(created.block.id)
+            landIn(created.block.id)
             return
           }
 
@@ -670,15 +698,19 @@ export function OutlineItem({
             )
           }
           await carryTask(newItem.block.id)
+          // The row keeps its tail until the list shows the new row, and
+          // drops it in that commit (the layout effect below).
+          pendingCutRef.current = { newBlockId: newItem.block.id, head }
           // The caret goes to the start of the new row, before the text that
           // moved into it (SPEC §11.3).
-          ctx.requestFocus(newItem.block.id, 0)
+          landIn(newItem.block.id, 0)
           bump(hasChildren && !collapsed
             ? [`children:${item.block.id}`]
             : [`children:${parentBlockId}`]
           )
         }, item.block.id)
       } finally {
+        if (!landed) hold?.release()
         isProcessing.current = false
       }
     },
@@ -926,7 +958,9 @@ export function OutlineItem({
         // visible content ends.
         const joinOffset = contentToPlainText(prevContent).length
 
-        // Update prev block DOM immediately for instant feedback.
+        // Update prev block DOM immediately for instant feedback, and hide
+        // this row until the commit that removes it.
+        const showAgain = hideLeavingRow(divRef.current)
         setEditorContent(prevInfo.el, mergedContent)
         prevInfo.el.dispatchEvent(new Event('input', { bubbles: true }))
         prevInfo.el.focus()
@@ -937,40 +971,49 @@ export function OutlineItem({
         // a single Cmd+Z restores all three. The recorded data service
         // auto-records updateBlock and trashBlock; recordMovePlacement
         // records the placement moves with their old parent / position.
-        await historyStore.batch('merge-prev', async () => {
-          await localDataService.updateBlock(prevInfo.blockId, mergedContent, null)
-          // The row goes, its note stays: joined onto the survivor's.
-          if (noteRef.current !== '') {
-            const prevNote = (await localDataService.getBlock(prevInfo.blockId)).note ?? ''
-            await recordSetBlockNote(prevInfo.blockId, prevNote, joinNotes(prevNote, noteRef.current))
-          }
-          await localDataService.trashBlock(item.block.id)
-          if (hasChildren) {
-            const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
-            let lastPos =
-              prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
-            for (const child of children) {
-              const newPos = generateKeyBetween(lastPos, null)
-              await recordMovePlacement(
-                child.placement.id,
-                item.block.id,
-                child.placement.position,
-                prevInfo.blockId,
-                newPos,
-              )
-              lastPos = newPos
+        try {
+          await historyStore.batch('merge-prev', async () => {
+            await localDataService.updateBlock(prevInfo.blockId, mergedContent, null)
+            // The row goes, its note stays: joined onto the survivor's.
+            if (noteRef.current !== '') {
+              const prevNote = (await localDataService.getBlock(prevInfo.blockId)).note ?? ''
+              await recordSetBlockNote(prevInfo.blockId, prevNote, joinNotes(prevNote, noteRef.current))
             }
-          }
-          // Item is trashed — if its parent was a sole-link wrapper and item
-          // was the last child, collapse the wrapper back into a placement.
-          await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
-        }, prevInfo.blockId)
+            await localDataService.trashBlock(item.block.id)
+            if (hasChildren) {
+              // The row that takes the children opens, as Tab's does, so they
+              // stay on screen where they were.
+              const prevPlacementId = prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
+              if (prevPlacementId) ensureExpanded(prevPlacementId)
+              const prevExistingChildren = await localDataService.getChildren(prevInfo.blockId)
+              let lastPos =
+                prevExistingChildren[prevExistingChildren.length - 1]?.placement.position ?? null
+              for (const child of children) {
+                const newPos = generateKeyBetween(lastPos, null)
+                await recordMovePlacement(
+                  child.placement.id,
+                  item.block.id,
+                  child.placement.position,
+                  prevInfo.blockId,
+                  newPos,
+                )
+                lastPos = newPos
+              }
+            }
+            // Item is trashed — if its parent was a sole-link wrapper and item
+            // was the last child, collapse the wrapper back into a placement.
+            await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
+          }, prevInfo.blockId)
+        } catch (err) {
+          showAgain()
+          throw err
+        }
         bump()
       } finally {
         isProcessing.current = false
       }
     },
-    [item.block.id, hasChildren, children, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump],
+    [item.block.id, hasChildren, children, parentBlockId, parentPlacementId, grandparentBlockId, ctx, bump, ensureExpanded],
   )
 
   const handleMergeWithNext = useCallback(async () => {
@@ -991,6 +1034,8 @@ export function OutlineItem({
       const mergedContent = currentContent + nextContent
       const cursorOffset = contentToPlainText(currentContent).length
 
+      // The next row hides until the commit that removes it.
+      const showAgain = hideLeavingRow(nextInfo.el)
       if (divRef.current) {
         setEditorContent(divRef.current, mergedContent)
         divRef.current.dispatchEvent(new Event('input', { bubbles: true }))
@@ -998,36 +1043,43 @@ export function OutlineItem({
         setCursorAt(divRef.current, cursorOffset)
       }
 
-      await historyStore.batch('merge-next', async () => {
-        await localDataService.updateBlock(item.block.id, mergedContent, null)
-        // The next row goes, its note stays: joined onto this row's.
-        const nextNote = (await localDataService.getBlock(nextInfo.blockId)).note ?? ''
-        if (nextNote !== '') {
-          await recordSetBlockNote(item.block.id, noteRef.current, joinNotes(noteRef.current, nextNote))
-        }
-        await localDataService.trashBlock(nextInfo.blockId)
-        if (nextChildren.length > 0) {
-          const currentExistingChildren = await localDataService.getChildren(item.block.id)
-          let lastPos =
-            currentExistingChildren[currentExistingChildren.length - 1]?.placement.position ?? null
-          for (const child of nextChildren) {
-            const newPos = generateKeyBetween(lastPos, null)
-            await recordMovePlacement(
-              child.placement.id,
-              nextInfo.blockId,
-              child.placement.position,
-              item.block.id,
-              newPos,
-            )
-            lastPos = newPos
+      try {
+        await historyStore.batch('merge-next', async () => {
+          await localDataService.updateBlock(item.block.id, mergedContent, null)
+          // The next row goes, its note stays: joined onto this row's.
+          const nextNote = (await localDataService.getBlock(nextInfo.blockId)).note ?? ''
+          if (nextNote !== '') {
+            await recordSetBlockNote(item.block.id, noteRef.current, joinNotes(noteRef.current, nextNote))
           }
-        }
-      }, item.block.id)
+          await localDataService.trashBlock(nextInfo.blockId)
+          if (nextChildren.length > 0) {
+            // This row takes the children, and opens to show them.
+            if (item.placement) ensureExpanded(item.placement.id)
+            const currentExistingChildren = await localDataService.getChildren(item.block.id)
+            let lastPos =
+              currentExistingChildren[currentExistingChildren.length - 1]?.placement.position ?? null
+            for (const child of nextChildren) {
+              const newPos = generateKeyBetween(lastPos, null)
+              await recordMovePlacement(
+                child.placement.id,
+                nextInfo.blockId,
+                child.placement.position,
+                item.block.id,
+                newPos,
+              )
+              lastPos = newPos
+            }
+          }
+        }, item.block.id)
+      } catch (err) {
+        showAgain()
+        throw err
+      }
       bump()
     } finally {
       isProcessing.current = false
     }
-  }, [item.block.id, ctx, bump, divRef])
+  }, [item.block.id, item.placement, ctx, bump, divRef, ensureExpanded])
 
   const handleTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -1079,18 +1131,6 @@ export function OutlineItem({
         // this, the freshly-indented child is hidden and the user can't
         // continue typing into it.
         ensureExpanded(target.placement.id)
-        // Prefetch both children lists so the next render of each useChildren
-        // applies its update synchronously from the override cache instead of
-        // awaiting independent SQLite fetches — that would otherwise paint an
-        // intermediate frame (block missing from old parent, not yet in new
-        // one, or duplicated) and the user sees the rows below "slide back
-        // and then down again".
-        const [oldList, newList] = await Promise.all([
-          localDataService.getChildren(parentBlockId),
-          localDataService.getChildren(target.block.id),
-        ])
-        setChildrenOverride(parentBlockId ?? 'null', oldList)
-        setChildrenOverride(target.block.id, newList)
         // forcePendingFocus, not requestFocus: the block unmounts from this parent and
         // remounts under target, so the focusMap entry for this block is stale.
         ctx.forcePendingFocus(item.block.id, caretCol)
@@ -1102,7 +1142,7 @@ export function OutlineItem({
       // handleBlur fires correctly and doesn't auto-trash the empty block.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, setChildrenOverride, decoration.structural])
+  }, [rowKey, item.placement?.position, item.block.id, siblings, selfIndex, parentBlockId, ctx, bump, ensureExpanded, decoration.structural])
 
   const handleShiftTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -1142,14 +1182,6 @@ export function OutlineItem({
         )
         await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
       }, item.block.id)
-      // Prefetch + override so both useChildren updates land in the same
-      // render commit — same flicker concern as handleTab.
-      const [oldList, newList] = await Promise.all([
-        localDataService.getChildren(parentBlockId),
-        localDataService.getChildren(grandparentBlockId),
-      ])
-      setChildrenOverride(parentBlockId ?? 'null', oldList)
-      setChildrenOverride(grandparentBlockId, newList)
       // Same reasoning as handleTab: block remounts under new parent.
       ctx.forcePendingFocus(item.block.id, caretCol)
       bump([`children:${parentBlockId}`, `children:${grandparentBlockId}`])
@@ -1157,7 +1189,7 @@ export function OutlineItem({
       // Same deferred reset as handleTab — see comment there.
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [rowKey, item.placement?.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, setChildrenOverride, decoration.structural])
+  }, [rowKey, item.placement?.position, item.block.id, grandparentBlockId, parentBlockId, parentPlacementId, parentIsCalendarBlock, ctx, bump, decoration.structural])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.
   shiftTabRef.current = handleShiftTab
@@ -1323,6 +1355,7 @@ export function OutlineItem({
     // there is no sensible field-level reading of "join this value to the
     // one above", and the tree versions already no-op without a placement.
     onEnter: onEnterRow,
+    holdSplitTail: rowGestures?.onEnter === undefined,
     onEnterEmpty: rowGestures?.onEnterEmpty ?? handleEnterEmpty,
     onShiftEnter: rowGestures?.onShiftEnter
       ? () => rowGestures.onShiftEnter!(rowContextRef.current)
@@ -1843,6 +1876,9 @@ export function OutlineItem({
     // to run before any early return below — otherwise a row that declines
     // the tree's blur behaviour would also silently drop the edit the user
     // just typed.
+    // A split's cut still held when the row loses the caret lands first, so
+    // the save below never keeps the tail here as well as in the new row.
+    applyPendingCut()
     resetPillOnBlur()
     handleEditorBlur()
     fieldPicker.onBlur()
@@ -1957,7 +1993,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent])
+  }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh

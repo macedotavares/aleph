@@ -1,0 +1,212 @@
+// A structural edit lands in one commit (docs/plans/u3a-one-commit-edits.md):
+// a bump fetches the children lists it touches first, in one call, and hands
+// them to their `useChildren` hooks together.
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import type { BlockWithPlacement } from '@aleph/shared'
+import { DataVersionProvider, useDataVersion } from '../contexts/DataVersion.js'
+import { localDataService } from '../services/local-data-service.js'
+import { useChildren } from './useChildren.js'
+
+vi.mock('../services/local-data-service.js', () => ({
+  localDataService: {
+    getChildren: vi.fn(),
+    getChildrenOf: vi.fn(),
+  },
+}))
+
+const getChildren = vi.mocked(localDataService.getChildren)
+
+function row(id: string): BlockWithPlacement {
+  return { block: { id }, placement: { id: `p-${id}` } } as unknown as BlockWithPlacement
+}
+const ids = (items: BlockWithPlacement[]) => items.map((i) => i.block.id).join(',')
+
+/** A list fetch the test resolves by hand. */
+function deferred<T>() {
+  let resolve!: (v: T) => void
+  const promise = new Promise<T>((r) => { resolve = r })
+  return { promise, resolve }
+}
+
+// What the store holds, per parent; the fetches read it when they run.
+let store: Record<string, string[]>
+const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
+
+beforeEach(() => {
+  store = { a: ['x', 'y'], b: [] }
+  getChildren.mockReset()
+  getChildren.mockImplementation(async (id) => listOf(id))
+})
+
+describe('useChildren and the one-commit bump', () => {
+  it('hands two lists over in one render', async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const seen: string[] = []
+    let bump: (t?: string[]) => void = () => {}
+    function Probe() {
+      const a = useChildren('a')
+      const b = useChildren('b')
+      bump = useDataVersion().bump
+      seen.push(`${ids(a.items)}|${ids(b.items)}`)
+      return null
+    }
+    render(<DataVersionProvider fetchLists={fetchLists}><Probe /></DataVersionProvider>)
+    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+
+    // y moves from a to b.
+    store = { a: ['x'], b: ['y'] }
+    seen.length = 0
+    await act(async () => { bump(['children:a', 'children:b']) })
+    await waitFor(() => expect(seen.at(-1)).toBe('x|y'))
+
+    // Both lists in one call, then the lists of the rows new to the screen,
+    // which mount in the same commit.
+    expect(fetchLists.mock.calls.map((c) => c[0])).toEqual([['a', 'b'], ['x', 'y']])
+    // Never y in both lists, or in neither.
+    expect(seen.filter((s) => s === 'x,y|y' || s === 'x|')).toEqual([])
+  })
+
+  it('refreshes every mounted list on a global bump, in one call', async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const { result } = renderHook(
+      () => ({ a: useChildren('a'), b: useChildren('b'), bump: useDataVersion().bump }),
+      { wrapper: ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider> },
+    )
+    await waitFor(() => expect(ids(result.current.a.items)).toBe('x,y'))
+    getChildren.mockClear()
+
+    store = { a: ['y'], b: ['x'] }
+    await act(async () => { result.current.bump() })
+    await waitFor(() => expect(ids(result.current.b.items)).toBe('x'))
+
+    expect([...fetchLists.mock.calls[0]![0]].sort()).toEqual(['a', 'b'])
+    expect(fetchLists).toHaveBeenCalledTimes(2)
+    expect(ids(result.current.a.items)).toBe('y')
+    // The hooks read the bump's lists; none fetched its own.
+    expect(getChildren).not.toHaveBeenCalled()
+  })
+
+  it('shows a row that appears with its children in the same render', async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const seen: string[] = []
+    let bump: (t?: string[]) => void = () => {}
+    function Row({ id }: { id: string }) {
+      const kids = useChildren(id)
+      return <>{id}({ids(kids.items)})</>
+    }
+    function Probe() {
+      const b = useChildren('b')
+      bump = useDataVersion().bump
+      return <>{b.items.map((r) => <Row key={r.block.id} id={r.block.id} />)}</>
+    }
+    const view = render(<DataVersionProvider fetchLists={fetchLists}><Probe /></DataVersionProvider>)
+    const record = () => seen.push(view.container.textContent ?? '')
+    const observer = new MutationObserver(record)
+    observer.observe(view.container, { childList: true, subtree: true, characterData: true })
+
+    // An undo brings back y, with its child z.
+    store = { a: ['x'], b: ['y'], y: ['z'] }
+    await act(async () => { bump(['children:b']) })
+    await waitFor(() => expect(view.container.textContent).toBe('y(z)'))
+    observer.disconnect()
+    expect(seen).not.toContain('y()')
+  })
+
+  it('makes a list that mounts during a bump wait for its rows', async () => {
+    const pending = deferred<BlockWithPlacement[][]>()
+    const fetchLists = vi.fn(() => pending.promise)
+    let bump: (t?: string[]) => void = () => {}
+    const seen: string[] = []
+    function List() {
+      const b = useChildren('b')
+      seen.push(ids(b.items))
+      return null
+    }
+    function Probe({ open }: { open: boolean }) {
+      bump = useDataVersion().bump
+      return open ? <List /> : null
+    }
+    const view = render(<DataVersionProvider fetchLists={fetchLists}><Probe open={false} /></DataVersionProvider>)
+
+    store = { a: ['x'], b: ['y'] }
+    act(() => { bump(['children:a', 'children:b']) })
+    // A host opens while the lists are on their way (Tab into a collapsed row).
+    view.rerender(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
+    await new Promise((r) => setTimeout(r, 10))
+    expect(getChildren).not.toHaveBeenCalledWith('b')
+
+    await act(async () => { pending.resolve([listOf('a'), listOf('b')]) })
+    await waitFor(() => expect(seen.at(-1)).toBe('y'))
+    expect(getChildren).not.toHaveBeenCalledWith('b')
+  })
+
+  it("doesn't read a list left by a bump at a later mount", async () => {
+    const pending = deferred<BlockWithPlacement[][]>()
+    const fetchLists = vi.fn(() => pending.promise)
+    let bump: (t?: string[]) => void = () => {}
+    let seen = ''
+    function List() {
+      seen = ids(useChildren('a').items)
+      return null
+    }
+    function Probe({ open }: { open: boolean }) {
+      bump = useDataVersion().bump
+      return open ? <List /> : null
+    }
+    const view = render(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
+    await waitFor(() => expect(seen).toBe('x,y'))
+
+    act(() => { bump(['children:a']) })
+    // The list goes before its rows arrive, and the bump's list is left unread.
+    view.rerender(<DataVersionProvider fetchLists={fetchLists}><Probe open={false} /></DataVersionProvider>)
+    await act(async () => { pending.resolve([[row('stale')]]) })
+    await new Promise((r) => setTimeout(r, 10))
+
+    // Changed since without a bump of the list (typing into a row does that).
+    store = { a: ['fresh'] }
+    view.rerender(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
+    await waitFor(() => expect(seen).toBe('fresh'))
+  })
+
+  it('drops a fetch that a bump overtook', async () => {
+    const first = deferred<BlockWithPlacement[]>()
+    getChildren.mockImplementationOnce(() => first.promise)
+    const fetchLists = vi.fn(async () => [[row('after')]])
+    const { result } = renderHook(
+      () => ({ a: useChildren('a'), bump: useDataVersion().bump }),
+      { wrapper: ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider> },
+    )
+    await act(async () => { result.current.bump(['children:a']) })
+    await waitFor(() => expect(ids(result.current.a.items)).toBe('after'))
+
+    // The mount's fetch, read before the write, answers last.
+    await act(async () => { first.resolve([row('before')]) })
+    expect(ids(result.current.a.items)).toBe('after')
+  })
+
+  it('opens a primed list full on its first render', async () => {
+    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    let prime: (key: string, items: BlockWithPlacement[]) => void = () => {}
+    const seen: string[] = []
+    function List() {
+      const a = useChildren('a')
+      seen.push(a.loading ? 'loading' : ids(a.items))
+      return null
+    }
+    function Probe({ open }: { open: boolean }) {
+      prime = useDataVersion().primeChildren
+      return open ? <List /> : null
+    }
+    const view = render(<DataVersionProvider fetchLists={fetchLists}><Probe open={false} /></DataVersionProvider>)
+    prime('a', [row('primed')])
+    view.rerender(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
+    await waitFor(() => expect(seen.length).toBeGreaterThan(0))
+    await new Promise((r) => setTimeout(r, 10))
+    // Full from its first render, and never empty or fetched after.
+    expect(new Set(seen)).toEqual(new Set(['primed']))
+    expect(getChildren).not.toHaveBeenCalled()
+  })
+})

@@ -385,7 +385,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
   const { ensureExpanded } = useCollapseContext()
   const ensureExpandedRef = useRef(ensureExpanded)
   ensureExpandedRef.current = ensureExpanded
-  const { bump, setChildrenOverride } = useDataVersion()
+  const { bump } = useDataVersion()
   const outlinerCtx = useOutlinerContext()
   // Avoid reattaching the keydown listener on every selection change.
   const selectedIdsRef = useRef(selectedIds)
@@ -562,19 +562,6 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       })
     }
 
-    // Every list a move touched, repainted in one frame, as single-row Tab
-    // does: the lists are fetched first and handed over together. Left to
-    // refetch one by one, the outline painted frames with the rows in
-    // neither parent, and the rows' layout animation slid everything around
-    // them from there (reported 2026-09-28, a recording of Tab and
-    // Shift+Tab on five selected rows).
-    async function repaintTogether(parentIds: Iterable<string>) {
-      const ids = [...new Set(parentIds)]
-      const lists = await Promise.all(ids.map((id) => localDataService.getChildren(id)))
-      ids.forEach((id, i) => setChildrenOverride(id, lists[i]!))
-      bump(ids.map((id) => `children:${id}`))
-    }
-
     // Tree rows of the selection a structural batch acts on: top-most, with
     // a placement (a value row has none), in visible order.
     function structuralRows(): HTMLElement[] {
@@ -622,7 +609,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             touched.add(parentId).add(target.block.id)
           }
         })
-        await repaintTogether(touched)
+        bump([...touched].map((id) => `children:${id}`))
       })
     }
 
@@ -672,7 +659,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             await maybeCollapseWrapper(e.parentId, e.parentPlacementId, e.grandparentId, bump)
           }
         })
-        await repaintTogether(touched)
+        bump([...touched].map((id) => `children:${id}`))
       })
     }
 
@@ -696,7 +683,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             touched.add(parentId)
           }
         })
-        await repaintTogether(touched)
+        bump([...touched].map((id) => `children:${id}`))
         clear()
       })
     }
@@ -806,7 +793,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       window.removeEventListener('keydown', handleKeyDown, true)
       actionsRef.current = null
     }
-  }, [containerRef, clear, bump, setChildrenOverride, actionsRef, setSelectedIds, anchorRef])
+  }, [containerRef, clear, bump, actionsRef, setSelectedIds, anchorRef])
 
   return confirmDialog
 }

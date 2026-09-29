@@ -562,6 +562,12 @@
   }
 }
 
+/* A merge's leaving row (lib/leaving-row.ts): hidden from the key until the
+   commit that removes it, its height kept so nothing moves before then. */
+.outline-item-row[data-leaving] {
+  visibility: hidden;
+}
+
 /* Collapsing and expanding is the one place in the outline where motion is
    doing real work: it shows where the children went. */
 @keyframes aleph-expand {

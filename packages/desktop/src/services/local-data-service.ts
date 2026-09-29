@@ -87,6 +87,8 @@ export interface LocalDataService {
   ): Promise<BlockWithPlacement>
   updateBlock(id: string, content: string, blockType: string | null): Promise<Block>
   getChildren(parentId: string | null): Promise<BlockWithPlacement[]>
+  /** Several parents' children in one round trip, in the order asked. */
+  getChildrenOf(parentIds: (string | null)[]): Promise<BlockWithPlacement[][]>
   createPlacement(
     blockId: string,
     parentId: string | null,
@@ -224,6 +226,7 @@ class ElectronLocalDataService implements LocalDataService {
     return ipc.updateBlock(id, content, blockType)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
+  getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
     const call = touchesLibrary(ipc.createPlacement(blockId, parentId, position, isReference), blockId)
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call

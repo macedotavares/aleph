@@ -4,7 +4,7 @@ Phase 1's first open stage (`docs/roadmap.md`, U — Interaction polish): the
 polish plan's deeper item 2 (`plans/ui-polish.md` §5). Size M. No schema
 change.
 
-**Status: planned 2026-09-29.** The three questions at the end were answered the same day, each as recommended: all three filed items join the stage, one commit lives in `DataVersion`, and a merge hides the leaving row at the key.
+**Status: built 2026-09-29.** The three questions at the end were answered the same day, each as recommended: all three filed items join the stage, one commit lives in `DataVersion`, and a merge hides the leaving row at the key. What was built, where it differs from the approach, is under "As built".
 
 ## The problem
 
@@ -109,6 +109,56 @@ wrapper first. Question 1 asks whether they join U3a.
 
 Through §1's `bump()`. The caret's return and the restored row's morph are
 U3b's ("undo shows what it changed").
+
+## As built (2026-09-29)
+
+What differs from the approach above, and why.
+
+- **The rows are read during render.** The bump stashes each list and
+  notifies; `useChildren` reads its stash in the render the notification
+  causes (`readChildren`) and keeps it in an effect. The first build read it
+  in the effect, which set state from a passive effect: React gives that a
+  default-priority render in a later task, so a text change made right after
+  the notification (undo's) painted a frame before the lists. Read in
+  render, the lists commit in the notification's own synchronous render, and
+  every copy of a list (a node shown in two places) reads the same stash.
+- **Lists of rows new to the screen come with the bump.** A row an undo
+  brings back mounts its own `useChildren` in the same commit, and fetched
+  on its own, so a restored row showed without its children for a frame. The
+  bump now also fetches the children of every row that appears in the
+  fetched lists and isn't on screen yet, up to four levels, before it
+  notifies (`fetchWithNewRows`). It costs one more round trip when rows
+  appear (every Enter), and none otherwise.
+- **A list that mounts during a bump waits for it** (`isRefreshing`). Tab
+  into a closed row, or a drop, opens the host first; its list mounted and
+  fetched for itself, and could land a commit ahead of the source list.
+- **Undo holds its text.** Replay wrote a row's text into its editor at
+  once, before the lists came back, so an undone split showed "Delta four"
+  beside "ta four" for a frame. The replay now queues those writes, and
+  `bump`'s new `afterNotify` callback runs them, with the caret, right after
+  the lists are notified and before the frame paints.
+- **Stashes carry their bump, and primes their time.** A bump's stash is cleared a
+  task after its notification, unless a later bump has replaced it; a
+  prime expires after a second. A fetch overtaken by a newer version is
+  dropped, so a list fetched before a write can't land after the bump's.
+- **Merge opens the row that takes the children**, as Tab does. It was
+  closed by default, so the children the merge moved vanished from view;
+  with the leaving row hidden and its children kept on screen until they
+  move, they now stay where they were.
+- **The drop** is one undo step, makes a wrapper under a clone (the rows go
+  at the end of the wrapper's own), and opens its host before the bump.
+- **Not built:** sharing one fetch between two bumps of a list in flight.
+  IPC answers in order, so the later bump's list lands last anyway.
+- **Found on the way, filed:** undoing a wrapper (Tab or a drop under a
+  clone) brings the place back as a reference placement (`[[ref:…]]`) where
+  it was the node's own (`[[id:…]]`). `convertToClone` always writes a
+  reference. It predates U3a.
+
+`e2e/one-commit-edits.spec.ts`, 15 cases: on the build before U3a, 8 fail
+every run (split, both merges, text typed after Enter, the refused merge,
+the drag of two rows, the drop under a clone) and 2 fail on some runs (Tab
+into a row with no children, Shift+Tab). All pass on this one.
+`useChildren.test.tsx`, 7 cases.
 
 ## Measuring it
 

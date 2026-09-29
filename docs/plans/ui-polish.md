@@ -372,6 +372,12 @@ Measured with Playwright probes against the packaged app.
    `setChildrenOverride` pattern that Tab uses so every structural edit
    lands in one commit. It removes the doubled merge text, the vanishing
    split tail and the two-live-`layoutId` frames. Groundwork for 3 and 4.
+
+   **Done 2026-09-29** (U3a, `plans/u3a-one-commit-edits.md`), at the
+   source: `DataVersion`'s bump fetches the lists it touches first and every
+   `useChildren` reads them in the same render, so no call site prefetches.
+   A merge hides its leaving row until the commit; a split holds its tail;
+   undo holds its text writes for the lists.
 3. **Row entrances and exits** (M–L, after 2). A new row fades in at
    `base` while its siblings spring aside; a removed row fades out at
    `quick`. Needs a keyed exit layer at the list level (the comments in

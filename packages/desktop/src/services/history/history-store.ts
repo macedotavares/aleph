@@ -6,14 +6,14 @@ import { contentToPlainText } from '../../lib/render-links.js'
 
 const CAPACITY = 500
 
-type BumpFn = (topics?: string[]) => void
+type BumpFn = (topics?: string[], afterNotify?: () => void) => void
 
 class HistoryStore {
   private past: Batch[] = []
   private future: Batch[] = []
   private active: Batch | null = null
   private busy = false
-  private bumpFn: BumpFn = () => {}
+  private bumpFn: BumpFn = (_topics, afterNotify) => afterNotify?.()
   private rawService: LocalDataService | null = null
   private flushTextEditFn: () => void = () => {}
   private rebaseTextEditFn: (blockId: string, content: string) => void = () => {}
@@ -175,10 +175,9 @@ class HistoryStore {
     if (!batch) return
     this.busy = true
     try {
-      await this.replay(batch.commands, 'undo')
+      const writes = await this.replayHoldingText(batch.commands, 'undo')
       this.future.push(batch)
-      this.bumpFn()
-      this.focusBatch(batch)
+      await this.land(batch, writes)
     } finally {
       this.busy = false
     }
@@ -191,10 +190,9 @@ class HistoryStore {
     if (!batch) return
     this.busy = true
     try {
-      await this.replay(batch.commands, 'redo')
+      const writes = await this.replayHoldingText(batch.commands, 'redo')
       this.past.push(batch)
-      this.bumpFn()
-      this.focusBatch(batch)
+      await this.land(batch, writes)
     } finally {
       this.busy = false
     }
@@ -205,6 +203,48 @@ class HistoryStore {
     this.past = []
     this.future = []
     this.active = null
+  }
+
+  /**
+   * Replay, with the text it puts back into editors held: a row's text
+   * changes in the frame its lists land (`land`), so an undone split or
+   * merge never shows a row's old text beside a row that hasn't come back
+   * or gone yet (docs/plans/u3a-one-commit-edits.md).
+   */
+  private async replayHoldingText(commands: Command[], dir: 'undo' | 'redo'): Promise<(() => void)[]> {
+    const writes: (() => void)[] = []
+    heldDomWrites = writes
+    try {
+      await this.replay(commands, dir)
+    } finally {
+      heldDomWrites = null
+    }
+    return writes
+  }
+
+  /**
+   * Refresh everything on screen, and once the lists are notified, write the
+   * held text into its editors and put the caret back, before the frame
+   * paints.
+   */
+  private land(batch: Batch, writes: (() => void)[]): Promise<void> {
+    return new Promise((resolve) => {
+      this.bumpFn(undefined, () => {
+        try {
+          // The writes fire `input`; the typing coalescer must not take them
+          // for typing, as during the replay itself.
+          this.coalescerSuspend?.()
+          try {
+            for (const write of writes) write()
+          } finally {
+            this.coalescerResume?.()
+          }
+          this.focusBatch(batch)
+        } finally {
+          resolve()
+        }
+      })
+    })
   }
 
   private async replay(commands: Command[], dir: 'undo' | 'redo'): Promise<void> {
@@ -640,7 +680,14 @@ async function applyCommand(
   }
 }
 
+/** While a replay runs, its editor writes wait here for `land`. */
+let heldDomWrites: (() => void)[] | null = null
+
 function setBlockDomContent(blockId: string, content: string): void {
+  if (heldDomWrites !== null) {
+    heldDomWrites.push(() => setBlockDomContent(blockId, content))
+    return
+  }
   const el = document.querySelector<HTMLDivElement>(`[data-block-id="${cssEscape(blockId)}"]`)
   if (!el) return
   // Rebuild the DOM via setEditorContent so `[[id:UUID][label]]` segments
@@ -662,6 +709,10 @@ function setBlockDomContent(blockId: string, content: string): void {
  * old note straight back.
  */
 function setNoteDomContent(blockId: string, note: string): void {
+  if (heldDomWrites !== null) {
+    heldDomWrites.push(() => setNoteDomContent(blockId, note))
+    return
+  }
   document
     .querySelectorAll<HTMLTextAreaElement>(`textarea[data-note-for="${cssEscape(blockId)}"]`)
     .forEach((el) => {
