@@ -26,6 +26,7 @@ anything for it. How a value looks doesn't count.
 | 3 | Date | **A day, for now.** A time of day waits until something needs it (reminders, calendar sync). |
 | 4 | "+ New" when the search asks for no tag | **Not offered.** A plain node wouldn't meet the search, so it would never show in the list. |
 | 5 | Nodes tagged | **Goes**, as a Values mode. Search result does its job. |
+| 6 | "+ New" with no search at all | **Offered.** Any node is a valid value, so the new node shows in the list. It is filed in the Library as a link target with no place, as an @-mention's new node is, and becomes an orphan if the value goes. |
 
 ## Shape
 
@@ -54,15 +55,18 @@ empresa
   type, the existing rule (`property-capabilities.ts`).
 - **Choosing the type** opens the workspace's tags at once, the one-step
   path Nodes tagged had. A tag writes the search "Nodes tagged X" under the
-  definition; closing the list leaves no search, so any node. Changing the
-  tag later means editing the search's criteria.
+  definition; closing the list leaves no search, so any node. While there
+  is no search, the Type row carries a second word, "Any node", that opens
+  the same list. Once a search exists the word goes: the search node is the
+  source, and changing the tag means editing its criteria.
 - **The value cell** keeps only a pick, as a tagged cell does today, and
   filters the results as you type.
-- **"+ New #tag "Mercury""** appears when the first source search asks
-  for a tag: a node with that tag, filed in the Library, and picked, in one
-  undo step (today's `createTaggedAndPick`). Otherwise it doesn't appear.
-- **A value that isn't a node**, plain text left from a retype, shows
-  "not a node", as a Number cell shows "not a number".
+- **"+ New"**, in one undo step with the pick:
+  - the first source search asks for a tag: `+ New #tag "Mercury"`, a node
+    with that tag (today's `createTaggedAndPick`);
+  - no search at all: `+ New "Mercury"`, a plain node;
+  - a search that asks for no tag: nothing.
+  Either node is filed in the Library by the existing rule.
 - **Search clauses** on the field keep text's operators. A value that is a
   node already compares by id (`comparisonSql`, `search.ts`), so renaming
   the node doesn't break a saved search.
@@ -112,12 +116,6 @@ text: the safe direction.
 - Inverse relations (T5, parked). A declared Search result type is what
   that stage will read to know which fields point at nodes.
 
-## Open
-
-- **"+ New" with no search at all.** Any node is a valid value, so a new
-  plain node would show in the list, as an @-mention creates one. Offer
-  it, or keep decision 4's rule and offer none?
-
 ## Tests
 
 - **Unit:** `:TYPE: search-result` round-trips; the four removed types load
@@ -126,7 +124,8 @@ text: the safe direction.
 - **E2E:** choose Type · Search result, pick a tag, and the search appears
   under the definition; the cell lists the tag's nodes; "+ New" makes a
   tagged node and undo takes it back; a search with no tag offers no
-  "+ New"; everything survives a restart. `e2e/tagged-values.spec.ts` is
+  "+ New"; no search offers any node and a plain "+ New"; everything
+  survives a restart. `e2e/tagged-values.spec.ts` is
   rewritten for this.
 
 ## Docs
