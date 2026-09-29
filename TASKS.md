@@ -16,24 +16,21 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
-1. **U2**, the polish plan's quick wins left ([`docs/plans/ui-polish.md`](docs/plans/ui-polish.md) §5).
-   - [x] [IMPROVEMENT] U2: literal durations onto the motion tokens and the row-hover fades instant, springs for row travel, overlay exits that leave toward their origin, the task tick drawing in.
-     Status: shipped 2026-09-29. Menus, pickers, dialogs and search grow from where they opened and fade back towards it; a tick draws its check in; reduced motion keeps short fades. Row springs are smoother under a held key, but still slow at each press: motion restarts layout animations from rest (`docs/plans/ui-polish.md`, "U2, as built").
-2. **U3a**, one-commit structural edits.
+1. **U3a**, one-commit structural edits.
    - [ ] [IMPROVEMENT] Every structural edit lands in one commit, as Tab does: merge, indent and move of a selection, Move to…, drop, and undo's refetch. It removes a merge's doubled text and a split's vanishing tail (the plan's deeper item 2).
-3. **T8**, table view in search nodes.
+2. **T8**, table view in search nodes.
    - [ ] [FEATURE] A search node scoped to one tag shows its results as a table: the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom.
-4. **T7**, tag inheritance.
+3. **T7**, tag inheritance.
    - [ ] [FEATURE] A tag extends another and inherits its fields and template; the child's field wins on a name collision.
-5. **T9**, tag-driven tasks.
+4. **T9**, tag-driven tasks.
    - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it.
-6. **X1**, export.
+5. **X1**, export.
    - [ ] [FEATURE] Export any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2).
-7. **S1–S4**, semantic search.
+6. **S1–S4**, semantic search.
    - [ ] [QUESTION] Semantic search, before S1: ship the model in the installer or download it on first run; accept EmbeddingGemma's license (the Gemma Terms of Use); one hybrid search box or a separate semantic mode.
    - [ ] [CHORE] For you, any time before S1: 20–30 queries against your real graph, each with the node or nodes it should bring back. Portuguese, English, cross-language pairs, slang and idioms, and very short notes. S1's evaluation runs on them.
    - [ ] [FEATURE] Search by meaning: local embeddings, hybrid with keyword search, in Cmd+F (S3) and as a search-node criterion (S4).
-8. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
+7. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
    - [ ] [QUESTION] The polish plan's question 2, before U3b: collapse on the first click at once, or keep the 250 ms wait. Question 5, the caret's shape, is the Styling item "Style the caret".
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.
