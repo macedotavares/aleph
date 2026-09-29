@@ -29,8 +29,9 @@ Decided with the plan (2026-09-29):
 - "Apple Design Award grade" names the quality bar. There is no plan to
   enter, so distribution stays a direct download with Developer ID signing,
   outside the App Store's sandbox.
-- Phase 1 takes five features beside the polish: table view in search
-  nodes, tag inheritance, tag-driven tasks, export, and semantic search.
+- Phase 1 takes four features beside the polish: tag inheritance,
+  tag-driven tasks, export, and semantic search. A fifth, the table view in
+  search nodes, was parked the same day.
 - The phone reads the whole graph, read-only. Its inbox is today's day node.
 - The phone never writes the org file. Its captures go to a separate file in
   the same synced folder, and the desktop files them.
@@ -42,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). Next: T8, the table view. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). Next: T7, tag inheritance; T8, the table view, is parked (2026-09-29). |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -106,8 +107,8 @@ phase; that is phase 3's.
 **Scope.**
 - Interaction polish: the rest of U1's plan
   ([`plans/ui-polish.md`](./plans/ui-polish.md)).
-- Five features: table view in search nodes (T8), tag inheritance (T7),
-  tag-driven tasks (T9), export (X1), semantic search (S1–S4).
+- Four features: tag inheritance (T7), tag-driven tasks (T9), export (X1),
+  semantic search (S1–S4). The table view in search nodes (T8) is parked.
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
   [`design-system.md`](./design-system.md), and A8 from the Electron port.
 - The open backlog in `TASKS.md`. Its bugs and improvements belong to this
@@ -119,16 +120,16 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T8 → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
+U2 ✅ → U3a ✅ → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
 ```
 
 Rationale:
 - **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
 - **U3a next** (✅ shipped 2026-09-29; its rationale is archived).
-- **T8 → T7 → T9**, the former Part 1's order. The table view is the most
-  visible and lands fastest. Inheritance is polish once tag definitions are
-  rich enough to deserve a hierarchy. T9's prerequisites, task blocks (O8)
-  and select values (Stage 3), both shipped on 2026-09-26.
+- **T7 → T9**, the former Part 1's order, which opened with T8 (parked
+  2026-09-29). Inheritance is polish once tag definitions are rich enough to
+  deserve a hierarchy. T9's prerequisites, task blocks (O8) and select
+  values (Stage 3), both shipped on 2026-09-26.
 - **X1 after the tag stages**, so the Markdown and OPML exports meet the tag
   layer's final shape (inherited fields, task status) the first time.
 - **Semantic search near the end.** S3 takes in the open global-search items
@@ -137,8 +138,7 @@ Rationale:
   at any time.
 - **U3b last.** Row entrances and exits, undo showing what it changed, view
   transitions and collapse without the wait animate structure and views.
-  After the features, one pass covers every new surface (the table view,
-  hybrid search). The phase ends on it because its exit is a judgement of
+  After the features, one pass covers every new surface (hybrid search). The phase ends on it because its exit is a judgement of
   feel.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
@@ -188,26 +188,6 @@ instant, the reference count's brightening among it. Since 2026-09-29 the
 row itself takes no hover highlight (`design-system.md` D32). Other hover
 states, in the outline or anywhere else, may animate (`design-system.md`
 rule 3).
-
-### T8 — Tag-scoped table view in search nodes (M)
-
-**Goal**: results of `tag = #meeting` render as a table, columns =
-properties, rows = blocks. Visually the biggest payoff in phase 1.
-
-**Already there**: Search nodes separate query from rendering (CLAUDE.md
-rule §7). The list renderer is the only one today.
-
-**Needed**:
-- A new renderer that, given a result set and a single inferred tag (from
-  the filter), pulls the tag's effective property schema and renders
-  columns.
-- Cells reuse the value editors, so they are inline editable.
-- Sort by column header, with the type-aware comparisons of Stage 1.
-- Inline row add at the bottom: a new block, filed by the Library's own
-  rules, with the tag applied and the required-fields prompt of Stage 6.
-
-**Verification**: create a search node `tag = #task`, switch its view to
-table, edit `priority` inline, sort by `due-date`.
 
 ### T7 — Tag inheritance (M)
 
@@ -431,6 +411,12 @@ way.
 - **T5, inverse relations** (the former Part 1 Stage 5), parked 2026-09-27.
   The item and what would bring it back are in `TASKS.md`, Parked; the old
   write-up is in the archive.
+- **T8, the table view in search nodes**, parked 2026-09-29: more
+  planning than it's worth now, and not a priority. The author wants views
+  that apply anywhere in the outline, the table among them, so the stage
+  would come back as a view layer, larger than T8. The item and what would
+  bring it back are in `TASKS.md`, Parked; the old write-up is in the
+  archive.
 - **Virtualization**, on its own triggers (thousands of Library items, or a
   slow first paint). Live drag shares its foundation. `TASKS.md`,
   Parked.
@@ -797,7 +783,7 @@ The roadmap was organised in Parts until 2026-09-29. Plans, commits and
 | Former | Now |
 |---|---|
 | Part 0 — Electron port | Part A closed 2026-09-22 (archived). A8 and Part B's ledgers run alongside phase 1. Distribution and auto-update → phase 3, R1. The Vite upgrade → `TASKS.md`, Tests & tooling. |
-| Part 1 — Tag & property layer | Stages 1–4 and 6 shipped (archived). Stages 7, 8, 9 → phase 1 as T7, T8, T9. Stage 5 → T5, parked. Cross-cutting #3 → phase 3, N2. |
+| Part 1 — Tag & property layer | Stages 1–4 and 6 shipped (archived). Stages 7, 8, 9 → phase 1 as T7, T8, T9; T8 parked 2026-09-29. Stage 5 → T5, parked. Cross-cutting #3 → phase 3, N2. |
 | Part 2 — Publishing & MVP | Phase 3; its phases A–F → N1–N6. |
 | Part 3 — Outliner fundamentals | Complete 2026-09-26 (archived). Its decisions log is above. |
 | Part 4 — Semantic search | Phase 1, S1–S4. |

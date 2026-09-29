@@ -1149,6 +1149,35 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, T8 — the table view (parked 2026-09-29)
+
+Moved from `docs/roadmap.md` when it was parked, with its queue rationale:
+
+- **T8 → T7 → T9**, the former Part 1's order. The table view is the most
+  visible and lands fastest. Inheritance is polish once tag definitions are
+  rich enough to deserve a hierarchy. T9's prerequisites, task blocks (O8)
+  and select values (Stage 3), both shipped on 2026-09-26.
+
+#### T8 — Tag-scoped table view in search nodes (M)
+
+**Goal**: results of `tag = #meeting` render as a table, columns =
+properties, rows = blocks. Visually the biggest payoff in phase 1.
+
+**Already there**: Search nodes separate query from rendering (CLAUDE.md
+rule §7). The list renderer is the only one today.
+
+**Needed**:
+- A new renderer that, given a result set and a single inferred tag (from
+  the filter), pulls the tag's effective property schema and renders
+  columns.
+- Cells reuse the value editors, so they are inline editable.
+- Sort by column header, with the type-aware comparisons of Stage 1.
+- Inline row add at the bottom: a new block, filed by the Library's own
+  rules, with the tag applied and the required-fields prompt of Stage 6.
+
+**Verification**: create a search node `tag = #task`, switch its view to
+table, edit `priority` inline, sort by `due-date`.
+
 ## Phase 1, U3a — one-commit structural edits (✅ shipped 2026-09-29)
 
 Moved from `docs/roadmap.md`'s queue rationale when it shipped:

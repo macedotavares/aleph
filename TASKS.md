@@ -16,19 +16,17 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
-1. **T8**, table view in search nodes.
-   - [ ] [FEATURE] A search node scoped to one tag shows its results as a table: the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom.
-2. **T7**, tag inheritance.
+1. **T7**, tag inheritance.
    - [ ] [FEATURE] A tag extends another and inherits its fields and template; the child's field wins on a name collision.
-3. **T9**, tag-driven tasks.
+2. **T9**, tag-driven tasks.
    - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it.
-4. **X1**, export.
+3. **X1**, export.
    - [ ] [FEATURE] Export any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2).
-5. **S1–S4**, semantic search.
+4. **S1–S4**, semantic search.
    - [ ] [QUESTION] Semantic search, before S1: ship the model in the installer or download it on first run; accept EmbeddingGemma's license (the Gemma Terms of Use); one hybrid search box or a separate semantic mode.
    - [ ] [CHORE] For you, any time before S1: 20–30 queries against your real graph, each with the node or nodes it should bring back. Portuguese, English, cross-language pairs, slang and idioms, and very short notes. S1's evaluation runs on them.
    - [ ] [FEATURE] Search by meaning: local embeddings, hybrid with keyword search, in Cmd+F (S3) and as a search-node criterion (S4).
-6. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
+5. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
    - [ ] [QUESTION] The polish plan's question 2, before U3b: collapse on the first click at once, or keep the 250 ms wait. Question 5, the caret's shape, is the Styling item "Style the caret".
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.
@@ -170,6 +168,8 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [FEATURE] T8, table view in search nodes: a search node scoped to one tag shows its results as a table, the tag's fields as columns, cells editable in place, sort by column, a row added at the bottom. Parked 2026-09-29: it needs more planning than it's worth now, and it isn't a priority. Your comment: "i will want other views eventually, even besides table. but they will be applicable everywhere in the outline, not just search nodes." So it comes back as views for any part of the outline, the table one of them, a larger stage than T8. Brings it back: your call, when those views become a priority. The old write-up is in `docs/archive/roadmap-shipped.md`.
 
 - [ ] [FEATURE] Part 1 Stage 5, inverse relations: a node that property values point at shows what points at it, under a name (Lardo, the `company` of several `#pessoa`, shows "People: …"), for any property that points at nodes. Today they sit in the References panel as "Appears as company". Parked 2026-09-27. Two shapes were on the table: a live search node ("company is this node") in the Template of the pointed-at nodes' tag, Tana's way, size M, which needs a "this node" clause and templates that copy a search node's query; or a named section under Properties, set as `:INVERSE: People` on the definition, size S, unfiltered. Brings it back: choosing a shape.
 

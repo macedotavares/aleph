@@ -124,8 +124,7 @@ questions are in [`roadmap.md`](./roadmap.md)):
 
 1. **Local single player.** The desktop app, polished to the standard of an
    Apple Design Award winner, with the features that complete it for one
-   person: table view in search nodes, tag inheritance, tag-driven tasks,
-   export, and semantic search. It ends when the app meets that bar in the
+   person: tag inheritance, tag-driven tasks, export, and semantic search. It ends when the app meets that bar in the
    author's daily use, and ships to no one else.
 2. **A mobile companion.** A slim, native iPhone app that reads the whole
    graph and captures into today's day node (§9.7).
@@ -317,8 +316,8 @@ no product behaviour.
 
 A search node stores a query, `SearchQuery { filter, limit? }`, as JSON in
 its drawer. The main process compiles it to SQL. The query carries no view:
-the outline renderer is the only one today, and the table view (phase 1, T8)
-is a second renderer over the same results.
+the outline renderer is the only one today. A table view (T8, parked) would
+be a second renderer over the same results.
 
 ### 3.8 AI Provider Abstraction
 
@@ -959,7 +958,7 @@ A search node can be an option source for a field, a property value, and a
 pinned item in the sidebar.
 
 Not built: a type criterion, clauses relative to the search node itself (its
-parent, its page), a table view (phase 1, T8), a criterion by meaning
+parent, its page), a table view (T8, parked), a criterion by meaning
 (phase 1, S4), and factory-default search nodes for a new workspace.
 
 ### 6.8 Functions (unscheduled)
