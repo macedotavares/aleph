@@ -127,6 +127,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### App & settings
 
+- [ ] [IMPROVEMENT] Add Cmd+<1|2|3> as shortcuts for the different sections of the app.
+  Claude, 2026-09-29, filing: read as the sidebar's order, Home, Calendar and Graph. Nothing binds Cmd+digit today. The Library and Schema open from the profile menu; Cmd+4 and Cmd+5 would reach them the same way, if you want them.
 - [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
 - [ ] [IMPROVEMENT] The window's size and position aren't remembered; it opens at 1200 × 800 every time. Found 2026-09-29 by the spec audit.
