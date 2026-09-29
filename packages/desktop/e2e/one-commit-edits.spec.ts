@@ -18,6 +18,7 @@ import { withoutPropertyDrawers } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-29 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const ANTONIO = 'a1000000-0000-4000-a000-0000000000c1'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -314,4 +315,38 @@ test.describe('moves', () => {
       await oneCommitEachWay(page, () => page.mouse.up(), after)
     })
   })
+})
+
+// ---- a drop under a clone -------------------------------------------------
+
+const CLONES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** António
+${drawer(ANTONIO)}**** detalhe
+*** mais coisas
+**** [[id:${ANTONIO}][António]]
+*** coisas
+`
+
+test('a row dropped into a clone stays in that place', async () => {
+  await withHome(async (page, ws) => {
+    await expectScreen(page, ['António', 'mais coisas', '  António', 'coisas'])
+    const clone = await page.locator('.outline-item-children .outline-item-row[data-placement-id]').first().boundingBox()
+    if (!clone) throw new Error('clone row not laid out')
+    // Into the middle of the collapsed clone, held until it arms.
+    await dragBullet(page, 'coisas', { y: clone.y + clone.height / 2 }, 900)
+    await page.mouse.up()
+    await page.waitForTimeout(1500)
+    const org = () => withoutPropertyDrawers(readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
+    // The clone became a local wrapper holding the row; the node took no child.
+    expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\*\*\* coisas\n/)
+    expect(org()).toMatch(/\*\*\* António\n\*\*\*\* detalhe\n\*\* /)
+    // One undo takes the drop and the wrapper back. The place comes back as
+    // a reference (`ref:`) where it was the node's own (`id:`), as after
+    // Tab: filed in TASKS.md, Outliner, 2026-09-29.
+    await page.mouse.click(1200, 900)
+    await page.keyboard.press('Meta+z')
+    await page.waitForTimeout(1500)
+    expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[(?:id|ref):[^\]]+\]\[António\]\]\n\*\*\* coisas\n/)
+  }, CLONES, 'mais coisas')
 })

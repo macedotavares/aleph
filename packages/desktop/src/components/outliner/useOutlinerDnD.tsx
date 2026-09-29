@@ -4,6 +4,7 @@ import { localDataService } from '../../services/local-data-service.js'
 import {
   historyStore,
   recordMovePlacement,
+  recordReifyPlacementToWrapper,
   recordRemovePropertyValue,
   recordReorderPropertyValues,
 } from '../../services/history/index.js'
@@ -701,7 +702,22 @@ export function useOutlinerDnD({
     }
 
     async function movePlacements(state: DragState, target: DropTarget & { kind: 'placement' }) {
-      const { newParentId, newParentPlacementId, insertBeforePlacementId } = target
+      // Dropped under a clone, the rows stay local: the clone becomes a
+      // wrapper first, as Tab does (the clone rule, D4 in
+      // docs/plans/library-home-clones.md), so they don't appear under every
+      // place of the node. They go at the end of the wrapper's own rows.
+      let newParentId = target.newParentId
+      let newParentPlacementId = target.newParentPlacementId
+      let insertBeforePlacementId = target.insertBeforePlacementId
+      // The list the clone sat in, where the wrapper now sits.
+      let wrapperHostTopic: string | null = null
+      if (newParentPlacementId !== null && await localDataService.isClonePlacement(newParentPlacementId)) {
+        const wrapper = await recordReifyPlacementToWrapper(newParentPlacementId, newParentId)
+        newParentId = wrapper.block.id
+        newParentPlacementId = wrapper.placement.id
+        insertBeforePlacementId = null
+        wrapperHostTopic = `children:${wrapper.placement.parentId ?? 'null'}`
+      }
 
       const oldByPlacement = new Map<string, { parentId: string; pos: string }>()
       const distinctOldParents = Array.from(new Set(state.startParentBlockIds))
@@ -755,6 +771,7 @@ export function useOutlinerDnD({
       if (newParentPlacementId) collapseRef.current.ensureExpanded(newParentPlacementId)
       const topics = new Set<string>()
       topics.add(`children:${newParentId}`)
+      if (wrapperHostTopic !== null) topics.add(wrapperHostTopic)
       for (const p of state.startParentBlockIds) topics.add(`children:${p}`)
       bump([...topics])
       if (state.draggedBlockIds[0]) {
