@@ -398,12 +398,14 @@ models come out:
 - Scoring duplicates: after the corpus's revision, 5% of its content blocks
   repeat another's text (ingredient rows, a note written on two days), and
   decisions appear in both the project and the meeting. Count any copy of an
-  answer as a hit. Recommended.
+  answer as a hit. **Answered 2026-09-30: yes.**
 - Long notes. The corpus is mostly headlines: a median of five words, 87
   blocks with a body, 46 over forty words. Truncation at the model's
   512-token window, and a long note diluting its one relevant sentence, go
   untested. Open: add 30 to 50 long notes (pasted e-mails, meeting
   transcripts, clippings) before S1, or test that on real notes.
+  **Answered 2026-09-30: add them before S1**, with blind queries aimed
+  inside them (`plans/s1-semantic-evaluation.md`).
 
 Settled 2026-09-29: the feature goes in phase 1, near the end. Whether "no
 generative models" holds for all of Aleph is parked with AI

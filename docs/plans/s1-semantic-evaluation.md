@@ -7,7 +7,14 @@ and the keyword engine." S1 also answers two of the roadmap's open notes,
 what one document is and what to do about spelling and accents, since both
 are measured the same way. Planned 2026-09-30.
 
-**Status: planned.** Two questions under Decide first wait on you.
+**Status: planned.** The two questions under Decide first were answered
+the same day, both as recommended.
+
+## Answered (Miguel, 2026-09-30)
+
+1. **Any copy of an answer counts as a hit.**
+2. **Long notes go in first**: 30 to 50 in `showoff.org`, and 6 to 8 blind
+   queries aimed inside them.
 
 ## Candidates (surveyed 2026-09-30)
 
