@@ -21,6 +21,7 @@ import {
 } from '../lib/editor-dom.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
+import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { isModKey } from '../lib/keys.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -747,17 +748,18 @@ export function useBlockEditor({
       const text = e.clipboardData.getData('text/plain')
       if (text == null) return
       e.preventDefault()
-      // Normalize line endings so terminal copies (\r, \r\n) split the same
-      // way as editor copies.
-      const normalized = text.replace(/\r\n?/g, '\n')
-      const lines = normalized.split('\n')
+      // The rows the paste becomes, line endings from any system read alike:
+      // no leading spaces where a line starts a row, and no blank rows
+      // (`pasteLines`).
+      const before = (el.textContent ?? '').slice(0, getCursorOffset(el))
+      const lines = pasteLines(text, startsRow(before))
 
       if (lines.length === 1 || singleRowRef.current) {
         // Single-line paste — strip formatting by inserting plain text at
         // the cursor. execCommand is deprecated but still the cleanest cross-
         // browser path that fires a proper input event so the autosave runs.
         // A single row takes several lines as one, joined by spaces.
-        const text = lines.length === 1 ? lines[0] : lines.map((l) => l.trim()).filter((l) => l !== '').join(' ')
+        const text = lines.length === 1 ? lines[0] : lines.filter((l) => l.trim() !== '').join(' ')
         document.execCommand('insertText', false, text)
         // A pasted URL arrives whole: it is a link at once.
         linkifyAfterInput(el, { wrapAll: true })

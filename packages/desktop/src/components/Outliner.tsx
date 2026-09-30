@@ -31,6 +31,7 @@ import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
 import { countTasks, typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
+import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
@@ -480,10 +481,14 @@ const HoistTitle = React.forwardRef(function HoistTitle({
             // Titles are single-line. Strip formatting AND collapse newlines
             // so a multi-line clipboard doesn't sneak past the Enter guard
             // above and inject visible \n into the title.
+            // A title starts its heading, so it keeps no leading spaces
+            // either (`pasteLines`).
             const text = e.clipboardData.getData('text/plain')
             if (text == null) return
             e.preventDefault()
-            document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '))
+            const el = e.currentTarget
+            const before = (el.textContent ?? '').slice(0, getCursorOffset(el))
+            document.execCommand('insertText', false, pasteLines(text, startsRow(before)).join(' '))
             linkifyAfterInput(e.currentTarget, { wrapAll: true })
           }}
         />
