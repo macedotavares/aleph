@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 → S2 → S3 → S4 → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 → S3 → S4 → P2 → P3 → U3b
 ```
 
 Rationale:
@@ -133,8 +133,8 @@ Rationale:
 - **P1** (✅ shipped 2026-09-30; its rationale is archived).
 - **Semantic search near the end.** S3 takes in the open global-search items
   (fuzziness, weighting, grouping), so global search is reworked once, there.
-  S1's evaluation needs 20–30 queries from the author, which can be written
-  at any time.
+  S1 shipped 2026-09-30, on a query set written blind against
+  `showoff.org`.
 - **P2 and P3 after the features**: saves that write what changed, and tag
   changes that write no row per block. Nothing in phase 1 waits on them,
   and phase 3's imports bring the workspaces that need them.
@@ -303,7 +303,13 @@ app (answered below), so search works offline from the first launch.
   custom license with a prohibited-use policy. **Out** (2026-09-30): the
   author takes only a licence that keeps Aleph free software, MIT or Apache
   2.0.
-- **multilingual-e5-small**, now the first candidate. About 100 languages,
+- **Picked 2026-09-30: bekko-embedding-v1-a8m** (MIT), by the author, over
+  granite-embedding-311m-multilingual-r2, which S1 scored 30% higher on
+  MRR but which is twice the size and ten times slower to index. 384
+  dimensions, no prefixes, mean pooling; best of the four on very short
+  notes, weakest where the answer needs its parent. S1's numbers are in
+  its plan.
+- **multilingual-e5-small**, the first candidate until S1 (MRR 0.391). About 100 languages,
   about 120 MB quantized, MIT licensed; retrieval a step below
   EmbeddingGemma. It needs the `"query: "` and `"passage: "` prefixes. S1's
   evaluation compares it with the other MIT- and Apache-licensed models
@@ -388,12 +394,15 @@ models come out:
   "Ingredientes", so their context is the grandparent. Compare heading and
   note, the full ancestor path, and field values as separate variants. And
   what the index leaves out: bare calendar days, container headings
-  ("Ingredientes", "Fields"), junk rows ("ok", "aaa"). Open, for S1.
+  ("Ingredientes", "Fields"), junk rows ("ok", "aaa"). **Answered by S1:**
+  one document per block, with its parent, grandparent, tags and fields,
+  and every exclusion rule on.
 - Spelling and accents. The author writes before the 1990 agreement
   ("projecto", "factura"); a searcher may type "projeto", "fatura", or drop
   the accents on a phone. Normalise at index time for the keyword half
   (FTS5's `remove_diacritics`, a pre/post-reform map), or leave it to the
-  embeddings? Open, for S1.
+  embeddings? **Answered by S1:** a fold for the keyword half (+0.02 MRR);
+  the embeddings take the text as written.
 - Scoring duplicates: after the corpus's revision, 5% of its content blocks
   repeat another's text (ingredient rows, a note written on two days), and
   decisions appear in both the project and the meeting. Count any copy of an
@@ -413,15 +422,9 @@ way.
 
 #### Proposed stages
 
-1. **S1 — Evaluation and packaging spike** (M). The script and the query
-   set; both models; hybrid against semantic-only; FTS5 against Orama for
-   keywords; `onnxruntime-node` unpacked from asar in a packaged build.
-   Decides the model and the keyword engine. *Evaluated 2026-09-30
-   ([`plans/s1-semantic-evaluation.md`](./plans/s1-semantic-evaluation.md)):
-   one document per block (the block, its parent and grandparent, its tags
-   and fields), FTS5 with a spelling fold for keywords, Orama out; the model
-   waits on the author's pick between granite-311m (best, 750 MB app) and
-   bekko-a8m (lighter, 575 MB).*
+1. **S1** (✅ shipped 2026-09-30; its write-up is archived). The model is
+   bekko-embedding-v1-a8m; the evaluation and its decisions are in
+   [`plans/s1-semantic-evaluation.md`](./plans/s1-semantic-evaluation.md).
 2. **S2 — The embedding package and its index** (M). `packages/embeddings`
    behind its interface, in a utility process; the vector cache keyed by
    (model, text hash), incremental, usable while it fills. S1's harness
@@ -831,6 +834,11 @@ Settled questions, kept here so they aren't relitigated:
   *(2026-09-30)*
 - **The embedding model** ships in the installer, under MIT or Apache 2.0
   only, so EmbeddingGemma is out; S1 compares the candidates.
+  *(2026-09-30)*
+- **The embedding model: bekko-embedding-v1-a8m** (MIT), the author's pick
+  over granite-311m. Semantic search indexes one document per block (the
+  block, its parent and grandparent, its tags and fields); keywords come
+  from FTS5 with a spelling fold, and Orama is out. See S1's plan.
   *(2026-09-30)*
 - **No Intel Macs.** The macOS build is Apple silicon only; onnxruntime-node,
   which semantic search runs on, ships no Intel build anyway. *(2026-09-30)*

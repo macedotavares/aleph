@@ -1149,6 +1149,27 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, S1 — semantic search: the evaluation and the packaging spike (✅ shipped 2026-09-30)
+
+Moved from `docs/roadmap.md` when it shipped.
+
+What shipped (`docs/plans/s1-semantic-evaluation.md`): `packages/embeddings`
+(the `Embedder` interface and an implementation on `onnxruntime-node` with
+the pure-JS tokenizer), the document builder
+(`services/semantic-documents.ts`) and an on-demand evaluation
+(`pnpm test:semantic`) over `showoff.org` and 38 queries. Searching by
+meaning, granite-311m scored MRR 0.596, granite-97m 0.477, bekko-a8m 0.459,
+e5-small 0.391, keyword search 0.23; every fused ranking scored below
+meaning alone. The author picked bekko-a8m for its size and speed. A spike
+ran a model in a utility process of the packaged app: 575 MB on disk with
+bekko, against 329 MB before.
+
+#### S1 — Evaluation and packaging spike (M)
+
+The script and the query set; both models; hybrid against semantic-only;
+FTS5 against Orama for keywords; `onnxruntime-node` unpacked from asar in a
+packaged build. Decides the model and the keyword engine.
+
 ## Phase 1, P1 — the index outlives the launch (✅ shipped 2026-09-30)
 
 Moved from `docs/roadmap.md` when it shipped, with its queue rationale:

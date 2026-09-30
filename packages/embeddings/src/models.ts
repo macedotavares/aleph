@@ -1,6 +1,8 @@
-// The candidates S1 evaluates (docs/plans/s1-semantic-evaluation.md). All
-// MIT or Apache 2.0, the licences that keep Aleph free software. Pooling and
-// prefixes come from each model's sentence-transformers config on the hub.
+// The candidates S1 evaluated (docs/plans/s1-semantic-evaluation.md), kept
+// so the evaluation can rerun as better models come out. All MIT or Apache
+// 2.0, the licences that keep Aleph free software. Pooling and prefixes come
+// from each model's sentence-transformers config on the hub. Aleph ships
+// `bekko` (picked 2026-09-30).
 
 export type Pooling = 'mean' | 'cls'
 
