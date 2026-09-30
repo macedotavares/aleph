@@ -60,3 +60,6 @@ packages/desktop/release/
 # Playwright
 packages/desktop/test-results/
 packages/desktop/playwright-report/
+
+# S1 evaluation reports
+packages/desktop/eval-results/

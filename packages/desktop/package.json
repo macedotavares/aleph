@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf",
+    "test:semantic": "ALEPH_EVAL=1 vitest run --project main semantic-eval",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test:e2e": "playwright test"
   },
@@ -36,6 +37,8 @@
     "react-dom": "^18.3.0"
   },
   "devDependencies": {
+    "@aleph/embeddings": "workspace:*",
+    "@orama/orama": "3.1.18",
     "@playwright/test": "^1.63.0",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.1.0",

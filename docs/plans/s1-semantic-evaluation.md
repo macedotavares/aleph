@@ -16,6 +16,14 @@ the same day, both as recommended.
 2. **Long notes go in first**: 30 to 50 in `showoff.org`, and 6 to 8 blind
    queries aimed inside them.
 
+Then a correction from you, the same day: "Aleph's notes don't even allow
+newlines!!" A note is one line of small text under a row, and long content
+is an outline. So the 32 long notes went in as outlines: each paragraph, e-mail
+header line and transcript turn a row under its item. The 32 multi-line notes
+the corpus already had were turned into rows the same way. Long content is
+therefore a node with many rows, and what that means for the index is the
+`subtree` variant below.
+
 ## Candidates (surveyed 2026-09-30)
 
 MIT or Apache 2.0, multilingual with Portuguese, an ONNX build, and small
@@ -54,40 +62,54 @@ retrieval; Qwen3-Embedding-0.6B and bge-m3, too heavy to ship.
 
 **The corpus** is `showoff.org`, loaded by the app's own loader into a fresh
 index, so each block's text, ancestors, field values and FTS5 row are what
-the app has. About 2,800 generated rows and the original content.
+the app has: 2,888 blocks. Besides the original content and the generated
+rows, 32 long items (e-mails, meeting transcripts, clippings, diary entries,
+reading notes; 9,500 words), each an outline under a heading that doesn't
+give its content away, written to agree with what the corpus already says.
 
-**The queries** are `showoff.queries.json`: 30 queries, 21 in Portuguese, 7
-in English, 2 mixed; 12 cross a language, 6 need the parent's heading, 2 the
-field values, and one has no answer. Scored as its notes say: recall@5,
-recall@10 and MRR over the grade-2 blocks, grade 1 neutral; trap@5, the
-share of queries with a trap ranked above the first answer; and for the
-no-answer query, its top score against the distribution of top scores.
+**The queries** are `showoff.queries.json`: 38 queries. The first 30: 21 in
+Portuguese, 7 in English, 2 mixed; 12 cross a language, 6 need the parent's
+heading, 2 the field values, and one has no answer. q31 to q38, written
+blind by an evaluator agent the same day, each aim at one sentence deep
+inside a long item, 5 of them across a language. Scored as the file's notes
+say: recall@5, recall@10 and MRR over the grade-2 blocks, grade 1 neutral;
+trap@5, the share of queries with a trap ranked above the first answer; and
+for the no-answer query, its top score against the distribution of top
+scores. Any copy of an answer counts, and so does the row that holds it: a
+search that lands on the e-mail, or on its row with the fact, has found it.
 
 **Retrieval**, three ways: keyword only, meaning only, and hybrid, the two
-lists merged by reciprocal rank fusion (k = 60).
+lists merged by reciprocal rank fusion (k = 60), with the keyword list whole
+or cut to its top 20.
 
 **Keyword engines**, two: FTS5's `bm25()` as the index has it (`unicode61`,
 accents folded), and Orama 3.1's BM25 over the same documents, its words
 split by `Intl.Segmenter`. Orama earns its place only by beating FTS5 here,
 since FTS5 is already in the index.
 
-**What one document is**, four variants, each run through both halves:
+**What one document is**, five variants, each run through both halves:
 
-- A: the block's heading and note.
-- B: A, with the headings of its parent and grandparent. Anchors, calendar
-  years and months are dropped from the path; a day keeps its date.
-- C: A, with its field values (`director: Wim Wenders`).
-- D: B and C together.
+- `text`: the block's heading and note.
+- `path`: the same, with the headings of its parent and grandparent.
+  Anchors, calendar years and months are dropped from the path; a day
+  reads as its name.
+- `fields`: the same, with its tags and field values (`#filme`,
+  `director: Wim Wenders`).
+- `full`: path and fields together.
+- `subtree`: heading and note, then every row under the block, so a node
+  carries its whole outline. This is where a model's window counts: e5
+  reads 512 tokens, granite 32k.
 
 **What the index leaves out**, measured as rules, each reporting how many
-blocks it drops and what it does to the scores: bare calendar days, the
-anchors, kind containers (`Fields`, `Template`, `Options`), rows with no
-letter in them, and short rows that only hold children ("Ingredientes").
+blocks it drops and what it does to the scores: calendar years, months and
+days, the anchors, kind containers (`Fields`, `Template`, `Options`),
+anything under Schema, rows with no letter in them, and short untagged rows
+that only hold children ("Ingredientes").
 
 **Spelling and accents.** FTS5 already folds accents, for documents and
 queries alike. The keyword half runs with and without a pre- and
-post-reform fold ("projecto" and "projeto", "factura" and "fatura", "acção"
-and "ação", "óptimo" and "ótimo", about 40 pairs), applied to both sides.
+post-reform fold ("projecto" and "projeto", "acta" and "ata", "acção" and
+"ação", "óptimo" and "ótimo", about 75 pairs), applied to both sides.
 The embeddings take the text as written; the per-query results show whether
 they need the help.
 
@@ -109,9 +131,13 @@ every vector.
 - **The document builder**, `electron/main/services/semantic-documents.ts`:
   a block's text under each variant, and the exclusion rules. The
   evaluation uses it, and S2 indexes with the winning variant.
-- **The evaluation**, `electron/main/semantic/semantic-eval.test.ts`, run
-  like `pipeline-perf`: `pnpm test:semantic` sets `ALEPH_EVAL=1`, and
-  without it the file skips. It reads the corpus and the queries from the
+- **The evaluation**, `electron/main/semantic/semantic-eval.test.ts` with
+  `eval-keyword.ts` and `eval-metrics.ts` beside it, run like
+  `pipeline-perf`: `pnpm test:semantic` sets `ALEPH_EVAL=1`, and without it
+  the file skips. `@aleph/embeddings` is a dev dependency of the desktop
+  app for now: as a dependency, electron-builder would put
+  `onnxruntime-node` in today's installer. S2 makes it one, with the
+  pruning the spike works out. It reads the corpus and the queries from the
   repo root (both gitignored) or from paths in the environment, downloads
   the models to `~/.cache/aleph-eval/` on its first run, and writes its
   report to `packages/desktop/eval-results/` (gitignored). The results go
@@ -139,7 +165,7 @@ caller; S2 lands the real thing with the findings recorded here.
    the same text as an answer as a hit. Recommended, as the roadmap says:
    the two blocks are the same answer, and a search that finds either has
    found it.
-2. **Long notes.** The corpus is mostly headlines: a median of five words,
+2. **Long notes** (asked before the correction above). The corpus is mostly headlines: a median of five words,
    87 blocks with a body, 46 over forty words. Truncation at a model's
    window and a long note diluting its one relevant sentence go untested.
    (a) Add 30 to 50 long notes to `showoff.org` with the generator (pasted
@@ -168,8 +194,9 @@ about 200 MB more in the installer.
   `src/models.ts`, `src/onnx-embedder.ts`, `src/index.ts`.
 - `packages/desktop/electron/main/services/semantic-documents.ts` (new),
   with its test.
-- `packages/desktop/electron/main/semantic/semantic-eval.test.ts` (new).
-- `packages/desktop/package.json`: `test:semantic`, and
-  `@aleph/embeddings` as a dependency.
+- `packages/desktop/electron/main/semantic/` (new): `semantic-eval.test.ts`,
+  `eval-keyword.ts`, `eval-metrics.ts`.
+- `packages/desktop/package.json`: `test:semantic`; `@aleph/embeddings` and
+  `@orama/orama` as dev dependencies.
 - `.gitignore`: `eval-results/`.
 - This plan: Results and Decisions, once run.
