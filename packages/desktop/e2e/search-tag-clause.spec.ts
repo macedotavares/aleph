@@ -121,3 +121,22 @@ test('results follow the op', async () => {
     await ws.close()
   }
 })
+
+// TASKS.md, found 2026-09-30 by the backlog autopilot: an edit made inside
+// the save's 250 ms debounce was lost when the view went, since the panel
+// cancelled its pending save on unmount.
+test('an op changed and left at once is saved', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await openShelf(page)
+    await page.locator('.search-clause-tag .search-clause-op-select').selectOption('none-of')
+    await page.keyboard.press('Meta+2')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
+    await expect
+      .poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
+      .toContain('{"kind":"not","child":{"kind":"tag","op":"has-any","tags":["album"]}}')
+  } finally {
+    await ws.close()
+  }
+})
