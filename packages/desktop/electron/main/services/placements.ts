@@ -862,6 +862,10 @@ export function convertToClone(
   ctx: Ctx,
   containerPlacementId: string,
   requestedBlockId: string,
+  // Whether the new placement is a reference (`[[ref:…]]`), as an @-mention
+  // makes it. The undo of a wrapper passes what the place was before, so a
+  // node's own placement comes back as its own (`[[id:…]]`).
+  asReference = true,
 ): BlockWithPlacement {
   const now = nowMs()
 
@@ -974,16 +978,17 @@ export function convertToClone(
   // here are *references* (is_reference=1) — the user @-mentioned the
   // canonical somewhere it didn't already live, and adding children at this
   // location should reify it locally rather than propagating to the
-  // canonical's children list.
+  // canonical's children list. The undo of a wrapper says otherwise when
+  // the place was the node's own (`asReference`).
   const newPlacementId = randomUUID()
   ctx.db
     .prepare(
-      'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 1)',
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
     )
-    .run(newPlacementId, referencedBlockId, parentId, position, now)
+    .run(newPlacementId, referencedBlockId, parentId, position, now, asReference ? 1 : 0)
   const resolvedPosition = position
   const resolvedCreatedAt = now
-  const resolvedIsReference = true
+  const resolvedIsReference = asReference
 
   // 5. Trash the container block.
   ctx.db

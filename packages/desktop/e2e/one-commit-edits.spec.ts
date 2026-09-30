@@ -350,12 +350,12 @@ test('a row dropped into a clone stays in that place', async () => {
     // The clone became a local wrapper holding the row; the node took no child.
     expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\*\*\* coisas\n/)
     expect(org()).toMatch(/\*\*\* António\n\*\*\*\* detalhe\n\*\* /)
-    // One undo takes the drop and the wrapper back. The place comes back as
-    // a reference (`ref:`) where it was the node's own (`id:`), as after
-    // Tab: filed in TASKS.md, Outliner, 2026-09-29.
+    // One undo takes the drop and the wrapper back, and the place comes
+    // back as it was, the node's own (`id:`). It came back as a reference
+    // (`ref:`) until 2026-09-30 (TASKS.md, Outliner).
     await page.mouse.click(1200, 900)
     await page.keyboard.press('Meta+z')
     await page.waitForTimeout(1500)
-    expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[(?:id|ref):[^\]]+\]\[António\]\]\n\*\*\* coisas\n/)
+    expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\* coisas\n/)
   }, CLONES, 'mais coisas')
 })

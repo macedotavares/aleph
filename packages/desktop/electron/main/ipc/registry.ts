@@ -151,7 +151,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_unlinked_mentions: (c, x) =>
     placements.getUnlinkedMentions(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
   convert_to_clone: (c, x) =>
-    placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId')),
+    placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
   reify_placement_to_wrapper: (c, x) =>
     placements.reifyPlacementToWrapper(c, a(x, 'placementId')),
   get_block_ancestors: (c, x) => placements.getBlockAncestors(c, a(x, 'blockId')),

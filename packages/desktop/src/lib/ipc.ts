@@ -282,8 +282,9 @@ export async function getUnlinkedMentions(
 export async function convertToClone(
   containerPlacementId: string,
   referencedBlockId: string,
+  asReference?: boolean,
 ): Promise<BlockWithPlacement> {
-  return invoke<BlockWithPlacement>('convert_to_clone', { containerPlacementId, referencedBlockId })
+  return invoke<BlockWithPlacement>('convert_to_clone', { containerPlacementId, referencedBlockId, asReference })
 }
 
 export async function reifyPlacementToWrapper(

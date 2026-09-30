@@ -193,6 +193,9 @@ export async function recordReifyPlacementToWrapper(
     placementId,
     canonicalBlockId,
     wrapperBlockId: result.block.id,
+    // The swap keeps the placement's flag, so the wrapper's says what the
+    // place was.
+    wasReference: result.placement.isReference ?? true,
   }, result.block.id)
   return result
 }

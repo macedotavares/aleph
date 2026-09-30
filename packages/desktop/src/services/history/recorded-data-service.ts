@@ -206,8 +206,8 @@ export class RecordedLocalDataService implements LocalDataService {
   // Restore is the inverse of trash; only the history replay should call it.
   restoreBlock(blockId: string) { return this.raw.restoreBlock(blockId) }
   // Non-trivial inverse — single callsite wraps in a manual batch + record.
-  convertToClone(containerPlacementId: string, referencedBlockId: string) {
-    return this.raw.convertToClone(containerPlacementId, referencedBlockId)
+  convertToClone(containerPlacementId: string, referencedBlockId: string, asReference?: boolean) {
+    return this.raw.convertToClone(containerPlacementId, referencedBlockId, asReference)
   }
   // Same shape as convertToClone — handlers use the explicit `record*` helper.
   reifyPlacementToWrapper(placementId: string) {

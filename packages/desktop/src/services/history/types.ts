@@ -185,6 +185,12 @@ export type Command =
       placementId: string
       canonicalBlockId: string
       wrapperBlockId: string
+      /**
+       * Whether the place was a reference placement before it became a
+       * wrapper. Undo puts it back as it was: the node's own placement
+       * stays `[[id:…]]` in the file, a mention's `[[ref:…]]`.
+       */
+      wasReference: boolean
     }
 
 /** A grouped sequence of commands that undo/redo together. */

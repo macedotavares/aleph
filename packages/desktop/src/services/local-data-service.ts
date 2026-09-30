@@ -117,6 +117,8 @@ export interface LocalDataService {
   convertToClone(
     containerPlacementId: string,
     referencedBlockId: string,
+    /** A reference placement unless false; the undo of a wrapper says which the place was. */
+    asReference?: boolean,
   ): Promise<BlockWithPlacement>
   reifyPlacementToWrapper(placementId: string): Promise<BlockWithPlacement>
   getBlockTags(blockId: string): Promise<BlockTag[]>
@@ -264,8 +266,8 @@ class ElectronLocalDataService implements LocalDataService {
   getUnlinkedMentions(blockId: string, limit: number, offset: number) {
     return ipc.getUnlinkedMentions(blockId, limit, offset)
   }
-  convertToClone(containerPlacementId: string, referencedBlockId: string) {
-    return touchesLibrary(ipc.convertToClone(containerPlacementId, referencedBlockId), referencedBlockId)
+  convertToClone(containerPlacementId: string, referencedBlockId: string, asReference?: boolean) {
+    return touchesLibrary(ipc.convertToClone(containerPlacementId, referencedBlockId, asReference), referencedBlockId)
   }
   reifyPlacementToWrapper(placementId: string) {
     return touchesLibrary(ipc.reifyPlacementToWrapper(placementId))

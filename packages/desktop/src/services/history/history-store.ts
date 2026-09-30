@@ -668,7 +668,9 @@ async function applyCommand(
         // that record `reifyPlacementToWrapper` always pair it with the
         // child-creation that follows, both inside the same batch, so undo
         // pops the child first and then runs this.
-        await svc.convertToClone(cmd.placementId, cmd.canonicalBlockId)
+        // As it was: the node's own placement, or a reference. Always a
+        // reference used to turn the node's own place into a mention's.
+        await svc.convertToClone(cmd.placementId, cmd.canonicalBlockId, cmd.wasReference)
       } else {
         // Redo mints a fresh wrapper id. Update the captured id so a future
         // undo targets the right block.
