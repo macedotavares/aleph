@@ -78,9 +78,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
-- [ ] [IMPROVEMENT] Hide ref count from fields in property tables. Filed 2026-09-30.
+- [x] [IMPROVEMENT] Hide ref count from fields in property tables. Filed 2026-09-30.
   Claude, filing: the number beside a field's name is its definition's count of other places ("Referenced in 1 other place"), a decoration of the name's row; the table can drop it the way it drops the name's note.
   Miguel: remove it from the Schema→Tags outline as well
+  Status: done 2026-09-30, autopilot. The row's decoration has a `referenceCount` capability now (`lib/decoration.ts`), off for a field's name in a properties table and in a tag's Fields; its row under Properties keeps the count. Checked by `e2e/field-reference-count.spec.ts`.
 - [ ] [IMPROVEMENT] Add ref count (number of tagged items) to Tag list in Schema. Filed 2026-09-30.
 - [ ] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
   Claude, 2026-09-30, filing: read as the tag chip's wash (`--tag-wash`, design-system D33), and for a node with several tags the blend its bullet takes.

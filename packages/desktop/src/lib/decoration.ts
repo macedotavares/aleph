@@ -132,6 +132,14 @@ export interface Decoration {
    */
   notes: boolean
   /**
+   * Whether the row shows the count of the block's other places, the number
+   * that opens its References. Off for a field's name in a block's
+   * properties table and in a tag's Fields, where the name is a column
+   * heading and the count, the definition's own bindings, says nothing
+   * about the row (TASKS.md, 2026-09-30).
+   */
+  referenceCount: boolean
+  /**
    * Whether the block may be a task here (O8): a checkbox, Cmd+Enter, the
    * menu's "Add checkbox", and the count of finished tasks under the row.
    * Content only: off for anchors, calendar nodes, property definitions and
@@ -239,6 +247,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         pillable: true,
         draggable: true,
         notes: true,
+        referenceCount: true,
         task: true,
       }
     case 'search':
@@ -257,6 +266,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         pillable: true,
         draggable: true,
         notes: true,
+        referenceCount: true,
         task: false,
       }
     case 'property-definition':
@@ -274,6 +284,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         pillable: true,
         draggable: true,
         notes: true,
+        referenceCount: true,
         task: false,
       }
     case 'calendar':
@@ -297,6 +308,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         pillable: true,
         draggable: true,
         notes: true,
+        referenceCount: true,
         task: false,
       }
     case 'anchor':
@@ -319,6 +331,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         pillable: true,
         draggable: true,
         notes: true,
+        referenceCount: true,
         task: false,
       }
   }

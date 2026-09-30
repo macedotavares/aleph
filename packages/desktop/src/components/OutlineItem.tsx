@@ -251,6 +251,9 @@ export function OutlineItem({
   const decoration = (() => {
     let d = roleDecoration
     if (disableMorph) d = { ...d, motion: false }
+    // A field's name inside a tag's Fields is the tag's column heading: the
+    // count beside it, the definition's own bindings, says nothing there.
+    if (parentKind === FIELDS_KIND) d = { ...d, referenceCount: false }
     if (decorationOverrides) d = { ...d, ...decorationOverrides }
     // A Library node nothing uses (O7): no place outside the Library, no
     // link to it. The text stays at full strength; the chip says why it is
@@ -2438,7 +2441,7 @@ export function OutlineItem({
               onClose={closeSelectionMention}
             />
           )}
-          {badgeCount > 1 && item.placement && (
+          {decoration.referenceCount && badgeCount > 1 && item.placement && (
             <BlockReferenceBadge
               placementId={item.placement.id}
               referenceCount={badgeCount}
