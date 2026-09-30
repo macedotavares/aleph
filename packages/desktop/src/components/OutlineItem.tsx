@@ -898,12 +898,17 @@ export function OutlineItem({
         // Force the parent open so the user sees the child they just created.
         if (parent.placement) ensureExpanded(parent.placement.id)
         ctx.requestFocus(newItem.block.id)
-        bump([`children:${parent.block.id}`])
+        // A wrapper takes this row's slot in the list it sits in, which has
+        // to land too, as it does for reify-on-type: without it the clone's
+        // row stayed on screen and the child under the wrapper never showed.
+        bump(parent === item
+          ? [`children:${parent.block.id}`]
+          : [`children:${parentBlockId}`, `children:${parent.block.id}`])
       }, item.block.id)
     } finally {
       isProcessing.current = false
     }
-  }, [children, item, ctx, bump, ensureExpanded])
+  }, [children, item, ctx, bump, ensureExpanded, parentBlockId, rowKey])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-
@@ -1372,6 +1377,9 @@ export function OutlineItem({
     : handleEnter
   const onMoveUpRow = rowGestures?.onMoveUp ?? handleMoveUp
   const onMoveDownRow = rowGestures?.onMoveDown ?? handleMoveDown
+  const onShiftEnterRow = rowGestures?.onShiftEnter
+    ? () => rowGestures.onShiftEnter!(rowContextRef.current)
+    : handleShiftEnter
 
   const {
     nameTaken,
@@ -1401,9 +1409,7 @@ export function OutlineItem({
     onEnter: onEnterRow,
     holdSplitTail: rowGestures?.onEnter === undefined,
     onEnterEmpty: rowGestures?.onEnterEmpty ?? handleEnterEmpty,
-    onShiftEnter: rowGestures?.onShiftEnter
-      ? () => rowGestures.onShiftEnter!(rowContextRef.current)
-      : handleShiftEnter,
+    onShiftEnter: onShiftEnterRow,
     onAltEnter: () => openNoteRef.current(),
     onBackspaceEmpty: rowGestures?.onBackspaceEmpty ?? handleBackspaceEmpty,
     onMergeWithPrev: handleMergeWithPrev,
@@ -2345,6 +2351,8 @@ export function OutlineItem({
                   onPrevCell={rowGestures?.onPrevCell}
                   onMove={(direction) => (direction === 'up' ? onMoveUpRow() : onMoveDownRow())}
                   onAltEnter={openNote}
+                  onShiftEnter={onShiftEnterRow}
+                  onToggleTask={taskActions.cmdEnter}
                   onLinkMouseDown={handleLinkHoist}
                 />
                 {tagInputOpen && tagInputInline && tagInputField}

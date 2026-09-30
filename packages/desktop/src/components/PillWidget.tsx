@@ -59,6 +59,10 @@ export interface PillWidgetProps {
   // Alt+Enter from any slot → the row's note (O6). Omit where the surface
   // shows no notes.
   onAltEnter?: () => void
+  // Shift+Enter from any slot → the row's first child, as in the editor.
+  onShiftEnter?: () => void
+  // Cmd/Ctrl+Enter from any slot → the row's checkbox (O8), as in the editor.
+  onToggleTask?: () => void
   // Mousedown on an `[[id:…]]` link rendered INSIDE the pill. A link has to
   // behave the same wherever it appears, and a clone's content is still
   // content: without this the pill treated a click on one as a click on
@@ -95,6 +99,8 @@ export function PillWidget({
   onPrevCell,
   onMove,
   onAltEnter,
+  onShiftEnter,
+  onToggleTask,
   onLinkMouseDown,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
@@ -203,6 +209,20 @@ export function PillWidget({
         }
         return
       }
+      // A modified Enter is the row's, whichever slot: the checkbox, the
+      // first child. They fell to the plain Enter below and made a sibling
+      // (TASKS.md, 2026-09-29). Where the surface offers neither, they do
+      // nothing.
+      if (k === 'Enter' && isModKey(e)) {
+        e.preventDefault()
+        onToggleTask?.()
+        return
+      }
+      if (k === 'Enter' && e.shiftKey) {
+        e.preventDefault()
+        onShiftEnter?.()
+        return
+      }
       // Cmd+Shift+Backspace removes this rendering from any slot, as it
       // removes a row from the editor. Plain Cmd+Backspace deletes to the
       // start of the line, as in text, so it takes the pill only when the
@@ -304,7 +324,7 @@ export function PillWidget({
         if (onAddText) onAddText(e.key, 'left')
       }
     },
-    [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onNextCell, onPrevCell, onMove, onAltEnter, readOnly],
+    [slot, ctx, selectRowFrom, onAddText, onDetach, onEditCanonical, onEnterSibling, onIndent, onNextCell, onPrevCell, onMove, onAltEnter, onShiftEnter, onToggleTask, readOnly],
   )
 
   return (
