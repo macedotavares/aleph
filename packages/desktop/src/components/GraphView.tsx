@@ -393,33 +393,6 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     return { simNodes: nodes, simEdges: edges }
   }, [data])
 
-  // Tagged blocks that would float alone once the switches hide what they
-  // hang on. A block linked to nothing is held only by its tag rings, so it
-  // hides with them (tagsOnly); one whose links all go to untagged blocks
-  // hides when both switches are off (untaggedLinksOnly). Read from `data`,
-  // whose edges d3-force never rewrites.
-  const { tagsOnly, untaggedLinksOnly } = useMemo(() => {
-    const tagsOnly = new Set<string>()
-    const untaggedLinksOnly = new Set<string>()
-    if (!data) return { tagsOnly, untaggedLinksOnly }
-    const tagged = new Set<string>()
-    for (const n of data.nodes) if (n.kind === 'block' && n.tag) tagged.add(n.id)
-    const linked = new Set<string>()
-    const linkedToTagged = new Set<string>()
-    for (const e of data.edges) {
-      if (e.kind !== 'link') continue
-      linked.add(e.source)
-      linked.add(e.target)
-      if (tagged.has(e.target)) linkedToTagged.add(e.source)
-      if (tagged.has(e.source)) linkedToTagged.add(e.target)
-    }
-    for (const id of tagged) {
-      if (!linked.has(id)) tagsOnly.add(id)
-      else if (!linkedToTagged.has(id)) untaggedLinksOnly.add(id)
-    }
-    return { tagsOnly, untaggedLinksOnly }
-  }, [data])
-
   // In-graph search runs locally over the already-loaded sim nodes. Doing
   // it client-side avoids the global FTS endpoint's LIMIT 20 cap (which
   // intentionally exists for the Cmd+F palette) and matches every node
@@ -430,9 +403,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const q = searchQuery.trim().toLowerCase()
     if (q.length === 0) return new Set()
     const hidden = (n: SimNode): boolean =>
-      (!showTags && (n.kind === 'tag' || tagsOnly.has(n.id))) ||
-      (!showUntagged && n.kind === 'block' && !n.tag) ||
-      (!showTags && !showUntagged && untaggedLinksOnly.has(n.id))
+      (!showTags && n.kind === 'tag') ||
+      (!showUntagged && n.kind === 'block' && !n.tag)
     const out = new Set<string>()
     for (const n of simNodes) {
       if (hidden(n)) continue
@@ -445,7 +417,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       }
     }
     return out
-  }, [searchQuery, simNodes, showTags, showUntagged, tagsOnly, untaggedLinksOnly])
+  }, [searchQuery, simNodes, showTags, showUntagged])
 
   // Build / rebuild the simulation and the SVG node/edge structure when data changes.
   // Render structure once with React; on each tick, mutate DOM attributes
@@ -699,8 +671,6 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g') as SVGGElement
       const classes = ['graph-node', `graph-node--${n.kind}`]
       if (isMuted) classes.push('graph-node--muted')
-      if (tagsOnly.has(n.id)) classes.push('graph-node--tags-only')
-      if (untaggedLinksOnly.has(n.id)) classes.push('graph-node--untagged-links-only')
       g.setAttribute('class', classes.join(' '))
       g.setAttribute('data-graph-node', n.id)
 
@@ -1092,7 +1062,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       edgesGroup.innerHTML = ''
       nodesGroup.innerHTML = ''
     }
-  }, [data, simNodes, simEdges, tagsOnly, untaggedLinksOnly, openBlock, navigateToTag, showPreview, schedulePreviewHide])
+  }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide])
 
   // A colour picked while the graph is open tints the elements again, the
   // simulation untouched. The build effect tints what it makes itself, so a
@@ -1108,6 +1078,18 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   useEffect(() => {
     applyFocusRef.current?.(focusBlockId ?? null)
   }, [focusBlockId, simNodes])
+
+  // "Show in graph" asks to see one block, so the switch hiding it turns on.
+  // Once per focus while mounted: a rebuild re-applies the focus, and a
+  // switch turned back off after that stays off.
+  const revealedFocusRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusBlockId || !data || revealedFocusRef.current === focusBlockId) return
+    const node = data.nodes.find(n => n.id === focusBlockId)
+    if (!node) return
+    revealedFocusRef.current = focusBlockId
+    if (node.kind === 'block' && !node.tag) setShowUntagged(true)
+  }, [focusBlockId, data])
 
   // Apply / clear search highlight when matches or the simulation change.
   useEffect(() => {

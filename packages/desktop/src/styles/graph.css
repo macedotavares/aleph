@@ -441,13 +441,11 @@
 }
 
 /* "Show tags" off, as the graph opens → hide the tag rings and their dashed
-   edges, the same way, and the blocks they alone held: a tagged block
-   linked to nothing else, and with "Show untagged" off too, one linked only
-   to untagged blocks. The layout still holds them all. */
+   edges, the same way. The layout still holds them, so a tagged block
+   linked to nothing else keeps its place beside its hidden tag. It stays in
+   view whatever it links to: its tag says it matters (decided 2026-09-30). */
 .graph-view--hide-tags .graph-node--tag,
-.graph-view--hide-tags .graph-edge--supertag,
-.graph-view--hide-tags .graph-node--tags-only,
-.graph-view--hide-tags.graph-view--hide-untagged .graph-node--untagged-links-only {
+.graph-view--hide-tags .graph-edge--supertag {
   display: none;
 }
 
