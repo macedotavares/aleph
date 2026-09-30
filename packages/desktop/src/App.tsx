@@ -293,9 +293,24 @@ function CalendarSection() {
 }
 
 function AppContent() {
-  const { view, activeSection } = useNavigationContext()
+  const { view, activeSection, navigateToSection } = useNavigationContext()
   const { bump } = useDataVersion()
   const [searchOpen, setSearchOpen] = useState(false)
+
+  // Cmd/Ctrl+1, 2, 3 open the sidebar's sections in its order: Home,
+  // Calendar, Graph. Like a click on the row, from anywhere, the caret in a
+  // row included.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!isModKey(e) || e.shiftKey || e.altKey) return
+      const section = SIDEBAR_SECTIONS[Number(e.key) - 1]
+      if (!/^[1-9]$/.test(e.key) || section === undefined) return
+      e.preventDefault()
+      navigateToSection(section)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [navigateToSection])
 
   // Cmd/Ctrl+F opens global search. We intercept it before the WebView's
   // built-in find-in-page so the modal owns the shortcut.

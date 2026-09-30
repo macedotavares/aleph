@@ -1,0 +1,38 @@
+// Cmd+1, 2 and 3 open Home, Calendar and Graph, the sidebar's order
+// (TASKS.md, App & settings), from anywhere, a row being typed in included.
+
+import { expect, test } from '@playwright/test'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+
+test('Cmd+1, 2, 3 open the sidebar sections, even from a row being edited', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const active = page.locator('.sidebar-item--active .sidebar-item-label')
+    await expect(active).toHaveText('Home')
+
+    await page.keyboard.press('Meta+3')
+    await expect(active).toHaveText('Graph')
+    await expect(page.locator('.graph-view')).toBeVisible()
+
+    await page.keyboard.press('Meta+2')
+    await expect(active).toHaveText('Calendar')
+
+    // With the caret in a row, the shortcut still switches, and types no digit.
+    await page.keyboard.press('Meta+1')
+    await expect(active).toHaveText('Home')
+    await page.locator('.outline-item-add-row').first().click()
+    const editor = page.locator('.block-editor-input:focus')
+    await expect(editor).toHaveCount(1)
+    await page.waitForTimeout(400)
+    await page.keyboard.type('draft', { delay: 40 })
+    await page.keyboard.press('Meta+3')
+    await expect(active).toHaveText('Graph')
+    await page.keyboard.press('Meta+1')
+    await expect(active).toHaveText('Home')
+    await expect(page.locator('.block-editor-input', { hasText: /3/ })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
