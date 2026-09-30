@@ -1,4 +1,4 @@
-import type { AddedTag, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { AddedTag, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -57,7 +57,8 @@ export type Command =
   // rows the tag seeded: undo takes them away with the tag. Redo tags again
   // and keeps the fresh receipt.
   | { kind: 'addTag'; blockId: string; tag: string; receipt?: AddedTag }
-  | { kind: 'removeTag'; blockId: string; tag: string }
+  // `boxes`: the boxes taking the tag off took (T9), given back as they were.
+  | { kind: 'removeTag'; blockId: string; tag: string; boxes?: TaskBoxChange[] }
   // A property definition's own settings — the Type / Multi / Values / Suggest
   // saved rows. Carries both states and applies whichever the direction asks
   // for, like `updateBlock`.
@@ -108,7 +109,15 @@ export type Command =
   // copies onto every block of the tag and below; undo sets the old list,
   // which takes the empty fields back, and trashes the copies. Redo sets the
   // new list again and keeps the fresh receipt.
-  | { kind: 'setTagExtends'; tagId: string; before: string[]; after: string[]; seeded: string[] }
+  | { kind: 'setTagExtends'; tagId: string; before: string[]; after: string[]; seeded: string[]; tasks?: SetTagTaskResult }
+  // A tag's task setting (T9). Undo puts back the setting, every box it gave
+  // or took, and every field it set; redo sets it again, keeping the fresh
+  // receipt.
+  | { kind: 'setTagTask'; tagId: string; receipt: SetTagTaskResult }
+  // The boxes a tag's delete took (T9). Undone last in the delete's batch,
+  // after the tag and its carriers are back; redo has nothing to do, since
+  // redoing the delete takes them again.
+  | { kind: 'restoreTaskBoxes'; receipt: SetTagTaskResult }
   // An ad-hoc key given a definition. Undo unlinks exactly the rows the
   // receipt names; redo promotes again and keeps the fresh receipt.
   | { kind: 'promoteAdhocKey'; receipt: PromotedAdhocKey }
@@ -123,7 +132,8 @@ export type Command =
   // A block's note (O6), one step per editing run.
   | { kind: 'setBlockNote'; blockId: string; before: string; after: string }
   // A block's checkbox added, ticked, unticked or taken off (O8).
-  | { kind: 'setTaskState'; blockId: string; before: TaskState | null; after: TaskState | null }
+  // `fields`: the fields a tag maps the box onto, as they were (T9).
+  | { kind: 'setTaskState'; blockId: string; before: TaskState | null; after: TaskState | null; fields?: TaskFieldSnapshot[] }
   | {
       kind: 'setSearchQuery'
       blockId: string

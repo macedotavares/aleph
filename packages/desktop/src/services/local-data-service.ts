@@ -1,4 +1,10 @@
 import type {
+  SetTagTaskResult,
+  TagTaskInfo,
+  TagTaskSetting,
+  TaskBoxChange,
+  TaskFieldSnapshot,
+  TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
   TagExtends,
@@ -125,7 +131,7 @@ export interface LocalDataService {
   reifyPlacementToWrapper(placementId: string): Promise<BlockWithPlacement>
   getBlockTags(blockId: string): Promise<BlockTag[]>
   addTag(blockId: string, tag: string): Promise<AddedTag>
-  removeTag(blockId: string, tag: string): Promise<void>
+  removeTag(blockId: string, tag: string): Promise<TaskBoxChange[]>
   renameTag(oldName: string, newName: string): Promise<void>
   /** Every live tag's colour (docs/plans/tag-colours.md). */
   listTagColors(): Promise<TagColor[]>
@@ -160,7 +166,12 @@ export interface LocalDataService {
   isBlockTrashed(blockId: string): Promise<boolean>
   setBlockNote(id: string, note: string): Promise<string>
   /** Give a block a checkbox, tick or untick it, or take it off with `null` (O8). */
-  setTaskState(id: string, state: TaskState | null): Promise<void>
+  setTaskState(id: string, state: TaskState | null): Promise<TaskStateChange>
+  restoreTaskFields(snapshots: TaskFieldSnapshot[]): Promise<void>
+  /** A tag's task rows (T9). */
+  getTagTask(tagId: string): Promise<TagTaskInfo>
+  setTagTask(tagId: string, setting: TagTaskSetting | null): Promise<SetTagTaskResult>
+  undoTagTask(tagId: string | null, receipt: SetTagTaskResult): Promise<void>
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]>
   searchTags(query: string): Promise<string[]>
   getTagsWithProperties(propertyIds: string[]): Promise<string[]>
@@ -309,9 +320,26 @@ class ElectronLocalDataService implements LocalDataService {
   isBlockTrashed(blockId: string) { return ipc.isBlockTrashed(blockId) }
   setBlockNote(id: string, note: string) { return ipc.setBlockNote(id, note) }
   async setTaskState(id: string, state: TaskState | null) {
-    // Every parent it sits under counts its finished tasks again.
-    const parents = await ipc.setTaskState(id, state)
-    bridgeBump([`block:${id}`, ...parents.map((p) => `children:${p}`)])
+    // Every parent it sits under counts its finished tasks again, and a
+    // field a tag maps the box onto shows its new value (T9).
+    const change = await ipc.setTaskState(id, state)
+    bridgeBump([`block:${id}`, `properties:${id}`, ...change.parents.map((p) => `children:${p}`)])
+    return change
+  }
+  async restoreTaskFields(snapshots: TaskFieldSnapshot[]) {
+    await ipc.restoreTaskFields(snapshots)
+    bridgeBump(snapshots.map((s) => `properties:${s.blockId}`))
+  }
+  getTagTask(tagId: string) { return ipc.getTagTask(tagId) }
+  // Boxes and fields on many blocks change: every row reads again.
+  async setTagTask(tagId: string, setting: TagTaskSetting | null) {
+    const r = await ipc.setTagTask(tagId, setting)
+    bridgeBump()
+    return r
+  }
+  async undoTagTask(tagId: string | null, receipt: SetTagTaskResult) {
+    await ipc.undoTagTask(tagId, receipt)
+    bridgeBump()
   }
   getBlocksByTag(tag: string) { return ipc.getBlocksByTag(tag) }
   searchTags(query: string) { return ipc.searchTags(query) }

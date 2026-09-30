@@ -1,5 +1,11 @@
 import type {
   AddedTag,
+  SetTagTaskResult,
+  TagTaskInfo,
+  TagTaskSetting,
+  TaskBoxChange,
+  TaskFieldSnapshot,
+  TaskStateChange,
   InheritedTagField,
   SetTagExtendsResult,
   TagExtends,
@@ -323,9 +329,31 @@ export async function setBlockNote(id: string, note: string): Promise<string> {
   return invoke<string>('set_block_note', { id, note })
 }
 
-/** A block's checkbox (O8). Resolves to the parents it sits under. */
-export async function setTaskState(id: string, state: TaskState | null): Promise<string[]> {
-  return invoke<string[]>('set_task_state', { id, state })
+/**
+ * A block's checkbox (O8). Resolves to the parents it sits under, and the
+ * fields a tag maps the box onto as they were (T9).
+ */
+export async function setTaskState(id: string, state: TaskState | null): Promise<TaskStateChange> {
+  return invoke<TaskStateChange>('set_task_state', { id, state })
+}
+
+/** Put fields back as a tick found them: its undo (T9). */
+export async function restoreTaskFields(snapshots: TaskFieldSnapshot[]): Promise<void> {
+  return invoke<void>('restore_task_fields', { snapshots })
+}
+
+/** A tag's task rows (T9, docs/plans/t9-tag-driven-tasks.md). */
+export async function getTagTask(tagId: string): Promise<TagTaskInfo> {
+  return invoke<TagTaskInfo>('get_tag_task', { tagId })
+}
+
+export async function setTagTask(tagId: string, setting: TagTaskSetting | null): Promise<SetTagTaskResult> {
+  return invoke<SetTagTaskResult>('set_tag_task', { tagId, setting })
+}
+
+/** The undo of a task setting, or of any change that gave or took boxes. */
+export async function undoTagTask(tagId: string | null, receipt: SetTagTaskResult): Promise<void> {
+  return invoke<void>('undo_tag_task', { tagId, receipt })
 }
 
 export async function isBlockTrashed(blockId: string): Promise<boolean> {
@@ -340,8 +368,9 @@ export async function addTag(blockId: string, tag: string): Promise<AddedTag> {
   return invoke<AddedTag>('add_tag', { blockId, tag })
 }
 
-export async function removeTag(blockId: string, tag: string): Promise<void> {
-  return invoke<void>('remove_tag', { blockId, tag })
+/** Resolves to the boxes taking the tag off took (T9). */
+export async function removeTag(blockId: string, tag: string): Promise<TaskBoxChange[]> {
+  return invoke<TaskBoxChange[]>('remove_tag', { blockId, tag })
 }
 
 /** Every live tag's colour (docs/plans/tag-colours.md). */

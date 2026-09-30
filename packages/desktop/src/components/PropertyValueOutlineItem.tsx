@@ -6,6 +6,7 @@ import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestion
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
+import { bridgeBump } from '../services/data-version-bridge.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { ringRowBell } from '../lib/row-bell.js'
@@ -735,7 +736,11 @@ function BooleanValueEditor({ blockId, initialValue }: { blockId: string; initia
   const handleChange = useCallback((v: string) => {
     setValue(v)
     if (saveTimer.current) clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => { localDataService.updateBlock(blockId, v, null) }, 300)
+    // Global once saved: a Boolean a tag maps the box onto ticks or unticks
+    // it (T9), on a holder this cell cannot name.
+    saveTimer.current = setTimeout(() => {
+      void localDataService.updateBlock(blockId, v, null).then(() => bridgeBump())
+    }, 300)
   }, [blockId])
 
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current) }, [])

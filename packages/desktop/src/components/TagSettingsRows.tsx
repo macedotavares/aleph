@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
-import { TAG_COLOR_NAMES, displayTagName, type TagColorName } from '@aleph/shared'
+import { TAG_COLOR_NAMES, displayTagName, type TagColorName, type TagTaskInfo, type TagTaskSetting } from '@aleph/shared'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useTagExtends } from '../hooks/useTagExtends.js'
+import { useTagTask } from '../hooks/useTagTask.js'
 import { localDataService } from '../services/local-data-service.js'
 import { tagTintVar } from '../lib/tag-tint.js'
 import { SettingRow, SettingsBullet, type Choice } from './PropertySettingsRows.js'
@@ -9,8 +10,9 @@ import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { TagChip } from './TagChip.js'
 
 // A tag's settings, as rows inside the outline: Colour
-// (docs/plans/tag-colours.md) and Extends (T7,
-// docs/plans/t7-tag-inheritance.md). Synthesised like a definition's rows
+// (docs/plans/tag-colours.md), Extends (T7,
+// docs/plans/t7-tag-inheritance.md), and the task rows (T9,
+// docs/plans/t9-tag-driven-tasks.md). Synthesised like a definition's rows
 // (`PropertySettingsRows`, D13), drawn wherever the tag's row is expanded
 // and under its hoisted title. Colour's value is `● teal`, the dot in the
 // tint before the word; the popover offers the twelve, each with its dot.
@@ -103,6 +105,89 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
   )
 }
 
+/** The setting a row starts from when it makes one: the tag's own, or what it follows. */
+function baseOf(info: TagTaskInfo): TagTaskSetting {
+  return info.own ?? info.effective ?? { mode: 'on', fieldId: null, doneId: null, todoId: null }
+}
+
+/**
+ * Whether the tag's blocks are tasks, and what their checkbox sets. A tag
+ * with a parent that has a setting follows it until one of these rows is
+ * picked (`From #task`), and a pick copies the parent's as its start.
+ */
+function TaskRows({ tagId }: { tagId: string }) {
+  const { info, set } = useTagTask(tagId)
+  if (info === null) return null
+  const eff = info.effective
+  const parent = info.parent
+  const follows = info.own === null
+
+  type Mode = 'follow' | 'on' | 'off'
+  const modeChoices: Choice<Mode>[] = parent !== null
+    ? [
+        { value: 'follow', label: `From #${displayTagName(parent.fromTag)} · ${parent.setting.mode === 'on' ? 'On' : 'Off'}` },
+        { value: 'on', label: 'On' },
+        { value: 'off', label: 'Off' },
+      ]
+    : [
+        { value: 'follow', label: 'Off' },
+        { value: 'on', label: 'On' },
+      ]
+  const mode: Mode = follows ? 'follow' : info.own!.mode
+
+  const on = eff?.mode === 'on'
+  const field = on && eff.fieldId !== null ? info.fields.find(f => f.id === eff.fieldId) ?? null : null
+  const fieldChoices: Choice<string>[] = [
+    { value: '', label: 'Nothing' },
+    ...info.fields.map(f => ({ value: f.id, label: f.name })),
+  ]
+  const options = field?.options ?? []
+  const optionChoices: Choice<string>[] = options.map(o => ({ value: o.id, label: o.label }))
+  const done = eff?.doneId ?? options[options.length - 1]?.id ?? ''
+  const todo = eff?.todoId ?? options[0]?.id ?? ''
+
+  return (
+    <>
+      <SettingRow
+        label="Task"
+        value={mode}
+        choices={modeChoices}
+        onPick={(next) =>
+          next === 'follow'
+            ? set(null)
+            : next === 'off'
+              ? set({ mode: 'off', fieldId: null, doneId: null, todoId: null })
+              : set({ ...baseOf(info), mode: 'on' })
+        }
+      />
+      {on && (
+        <SettingRow
+          label="Checkbox sets"
+          value={eff.fieldId ?? ''}
+          choices={fieldChoices}
+          onPick={(id) => set({ ...baseOf(info), mode: 'on', fieldId: id === '' ? null : id, doneId: null, todoId: null })}
+        />
+      )}
+      {field !== null && field.type !== 'boolean' && options.length > 0 && (
+        <>
+          <SettingRow
+            label="Done"
+            value={done}
+            choices={optionChoices}
+            onPick={(id) => set({ ...baseOf(info), mode: 'on', doneId: id })}
+          />
+          <SettingRow
+            label="Not done"
+            value={todo}
+            choices={optionChoices}
+            onPick={(id) => set({ ...baseOf(info), mode: 'on', todoId: id })}
+          />
+        </>
+      )}
+    </>
+  )
+}
+
 export function TagSettingsRows({ tagId }: { tagId: string }) {
   const { byId, byName, setColor } = useTagColors()
   const tag = byId.get(tagId)
@@ -119,6 +204,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
         onPick={(next) => (next === null ? undefined : setColor(tagId, next))}
       />
       {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
+      {tag !== undefined && <TaskRows tagId={tagId} />}
     </div>
   )
 }

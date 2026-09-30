@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, shipped 2026-09-30. Next: T9, tag-driven tasks; T8, the table view, is parked (2026-09-29). |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, and T9, tag-driven tasks, shipped 2026-09-30. Next: P1, the index at scale; X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -122,16 +122,14 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 → P1 → S1 → S2 → S3 → S4 → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 → S1 → S2 → S3 → S4 → P2 → P3 → U3b
 ```
 
 Rationale:
 - **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
 - **U3a next** (✅ shipped 2026-09-29; its rationale is archived).
 - **T7** (✅ shipped 2026-09-30; its rationale is archived).
-- **T9 next**, the former Part 1's order. T9's prerequisites, task blocks
-  (O8) and select values (Stage 3), both shipped on 2026-09-26, and T7's
-  lineage says which blocks a task-making tag reaches.
+- **T9** (✅ shipped 2026-09-30; its rationale is archived).
 - **P1 before semantic search.** S2's vectors need a store the launch
   leaves alone (S's notes below), and P1 is the index that outlives the
   launch. Its goal is a 100,000-block workspace that opens in about a
@@ -196,37 +194,6 @@ instant, the reference count's brightening among it. Since 2026-09-29 the
 row itself takes no hover highlight (`design-system.md` D32). Other hover
 states, in the outline or anywhere else, may animate (`design-system.md`
 rule 3).
-
-### T9 — Tag-driven tasks + status field mapping (M)
-
-**Goal**: the tag half of the task feature, the part that belongs to the
-schema layer.
-
-- A tag can mark every node carrying it as a task, so `#task` turns a plain
-  block into a checkbox block.
-- The checkbox maps onto one or more values of one of the tag's fields, the
-  way Tana does it: ticking the box sets `status = Done`, unticking restores
-  the prior value.
-
-**Type changes**: optional fields on the tag definition (`makesTask`,
-`taskStatusProperty`, `taskDoneValue`); the `PrimitiveType` enum stays as
-it is.
-
-**Open for the planning pass**: what unticking restores when the field had
-no prior value, and whether a tag-driven task can be un-tasked on a single
-node without removing the tag. **Answered 2026-09-30**, with four more, in
-[`plans/t9-tag-driven-tasks.md`](./plans/t9-tag-driven-tasks.md): an untick
-always sets the tag's Not done value (the field's first option by default);
-one block can lose its box and keep the tag; the nearest tag decides.
-
-**From T7** (`plans/t7-tag-inheritance.md`): a task-making tag makes the
-blocks of every tag below it tasks too, read through `tag_lineage`. The
-planning pass settles which status field wins when two tags in one lineage
-map the checkbox.
-
-**Verification**: define `#task` with `status` options `Todo/Doing/Done`,
-mark it task-making, tick a node's box and confirm `status` becomes `Done`
-and the org file agrees; untick and confirm the prior value returns.
 
 ### P — The index at scale (L)
 

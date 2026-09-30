@@ -19,7 +19,7 @@ const IDLE_TOPIC = 'tag-extends-idle'
  * new one has the same JSON, so a row that reads it doesn't re-render for a
  * write that changed nothing here.
  */
-function useWriteFresh<T>(key: string | null, empty: T, load: (key: string) => Promise<T>): T {
+export function useWriteFresh<T>(key: string | null, empty: T, load: (key: string) => Promise<T>): T {
   // With no key there is nothing to refresh. Every outline row calls
   // `useInheritedTagFields`, and only a `Fields` row passes a tag, so the
   // others listen on a topic nothing bumps: the write topic would re-render

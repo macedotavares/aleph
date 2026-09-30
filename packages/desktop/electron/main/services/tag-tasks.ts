@@ -47,10 +47,15 @@ function ownSetting(db: Database, tagId: string): TagTaskSetting | null {
 /**
  * The setting `tag`'s blocks follow: the nearest tag up its lineage with one
  * (answer 3), its own first. Two at one distance, through two parents: the
- * first met, as `lineageOf` orders them.
+ * first met, as `lineageOf` orders them. With `above`, the tag's own is left
+ * out: what it would follow without one.
  */
-export function effectiveTagTask(db: Database, tag: string): { setting: TagTaskSetting | null; fromTag: string | null } {
-  const lineage = lineageOf(db, tag)
+export function effectiveTagTask(
+  db: Database,
+  tag: string,
+  above = false,
+): { setting: TagTaskSetting | null; fromTag: string | null } {
+  const lineage = lineageOf(db, tag).filter(l => !above || l.depth > 0)
   let best: { depth: number; tag: string; setting: TagTaskSetting } | null = null
   for (const l of lineage) {
     const id = liveTagIdOf(db, l.tag)
@@ -447,7 +452,9 @@ export function getTagTask(ctx: Ctx, tagId: string): TagTaskInfo {
     if (!mappable(db, id)) continue
     fields.push({ id, name: contentOf(db, id) ?? '', type: fieldType(db, id) ?? 'text', options: fieldOptions(db, id) })
   }
-  return { own: ownSetting(db, tagId), effective: setting, fromTag, fields }
+  const up = effectiveTagTask(db, tag, true)
+  const parent = up.setting !== null && up.fromTag !== null ? { setting: up.setting, fromTag: up.fromTag } : null
+  return { own: ownSetting(db, tagId), effective: setting, fromTag, parent, fields }
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   recordReorderPropertyValues,
 } from '../services/history/index.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
+import { bridgeBump } from '../services/data-version-bridge.js'
 
 export function useBlockProperties(blockId: string) {
   const version = useTopicVersion(`properties:${blockId}`)
@@ -42,7 +43,10 @@ export function useBlockProperties(blockId: string) {
         ? { ...p, values: p.values.filter(v => v.id !== valueId) }
         : p
     ))
-  }, [properties])
+    // A field a tag maps the box onto, left empty, unticks it (T9): the row
+    // reads its box again.
+    bridgeBump([`block:${blockId}`])
+  }, [properties, blockId])
 
   const reorderValues = useCallback(async (propertyId: string, valueIds: string[]) => {
     const prop = properties.find(p => p.id === propertyId)

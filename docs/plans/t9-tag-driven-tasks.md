@@ -9,10 +9,12 @@ onto one of the tag's field values, the way Tana does it." Planned
 2026-09-30, on O8's checkbox (`docs/plans/o8-task-blocks.md`) and T7's
 lineage (`docs/plans/t7-tag-inheritance.md`).
 
-**Status: planned. All seven questions answered 2026-09-30, each of the
-last four as recommended: an untick always sets Not done; the box goes with
-the tag; a field with Fixed options or a Boolean can be mapped; the keyword
-wins over the field after an edit outside Aleph.**
+**Status: shipped 2026-09-30.** All seven questions were answered the same
+day, the last four as recommended: an untick always sets Not done; the box
+goes with the tag; a field with Fixed options or a Boolean can be mapped;
+the keyword wins over the field after an edit outside Aleph. Checked by
+`services/tag-tasks.test.ts` (14 cases) and `e2e/tag-tasks.spec.ts`. Where
+the build differs from the text below is under As built, at the end.
 
 ## Answered (Miguel, 2026-09-30)
 
@@ -197,3 +199,25 @@ shipped and archived; `TASKS.md` ticked.
 M, as the roadmap has it: storage and the loader (S), the services and the
 two-way sync (M, most of the risk: every value write path ends in the sync),
 the settings rows (S), tests (S–M).
+
+## As built
+
+- **Done defaults to the field's last option**, as Not done defaults to its
+  first, until someone picks. A tag mapped onto a field with no options maps
+  nothing.
+- **A child's page** offers `From #task · On` first on `◦ Task` when a tag
+  above it has a setting (`TagTaskInfo.parent`); any pick on a child that
+  follows makes a setting of its own, starting from the parent's.
+- **Changing Extends gives and takes boxes** too, by the same rule, and its
+  receipt carries them for undo; so do taking a tag off a block and deleting
+  a tag (`removeTag`, `DeletedTag.tasks`). The undo of each puts every box
+  back in its state and every field as it was (`undoTagTask`).
+- **A tick's undo is exact**: `setTaskState` returns the mapped fields as
+  they were, and the undo puts them back (`restoreTaskFields`), Doing and
+  all.
+- **Both directions redraw.** A tick bumps the block's properties; a field
+  emptied, or a Boolean edited, bumps the holder's row, since a value cell
+  can't name the block that holds it.
+- **The loader's pass** (8b) puts every mapped field in step with its
+  keyword, and skips the work in a workspace where no tag makes tasks.
+

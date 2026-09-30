@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, PromotedAdhocKey, TaskState } from '@aleph/shared'
+import type { BlockWithPlacement, PromotedAdhocKey, TagTaskSetting, TaskState } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { bridgeBump } from '../data-version-bridge.js'
@@ -52,8 +52,8 @@ export async function recordSetTaskState(
   after: TaskState | null,
 ): Promise<void> {
   if (before === after) return
-  await svc().setTaskState(blockId, after)
-  historyStore.run({ kind: 'setTaskState', blockId, before, after }, blockId)
+  const { fields } = await svc().setTaskState(blockId, after)
+  historyStore.run({ kind: 'setTaskState', blockId, before, after, fields }, blockId)
 }
 
 /**
@@ -115,6 +115,11 @@ export async function recordDissolveLibraryNode(blockId: string): Promise<void> 
 export async function recordDeleteTag(tag: string): Promise<void> {
   const removed = await svc().deleteTag(tag)
   await historyStore.batch(`delete-tag-${tag}`, async () => {
+    // First, so the undo runs it last: the boxes the delete took (T9), back
+    // as they were once the tag and its carriers are.
+    if (removed.tasks.boxes.length > 0 || removed.tasks.fields.length > 0) {
+      historyStore.run({ kind: 'restoreTaskBoxes', receipt: removed.tasks })
+    }
     for (const propertyId of removed.bindings) {
       historyStore.run({ kind: 'removeTagProperty', tag, propertyId })
     }
@@ -134,9 +139,18 @@ export async function recordDeleteTag(tag: string): Promise<void> {
  */
 export async function recordSetTagExtends(tagId: string, parents: string[]): Promise<void> {
   const r = await svc().setTagExtends(tagId, parents)
-  historyStore.run({ kind: 'setTagExtends', tagId, before: r.before, after: r.after, seeded: r.seeded })
+  historyStore.run({ kind: 'setTagExtends', tagId, before: r.before, after: r.after, seeded: r.seeded, tasks: r.tasks })
   // Fields, templates and every set a tag stands for changed.
   bridgeBump()
+}
+
+/**
+ * Set a tag's task setting (T9), or clear it to follow the nearest tag up its
+ * lineage. One undo step, with every box and field it changed.
+ */
+export async function recordSetTagTask(tagId: string, setting: TagTaskSetting | null): Promise<void> {
+  const receipt = await svc().setTagTask(tagId, setting)
+  historyStore.run({ kind: 'setTagTask', tagId, receipt })
 }
 
 export async function recordRemovePropertyValue(

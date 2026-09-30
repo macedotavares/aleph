@@ -698,8 +698,8 @@ graph (§12.4). The twelve share one lightness and chroma per theme, quieter
 than the accent, so a page of tagged rows stays readable
 ([`docs/plans/tag-colours.md`](plans/tag-colours.md)).
 
-Not built: tag-driven tasks (phase 1, T9),
-"replace with another tag" on delete, and inverse relations (T5, parked).
+Not built: "replace with another tag" on delete, and inverse relations
+(T5, parked).
 
 ### 5.5 Properties
 
@@ -822,8 +822,31 @@ first on a row, or in a hoisted title, makes one.
 The box appears wherever the block renders: outlines, References, search
 results and the hoisted title. A search node finds tasks with its Task
 criterion, and when they were done with the Date criterion's "Done" field
-(§6.7). A tag that makes its nodes tasks, with the box mapped onto a field,
-is phase 1's T9.
+(§6.7).
+
+**Tags that make tasks** (`docs/plans/t9-tag-driven-tasks.md`). A tag's
+page has four task rows under Colour and Extends: `◦ Task · On` makes every
+block carrying it, or a tag below it, a task; `◦ Checkbox sets` maps the box
+onto one of the tag's fields, own or inherited, one with Fixed options or a
+Boolean; `◦ Done` and `◦ Not done` name the two options, Not done the first
+by default and Done the last. The drawer keeps them as `:TASK: on`,
+`:TASK_FIELD:`, `:TASK_DONE:` and `:TASK_TODO:`, the last three links.
+
+- **Both ways.** A tick sets the field to Done (a Boolean to `true`), an
+  untick to Not done (`false`), whatever the field held before; undo right
+  after puts that back. Picking Done in the field ticks the box, and another
+  value, or none, unticks it.
+- **The nearest tag decides**, up a block's tag's lineage (§5.4): a tag that
+  extends another overrules it with a setting of its own, `off` included. A
+  tag without one shows `◦ Task · From #task · On`.
+- **The tag gives the box, the block keeps it.** A box comes when the tag
+  reaches a block (applied, or turned on, or brought in by Extends), ticked
+  when the field already holds Done. "Remove checkbox" takes it off that
+  block and leaves the tag; the file then holds the tag and no keyword. The
+  box goes when no tag of the block makes it a task any more; the field keeps
+  its value.
+- **After an edit outside Aleph** that leaves the keyword and the field
+  disagreeing, the keyword wins and the field follows at the next load.
 
 ### 5.7 Notes
 
@@ -1032,7 +1055,7 @@ before any code:
   fields (§5.4, §5.5).
 - Tasks are Org's `TODO`/`DONE` keyword (§5.6). A filter such as
   `filter(children(this), #task)` becomes the Task criterion, or a
-  tag-driven task (phase 1, T9).
+  tag that makes tasks (§5.6).
 
 #### Design philosophy
 

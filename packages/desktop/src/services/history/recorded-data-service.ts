@@ -1,4 +1,8 @@
 import type {
+  SetTagTaskResult,
+  TagTaskSetting,
+  TaskBoxChange,
+  TaskFieldSnapshot,
   AddedTag,
   PropertyValueCount,
   Block,
@@ -74,6 +78,11 @@ export class RecordedLocalDataService implements LocalDataService {
   setBlockNote(id: string, note: string) { return this.raw.setBlockNote(id, note) }
   // Recorded by `recordSetTaskState`: the row knows the state it had.
   setTaskState(id: string, state: TaskState | null) { return this.raw.setTaskState(id, state) }
+  restoreTaskFields(snapshots: TaskFieldSnapshot[]) { return this.raw.restoreTaskFields(snapshots) }
+  getTagTask(tagId: string) { return this.raw.getTagTask(tagId) }
+  // Recorded by `recordSetTagTask`, which has the receipt.
+  setTagTask(tagId: string, setting: TagTaskSetting | null) { return this.raw.setTagTask(tagId, setting) }
+  undoTagTask(tagId: string | null, receipt: SetTagTaskResult) { return this.raw.undoTagTask(tagId, receipt) }
   getBlocksByTag(tag: string): Promise<ReferenceEntry[]> { return this.raw.getBlocksByTag(tag) }
   searchTags(query: string) { return this.raw.searchTags(query) }
   getTagsWithProperties(propertyIds: string[]) { return this.raw.getTagsWithProperties(propertyIds) }
@@ -331,9 +340,10 @@ export class RecordedLocalDataService implements LocalDataService {
     return receipt
   }
 
-  async removeTag(blockId: string, tag: string): Promise<void> {
-    await this.raw.removeTag(blockId, tag)
-    push({ kind: 'removeTag', blockId, tag }, blockId)
+  async removeTag(blockId: string, tag: string): Promise<TaskBoxChange[]> {
+    const boxes = await this.raw.removeTag(blockId, tag)
+    push({ kind: 'removeTag', blockId, tag, boxes }, blockId)
+    return boxes
   }
 
   // Recorded by its caller (`commitTagName`), which makes the typing that

@@ -130,10 +130,12 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    blocks, calendar years, months and days, containers, definitions and
    anchors alike. The drawer then carries whatever else the block has, in a
    fixed key order: `:KIND:`, `:QUERY:`, the template marks, `:REQUIRED:`,
-   and one line per property value. A tag block's drawer carries its own two
-   after the times, `:COLOR:` and `:EXTENDS:` (the tags it extends, by name,
-   `docs/plans/t7-tag-inheritance.md`). A note (body text under the heading)
-   follows the drawer.
+   and one line per property value. A tag block's drawer carries its own
+   keys after the times: `:COLOR:`, `:EXTENDS:` (the tags it extends, by
+   name, `docs/plans/t7-tag-inheritance.md`), and its task setting,
+   `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
+   (`docs/plans/t9-tag-driven-tasks.md`). A note (body text under the
+   heading) follows the drawer.
 
 2. **Placement lines stay bare.** A heading with no drawer whose whole text
    is one link is how the file marks a placement: a node's own placement

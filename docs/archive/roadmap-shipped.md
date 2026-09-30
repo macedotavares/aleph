@@ -1149,6 +1149,54 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, T9 — tag-driven tasks (✅ shipped 2026-09-30)
+
+Moved from `docs/roadmap.md` when it shipped, with its queue rationale:
+
+- **T9 next**, the former Part 1's order. T9's prerequisites, task blocks
+  (O8) and select values (Stage 3), both shipped on 2026-09-26, and T7's
+  lineage says which blocks a task-making tag reaches.
+
+What shipped (`docs/plans/t9-tag-driven-tasks.md`): a tag's `◦ Task`,
+`◦ Checkbox sets`, `◦ Done` and `◦ Not done` rows, kept as `:TASK:` and three
+link keys on the tag, `tag_tasks` in the index (V29). The nearest tag up the
+lineage decides. The tag gives O8's box when it reaches a block and takes it
+when no tag makes the block a task; in between it is the block's keyword, so
+one block can lose it and keep the tag. A tick sets the mapped field (Fixed
+options or Boolean) to Done, an untick to Not done, and the field ticks the
+box back; after an edit outside Aleph the keyword wins.
+
+#### T9 — Tag-driven tasks + status field mapping (M)
+
+**Goal**: the tag half of the task feature, the part that belongs to the
+schema layer.
+
+- A tag can mark every node carrying it as a task, so `#task` turns a plain
+  block into a checkbox block.
+- The checkbox maps onto one or more values of one of the tag's fields, the
+  way Tana does it: ticking the box sets `status = Done`, unticking restores
+  the prior value.
+
+**Type changes**: optional fields on the tag definition (`makesTask`,
+`taskStatusProperty`, `taskDoneValue`); the `PrimitiveType` enum stays as
+it is.
+
+**Open for the planning pass**: what unticking restores when the field had
+no prior value, and whether a tag-driven task can be un-tasked on a single
+node without removing the tag. **Answered 2026-09-30**, with four more, in
+[`plans/t9-tag-driven-tasks.md`](./plans/t9-tag-driven-tasks.md): an untick
+always sets the tag's Not done value (the field's first option by default);
+one block can lose its box and keep the tag; the nearest tag decides.
+
+**From T7** (`plans/t7-tag-inheritance.md`): a task-making tag makes the
+blocks of every tag below it tasks too, read through `tag_lineage`. The
+planning pass settles which status field wins when two tags in one lineage
+map the checkbox.
+
+**Verification**: define `#task` with `status` options `Todo/Doing/Done`,
+mark it task-making, tick a node's box and confirm `status` becomes `Done`
+and the org file agrees; untick and confirm the prior value returns.
+
 ## Phase 1, T7 — tag inheritance (✅ shipped 2026-09-30)
 
 Moved from `docs/roadmap.md` when it shipped, with its queue rationale:

@@ -433,6 +433,11 @@ export interface TagTaskInfo {
   effective: TagTaskSetting | null
   /** The tag the effective setting comes from, when it isn't this one. */
   fromTag: string | null
+  /**
+   * What the tag would follow with no setting of its own: the nearest tag
+   * above it with one, and that tag. Null when none does.
+   */
+  parent: { setting: TagTaskSetting; fromTag: string } | null
   /** The fields the checkbox can set: own and inherited, with Fixed options, or Boolean. */
   fields: TaskFieldChoice[]
 }

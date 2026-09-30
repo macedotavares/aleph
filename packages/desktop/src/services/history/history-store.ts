@@ -403,6 +403,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'renameTag':
       return cmd.kind === 'settleTagChild' ? cmd.receipt.blockId : cmd.blockId
     case 'setTagExtends':
+    case 'setTagTask':
+    case 'restoreTaskBoxes':
       return null
     case 'dissolveLibraryNode':
       return cmd.receipt.blockId
@@ -502,8 +504,13 @@ async function applyCommand(
         // any the tag seeds again, because they were deleted before, go.
         const added = await svc.addTag(cmd.blockId, cmd.tag)
         for (const id of added?.seeded ?? []) await svc.trashBlock(id).catch(() => {})
+        // The box the tag took, back as it was: re-tagging gives an
+        // unticked one (T9).
+        if (cmd.boxes && cmd.boxes.length > 0) {
+          await svc.undoTagTask(null, { before: null, after: null, boxes: cmd.boxes, fields: [] })
+        }
       } else {
-        await svc.removeTag(cmd.blockId, cmd.tag)
+        cmd.boxes = await svc.removeTag(cmd.blockId, cmd.tag)
       }
       return
     }
@@ -532,9 +539,22 @@ async function applyCommand(
       if (dir === 'undo') {
         await svc.setTagExtends(cmd.tagId, cmd.before)
         for (const id of cmd.seeded) await svc.trashBlock(id).catch(() => {})
+        // The boxes the change gave or took, as they were (T9).
+        if (cmd.tasks) await svc.undoTagTask(null, cmd.tasks)
       } else {
-        cmd.seeded = (await svc.setTagExtends(cmd.tagId, cmd.after)).seeded
+        const again = await svc.setTagExtends(cmd.tagId, cmd.after)
+        cmd.seeded = again.seeded
+        cmd.tasks = again.tasks
       }
+      return
+    }
+    case 'setTagTask': {
+      if (dir === 'undo') await svc.undoTagTask(cmd.tagId, cmd.receipt)
+      else cmd.receipt = await svc.setTagTask(cmd.tagId, cmd.receipt.after)
+      return
+    }
+    case 'restoreTaskBoxes': {
+      if (dir === 'undo') await svc.undoTagTask(null, cmd.receipt)
       return
     }
     case 'bindTypedFieldRow': {
@@ -605,7 +625,14 @@ async function applyCommand(
       return
     }
     case 'setTaskState': {
-      await svc.setTaskState(cmd.blockId, dir === 'undo' ? cmd.before : cmd.after)
+      if (dir === 'undo') {
+        await svc.setTaskState(cmd.blockId, cmd.before)
+        // A tick set the fields a tag maps the box onto; put back what
+        // they held (T9), Doing and all.
+        if (cmd.fields && cmd.fields.length > 0) await svc.restoreTaskFields(cmd.fields)
+      } else {
+        cmd.fields = (await svc.setTaskState(cmd.blockId, cmd.after)).fields
+      }
       return
     }
     case 'setSearchQuery': {
