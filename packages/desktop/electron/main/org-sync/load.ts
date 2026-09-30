@@ -42,6 +42,7 @@ import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
+import { positionAfterLast } from '../services/positions.js'
 
 export interface LoadOptions {
   /**
@@ -372,9 +373,10 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
           if (defId === undefined) {
             defId = randomUUID()
             insertBlock.run(defId, key, now, now)
-            // PORT NOTE: `a${position}` is not a valid fractional-index key
-            // for position >= 10 — a10 sorts before a2. Carried over as-is.
-            insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, `a${position}`, now)
+            // After the Properties anchor's last row, as a valid key. The port
+            // wrote `a${position}`, which is invalid from 10 on and sorts
+            // `a10` before `a2`.
+            insertPlacement.run(randomUUID(), defId, PROPERTIES_BLOCK_ID, positionAfterLast(db, PROPERTIES_BLOCK_ID), now)
             insertDef.run(defId, now, now)
           }
           insertTagProp.run(currentTag, defId, position, now)
@@ -1097,13 +1099,9 @@ function runRepairPasses(
       if ((exists.get(uuid) as { n: number }).n > 0) return
       insertStub.run(uuid, label, now, now)
       if (withLibrary) {
-        insertPlacement.run(
-          randomUUID(),
-          uuid,
-          LIBRARY_BLOCK_ID,
-          `z${uuid.slice(0, Math.min(4, uuid.length))}`,
-          now,
-        )
+        // After every Library entry, as a valid key: `z` plus four uuid
+        // characters, which this used, is one fractional-indexing refuses.
+        insertPlacement.run(randomUUID(), uuid, LIBRARY_BLOCK_ID, positionAfterLast(db, LIBRARY_BLOCK_ID), now)
       }
     }
 

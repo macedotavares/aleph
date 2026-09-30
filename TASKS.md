@@ -200,7 +200,8 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
   Claude, 2026-09-29: two are settled by the row IDs (`docs/plans/row-ids-and-times.md`): `:CREATED:` is in local time, and every `:ID:` read from the file is kept, since every row has one now.
 - [ ] [FEATURE] Import from Obsidian, Tana, Workflowy and Notion. Filed 2026-09-27. The spec plans exports to Markdown and OPML (§15.2) and an Obsidian vault (§15.3, post-MVP); import is the reverse, and each source needs its own reader into the org file.
 - [ ] [QUESTION] Trash past the session. A trashed block leaves the file within a second and is gone at the next launch; undo is the only recovery, and there's no Trash view (`listTrash` is wired to IPC and unused). Keep it so, or keep trashed blocks recoverable, with a Trash view? Found 2026-09-29 by the spec audit.
-- [ ] [CHORE] Three writers produce invalid fractional keys: V5's `a${i}`, the legacy `:SCHEMA_KEYS:` loader, and the resurrection pass's `z${uuid.slice(0,4)}` (`load.ts:1039`). `positionAfterLast` falls back to a sibling count when the library rejects one. Found 2026-09-29 by the spec audit, read from the code.
+- [x] [CHORE] Three writers produce invalid fractional keys: V5's `a${i}`, the legacy `:SCHEMA_KEYS:` loader, and the resurrection pass's `z${uuid.slice(0,4)}` (`load.ts:1039`). `positionAfterLast` falls back to a sibling count when the library rejects one. Found 2026-09-29 by the spec audit, read from the code.
+  Status: done 2026-09-30, autopilot. The two loader writers use `positionAfterLast`, so a stub filed in the Library and a definition minted from `:SCHEMA_KEYS:` get valid keys, the twelve keys of a legacy tag in their drawer's order (`a10` used to sort before `a2`). V5 stays as it is: a migration is never edited, and what it wrote never survives a load, since placements are rebuilt from the file at each one. Checked by `org-sync/position-keys.test.ts`.
 
 ### Tests & tooling
 
