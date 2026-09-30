@@ -116,6 +116,8 @@ export function useBlockEditor({
   const selectRowFrom = useKeyboardRowSelection()
   const { bump } = useDataVersion()
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // What the pending save will write, for the unmount below to write it.
+  const pendingSave = useRef<string | null>(null)
   // Set when `?` turns the row into a search node; read and cleared by the
   // next beforeinput.
   const searchPrefixJustFired = useRef(false)
@@ -282,11 +284,24 @@ export function useBlockEditor({
     return () => ctx.unregisterBlock(blockId)
   }, [blockId, ctx, divRef])
 
-  // Cancel pending save on unmount.
+  // A pending save goes out on unmount, and the typing run with it. Leaving
+  // a section by the sidebar keeps the focus where it is (its mousedown is
+  // prevented), so the row never blurs: cancelling the save here lost what
+  // was typed in the last 300 ms, from the file too (TASKS.md, 2026-09-30).
+  const saveContentRef = useRef(saveContent)
+  saveContentRef.current = saveContent
   useEffect(() => {
     return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current)
+      if (!saveTimer.current) return
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      const content = pendingSave.current
+      pendingSave.current = null
+      if (content === null) return
+      void saveContentRef.current(content)
+      settleTextEdit(blockId, content)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const closeMention = useCallback(() => {
@@ -717,7 +732,10 @@ export function useBlockEditor({
     updateTextEdit(blockId, serialized, null)
 
     if (saveTimer.current) clearTimeout(saveTimer.current)
+    pendingSave.current = serialized
     saveTimer.current = setTimeout(() => {
+      saveTimer.current = null
+      pendingSave.current = null
       saveContent(serialized)
     }, 300)
   }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix, onTaskPrefix])

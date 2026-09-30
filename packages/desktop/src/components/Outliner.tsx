@@ -101,6 +101,9 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     ancestorIds,
   })
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // What the pending save will write, for the unmount below to write it.
+  const pendingSave = useRef<string | null>(null)
+  const saveContentRef = useRef<(content: string) => Promise<void>>(async () => {})
   const initialized = useRef(false)
 
   const { tags, addTag, removeTag } = useTags(blockId)
@@ -150,10 +153,21 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     initialized.current = true
   }, [block, isTagTitle])
 
+  // A pending save goes out on unmount, and the typing run with it: leaving
+  // by the sidebar or Cmd+1/2/3 never blurs the title (the row editor's
+  // rule, `useBlockEditor`).
   useEffect(() => {
     return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current)
+      if (!saveTimer.current) return
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      const content = pendingSave.current
+      pendingSave.current = null
+      if (content === null) return
+      void saveContentRef.current(content)
+      settleTextEdit(blockId, content)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useAutoRenamePills(ref, blockId)
@@ -168,6 +182,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     },
     [blockId, bump],
   )
+  saveContentRef.current = saveContent
 
   const closeTag = useCallback(() => {
     setTagQuery(null)
@@ -207,7 +222,10 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     if (saveTimer.current) clearTimeout(saveTimer.current)
+    pendingSave.current = serialized
     saveTimer.current = setTimeout(() => {
+      saveTimer.current = null
+      pendingSave.current = null
       saveContent(serialized)
     }, 300)
   }, [blockId, saveContent, closeTag])
