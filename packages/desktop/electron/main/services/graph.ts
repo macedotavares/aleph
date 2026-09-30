@@ -406,7 +406,23 @@ export function getGraphData(ctx: Ctx): GraphData {
     blockLabels.set(id, label)
   }
 
-  // Hydrate saved positions (ignore orphans for unknown nodes).
+  // Trim the saved positions of nodes that are gone: a block no longer in
+  // the index, or a tag that no block carries and no tag block names. The
+  // table has no foreign key (V12), and positions outlive a load, so this is
+  // where the orphans go. A live block that is merely off the graph keeps
+  // its place for when it comes back; a trashed one is still in the index,
+  // so an undo finds it where it was.
+  conn
+    .prepare(
+      `DELETE FROM graph_node_positions
+         WHERE node_id NOT IN (SELECT id FROM blocks)
+           AND node_id NOT IN (SELECT 'tag:' || tag FROM block_tags)
+           AND node_id NOT IN (SELECT 'tag:' || b.content FROM placements p
+                                 JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?)`,
+    )
+    .run(TAGS_BLOCK_ID)
+
+  // Hydrate saved positions.
   const positions = new Map<string, [number, number]>()
   {
     const rows = conn

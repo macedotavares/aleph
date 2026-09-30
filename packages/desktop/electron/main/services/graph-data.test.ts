@@ -76,4 +76,24 @@ describe('the graph', () => {
       expect(day?.label).toBe('Friday, 25 September')
     })
   })
+
+  // TASKS.md, filed 2026-09-29: saved positions of deleted blocks were never
+  // trimmed, though V12's comment says the graph's load trims them.
+  it('trims the saved positions of nodes that are gone, and keeps the rest', () => {
+    withCtx(SOURCE, ctx => {
+      const GONE = 'fa000000-0000-4000-a000-0000000000ff'
+      const save = ctx.db.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 1, 2, 0)')
+      // Gone: a block no longer in the index, a tag nobody carries or names.
+      save.run(GONE)
+      save.run('tag:vanished')
+      // Kept: a node in the graph, a live tag, and a live block that is
+      // simply off the graph now (no edge, no tag).
+      save.run(ANA)
+      save.run('tag:person')
+      save.run(ROLE)
+      getGraphData(ctx)
+      const kept = ctx.db.prepare('SELECT node_id FROM graph_node_positions ORDER BY node_id').pluck().all()
+      expect(kept).toEqual([ANA, ROLE, 'tag:person'].sort())
+    })
+  })
 })
