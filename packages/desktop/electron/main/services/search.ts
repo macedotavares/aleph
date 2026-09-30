@@ -6,7 +6,7 @@
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
 import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, TAGS_BLOCK_ID, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, ftsPhrase } from './placements.js'
@@ -236,9 +236,24 @@ function shapeSql(shape: ShapeFilter): string {
   if (shape === 'children') {
     return 'EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id AND cp.block_id NOT IN (SELECT block_id FROM trash))'
   }
-  // Placements the user made: a Library entry is filing's
-  // (docs/plans/library-home-clones.md, D3).
-  return `(SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id AND sp.parent_id IS NOT '${LIBRARY_BLOCK_ID}') > 1`
+  // The places the clone rule counts (`batchPlaceCounts`, placements.ts), so
+  // the criterion and the diamond bullet agree: a placement under a live
+  // parent other than the Library (filing's, D3) and Favorites (a pin is a
+  // bookmark), and each such placement of a stand-in, a row whose whole text
+  // is one link to the block (a wrapper under a clone). The sole-link test
+  // reads the first `]]` as the link's end; a label keeps its brackets
+  // escaped, so none closes it early.
+  const place = (p: string) =>
+    `${p}.parent_id IS NOT '${LIBRARY_BLOCK_ID}' AND ${p}.parent_id IS NOT '${FAVORITES_BLOCK_ID}' ` +
+    `AND ${p}.parent_id NOT IN (SELECT block_id FROM trash)`
+  return (
+    `((SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id AND ${place('sp')})` +
+    ` + (SELECT COUNT(*) FROM blocks si JOIN placements sip ON sip.block_id = si.id` +
+    ` WHERE si.id != b.id AND si.id NOT IN (SELECT block_id FROM trash)` +
+    ` AND trim(si.content) LIKE '[[id:' || b.id || ']%'` +
+    ` AND instr(trim(si.content), ']]') = length(trim(si.content)) - 1` +
+    ` AND ${place('sip')})) > 1`
+  )
 }
 
 /**

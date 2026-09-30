@@ -9,6 +9,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { executeSearchQuery } from './search.js'
+import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const SEARCH = 'sh000000-0000-4000-a000-000000000001'
@@ -83,6 +84,68 @@ describe('the Shape criterion', () => {
       expect(places).toBe(2)
       expect(run(ctx, shape('multi-placed'))).not.toContain('Filed')
       expect(run(ctx, { kind: 'not', child: shape('multi-placed') })).toContain('Filed')
+    })
+  })
+})
+
+// The places the clone rule counts (TASKS.md, "Places are counted three
+// ways", 2026-09-29): a pin is a bookmark and a trashed parent no place,
+// and a stand-in's place (a wrapper, a row whose whole text is a link to
+// the node) is one of the node's.
+const PINNED = 'sh000000-0000-4000-a000-000000000011'
+const BINNED = 'sh000000-0000-4000-a000-000000000012'
+const OLD_PARENT = 'sh000000-0000-4000-a000-000000000013'
+const WRAPPED = 'sh000000-0000-4000-a000-000000000014'
+const WRAPPER = 'sh000000-0000-4000-a000-000000000015'
+
+const PLACES = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Finder
+${drawer(SEARCH, ':KIND: search\n')}*** Pinned
+${drawer(PINNED)}*** Binned
+${drawer(BINNED)}*** Old parent
+${drawer(OLD_PARENT)}**** [[id:${BINNED}][Binned]]
+*** Wrapped
+${drawer(WRAPPED)}*** Meeting
+**** [[id:${WRAPPED}][Wrapped]]
+${drawer(WRAPPER)}***** typed under the clone
+** Favorites
+${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${PINNED}][Pinned]]
+`
+
+function withPlaces<T>(fn: (ctx: Ctx) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-shape-places-'))
+  try {
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, PLACES)
+      return fn({ db, requestOrgSync: () => {} })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+describe('in more than one place counts what the clone rule counts', () => {
+  it('a pin is no place', () => {
+    withPlaces((ctx) => {
+      expect(run(ctx, shape('multi-placed'))).not.toContain('Pinned')
+    })
+  })
+
+  it('a place under a trashed parent is no place', () => {
+    withPlaces((ctx) => {
+      expect(run(ctx, shape('multi-placed'))).toContain('Binned')
+      trashBlock(ctx, OLD_PARENT)
+      expect(run(ctx, shape('multi-placed'))).not.toContain('Binned')
+    })
+  })
+
+  it("a stand-in's place is the node's", () => {
+    withPlaces((ctx) => {
+      expect(run(ctx, shape('multi-placed'))).toContain('Wrapped')
     })
   })
 })
