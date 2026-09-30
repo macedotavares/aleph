@@ -4,7 +4,7 @@
 // open the derived index, load the org file into it, start the debounced
 // background flusher, register IPC, and open the window.
 
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, screen, shell } from 'electron'
 import type { Database } from 'better-sqlite3'
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,7 @@ import { buildAppMenu } from './menu.js'
 import { resolveWorkspace, type WorkspaceStatus } from './workspace.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
+import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the
@@ -106,9 +107,13 @@ const MATERIAL =
 const BACKGROUND = process.env['ALEPH_BACKGROUND'] === '1'
 
 function createWindow(): BrowserWindow {
+  // The size and place it had last time, when they still land on a display
+  // (`window-state.ts`); the default size otherwise.
+  const stateDir = app.getPath('userData')
+  const saved = readWindowState(stateDir)
+  const bounds = saved ? placeOnDisplays(saved, screen.getAllDisplays().map(d => d.workArea)) : null
   const win = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    ...(bounds ?? DEFAULT_WINDOW_SIZE),
     show: false,
     // `hidden` keeps the macOS traffic lights; `frame: false` would remove
     // them. See decision D4.
@@ -126,6 +131,18 @@ function createWindow(): BrowserWindow {
       backgroundThrottling: !BACKGROUND,
     },
   })
+
+  if (bounds !== null && saved?.maximized === true) win.maximize()
+  // Kept as the user leaves it: after a move or a resize ends, and on close.
+  // The normal bounds, so a maximized window reopens maximized over the
+  // size it restores to.
+  const keepState = () => {
+    if (win.isDestroyed() || win.isFullScreen()) return
+    writeWindowState(stateDir, { ...win.getNormalBounds(), maximized: win.isMaximized() })
+  }
+  win.on('moved', keepState)
+  win.on('resized', keepState)
+  win.on('close', keepState)
 
   if (!BACKGROUND) win.once('ready-to-show', () => win.show())
 

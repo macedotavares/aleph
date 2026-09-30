@@ -2202,8 +2202,11 @@ At launch the app reads its config. With no workspace it shows "Welcome to
 Aleph", with a missing one "Workspace not found", with one open in another
 copy "Workspace already open", and with one it can't load "Couldn't read the
 workspace" (§4.2). Otherwise it rebuilds the index from the file, writes the
-file back at once, and opens on today's day node. The window opens at 1200 × 800; its size and position
-aren't remembered. Choosing another opening view is not built.
+file back at once, and opens on today's day node. The window opens where it
+was left, at the size it had, maximized if it was (kept in
+`window-state.json` beside `config.json`); the first time, or when the
+display it was on is gone, it opens at 1200 × 800. Choosing another opening
+view is not built.
 
 ### 13.3 The Window
 

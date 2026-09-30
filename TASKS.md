@@ -170,7 +170,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Status: done 2026-09-30, autopilot. Cmd+1, 2 and 3 open Home, Calendar and Graph from anywhere, a row being typed in included, and type nothing (`App.tsx`, beside Cmd+F). Cmd+4 and Cmd+5 are not bound, as the filing note left them to you. Checked by `e2e/section-shortcuts.spec.ts`.
 - [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
-- [ ] [IMPROVEMENT] The window's size and position aren't remembered; it opens at 1200 × 800 every time. Found 2026-09-29 by the spec audit.
+- [x] [IMPROVEMENT] The window's size and position aren't remembered; it opens at 1200 × 800 every time. Found 2026-09-29 by the spec audit.
+  Status: done 2026-09-30, autopilot. The window opens where you left it, at the size it had, maximized if it was (`electron/main/window-state.ts`, kept in `window-state.json` beside `config.json` as a move or resize ends and on close). If the display it was on is gone, or too little of its title strip would show, it opens at 1200 × 800. Checked by `window-state.test.ts` and `e2e/window-state.spec.ts` (a reopen on the same data directory).
 
 ### Styling
 
