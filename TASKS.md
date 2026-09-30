@@ -120,6 +120,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Calendar & dates
 
+- [ ] [BUG] The calendar popover doesn't close when you click outside it. Filed 2026-09-30.
+  Claude, 2026-09-30, filing: it closes on a mousedown outside it (`CalendarDatePicker.tsx`, the one date popover: Calendar's header, date fields, search clauses), so the miss depends on where the click lands. The title bar's spacers are drag regions, and macOS gives their clicks to the window, so the page never hears them. Where did you click?
 - [ ] [FEATURE] Natural-language date input, auto-linked to the day node.
 - [ ] [FEATURE] Calendar continuous scrolling mode. As an alternative to the paged view currently implemented, users will be able to choose to view their day nodes in one continuous "page". Previous/Next day should be kept along with jump to day (calendar picker), but sticky. Consider performance issues of loading a potentially gigantic number of days: virtualization may be needed, and lazy loading. Animating the jump to day, while ensuring near-immediate availability of previous and following days, is also important. Plan if you think it's warranted here. Filed 2026-09-28.
   Claude, 2026-09-28, filing: a plan, yes. It needs what the parked "Virtualize the outliner" item lists as its foundation (drag state out of per-row hooks, a selection that survives unmount, a hoist morph whose source row isn't mounted), and its sticky day controls claim the top of the view that the sticky breadcrumbs and stacking headings under Outliner claim too.
@@ -135,11 +137,15 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Sidebar
 
+- [ ] [BUG] Opening the search node "Tarefas" from the sidebar's Pinned section shows a "Favorites" breadcrumb at the top of its page. Two problems: 1. it's "Pinned", not Favorites; 2. Pinned should never be a top level in any breadcrumb trail. If the pinned node is in only one other place (besides the Library), show the path to that one; otherwise show the Library as the top level. Filed 2026-09-30.
+  Claude, 2026-09-30, filing: this settles the pinned case of "What the breadcrumbs mean" (Outliner): a pin opens the node where it lives, never where the pin sits. The word comes from the one label map, where the anchor is "Favorites" (`ANCHOR_LABELS`, `@aleph/shared`), while the sidebar says "Pinned"; the label changes with it wherever else the anchor's name shows.
 - [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
   Looked at 2026-09-27, not built: the pinned tree draws its own rows (`PinnedNode`), the parallel renderer the audit files as R4, and CLAUDE.md §10 says to consolidate before building next to one. The move itself is ready (a pin is a placement under Favorites, and `recordMovePlacement` undoes it). Two ways: R4 first, so the rows are `OutlineItem`s and drag comes with them; or drag on `PinnedNode` now, knowing R4 redoes it. Your call.
 
 ### App & settings
 
+- [ ] [IMPROVEMENT] Every popover closes on a click outside it. Split from the calendar popover entry, filed 2026-09-30: "i think *all* popovers should. push back if you disagree."
+  Claude, 2026-09-30, filing: agreed. The context menu, the pickers and the link label editor already listen for it, each on its own. One condition: a popover holding typed text (the link label editor) keeps or commits it when a click outside closes it. One dismiss rule in the overlay primitive (design-system D15) would cover every popover, the drag-region miss included.
 - [ ] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
 
