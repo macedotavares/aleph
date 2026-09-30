@@ -1,25 +1,18 @@
 // Electron main process — application bootstrap.
 //
 // Port of the Rust `run()` in src-tauri/src/lib.rs: resolve the workspace,
-// open the derived index, load the org file into it, start the debounced
-// background flusher, register IPC, and open the window.
+// open its index caught up with its org file, with the debounced writer
+// behind it (./workspace-session.ts), register IPC, and open the window.
 
 import { app, BrowserWindow, screen, shell } from 'electron'
-import type { Database } from 'better-sqlite3'
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { openReadonlyConnection } from './db/index.js'
-import { loadWorkspace } from './org-sync/load.js'
-import { syncWorkspace } from './org-sync/sync.js'
-import { syncTagTemplate } from './services/blocks.js'
-import type { Ctx } from './services/context.js'
 import { registerIpc } from './ipc/index.js'
-import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { buildAppMenu } from './menu.js'
-import { resolveWorkspace, type WorkspaceStatus } from './workspace.js'
-import { acquireWorkspaceLock } from './workspace-lock.js'
-import { openWorkspaceIndex } from './open-workspace.js'
+import { buildStamp } from './org-file-state.js'
+import { resolveWorkspace } from './workspace.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 
 // Must run before anything reads the app name, including the default menu and
@@ -31,46 +24,19 @@ app.setName('Aleph')
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
 
-/** How long the flusher waits for quiet before writing the org file. */
-const ORG_FLUSH_DEBOUNCE_MS = 1000
-
-let ctx: Ctx | null = null
-let orgPath = ''
-let workspaceStatus: WorkspaceStatus = { path: null, status: 'not_configured' }
-let releaseWorkspaceLock: (() => void) | null = null
+let session: WorkspaceSession | null = null
 
 /**
- * Debounced org writer.
- *
- * Write commands return as soon as SQLite is updated and only signal here, so
- * file I/O never sits on the keystroke path. Worst case on a crash is the last
- * second of edits, and since the org file is the source of truth the index
- * rebuilds from it on the next launch anyway.
+ * Open a workspace in place of the current one, and start the window over on
+ * it: a workspace switch, and Rebuild Index. The window reloads after the
+ * call that asked returns, so its answer still arrives.
  */
-function makeFlusher(readDb: Database, file: string): () => void {
-  let timer: NodeJS.Timeout | null = null
-  return () => {
-    if (timer !== null) clearTimeout(timer)
-    timer = setTimeout(() => {
-      timer = null
-      try {
-        // A separate read-only connection, so serializing never blocks a
-        // write arriving from the UI. WAL makes that safe.
-        syncWorkspace(readDb, file)
-      } catch (err) {
-        console.error('[org] background sync failed:', err)
-      }
-    }, ORG_FLUSH_DEBOUNCE_MS)
-  }
-}
-
-function flushNow(): void {
-  if (ctx === null || orgPath === '') return
-  try {
-    syncWorkspace(ctx.db, orgPath)
-  } catch (err) {
-    console.error('[org] final sync on exit failed:', err)
-  }
+function reopenWorkspace(open: (s: WorkspaceSession) => void): void {
+  if (session === null) return
+  open(session)
+  setImmediate(() => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.reload()
+  })
 }
 
 // The sidebar is a translucent strip, and what shows through it is the
@@ -214,73 +180,18 @@ function bootstrap(): void {
     }
   })
 
-  workspaceStatus = resolveWorkspace(appDataDir)
-
-  // One writer per org file: another copy of Aleph with its own data
-  // directory may have this workspace open already (./workspace-lock.ts).
-  if (workspaceStatus.status === 'ready' && workspaceStatus.path !== null) {
-    const lock = acquireWorkspaceLock(workspaceStatus.path)
-    if (lock.held) releaseWorkspaceLock = lock.release
-    else workspaceStatus = { path: workspaceStatus.path, status: 'in_use' }
-  }
-
-  // Only open the index when there is a usable workspace. Otherwise the
-  // renderer shows the setup screen and calls the workspace channels, which
-  // do not need a database.
-  let openedDb: Database | null = null
-  if (workspaceStatus.status === 'ready' && workspaceStatus.path !== null) {
-    const opened = openWorkspaceIndex(appDataDir, workspaceStatus.path, (d, content) =>
-      loadWorkspace(d, content, {
-        // The template broadcast runs inside the load, so signalling the
-        // flusher from it would be redundant — the caller syncs immediately
-        // afterwards.
-        syncTagTemplate: (dd, tag, now) =>
-          syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
-      }),
-    )
-    if (opened.ok) {
-      openedDb = opened.db
-    } else {
-      // Nothing is written: the file stays as it is (./open-workspace.ts).
-      const detail = opened.error instanceof Error ? (opened.error.stack ?? opened.error.message) : String(opened.error)
-      console.error('[org] the workspace could not be loaded:', detail)
-      try {
-        writeFileSync(path.join(appDataDir, 'startup-error.log'), `${detail}\n`)
-      } catch {
-        // Nothing further to try.
-      }
-      workspaceStatus = { path: workspaceStatus.path, status: 'unreadable' }
-      releaseWorkspaceLock?.()
-      releaseWorkspaceLock = null
-    }
-  }
-
-  if (openedDb !== null && workspaceStatus.path !== null) {
-    orgPath = workspaceStatus.path
-    const db = openedDb
-
-    try {
-      syncWorkspace(db, orgPath)
-    } catch (err) {
-      console.error('[org] initial sync failed:', err)
-    }
-
-    const readDb = openReadonlyConnection(appDataDir)
-    const flush = makeFlusher(readDb, orgPath)
-    // A write that stales the org file changed the graph: the window hears
-    // it too, so a search node on screen runs again.
-    const requestOrgSync = () => {
-      flush()
-      notifyGraphChanged()
-    }
-    ctx = { db, requestOrgSync }
-  }
+  const current = createWorkspaceSession(appDataDir, buildStamp())
+  session = current
+  // The first launch after P1 hands the index every workspace shared to the
+  // configured one (./workspace-index.ts).
+  current.open(resolveWorkspace(appDataDir), { adoptLegacy: true })
 
   registerIpc({
-    getCtx: () => ctx,
+    getCtx: () => current.getCtx(),
     appDataDir,
-    getWorkspaceStatus: () => workspaceStatus,
-    getOrgPath: () => orgPath,
+    getWorkspaceStatus: () => current.getStatus(),
+    getOrgPath: () => current.getOrgPath(),
+    switchWorkspace: (p: string) => reopenWorkspace(s => s.open({ path: p, status: 'ready' })),
   })
 }
 
@@ -314,7 +225,9 @@ try {
 
 void app.whenReady().then(() => {
   if (!isFirstInstance) return
-  buildAppMenu()
+  buildAppMenu({
+    rebuildIndex: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
+  })
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -322,9 +235,8 @@ void app.whenReady().then(() => {
 })
 
 // One last synchronous write before exit, so the final second of edits is not
-// lost to the debounce.
-app.on('before-quit', flushNow)
-app.on('will-quit', () => releaseWorkspaceLock?.())
+// lost to the debounce; then the index closes and the file is let go.
+app.on('before-quit', () => session?.close())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

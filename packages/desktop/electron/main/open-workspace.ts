@@ -1,43 +1,208 @@
-// Opening a workspace at launch: the index, then the org file loaded into it.
+// Opening a workspace: its index, caught up with its org file (P1,
+// docs/plans/p1-index-outlives-launch.md).
 //
-// The index is derived, so one that won't open or load is deleted and built
-// again from the file. A file that still won't load is left alone: the first
-// sync writes the index over the org file, and after a failed load the index
-// holds the previous session's state, or nothing at all after a workspace
-// switch. Writing that would replace the user's notes.
+// The index records the text Aleph last wrote to the file
+// (`org-file-state.ts`). When the file still holds that text, and this build
+// loaded the index, the index already says everything the file says: it
+// opens as it is, with no load and no write. Otherwise it is rebuilt from the
+// file, into a fresh index that then takes the old one's name.
+//
+// An index that won't open is rebuilt. A file that won't load is left alone:
+// nothing is written after a failed load, because writing an index that does
+// not hold the file would replace the user's notes. The old index stays as it
+// was, too.
 
 import type { Database } from 'better-sqlite3'
-import { readFileSync } from 'node:fs'
-import { openDatabase, removeIndex } from './db/index.js'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { DB_FILENAME, indexFiles, openDatabase, removeIndex } from './db/index.js'
+import { compactUnwritten, needsRebuild, settleFieldSources } from './org-sync/compact.js'
+import { serializeWorkspace, syncWorkspace } from './org-sync/sync.js'
+import { hashText, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
 
-export type OpenedWorkspace = { ok: true; db: Database } | { ok: false; error: unknown }
+/**
+ * How the open went. `kept`: the index as it was. `recovered`: the index
+ * held an edit the file lacked (Aleph stopped before its last write), and
+ * the open wrote it. `rebuilt`: the index was built again from the file.
+ */
+export type LaunchPath = 'kept' | 'recovered' | 'rebuilt'
 
-export function openWorkspaceIndex(
-  appDataDir: string,
-  orgPath: string,
-  load: (db: Database, content: string) => void,
-): OpenedWorkspace {
+export type OpenedWorkspace =
+  | { ok: true; db: Database; path: LaunchPath; ms: number }
+  | { ok: false; error: unknown }
+
+export interface OpenOptions {
+  load: (db: Database, content: string) => void
+  /** This build (`buildStamp`): an index another build loaded is rebuilt. */
+  build: string
+  /** Rebuild whatever the record says: the Rebuild Index command. */
+  rebuild?: boolean
+  now?: () => number
+}
+
+/** Open the index in `dir` for the org file at `orgPath`. */
+export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptions): OpenedWorkspace {
+  const start = performance.now()
+  const now = opts.now ?? Date.now
+  const done = (db: Database, path: LaunchPath): OpenedWorkspace => ({
+    ok: true,
+    db,
+    path,
+    ms: Math.round(performance.now() - start),
+  })
+
   let content: string
   try {
     content = readFileSync(orgPath, 'utf8')
   } catch (error) {
     return { ok: false, error }
   }
-  for (let attempt = 0; ; attempt++) {
-    let db: Database | null = null
+
+  let kept: Database | null = null
+  if (existsSync(join(dir, DB_FILENAME))) {
     try {
-      db = openDatabase(appDataDir)
-      load(db, content)
-      return { ok: true, db }
-    } catch (error) {
-      try {
-        db?.close()
-      } catch {
-        // A connection that failed to open has nothing to close.
-      }
-      if (attempt > 0) return { ok: false, error }
-      console.error('[startup] the index failed to open or load; building it again:', error)
-      removeIndex(appDataDir)
+      kept = openDatabase(dir)
+    } catch (err) {
+      console.error('[startup] the index failed to open; building it again:', err)
+      removeIndex(dir)
     }
   }
+
+  if (kept !== null && opts.rebuild !== true) {
+    try {
+      const state = readOrgFileState(kept)
+      if (state !== null && state.sha256 === hashText(content)) {
+        let path: LaunchPath = 'kept'
+        // The index holds an edit the file lacks, and nothing else has
+        // written the file since Aleph did: writing the index loses nothing.
+        if (state.dirty) {
+          content = writeAndRecord(kept, orgPath, opts.build, now())
+          path = 'recovered'
+        }
+        if (state.build === opts.build) {
+          const unwritten = unwrittenBlocks(kept)
+          if (!needsRebuild(kept, unwritten)) {
+            settleFieldSources(kept)
+            if (compactUnwritten(kept, unwritten, now()).length > 0) {
+              content = writeAndRecord(kept, orgPath, opts.build, now())
+            } else if (unwritten.length > 0) {
+              kept.prepare('DELETE FROM org_unwritten').run()
+            }
+            return done(kept, path)
+          }
+        }
+      } else if (state?.dirty === true) {
+        // The file changed outside Aleph, and the index holds an edit Aleph
+        // never wrote. The file wins; the index's version is kept where it
+        // can be found.
+        keepUnsaved(kept, dir, now())
+      }
+    } catch (err) {
+      console.error('[startup] the index failed to catch up with the file; building it again:', err)
+    }
+  }
+
+  const local = kept === null ? null : readLocalState(kept)
+  try {
+    kept?.close()
+  } catch {
+    // Closing is only to let the rebuilt index take its name.
+  }
+
+  let db: Database
+  try {
+    db = rebuildInto(dir, content, opts.load, local)
+  } catch (error) {
+    return { ok: false, error }
+  }
+  // What the repair passes changed reaches the file, and the record starts.
+  // A write that fails leaves no record, so the next open rebuilds again.
+  try {
+    writeAndRecord(db, orgPath, opts.build, now())
+  } catch (err) {
+    console.error('[org] the write after the load failed:', err)
+  }
+  return done(db, 'rebuilt')
+}
+
+function writeAndRecord(db: Database, orgPath: string, build: string, now: number): string {
+  const { text, written } = syncWorkspace(db, orgPath)
+  recordOrgFile(db, text, written, build, now)
+  return text
+}
+
+function keepUnsaved(db: Database, dir: string, now: number): void {
+  const stamp = new Date(now).toISOString().replace(/[:.]/g, '-')
+  const file = join(dir, `unsaved-${stamp}.org`)
+  writeFileSync(file, serializeWorkspace(db), 'utf8')
+  console.error(`[startup] the org file changed outside Aleph after edits it never wrote; they are in ${file}`)
+}
+
+/** What lives only in the index: the trash list and the graph's node positions. */
+interface LocalState {
+  trash: Array<{ block_id: string; trashed_at: number }>
+  positions: Array<{ node_id: string; x: number; y: number; updated_at: number }>
+}
+
+function readLocalState(db: Database): LocalState | null {
+  try {
+    return {
+      trash: db.prepare('SELECT block_id, trashed_at FROM trash').all() as LocalState['trash'],
+      positions: db
+        .prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions')
+        .all() as LocalState['positions'],
+    }
+  } catch (err) {
+    console.error('[startup] the old index could not be read; its trash list and graph positions go:', err)
+    return null
+  }
+}
+
+/**
+ * Load `content` into a fresh index beside the old one, then give it the old
+ * one's name. Filling an empty index takes half as long as emptying a full
+ * one and filling it again. The old index must be closed.
+ */
+function rebuildInto(
+  dir: string,
+  content: string,
+  load: OpenOptions['load'],
+  local: LocalState | null,
+): Database {
+  const fresh = `${DB_FILENAME}.new`
+  removeIndex(dir, fresh)
+  const db = openDatabase(dir, fresh)
+  try {
+    if (local !== null) {
+      // The trash list names blocks the load has not made yet.
+      db.pragma('foreign_keys = OFF')
+      db.transaction(() => {
+        const trash = db.prepare('INSERT OR IGNORE INTO trash (block_id, trashed_at) VALUES (?, ?)')
+        for (const r of local.trash) trash.run(r.block_id, r.trashed_at)
+        const position = db.prepare(
+          'INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)',
+        )
+        for (const r of local.positions) position.run(r.node_id, r.x, r.y, r.updated_at)
+      })()
+      db.pragma('foreign_keys = ON')
+    }
+    load(db, content)
+    db.close()
+  } catch (err) {
+    try {
+      db.close()
+    } catch {
+      // Already closed.
+    }
+    removeIndex(dir, fresh)
+    throw err
+  }
+  removeIndex(dir)
+  const from = indexFiles(fresh)
+  const to = indexFiles(DB_FILENAME)
+  for (let i = 0; i < from.length; i++) {
+    const src = join(dir, from[i]!)
+    if (existsSync(src)) renameSync(src, join(dir, to[i]!))
+  }
+  return openDatabase(dir)
 }

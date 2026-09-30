@@ -9,8 +9,9 @@ recent workspace skips the full rebuild and needs no relaunch." The goal,
 from the roadmap: a 100,000-block workspace opens in about a second, where
 it takes ten today. Planned 2026-09-30.
 
-**Status: planned.** The four questions under Decide first were answered
-the same day, all as recommended.
+**Status: shipped 2026-09-30.** The four questions under Decide first were
+answered the same day, all as recommended. Where the build differs from the
+text below is under As built, at the end.
 
 ## Answered (Miguel, 2026-09-30)
 
@@ -289,3 +290,47 @@ bug to fix where it happens.
   ready main process.
 
 **Size**: M with the recommendations. Per-heading catch-up (Q1) is the L.
+
+## As built (2026-09-30)
+
+- **The open drops everything the last write left out**, which is more than
+  the trash. Each write records the blocks it did not put in the file and
+  that still hold rows (`org_unwritten`, V30 beside `org_file_state`): a
+  trashed block, what hung only under it (search could still find those
+  rows), an empty calendar day the writer prunes. The next open deletes
+  them with their rows and settles what still points at them through the
+  load's passes 5 to 7, now `settleUnheadedBlocks` in `load.ts`, with the
+  Library filing for a link target that took a Library entry
+  (`org-sync/compact.ts`). 201 ms after 200 trashed blocks at 100,000.
+- **When the last write left out a block that drives others**, the open
+  rebuilds: a property definition, a tag block, a tag's settings, a
+  `Fields`, `Template` or `Options` container. Deleting a tag or a field is
+  rare, and the load settles those through passes the open does not repeat.
+- **Field sources settle as a load would give them.** A field a tag stopped
+  binding is `trashed` for the session's undo, marked "No longer in tag
+  schema"; a load reads its value back ad hoc. And a field typed by hand
+  stays ad hoc in a session when a tag binding it arrives, where a load
+  makes it the tag's: the statement that did that inside `loadTagExtends` is
+  `claimBoundFields` now, run by both.
+- **The equivalence test** is `org-sync/kept-index.test.ts`: nine sessions
+  through the services, each opened kept and rebuilt, compared on the file,
+  the blocks, the children in order, tags, fields, values, the trash, tag
+  settings and search. Its first run found the three items above.
+- **A quit or a switch writes only when the index and the file differ.** It
+  serializes and compares hashes, so an unchanged workspace is not
+  rewritten, and a write path that forgot to signal still reaches the file.
+- **`last-open.json`** in the workspace's folder says how the last open went
+  (kept, recovered, rebuilt) and how long it took. A packaged app's output
+  goes nowhere, so this is how a launch says which path it took; the e2e
+  harness reads it.
+- **The e2e harness's `reopen()` deletes the index first**, so the fifteen
+  specs that use it still prove a change reached the file; `relaunch()`
+  keeps the index, as a user's relaunch does.
+- **The record costs about 95 ms per write at 100,000 blocks**, on top of
+  the 0.7 s serialize: finding the blocks the write left out reads every
+  block id.
+- **A tie the seeding leaves**: an anchor the file lacks is seeded at a
+  position another row can already hold (Library and Home both at `a0`).
+  The writer breaks the tie by insertion order, and a rebuild gives them
+  distinct keys. It predates P1 and shows nowhere.
+

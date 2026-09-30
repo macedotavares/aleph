@@ -62,6 +62,7 @@ function writeBlock(
   data: SerializeData,
   parentId: string,
   calendarDepth: number | null,
+  written: Set<string>,
 ): void {
   if (calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3) {
     if (isEmptyCalendarSubtree(blockId, calendarDepth, data)) return
@@ -84,6 +85,7 @@ function writeBlock(
   if (canonical !== undefined && canonical !== parentId && !isAnchor) {
     const scheme = data.referencePlacements.has(placementKey(blockId, parentId)) ? 'ref' : 'id'
     out.push(`${'*'.repeat(level)} ${formatOrgLink(blockId, flattenOrgLabel(content), scheme)}\n`)
+    written.add(blockId)
     return
   }
 
@@ -97,6 +99,7 @@ function writeBlock(
   // A task's keyword goes between the stars and the text (O8).
   const task = data.taskStates.get(blockId)
   out.push(`${'*'.repeat(level)} ${taskKeywordPrefix(task)}${content}${tagSuffix}\n`)
+  written.add(blockId)
   // When it was done (O8b), and when it is scheduled or due: Org's planning
   // line, directly under the heading and before the drawer, as Emacs writes
   // it.
@@ -163,8 +166,9 @@ function writeBlock(
     // property added with + vanished on the next save.
     const childStars = '*'.repeat(level + 1)
     const defsById = new Map(data.propDefs.map(d => [d.id, d]))
-    const written = new Set<string>()
+    const defsWritten = new Set<string>()
     const writeDef = (def: PropertyDef): void => {
+      defsWritten.add(def.id)
       written.add(def.id)
       const kids = data.children.get(def.id) ?? []
       out.push(`${childStars} ${def.name}\n`)
@@ -187,13 +191,13 @@ function writeBlock(
       // `Options` container, and anything else the user nested there. Only
       // the heading and the drawer are synthesised.
       for (const child of kids) {
-        writeBlock(child, level + 2, out, data, def.id, null)
+        writeBlock(child, level + 2, out, data, def.id, null, written)
       }
     }
     for (const childId of data.children.get(PROPERTIES_BLOCK_ID) ?? []) {
       const def = defsById.get(childId)
       if (def !== undefined) {
-        if (!written.has(def.id)) writeDef(def)
+        if (!defsWritten.has(def.id)) writeDef(def)
         continue
       }
       // A row with no definition behind it is written as an ordinary
@@ -204,13 +208,13 @@ function writeBlock(
       // data layer leaves those out of `propDefs` for the same reason.
       const blank = (data.blocks.get(childId)?.[0] ?? '').trim() === ''
       if (blank && (data.children.get(childId)?.length ?? 0) === 0) continue
-      writeBlock(childId, level + 1, out, data, PROPERTIES_BLOCK_ID, null)
+      writeBlock(childId, level + 1, out, data, PROPERTIES_BLOCK_ID, null, written)
     }
     // A definition whose Properties placement is gone (its row was removed
     // while a tag still bound it) is still a definition, and this is the
     // only place it can be written.
     for (const def of data.propDefs) {
-      if (!written.has(def.id)) writeDef(def)
+      if (!defsWritten.has(def.id)) writeDef(def)
     }
     return
   }
@@ -226,6 +230,7 @@ function writeBlock(
       // link to the tag alive across a reload, and its times.
       const tagCreated = entry?.[1] ?? 0
       out.push(`${childStars} ${tagName}\n`)
+      written.add(tagBlockId)
       out.push(':PROPERTIES:\n')
       out.push(`:ID: ${tagBlockId}\n`)
       out.push(`:CREATED: ${formatOrgTimestamp(tagCreated)}\n`)
@@ -256,7 +261,7 @@ function writeBlock(
       // file, unverifiable by the parser, and silent when it lost entries —
       // which is how every tag lost its bindings, twice.
       for (const child of data.children.get(tagBlockId) ?? []) {
-        writeBlock(child, level + 2, out, data, tagBlockId, null)
+        writeBlock(child, level + 2, out, data, tagBlockId, null, written)
       }
     }
     return
@@ -270,17 +275,23 @@ function writeBlock(
   else childDepth = null
 
   for (const child of kids ?? []) {
-    writeBlock(child, level + 1, out, data, blockId, childDepth)
+    writeBlock(child, level + 1, out, data, blockId, childDepth, written)
   }
 }
 
 /**
  * Render the whole tree, reachable from Root only. A placement subtree not
  * reachable from Root is silently dropped, matching the Rust.
+ *
+ * `written`, when given, collects the id of every block the text carries as
+ * a heading or a placement line. What it leaves out (a trashed block and
+ * whatever hung only under it, an empty calendar day, an unnamed tag) is
+ * what the next load of this text will not have, which is how an index kept
+ * across launches knows what to drop (docs/plans/p1-index-outlives-launch.md).
  */
-export function serialize(data: SerializeData): string {
+export function serialize(data: SerializeData, written: Set<string> = new Set()): string {
   const out: string[] = []
   if (data.preamble !== '') out.push(data.preamble)
-  writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null)
+  writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null, written)
   return out.join('')
 }

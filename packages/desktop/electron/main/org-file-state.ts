@@ -1,0 +1,120 @@
+// What the index knows about the org file (P1,
+// docs/plans/p1-index-outlives-launch.md).
+//
+// The index outlives the launch, so every write records the text it put in
+// the file: its hash, its size, when, and the build that wrote it. A launch
+// that finds the file with that hash, from that build, opens the index with
+// no load (`open-workspace.ts`). `dirty` says the index has changed since,
+// which after a crash means it holds an edit the file lacks.
+//
+// Each write also records the blocks it left out of the file that still hold
+// rows (`org_unwritten`): a trashed block and what hung only under it, an
+// empty calendar day. The next load of the file would not have them, so the
+// next open drops them (`org-sync/compact.ts`).
+
+import type { Database } from 'better-sqlite3'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { ANCHOR_IDS } from '@aleph/org'
+
+export interface OrgFileState {
+  sha256: string
+  size: number
+  writtenAt: number
+  dirty: boolean
+  build: string
+}
+
+export function hashText(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
+}
+
+export function readOrgFileState(db: Database): OrgFileState | null {
+  const row = db
+    .prepare('SELECT sha256, size, written_at, dirty, build FROM org_file_state WHERE id = 1')
+    .get() as { sha256: string; size: number; written_at: number; dirty: number; build: string } | undefined
+  if (row === undefined) return null
+  return { sha256: row.sha256, size: row.size, writtenAt: row.written_at, dirty: row.dirty !== 0, build: row.build }
+}
+
+/**
+ * Record `text` as what the file now holds, and the index as matching it.
+ *
+ * Call it in the same synchronous tick as the serialize that produced
+ * `text` and `written`, so no write from the window lands between the two.
+ */
+export function recordOrgFile(
+  db: Database,
+  text: string,
+  written: ReadonlySet<string>,
+  build: string,
+  now: number = Date.now(),
+): void {
+  const unwritten = leftOut(db, written)
+  db.transaction(() => {
+    db.prepare(
+      'INSERT INTO org_file_state (id, sha256, size, written_at, dirty, build) VALUES (1, ?, ?, ?, 0, ?) ' +
+        'ON CONFLICT(id) DO UPDATE SET sha256 = excluded.sha256, size = excluded.size, ' +
+        'written_at = excluded.written_at, dirty = 0, build = excluded.build',
+    ).run(hashText(text), Buffer.byteLength(text, 'utf8'), now, build)
+    db.prepare('DELETE FROM org_unwritten').run()
+    const insert = db.prepare('INSERT INTO org_unwritten (block_id) VALUES (?)')
+    for (const id of unwritten) insert.run(id)
+  })()
+}
+
+/** The index has changed since the file was last written. */
+export function markIndexDirty(db: Database): void {
+  db.prepare('UPDATE org_file_state SET dirty = 1 WHERE id = 1').run()
+}
+
+/** The blocks the last write left out that still hold rows. */
+export function unwrittenBlocks(db: Database): string[] {
+  return db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[]
+}
+
+/**
+ * Every block the text leaves out that holds anything: a placement, either
+ * end of one, a tag, a property, a query, a definition or a tag's settings.
+ * A row with none of those is a stub, the shape a load gives a block the file
+ * only links to, and needs nothing done.
+ */
+function leftOut(db: Database, written: ReadonlySet<string>): string[] {
+  const anchors = new Set<string>(ANCHOR_IDS)
+  const ids = db.prepare('SELECT id FROM blocks').pluck().all() as string[]
+  const candidates = ids.filter(id => !written.has(id) && !anchors.has(id))
+  if (candidates.length === 0) return []
+  const holds = db
+    .prepare(
+      'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id OR parent_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM block_search_queries WHERE block_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM property_definitions WHERE id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_colors WHERE tag_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_extends WHERE tag_id = @id OR parent_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_tasks WHERE tag_id = @id)',
+    )
+    .pluck()
+  return candidates.filter(id => holds.get({ id }) === 1)
+}
+
+let stamp: string | null = null
+
+/**
+ * The build, as the hash of the main process's bundle: the loader, the
+ * parser, the services and the migrations are all in it (`packages/org` and
+ * `packages/shared` are bundled in). An index another build loaded is
+ * rebuilt once, so a new or fixed repair pass reaches every workspace.
+ */
+export function buildStamp(): string {
+  if (stamp === null) {
+    try {
+      stamp = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 16)
+    } catch {
+      stamp = 'unknown'
+    }
+  }
+  return stamp
+}

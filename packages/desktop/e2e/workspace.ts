@@ -5,7 +5,7 @@
 // whatever it likes. The packaged binary is used on purpose — it is the
 // artifact the user actually runs, native module and all.
 
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
@@ -36,9 +36,17 @@ export interface Workspace {
    * the tag block was trashed, `block_tags` kept every carrier, and the
    * loader put the tag back on the next sync.
    *
+   * The index is kept between launches since P1
+   * (docs/plans/p1-index-outlives-launch.md), so this deletes it first: the
+   * new launch builds it from the file alone. `relaunch` keeps it.
+   *
    * Mutates `page` and `app` in place so a caller can keep using `ws`.
    */
   reopen: () => Promise<Page>
+  /** Quit and launch again with the index kept, as a user's relaunch does. */
+  relaunch: () => Promise<Page>
+  /** How the last open of the workspace went: `kept`, `recovered` or `rebuilt`. */
+  lastOpen: () => string | null
 }
 
 export async function launchWith(org: string): Promise<Workspace> {
@@ -53,20 +61,24 @@ export async function launchWith(org: string): Promise<Workspace> {
     'utf8',
   )
 
-  const app = await electron.launch({
-    executablePath: APP,
-    args: [`--user-data-dir=${userData}`],
-    env: BACKGROUND_ENV,
-  })
-  const page = await app.firstWindow()
-  // The renderer boots, asks the main process for the workspace and paints.
-  // Waiting on the sidebar rather than a fixed delay keeps the suite honest
-  // on a slow machine.
-  await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+  const start = async () => {
+    const next = await electron.launch({
+      executablePath: APP,
+      args: [`--user-data-dir=${userData}`],
+      env: BACKGROUND_ENV,
+    })
+    const page = await next.firstWindow()
+    // The renderer boots, asks the main process for the workspace and paints.
+    // Waiting on the sidebar rather than a fixed delay keeps the suite honest
+    // on a slow machine.
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    return { next, page }
+  }
+  const first = await start()
 
   const ws: Workspace = {
-    app,
-    page,
+    app: first.next,
+    page: first.page,
     dir,
     close: async () => {
       await ws.app.close().catch(() => {})
@@ -74,15 +86,28 @@ export async function launchWith(org: string): Promise<Workspace> {
     },
     reopen: async () => {
       await ws.app.close().catch(() => {})
-      const next = await electron.launch({
-        executablePath: APP,
-        args: [`--user-data-dir=${userData}`],
-        env: BACKGROUND_ENV,
-      })
+      rmSync(join(userData, 'workspaces'), { recursive: true, force: true })
+      const { next, page } = await start()
       ws.app = next
-      ws.page = await next.firstWindow()
-      await ws.page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-      return ws.page
+      ws.page = page
+      return page
+    },
+    relaunch: async () => {
+      await ws.app.close().catch(() => {})
+      const { next, page } = await start()
+      ws.app = next
+      ws.page = page
+      return page
+    },
+    lastOpen: () => {
+      // One workspace, so one index folder (electron/main/workspace-index.ts).
+      const root = join(userData, 'workspaces')
+      if (!existsSync(root)) return null
+      for (const key of readdirSync(root)) {
+        const file = join(root, key, 'last-open.json')
+        if (existsSync(file)) return (JSON.parse(readFileSync(file, 'utf8')) as { path: string }).path
+      }
+      return null
     },
   }
   return ws

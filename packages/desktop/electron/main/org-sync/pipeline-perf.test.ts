@@ -10,7 +10,7 @@
 // targeted the Rust port.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -18,6 +18,7 @@ import { parse } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { getBlockProperties } from '../services/blocks.js'
 import { setTagExtends } from '../services/tag-extends.js'
+import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 
@@ -237,6 +238,33 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     report(`Extends over ${0.6 * SCALE} blocks`, large)
     expect(large / small).toBeLessThan(3)
     expect(small).toBeLessThan(SCALE * 0.5)
+  }, 600_000)
+
+  // P1 (docs/plans/p1-index-outlives-launch.md): a launch that finds the file
+  // as Aleph wrote it opens the index it kept, with no load. 59 ms at
+  // 100,000 blocks on 2026-09-30, where the load took 11.5 s.
+  it(`an open that keeps the index costs a small share of a load: ${SCALE} tagged blocks`, () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-perf-kept-'))
+    try {
+      const org = join(root, 'w.org')
+      writeFileSync(org, taggedOrg(SCALE))
+      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'perf' }
+      const open = () => {
+        const opened = openWorkspaceIndex(join(root, 'index'), org, opts)
+        if (!opened.ok) throw opened.error
+        opened.db.close()
+        return opened
+      }
+      const built = time(open)
+      const kept = time(open)
+      report(`open ${SCALE} tagged blocks, rebuilt`, built.ms)
+      report(`open ${SCALE} tagged blocks, kept`, kept.ms)
+      expect(built.value.path).toBe('rebuilt')
+      expect(kept.value.path).toBe('kept')
+      expect(kept.ms).toBeLessThan(built.ms / 20)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   }, 600_000)
 
   it('serialize 1000 blocks', () => {

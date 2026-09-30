@@ -330,6 +330,18 @@ export function loadTagExtends(db: Database, pending: PendingExtends[], now: num
     }
     kept.forEach((parentId, i) => insert.run(tagId, parentId, i))
   }
+  claimBoundFields(db)
+}
+
+/**
+ * An ad-hoc field one of the block's tags binds, its own or inherited,
+ * becomes that tag's field. The load reads a drawer value as the tag's only
+ * when the block's own tag binds it directly, so this settles the rest; the
+ * open that skips the load runs it too, since a session leaves a field it
+ * typed by hand ad hoc when a tag binding it arrives later
+ * (docs/plans/p1-index-outlives-launch.md).
+ */
+export function claimBoundFields(db: Database): void {
   // An uncorrelated `IN`, so the recursive view is read once for the pass;
   // a correlated `EXISTS` read it once per row.
   db.prepare(

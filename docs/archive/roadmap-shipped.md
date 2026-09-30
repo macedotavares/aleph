@@ -1149,6 +1149,37 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, P1 — the index outlives the launch (✅ shipped 2026-09-30)
+
+Moved from `docs/roadmap.md` when it shipped, with its queue rationale:
+
+- **P1 before semantic search.** S2's vectors need a store the launch
+  leaves alone (S's notes), and P1 is the index that outlives the launch.
+  Its goal is a 100,000-block workspace that opens in about a second, where
+  it takes ten today.
+
+What shipped (`docs/plans/p1-index-outlives-launch.md`): one index per
+workspace in `workspaces/<key>/`, and a record of the text Aleph last wrote
+to the file (V30). A launch that finds the file with that hash, from the
+same build, opens the index with no load: 59 ms at 100,000 blocks, where a
+relaunch took 22 s. What the last write left out (trashed blocks and what
+hung under them, empty calendar days) is dropped through the load's passes
+5 to 7, and field sources settle as a load would give them;
+`kept-index.test.ts` holds the kept index equal to a rebuild. An outside
+edit, a new build or File → Rebuild Index rebuilds into a fresh index, 11.5 s
+at that size where emptying the full one took 21 s. An edit the file lacked
+after a crash is written at the next launch. A workspace switch happens in
+the window, with no relaunch.
+
+#### P1 — The index outlives the launch (M–L)
+
+Today `load.ts` empties the index and rebuilds it from the file at every
+launch. Keep one index per workspace and, at launch, catch up on what the
+file says that the index doesn't: nothing after Aleph's own save; an edit in
+Emacs or a `git pull` otherwise. It takes in `TASKS.md`'s "one SQLite index
+per workspace", lays the ground for live reload, and gives S2's vectors
+their store.
+
 ## Phase 1, T9 — tag-driven tasks (✅ shipped 2026-09-30)
 
 Moved from `docs/roadmap.md` when it shipped, with its queue rationale:

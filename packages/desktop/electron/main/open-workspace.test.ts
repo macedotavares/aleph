@@ -1,11 +1,21 @@
+// Opening a workspace: each row of the launch table in
+// docs/plans/p1-index-outlives-launch.md, At launch.
+
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DB_FILENAME } from './db/index.js'
+import type { Database } from 'better-sqlite3'
+import { DB_FILENAME, openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
-import { openWorkspaceIndex } from './open-workspace.js'
+import { syncWorkspace } from './org-sync/sync.js'
+import { markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
+import { openWorkspaceIndex, type OpenOptions } from './open-workspace.js'
+import type { Ctx } from './services/context.js'
+import { updateBlock } from './services/blocks.js'
+import { trashBlock } from './services/trash.js'
 
+const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const ORG = `* Root
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
@@ -17,64 +27,226 @@ const ORG = `* Root
 :CREATED: [2026-09-29 Tue 09:00]
 :END:
 *** A note worth keeping
+:PROPERTIES:
+:ID: ${NOTE}
+:CREATED: [2026-09-29 Tue 09:00]
+:END:
 `
 
-function withDirs<T>(fn: (appData: string, org: string) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-open-workspace-'))
+function withDirs<T>(fn: (dir: string, org: string) => T): T {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-open-workspace-'))
   try {
-    const org = join(dir, 'notes.org')
+    const org = join(root, 'notes.org')
     writeFileSync(org, ORG)
-    return fn(join(dir, 'data'), org)
+    return fn(join(root, 'index'), org)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
   }
 }
 
-const hasBlock = (db: import('better-sqlite3').Database, content: string) =>
-  (db.prepare('SELECT COUNT(*) FROM blocks WHERE content = ?').pluck().get(content) as number) > 0
+/** Counts the loads, so a case can say whether the open ran one. */
+function options(extra: Partial<OpenOptions> = {}): OpenOptions & { loads: () => number } {
+  let loads = 0
+  return {
+    load: (db, content) => {
+      loads += 1
+      loadWorkspace(db, content)
+    },
+    build: 'build-1',
+    loads: () => loads,
+    ...extra,
+  }
+}
 
-describe('opening a workspace at launch', () => {
-  it('loads the file into the index', () => {
-    withDirs((appData, org) => {
-      const opened = openWorkspaceIndex(appData, org, loadWorkspace)
-      expect(opened.ok).toBe(true)
-      if (opened.ok) {
-        expect(hasBlock(opened.db, 'A note worth keeping')).toBe(true)
-        opened.db.close()
-      }
+function open(dir: string, org: string, opts: OpenOptions): { db: Database; path: string } {
+  const opened = openWorkspaceIndex(dir, org, opts)
+  if (!opened.ok) throw opened.error
+  return opened
+}
+
+const contentOf = (db: Database, id: string) =>
+  db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+
+/** A service context whose writes mark the index, as the session's does. */
+const marking = (db: Database): Ctx => ({ db, requestOrgSync: () => markIndexDirty(db) })
+
+describe('opening a workspace', () => {
+  it('builds an index the first time, writes the file, and records it', () => {
+    withDirs((dir, org) => {
+      const opts = options()
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('rebuilt')
+      expect(opts.loads()).toBe(1)
+      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
+      expect(readOrgFileState(db)).toMatchObject({ dirty: false, build: 'build-1' })
+      db.close()
+    })
+  })
+
+  it('opens the index as it was when the file is as Aleph wrote it', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      const before = readFileSync(org, 'utf8')
+      const opts = options()
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('kept')
+      expect(opts.loads()).toBe(0)
+      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
+      expect(readFileSync(org, 'utf8')).toBe(before)
+      db.close()
+    })
+  })
+
+  it('rebuilds from the file when it changed outside Aleph', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+      const opts = options()
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('rebuilt')
+      expect(opts.loads()).toBe(1)
+      expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
+      db.close()
+    })
+  })
+
+  it('writes an edit the file lacks when Aleph stopped before its last write', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
+      first.close()
+      const opts = options()
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('recovered')
+      expect(opts.loads()).toBe(0)
+      expect(readFileSync(org, 'utf8')).toContain('Typed a second before the crash')
+      expect(readOrgFileState(db)?.dirty).toBe(false)
+      db.close()
+    })
+  })
+
+  it('lets the file win when both changed, and keeps the index’s version aside', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
+      first.close()
+      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+      const { db, path } = open(dir, org, options())
+      expect(path).toBe('rebuilt')
+      expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
+      const unsaved = readdirSync(dir).filter(f => f.startsWith('unsaved-'))
+      expect(unsaved).toHaveLength(1)
+      expect(readFileSync(join(dir, unsaved[0]!), 'utf8')).toContain('Typed a second before the crash')
+      db.close()
+    })
+  })
+
+  it('rebuilds an index another build loaded, after writing what it held', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
+      first.close()
+      const opts = options({ build: 'build-2' })
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('rebuilt')
+      expect(opts.loads()).toBe(1)
+      expect(contentOf(db, NOTE)).toBe('Typed a second before the crash')
+      expect(readOrgFileState(db)?.build).toBe('build-2')
+      db.close()
+    })
+  })
+
+  it('rebuilds when asked, whatever the record says', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      const opts = options({ rebuild: true })
+      const { db, path } = open(dir, org, opts)
+      expect(path).toBe('rebuilt')
+      expect(opts.loads()).toBe(1)
+      db.close()
+    })
+  })
+
+  it('rebuilds an index with no record of the file', () => {
+    withDirs((dir, org) => {
+      const bare = openDatabase(dir)
+      bare.close()
+      const { db, path } = open(dir, org, options())
+      expect(path).toBe('rebuilt')
+      db.close()
     })
   })
 
   it('builds a corrupt index again from the file', () => {
-    withDirs((appData, org) => {
-      const first = openWorkspaceIndex(appData, org, loadWorkspace)
-      if (first.ok) first.db.close()
-      writeFileSync(join(appData, DB_FILENAME), 'this is not a database, not any more')
-      const opened = openWorkspaceIndex(appData, org, loadWorkspace)
-      expect(opened.ok).toBe(true)
-      if (opened.ok) {
-        expect(hasBlock(opened.db, 'A note worth keeping')).toBe(true)
-        opened.db.close()
-      }
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      writeFileSync(join(dir, DB_FILENAME), 'this is not a database, not any more')
+      const { db, path } = open(dir, org, options())
+      expect(path).toBe('rebuilt')
+      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
+      db.close()
     })
   })
 
-  it("stops, and leaves the file alone, when it won't load into a fresh index either", () => {
-    withDirs((appData, org) => {
-      let loads = 0
-      const opened = openWorkspaceIndex(appData, org, () => {
-        loads += 1
-        throw new Error('the parser tripped')
-      })
+  it('keeps the trash list and the graph’s node positions through a rebuild', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      first.prepare("INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, 1.5, 2.5, 0)").run(NOTE)
+      first.close()
+      const { db } = open(dir, org, options({ rebuild: true }))
+      expect(db.prepare('SELECT x FROM graph_node_positions WHERE node_id = ?').pluck().get(NOTE)).toBe(1.5)
+      db.close()
+    })
+  })
+
+  it('drops a trashed block with what hung under it, as a load of the file would', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      const ctx = marking(first)
+      first.prepare(
+        "INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES ('child-1', 'Under the note', NULL, 0, 0)",
+      ).run()
+      first.prepare(
+        "INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES ('pl-child-1', 'child-1', ?, 'a0', 0)",
+      ).run(NOTE)
+      trashBlock(ctx, NOTE)
+      const { text, written } = syncWorkspace(first, org)
+      recordOrgFile(first, text, written, 'build-1')
+      first.close()
+
+      const { db, path } = open(dir, org, options())
+      expect(path).toBe('kept')
+      expect(contentOf(db, NOTE)).toBeUndefined()
+      expect(contentOf(db, 'child-1')).toBeUndefined()
+      expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      expect(db.prepare('SELECT COUNT(*) FROM org_unwritten').pluck().get()).toBe(0)
+      db.close()
+    })
+  })
+
+  it("stops, and leaves the file and the old index alone, when the file won't load", () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      const written = readFileSync(org, 'utf8')
+      const opened = openWorkspaceIndex(dir, org, options({
+        rebuild: true,
+        load: () => {
+          throw new Error('the parser tripped')
+        },
+      }))
       expect(opened.ok).toBe(false)
-      expect(loads).toBe(2)
-      expect(readFileSync(org, 'utf8')).toBe(ORG)
+      expect(readFileSync(org, 'utf8')).toBe(written)
+      expect(existsSync(join(dir, `${DB_FILENAME}.new`))).toBe(false)
+      const { db, path } = open(dir, org, options())
+      expect(path).toBe('kept')
+      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
+      db.close()
     })
   })
 
   it('stops when the file itself can’t be read', () => {
-    withDirs((appData, org) => {
-      expect(openWorkspaceIndex(appData, `${org}.gone`, loadWorkspace).ok).toBe(false)
+    withDirs((dir, org) => {
+      expect(openWorkspaceIndex(dir, `${org}.gone`, options()).ok).toBe(false)
     })
   })
 })

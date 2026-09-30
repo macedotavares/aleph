@@ -21,7 +21,12 @@ import { app, Menu, shell, type MenuItemConstructorOptions } from 'electron'
 
 const isMac = process.platform === 'darwin'
 
-export function buildAppMenu(): void {
+export interface MenuActions {
+  /** Build the open workspace's index again from its org file. */
+  rebuildIndex: () => void
+}
+
+export function buildAppMenu(actions: MenuActions): void {
   const template: MenuItemConstructorOptions[] = []
 
   if (isMac) {
@@ -43,7 +48,15 @@ export function buildAppMenu(): void {
 
   template.push({
     label: 'File',
-    submenu: isMac ? [{ role: 'close' }] : [{ role: 'quit' }],
+    submenu: [
+      // The index is kept between launches and rebuilt only when the file
+      // changed outside Aleph or a new build arrives
+      // (docs/plans/p1-index-outlives-launch.md). This is the way to ask for
+      // one when something looks wrong.
+      { label: 'Rebuild Index', click: () => actions.rebuildIndex() },
+      { type: 'separator' },
+      isMac ? { role: 'close' } : { role: 'quit' },
+    ],
   })
 
   template.push({

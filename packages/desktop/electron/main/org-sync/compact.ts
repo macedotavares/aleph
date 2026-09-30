@@ -1,0 +1,103 @@
+// Drop what the last write left out of the file (P1,
+// docs/plans/p1-index-outlives-launch.md).
+//
+// A load builds the index from the file alone, so a block the file does not
+// carry is gone after it: a trashed block and whatever hung only under it,
+// an empty calendar day the writer prunes. An index kept across launches
+// still holds their rows, and undo, which needed them, ended with the
+// session. The open that skips the load drops them here, the way the load's
+// wipe would, and then settles the blocks something still points at through
+// the load's own passes 5 to 7: a link or a value makes one a stub again.
+//
+// A field's source outlives its session too. A field no tag of the block
+// binds any more is kept as `trashed` while undo can bring the tag back,
+// marked "No longer in tag schema"; the file holds its value as a plain one,
+// which a load reads back as ad hoc. And a field typed by hand stays ad hoc
+// when a tag binding it arrives later, where a load makes it the tag's
+// (`settleFieldSources`).
+//
+// Some blocks drive the rows of others: a property definition (every value
+// and binding naming it), a tag block (its colour, its Extends, its task
+// setting, its carriers), a `Fields`, `Template` or `Options` container. The
+// load settles those through passes this does not repeat, so an index that
+// left one out is rebuilt (`needsRebuild`).
+
+import type { Database } from 'better-sqlite3'
+import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
+import { reconcileLibraryFiling } from '../services/library-filing.js'
+import { claimBoundFields } from '../services/tag-lineage.js'
+import { settleUnheadedBlocks } from './load.js'
+
+/** Whether dropping `ids` needs the load's other passes, so a rebuild. */
+export function needsRebuild(db: Database, ids: readonly string[]): boolean {
+  if (ids.length === 0) return false
+  const drives = db
+    .prepare(
+      'SELECT EXISTS (SELECT 1 FROM property_definitions WHERE id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_colors WHERE tag_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_extends WHERE tag_id = @id OR parent_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM tag_tasks WHERE tag_id = @id OR field_id = @id OR done_id = @id OR todo_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM placements WHERE block_id = @id AND parent_id = @tags) ' +
+        'OR EXISTS (SELECT 1 FROM blocks WHERE id = @id AND kind IN (@fields, @template, @options))',
+    )
+    .pluck()
+  return ids.some(
+    id => drives.get({ id, tags: TAGS_BLOCK_ID, fields: FIELDS_KIND, template: TEMPLATE_KIND, options: OPTIONS_KIND }) === 1,
+  )
+}
+
+/**
+ * Delete `ids` and every row hanging off them, then settle what still points
+ * at them. Returns the blocks that took a Library entry, which the file does
+ * not have yet: the caller writes it when there are any.
+ */
+export function compactUnwritten(db: Database, ids: readonly string[], now: number = Date.now()): string[] {
+  if (ids.length === 0) return []
+  const trashedSet = new Set(db.prepare('SELECT block_id FROM trash').pluck().all() as string[])
+
+  // Off, as in the load: a value keeps the id it points at while the block
+  // goes, so pass 5 can rebuild the block as a stub. With foreign keys on,
+  // the delete would set the reference to NULL and the value would lose it.
+  db.pragma('foreign_keys = OFF')
+  try {
+    return db.transaction(() => {
+      db.exec('CREATE TEMP TABLE IF NOT EXISTS compact_ids (id TEXT PRIMARY KEY)')
+      db.exec('DELETE FROM compact_ids')
+      const insert = db.prepare('INSERT OR IGNORE INTO compact_ids (id) VALUES (?)')
+      for (const id of ids) insert.run(id)
+      const IN = 'IN (SELECT id FROM compact_ids)'
+      for (const sql of [
+        `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
+        `DELETE FROM block_properties WHERE block_id ${IN}`,
+        `DELETE FROM block_tags WHERE block_id ${IN}`,
+        `DELETE FROM block_search_queries WHERE block_id ${IN}`,
+        `DELETE FROM placements WHERE block_id ${IN} OR parent_id ${IN}`,
+        `DELETE FROM blocks WHERE id ${IN}`,
+      ]) {
+        db.prepare(sql).run()
+      }
+      db.exec('DELETE FROM compact_ids')
+
+      const filed = settleUnheadedBlocks(db, now, trashedSet)
+      if (filed.length > 0) reconcileLibraryFiling({ db, requestOrgSync: () => {} }, ...filed)
+      return filed
+    })()
+  } finally {
+    db.pragma('foreign_keys = ON')
+  }
+}
+
+/**
+ * Each field's source as a load of the file would give it. A field a tag
+ * stopped binding is `trashed` while the session can undo it; the file holds
+ * its value as a plain drawer line, read back ad hoc, and one with no value
+ * not at all. Then an ad-hoc field a tag of the block binds is the tag's.
+ */
+export function settleFieldSources(db: Database): void {
+  db.prepare(
+    "DELETE FROM block_properties WHERE source = 'trashed' " +
+      'AND NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = block_properties.id)',
+  ).run()
+  db.prepare("UPDATE block_properties SET source = 'adhoc' WHERE source = 'trashed'").run()
+  claimBoundFields(db)
+}

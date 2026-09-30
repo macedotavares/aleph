@@ -31,6 +31,8 @@ export interface IpcDeps {
   appDataDir: string
   getWorkspaceStatus: () => WorkspaceStatus
   getOrgPath: () => string
+  /** Open another workspace in place of the current one. */
+  switchWorkspace: (path: string) => void
 }
 
 export function registerIpc(deps: IpcDeps): void {
@@ -57,10 +59,10 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:get_org_path', () => deps.getOrgPath())
   ipcMain.handle('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
   ipcMain.handle('aleph:set_workspace_path', (_e, path: string) =>
-    setWorkspacePath(deps.appDataDir, path),
+    setWorkspacePath(deps.appDataDir, path, deps.switchWorkspace),
   )
   ipcMain.handle('aleph:create_workspace', (_e, path: string) =>
-    createWorkspace(deps.appDataDir, path),
+    createWorkspace(deps.appDataDir, path, deps.switchWorkspace),
   )
   ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>

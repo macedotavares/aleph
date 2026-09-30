@@ -226,8 +226,9 @@ rebuilds it.
 
 A workspace is a single `.org` file. It is the canonical store for the
 private graph, and it stays valid Org: open it in Emacs, edit it, sync it
-with Dropbox or git. SQLite is a derived index, rebuilt from the file at
-every launch.
+with Dropbox or git. SQLite is a derived index. Each workspace keeps its own,
+and a launch rebuilds it from the file only when the file changed outside
+Aleph or a new build arrived (since 2026-09-30, P1).
 
 **The hierarchy.** Heading nesting is parent and child; heading sequence is
 sibling order. A block's text is its heading; lines under the heading are its
@@ -245,20 +246,44 @@ whose text is one link marks a placement of another block (§7.1, §18.1).
 3. After 1 s without further writes, the whole index is serialized on a
    second, read-only connection and written to a temporary file that
    replaces the org file.
-4. On quit, a final write runs synchronously.
+4. On quit, and before a workspace switch, a final write runs
+   synchronously, and only when the index and the file differ.
 
 The index is written first, and the file follows within about a second. That
 keeps file I/O off the keystroke path (`docs/plans/org-sync-refactor.md`). A
-crash inside that second loses those edits; a normal quit loses nothing.
+crash inside that second no longer loses those edits: the index marks itself
+changed, and the next launch writes them to the file (P1).
 
-**One writer.** Aleph reads the file once, at launch, and nothing watches it.
+**What the index knows about the file.** Every write records, in the index,
+the hash and size of the text it wrote, when, and the build that wrote it,
+with the blocks it left out of the file (`docs/plans/p1-index-outlives-launch.md`).
+At launch Aleph hashes the file:
+
+- **As Aleph wrote it**, from this build: the index opens as it is, with no
+  load and no write (59 ms at 100,000 blocks, where a load takes 11.5 s).
+  What the last write left out, a trashed block with what hung only under
+  it or an empty calendar day, is dropped the way a load would drop it, and
+  each field takes the source a load would give it. When the index had
+  changed after its last write (a crash), the open writes it to the file.
+- **Changed outside Aleph**, or from another build, or with no record: the
+  index is rebuilt from the file into a fresh one, which then takes the old
+  one's place, and the file is written back. If the index also held an edit
+  the file lacks, the file wins and the index's version is kept as
+  `unsaved-<time>.org` in the workspace's index folder.
+- **File → Rebuild Index** rebuilds it on request.
+
+Since the load's repair passes run on a rebuild alone, a new build rebuilds
+every workspace once, so a new or fixed pass reaches each of them.
+
+**One writer.** Aleph reads the file at launch, and nothing watches it.
 An edit made outside Aleph while it runs is overwritten by the next write
 (live reload is an open item). The phone never writes the file (phase 2), and
 multiplayer has to settle what the file means for shared blocks (phase 4).
 
-**What lives only in SQLite.** Three tables survive the rebuild: the trash
-list, the graph's node positions, and the schema version. They are local
-conveniences; losing the index loses them and nothing else.
+**What lives only in SQLite.** The trash list, the graph's node positions and
+the schema version survive a rebuild, and the record of the file describes
+it. They are local conveniences; losing the index loses them and nothing
+else.
 
 ### 3.3 Two Layers, Clean Interface
 
@@ -430,19 +455,21 @@ time.
   lock left by a crash is taken over.
 - **The switcher** in the sidebar lists up to five recent workspaces, the
   open one ticked, with Show in Finder and Remove on hover, then
-  "New workspace…" and "Open…". A switch saves the choice, clears the index
-  and relaunches the app.
+  "New workspace…" and "Open…". A switch saves the choice, writes what is
+  pending, closes the open workspace and opens the other in the same window,
+  which reloads; there is no relaunch (P1).
 - **App data** lives in the user-data directory (on macOS,
   `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
-  and the recents), `aleph.db` (the index, shared by whichever workspace is
-  open), and crash and startup logs.
-- **The index** is rebuilt from the file at every launch, and on a switch.
-  One that won't open or load is deleted and built again. A file that
-  still won't load is left exactly as it was: the app shows "Couldn't read
-  the workspace", with the error in `startup-error.log` and "Try again".
-
-Keeping one index per workspace, and switching without a relaunch, are open
-items.
+  and the recents), `workspaces/<key>/` (one per recent workspace: its
+  index, `index.db`; `workspace.json`, naming its file; `last-open.json`,
+  how the last open went), and crash and startup logs. `<key>` is a hash of
+  the file's real path. A workspace that leaves the recents takes its
+  folder with it.
+- **The index** is kept per workspace and caught up with the file at each
+  open (§3.2). One that won't open is deleted and built again. A file that
+  won't load is left exactly as it was, and so is the old index: the app
+  shows "Couldn't read the workspace", with the error in
+  `startup-error.log` and "Try again".
 
 ### 4.3 Cross-Device Sync (Private Graph)
 
@@ -2215,9 +2242,9 @@ Positions are saved when the layout settles, and a saved node is pinned where
 it was; a new node starts at the centre of its placed neighbours. Dragging a
 node saves it on drop and lets its neighbours follow.
 
-Positions live in the index, keyed by block ID, so they survive a reload and
-are lost when the index is (on a workspace switch, for one). "Reset layout"
-clears them all.
+Positions live in the index, keyed by block ID, so they survive a reload, a
+rebuild and a workspace switch, and are lost only with the index. "Reset
+layout" clears them all.
 
 ### 12.6 Interaction
 
@@ -2263,8 +2290,8 @@ opens on Today.
 At launch the app reads its config. With no workspace it shows "Welcome to
 Aleph", with a missing one "Workspace not found", with one open in another
 copy "Workspace already open", and with one it can't load "Couldn't read the
-workspace" (§4.2). Otherwise it rebuilds the index from the file, writes the
-file back at once, and opens on today's day node. The window opens where it
+workspace" (§4.2). Otherwise it opens the workspace's index, caught up with
+the file (§3.2), and opens on today's day node. The window opens where it
 was left, at the size it had, maximized if it was (kept in
 `window-state.json` beside `config.json`); the first time, or when the
 display it was on is gone, it opens at 1200 × 800. Choosing another opening
@@ -2339,8 +2366,9 @@ off to bed" comes back for "tired", and for "cansado".
   licence is MIT or Apache 2.0, so Aleph stays free software:
   multilingual-e5-small is the first candidate, and an evaluation on the
   author's own queries chooses among such models (2026-09-30).
-- **Vectors** are keyed by the model and a hash of the text, in a store the
-  index rebuild leaves alone, and only changed text is embedded again.
+- **Vectors** are keyed by the model and a hash of the text, in a file
+  beside the workspace's index that no rebuild touches, and only changed
+  text is embedded again.
 - **Where it shows**: in global search (S3), and as a search-node criterion
   by meaning (S4).
 
@@ -2369,8 +2397,8 @@ in stage N3.
 ### 15.1 The Org File
 
 The org file is the primary export. A user can copy or move it at any time,
-and read it in Emacs or any Org tool. Aleph rewrites it at launch and after
-each burst of edits, in its own canonical layout. The graph's layout, the
+and read it in Emacs or any Org tool. Aleph rewrites it after each burst of
+edits, and at a launch that rebuilt the index, in its own canonical layout. The graph's layout, the
 trash list and view state (collapse, sidebar width, theme) are not in it.
 
 ### 15.2 Manual Export (X1, deferred 2026-09-30)
@@ -2642,13 +2670,15 @@ folded into their canonical names; each tag gets its containers and copies of
 system containers are removed; templates reach every tagged block; link
 targets with no heading are rebuilt; duplicate placements collapse; schema
 and calendar blocks leave the Library; the calendar is sorted; and the
-Library's filing is reconciled. Each one is idempotent.
+Library's filing is reconciled. Each one is idempotent. They run on a
+rebuild alone: an open that keeps the index (§3.2) runs passes 5 to 7 on
+what the last write left out, and settles field sources.
 
 ### 18.2 The SQLite Index (Derived)
 
-`aleph.db` in the user-data directory, opened by better-sqlite3 in WAL mode,
-with a second read-only connection for the org writer. One index serves
-whichever workspace is open; a switch clears it.
+`index.db` in the workspace's folder under `workspaces/` in the user-data
+directory, opened by better-sqlite3 in WAL mode, with a second read-only
+connection for the org writer. Each workspace keeps its own (§4.2).
 
 | Table | Holds |
 |---|---|
@@ -2665,13 +2695,16 @@ whichever workspace is open; a switch clears it.
 | `trash` | trashed block IDs and when; survives the rebuild |
 | `graph_node_positions` | graph layout; survives the rebuild |
 | `schema_version` | the migration counter; survives the rebuild |
+| `org_file_state` | the text last written to the file: hash, size, time, build, and whether the index changed since (P1) |
+| `org_unwritten` | the blocks that write left out of the file, dropped at the next open (P1) |
 | `tag_schemas` | legacy, emptied at every load |
 
-**Migrations** are forward-only and all live in
-`electron/main/db/migrations.ts`. `CLAUDE.md` rule §6 asks for one file
-each; the next schema-changing PR splits them (roadmap, phase 1). The stored
-version counter stopped at 16 while the migrations went on to V25 as
-idempotent probes, so it no longer identifies the schema.
+**Migrations** are forward-only, one file each in
+`electron/main/db/migrations/` (`vNN.ts`, split by T7 on 2026-09-30), called
+in order from its `index.ts`. The stored version counter stopped at 16 while
+the migrations went on to V30 as idempotent probes, so it no longer
+identifies the schema. A kept index is rebuilt by any new build, so a
+migration never has to carry the index's derived rows forward.
 
 ### 18.3 Special Block IDs
 
@@ -2746,7 +2779,7 @@ FTS5 table with its three triggers.
 | Desktop framework | Electron (2026-09-11) |
 | Block ID format | UUID v4, on every block heading (2026-09-29) |
 | Canonical store | One org file per workspace |
-| Local index | SQLite through better-sqlite3, rebuilt at every launch |
+| Local index | SQLite through better-sqlite3, one per workspace, rebuilt when the file changed outside Aleph (2026-09-30) |
 | Org parser and serializer | Hand-written, in `packages/org` |
 | Block editor | A plain contenteditable per row |
 | Location model | Blocks and placements, with reference placements |
@@ -2773,7 +2806,6 @@ FTS5 table with its three triggers.
 | AI | Undecided (§16) |
 | Virtualisation library | When virtualisation comes back from Parked |
 | Tabs and split view, command palette, versioning and its cap, functions, archival export | Unscheduled |
-| One index per workspace; switching without a relaunch | `TASKS.md` |
 | Live reload of outside edits; a single-instance lock | `TASKS.md` |
 | Block-level types; ad-hoc keys on any block and in search | `TASKS.md` |
 | Aleph-managed sync | In no phase |

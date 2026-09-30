@@ -100,14 +100,20 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 ## The Org File Is the Source of Truth
 
 The workspace is a single `.org` file. This is the canonical store for the private graph.
-SQLite is a derived index: it is rebuilt from the org file at every launch. Anything the
-user makes must reach the file; only local conveniences (the trash list, graph positions)
-live in SQLite alone.
+SQLite is a derived index, one per workspace, kept between launches: it must always be
+what a load of the org file would build. Anything the user makes must reach the file;
+only local conveniences (the trash list, graph positions) live in SQLite alone.
 
 The write path is (`docs/plans/org-sync-refactor.md`):
   User edits in the UI → local data service → a main-process service writes SQLite →
   a debounced flusher serializes the whole index to the org file (1 s after the last
-  write, and on quit). At launch the org file is parsed and the index rebuilt.
+  write, and on quit). Each write records the file's hash in the index. At launch
+  (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash opens the
+  kept index with no load; one changed outside Aleph, or a new build, rebuilds the index
+  from the file. A state the session keeps that a load would not rebuild (a trashed
+  block's rows, a field's `trashed` source) is settled at the next open, and
+  `org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
+  adding such a state.
 
 The org file structure encodes the block hierarchy:
   - Org heading nesting = parent/child relationships

@@ -1,0 +1,274 @@
+// P1's guarantee (docs/plans/p1-index-outlives-launch.md): an index opened
+// without a load writes the same file, and holds the same graph, as a
+// rebuild of that file. Each case drives a session through the services,
+// writes the file as the flusher does, and opens it twice: the kept index,
+// and a fresh one built from the file.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { markIndexDirty, recordOrgFile } from '../org-file-state.js'
+import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
+import {
+  addPropertyValue,
+  addTag,
+  createBlock,
+  deleteTag,
+  getBlockProperties,
+  getOrCreateDate,
+  removeTag,
+  searchBlocks,
+  setBlockNote,
+  setTaskState,
+  updateBlock,
+} from '../services/blocks.js'
+import type { Ctx } from '../services/context.js'
+import { deleteRendering } from '../services/delete-rendering.js'
+import { createPlacement, movePlacement } from '../services/placements.js'
+import { loadWorkspace } from './load.js'
+import { serializeWorkspace, syncWorkspace } from './sync.js'
+
+const STAMP = '[2026-09-30 Wed 12:00]'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const TASK = 'fa000000-0000-4000-a000-000000000001'
+const STATUS = 'fb000000-0000-4000-a000-000000000001'
+const TODO = 'fc000000-0000-4000-a000-000000000001'
+const DONE = 'fc000000-0000-4000-a000-000000000003'
+const PROJECT = 'fd000000-0000-4000-a000-000000000001'
+const STEP = 'fd000000-0000-4000-a000-000000000002'
+const DETAIL = 'fd000000-0000-4000-a000-000000000003'
+const PERSON = 'fd000000-0000-4000-a000-000000000004'
+const MENTION = 'fd000000-0000-4000-a000-000000000005'
+const WRITE = 'fd000000-0000-4000-a000-000000000006'
+const TEMPLATE_ROW = 'fe000000-0000-4000-a000-000000000009'
+
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+
+// A project with a step and a detail under it; a person mentioned from
+// another row; a #task with a status field, Todo and Done, a template row,
+// and a task carrying it.
+const SOURCE =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', HOME) +
+  h(3, 'Project', PROJECT) +
+  h(4, 'A step', STEP) +
+  h(5, 'A detail', DETAIL) +
+  h(3, 'Ana', PERSON) +
+  h(3, `Lunch with [[id:${PERSON}][Ana]]`, MENTION) +
+  h(3, 'TODO Write the thing  :task:', WRITE, `:status: [[id:${TODO}][Todo]]\n`) +
+  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  h(3, 'task', TASK, `:COLOR: teal\n:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n:TASK_DONE: [[id:${DONE}][Done]]\n:TASK_TODO: [[id:${TODO}][Todo]]\n`) +
+  h(4, 'Fields', 'fe000000-0000-4000-a000-000000000001', ':KIND: fields\n') +
+  `***** [[ref:${STATUS}][status]]\n` +
+  h(4, 'Template', 'fe000000-0000-4000-a000-000000000003', ':KIND: template\n') +
+  h(5, 'Checklist', TEMPLATE_ROW) +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(4, 'Options', 'fe000000-0000-4000-a000-000000000002', ':KIND: options\n') +
+  h(5, 'Todo', TODO) +
+  h(5, 'Done', DONE)
+
+/** The graph as the index holds it, without ids and times a load mints. */
+function snapshot(db: Database) {
+  const all = <T>(sql: string) => db.prepare(sql).all() as T[]
+  const blocks = all<Record<string, unknown>>(
+    'SELECT id, content, kind, template_tag, template_source_id, note, task_state FROM blocks ORDER BY id',
+  )
+  // Ties broken by insertion, as the writer breaks them: seeding an anchor
+  // the file lacks can give it a position another row already has.
+  const children = all<{ parent_id: string; block_id: string; is_reference: number }>(
+    'SELECT parent_id, block_id, is_reference FROM placements ORDER BY parent_id, position, rowid',
+  ).map(r => `${r.parent_id} > ${r.block_id}${r.is_reference === 1 ? ' (ref)' : ''}`)
+  const tags = all<{ block_id: string; tag: string }>('SELECT block_id, tag FROM block_tags ORDER BY 1, 2').map(
+    r => `${r.block_id} #${r.tag}`,
+  )
+  const properties = all<{ block_id: string; key: string; property_id: string | null; source: string }>(
+    'SELECT block_id, key, property_id, source FROM block_properties ORDER BY 1, 2, 3',
+  ).map(r => `${r.block_id} ${r.key} ${r.property_id ?? '-'} ${r.source}`)
+  const values = all<{ block_id: string; value: string; ref_block_id: string | null }>(
+    'SELECT bp.block_id, v.value, v.ref_block_id FROM block_property_values v ' +
+      'JOIN block_properties bp ON bp.id = v.property_id ORDER BY 1, v.position, 2',
+  ).map(r => `${r.block_id} = ${r.value} ${r.ref_block_id ?? '-'}`)
+  const trash = all<{ block_id: string }>('SELECT block_id FROM trash ORDER BY 1').map(r => r.block_id)
+  const settings = [
+    ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_extends ORDER BY 1, 2'),
+    ...all<Record<string, unknown>>('SELECT * FROM tag_tasks ORDER BY 1'),
+    ...all<Record<string, unknown>>(
+      'SELECT id, type, multi, values_mode, suggest_saved FROM property_definitions ORDER BY 1',
+    ),
+  ]
+  const ctx: Ctx = { db, requestOrgSync: () => {} }
+  const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
+  return {
+    file: serializeWorkspace(db),
+    blocks,
+    children,
+    tags,
+    properties,
+    values,
+    trash,
+    settings,
+    search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
+  }
+}
+
+/**
+ * `act` on a first open, the file written as the flusher writes it; then the
+ * kept index and a fresh rebuild of that file, side by side.
+ */
+function session(...acts: Array<(ctx: Ctx) => void>): {
+  path: LaunchPath
+  kept: ReturnType<typeof snapshot>
+  rebuilt: ReturnType<typeof snapshot>
+} {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
+  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+  const open = (dir: string) => {
+    const opened = openWorkspaceIndex(dir, org, opts)
+    if (!opened.ok) throw opened.error
+    return opened
+  }
+  const org = join(root, 'w.org')
+  try {
+    writeFileSync(org, SOURCE)
+    for (const act of acts) {
+      const db = open(join(root, 'kept')).db
+      act({ db, requestOrgSync: () => markIndexDirty(db) })
+      const { text, written } = syncWorkspace(db, org)
+      recordOrgFile(db, text, written, 'b')
+      db.close()
+    }
+
+    const again = open(join(root, 'kept'))
+    const kept = snapshot(again.db)
+    again.db.close()
+    const fresh = open(join(root, 'rebuilt')).db
+    const rebuilt = snapshot(fresh)
+    fresh.close()
+    return { path: again.path, kept, rebuilt }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+/** Each part of the two snapshots, with only what differs spelled out. */
+function expectSame(kept: ReturnType<typeof snapshot>, rebuilt: ReturnType<typeof snapshot>): void {
+  const lines = (v: unknown): string[] =>
+    Array.isArray(v) ? v.map(x => (typeof x === 'string' ? x : JSON.stringify(x))) : [JSON.stringify(v)]
+  const diffs: string[] = []
+  for (const key of Object.keys(rebuilt) as Array<keyof typeof rebuilt>) {
+    if (key === 'file') {
+      if (kept.file !== rebuilt.file) diffs.push('file: the two indexes write different text')
+      continue
+    }
+    const k = lines(kept[key])
+    const r = lines(rebuilt[key])
+    const onlyKept = k.filter(x => !r.includes(x))
+    const onlyRebuilt = r.filter(x => !k.includes(x))
+    if (onlyKept.length === 0 && onlyRebuilt.length === 0 && k.join() !== r.join()) {
+      diffs.push(`${key}, in another order:\n  kept: ${k.join('\n        ')}\n  rebuilt: ${r.join('\n           ')}`)
+    } else if (onlyKept.length > 0 || onlyRebuilt.length > 0) {
+      diffs.push(`${key}:\n  only kept: ${onlyKept.join('\n             ')}\n  only rebuilt: ${onlyRebuilt.join('\n                ')}`)
+    }
+  }
+  expect(diffs.join('\n')).toBe('')
+}
+
+const placementOf = (ctx: Ctx, blockId: string, parentId: string) =>
+  ctx.db
+    .prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?')
+    .pluck()
+    .get(blockId, parentId) as string
+
+describe('an index opened without a load is the one a rebuild makes', () => {
+  it('after edits: text, a new row, a tag, a value, a task ticked', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      updateBlock(ctx, STEP, 'A first step', null)
+      createBlock(ctx, 'A new row', null, HOME, 'zz')
+      addTag(ctx, PROJECT, 'task')
+      const status = getBlockProperties(ctx, PROJECT).find(p => p.propertyId === STATUS)!
+      addPropertyValue(ctx, status.id, 'Done', DONE)
+      setTaskState(ctx, WRITE, 'done')
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after a block with rows under it goes to the trash', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      deleteRendering(ctx, placementOf(ctx, STEP, PROJECT))
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.search.detail).toEqual([])
+  })
+
+  it('after a block something links to goes to the trash', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      deleteRendering(ctx, placementOf(ctx, PERSON, HOME))
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after a clone, and a tag taken off', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      createPlacement(ctx, DETAIL, HOME, 'zz')
+      removeTag(ctx, WRITE, 'task')
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after visiting a day and leaving it empty, and writing on another', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      getOrCreateDate(ctx, 2026, 9, 12)
+      const { dayId } = getOrCreateDate(ctx, 2026, 9, 13)
+      createBlock(ctx, 'Something happened', null, dayId, 'a0')
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after a tag comes off a block holding its value, then another session puts it back', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => removeTag(ctx, WRITE, 'task'),
+      ctx => addTag(ctx, WRITE, 'task'),
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after an option a value points at goes to the trash', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      deleteRendering(ctx, placementOf(ctx, TODO, 'fe000000-0000-4000-a000-000000000002'))
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it('after a note, a move, and a row trashed in a second session', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        setBlockNote(ctx, PROJECT, 'Why this matters.\n\nA second paragraph.')
+        movePlacement(ctx, placementOf(ctx, DETAIL, STEP), PROJECT, 'zz')
+      },
+      ctx => deleteRendering(ctx, placementOf(ctx, STEP, PROJECT)),
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.search.detail).toEqual([DETAIL])
+  })
+
+  it('after a tag is deleted, by a rebuild', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      deleteTag(ctx, 'task')
+    })
+    expect(path).toBe('rebuilt')
+    expectSame(kept, rebuilt)
+  })
+})

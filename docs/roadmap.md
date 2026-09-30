@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, and T9, tag-driven tasks, shipped 2026-09-30. Next: P1, the index at scale; X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30. Next: S1, semantic search's evaluation; X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 → S1 → S2 → S3 → S4 → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 → S2 → S3 → S4 → P2 → P3 → U3b
 ```
 
 Rationale:
@@ -130,10 +130,7 @@ Rationale:
 - **U3a next** (✅ shipped 2026-09-29; its rationale is archived).
 - **T7** (✅ shipped 2026-09-30; its rationale is archived).
 - **T9** (✅ shipped 2026-09-30; its rationale is archived).
-- **P1 before semantic search.** S2's vectors need a store the launch
-  leaves alone (S's notes below), and P1 is the index that outlives the
-  launch. Its goal is a 100,000-block workspace that opens in about a
-  second, where it takes ten today.
+- **P1** (✅ shipped 2026-09-30; its rationale is archived).
 - **Semantic search near the end.** S3 takes in the open global-search items
   (fuzziness, weighting, grouping), so global search is reworked once, there.
   S1's evaluation needs 20–30 queries from the author, which can be written
@@ -207,7 +204,7 @@ linear:
 
 | At 100,000 tagged blocks | Today |
 |---|---|
-| Open (the index rebuilt from the file) | 10.6 s into a fresh index, about twice into a full one |
+| Open | 59 ms when the file is as Aleph wrote it (P1); 11.5 s after an edit outside Aleph or a new build, rebuilt into a fresh index |
 | A save | the whole file, one second after the last write |
 | A properties read | 64 µs, the same at any size |
 | Binding a field, changing Extends | a row per block reached: 2.5 s over 30,000 |
@@ -217,13 +214,10 @@ linear:
 costs what it touches.
 
 **Stages**:
-1. **P1 — The index outlives the launch** (M–L). Today `load.ts` empties
-   the index and rebuilds it from the file at every launch. Keep one index
-   per workspace and, at launch, catch up on what the file says that the
-   index doesn't: nothing after Aleph's own save; an edit in Emacs or a
-   `git pull` otherwise. It takes in `TASKS.md`'s "one SQLite index per
-   workspace", lays the ground for live reload, and gives S2's vectors
-   their store.
+1. **P1 — The index outlives the launch** (✅ shipped 2026-09-30). One
+   index per workspace, opened with no load when the file is as Aleph wrote
+   it. The write-up is archived; the plan is
+   [`plans/p1-index-outlives-launch.md`](./plans/p1-index-outlives-launch.md).
 2. **P2 — Saves write what changed** (M–L). The flusher serializes the
    whole index into the whole file. A writer that rewrites the headings
    that changed, or a file split by subtree.
@@ -345,11 +339,13 @@ embeddings absorb morphology ("cansado", "cansada").
   when plain blocks got a fresh UUID at every load. The cache key is (model
   ID, block ID), with a hash of the text to tell when it needs embedding
   again.
-- **The cache must outlive the index.** `load.ts` empties `blocks`,
-  `placements` and the rest and rebuilds them from the org file at every
-  launch. Vectors in those tables would be re-embedded at every start.
-  They need their own store the rebuild leaves alone, per workspace,
-  which ties in with the "one SQLite index per workspace" item.
+- **The cache must outlive the index.** A rebuild empties `blocks`,
+  `placements` and the rest and fills them from the org file, after an edit
+  outside Aleph or a new build. Vectors in those tables would be
+  re-embedded then. Since P1 (2026-09-30) each workspace has a folder of
+  its own (`workspaces/<key>/`, `electron/main/workspace-index.ts`), and the
+  vectors go there as `vectors.db`, beside `index.db`, a file no rebuild
+  touches.
 - **The keyword half exists.** The index has an FTS5 table (`blocks_fts`),
   which offers `bm25()`. It may make Orama unnecessary for keywords; the
   catch is that FTS5's `unicode61` tokenizer doesn't segment CJK or Thai,

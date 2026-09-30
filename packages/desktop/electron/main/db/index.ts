@@ -1,6 +1,9 @@
 // Database open + migrate + seed.
 //
 // Port of src-tauri/src/db/mod.rs `init_db` / `open_readonly_connection`.
+//
+// Each workspace keeps its index in a folder of its own
+// (`../workspace-index.ts`); every function here takes that folder.
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
@@ -9,18 +12,23 @@ import { join } from 'node:path'
 import { runMigrations } from './migrations/index.js'
 import { seedIfNeeded } from './seed.js'
 
-export const DB_FILENAME = 'aleph.db'
+export const DB_FILENAME = 'index.db'
 
-/** Every file SQLite creates for the index. */
-export const DB_FILES = [DB_FILENAME, `${DB_FILENAME}-wal`, `${DB_FILENAME}-shm`] as const
+/** The one index every workspace shared until P1, in the app data folder. */
+export const LEGACY_DB_FILENAME = 'aleph.db'
+
+/** Every file SQLite creates for an index named `name`. */
+export function indexFiles(name: string = DB_FILENAME): string[] {
+  return [name, `${name}-wal`, `${name}-shm`]
+}
 
 /**
- * Delete the index, so the next open builds it from the org file: on a
- * workspace switch, and when the index is corrupt.
+ * Delete the index in `dir`, so the next open builds it from the org file:
+ * when it is corrupt, and for Rebuild Index.
  */
-export function removeIndex(appDataDir: string): void {
-  for (const name of DB_FILES) {
-    const p = join(appDataDir, name)
+export function removeIndex(dir: string, name: string = DB_FILENAME): void {
+  for (const file of indexFiles(name)) {
+    const p = join(dir, file)
     if (!existsSync(p)) continue
     try {
       rmSync(p)
@@ -37,9 +45,9 @@ export function removeIndex(appDataDir: string): void {
  * WAL is enabled so the background org flusher can read on a second
  * connection without blocking writes from IPC handlers.
  */
-export function openDatabase(appDataDir: string): Db {
-  mkdirSync(appDataDir, { recursive: true })
-  const db = new Database(join(appDataDir, DB_FILENAME))
+export function openDatabase(dir: string, name: string = DB_FILENAME): Db {
+  mkdirSync(dir, { recursive: true })
+  const db = new Database(join(dir, name))
 
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
@@ -55,8 +63,8 @@ export function openDatabase(appDataDir: string): Db {
  * concurrently while the main connection writes, so the background org sync
  * never blocks an IPC call.
  */
-export function openReadonlyConnection(appDataDir: string): Db {
-  const db = new Database(join(appDataDir, DB_FILENAME), { readonly: true })
+export function openReadonlyConnection(dir: string): Db {
+  const db = new Database(join(dir, DB_FILENAME), { readonly: true })
   db.pragma('journal_mode = WAL')
   return db
 }

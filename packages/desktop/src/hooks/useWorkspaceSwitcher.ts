@@ -11,8 +11,9 @@ function message(e: unknown): string {
  * prune the recents, show one in its folder, and switch to, open or create a
  * workspace.
  *
- * A successful switch relaunches the app, so `busy` is never cleared on the
- * success path — the window it would clear is about to go away.
+ * A successful switch opens the other workspace in place and reloads the
+ * window, so `busy` is never cleared on the success path: the page it would
+ * clear is about to start over.
  */
 export function useWorkspaceSwitcher() {
   const [recents, setRecents] = useState<RecentWorkspace[]>([])

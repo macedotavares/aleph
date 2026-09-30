@@ -3,9 +3,9 @@ import * as tauri from '../lib/ipc.js'
 
 export interface WorkspaceService {
   getStatus(): Promise<WorkspaceStatus>
-  /** Switch to an existing workspace. Relaunches the app on success. */
+  /** Switch to an existing workspace. Reloads the window on success. */
   setPath(path: string): Promise<void>
-  /** Create an empty workspace at a full `.org` path. Relaunches on success. */
+  /** Create an empty workspace at a full `.org` path. Reloads the window on success. */
   create(path: string): Promise<void>
   listRecent(): Promise<RecentWorkspace[]>
   forgetRecent(path: string): Promise<void>

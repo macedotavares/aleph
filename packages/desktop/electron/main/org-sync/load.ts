@@ -974,6 +974,87 @@ function renameTagsOrgCannotRead(db: Database): void {
   }
 }
 
+/**
+ * Passes 5 to 7 of the load: what becomes of a block the file has no heading
+ * for. A link or a value pointing at it makes it a row again, the trash
+ * record gives way to a value using it, and a trash record with no row goes.
+ *
+ * Shared with the open that skips the load (`compact.ts`): it drops what the
+ * last write left out of the file, then settles the rest through here, so
+ * the kept index ends where a rebuild of that file would. Returns the blocks
+ * it gave a Library entry.
+ */
+export function settleUnheadedBlocks(db: Database, now: number, trashedSet: ReadonlySet<string>): string[] {
+  const filed: string[] = []
+  // 5. Resurrect referenced-but-unheaded blocks. A pill or a property value
+  //    can point at a uuid with no heading; without a backing row the pill
+  //    clicks through to nothing.
+  //
+  //    Inline-link targets become Library citizens — they were first-class
+  //    blocks the user mentioned. Property-value-only targets get a row but no
+  //    placement: a value block lives solely as that reference and should not
+  //    acquire a Library home implicitly. A target in `trashedSet` gets a row
+  //    so existing pills still render their label, but never a placement, so
+  //    every "NOT IN trash" filter keeps hiding it.
+  {
+    const contentLinked = new Map<string, string>()
+    for (const row of db
+      .prepare('SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash)')
+      .all() as Array<{ content: string }>) {
+      for (const [uuid, label] of extractInlineLinks(row.content)) {
+        if (!contentLinked.has(uuid)) contentLinked.set(uuid, label)
+      }
+    }
+    const propLinked = new Map<string, string>()
+    for (const row of db
+      .prepare(
+        'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL',
+      )
+      .all() as Array<{ ref_block_id: string; value: string }>) {
+      if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
+    }
+
+    const exists = db.prepare('SELECT COUNT(*) AS n FROM blocks WHERE id = ?')
+    const insertStub = db.prepare(
+      'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+    )
+    const insertPlacement = db.prepare(
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    const createStub = (uuid: string, label: string, withLibrary: boolean): boolean => {
+      if ((exists.get(uuid) as { n: number }).n > 0) return false
+      insertStub.run(uuid, label, now, now)
+      if (withLibrary) {
+        // After every Library entry, as a valid key: `z` plus four uuid
+        // characters, which this used, is one fractional-indexing refuses.
+        insertPlacement.run(randomUUID(), uuid, LIBRARY_BLOCK_ID, positionAfterLast(db, LIBRARY_BLOCK_ID), now)
+      }
+      return true
+    }
+
+    for (const [uuid, label] of contentLinked) {
+      const library = !trashedSet.has(uuid)
+      if (createStub(uuid, label, library) && library) filed.push(uuid)
+    }
+    for (const [uuid, label] of propLinked) {
+      if (contentLinked.has(uuid)) continue
+      createStub(uuid, label, false)
+    }
+  }
+
+  // 6. A live property-value reference contradicts "trashed", so untrash.
+  db.prepare(
+    'DELETE FROM trash WHERE block_id IN (' +
+      'SELECT DISTINCT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL)',
+  ).run()
+
+  // 7. Drop trash rows with no matching block — whatever kept the uuid alive
+  //    has gone.
+  db.prepare('DELETE FROM trash WHERE block_id NOT IN (SELECT id FROM blocks)').run()
+
+  return filed
+}
+
 function runRepairPasses(
   db: Database,
   now: number,
@@ -1115,67 +1196,7 @@ function runRepairPasses(
     for (const tag of tags) opts.syncTagTemplate(db, tag, now)
   }
 
-  // 5. Resurrect referenced-but-unheaded blocks. A pill or a property value
-  //    can point at a uuid with no heading; without a backing row the pill
-  //    clicks through to nothing.
-  //
-  //    Inline-link targets become Library citizens — they were first-class
-  //    blocks the user mentioned. Property-value-only targets get a row but no
-  //    placement: a value block lives solely as that reference and should not
-  //    acquire a Library home implicitly. A target in `trashedSet` gets a row
-  //    so existing pills still render their label, but never a placement, so
-  //    every "NOT IN trash" filter keeps hiding it.
-  {
-    const contentLinked = new Map<string, string>()
-    for (const row of db
-      .prepare('SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash)')
-      .all() as Array<{ content: string }>) {
-      for (const [uuid, label] of extractInlineLinks(row.content)) {
-        if (!contentLinked.has(uuid)) contentLinked.set(uuid, label)
-      }
-    }
-    const propLinked = new Map<string, string>()
-    for (const row of db
-      .prepare(
-        'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL',
-      )
-      .all() as Array<{ ref_block_id: string; value: string }>) {
-      if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
-    }
-
-    const exists = db.prepare('SELECT COUNT(*) AS n FROM blocks WHERE id = ?')
-    const insertStub = db.prepare(
-      'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-    )
-    const insertPlacement = db.prepare(
-      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-    )
-    const createStub = (uuid: string, label: string, withLibrary: boolean): void => {
-      if ((exists.get(uuid) as { n: number }).n > 0) return
-      insertStub.run(uuid, label, now, now)
-      if (withLibrary) {
-        // After every Library entry, as a valid key: `z` plus four uuid
-        // characters, which this used, is one fractional-indexing refuses.
-        insertPlacement.run(randomUUID(), uuid, LIBRARY_BLOCK_ID, positionAfterLast(db, LIBRARY_BLOCK_ID), now)
-      }
-    }
-
-    for (const [uuid, label] of contentLinked) createStub(uuid, label, !trashedSet.has(uuid))
-    for (const [uuid, label] of propLinked) {
-      if (contentLinked.has(uuid)) continue
-      createStub(uuid, label, false)
-    }
-  }
-
-  // 6. A live property-value reference contradicts "trashed", so untrash.
-  db.prepare(
-    'DELETE FROM trash WHERE block_id IN (' +
-      'SELECT DISTINCT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL)',
-  ).run()
-
-  // 7. Drop trash rows with no matching block — whatever kept the uuid alive
-  //    has gone.
-  db.prepare('DELETE FROM trash WHERE block_id NOT IN (SELECT id FROM blocks)').run()
+  settleUnheadedBlocks(db, now, trashedSet)
 
   // 8. Seed empty property slots for every tagged block, in bulk.
   {
