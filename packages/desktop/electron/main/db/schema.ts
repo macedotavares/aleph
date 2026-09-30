@@ -4,6 +4,11 @@
 // one. The SQL is reproduced character for character so a database built by
 // this code is indistinguishable from one built by the Rust.
 
+// The last version-gated migration is V13. From V14 on, each is an
+// unconditional, idempotent statement in `runMigrations` (a column probe or a
+// `CREATE TABLE IF NOT EXISTS`) that every index runs at every open, so this
+// number stopped here while the migrations went on (V26 at 2026-09-30). A new
+// migration follows that convention and leaves it alone.
 export const SCHEMA_VERSION = 16
 
 export const CREATE_SCHEMA_VERSION = `
@@ -59,8 +64,9 @@ CREATE INDEX IF NOT EXISTS idx_trash_trashed_at ON trash(trashed_at);
 `
 
 /**
- * Convert placements.position from REAL to TEXT for fractional-indexing keys.
- * All existing placement rows are dropped (early dev — no real user data).
+ * V3: tag schemas, the property names a tag declared (later folded into
+ * `property_definitions` and `tag_properties`). The REAL-to-TEXT change of
+ * `placements.position` that this comment used to describe is V2's.
  */
 export const V3_MIGRATION = `
 CREATE TABLE IF NOT EXISTS tag_schemas (
@@ -106,6 +112,11 @@ CREATE TABLE IF NOT EXISTS tag_properties (
 CREATE INDEX IF NOT EXISTS idx_tag_properties_tag ON tag_properties(tag);
 `
 
+/**
+ * V2: convert placements.position from REAL to TEXT for fractional-indexing
+ * keys. All existing placement rows are dropped (early dev — no real user
+ * data).
+ */
 export const V2_MIGRATION = `
 ALTER TABLE placements RENAME TO _placements_old;
 

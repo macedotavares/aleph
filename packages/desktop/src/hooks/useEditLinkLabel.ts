@@ -12,8 +12,8 @@ import { contentToPlainText } from '../lib/render-links.js'
  * A label that differs from the target's text is custom, and
  * `useAutoRenamePills` leaves custom labels alone when the target is
  * renamed; that is how an edit survives a rename. An empty label, or one
- * equal to the target's text, goes back to tracking it. Brackets are
- * dropped, since `]]` would close the org link early.
+ * equal to the target's text, goes back to tracking it. Brackets are kept,
+ * escaped the way Org writes a label, so none closes the link early.
  */
 export function useEditLinkLabel(
   editorRef: React.RefObject<HTMLElement | null>,

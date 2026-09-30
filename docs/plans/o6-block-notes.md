@@ -36,7 +36,7 @@ Shift+Enter, as Workflowy does.)
 ### D2. Arrow keys
 
 **Decided: arrows skip notes in v1.** ArrowUp/ArrowDown move from row to
-row as today; a note is reached with Shift+Enter or a click, and inside a note
+row as today; a note is reached with Alt+Enter or a click, and inside a note
 the arrows leave at its first and last line. Moving through notes on the way
 down (Workflowy-like) adds a stop per noted row and needs visual-line caret
 detection that doesn't exist yet.

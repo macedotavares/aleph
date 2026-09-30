@@ -87,8 +87,8 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
     }
 
     // Elements whose own Cmd / Shift click means something: Cmd+click on a
-    // URL opens it, on a link or a bullet it navigates. A modified click
-    // anywhere else on a row selects.
+    // URL opens it, on a link it navigates, on a bullet it folds the row. A
+    // modified click anywhere else on a row selects.
     function keepsModifiedClick(target: HTMLElement): boolean {
       return !!target.closest(
         'button, a, input, textarea, select, label, [role="button"], .inline-link, .auto-link, .block-tag, .outline-item-bullet',

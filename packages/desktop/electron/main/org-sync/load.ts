@@ -355,7 +355,8 @@ function loadTagProperties(db: Database, blocks: OrgBlock[], now: number): void 
       position = 0
       inFields = false
 
-      // (A) current encoding — a :SCHEMA: drawer listing definition ids.
+      // (A) legacy :SCHEMA: — a drawer listing definition ids. Nothing
+      // writes it now; the current encoding is (D) below.
       if (block.schemaIds.length > 0) {
         block.schemaIds.forEach((id, i) => insertTagProp.run(currentTag, id, i, now))
         continue
