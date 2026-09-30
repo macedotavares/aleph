@@ -81,8 +81,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
-- [ ] [IMPROVEMENT] Don't show unlinked mentions for tags. Filed 2026-09-30.
-  Claude, 2026-09-30, filing: "Unlinked mentions" is a text search for the block's own name, so the #task page lists every row that says "task" anywhere. The panel knows it's on a tag page (`isTagBlock` in `ReferencesSection.tsx`), so skipping the fetch and the subsection there is S. A property definition's page has the same noise (every row that says "status"): leave it out there too?
+- [x] [IMPROVEMENT] Don't show unlinked mentions for tags. Filed 2026-09-30.
+  Claude, 2026-09-30, filing: "Unlinked mentions" is a text search for the block's own name, so the #task page lists every row that says "task" anywhere. A property definition's page has the same noise (every row that says "status"): leave it out there too?
+  Your answer, the same day: "fix the unlinked mentions for tags and properties".
+  Status: done 2026-09-30. A tag's page and a field's page list no unlinked mentions; the service returns none for either, so the subsection doesn't show. Checked by `unlinked-mentions.test.ts`.
 - [ ] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
   Claude, 2026-09-30, autopilot: which fill? A clone pill has none at rest, by design (`outliner.css`, `.clone-pill`: an unfocused clone reads as any row, and the diamond bullet is its only mark); its one fill is the accent it takes while selected. That selected fill in the tag's colour (the blend, for several tags) is small. A fill at rest, the chip's wash, reverses the design. Which one?
 - [ ] [FEATURE] Default values and system variables in properties.

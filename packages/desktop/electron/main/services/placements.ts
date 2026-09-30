@@ -37,6 +37,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
 } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, routeUnderTag } from './tag-containers.js'
+import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
 import { assertNotIntoLibrary, libraryOrphans, reconcileLibraryFiling } from './library-filing.js'
 import {
@@ -1791,6 +1792,15 @@ export function getUnlinkedMentions(
   limit: number,
   offset: number,
 ): UnlinkedMentions {
+  // A tag's or a field's name is schema, so its page lists no unlinked
+  // mentions (TASKS.md, 2026-09-30): the #task page listed every row that
+  // says "task", and a field's page every row that says "status". A tag
+  // page has "Tagged with this" for what carries it, and a field's page
+  // "Used by tags" for the tags that bind it.
+  if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) {
+    return { entries: [], total: 0 }
+  }
+
   // 1. Get block content and strip org links
   const content = requireRow(
     pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', blockId),

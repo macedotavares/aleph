@@ -2175,6 +2175,7 @@ Groups, each a disclosure with a count, in order:
    **Extended by**, on a tag: the tags that extend it.
 6. **Unlinked mentions**, collapsed by default: whole-word matches of the
    node's text in blocks that don't link to it yet, each with "Link this".
+   A tag and a definition have none: their names are schema.
 
 Each entry is a clickable breadcrumb above the full row, editable. Entries
 start collapsed, can't be dragged or indented, and don't show as pills. A

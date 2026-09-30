@@ -2,6 +2,10 @@
 // 2026-09-29): the "Pessoas" search node listed four, two of them the field
 // called "pessoas", once under Properties and once as its binding in a
 // tag's Fields. A field's name is schema, never a mention of a node.
+//
+// And a tag's page or a field's page lists none (TASKS.md, 2026-09-30):
+// the #projeto page listed every row that says "projeto", and the field's
+// page every row that says "pessoas".
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -18,14 +22,17 @@ const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: 
 const PESSOAS = 'aa000000-0000-4000-a000-000000000001'
 const NOTE = 'aa000000-0000-4000-a000-000000000002'
 const FIELD = 'aa000000-0000-4000-a000-000000000003'
+const TAG = 'aa000000-0000-4000-a000-000000000004'
+const PROJECT_NOTE = 'aa000000-0000-4000-a000-000000000005'
 
 const SOURCE =
   `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
   `** Library\n${drawer('00000000-0000-0000-0000-000000000002')}` +
   `*** Pessoas\n${drawer(PESSOAS)}` +
   `*** Falar com as pessoas da equipa\n${drawer(NOTE)}` +
+  `*** O projeto novo\n${drawer(PROJECT_NOTE)}` +
   `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
-  `*** projeto\n` +
+  `*** projeto\n${drawer(TAG)}` +
   `**** Fields\n${drawer('cc000000-0000-4000-a000-000000000001', ':KIND: fields\n')}` +
   `***** [[ref:${FIELD}][pessoas]]\n` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
@@ -52,6 +59,18 @@ describe('unlinked mentions', () => {
       const { entries, total } = getUnlinkedMentions(ctx, PESSOAS, 50, 0)
       expect(entries.map(e => e.block.id)).toEqual([NOTE])
       expect(total).toBe(1)
+    })
+  })
+
+  it('list none on a tag page', () => {
+    withCtx((ctx) => {
+      expect(getUnlinkedMentions(ctx, TAG, 50, 0)).toEqual({ entries: [], total: 0 })
+    })
+  })
+
+  it('list none on a field page', () => {
+    withCtx((ctx) => {
+      expect(getUnlinkedMentions(ctx, FIELD, 50, 0)).toEqual({ entries: [], total: 0 })
     })
   })
 })
