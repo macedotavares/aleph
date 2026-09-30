@@ -89,6 +89,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Graph
 
+- [x] [IMPROVEMENT] When tags are hidden in the graph view, nodes that only carry tags and connect to nothing else should also be hidden. Filed 2026-09-30, in chat.
+  - Status: done 2026-09-30. With "Show tags" off, a tagged block linked to nothing hides with its rings; with "Show untagged" off as well, so does one linked only to untagged blocks. The layout keeps them, and the graph's search skips every hidden node, untagged ones included. Checked by `e2e/graph-show-tags.spec.ts`.
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
   Assessed 2026-09-27 on copies of the workspaces. `ACME.org` (599 nodes, 844 edges) gains 128 edges (+15%): 16 from calendar nodes, 9 counted again through clones, 53 from parents the graph doesn't show (the Library anchor alone, 7), and the busiest new hubs are container rows ("Notes": 7, "6. Stakeholders": 4). `showoff.org` (46 nodes, 44 edges) gains 15 (+34%), 7 of them from day nodes. So the three pitfalls are real, plus two more: anchors, and plain container rows turning into hubs. If you want it: off by default behind a panel toggle, leaving out anchors and calendar nodes, a clone's links counted once under its home placement, and only from children that aren't nodes of their own in the graph. Your call.
 
