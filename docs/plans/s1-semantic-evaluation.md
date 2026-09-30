@@ -98,7 +98,9 @@ since FTS5 is already in the index.
 - `full`: path and fields together.
 - `subtree`: heading and note, then every row under the block, so a node
   carries its whole outline. This is where a model's window counts: e5
-  reads 512 tokens, granite 32k.
+  reads 512 tokens; the others read up to the evaluation's cap of 4,096
+  (a block's subtree can be the whole corpus, and a 32k-token text sent
+  granite past 17 GB). The longest real item runs about 1,500 tokens.
 
 **What the index leaves out**, measured as rules, each reporting how many
 blocks it drops and what it does to the scores: calendar years, months and
@@ -149,13 +151,15 @@ In a worktree, thrown away at the end, so `main` gets no code without a
 caller; S2 lands the real thing with the findings recorded here.
 
 - `onnxruntime-node` in the desktop app, unpacked from asar, with only the
-  macOS arm64 and x64 binaries kept (the package unpacks to 301 MB across
-  every platform).
+  macOS binaries kept (the package unpacks to 287 MB across every platform,
+  85 MB of it macOS). It ships macOS binaries for arm64 alone, and Aleph
+  supports no Intel Macs (your word, 2026-09-30), so the macOS build is
+  arm64 only.
 - One model in `extraResources`.
 - A utility process in the packaged app loads it and embeds a sentence; a
   probe reads the vector and the time.
-- Reported: the installer's size before and after, for each architecture,
-  and anything electron-builder needed.
+- Reported: the app's size before and after, and anything
+  electron-builder needed.
 
 ## Decide first
 

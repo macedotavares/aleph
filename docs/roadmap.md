@@ -289,8 +289,7 @@ UI. In Node it uses `onnxruntime-node`, a native module: it has to be
 unpacked from asar (`asarUnpack` in `electron-builder.yml`), and its arm64
 build is the one Aleph needs (no Intel Macs, 2026-09-30). The fallback is
 the WASM backend, slower and free of native binaries. The model ships in the
-app (answered below); either way the app works offline
-once the model is present.
+app (answered below), so search works offline from the first launch.
 
 **Model**, chosen by the evaluation below:
 
