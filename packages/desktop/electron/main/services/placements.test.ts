@@ -161,6 +161,37 @@ describe('stripOrgLinks', () => {
   })
 })
 
+// TASKS.md, found 2026-09-29 by the spec audit: an @-mention of an ancestor
+// became a clone under its own descendant, where a move refuses the cycle.
+// Refused, the row stays a block holding the link, as a date's does.
+describe('convertToClone refuses a cycle', () => {
+  function tree(): void {
+    insertBlock('grand', 'Grandparent')
+    insertPlacement('p-grand', 'grand', LIBRARY_BLOCK_ID, 'a0', 0)
+    insertBlock('mid', 'Parent')
+    insertPlacement('p-mid', 'mid', 'grand', 'a0', 1)
+    insertBlock('row', '[[id:grand][Grandparent]]')
+    insertPlacement('p-row', 'row', 'mid', 'a0', 2)
+    insertBlock('direct', '[[id:mid][Parent]]')
+    insertPlacement('p-direct', 'direct', 'mid', 'a1', 3)
+  }
+  const placementsOf = (id: string) =>
+    db.prepare('SELECT parent_id FROM placements WHERE block_id = ? ORDER BY parent_id').pluck().all(id)
+
+  it('a mention of an ancestor, deeper down', () => {
+    tree()
+    expect(() => convertToClone(ctx, 'p-row', 'grand')).toThrow(/inside itself/)
+    expect(placementsOf('grand')).toEqual([LIBRARY_BLOCK_ID])
+    expect(placementsOf('row')).toEqual(['mid'])
+  })
+
+  it('a mention of the parent it sits under', () => {
+    tree()
+    expect(() => convertToClone(ctx, 'p-direct', 'mid')).toThrow(/inside itself/)
+    expect(placementsOf('mid')).toEqual(['grand'])
+  })
+})
+
 describe('convertToClone and the Library', () => {
   // The container the user @-mentioned into: a plain block under Library.
   function container(): string {

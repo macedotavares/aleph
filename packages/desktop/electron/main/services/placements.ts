@@ -931,6 +931,14 @@ export function convertToClone(
     throw AppError.invalidInput('a task stays a block of its own')
   }
 
+  // 2e. A mention of the row's own ancestor, the parent it sits under
+  // included, would place that block inside itself: cut off from every
+  // root, as a move into itself would be (`movePlacement` refuses it the
+  // same way). The row stays a block holding the link, as 2c's rows do.
+  if (parentId !== null && isInsideItself(ctx.db, referencedBlockId, parentId)) {
+    throw AppError.invalidInput('a block cannot be placed inside itself')
+  }
+
   // 3. The one collision to look for: the container's parent already holds a
   // placement of the ref (e.g. linking to a search node that already lives
   // in Today from another block in Today), which `UNIQUE(block_id,
