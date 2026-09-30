@@ -76,13 +76,11 @@
 .graph-edge {
   /* Full strength: lighter than any node, darker than the canvas. At 0.7 it
      all but vanished into the page. `--edge-stroke` is a colour, or the
-     `url(#edge-gradient-N)` of an edge whose ends differ; the transition on
-     stroke can't tween between a colour and a paint server, so a gradient
-     edge snaps between its rest and highlighted stops, which is harmless. */
+     `url(#edge-gradient-N)` of an edge whose ends differ. No transitions
+     here or on nodes: see "The hover highlight" below. */
   stroke: var(--edge-stroke, var(--rule-strong));
   stroke-width: 1;
   opacity: 1;
-  transition: stroke var(--motion-quick) var(--ease-out), opacity var(--motion-quick) var(--ease-out);
 }
 
 /* A gradient edge's stops. The gradient sits in <defs>, so GraphView sets
@@ -111,11 +109,6 @@
 
 .graph-node {
   cursor: pointer;
-  transition: opacity var(--motion-quick) var(--ease-out);
-}
-
-.graph-node circle {
-  transition: stroke-width var(--motion-quick) var(--ease-out), fill var(--motion-quick) var(--ease-out), stroke var(--motion-quick) var(--ease-out);
 }
 
 /* The rest ladder. Each level one ink step apart, so nodes, edges and the
@@ -151,21 +144,39 @@
   stroke-width: 3;
 }
 
+/* Label legibility (TASKS.md, 2026-09-30). GraphView sets two custom
+   properties, both plain numbers so they multiply/divide freely in calc():
+   `--graph-zoom-k` on the zoom group, the live camera scale; `--node-r` on
+   each node, its own world radius, set once at creation. Two things ride
+   them, continuously — no threshold, no display:none/block flip, so a label
+   never pops, it fades:
+   - opacity rides *apparent* radius (r × k, i.e. the node's own on-screen
+     size): a big hub keeps its label through more of the zoom-out range
+     than a leaf, same as the node itself reads as more important. The ramp
+     (2.5px–5px of apparent radius) is low enough that even the biggest hub
+     (r capped at 28 — nodeRadius() above) still shows its label at the
+     camera's own floor (k=0.2, scaleExtent below): 28 × 0.2 = 5.6.
+   - size counter-scales past k=1.6 so a label never keeps growing once
+     zoomed in past a comfortable size; below that it tracks the camera
+     like the node it belongs to.
+   transform-box/origin center it on the label's own glyphs, so scaling it
+   holds the label still in place. */
 .graph-node-label {
   font-size: var(--text-xs);
   fill: var(--ink-muted);
   pointer-events: none;
   user-select: none;
-  transition: fill var(--motion-quick) var(--ease-out);
-  display: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(min(1, calc(1.6 / max(var(--graph-zoom-k, 1), 0.001))));
+  opacity: clamp(0, calc((var(--node-r, 6) * var(--graph-zoom-k, 1) - 2.5) / 2.5), 1);
 }
 
-/* Labels are visible when either: zoom is past the threshold (class set on
-   the zoom group by the zoom handler) or the user toggled "Always show
-   labels" (class set on the container by the panel). */
-.graph-zoom-group--show-labels .graph-node-label,
+/* "Always show labels" (the panel switch) overrides the fade only — every
+   label is fully opaque regardless of zoom or the node's own size. The size
+   cap above still applies, so a label zoomed in close still stops growing. */
 .graph-view--always-labels .graph-node-label {
-  display: block;
+  opacity: 1;
 }
 
 .graph-node--tag .graph-node-label {
@@ -173,11 +184,23 @@
   fill: var(--ink-muted);
 }
 
-/* Hover-highlight: the hovered node and its 1-hop neighbours light up,
+/* The hover highlight: the hovered node and its 1-hop neighbours light up,
    a tinted one in its full tint (label too) and the rest in the accent;
-   everything else is dimmed so the local subgraph reads at a glance. */
+   everything else dims so the local subgraph reads at a glance.
+
+   It switches in one frame, and no node, edge or label carries a transition.
+   A fade on each one's own opacity made Chromium give every element its own
+   GPU layer, 2,180 on a real workspace, and at full zoom those ran it out of
+   tile memory: parts of the graph stopped drawing mid-hover (TASKS.md,
+   2026-09-30). Fading the dim cheaply at this size needs a canvas renderer;
+   a fade on fill- and stroke-opacity repaints the whole graph every frame
+   (p95 83ms), and one on the two groups still split the nodes into layers. */
 .graph-node.is-subdued {
   opacity: 0.5;
+}
+
+.graph-edge.is-subdued {
+  opacity: 0.15;
 }
 
 .graph-node.is-highlighted.graph-node--block circle {
@@ -190,10 +213,6 @@
 
 .graph-node.is-highlighted .graph-node-label {
   fill: var(--node-tint-hi, var(--color-accent));
-}
-
-.graph-edge.is-subdued {
-  opacity: 0.15;
 }
 
 .graph-edge.is-highlighted {
