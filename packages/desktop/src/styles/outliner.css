@@ -398,11 +398,13 @@ body.outliner-dnd-active * {
    single child (the contentEditable) fills it. */
 .block-title-cell {
   flex: 1;
-  /* The text keeps at least half the row (capped, for wide windows): a long
-     link pill beside several tags used to squeeze it to a word or two per
-     line, since the tags keep their one-line width. With this floor the
-     tags wrap onto a second line first. */
-  min-width: min(50%, 24em);
+  /* The text keeps at least two thirds of the row (capped, for wide
+     windows): a long link pill beside several tags used to squeeze it to a
+     word or two per line, since the tags keep their one-line width. With
+     this floor the tags wrap onto a second line first. Half the row
+     (min(50%, 24em)) still let the text get too narrow, and the floor rose
+     at your request, 2026-09-30. */
+  min-width: min(66.67%, 32em);
   display: flex;
   flex-direction: column;
 }
