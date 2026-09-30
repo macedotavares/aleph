@@ -40,6 +40,7 @@ import type {
 } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   FIELDS_KIND,
   OPTIONS_KIND,
@@ -917,6 +918,11 @@ export function rewriteSavedQueries(
  * have no placement — still surface. NULL placement fields are coerced to
  * safe defaults; the mention-insertion path only reads `block.id`, so
  * synthetic placement metadata is harmless.
+ *
+ * A pin in Favorites comes last: it is a bookmark, never where the node
+ * lives, and a result or a mention suggestion showed a pinned node at its
+ * pin (TASKS.md, 2026-09-30). Placements loaded together share one time, so
+ * "oldest" alone left that to chance.
  */
 const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 COALESCE(p.id, '') AS p_id,
@@ -931,7 +937,7 @@ const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updat
          LEFT JOIN placements p ON p.id = (
              SELECT id FROM placements
              WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, created_at ASC
+             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )`
 
@@ -1919,9 +1925,10 @@ export function spliceFirstWholeWord(
 export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
   const { db } = ctx
   // One row per tagged block, at its canonical placement (Library wins;
-  // otherwise oldest). Same rule as `pickCanonicalPlacement` in
-  // placements.ts — applied here in bulk so the Tagged blocks listing
-  // isn't multiplied by clones.
+  // otherwise oldest), so the Tagged blocks listing isn't multiplied by
+  // clones. A pin in Favorites comes last, as in search results
+  // (`SEARCH_ROW_SELECT`): a listing shows a node where it lives. The file's
+  // own rule, `pickCanonicalPlacement`, stays as it is.
   const rawResults = rawRows(
     db,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
@@ -1933,7 +1940,7 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
          JOIN placements p ON p.id = (
              SELECT id FROM placements
              WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, created_at ASC
+             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )
          JOIN block_tags bt ON bt.block_id = b.id

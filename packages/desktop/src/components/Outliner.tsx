@@ -323,9 +323,18 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       openNote()
       return
     }
-    // Titles are single-line; Enter must not insert a line break.
+    // Titles are single-line; Enter never inserts a line break. From the
+    // end of the title it adds a row at the top of the outline under it and
+    // takes the caret there, as the note's Enter does. Not where the rows
+    // under the title aren't plain content: a search node's are its results,
+    // a tag's are its Fields and Template, a definition's its Options.
     if (e.key === 'Enter') {
       e.preventDefault()
+      const el = ref.current
+      const atEnd = el !== null && window.getSelection()?.isCollapsed === true
+        && getCursorOffset(el) === (el.textContent ?? '').length
+      const plainChildren = block?.kind !== 'search' && !isTagTitle && !isTagBlock && role.role !== 'property-definition'
+      if (atEnd && plainChildren) void addFirstChild()
       return
     }
     // The title is the row above the first one: ArrowUp / ArrowDown move
@@ -354,7 +363,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —
     // contentEditable native undo is suppressed there via preventDefault in
     // the capture phase.
-  }, [tagQuery, tagResults, selectedTagIndex, enterTag, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote])
+  }, [tagQuery, tagResults, selectedTagIndex, enterTag, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote, addFirstChild, block?.kind, isTagTitle, isTagBlock, role.role])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
