@@ -115,7 +115,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
  * entirely — "It is on 0 blocks" is a sentence about nothing.
  */
 function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
-  const { blockCount, searchNodeCount } = usage
+  const { blockCount, searchNodeCount, extendedByCount } = usage
   const clauses: ReactNode[] = []
   if (blockCount > 0) {
     clauses.push(
@@ -129,6 +129,13 @@ function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
       <span key="searches">
         <strong>{searchNodeCount} {searchNodeCount === 1 ? 'search node' : 'search nodes'}</strong>
         {' '}filter on it
+      </span>,
+    )
+  }
+  if (extendedByCount > 0) {
+    clauses.push(
+      <span key="extends">
+        <strong>{extendedByCount} {extendedByCount === 1 ? 'tag extends' : 'tags extend'}</strong> it
       </span>,
     )
   }
@@ -152,6 +159,10 @@ function TagDeleteWarning({ tag, usage }: { tag: string; usage: TagUsage }) {
       </p>
       {searchNodeCount > 0 && (
         <p>Those searches will stop matching until you edit them.</p>
+      )}
+      {extendedByCount > 0 && (
+        // T7: what they inherited from it goes with it.
+        <p>{extendedByCount === 1 ? 'That tag loses' : 'Those tags lose'} the fields it gave them. Their template rows stay.</p>
       )}
     </>
   )

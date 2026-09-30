@@ -1,4 +1,7 @@
 import type {
+  InheritedTagField,
+  SetTagExtendsResult,
+  TagExtends,
   AddedTag,
   PropertyValueCount,
   PromotedAdhocKey,
@@ -127,6 +130,10 @@ export interface LocalDataService {
   /** Every live tag's colour (docs/plans/tag-colours.md). */
   listTagColors(): Promise<TagColor[]>
   setTagColor(tagId: string, color: string): Promise<void>
+  /** The tags a tag extends and the tags below it (T7). */
+  getTagExtends(tagId: string): Promise<TagExtends>
+  setTagExtends(tagId: string, parents: string[]): Promise<SetTagExtendsResult>
+  getInheritedTagFields(tag: string): Promise<InheritedTagField[]>
   deleteTag(tag: string): Promise<DeletedTag>
   unbindTypedFieldRow(bound: BoundFieldRow): Promise<void>
   getTagUsage(tag: string): Promise<TagUsage>
@@ -276,6 +283,9 @@ class ElectronLocalDataService implements LocalDataService {
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   listTagColors() { return ipc.listTagColors() }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
+  getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
+  setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
+  getInheritedTagFields(tag: string) { return ipc.getInheritedTagFields(tag) }
   deleteTag(tag: string) { return touchesLibrary(ipc.deleteTag(tag)) }
   unbindTypedFieldRow(bound: BoundFieldRow) { return touchesDefinitions(ipc.unbindTypedFieldRow(bound)) }
   getTagUsage(tag: string) { return ipc.getTagUsage(tag) }

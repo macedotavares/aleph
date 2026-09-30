@@ -646,9 +646,39 @@ for its name: "Fields" or "Template" makes that container, and anything else
 moves into the Template. Named rows, drags and pastes go into the Template at
 once. Nothing is promoted to a container by its name on load.
 
+**Inheritance.** A tag extends other tags, set on a `◦ Extends` settings row
+under its Colour row, and kept on the tag block as `:EXTENDS: task`, by name,
+several space-separated. A child tag has its parents' fields and templates,
+through any number of levels. Its blocks count as the parents' wherever a tag
+stands for a set of blocks: a search's tag clause (and so a Search result
+property scoped to the parent), "Tagged with this", the Tags outline's count
+and the field picker's "on N #tag blocks". A block's chips and bullet show
+only the tags it carries.
+
+- **Fields.** A child's blocks get an empty row for every field up the
+  lineage. Definitions are one per name (§5.5), so a field two tags bind is
+  one field: the nearest binding decides its Required flag, a child that binds
+  it itself sets its own, and two parents at one distance make it required if
+  either does. The child's `Fields` lists the inherited fields first,
+  farthest ancestor first, each read-only with "from #task" after it (the mark
+  opens that tag); a tag that inherits fields has a `Fields` for them. A child
+  can't drop an inherited field.
+- **Templates.** Applying a child copies the Templates along its lineage,
+  farthest ancestor first, each copy marked with the tag whose Template it
+  came from, and each tag's rows once per block. A parent's Template row
+  reaches the blocks of every tag below it.
+- **Changing the link** reaches every block carrying the tag or a tag below
+  it at once, as binding a field does: new fields and templates are seeded;
+  a parent taken off takes its empty field rows and leaves its template
+  copies. One undo takes the change and what it seeded. The picker lists a
+  tag below this one muted, "extends this", and refuses it; the loader drops
+  a link that closes a cycle (only an edit outside Aleph writes one). A
+  parent's References list its children under "Extended by"
+  (`docs/plans/t7-tag-inheritance.md`).
+
 **Deleting a tag** asks first (§8.1). Blocks lose it, its bindings go, rows
-with values stay as ad-hoc keys, and saved searches keep naming it. One undo
-restores everything.
+with values stay as ad-hoc keys, and saved searches keep naming it. Tags that
+extend it lose what they inherited from it. One undo restores everything.
 
 **Tag chips** follow a row's text and a title's. The whole chip opens the
 tag's page; on hover a cross to remove it sits outside the chip's fill.
@@ -668,7 +698,7 @@ graph (§12.4). The twelve share one lightness and chroma per theme, quieter
 than the accent, so a page of tagged rows stays readable
 ([`docs/plans/tag-colours.md`](plans/tag-colours.md)).
 
-Not built: inheritance (phase 1, T7), tag-driven tasks (phase 1, T9),
+Not built: tag-driven tasks (phase 1, T9),
 "replace with another tag" on delete, and inverse relations (T5, parked).
 
 ### 5.5 Properties
@@ -676,7 +706,9 @@ Not built: inheritance (phase 1, T7), tag-driven tasks (phase 1, T9),
 **Definitions are workspace-global, matched by name.** A definition is a row
 under Schema › Properties; a tag binds it in its `Fields`. The same `due-date`
 on two tags is one definition, with one type, and a type change from either
-tag changes it everywhere. Per-tag overrides would be a separate scope.
+tag changes it everywhere. Per-tag overrides would be a separate scope. What
+a tag's binding holds is its own: the Required flag and its place in the
+order, and for an inherited field the nearest binding's (§5.4).
 
 A definition is created by typing a row under Properties (placeholder
 "Property name") or by naming a new field in a tag's `Fields`. It opens onto
@@ -946,7 +978,8 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text", "+ Date",
 
 **The criteria:**
 
-- **Tag**: is one of, is all of, is none of, has a tag, has no tag.
+- **Tag**: is one of, is all of, is none of, has a tag, has no tag. A tag
+  matches the blocks of every tag that extends it (§5.4).
 - **Property**: by the field's type. Text and Search result take is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, with Today and
@@ -1364,9 +1397,11 @@ What Delete does depends on the row:
   with no text. Deleting a pin always just unpins.
 - **A top-level Library row** dissolves the node (§8.3).
 - **A row under Tags** deletes the tag. The dialog asks "Delete #tag?": "It
-  is on N blocks, and M search nodes filter on it. The tag is removed
+  is on N blocks, M search nodes filter on it, and K tags extend it" (a
+  zero drops its clause). "The tag is removed
   everywhere. Property values are kept." It adds "Those searches will stop
-  matching until you edit them." when searches use it.
+  matching until you edit them." when searches use it, and "Those tags lose
+  the fields it gave them. Their template rows stay." when tags extend it.
 - **A property definition** is trashed and unbound from every tag.
 - **A tag's Template row** takes with it the copies nobody edited.
 
@@ -2078,7 +2113,8 @@ of other references) opens the same section inline under that row.
 
 Groups, each a disclosure with a count, in order:
 
-1. **Tagged with this**, on a tag: the blocks carrying it.
+1. **Tagged with this**, on a tag: the blocks carrying it or a tag that
+   extends it.
 2. **Mentioned in**: blocks whose text links to the node, newest edit first.
 3. **Cloned in**: each other place, drawn as its parent's row, under a
    breadcrumb to the grandparent. It leaves out the place you came from, the
@@ -2086,6 +2122,7 @@ Groups, each a disclosure with a count, in order:
 4. **Appears as <property>**, one group per field: the blocks whose value is
    the node, or holds a pill of it.
 5. **Used by tags**, on a definition: the tags whose `Fields` bind it.
+   **Extended by**, on a tag: the tags that extend it.
 6. **Unlinked mentions**, collapsed by default: whole-word matches of the
    node's text in blocks that don't link to it yet, each with "Link this".
 

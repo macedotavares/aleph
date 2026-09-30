@@ -104,6 +104,11 @@ export type Command =
   // A tag row renamed in the Tags outline. The rename moves every carrier,
   // binding, template copy and saved query; undo renames them back.
   | { kind: 'renameTag'; blockId: string; before: string; after: string }
+  // A tag's Extends changed (T7). The change seeded fields and template
+  // copies onto every block of the tag and below; undo sets the old list,
+  // which takes the empty fields back, and trashes the copies. Redo sets the
+  // new list again and keeps the fresh receipt.
+  | { kind: 'setTagExtends'; tagId: string; before: string[]; after: string[]; seeded: string[] }
   // An ad-hoc key given a definition. Undo unlinks exactly the rows the
   // receipt names; redo promotes again and keeps the fresh receipt.
   | { kind: 'promoteAdhocKey'; receipt: PromotedAdhocKey }

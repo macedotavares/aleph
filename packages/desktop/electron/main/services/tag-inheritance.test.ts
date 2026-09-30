@@ -24,7 +24,7 @@ import {
 import type { Ctx } from './context.js'
 import { batchTaggedCounts, getBlockReferences } from './placements.js'
 import { executeSearchQuery } from './search.js'
-import { getInheritedTagFields, getTagParents, setTagExtends } from './tag-extends.js'
+import { getInheritedTagFields, getTagExtends, setTagExtends } from './tag-extends.js'
 import { restoreBlock } from './trash.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
@@ -128,7 +128,7 @@ function searchTags(ctx: Ctx, filter: FilterNode): string[] {
 describe('the file', () => {
   it('loads :EXTENDS: and writes it back unchanged', () => {
     withCtx((ctx) => {
-      expect(getTagParents(ctx, ENG)).toEqual(['task'])
+      expect(getTagExtends(ctx, ENG).parents).toEqual(['task'])
       const once = serializeWorkspace(ctx.db)
       expect(once).toContain(':COLOR: indigo\n:EXTENDS: task\n:END:')
       withCtx((again) => expect(serializeWorkspace(again.db)).toBe(once), once)
@@ -138,7 +138,7 @@ describe('the file', () => {
   it('keeps several parents in their order', () => {
     const source = SOURCE.replace(':EXTENDS: task\n', ':EXTENDS: area task\n')
     withCtx((ctx) => {
-      expect(getTagParents(ctx, ENG)).toEqual(['area', 'task'])
+      expect(getTagExtends(ctx, ENG).parents).toEqual(['area', 'task'])
       expect(serializeWorkspace(ctx.db)).toContain(':EXTENDS: area task\n')
     }, source)
   })
@@ -146,7 +146,7 @@ describe('the file', () => {
   it('makes a tag a name matches nothing for', () => {
     const source = SOURCE.replace(':EXTENDS: task\n', ':EXTENDS: task project\n')
     withCtx((ctx) => {
-      expect(getTagParents(ctx, ENG)).toEqual(['task', 'project'])
+      expect(getTagExtends(ctx, ENG).parents).toEqual(['task', 'project'])
       const tags = ctx.db
         .prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?')
         .pluck()
@@ -160,8 +160,8 @@ describe('the file', () => {
     withCtx((ctx) => {
       // #task comes first in the file and keeps its link; #engineering_task's
       // would close the cycle.
-      expect(getTagParents(ctx, TASK)).toEqual(['engineering_task'])
-      expect(getTagParents(ctx, ENG)).toEqual([])
+      expect(getTagExtends(ctx, TASK).parents).toEqual(['engineering_task'])
+      expect(getTagExtends(ctx, ENG).parents).toEqual([])
       const out = serializeWorkspace(ctx.db)
       expect(out.match(/:EXTENDS:/g)).toHaveLength(1)
     }, source)
@@ -261,7 +261,7 @@ describe('field rows follow every change', () => {
       expect(() => setTagExtends(ctx, TASK, ['engineering_task'])).toThrow()
       expect(() => setTagExtends(ctx, TASK, ['task'])).toThrow()
       expect(() => setTagExtends(ctx, TASK, ['nothing'])).toThrow()
-      expect(getTagParents(ctx, TASK)).toEqual([])
+      expect(getTagExtends(ctx, TASK).parents).toEqual([])
     })
   })
 })
@@ -347,11 +347,11 @@ describe('deleting a parent', () => {
     withCtx((ctx) => {
       expect(getTagUsage(ctx, 'task').extendedByCount).toBe(1)
       deleteTag(ctx, 'task')
-      expect(getTagParents(ctx, ENG)).toEqual([])
+      expect(getTagExtends(ctx, ENG).parents).toEqual([])
       expect(fieldRows(ctx, FIX)).toEqual({ [REPO]: 'tag' })
       expect(serializeWorkspace(ctx.db)).not.toContain(':EXTENDS:')
       restoreBlock(ctx, TASK)
-      expect(getTagParents(ctx, ENG)).toEqual(['task'])
+      expect(getTagExtends(ctx, ENG).parents).toEqual(['task'])
     })
   })
 })

@@ -21,6 +21,8 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
+import { InheritedFieldRows } from './InheritedFieldRows.js'
+import { useInheritedTagFields } from '../hooks/useTagExtends.js'
 import { useIsTagBlock } from '../hooks/useTagColors.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
@@ -527,7 +529,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         <PropertySettingsRows propertyId={blockId} />
       )}
       {isTagBlock && decoration.editors && (
-        // A tag's Colour row, under its title as under its row.
+        // A tag's Colour and Extends rows, under its title as under its row.
         <TagSettingsRows tagId={blockId} />
       )}
       {(tags.length > 0 || tagInputOpen) && (
@@ -698,6 +700,7 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
     hoistParentId === TAGS_BLOCK_ID
       ? (hoistedBlock?.content ?? null)
       : (hoistParentBlock?.content ?? null)
+  const inheritedFields = useInheritedTagFields(hoistedBlock?.kind === FIELDS_KIND ? tagContext : null)
 
   if (loading && items.length === 0) return null
 
@@ -732,6 +735,11 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
         <div className="outliner-empty">No orphans.</div>
       )}
       {fieldsIndex === -1 && hasTemplate && addFieldRow}
+      {hoistedBlock?.kind === FIELDS_KIND && (
+        // Hoisted into a tag's Fields: the fields it inherits come first
+        // here too (T7).
+        <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
+      )}
       {items.map((item, index) => (
         <Fragment key={item.block.id}>
           <OutlineItem

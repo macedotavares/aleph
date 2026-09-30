@@ -42,7 +42,7 @@ import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
-import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
+import { inheritedTagFields, loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { positionAfterLast } from '../services/positions.js'
 
 export interface LoadOptions {
@@ -834,7 +834,8 @@ function ensureTagContainers(db: Database, now: number): void {
       r => r.property_id,
     )
     let fieldsId = (findContainer.get(tag.id, FIELDS_KIND) as { id: string } | undefined)?.id
-    if (fieldsId === undefined && bindings.length > 0) {
+    // A tag that inherits fields (T7) lists them in its Fields, so it has one.
+    if (fieldsId === undefined && (bindings.length > 0 || inheritedTagFields(db, tag.name).length > 0)) {
       fieldsId = randomUUID()
       insertContainer.run(fieldsId, 'Fields', FIELDS_KIND, now, now)
       insertPlacement.run(randomUUID(), fieldsId, tag.id, indexToKey(0), now, 0)

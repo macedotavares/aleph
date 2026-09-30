@@ -63,7 +63,7 @@ const SUGGEST_CHOICES: Choice<boolean>[] = [
 ]
 
 /** The `◦` a synthesised row carries instead of a block bullet. */
-function SettingsBullet() {
+export function SettingsBullet() {
   return (
     <span className="settings-row-bullet" aria-hidden="true">
       <svg viewBox="0 0 12 12" width="12" height="12">

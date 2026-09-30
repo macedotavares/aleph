@@ -402,6 +402,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'settleTagChild':
     case 'renameTag':
       return cmd.kind === 'settleTagChild' ? cmd.receipt.blockId : cmd.blockId
+    case 'setTagExtends':
+      return null
     case 'dissolveLibraryNode':
       return cmd.receipt.blockId
     case 'convertToClone':
@@ -524,6 +526,15 @@ async function applyCommand(
     }
     case 'reorderTagProperties': {
       await svc.reorderTagProperties(cmd.tag, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setTagExtends': {
+      if (dir === 'undo') {
+        await svc.setTagExtends(cmd.tagId, cmd.before)
+        for (const id of cmd.seeded) await svc.trashBlock(id).catch(() => {})
+      } else {
+        cmd.seeded = (await svc.setTagExtends(cmd.tagId, cmd.after)).seeded
+      }
       return
     }
     case 'bindTypedFieldRow': {

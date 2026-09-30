@@ -5,10 +5,12 @@ inherits its fields and template." `TASKS.md`, Next up: "A tag extends
 another and inherits its fields and template; the child's field wins on a
 name collision." Planned 2026-09-30.
 
-**Status: planned; the three questions answered 2026-09-30, each as
-recommended: a child's blocks count as the parent's everywhere a tag stands
-for a set, a tag can extend several tags, and the child's page shows the
-inherited fields in its `Fields`.**
+**Status: shipped 2026-09-30.** The three questions were answered the same
+day, each as recommended: a child's blocks count as the parent's everywhere a
+tag stands for a set, a tag can extend several tags, and the child's page
+shows the inherited fields in its `Fields`. Checked by
+`services/tag-inheritance.test.ts` (20 cases) and `e2e/tag-extends.spec.ts`.
+Where the build differs from the text below is under As built, at the end.
 
 ## What the code changes about the sketch
 
@@ -289,3 +291,47 @@ lineage views and `reconcileBlockFields`, where most of the risk sits since
 every seeding site moves onto it (S–M); template lineage (S); sets in
 search and References (S); the Extends row and the inherited rows (M);
 tests (S–M).
+
+## As built
+
+What differs from the plan above, and why.
+
+- **The views are smaller.** `effective_tag_properties` holds `(tag,
+  property_id, required, depth)`. The order of a tag's inherited fields and
+  the tag each comes from are worked out in code (`inheritedTagFields`,
+  `services/tag-lineage.ts`), where the order rule is easier to read than in
+  SQL. The Required flag on a block's properties is read in code too
+  (`requiredFieldIds`): the view inside the per-row `EXISTS` of
+  `getBlockProperties` made the read five times slower, 62 ms against 11 over
+  the 213 tagged blocks of a copy of `ACME.org`. In code it takes 15 ms, and
+  39 ms with every tag of that workspace extending one parent.
+- **A tag that inherits fields gets a `Fields` container**, so the inherited
+  rows have somewhere to show: from the loader's pass 3b, from a change to
+  Extends, and from a parent's binding change. A tag made only to extend
+  another would otherwise show none of what its blocks get.
+- **Taking a tag off a block** now marks a filled field no remaining tag
+  binds as no longer in the tag's schema (`'trashed'`), as unbinding the
+  field and deleting the tag already did. It used to leave the row looking
+  bound until the next launch. One rule for every seeding site
+  (`reconcileBlockFields`, `services/tag-fields.ts`).
+- **The picker leaves the tag itself out**, where the plan had it muted. A
+  tag below is muted with "extends this", and a pick on it does nothing.
+- **The delete warning's block count stays the tag's own carriers**, the
+  blocks that lose the tag. The plan listed `getTagUsage` with the set
+  readers; blocks of a child tag keep their tag and lose only the inherited
+  fields, which the warning says in a sentence of its own ("Those tags lose
+  the fields it gave them").
+- **Deleting a parent keeps its `tag_extends` rows**, as `tag_colors` keeps
+  a trashed tag's colour: the trashed tag drops out of the views, the writer
+  leaves it out of every `:EXTENDS:`, and restoring it brings the links back.
+- **The field picker doesn't grey out an inherited field.** Binding it on
+  the child is how the child sets its own Required flag.
+- **An inherited row opens no settings rows** (`editors: false`). Its Type,
+  Multi and the rest are configured on the definition or the parent's
+  `Fields`.
+- **Undo** records `setTagExtends` with the template copies it seeded
+  (`recordSetTagExtends`), as `removeTag`'s undo does.
+- **The migrations split** came first, as its own commit: `db/migrations/`,
+  one `vNN.ts` per migration with its body unchanged, and V27 the first
+  written there.
+

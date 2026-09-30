@@ -12,6 +12,7 @@ import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { useBlockEditor } from '../hooks/useBlockEditor.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
+import { useInheritedTagFields } from '../hooks/useTagExtends.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
@@ -37,6 +38,7 @@ import { materializeSearchAsPlain } from '../services/search-node.js'
 import { BindingRequiredWord } from './BindingRequiredWord.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
+import { InheritedFieldRows } from './InheritedFieldRows.js'
 import { useIsTagBlock, useTagColors } from '../hooks/useTagColors.js'
 import { blendTagTints, tagTintVar } from '../lib/tag-tint.js'
 import { PortalView } from './PortalView.js'
@@ -519,6 +521,10 @@ export function OutlineItem({
   const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, collapsed })
   const children = isSearchKind ? searchChildren : storedChildren
   const hasChildren = children.length > 0
+  // A tag's `Fields` lists the fields it inherits first (T7), so it has
+  // something under it even with no bindings of its own.
+  const inheritedFields = useInheritedTagFields(item.block.kind === FIELDS_KIND ? (tagContext ?? null) : null)
+  const hasInheritedFields = inheritedFields.length > 0
   const { properties } = useBlockProperties(item.block.id)
   const hasProperties =
     decoration.belowSlots.includes('properties') &&
@@ -528,7 +534,7 @@ export function OutlineItem({
   // expand/collapse glyph should appear even when the result list is empty.
   // A definition earns a disclosure triangle from its settings rows even
   // with no children of its own.
-  const hasHiddenContent = hasChildren || hasProperties || isSearchKind || hasSettingsRows
+  const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || isSearchKind || hasSettingsRows
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open
   // regardless of the row's own collapse state — so a togglable bullet there
@@ -2153,7 +2159,7 @@ export function OutlineItem({
   // protected blocks stay where they are.
   const movablePlacement =
     decoration.structural && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
-  const canDelete = !PROTECTED_IDS.has(item.block.id)
+  const canDelete = !PROTECTED_IDS.has(item.block.id) && rowGestures?.canDelete !== false
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -2492,7 +2498,7 @@ export function OutlineItem({
       // Skipping the height entrance animation prevents the
       // animation-locks-at-loading-height stagger we hit before.
       asyncBelow={portalLinkId !== null || referencesOpen}
-      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || isSearchKind || hasSettingsRows || belowSlotAppend != null) ? (
+      below={(portalLinkId !== null || referencesOpen || hasProperties || hasChildren || hasInheritedFields || isSearchKind || hasSettingsRows || belowSlotAppend != null) ? (
         <>
           {hasSettingsRows && !collapsed && (
             isPropertyDefinition
@@ -2529,6 +2535,10 @@ export function OutlineItem({
               onHoist={onHoist}
               onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath)}
             />
+          )}
+          {hasInheritedFields && !collapsed && (
+            // The fields the tag inherits (T7), before its own.
+            <InheritedFieldRows fields={inheritedFields} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
           )}
           {hasChildren && !collapsed && children.map((child, index) => {
             // Cycle guard: a block already up the ancestor chain would

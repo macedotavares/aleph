@@ -1149,6 +1149,46 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, T7 — tag inheritance (✅ shipped 2026-09-30)
+
+Moved from `docs/roadmap.md` when it shipped, with its queue rationale:
+
+- **T7 → T9**, the former Part 1's order, which opened with T8 (parked
+  2026-09-29). Inheritance is polish once tag definitions are rich enough to
+  deserve a hierarchy.
+
+What shipped (`docs/plans/t7-tag-inheritance.md`): `:EXTENDS:` on the tag
+block, several parents allowed, keyed by id in the index (V27, the first
+migration in a file of its own). A child's blocks get its parents' fields and
+templates and count as the parents' in a search's tag clause, "Tagged with
+this", the Tags outline's count and the field picker. The nearest binding
+decides a field's Required flag. The `◦ Extends` row sets the link, the
+child's `Fields` lists the inherited fields first, and a parent's References
+list its children under "Extended by". Every seeding site goes through one
+reconcile, which also stopped a tag taken off a block dropping a field
+another of its tags binds.
+
+#### T7 — Tag inheritance (M)
+
+**Goal**: `#engineering-task` extends `#task` and inherits its fields and
+template.
+
+**Schema**: the sketch this stage was filed with (a `tags` table with an
+`extends` column) predates tags becoming blocks under the Schema anchor
+(2026-09-23). The planning pass redoes it: `extends` is most likely a key on
+the tag block, written in its drawer, with the index deriving the rest.
+
+**Resolution rule**: the effective fields of `#X` are its own `Fields`
+bindings plus those of the tag it extends, recursively. On a name collision
+the child wins. Cycle detection required.
+
+**UI**: a parent selector on the tag's page. The benefit is felt
+downstream.
+
+**Verification**: define `#task` with `priority` and `due-date`; define
+`#engineering-task` extending `#task` and adding `repo`; apply
+`#engineering-task`, and all three fields seed.
+
 ## Phase 1, T8 — the table view (parked 2026-09-29)
 
 Moved from `docs/roadmap.md` when it was parked, with its queue rationale:

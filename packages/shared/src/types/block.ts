@@ -393,6 +393,17 @@ export interface InheritedTagField {
   required: boolean
 }
 
+/** A tag's links (T7): the tags it extends, and the tags below it. */
+export interface TagExtends {
+  /** The names of the tags it extends, in its order. */
+  parents: string[]
+  /**
+   * Every tag that extends it, directly or further down, by name. None of
+   * them can become its parent: that would close a cycle.
+   */
+  below: string[]
+}
+
 /** What `set_tag_extends` changed, so the caller can record the inverse. */
 export interface SetTagExtendsResult {
   /** The names the tag extended before, in order. */

@@ -128,6 +128,17 @@ export async function recordDeleteTag(tag: string): Promise<void> {
   bridgeBump()
 }
 
+/**
+ * Set the tags a tag extends (T7), and record the inverse: one step takes
+ * the link back, with the template copies it seeded.
+ */
+export async function recordSetTagExtends(tagId: string, parents: string[]): Promise<void> {
+  const r = await svc().setTagExtends(tagId, parents)
+  historyStore.run({ kind: 'setTagExtends', tagId, before: r.before, after: r.after, seeded: r.seeded })
+  // Fields, templates and every set a tag stands for changed.
+  bridgeBump()
+}
+
 export async function recordRemovePropertyValue(
   valueId: string,
   propertyId: string,

@@ -39,11 +39,11 @@ Decided with the plan (2026-09-29):
 - Generative AI is parked. No phase plans it, and the spec keeps §16 as
   undecided.
 
-## Where things stand (2026-09-29)
+## Where things stand (2026-09-30)
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). Next: T7, tag inheritance; T8, the table view, is parked (2026-09-29). |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, shipped 2026-09-30. Next: T9, tag-driven tasks; T8, the table view, is parked (2026-09-29). |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -120,16 +120,16 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 → T9 → X1 → S1 → S2 → S3 → S4 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 → X1 → S1 → S2 → S3 → S4 → U3b
 ```
 
 Rationale:
 - **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
 - **U3a next** (✅ shipped 2026-09-29; its rationale is archived).
-- **T7 → T9**, the former Part 1's order, which opened with T8 (parked
-  2026-09-29). Inheritance is polish once tag definitions are rich enough to
-  deserve a hierarchy. T9's prerequisites, task blocks (O8) and select
-  values (Stage 3), both shipped on 2026-09-26.
+- **T7** (✅ shipped 2026-09-30; its rationale is archived).
+- **T9 next**, the former Part 1's order. T9's prerequisites, task blocks
+  (O8) and select values (Stage 3), both shipped on 2026-09-26, and T7's
+  lineage says which blocks a task-making tag reaches.
 - **X1 after the tag stages**, so the Markdown and OPML exports meet the tag
   layer's final shape (inherited fields, task status) the first time.
 - **Semantic search near the end.** S3 takes in the open global-search items
@@ -147,8 +147,9 @@ pinned nodes. Live drag and drop waits for virtualization's foundation
 (Parked in `TASKS.md`).
 
 **Migration discipline** (from the former Part 1). CLAUDE.md rule §6 wants
-one file per migration, and `electron/main/db/migrations.ts` holds them all.
-The next schema-changing PR splits it, or says why not.
+one file per migration. T7 split `electron/main/db/migrations.ts` into
+`db/migrations/vNN.ts` on 2026-09-30, each body unchanged; a new migration is
+a new file there, called at the end of `db/migrations/index.ts`.
 
 ### U — Interaction polish
 
@@ -189,27 +190,6 @@ row itself takes no hover highlight (`design-system.md` D32). Other hover
 states, in the outline or anywhere else, may animate (`design-system.md`
 rule 3).
 
-### T7 — Tag inheritance (M)
-
-**Goal**: `#engineering-task` extends `#task` and inherits its fields and
-template.
-
-**Schema**: the sketch this stage was filed with (a `tags` table with an
-`extends` column) predates tags becoming blocks under the Schema anchor
-(2026-09-23). The planning pass redoes it: `extends` is most likely a key on
-the tag block, written in its drawer, with the index deriving the rest.
-
-**Resolution rule**: the effective fields of `#X` are its own `Fields`
-bindings plus those of the tag it extends, recursively. On a name collision
-the child wins. Cycle detection required.
-
-**UI**: a parent selector on the tag's page. The benefit is felt
-downstream.
-
-**Verification**: define `#task` with `priority` and `due-date`; define
-`#engineering-task` extending `#task` and adding `repo`; apply
-`#engineering-task`, and all three fields seed.
-
 ### T9 — Tag-driven tasks + status field mapping (M)
 
 **Goal**: the tag half of the task feature, the part that belongs to the
@@ -228,6 +208,11 @@ it is.
 **Open for the planning pass**: what unticking restores when the field had
 no prior value, and whether a tag-driven task can be un-tasked on a single
 node without removing the tag.
+
+**From T7** (`plans/t7-tag-inheritance.md`): a task-making tag makes the
+blocks of every tag below it tasks too, read through `tag_lineage`. The
+planning pass settles which status field wins when two tags in one lineage
+map the checkbox.
 
 **Verification**: define `#task` with `status` options `Todo/Doing/Done`,
 mark it task-making, tick a node's box and confirm `status` becomes `Done`

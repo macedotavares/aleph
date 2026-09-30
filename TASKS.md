@@ -17,7 +17,8 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
 1. **T7**, tag inheritance.
-   - [ ] [FEATURE] A tag extends another and inherits its fields and template; the child's field wins on a name collision.
+   - [x] [FEATURE] A tag extends another and inherits its fields and template; the child's field wins on a name collision.
+     Status: shipped 2026-09-30 ([`docs/plans/t7-tag-inheritance.md`](docs/plans/t7-tag-inheritance.md)). A tag's `◦ Extends` row sets the tags it extends, several if you like, written as `:EXTENDS: task` on the tag. Its blocks get the parents' fields and templates, at once and at any depth, and count as the parents' in search, "Tagged with this" and the counts. Its `Fields` lists the inherited fields first, "from #task". A field bound on both is one field, so "the child wins" means the child's Required flag. One undo takes a change back. On the way: taking a tag off a block no longer drops a field another of its tags binds. Checked by `tag-inheritance.test.ts` and `e2e/tag-extends.spec.ts`.
 2. **T9**, tag-driven tasks.
    - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it.
 3. **X1**, export.

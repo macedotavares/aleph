@@ -1087,6 +1087,62 @@
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
+   Inherited fields  (T7, docs/plans/t7-tag-inheritance.md)
+
+   A field a tag has through a tag it extends, at the top of its Fields: the
+   definition's own row as a read-only pill, one step quieter than the tag's
+   own fields, and a mark after it saying where it comes from. The mark's
+   words sit where a binding's Required word does, at its size.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* On the widget: a resting pill takes `color: inherit` (outliner.css), and
+   the selected accent still wins while it has focus. */
+.inherited-field-row .pill-widget {
+  color: var(--ink-muted);
+}
+
+.inherited-field-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  align-self: center;
+  font-size: var(--text-small);
+  color: var(--ink-ghost);
+}
+
+.inherited-field-required {
+  color: var(--warn);
+}
+
+.inherited-field-source {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.inherited-field-source:hover {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* The Extends row's value is its parents' chips (T7). */
+.settings-row-value--tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
    Confirmation dialog
 
    Paint, border, radius, stacking and the pop come from `.overlay-surface`.

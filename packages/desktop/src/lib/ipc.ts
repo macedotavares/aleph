@@ -1,5 +1,8 @@
 import type {
   AddedTag,
+  InheritedTagField,
+  SetTagExtendsResult,
+  TagExtends,
   TaskState,
   PropertyValueCount,
   DeletedRendering,
@@ -348,6 +351,20 @@ export async function listTagColors(): Promise<TagColor[]> {
 
 export async function setTagColor(tagId: string, color: string): Promise<void> {
   return invoke<void>('set_tag_color', { tagId, color })
+}
+
+/** The tags a tag extends and the tags below it (T7, docs/plans/t7-tag-inheritance.md). */
+export async function getTagExtends(tagId: string): Promise<TagExtends> {
+  return invoke<TagExtends>('get_tag_extends', { tagId })
+}
+
+export async function setTagExtends(tagId: string, parents: string[]): Promise<SetTagExtendsResult> {
+  return invoke<SetTagExtendsResult>('set_tag_extends', { tagId, parents })
+}
+
+/** The fields a tag has through the tags it extends, in its page's order. */
+export async function getInheritedTagFields(tag: string): Promise<InheritedTagField[]> {
+  return invoke<InheritedTagField[]>('get_inherited_tag_fields', { tag })
 }
 
 export async function renameTag(oldName: string, newName: string): Promise<void> {

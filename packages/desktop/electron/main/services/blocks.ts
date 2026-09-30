@@ -71,7 +71,7 @@ import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anch
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
 import { ensureTagColors } from './tag-colors.js'
-import { blocksAtOrBelow, extendedBy, inheritedTagFields, lineageOf, requiredFieldIds } from './tag-lineage.js'
+import { blocksAtOrBelow, extendedBy, inheritedTagFields, lineageOf, requiredFieldIds, tagsAtOrBelow } from './tag-lineage.js'
 import { reconcileBlockFields } from './tag-fields.js'
 import { setSourceTag, sourceOf } from './search-result-sources.js'
 
@@ -463,6 +463,21 @@ export function seedLineageTemplates(ctx: Ctx, blockId: string, tag: string, now
 }
 
 /**
+ * Give `tag`, and every tag below it, a `Fields` container when it inherits
+ * fields and has none (T7): its page lists the inherited fields there, at the
+ * top. A container is made when there is something to put in it, and an
+ * inherited field is something. The loader's pass 3b follows the same rule.
+ */
+export function ensureInheritedFieldsContainers(ctx: Ctx, tag: string, now: number): void {
+  const { db } = ctx
+  for (const t of tagsAtOrBelow(db, tag)) {
+    const tagBlockId = findTagBlock(ctx, t)
+    if (tagBlockId === null || getTagContainer(ctx, tagBlockId, FIELDS_KIND) !== null) continue
+    if (inheritedTagFields(db, t).length > 0) ensureTagContainer(ctx, tagBlockId, FIELDS_KIND, now)
+  }
+}
+
+/**
  * Wrapper around `findOrCreateTagBlock`. Used by TagView to know which block
  * to render the template-authoring outliner against. Idempotent — callers
  * can mount/unmount freely.
@@ -490,7 +505,6 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   // first time this tag is used, the block springs into existence).
   const hadTagBlock = findTagBlock(ctx, tag) !== null
   const tagBlockId = findOrCreateTagBlock(ctx, tag, now)
-  let seeded: string[] = []
   // Seed the template (the tag's `Template` container) onto the target. Template
   // content gets prepended even when the user has their own notes
   // underneath. Template-sourced blocks are marked via
@@ -499,7 +513,7 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   //
   // The templates come along the tag's lineage (T7), farthest ancestor
   // first, each copy marked with the tag whose Template it came from.
-  seeded = seedLineageTemplates(ctx, blockId, tag, now)
+  const seeded = seedLineageTemplates(ctx, blockId, tag, now)
   // A tag files the block in the Library (./library-filing.ts).
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
@@ -2920,7 +2934,10 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   // only through the load pass — on the next launch.
   const isBound = new Set(bound)
   const changed = isBound.size !== wasBound.size || [...isBound].some(p => !wasBound.has(p))
-  if (changed) reconcileBlockFields(db, blocksAtOrBelow(db, tag), now)
+  if (changed) {
+    reconcileBlockFields(db, blocksAtOrBelow(db, tag), now)
+    ensureInheritedFieldsContainers(ctx, tag, now)
+  }
 }
 
 /**

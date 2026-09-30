@@ -1,14 +1,20 @@
-import { TAG_COLOR_NAMES, type TagColorName } from '@aleph/shared'
+import { useRef, useState } from 'react'
+import { TAG_COLOR_NAMES, displayTagName, type TagColorName } from '@aleph/shared'
 import { useTagColors } from '../hooks/useTagColors.js'
+import { useTagExtends } from '../hooks/useTagExtends.js'
+import { localDataService } from '../services/local-data-service.js'
 import { tagTintVar } from '../lib/tag-tint.js'
-import { SettingRow, type Choice } from './PropertySettingsRows.js'
+import { SettingRow, SettingsBullet, type Choice } from './PropertySettingsRows.js'
+import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
+import { TagChip } from './TagChip.js'
 
-// A tag's settings, as rows inside the outline: one row, Colour
-// (docs/plans/tag-colours.md). Synthesised like a definition's rows
+// A tag's settings, as rows inside the outline: Colour
+// (docs/plans/tag-colours.md) and Extends (T7,
+// docs/plans/t7-tag-inheritance.md). Synthesised like a definition's rows
 // (`PropertySettingsRows`, D13), drawn wherever the tag's row is expanded
-// and under its hoisted title. The value is `● teal`, the dot in the tint
-// before the word; the popover offers the twelve, each with its dot. Twelve
-// is the point, so there is no picker beyond that.
+// and under its hoisted title. Colour's value is `● teal`, the dot in the
+// tint before the word; the popover offers the twelve, each with its dot.
+// Twelve is the point, so there is no picker beyond that.
 
 /** The dot in a colour's tint, before its name. */
 function Swatch({ color }: { color: TagColorName }) {
@@ -26,6 +32,77 @@ const COLOR_CHOICES: Choice<TagColorName | null>[] = TAG_COLOR_NAMES.map(color =
   text: colorLabel(color),
 }))
 
+/**
+ * The tags this one extends. The value is their chips, or "None", and it
+ * opens the shared picker (D21) in toggle mode: a pick adds a parent at the
+ * end, a pick on a chosen one takes it off, and the list stays open for the
+ * next. A tag below this one is listed muted and refuses the pick: it would
+ * close a loop. The tag itself isn't listed.
+ */
+function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
+  const { parents, below, setParents } = useTagExtends(tagId)
+  const [open, setOpen] = useState(false)
+  const valueRef = useRef<HTMLButtonElement>(null)
+  const blocked = new Set(below)
+
+  const load = async (query: string): Promise<PickerItem[]> => {
+    const tags = await localDataService.searchTags(query)
+    return tags
+      .filter(t => t !== tag)
+      .map(t => ({
+        id: t,
+        label: `#${displayTagName(t)}`,
+        ...(blocked.has(t)
+          ? {
+              muted: true,
+              title: `#${displayTagName(t)} extends #${displayTagName(tag)}`,
+              content: (
+                <span className="picker-item-row">
+                  <span className="picker-item-label">#{displayTagName(t)}</span>
+                  <span className="picker-item-meta">extends this</span>
+                </span>
+              ),
+            }
+          : {}),
+      }))
+  }
+
+  return (
+    <div className="settings-row">
+      <SettingsBullet />
+      <span className="settings-row-label">Extends</span>
+      <span className="settings-row-separator" aria-hidden="true">·</span>
+      <button
+        type="button"
+        ref={valueRef}
+        className="settings-row-value settings-row-value--tags"
+        onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
+        onMouseDown={(e) => e.stopPropagation()}
+        aria-haspopup="listbox"
+        aria-label={`Extends: ${parents.length === 0 ? 'None' : parents.map(p => `#${displayTagName(p)}`).join(', ')}`}
+      >
+        {parents.length === 0 ? 'None' : parents.map(p => <TagChip key={p} tag={p} readOnly />)}
+      </button>
+      {open && (
+        <PickerPopover
+          anchorEl={valueRef.current}
+          load={load}
+          isSelected={(item) => parents.includes(item.id)}
+          onPick={(item) => {
+            if (blocked.has(item.id)) return
+            void setParents(
+              parents.includes(item.id) ? parents.filter(p => p !== item.id) : [...parents, item.id],
+            )
+          }}
+          onClose={() => setOpen(false)}
+          placeholder="search tags"
+          emptyText="No other tags."
+        />
+      )}
+    </div>
+  )
+}
+
 export function TagSettingsRows({ tagId }: { tagId: string }) {
   const { byId, byName, setColor } = useTagColors()
   const tag = byId.get(tagId)
@@ -41,6 +118,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
         choices={COLOR_CHOICES}
         onPick={(next) => (next === null ? undefined : setColor(tagId, next))}
       />
+      {tag !== undefined && <ExtendsRow tagId={tagId} tag={tag} />}
     </div>
   )
 }

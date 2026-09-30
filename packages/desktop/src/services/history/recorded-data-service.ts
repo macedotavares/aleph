@@ -342,6 +342,10 @@ export class RecordedLocalDataService implements LocalDataService {
   listTagColors() { return this.raw.listTagColors() }
   // Choosing a colour is outside undo (docs/plans/tag-colours.md), like a pin.
   setTagColor(tagId: string, color: string) { return this.raw.setTagColor(tagId, color) }
+  getTagExtends(tagId: string) { return this.raw.getTagExtends(tagId) }
+  // Recorded by `recordSetTagExtends`, which has the receipt.
+  setTagExtends(tagId: string, parents: string[]) { return this.raw.setTagExtends(tagId, parents) }
+  getInheritedTagFields(tag: string) { return this.raw.getInheritedTagFields(tag) }
 
   // Tag DELETE is undoable, but not from here: one call removes the tag from
   // every carrier, unbinds every schema property and trashes the tag block,

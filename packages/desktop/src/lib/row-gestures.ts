@@ -73,6 +73,12 @@ export interface RowGestures {
    */
   deleteLabel?: string
   /**
+   * False where the row has nothing to delete: the menu's Delete is shown
+   * disabled. An inherited field (T7) is the tag's by another tag's binding,
+   * and the tree default would trash the definition.
+   */
+  canDelete?: boolean
+  /**
    * → and Tab on the row's read-only pill, in a table whose row this pill
    * begins: go to the next cell. The properties table sends its field name
    * to the field's first value, or to its + row when it has none.

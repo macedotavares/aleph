@@ -8,10 +8,10 @@
 // takes its empty field rows with it and leaves its template copies, as
 // removing a tag does.
 
-import type { InheritedTagField, SetTagExtendsResult } from '@aleph/shared'
+import type { InheritedTagField, SetTagExtendsResult, TagExtends } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { seedLineageTemplates } from './blocks.js'
+import { ensureInheritedFieldsContainers, seedLineageTemplates } from './blocks.js'
 import { reconcileBlockFields } from './tag-fields.js'
 import { blocksAtOrBelow, inheritedTagFields, parentsOf, tagsAtOrBelow, wouldCycle } from './tag-lineage.js'
 
@@ -37,9 +37,10 @@ function liveTagName(ctx: Ctx, tagId: string): string {
   return row.name
 }
 
-/** The names of the tags `tagId` extends, in its order. */
-export function getTagParents(ctx: Ctx, tagId: string): string[] {
-  return parentsOf(ctx.db, tagId)
+/** The tags `tagId` extends, in its order, and the tags below it. */
+export function getTagExtends(ctx: Ctx, tagId: string): TagExtends {
+  const tag = liveTagName(ctx, tagId)
+  return { parents: parentsOf(ctx.db, tagId), below: tagsAtOrBelow(ctx.db, tag).filter(t => t !== tag) }
 }
 
 /** The fields `tag` has through the tags it extends, in its page's order. */
@@ -90,6 +91,9 @@ export function setTagExtends(ctx: Ctx, tagId: string, parents: string[]): SetTa
       }
     }
     reconcileBlockFields(db, blocks, now)
+    // The inherited fields show in the tag's Fields, so a tag that has
+    // some now has one (and so does every tag below it).
+    ensureInheritedFieldsContainers(ctx, tag, now)
   })()
   seeded = [...new Set(seeded)]
 

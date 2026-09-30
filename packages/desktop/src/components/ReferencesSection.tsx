@@ -84,12 +84,13 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const hasClones = references.clonedInTotal > 0
   const hasProperties = references.appearsAsProperty.some((g) => g.total > 0)
   const hasUsedByTags = references.usedByTags.length > 0
+  const hasExtendedBy = references.extendedBy.length > 0
   // Drive visibility off the loaded entries — see useBlockReferences for
   // why we no longer trust `total` in isolation.
   const showUnlinked = (unlinkedMentions?.entries.length ?? 0) > 0
 
   if (
-    !hasMentions && !hasClones && !hasProperties && !hasUsedByTags &&
+    !hasMentions && !hasClones && !hasProperties && !hasUsedByTags && !hasExtendedBy &&
     !showUnlinked && !hasTagged
   ) {
     return null
@@ -161,6 +162,18 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
             title="Used by tags"
             entries={references.usedByTags}
             total={references.usedByTags.length}
+            defaultExpanded
+            onHoist={onHoist}
+            onNavigateAbsolute={onNavigateAbsolute}
+          />
+        )}
+
+        {hasExtendedBy && (
+          // The tags that extend this one (T7).
+          <ReferenceSubsection
+            title="Extended by"
+            entries={references.extendedBy}
+            total={references.extendedBy.length}
             defaultExpanded
             onHoist={onHoist}
             onNavigateAbsolute={onNavigateAbsolute}
