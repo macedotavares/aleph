@@ -381,7 +381,7 @@ models come out:
   **Answered 2026-09-30: no.** Any licence that keeps Aleph free software:
   MIT or Apache 2.0.
 - In the UI: a separate semantic mode, or one hybrid search box? The brief
-  suggests one box. Open.
+  suggests one box. **Answered 2026-09-30: one hybrid box.**
 
 Settled 2026-09-29: the feature goes in phase 1, near the end. Whether "no
 generative models" holds for all of Aleph is parked with AI
