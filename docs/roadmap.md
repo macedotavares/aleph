@@ -416,12 +416,23 @@ way.
 1. **S1 — Evaluation and packaging spike** (M). The script and the query
    set; both models; hybrid against semantic-only; FTS5 against Orama for
    keywords; `onnxruntime-node` unpacked from asar in a packaged build.
-   Decides the model and the keyword engine.
+   Decides the model and the keyword engine. *Evaluated 2026-09-30
+   ([`plans/s1-semantic-evaluation.md`](./plans/s1-semantic-evaluation.md)):
+   one document per block (the block, its parent and grandparent, its tags
+   and fields), FTS5 with a spelling fold for keywords, Orama out; the model
+   waits on the author's pick between granite-311m (best, 750 MB app) and
+   bekko-a8m (lighter, 575 MB).*
 2. **S2 — The embedding package and its index** (M). `packages/embeddings`
    behind its interface, in a utility process; the vector cache keyed by
-   (model, text hash), incremental, usable while it fills.
+   (model, text hash), incremental, usable while it fills. S1's harness
+   and document builder are in place; the spike's packaging notes are in
+   its plan.
 3. **S3 — Hybrid global search** (M). Rank fusion in Cmd+F, as one box or a
-   mode (decided above). Takes in the open global-search items.
+   mode (decided above). Takes in the open global-search items. **Decide
+   first:** how the box ranks. In S1 every fused ranking scored below
+   meaning alone (0.497 at best against 0.596), and meaning found the
+   exact-term queries unaided. Keep one box; settle what keyword search
+   adds (codes, rare names, quoted phrases) with queries written for it.
 4. **S4 — Meaning in search nodes** (S). A criterion that matches by
    meaning.
 

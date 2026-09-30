@@ -7,8 +7,9 @@ and the keyword engine." S1 also answers two of the roadmap's open notes,
 what one document is and what to do about spelling and accents, since both
 are measured the same way. Planned 2026-09-30.
 
-**Status: planned.** The two questions under Decide first were answered
-the same day, both as recommended.
+**Status: evaluated 2026-09-30; the model is yours to pick** (Decisions,
+at the end). The two questions under Decide first were answered the same
+day, both as recommended.
 
 ## Answered (Miguel, 2026-09-30)
 
@@ -204,3 +205,135 @@ about 200 MB more in the installer.
   `@orama/orama` as dev dependencies.
 - `.gitignore`: `eval-results/`.
 - This plan: Results and Decisions, once run.
+
+## Results (2026-09-30)
+
+Two runs on `showoff.org`: 2,888 blocks, 2,429 after every rule; 37
+queries with answers and one without. The reports are in
+`packages/desktop/eval-results/` (gitignored): `…18-05-59` has every
+candidate and granite-97m unquantized, `…18-15-15` the four candidates with
+weighted fusion and the time per block. A rerun can move an MRR by about
+0.01, since batches group texts differently. The groups are small (short
+note 3 queries, exact term 4, cross-language 5, needs parent 6, long
+content 8), so read them as direction.
+
+### The models, searching by meaning, `full` documents
+
+| Model | MRR | R@5 | R@10 | trap@5 | cross-language | needs parent | long content | short note | exact term |
+|---|---|---|---|---|---|---|---|---|---|
+| granite-311m | 0.596 | 67 | 75 | 27 | 0.71 | 0.51 | 0.66 | 0.06 | 1.00 |
+| granite-97m | 0.477 | 61 | 70 | 32 | 0.44 | 0.46 | 0.48 | 0.01 | 0.83 |
+| bekko-a8m | 0.459 | 61 | 67 | 41 | 0.55 | 0.27 | 0.71 | 0.48 | 0.88 |
+| e5-small | 0.391 | 40 | 55 | 30 | 0.22 | 0.39 | 0.51 | 0.05 | 0.79 |
+
+- granite-311m leads overall and across languages. Very short notes are
+  its weak spot: the three short-note queries find their answer at ranks
+  20, 41 and 11, where bekko finds them at 4, 5 and 1.
+- bekko is weak where the answer needs its parent (0.27).
+- Quantizing granite-97m to int8 costs 0.014 MRR (0.491 unquantized). On
+  this Mac the int8 build also runs slower than the unquantized one.
+- e5-small, the roadmap's first candidate, trails on every group but long
+  content.
+
+### What each costs, measured in the packaged app
+
+In an Electron utility process, embedding the 2,429 blocks the index would
+hold:
+
+| | bekko-a8m | granite-311m |
+|---|---|---|
+| Model and tokenizer on disk | 161 MB | 338 MB |
+| Compressed, as downloaded | 113 MB | 193 MB |
+| Load | 0.5 s | 0.8 s |
+| Per block | 1.5 ms | 14 ms |
+| First index at 100,000 blocks | about 2.5 min | about 25 min |
+| Memory after load, and at peak | 542 MB, 817 MB | 744 MB, 1.2 GB |
+
+`onnxruntime-node` adds 85 MB on disk (25 MB compressed) once the Linux and
+Windows binaries are pruned. The app today is 329 MB on disk and 144 MB
+compressed, so about 575 MB and 280 MB with bekko, about 750 MB and 360 MB
+with granite-311m. Later indexing is one block per edit, milliseconds.
+
+### What one document is
+
+MRR by variant, searching by meaning (and FTS5 with the fold):
+
+| | text | path | fields | full | subtree |
+|---|---|---|---|---|---|
+| granite-311m | 0.468 | 0.562 | 0.507 | **0.596** | 0.478 |
+| granite-97m | 0.400 | 0.460 | 0.435 | **0.477** | 0.373 |
+| bekko-a8m | 0.408 | 0.439 | 0.446 | **0.459** | 0.419 |
+| e5-small | 0.346 | 0.380 | 0.357 | **0.398** | 0.334 |
+| FTS5 with the fold | 0.144 | 0.190 | 0.179 | **0.228** | 0.186 |
+
+`full` wins everywhere: the block, its parent and grandparent, its tags and
+field values. The parent's heading lifts the queries that need it from 0.08
+to 0.40 with e5-small, and adding fields helps every model a little more.
+`subtree` loses for every model, granite's long window included: a node
+carrying its whole outline dilutes it. So one document per block, rows
+included, and long content is found through its rows: the long-content
+queries score 0.66 with granite-311m and 0.71 with bekko.
+
+### The rules
+
+With every rule on, granite-311m scores 0.596; with none, 0.565. No rule
+drops an answer. Each rule alone moves the scores by 0.002 at most, so they
+stay for the smaller index as much as for the scores. The bare-container
+rule spares tagged blocks and blocks with fields (it first dropped people
+and projects with two-word names).
+
+### Keyword search
+
+FTS5 scores 0.207, with the spelling fold 0.228. Orama scores 0.098, with
+the fold 0.122. FTS5 is already in the index, and wins.
+
+### Fused search
+
+Every fused run scores below meaning alone, at every weight and depth
+tried. granite-311m alone scores 0.596; fused with FTS5 at a quarter weight
+on its top 20, 0.497; at full weight on its top 200, 0.344. The same holds
+for every model. Meaning alone already finds the four exact-term queries at
+rank 1 with granite-311m ("AA-00-ZZ", "autocarro 727"), and the keyword half
+alone reaches 0.23. On this query set, the keyword list adds noise and
+nothing else. That questions how the one box ranks, answered 2026-09-30 as
+"keyword and meaning fused". The box can stay one; what goes into its
+ranking is for S3 to settle, with queries of its own for what meaning
+misses (codes, rare names, quoted phrases).
+
+### The query with no answer
+
+"receita de bacalhau com natas" has no answer, and its top cosine sits
+above the top cosine of every answered query (granite-311m) or 89% of them
+(bekko). A score threshold can't say "nothing matches".
+
+### The packaging spike
+
+In the worktree `s1-spike`, thrown away after. What it took:
+
+- `@aleph/embeddings`, `onnxruntime-node` and `@huggingface/tokenizers` as
+  dependencies of the desktop app; `@aleph/embeddings` in
+  `externalizeDepsPlugin`'s exclude list, as the other workspace packages
+  are (TypeScript source); a second main-process entry, `embed-worker`,
+  for the utility process.
+- `electron-builder.yml`: `onnxruntime-node` in `asarUnpack`; its
+  `bin/napi-v6/linux` and `win32` folders excluded from `files`; the models
+  in `extraResources`, read from `process.resourcesPath`.
+- `utilityProcess.fork()` on the worker, with `parentPort` messages.
+- `onnxruntime-node` is N-API, so `npmRebuild` leaves it alone. It ships
+  macOS binaries for arm64 only, which the no-Intel decision covers.
+
+## Decisions
+
+1. **One document per block, the `full` variant, every rule on.** Settled
+   by the numbers.
+2. **FTS5 for keywords, with the spelling fold.** Orama is out.
+3. **How the one box ranks**: open for S3, above.
+4. **The model: yours.** Recommended: granite-311m. It leads by 30% on MRR,
+   and most where semantic search earns its place: across languages (0.71
+   against bekko's 0.55) and where the answer needs its parent (0.51
+   against 0.27). Its costs against bekko: about 180 MB more on disk (80 MB
+   more to download), a first index of about 25 minutes at 100,000 blocks
+   in the background, and 1.2 GB at peak while it indexes. bekko is the
+   pick if size and indexing time weigh more, and it finds very short notes
+   far better (three queries).
+

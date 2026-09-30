@@ -73,14 +73,15 @@ export function summarize(scores: readonly QueryScore[]): Summary {
   }
 }
 
-/** Reciprocal rank fusion of ranked lists of IDs. */
-export function fuse(lists: ReadonlyArray<readonly string[]>, k = 60): string[] {
+/** Reciprocal rank fusion of ranked lists of IDs, each list with its weight (1 by default). */
+export function fuse(lists: ReadonlyArray<readonly string[]>, k = 60, weights: readonly number[] = []): string[] {
   const score = new Map<string, number>()
   const firstSeen = new Map<string, number>()
   let order = 0
-  for (const list of lists) {
+  for (const [l, list] of lists.entries()) {
+    const w = weights[l] ?? 1
     list.forEach((id, i) => {
-      score.set(id, (score.get(id) ?? 0) + 1 / (k + i + 1))
+      score.set(id, (score.get(id) ?? 0) + w / (k + i + 1))
       if (!firstSeen.has(id)) firstSeen.set(id, order++)
     })
   }

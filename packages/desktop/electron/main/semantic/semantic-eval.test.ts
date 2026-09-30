@@ -85,6 +85,13 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
     const texts = new Map<DocumentVariant, string[]>(
       DOCUMENT_VARIANTS.map((v) => [v, docs.map((d) => documentText(d, v))]),
     )
+    // The block texts an index would hold, for measuring a model's memory in
+    // a process of its own (the packaging spike). Personal content: the
+    // folder is gitignored.
+    mkdirSync(OUT, { recursive: true })
+    writeFileSync(join(OUT, 'block-texts.json'), JSON.stringify(
+      docs.filter((d) => d.excludedBy.length === 0).map((d) => documentText(d, 'full')),
+    ))
 
     // ---- the queries, with every copy of an answer ---------------------
     const byText = new Map<string, string[]>()
@@ -125,7 +132,10 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
      * per query over every document; a fused run names the two it fuses, and
      * fuses them after the rules have dropped what they drop.
      */
-    type Run = { mode: string; engine: string; variant: DocumentVariant; lists?: Map<string, number[]>; parts?: [string, string]; keywordDepth?: number }
+    type Run = {
+      mode: string; engine: string; variant: DocumentVariant; lists?: Map<string, number[]>
+      parts?: [string, string]; keywordDepth?: number; keywordWeight?: number
+    }
     const runs = new Map<string, Run>()
     const rankingFor = (run: Run, q: string, rs: RuleSet): string[] =>
       run.parts === undefined
@@ -133,7 +143,7 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
         : fuse([
             rankingFor(runs.get(run.parts[0])!, q, rs).slice(0, 200),
             rankingFor(runs.get(run.parts[1])!, q, rs).slice(0, run.keywordDepth ?? 200),
-          ])
+          ], 60, [1, run.keywordWeight ?? 1])
 
     // ---- keyword --------------------------------------------------------
     for (const variant of DOCUMENT_VARIANTS) {
@@ -157,24 +167,29 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
       const spec = CANDIDATES[key]
       if (spec === undefined) throw new Error(`unknown model ${key}`)
       const { dir, bytes } = await ensureModel(spec)
-      const rss0 = process.memoryUsage().rss
       let t = performance.now()
       // A block's subtree can be the whole corpus (the Library's is); past a
       // few thousand tokens, full attention needs tens of gigabytes.
       const embedder = await createOnnxEmbedder(spec, dir, { batchTokens: 8192, maxTokens: MAX_TOKENS })
       const loadMs = performance.now() - t
-      const rssLoaded = process.memoryUsage().rss
 
-      const unique = [...new Set(DOCUMENT_VARIANTS.flatMap((v) => texts.get(v)!))]
-      let peak = rssLoaded
-      const sampler = setInterval(() => { peak = Math.max(peak, process.memoryUsage().rss) }, 20)
-      t = performance.now()
+      // The `full` variant first, timed alone: it's what an index would
+      // hold, one block each. The long subtree texts would skew the time.
       const vectors = new Map<string, Float32Array>()
-      for (let i = 0; i < unique.length; i += 256) {
-        const chunk = unique.slice(i, i + 256)
-        const out = await embedder.embed(chunk, 'document')
-        chunk.forEach((text, k) => vectors.set(text, out[k]!))
+      const embedAll = async (list: string[]) => {
+        for (let i = 0; i < list.length; i += 256) {
+          const chunk = list.slice(i, i + 256)
+          const out = await embedder.embed(chunk, 'document')
+          chunk.forEach((text, k) => vectors.set(text, out[k]!))
+        }
       }
+      const blockTexts = [...new Set(texts.get('full')!)]
+      t = performance.now()
+      await embedAll(blockTexts)
+      const blockMs = performance.now() - t
+      const unique = [...new Set(DOCUMENT_VARIANTS.flatMap((v) => texts.get(v)!))].filter((x) => !vectors.has(x))
+      t = performance.now()
+      await embedAll(unique)
       const embedMs = performance.now() - t
       const qTimes: number[] = []
       const qVectors = new Map<string, Float32Array>()
@@ -183,16 +198,16 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
         qVectors.set(q.id, (await embedder.embed([q.query], 'query'))[0]!)
         qTimes.push(performance.now() - t0)
       }
-      clearInterval(sampler)
       await embedder.dispose()
 
       const docsOnce = texts.get('text')!.length
       qTimes.sort((a, b) => a - b)
+      // Memory is left to the packaging spike: models run one after another
+      // in this process, so its RSS mixes them.
       perf.push({
-        model: spec.id, licence: spec.licence, 'ONNX file': `${Math.round(bytes / 1e6)} MB`,
-        load: ms(loadMs), 'memory after load': `${Math.round((rssLoaded - rss0) / 1e6)} MB`,
-        'peak while embedding': `${Math.round((peak - rss0) / 1e6)} MB`,
-        texts: unique.length, 'embed all': ms(embedMs), 'per text': `${(embedMs / unique.length).toFixed(1)} ms`,
+        model: spec.id, licence: spec.licence, 'ONNX file': `${Math.round(bytes / 1e6)} MB`, load: ms(loadMs),
+        blocks: blockTexts.length, 'embed blocks (full)': ms(blockMs), 'per block': `${(blockMs / blockTexts.length).toFixed(1)} ms`,
+        'other variants': `${unique.length} texts, ${ms(embedMs)}`,
         'query (median)': ms(qTimes[Math.floor(qTimes.length / 2)]!), documents: docsOnce,
       })
 
@@ -223,13 +238,15 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
 
     // ---- fused ----------------------------------------------------------
     for (const [mKey, m] of [...runs].filter(([, r]) => r.mode === 'meaning')) {
-      // The keyword list whole, or only its top 20: past the first few, an
-      // ORed query's matches share little more than common words.
-      for (const kw of ['fts5', 'orama']) {
-        for (const depth of [200, 20]) {
-          const engine = `${m.engine} + ${kw}${depth === 20 ? '@20' : ''}`
+      // FTS5 with the fold, the better keyword engine by a margin. Its list
+      // whole or its top 20 (past the first few, an ORed query's matches
+      // share little more than common words), at full weight or less.
+      for (const depth of [200, 20]) {
+        for (const weight of [1, 0.5, 0.25]) {
+          const engine = `${m.engine} + fts5+fold${depth === 20 ? '@20' : ''}${weight === 1 ? '' : ` ×${weight}`}`
           runs.set(`hybrid|${engine}|${m.variant}`, {
-            mode: 'hybrid', engine, variant: m.variant, parts: [mKey, `keyword|${kw}|${m.variant}`], keywordDepth: depth,
+            mode: 'hybrid', engine, variant: m.variant, parts: [mKey, `keyword|fts5+fold|${m.variant}`],
+            keywordDepth: depth, keywordWeight: weight,
           })
         }
       }
