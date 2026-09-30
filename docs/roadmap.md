@@ -214,7 +214,10 @@ it is.
 
 **Open for the planning pass**: what unticking restores when the field had
 no prior value, and whether a tag-driven task can be un-tasked on a single
-node without removing the tag.
+node without removing the tag. **Answered 2026-09-30**, with four more, in
+[`plans/t9-tag-driven-tasks.md`](./plans/t9-tag-driven-tasks.md): an untick
+always sets the tag's Not done value (the field's first option by default);
+one block can lose its box and keep the tag; the nearest tag decides.
 
 **From T7** (`plans/t7-tag-inheritance.md`): a task-making tag makes the
 blocks of every tag below it tasks too, read through `tag_lineage`. The
