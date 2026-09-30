@@ -18,6 +18,7 @@ import * as graph from '../services/graph.js'
 import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
+import * as tagExtends from '../services/tag-extends.js'
 import * as adhoc from '../services/adhoc-properties.js'
 import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
@@ -58,6 +59,9 @@ export const HANDLERS: Record<string, Handler> = {
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
   set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
+  get_tag_parents: (c, x) => tagExtends.getTagParents(c, a(x, 'tagId')),
+  set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
+  get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),
   search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blocks.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),

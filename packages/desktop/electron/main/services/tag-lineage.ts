@@ -1,0 +1,293 @@
+// Tag inheritance (T7, docs/plans/t7-tag-inheritance.md): the reads.
+//
+// A tag extends other tags, kept in `tag_extends` by the tag blocks' ids and
+// written to the tag's drawer as `:EXTENDS:`. A child tag has its parents'
+// fields and template, and its blocks count as the parents' wherever a tag
+// stands for a set of blocks (search, "Tagged with this", counts).
+//
+// This file reads the graph and answers the questions the services ask of
+// it, from the database alone, so the loader can use it too. The writes live
+// in `tag-extends.ts`. SQL that needs the lineage inside a larger query reads
+// the `tag_lineage` and `effective_tag_properties` views (V27) instead.
+
+import type { Database } from 'better-sqlite3'
+import { randomUUID } from 'node:crypto'
+import { TAGS_BLOCK_ID } from '@aleph/org'
+import type { InheritedTagField } from '@aleph/shared'
+import { positionAfterLast } from './positions.js'
+
+/** The live tags and the links between them. */
+interface TagGraph {
+  nameOf: Map<string, string>
+  idOf: Map<string, string>
+  /** Tag id -> its live parents' ids, in the order the tag lists them. */
+  parents: Map<string, string[]>
+  /** Tag id -> the live tags that extend it, in placement order. */
+  children: Map<string, string[]>
+}
+
+/**
+ * Live: a named block placed directly under Tags and absent from `trash`,
+ * the rule `tag_colors` and the V27 views follow. A trashed tag keeps its
+ * links, so an undo brings them back, and counts for nothing meanwhile.
+ */
+function readGraph(db: Database): TagGraph {
+  const tags = db
+    .prepare(
+      'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash) " +
+        'ORDER BY p.position ASC',
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+  const nameOf = new Map(tags.map(t => [t.id, t.name]))
+  const idOf = new Map(tags.map(t => [t.name, t.id]))
+  const parents = new Map<string, string[]>()
+  const children = new Map<string, string[]>()
+  const edges = db
+    .prepare('SELECT tag_id, parent_id FROM tag_extends ORDER BY tag_id, position ASC')
+    .all() as Array<{ tag_id: string; parent_id: string }>
+  for (const e of edges) {
+    if (!nameOf.has(e.tag_id) || !nameOf.has(e.parent_id)) continue
+    const up = parents.get(e.tag_id)
+    if (up) up.push(e.parent_id)
+    else parents.set(e.tag_id, [e.parent_id])
+  }
+  for (const t of tags) {
+    for (const p of parents.get(t.id) ?? []) {
+      const down = children.get(p)
+      if (down) down.push(t.id)
+      else children.set(p, [t.id])
+    }
+  }
+  return { nameOf, idOf, parents, children }
+}
+
+/**
+ * Breadth-first from `start` along `next`, each tag once at its shortest
+ * distance, in the order met. A visited set, so a cycle can't loop.
+ */
+function walk(start: string, next: (id: string) => string[]): Array<{ id: string; depth: number }> {
+  const out: Array<{ id: string; depth: number }> = [{ id: start, depth: 0 }]
+  const seen = new Set([start])
+  for (let i = 0; i < out.length; i++) {
+    const { id, depth } = out[i]!
+    for (const n of next(id)) {
+      if (seen.has(n)) continue
+      seen.add(n)
+      out.push({ id: n, depth: depth + 1 })
+    }
+  }
+  return out
+}
+
+/**
+ * The tags `tag` inherits from and itself, farthest first: the order its
+ * blocks take their fields and templates in. Tags at one distance keep the
+ * order they were reached in, which follows each tag's own list. Just
+ * `[tag]` for a tag that extends nothing, and for a name with no live tag
+ * block.
+ */
+export function lineageOf(db: Database, tag: string): Array<{ tag: string; depth: number }> {
+  const g = readGraph(db)
+  const id = g.idOf.get(tag)
+  if (id === undefined) return [{ tag, depth: 0 }]
+  const met = walk(id, t => g.parents.get(t) ?? [])
+  // Stable: equal depths keep the order they were met in.
+  return met
+    .map((m, i) => ({ ...m, i }))
+    .sort((a, b) => b.depth - a.depth || a.i - b.i)
+    .map(m => ({ tag: g.nameOf.get(m.id)!, depth: m.depth }))
+}
+
+/** `tag` and every tag below it, by name: the tags whose blocks count as its. */
+export function tagsAtOrBelow(db: Database, tag: string): string[] {
+  const g = readGraph(db)
+  const id = g.idOf.get(tag)
+  if (id === undefined) return [tag]
+  return walk(id, t => g.children.get(t) ?? []).map(m => g.nameOf.get(m.id)!)
+}
+
+/** The blocks carrying `tag` or any tag below it, each once. */
+export function blocksAtOrBelow(db: Database, tag: string): string[] {
+  const tags = tagsAtOrBelow(db, tag)
+  const holders = tags.map(() => '?').join(', ')
+  return db
+    .prepare(`SELECT DISTINCT block_id FROM block_tags WHERE tag IN (${holders})`)
+    .pluck()
+    .all(...tags) as string[]
+}
+
+/** The names of the tags `tagId` extends, in its order. Live ones only. */
+export function parentsOf(db: Database, tagId: string): string[] {
+  const g = readGraph(db)
+  return (g.parents.get(tagId) ?? []).map(p => g.nameOf.get(p)!)
+}
+
+/** The ids of the live tags that extend `tagId` directly, in placement order. */
+export function extendedBy(db: Database, tagId: string): string[] {
+  return readGraph(db).children.get(tagId) ?? []
+}
+
+/**
+ * Whether `parentId` is `tagId` or a tag below it, where extending it would
+ * close a cycle. The check moves make with `isInsideItself`.
+ */
+export function wouldCycle(db: Database, tagId: string, parentId: string): boolean {
+  if (tagId === parentId) return true
+  const g = readGraph(db)
+  return walk(tagId, t => g.children.get(t) ?? []).some(m => m.id === parentId)
+}
+
+interface Binding {
+  property_id: string
+  required: number
+}
+
+function bindingsOf(db: Database, tag: string): Binding[] {
+  return db
+    .prepare('SELECT property_id, required FROM tag_properties WHERE tag = ? ORDER BY position ASC')
+    .all(tag) as Binding[]
+}
+
+/**
+ * The fields `tag` has through the tags it extends, in the order its page
+ * shows them: farthest ancestor first, each tag's in its `Fields` order. On a
+ * field bound more than once up the lineage, the nearest binding decides:
+ * its tag is `fromTag`, its flag is the field's, and the field sits where
+ * that tag lists it. Two nearest bindings at one depth, through two parents:
+ * the first met names it, and it is required if either is. A field the tag
+ * binds itself is its own and never listed here.
+ */
+export function inheritedTagFields(db: Database, tag: string): InheritedTagField[] {
+  const lineage = lineageOf(db, tag).filter(l => l.depth > 0)
+  if (lineage.length === 0) return []
+  const own = new Set(bindingsOf(db, tag).map(b => b.property_id))
+  const byTag = lineage.map(l => ({ ...l, bindings: bindingsOf(db, l.tag) }))
+  const nearest = new Map<string, number>()
+  const required = new Map<string, boolean>()
+  for (const l of byTag) {
+    for (const b of l.bindings) {
+      const d = nearest.get(b.property_id)
+      if (d === undefined || l.depth < d) {
+        nearest.set(b.property_id, l.depth)
+        required.set(b.property_id, b.required !== 0)
+      } else if (l.depth === d && b.required !== 0) {
+        required.set(b.property_id, true)
+      }
+    }
+  }
+  const out: InheritedTagField[] = []
+  const listed = new Set<string>()
+  for (const l of byTag) {
+    for (const b of l.bindings) {
+      if (own.has(b.property_id) || listed.has(b.property_id)) continue
+      if (nearest.get(b.property_id) !== l.depth) continue
+      listed.add(b.property_id)
+      out.push({ propertyId: b.property_id, fromTag: l.tag, required: required.get(b.property_id)! })
+    }
+  }
+  return out
+}
+
+/**
+ * The fields some tag of `blockId` marks Required, by the nearest binding up
+ * each tag's lineage: a child that binds a field itself decides its flag.
+ * Read in code, since a recursive view inside a per-row `EXISTS` cost the
+ * block's properties read five times its time; a workspace with no
+ * `tag_extends` rows reads the tags' own bindings alone.
+ */
+export function requiredFieldIds(db: Database, blockId: string): Set<string> {
+  const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(blockId) as string[]
+  const out = new Set<string>()
+  if (tags.length === 0) return out
+  const inherits = db.prepare('SELECT 1 FROM tag_extends LIMIT 1').get() !== undefined
+  for (const tag of tags) {
+    for (const b of bindingsOf(db, tag)) if (b.required !== 0) out.add(b.property_id)
+    if (!inherits) continue
+    for (const f of inheritedTagFields(db, tag)) if (f.required) out.add(f.propertyId)
+  }
+  return out
+}
+
+/**
+ * Every field a block carrying `tag` has: the inherited ones first, then the
+ * tag's own, in `Fields` order. The order new rows are seeded in.
+ */
+export function effectiveFieldIds(db: Database, tag: string): string[] {
+  return [
+    ...inheritedTagFields(db, tag).map(f => f.propertyId),
+    ...bindingsOf(db, tag).map(b => b.property_id),
+  ]
+}
+
+/** A tag heading's `:EXTENDS:` as read, before any tag name is resolved. */
+export interface PendingExtends {
+  tagId: string
+  names: string[]
+}
+
+/**
+ * The loader's half: resolve each tag's `:EXTENDS:` names to tag blocks and
+ * fill `tag_extends`. Runs once every tag block is in the index and before
+ * any tag is renamed, so a name means what the file says.
+ *
+ * - A name that matches no tag creates the tag block, as a tag in a headline
+ *   does. Its colour comes with the load's colour pass.
+ * - A tag named twice, or naming itself, keeps one link or none.
+ * - A cycle only an edit outside Aleph can write. Tags are walked in file
+ *   order and a link that would close one is dropped; the next save writes
+ *   the file without it.
+ *
+ * Then rows the tree pass read as ad hoc, because the tag carrying them
+ * binds the field only through a parent, become the tag's rows.
+ */
+export function loadTagExtends(db: Database, pending: PendingExtends[], now: number): void {
+  if (pending.length === 0) return
+  const tagIdByName = new Map(
+    (
+      db
+        .prepare(
+          'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+            "WHERE p.parent_id = ? AND b.content != ''",
+        )
+        .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+    ).map(r => [r.name, r.id]),
+  )
+  const insertBlock = db.prepare(
+    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
+  )
+  const insertPlacement = db.prepare(
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+  const resolve = (name: string): string => {
+    const found = tagIdByName.get(name)
+    if (found !== undefined) return found
+    const id = randomUUID()
+    insertBlock.run(id, name, now, now)
+    insertPlacement.run(randomUUID(), id, TAGS_BLOCK_ID, positionAfterLast(db, TAGS_BLOCK_ID), now)
+    tagIdByName.set(name, id)
+    return id
+  }
+  const up = new Map<string, string[]>()
+  const reaches = (from: string, to: string): boolean =>
+    walk(from, t => up.get(t) ?? []).some(m => m.id === to)
+  const insert = db.prepare('INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)')
+  for (const { tagId, names } of pending) {
+    const kept: string[] = []
+    for (const name of names) {
+      const parentId = resolve(name)
+      if (parentId === tagId || kept.includes(parentId)) continue
+      // Linking tag -> parent closes a cycle when the parent already
+      // reaches the tag.
+      if (reaches(parentId, tagId)) continue
+      kept.push(parentId)
+      up.set(tagId, kept)
+    }
+    kept.forEach((parentId, i) => insert.run(tagId, parentId, i))
+  }
+  db.prepare(
+    "UPDATE block_properties SET source = 'tag' WHERE source = 'adhoc' AND EXISTS (" +
+      'SELECT 1 FROM block_tags bt JOIN effective_tag_properties e ON e.tag = bt.tag ' +
+      'WHERE bt.block_id = block_properties.block_id AND e.property_id = block_properties.property_id)',
+  ).run()
+}

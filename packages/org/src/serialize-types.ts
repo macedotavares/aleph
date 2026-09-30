@@ -74,6 +74,12 @@ export interface SerializeData {
    * the tag-block writer alone; a tag with none is absent.
    */
   tagColors: Map<string, string>
+  /**
+   * Tag block id -> the names of the tags it extends, in order
+   * (docs/plans/t7-tag-inheritance.md). Written by the tag-block writer
+   * alone; a tag that extends none is absent.
+   */
+  tagExtends: Map<string, string[]>
   /** The lines before the first heading, each ending in a newline, or ''. */
   preamble: string
 }
@@ -99,6 +105,7 @@ export function emptySerializeData(): SerializeData {
     closedAt: new Map(),
     planning: new Map(),
     tagColors: new Map(),
+    tagExtends: new Map(),
     preamble: '',
   }
 }

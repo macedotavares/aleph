@@ -227,9 +227,9 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
 
 /**
  * For each tag block among `blockIds` (placed directly under Tags), how many
- * live blocks carry the tag: the "Tagged with this" section of its
- * References (`getBlocksByTag`), which a reference count takes in so the
- * tag's row shows it. Other blocks are absent.
+ * live blocks carry the tag or a tag that extends it (T7): the "Tagged with
+ * this" section of its References (`getBlocksByTag`), which a reference
+ * count takes in so the tag's row shows it. Other blocks are absent.
  */
 export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, number> {
   const out = new Map<string, number>()
@@ -239,7 +239,8 @@ export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, num
     ctx,
     `SELECT t.id, COUNT(DISTINCT bt.block_id) FROM blocks t
        JOIN placements tp ON tp.block_id = t.id AND tp.parent_id = ?
-       JOIN block_tags bt ON bt.tag = t.content
+       JOIN tag_lineage l ON l.ancestor = t.content
+       JOIN block_tags bt ON bt.tag = l.tag
        WHERE t.id IN (${marks})
          AND bt.block_id NOT IN (SELECT block_id FROM trash)
          AND EXISTS (SELECT 1 FROM placements cp WHERE cp.block_id = bt.block_id)
@@ -1737,6 +1738,42 @@ export function getBlockReferences(
     ancestors: [{ blockId: TAGS_BLOCK_ID, content: 'Tags' }],
   }))
 
+  // --- 8. Tags that extend this one (T7), when this block is a tag ---
+  const extendedBy: ReferenceEntry[] = (
+    rawAll(
+      ctx,
+      'SELECT t.id, t.content, t.type, t.kind, t.created_at, t.updated_at, ' +
+        '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference ' +
+        'FROM tag_extends e ' +
+        'JOIN blocks t ON t.id = e.tag_id ' +
+        'JOIN placements pl ON pl.block_id = t.id AND pl.parent_id = ? ' +
+        "WHERE e.parent_id = ? AND t.content != '' AND t.id NOT IN (SELECT block_id FROM trash) " +
+        'ORDER BY pl.position ASC',
+      TAGS_BLOCK_ID,
+      blockId,
+    )
+  ).map((r) => ({
+    block: toBlock({
+      id: r[0] as string,
+      content: r[1] as string,
+      type: r[2] as string | null,
+      kind: r[3] as string | null,
+      created_at: r[4] as number,
+      updated_at: r[5] as number,
+    }),
+    placement: toPlacement({
+      id: r[6] as string,
+      block_id: r[7] as string,
+      parent_id: r[8] as string | null,
+      position: r[9] as string,
+      created_at: r[10] as number,
+      is_reference: r[11] as number,
+    }),
+    placementCount: 1,
+    referenceCount: 0,
+    ancestors: [{ blockId: TAGS_BLOCK_ID, content: 'Tags' }],
+  }))
+
   return {
     mentionedIn,
     mentionedInTotal,
@@ -1744,6 +1781,7 @@ export function getBlockReferences(
     clonedInTotal,
     appearsAsProperty,
     usedByTags,
+    extendedBy,
   }
 }
 

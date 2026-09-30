@@ -173,15 +173,23 @@ export function translate(node: FilterNode, params: string[]): string {
           // Empty set: nothing carries one of no tags — same as has-any
           // on a property.
           if (tags.length === 0) return '1=0'
-          params.push(...tags)
+          // A block tagged with a tag that extends one of these counts as
+          // one of its blocks (T7, docs/plans/t7-tag-inheritance.md).
+          params.push(...tags, ...tags)
           const holders = tags.map(() => '?').join(', ')
-          return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag IN (${holders}))`
+          return (
+            'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id ' +
+            `AND (bt.tag IN (${holders}) OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor IN (${holders}))))`
+          )
         }
         case 'has-all': {
           if (tags.length === 0) return '1=1'
           const parts = tags.map((t) => {
-            params.push(t)
-            return 'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND bt.tag = ?)'
+            params.push(t, t)
+            return (
+              'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id ' +
+              'AND (bt.tag = ? OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor = ?)))'
+            )
           })
           return `(${parts.join(' AND ')})`
         }

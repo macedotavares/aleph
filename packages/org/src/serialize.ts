@@ -235,6 +235,10 @@ function writeBlock(
       // never written back.
       const color = data.tagColors.get(tagBlockId)
       if (color !== undefined && color !== '') out.push(`:COLOR: ${color}\n`)
+      // The tags it extends, after its colour, by their names at this save
+      // (docs/plans/t7-tag-inheritance.md).
+      const parents = data.tagExtends.get(tagBlockId) ?? []
+      if (parents.length > 0) out.push(`:EXTENDS: ${parents.join(' ')}\n`)
       out.push(':END:\n')
       for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
       // A tag's children are its `Fields` and `Template` containers, which

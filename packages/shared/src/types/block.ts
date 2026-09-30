@@ -375,6 +375,32 @@ export interface TagUsage {
   blockCount: number
   /** Search nodes whose saved query filters on it. */
   searchNodeCount: number
+  /** Tags that extend it (T7), which lose what they inherit from it. */
+  extendedByCount: number
+}
+
+/**
+ * A field a tag has through a tag it extends (T7,
+ * docs/plans/t7-tag-inheritance.md). A tag's inherited fields come in the
+ * order its page shows them: the farthest ancestor's first, each tag's in its
+ * `Fields` order. A field the tag binds itself is never inherited.
+ */
+export interface InheritedTagField {
+  propertyId: string
+  /** The nearest tag up the lineage whose `Fields` binds it. */
+  fromTag: string
+  /** Its Required flag, from that nearest binding. */
+  required: boolean
+}
+
+/** What `set_tag_extends` changed, so the caller can record the inverse. */
+export interface SetTagExtendsResult {
+  /** The names the tag extended before, in order. */
+  before: string[]
+  /** And after. */
+  after: string[]
+  /** The Template rows the change copied onto blocks; undo takes them away. */
+  seeded: string[]
 }
 
 /**
@@ -574,6 +600,11 @@ export interface BlockReferences {
    * render through the row primitive like everything else.
    */
   usedByTags: ReferenceEntry[]
+  /**
+   * The tag blocks that extend this one (T7). Only populated when the hoisted
+   * block is a tag.
+   */
+  extendedBy: ReferenceEntry[]
 }
 
 export interface UnlinkedMentions {

@@ -224,7 +224,7 @@ describe('getTagUsage', () => {
     q.run('s2', '{"kind":"and","clauses":[{"kind":"tag","tag":"album"},{"kind":"tag","tag":"jazz"}]}')
     q.run('s3', '{"kind":"tag","tag":"jazz"}')
 
-    expect(getTagUsage(ctx, 'album')).toEqual({ blockCount: 2, searchNodeCount: 2 })
+    expect(getTagUsage(ctx, 'album')).toEqual({ blockCount: 2, searchNodeCount: 2, extendedByCount: 0 })
   })
 
   it('ignores a query it cannot parse', () => {
@@ -232,6 +232,6 @@ describe('getTagUsage', () => {
     db.prepare(
       'INSERT INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, 0)',
     ).run('s1', 'not json')
-    expect(getTagUsage(ctx, 'album')).toEqual({ blockCount: 0, searchNodeCount: 0 })
+    expect(getTagUsage(ctx, 'album')).toEqual({ blockCount: 0, searchNodeCount: 0, extendedByCount: 0 })
   })
 })

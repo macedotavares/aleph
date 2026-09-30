@@ -61,6 +61,13 @@ export interface OrgBlock {
    */
   color: string | null
   /**
+   * `:EXTENDS:`, the tags a tag block extends (docs/plans/t7-tag-inheritance.md),
+   * by name, in the order written. A tag's name has no spaces, so the list is
+   * space-separated. Read on any heading; the loader keeps it only on a block
+   * directly under Tags, and the writer emits it only there.
+   */
+  extends: string[]
+  /**
    * The body lines under the heading, as the block's note (O6): unescaped and
    * normalised by `normalizeNote`. Empty when there are none.
    */
@@ -109,6 +116,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'TEMPLATE_TAG',
   'TEMPLATE_SOURCE',
   'COLOR',
+  'EXTENDS',
 ]
 
 // The container kinds are defined in `@aleph/shared` (rule §3: the type is

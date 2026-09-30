@@ -42,6 +42,7 @@ import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
+import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { positionAfterLast } from '../services/positions.js'
 
 export interface LoadOptions {
@@ -108,6 +109,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'property_definitions',
       'block_search_queries',
       'tag_colors',
+      'tag_extends',
       'placements',
       'blocks',
       'org_preamble',
@@ -189,15 +191,17 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       ).map(r => `${r.tag}|${r.property_id}`),
     )
 
+    const pendingExtends: PendingExtends[] = []
     loadBlockTree(db, blocks, now, {
       propDefIds,
       propDefNames,
       propSlugToIds,
       tagPropSet,
       propDefIdByBlock,
+      pendingExtends,
     })
 
-    runRepairPasses(db, now, trashedSet, opts)
+    runRepairPasses(db, now, trashedSet, opts, pendingExtends)
   })
 
   run()
@@ -450,6 +454,11 @@ interface PropLookups {
   tagPropSet: Set<string>
   /** Definition heading -> the id pass 1 gave it. See {@link loadPropertyDefinitions}. */
   propDefIdByBlock: Map<OrgBlock, string>
+  /**
+   * Filled by the tree pass: each tag heading's `:EXTENDS:` names, in file
+   * order, for the repair passes to resolve once every tag is in.
+   */
+  pendingExtends: PendingExtends[]
 }
 
 function loadBlockTree(
@@ -687,6 +696,11 @@ function loadBlockTree(
       // unset, and the repair pass assigns one the next save writes.
       if (parentId === TAGS_BLOCK_ID && isTagColorName(block.color)) {
         insertTagColor.run(blockId, block.color)
+      }
+      // The tags it extends (docs/plans/t7-tag-inheritance.md), kept on a
+      // block directly under Tags and resolved once every tag is read.
+      if (parentId === TAGS_BLOCK_ID && block.extends.length > 0) {
+        lookups.pendingExtends.push({ tagId: blockId, names: block.extends })
       }
     }
 
@@ -952,10 +966,17 @@ function runRepairPasses(
   now: number,
   trashedSet: Set<string>,
   opts: LoadOptions,
+  pendingExtends: PendingExtends[],
 ): void {
   // 1. The org file is the source of truth: a heading that came back overrides
   //    its trash record, e.g. the user re-added it by editing the file.
   db.prepare('DELETE FROM trash WHERE block_id IN (SELECT id FROM blocks)').run()
+
+  // 1a. The tags each tag extends (T7), by the names the file gives. Before
+  //     3a renames any tag, so a name means what the file says, and before
+  //     3b', so a tag an `:EXTENDS:` brought into being takes a colour. Links
+  //     that would close a cycle are dropped.
+  loadTagExtends(db, pendingExtends, now)
 
   // 2. Self-heal orphan template copies. A block with a template_tag but no
   //    source is a leftover; clearing the tag makes it ordinary content again
@@ -1053,9 +1074,16 @@ function runRepairPasses(
 
   // 4. Broadcast each tag's template. Catches drift from direct org edits and
   //    brings blocks tagged before the template existed up to date.
+  //    A tag no block carries still broadcasts when a tag that extends it
+  //    is carried (T7): its Template reaches those blocks.
   if (opts.syncTagTemplate) {
     const tags = (
-      db.prepare('SELECT DISTINCT tag FROM block_tags').all() as Array<{ tag: string }>
+      db
+        .prepare(
+          'SELECT DISTINCT tag FROM block_tags UNION ' +
+            'SELECT DISTINCT ancestor FROM tag_lineage WHERE tag IN (SELECT tag FROM block_tags)',
+        )
+        .all() as Array<{ tag: string }>
     ).map(r => r.tag)
     for (const tag of tags) opts.syncTagTemplate(db, tag, now)
   }
@@ -1128,7 +1156,10 @@ function runRepairPasses(
       .prepare(
         'SELECT bt.block_id AS block_id, tp.property_id AS property_id, b.content AS key_name ' +
           'FROM block_tags bt ' +
-          'JOIN tag_properties tp ON tp.tag = bt.tag ' +
+          // Effective bindings: a tag's own and those it inherits (T7). The
+          // table's own rows too, for a tag bound before its block exists.
+          'JOIN (SELECT tag, property_id FROM effective_tag_properties ' +
+          '      UNION SELECT tag, property_id FROM tag_properties) tp ON tp.tag = bt.tag ' +
           'JOIN blocks b ON b.id = tp.property_id ' +
           'WHERE NOT EXISTS (' +
           '  SELECT 1 FROM block_properties bp ' +

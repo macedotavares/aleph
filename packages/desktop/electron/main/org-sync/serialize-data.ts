@@ -413,6 +413,26 @@ export function loadSerializeData(db: Database): SerializeData {
     if (isTagColorName(r.color)) tagColors.set(r.tag_id, r.color)
   }
 
+  // 10. The tags each tag extends (docs/plans/t7-tag-inheritance.md), by
+  //     their names at this save, in the tag's order. A trashed or blank
+  //     parent is left out, so deleting a tag takes it out of every
+  //     `:EXTENDS:` that named it; the link stays in the index for undo.
+  const tagExtends = new Map<string, string[]>()
+  for (const r of db
+    .prepare(
+      'SELECT e.tag_id AS tag_id, b.content AS name FROM tag_extends e ' +
+        'JOIN blocks b ON b.id = e.parent_id ' +
+        'JOIN placements p ON p.block_id = e.parent_id ' +
+        "WHERE p.parent_id = ? AND b.content != '' " +
+        'AND e.parent_id NOT IN (SELECT block_id FROM trash) ' +
+        'ORDER BY e.tag_id, e.position ASC',
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; name: string }>) {
+    const list = tagExtends.get(r.tag_id)
+    if (list) list.push(r.name)
+    else tagExtends.set(r.tag_id, [r.name])
+  }
+
   return {
     blocks,
     tags,
@@ -433,6 +453,7 @@ export function loadSerializeData(db: Database): SerializeData {
     closedAt,
     planning,
     tagColors,
+    tagExtends,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }

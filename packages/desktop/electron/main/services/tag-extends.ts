@@ -1,0 +1,98 @@
+// Tag inheritance (T7, docs/plans/t7-tag-inheritance.md): the writes, and the
+// reads the renderer makes of them.
+//
+// A tag's `◦ Extends` row sets the tags it extends. The change reaches every
+// block carrying the tag or a tag below it at once: the new parents' fields
+// as empty rows and their Templates as copies, the way binding a field or
+// adding a Template row reaches every tagged block. A parent taken away
+// takes its empty field rows with it and leaves its template copies, as
+// removing a tag does.
+
+import type { InheritedTagField, SetTagExtendsResult } from '@aleph/shared'
+import { TAGS_BLOCK_ID } from '@aleph/org'
+import { AppError, nowMs, type Ctx } from './context.js'
+import { seedLineageTemplates } from './blocks.js'
+import { reconcileBlockFields } from './tag-fields.js'
+import { blocksAtOrBelow, inheritedTagFields, parentsOf, tagsAtOrBelow, wouldCycle } from './tag-lineage.js'
+
+/** The live tag block called `name`, or null. */
+function liveTagId(ctx: Ctx, name: string): string | null {
+  const row = ctx.db
+    .prepare(
+      'SELECT b.id AS id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? AND b.content = ? AND b.id NOT IN (SELECT block_id FROM trash)',
+    )
+    .get(TAGS_BLOCK_ID, name) as { id: string } | undefined
+  return row?.id ?? null
+}
+
+function liveTagName(ctx: Ctx, tagId: string): string {
+  const row = ctx.db
+    .prepare(
+      'SELECT b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+        "WHERE p.parent_id = ? AND b.id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)",
+    )
+    .get(TAGS_BLOCK_ID, tagId) as { name: string } | undefined
+  if (row === undefined) throw AppError.notFound(tagId)
+  return row.name
+}
+
+/** The names of the tags `tagId` extends, in its order. */
+export function getTagParents(ctx: Ctx, tagId: string): string[] {
+  return parentsOf(ctx.db, tagId)
+}
+
+/** The fields `tag` has through the tags it extends, in its page's order. */
+export function getInheritedTagFields(ctx: Ctx, tag: string): InheritedTagField[] {
+  return inheritedTagFields(ctx.db, tag)
+}
+
+/**
+ * Make `tagId` extend exactly `parents`, by name, in that order. A name
+ * given twice counts once. Refused: a name with no live tag, the tag itself,
+ * and a tag below it, which would close a cycle; nothing changes then.
+ */
+export function setTagExtends(ctx: Ctx, tagId: string, parents: string[]): SetTagExtendsResult {
+  const { db } = ctx
+  const now = nowMs()
+  const tag = liveTagName(ctx, tagId)
+  const before = parentsOf(db, tagId)
+
+  const ids: string[] = []
+  const after: string[] = []
+  for (const name of parents) {
+    const id = liveTagId(ctx, name)
+    if (id === null) throw AppError.invalidInput(`No tag called "${name}".`)
+    if (ids.includes(id)) continue
+    if (wouldCycle(db, tagId, id)) {
+      throw AppError.invalidInput(`#${tag} can't extend #${name}: #${name} is #${tag} or extends it.`)
+    }
+    ids.push(id)
+    after.push(name)
+  }
+
+  let seeded: string[] = []
+  db.transaction(() => {
+    db.prepare('DELETE FROM tag_extends WHERE tag_id = ?').run(tagId)
+    const insert = db.prepare('INSERT INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)')
+    ids.forEach((id, i) => insert.run(tagId, id, i))
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, tagId)
+
+    // Every block carrying the tag or a tag below it follows at once. Each
+    // tag it carries from here down seeds the Templates its lineage now has;
+    // a source tag already seeded on a block seeds nothing twice.
+    const below = new Set(tagsAtOrBelow(db, tag))
+    const tagsOf = db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck()
+    const blocks = blocksAtOrBelow(db, tag)
+    for (const blockId of blocks) {
+      for (const t of tagsOf.all(blockId) as string[]) {
+        if (below.has(t)) seeded.push(...seedLineageTemplates(ctx, blockId, t, now))
+      }
+    }
+    reconcileBlockFields(db, blocks, now)
+  })()
+  seeded = [...new Set(seeded)]
+
+  ctx.requestOrgSync()
+  return { before, after, seeded }
+}

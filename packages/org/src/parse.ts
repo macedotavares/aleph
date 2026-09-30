@@ -131,6 +131,7 @@ interface Accum {
   templateTag: string | null
   templateSourceId: string | null
   color: string | null
+  extends: string[]
   noteLines: string[]
   task: TaskState | null
   closedAt: number | null
@@ -162,6 +163,7 @@ function emptyAccum(): Accum {
     templateTag: null,
     templateSourceId: null,
     color: null,
+    extends: [],
     noteLines: [],
     task: null,
     closedAt: null,
@@ -204,6 +206,7 @@ export function parse(content: string): OrgBlock[] {
       templateTag: cur.templateTag,
       templateSourceId: cur.templateSourceId,
       color: cur.color,
+      extends: cur.extends,
       note: normalizeNote(cur.noteLines.join('\n')),
       task: cur.task,
       closedAt: cur.closedAt,
@@ -325,6 +328,13 @@ export function parse(content: string): OrgBlock[] {
         // needs its own arm: the generic branch below drops a reserved key
         // it has no arm for.
         cur.color = emptyToNull(t.slice(':COLOR:'.length))
+      } else if (t.startsWith(':EXTENDS:')) {
+        // The tags a tag block extends (docs/plans/t7-tag-inheritance.md).
+        cur.extends = t
+          .slice(':EXTENDS:'.length)
+          .trim()
+          .split(/\s+/u)
+          .filter(x => x.length > 0)
       } else if (t.startsWith(':')) {
         const rest = t.slice(1)
         const colon = rest.indexOf(':')
