@@ -382,6 +382,19 @@ models come out:
   MIT or Apache 2.0.
 - In the UI: a separate semantic mode, or one hybrid search box? The brief
   suggests one box. **Answered 2026-09-30: one hybrid box.**
+- What one document is. The query set (`showoff.queries.json`, 2026-09-30)
+  assumes a block's heading and note. Nine of its 30 queries get easier with
+  the parent's heading added (a birthday row under Mãe or under Pai, a 1:1's
+  rows that never name the person), at the cost of noise where nesting is
+  accidental. And whether field values are indexed (`leitura: abandonado`,
+  `participantes`). Open, for S1.
+- Spelling and accents. The author writes before the 1990 agreement
+  ("projecto", "factura"); a searcher may type "projeto", "fatura", or drop
+  the accents on a phone. Normalise at index time for the keyword half
+  (FTS5's `remove_diacritics`, a pre/post-reform map), or leave it to the
+  embeddings? Open, for S1.
+- Scoring duplicates: a third of `showoff.org`'s blocks repeat another's
+  text exactly. Count any copy of an answer as a hit. Recommended.
 
 Settled 2026-09-29: the feature goes in phase 1, near the end. Whether "no
 generative models" holds for all of Aleph is parked with AI

@@ -44,6 +44,8 @@ pnpm-debug.log*
 
 # Test workspace files at repo root
 /*.org
+# The search evaluation's queries, written against showoff.org (S1)
+/showoff.queries.json
 
 # Icon-font build cache (5.4 MB; regenerated on demand)
 packages/desktop/src/assets/fonts/.full-font-cache.woff2
