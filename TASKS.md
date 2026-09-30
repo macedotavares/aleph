@@ -113,8 +113,6 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Graph
 
-- [ ] [IMPROVEMENT] After #80 (bundle them together): color tagged nodes in graph view with their tag's color. The edges drawn between nodes take up a gradient going from one node's color to the other's. Filed 2026-09-29.
-  Claude, filing: #80 read as the Tag colours item (Properties & tags), so this is planned with it.
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
   Assessed 2026-09-27 on copies of the workspaces. `ACME.org` (599 nodes, 844 edges) gains 128 edges (+15%): 16 from calendar nodes, 9 counted again through clones, 53 from parents the graph doesn't show (the Library anchor alone, 7), and the busiest new hubs are container rows ("Notes": 7, "6. Stakeholders": 4). `showoff.org` (46 nodes, 44 edges) gains 15 (+34%), 7 of them from day nodes. So the three pitfalls are real, plus two more: anchors, and plain container rows turning into hubs. If you want it: off by default behind a panel toggle, leaving out anchors and calendar nodes, a clone's links counted once under its home placement, and only from children that aren't nodes of their own in the graph. Your call.
 
