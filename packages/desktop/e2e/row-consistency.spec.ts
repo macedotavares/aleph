@@ -20,9 +20,13 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
 
-/** Every settings row label currently on screen, in order. */
+/**
+ * Every definition settings row label on screen, in order. A tag's own
+ * Colour row (`settings-rows--tag`) is left out: expanding a tag to reach
+ * its Fields shows it too (docs/plans/tag-colours.md).
+ */
 async function settingsLabels(page: Page): Promise<string[]> {
-  return page.locator('.settings-row-label').allInnerTexts()
+  return page.locator('.settings-rows:not(.settings-rows--tag) .settings-row-label').allInnerTexts()
 }
 
 /**

@@ -34,7 +34,7 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
   const color = tag === undefined ? undefined : byName.get(tag)
 
   return (
-    <div className="settings-rows">
+    <div className="settings-rows settings-rows--tag">
       <SettingRow
         label="Colour"
         value={color ?? null}
