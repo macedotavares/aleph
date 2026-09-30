@@ -114,9 +114,11 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
   Claude, 2026-09-29: semantic search's S3 (phase 1) takes this in, so global search is reworked once, there.
 - [ ] [FEATURE] Global search finds text in notes, through an index of its own (the shared one would make "Link this" offer matches inside notes). Left out of O6 by decision.
-- [ ] [BUG] Search nodes on Home all show 1 reference each, but clicking one only shows its search configuration panel. Filed 2026-09-29.
+- [x] [BUG] Search nodes on Home all show 1 reference each, but clicking one only shows its search configuration panel. Filed 2026-09-29.
   Claude, 2026-09-29, filing: all four are pinned in the sidebar, and the reference count counts pins, which References never lists (the item below). Likely the same cause; not checked in the app.
+  Status: done 2026-09-30, autopilot. That was the cause: a pin counted as a place. Every reference count now takes out the placements References never lists, the Library entry and the pin (`batchUnlistedPlacements`, `placements.ts`), live and in row snapshots, search results and tag listings alike. Checked by `reference-count.test.ts`.
 - [ ] [IMPROVEMENT] Places are counted three ways. The reference count counts pins that References never lists, so it can read "Referenced in 1 other place" over an empty list; the Shape criterion "is in more than one place" counts pins and trashed parents and leaves out stand-ins, the opposite of the clone rule on all three. Found 2026-09-29 by the spec audit, read from the code.
+  Claude, 2026-09-30, autopilot: the reference count's half is done with the bug above. Left: the Shape criterion.
 
 ### Graph
 

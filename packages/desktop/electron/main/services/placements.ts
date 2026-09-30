@@ -201,6 +201,31 @@ export function batchLibraryFiled(ctx: Ctx, blockIds: string[]): Set<string> {
 }
 
 /**
+ * How many of each block's placements References never lists: its Library
+ * entry, which filing makes and the user never placed
+ * (docs/plans/library-home-clones.md, D3), and its pin under Favorites, a
+ * bookmark the sidebar draws. A reference count takes both out, so it counts
+ * what the list shows: a pinned search node on Home read "1" over an empty
+ * References panel.
+ */
+export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<string, number> {
+  const out = new Map<string, number>()
+  if (blockIds.length === 0) return out
+  const marks = blockIds.map(() => '?').join(',')
+  for (const [id, n] of rawAll(
+    ctx,
+    `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
+       WHERE parent_id IN (?, ?) AND block_id IN (${marks}) GROUP BY block_id`,
+    LIBRARY_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
+    ...blockIds,
+  ) as unknown[][]) {
+    out.set(id as string, Number(n))
+  }
+  return out
+}
+
+/**
  * The clone rule (docs/plans/library-home-clones.md, D4 and D5, revised
  * 2026-09-27). A node's Library entry is its home. Once the node has two or
  * more places outside the Library, every one of them is a clone, the row
@@ -285,10 +310,11 @@ export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
 
 /**
  * Finish a batch of rows. Reference counts start as placements plus values:
- * add the links mentioning each block, and take out its Library entry, which
- * filing makes and the user never placed (docs/plans/library-home-clones.md,
- * D3). Mark each row a clone or not, by the rule above. The raw placement
- * count is left alone: structure and cleanup still see every placement.
+ * add the links mentioning each block, and take out the placements
+ * References never lists, its Library entry and its pin
+ * (`batchUnlistedPlacements`). Mark each row a clone or not, by the rule
+ * above. The raw placement count is left alone: structure and cleanup still
+ * see every placement.
  */
 export function finishRows<
   T extends {
@@ -300,11 +326,11 @@ export function finishRows<
 >(ctx: Ctx, rows: T[]): void {
   const ids = rows.map((r) => r.block.id)
   const mentions = batchCountBlockMentions(ctx, ids)
-  const filed = batchLibraryFiled(ctx, ids)
+  const unlisted = batchUnlistedPlacements(ctx, ids)
   const places = batchPlaceCounts(ctx, ids)
   for (const row of rows) {
     row.referenceCount += mentions.get(row.block.id) ?? 0
-    if (filed.has(row.block.id)) row.referenceCount -= 1
+    row.referenceCount -= unlisted.get(row.block.id) ?? 0
     const c = places.get(row.block.id)
     row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c?.places ?? 0, c?.filed ?? false)
   }
@@ -979,7 +1005,7 @@ export function convertToClone(
     placementCount,
     propValueRefCount: propValueRefs,
     referenceCount:
-      placementCount + propValueRefs + mentionsCount - (batchLibraryFiled(ctx, [referencedBlockId]).size > 0 ? 1 : 0),
+      placementCount + propValueRefs + mentionsCount - (batchUnlistedPlacements(ctx, [referencedBlockId]).get(referencedBlockId) ?? 0),
     isClone: isClonePlacement(ctx, newPlacementId),
     tags: [],
     ancestors: [],
@@ -1841,10 +1867,13 @@ export function getUnlinkedMentions(
     ctx,
     page.map((r) => r.block.id),
   )
+  const pageUnlisted = batchUnlistedPlacements(ctx, page.map((r) => r.block.id))
 
   const entries: ReferenceEntry[] = page.map((candidate) => {
     const referenceCount =
-      candidate.referenceCount + (pageMentionCounts.get(candidate.block.id) ?? 0)
+      candidate.referenceCount +
+      (pageMentionCounts.get(candidate.block.id) ?? 0) -
+      (pageUnlisted.get(candidate.block.id) ?? 0)
     const pid = candidate.placement.parentId
     const anc = (pid !== null ? ancestorMap.get(pid) : undefined) ?? []
     return {
