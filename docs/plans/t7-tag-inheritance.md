@@ -1,0 +1,287 @@
+# T7 — Tag inheritance
+
+`docs/roadmap.md`, phase 1, T7: "`#engineering-task` extends `#task` and
+inherits its fields and template." `TASKS.md`, Next up: "A tag extends
+another and inherits its fields and template; the child's field wins on a
+name collision." Planned 2026-09-30.
+
+**Status: planned. Three questions under Decide first wait on answers.**
+
+## What the code changes about the sketch
+
+Three facts from the code reshape the stage.
+
+1. **A name collision is one field.** Definitions are workspace-global and
+   matched by name (spec §5.5). `priority` on `#task` and `priority` on
+   `#engineering-task` are one definition with one type. Two tags that bind
+   it differ only in the binding: its `required` flag and its place in the
+   order (`tag_properties`). So "the child wins" is about the binding. A
+   child that binds an inherited field again sets its Required flag and its
+   position for the child's blocks.
+2. **Tags are blocks with ids.** The sketch's `tags` table with an `extends`
+   column predates tags as blocks under Schema › Tags. The link lives on the
+   tag block's drawer, beside `:COLOR:`, and the index keys it by the tag
+   block's id, as `tag_colors` does. A rename then touches nothing in the
+   index.
+3. **Field rows and template rows are materialized.** A tagged block's empty
+   field rows are real `block_properties` rows, seeded when the tag is
+   applied (`addTag`), when a binding is added (`seedTagBindingRows`) and at
+   load (step 8 of the loader's repair passes). Template rows are real copies
+   (`template_tag`, `template_source_id`). Inheritance plugs into those write
+   sites. A block's own reads stay as they are.
+
+One latent bug sits on the path. `removeTag` and `unseedTagBindingRows`
+drop a block's empty row for a field even when another tag on the same block
+binds it: take `#a` off a block carrying `#a` and `#b`, both binding
+`priority`, and the `priority` row goes. With inheritance every block
+carrying a child also answers to its parent's fields, so the case becomes
+common. The stage fixes it (Seeding, below).
+
+## Decide first
+
+**Q1. Is a child's block one of the parent's?** Tana says yes: a search for
+a tag returns every node tagged with it or with a tag that extends it. In
+Aleph that reaches every place a tag stands for a set of blocks: a search
+node's tag clause, and with it a Search result property scoped to `#task`,
+which would offer `#engineering-task` nodes too; the tag's "Tagged with
+this" in References; its count in the Tags outline; "on N #task blocks" in
+the field picker; the delete warning's count. A block's chips and bullet
+still show only the tags it carries. The other answer keeps inheritance to
+fields and template, and a search for `#task` finds blocks tagged `#task`
+alone.
+Recommended: yes, everywhere a tag stands for a set.
+
+**Q2. One parent or several?** The roadmap says "the tag it extends", and
+Tana's documentation doesn't say. With global definitions several parents
+cost little. Fields are a union. A template reached along two paths is
+copied once (Seeding). The drawer holds a list, `:EXTENDS: task engineering`,
+since a tag's name has no spaces. The cost is in two places: the Extends row
+becomes a multi-pick, and a field two parents bind with different Required
+flags needs a rule (required if either requires it).
+Recommended: several.
+
+**Q3. What the child's page shows of its parents.**
+(a) The inherited fields at the top of the child's `Fields`, each marked
+"from #task" and read-only there: the row opens the definition, the mark
+opens the parent tag. (b) Only the `◦ Extends` row naming the parents; the
+inherited fields show on tagged blocks alone.
+(a) shows on one page what a tagged block will get. Its rows aren't
+placements under `Fields`, so they are drawn through `OutlineItem` with an
+`inherited` decoration (rule §10), the way a search node draws its results.
+Template rows stay on the parent's page in both answers: they are content,
+and a chain of them would crowd the child's page.
+Recommended: (a).
+
+Settled without a question: the roadmap asks the next schema-changing PR to
+split `db/migrations.ts` into one file per migration (rule §6), or say why
+not. T7 adds a table, so its first commit is that split: a move, with every
+migration's text unchanged. V27 then lands as a file of its own.
+
+## The org file
+
+A tag block's drawer gains `:EXTENDS:`, after `:COLOR:`:
+
+```org
+*** Tags
+**** engineering_task
+:PROPERTIES:
+:ID: 5c1e…
+:CREATED: [2026-09-30 Wed 14:02]
+:UPDATED: [2026-09-30 Wed 14:05]
+:COLOR: indigo
+:EXTENDS: task
+:END:
+***** Fields
+```
+
+- The parents are written by their current names at every save, in the
+  order the user gave them, and resolved at load once every tag block is
+  read. A rename reaches the file at the next save with no rewrite pass.
+- A name that matches no tag creates the tag block, as a tag in a headline
+  does (`findOrCreateTagBlock`).
+- A cycle can only come from an edit outside Aleph, since the picker never
+  offers one. The loader walks the tags in file order and drops the link
+  that closes a cycle. The next save writes the file without it.
+- Only a tag block carries the key, as with `:COLOR:`: one read on any other
+  heading is never written back. `EXTENDS` joins the reserved names in
+  `org/src/types.ts`.
+- Org gives the key no meaning. In Emacs it reads as a plain property.
+
+## The index
+
+V27 adds one table:
+
+```sql
+CREATE TABLE tag_extends (
+  tag_id    TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+  parent_id TEXT NOT NULL REFERENCES blocks(id) ON DELETE CASCADE,
+  position  INTEGER NOT NULL,
+  PRIMARY KEY (tag_id, parent_id)
+);
+```
+
+and two views, keyed by name, because `block_tags` and `tag_properties` are:
+
+- `tag_lineage(tag, ancestor, depth)`: every live tag with itself at depth 0
+  and each ancestor above it, a recursive CTE over `tag_extends` joined to
+  the tag blocks' names. A trashed tag drops out, and the tags below it lose
+  what came through it.
+- `effective_tag_properties(tag, property_id, required, position, from_tag)`:
+  a tag's own bindings and its ancestors'. On a field reached more than once
+  the nearest binding decides its flag and its position; depth 0 is the
+  tag's own. Two bindings at the same depth, through two parents: required
+  if either is. The order runs from the farthest ancestor's fields to the
+  tag's own, each in its `Fields` order.
+
+One module, `services/tag-lineage.ts`, owns every write to `tag_extends`
+(`setTagExtends`) and wraps the views for the services that need them. A
+write refuses a parent that is the tag itself or any tag below it, the check
+`isInsideItself` makes for moves.
+
+## Seeding
+
+**Fields.** Every site that seeds or unseeds a block's field rows goes
+through one function, `reconcileBlockFields(db, blockIds, now)`. For each
+block it compares the fields its tags bind, effective, with its rows whose
+source is `'tag'`. A missing row is seeded, or revived from `'trashed'`. A
+row whose field no tag of the block binds any more is dropped when empty and
+kept with its value otherwise, as each caller keeps it today. The callers:
+`addTag`, `removeTag`, `reconcileTagFields` (a binding added, removed or
+reordered in `Fields`), `deleteTag`, `setTagExtends`, and the loader's step
+8. The blocks each one passes are those carrying the tag or any tag below it
+(`tag_lineage`). `seedTagBindingRows` and `unseedTagBindingRows` go. This is
+also the fix for the latent bug above.
+
+**Template.**
+- A copy is marked with its source tag, the tag whose `Template` holds the
+  row (`template_tag`). Today the source and the applied tag are always the
+  same, so a workspace without inheritance writes the same file.
+- Applying a tag seeds the templates along its lineage, the farthest
+  ancestor first. The idempotency check becomes "(block, source tag) already
+  seeded", so a block carrying both `#task` and `#engineering-task`, or a tag
+  that reaches `#task` through two parents, gets `#task`'s rows once.
+- `syncTagTemplate(tag)`, run when a row is added to a Template, reaches the
+  blocks carrying the tag or any tag below it.
+- Template copies float to the top of the block
+  (`promoteTemplateChildrenToTop`), the farthest ancestor's rows first.
+- A seeded row's bullet takes its source tag's colour (spec §5.4). On an
+  `#engineering-task` block, `#task`'s rows are in `#task`'s colour and the
+  child's own rows in the child's. The colour says where a row came from.
+
+**Changing the link.** Setting Extends on a tag in use seeds the new
+parents' fields and templates onto every block carrying the tag or any tag
+below it, as binding a field reaches every tagged block today. Removing a
+parent drops the empty field rows no remaining tag binds and leaves template
+copies in place, as removing a tag does.
+
+## Sets (Q1)
+
+With Q1 answered yes, one change covers search. The tag clause's
+`bt.tag IN (…)` and `bt.tag = ?` read through `tag_lineage`
+(`search.ts:165–187`), so a `#task` clause matches the blocks of every tag
+below `#task`. The Search result type's options and its "+ New" run the same
+search. The other set readers take the same view: `getBlocksByTag` ("Tagged
+with this"), the Tags outline's count (`placements.ts`), the field picker's
+"on N #tag blocks", and `getTagUsage` (the delete warning).
+
+Unchanged in either answer: a block's chips, its bullet blend, the graph's
+tag rings, and Library filing, where any user tag files a block.
+
+`getTagsWithProperties`, the search panel's tag suggestions under Match all,
+reads effective bindings in either answer: `#engineering-task` has
+`priority` through `#task`.
+
+## The tag's page
+
+- **`◦ Extends`**, a settings row after `◦ Colour` in `TagSettingsRows`,
+  drawn under the tag's row and under its hoisted title, as Colour is. Its
+  value is the parents' names, or "None". The pick is `ChipPicker` (D21),
+  the tag picker the search clause uses, so the row adds no primitive. The
+  tag itself and every tag below it are muted in the list (`.is-muted`) with
+  "extends this" as their meta, and can't be picked.
+- **Inherited fields** (Q3 (a)): at the top of `Fields`, one `OutlineItem`
+  per inherited definition, with an `inherited` decoration. The field's
+  glyph is dimmed, a "from #task" mark follows the name, and the row takes
+  no drag, no edit and no delete; Tab and Enter do nothing there. Typing an
+  inherited field's name into the child's `Fields` binds it on the child,
+  and it moves into the child's own rows with the child's Required flag.
+- **References.** A tag's References gain "Extended by", the tags that
+  extend it, so a parent's page leads to its children.
+
+## Rename, delete, undo
+
+- **Rename**: nothing to do. The index holds ids, and the file takes the new
+  name at the next save.
+- **Delete**: deleting `#task` removes it from the Extends of every tag that
+  names it. Their blocks lose `#task`'s empty field rows and keep its
+  template copies, by the delete's own rule. The warning adds "N tags extend
+  it". One undo restores the links with everything else.
+- **Undo**: `setTagExtends` is recorded, with a receipt of the field rows
+  and template copies it seeded, so one undo takes the link and what it
+  made. (Choosing a tag's colour isn't recorded, per the undo item in
+  `TASKS.md`. Extends writes rows onto many blocks, so it has to be.)
+
+## Later stages
+
+- **T9** (tag-driven tasks): a task-making tag makes the blocks of every tag
+  below it tasks too, read through `tag_lineage`. T9's plan settles which
+  status field wins when two tags in one lineage map the checkbox.
+- **X1** (export): Markdown and OPML write the fields a block has, so
+  nothing there is specific to inheritance. An org export of a tag carries
+  its `:EXTENDS:`.
+
+## Not in this stage
+
+- Dropping an inherited field on a child ("`#someday-task` has no
+  due-date"). A child can change an inherited field's Required flag. The
+  field itself stays.
+- Overriding an inherited template row on the child. Both tags' rows are
+  copied.
+- An edge between a tag and its parent in the graph.
+
+## Tests
+
+Org file → SQLite index sync is a critical path (CLAUDE.md), so the file
+side is tested first.
+
+- `org-sync/tag-extends.test.ts`: load → save → load is byte-stable with
+  `:EXTENDS:`, one parent and several, in order; a name that matches no tag
+  creates it; a hand-written cycle loads with its closing link dropped; a
+  workspace with no `:EXTENDS:` saves byte for byte as before.
+- `tag-lineage.test.ts`: effective bindings, own and inherited, over three
+  levels; the nearest binding's flag wins; two parents give a union,
+  required if either is; a trashed parent drops out; `setTagExtends`
+  refuses a cycle.
+- `reconcile-block-fields.test.ts`: the latent bug (`#a` and `#b` both bind
+  `priority`, `#a` comes off, the row stays); applying a child seeds its
+  parent's fields; setting Extends on a tag in use seeds its blocks;
+  removing it drops the empty rows and keeps the valued ones; template
+  copies land once per (block, source tag), a diamond included.
+- `search.test.ts`, with Q1 yes: a `#task` clause finds `#engineering-task`
+  blocks, and a Search result property scoped to `#task` offers them.
+- `e2e/tag-extends.spec.ts`, the roadmap's verification: `#task` with
+  `priority` and `due-date`, `#engineering-task` extending it and adding
+  `repo`; tag a row `#engineering-task` and all three fields seed; the file
+  agrees; a reopen keeps it; undo of Extends takes the seeded rows away; the
+  picker offers no cycle.
+- The verification template's References case: "Tagged with this" on
+  `#task` (Q1 yes) and "Extended by".
+
+## Docs
+
+- Spec §5.4 loses "Not built: inheritance" and gains an Inheritance
+  paragraph; §5.5 notes which binding decides a field's flag.
+- CLAUDE.md, serialization rule 1: a tag block's drawer carries `:COLOR:`
+  and `:EXTENDS:`. The key order there lists neither today; `:COLOR:` was
+  left out when tag colours shipped.
+- `docs/roadmap.md`: T7 marked shipped, its write-up moved to
+  `docs/archive/roadmap-shipped.md`. `TASKS.md`: the T7 item checked.
+
+## Size
+
+M, as the roadmap has it, at its upper end with Q1 yes and Q3 (a). The
+pieces: the migrations split and V27 (S); the file and the loader (S); the
+lineage views and `reconcileBlockFields`, where most of the risk sits since
+every seeding site moves onto it (S–M); template lineage (S); sets in
+search and References (S); the Extends row and the inherited rows (M);
+tests (S–M).
