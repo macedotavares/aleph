@@ -2312,9 +2312,10 @@ off to bed" comes back for "tired", and for "cansado".
 - **Hybrid.** Keyword search and semantic search run side by side, merged by
   reciprocal rank fusion, so names, codes and dates still match exactly.
 - **The model** runs through Transformers.js in a utility process, behind a
-  small interface that keeps it swappable. EmbeddingGemma-300M is the
-  recommended default, multilingual-e5-small the alternative; an evaluation
-  on the author's own queries chooses.
+  small interface that keeps it swappable, and ships in the installer. Its
+  licence is MIT or Apache 2.0, so Aleph stays free software:
+  multilingual-e5-small is the first candidate, and an evaluation on the
+  author's own queries chooses among such models (2026-09-30).
 - **Vectors** are keyed by the model and a hash of the text, in a store the
   index rebuild leaves alone, and only changed text is embedded again.
 - **Where it shows**: in global search (S3), and as a search-node criterion
@@ -2349,7 +2350,7 @@ and read it in Emacs or any Org tool. Aleph rewrites it at launch and after
 each burst of edits, in its own canonical layout. The graph's layout, the
 trash list and view state (collapse, sidebar width, theme) are not in it.
 
-### 15.2 Manual Export (phase 1, X1)
+### 15.2 Manual Export (X1, deferred 2026-09-30)
 
 On demand, any block or subtree, to org, Markdown (Obsidian-flavoured), OPML
 and HTML. The planning pass settles what each construct becomes in each

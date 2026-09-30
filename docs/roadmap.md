@@ -108,7 +108,8 @@ phase; that is phase 3's.
 - Interaction polish: the rest of U1's plan
   ([`plans/ui-polish.md`](./plans/ui-polish.md)).
 - The index at scale (P1–P3).
-- Four features: tag inheritance (T7), tag-driven tasks (T9), export (X1),
+- Four features: tag inheritance (T7), tag-driven tasks (T9), export (X1,
+  deferred 2026-09-30),
   semantic search (S1–S4). The table view in search nodes (T8) is parked.
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
   [`design-system.md`](./design-system.md), and A8 from the Electron port.
@@ -121,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 → X1 → P1 → S1 → S2 → S3 → S4 → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 → P1 → S1 → S2 → S3 → S4 → P2 → P3 → U3b
 ```
 
 Rationale:
@@ -131,8 +132,6 @@ Rationale:
 - **T9 next**, the former Part 1's order. T9's prerequisites, task blocks
   (O8) and select values (Stage 3), both shipped on 2026-09-26, and T7's
   lineage says which blocks a task-making tag reaches.
-- **X1 after the tag stages**, so the Markdown and OPML exports meet the tag
-  layer's final shape (inherited fields, task status) the first time.
 - **P1 before semantic search.** S2's vectors need a store the launch
   leaves alone (S's notes below), and P1 is the index that outlives the
   launch. Its goal is a 100,000-block workspace that opens in about a
@@ -225,25 +224,6 @@ map the checkbox.
 **Verification**: define `#task` with `status` options `Todo/Doing/Done`,
 mark it task-making, tick a node's box and confirm `status` becomes `Done`
 and the org file agrees; untick and confirm the prior value returns.
-
-### X1 — Export (S–M)
-
-Spec §15.2: on demand, any block or subtree, to org, Markdown
-(Obsidian-flavoured), OPML and HTML. The org file itself stays the complete
-export (§15.1).
-
-**Decide first** (the planning pass):
-- What each construct becomes in each format: clones, mentions and pills,
-  tags, fields and their values, notes, tasks and their state, date links,
-  and search nodes (their query, or their results at export time).
-- Where it starts (the block menu, a selection's actions) and where it goes
-  (a file, the clipboard).
-- Whether an org export of a subtree carries the drawers its links need, so
-  it opens whole in another workspace.
-
-Import (from Obsidian, Tana, Workflowy and Notion) is the reverse. It stays
-a `[FEATURE]` in `TASKS.md`, and it fits the first release's onboarding
-(phase 3, R1).
 
 ### P — The index at scale (L)
 
@@ -356,13 +336,15 @@ once the model is present.
   the first 256 or 128 of its 768 dimensions at a modest cost, and 256 is
   the starting point. It needs task prefixes, one for queries and another
   for documents: take the exact strings from the model card, since wrong
-  ones degrade results silently. **License:** the Gemma Terms of Use. It is
-  a custom license that allows commercial use and redistribution, provided
-  the terms and the prohibited-use policy are passed on. To be accepted by
-  the author before shipping.
-- **multilingual-e5-small**, the alternative. About 100 languages, about
-  120 MB quantized, MIT licensed; retrieval a step below EmbeddingGemma. It
-  needs the `"query: "` and `"passage: "` prefixes.
+  ones degrade results silently. **License:** the Gemma Terms of Use, a
+  custom license with a prohibited-use policy. **Out** (2026-09-30): the
+  author takes only a licence that keeps Aleph free software, MIT or Apache
+  2.0.
+- **multilingual-e5-small**, now the first candidate. About 100 languages,
+  about 120 MB quantized, MIT licensed; retrieval a step below
+  EmbeddingGemma. It needs the `"query: "` and `"passage: "` prefixes. S1's
+  evaluation compares it with the other MIT- and Apache-licensed models
+  small enough to bundle, surveyed when S1 starts.
 - Larger models (bge-m3, Qwen3-Embedding, jina-embeddings-v3) are too heavy
   to bundle.
 
@@ -422,15 +404,18 @@ models come out:
    node or nodes that should come back.
 2. They include Portuguese, English, cross-language pairs, slang and
    idioms, and very short notes (the weakest case for embedding models).
-3. It runs both models, hybrid and semantic-only, and reports recall@5,
+3. It runs each candidate, hybrid and semantic-only, and reports recall@5,
    recall@10 and MRR, with indexing time and memory.
 
 #### Decide first
 
 - Ship the model in the installer, or download it on first run?
+  **Answered 2026-09-30: in the installer.**
 - Is the EmbeddingGemma license acceptable for a direct-download app?
+  **Answered 2026-09-30: no.** Any licence that keeps Aleph free software:
+  MIT or Apache 2.0.
 - In the UI: a separate semantic mode, or one hybrid search box? The brief
-  suggests one box.
+  suggests one box. Open.
 
 Settled 2026-09-29: the feature goes in phase 1, near the end. Whether "no
 generative models" holds for all of Aleph is parked with AI
@@ -465,6 +450,31 @@ way.
 - **Virtualization**, on its own triggers (thousands of Library items, or a
   slow first paint). Live drag shares its foundation. `TASKS.md`,
   Parked.
+- **X1, export**, deferred 2026-09-30 at the author's word ("Defer this").
+  It was queued after the tag stages so the Markdown and OPML exports meet
+  the tag layer's final shape (inherited fields, task status) the first
+  time, which still holds when it comes back. Brings it back: the author's
+  call; import, its reverse, fits the first release's onboarding (phase 3,
+  R1). `TASKS.md`, Parked. Its write-up:
+
+  **X1 — Export (S–M)**
+
+  Spec §15.2: on demand, any block or subtree, to org, Markdown
+  (Obsidian-flavoured), OPML and HTML. The org file itself stays the complete
+  export (§15.1).
+
+  **Decide first** (the planning pass):
+  - What each construct becomes in each format: clones, mentions and pills,
+    tags, fields and their values, notes, tasks and their state, date links,
+    and search nodes (their query, or their results at export time).
+  - Where it starts (the block menu, a selection's actions) and where it goes
+    (a file, the clipboard).
+  - Whether an org export of a subtree carries the drawers its links need, so
+    it opens whole in another workspace.
+
+  Import (from Obsidian, Tana, Workflowy and Notion) is the reverse. It stays
+  a `[FEATURE]` in `TASKS.md`, and it fits the first release's onboarding
+  (phase 3, R1).
 
 ---
 
@@ -817,6 +827,11 @@ Settled questions, kept here so they aren't relitigated:
   self-hosted icon-font subset. *(2026-09-11)*
 - **The five phases** and the decisions under [The plan](#the-plan).
   *(2026-09-29)*
+- **X1, export, deferred** at the author's word; Parked in phase 1.
+  *(2026-09-30)*
+- **The embedding model** ships in the installer, under MIT or Apache 2.0
+  only, so EmbeddingGemma is out; S1 compares the candidates.
+  *(2026-09-30)*
 - **Scale** → P1 (the index outlives the launch) before semantic search,
   which needs its store; P2 and P3 at the end of phase 1. Claude's call, on
   Miguel's "I'll let you decide", after measuring

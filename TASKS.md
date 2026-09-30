@@ -16,29 +16,23 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
-1. **T7**, tag inheritance.
-   - [x] [FEATURE] A tag extends another and inherits its fields and template; the child's field wins on a name collision.
-     Status: shipped 2026-09-30 ([`docs/plans/t7-tag-inheritance.md`](docs/plans/t7-tag-inheritance.md)). A tag's `◦ Extends` row sets the tags it extends, several if you like, written as `:EXTENDS: task` on the tag. Its blocks get the parents' fields and templates, at once and at any depth, and count as the parents' in search, "Tagged with this" and the counts. Its `Fields` lists the inherited fields first, "from #task". A field bound on both is one field, so "the child wins" means the child's Required flag. One undo takes a change back. On the way: taking a tag off a block no longer drops a field another of its tags binds. Checked by `tag-inheritance.test.ts` and `e2e/tag-extends.spec.ts`.
-2. **T9**, tag-driven tasks.
+1. **T9**, tag-driven tasks.
    - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it.
-3. **X1**, export.
-   - [ ] [FEATURE] Export any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2).
-4. **P1**, the index outlives the launch ([`docs/roadmap.md`](docs/roadmap.md), P — The index at scale).
-   - [x] [IMPROVEMENT] What happens at hundreds of thousands of blocks. Your question, 2026-09-30, after T7: 213 blocks proved nothing, and a cost that grows with the blocks would bite.
-     Status: measured and fixed 2026-09-30 ([`docs/plans/t7-tag-inheritance.md`](docs/plans/t7-tag-inheritance.md), Scale). The load was quadratic before T7: 20,000 tagged blocks took 54.5 s. Four lookups made once per block now take one seek or one read per pass, and 100,000 blocks load in 10.6 s. T7's reads rebuilt the tag graph each time; the graph is kept until the next write, so a properties read costs 64 µs at 100,000 blocks, inheritance or not. `pnpm test:perf` compares each against twice the size, so a pass that turns quadratic fails. What is left is linear and is P1–P3.
+2. **P1**, the index outlives the launch ([`docs/roadmap.md`](docs/roadmap.md), P — The index at scale).
    - [ ] [IMPROVEMENT] One SQLite index per workspace, so returning to a recent workspace skips the full rebuild and needs no relaunch. Notes: `docs/archive/fixes-and-improvements.md:267–283`.
      Claude, 2026-09-28: the loader rebuilds the whole index from the org file at every launch (`org-sync/load.ts`), so keeping one index per workspace saves nothing on return until the loader can catch up on what changed, which is the larger piece of work. The switch without a relaunch stands alone and needs no per-workspace index: close the current context, open the other file into the one index, reload the renderer. S–M. Want that part on its own?
      Claude, 2026-09-30: moved here from Org file. P1 is this: the index kept per workspace, catching up at launch on what the file says that it doesn't. It gives semantic search's vectors their store too.
-5. **S1–S4**, semantic search.
-   - [ ] [QUESTION] Semantic search, before S1: ship the model in the installer or download it on first run; accept EmbeddingGemma's license (the Gemma Terms of Use); one hybrid search box or a separate semantic mode.
+3. **S1–S4**, semantic search.
+   - [ ] [QUESTION] Semantic search, before S1: one hybrid search box or a separate semantic mode?
+     Filed 2026-09-29 with two more questions, answered by you 2026-09-30: "Ship it. i'll accept any licence that allows me to keep Aleph FOSS." And, told the Gemma Terms of Use restrict use and so aren't a free licence: "let's compare MIT and Apache models then. when we need to." So the model ships in the installer, EmbeddingGemma is out, and S1's evaluation compares MIT- and Apache-licensed models (`docs/roadmap.md`, S).
    - [ ] [CHORE] For you, any time before S1: 20–30 queries against your real graph, each with the node or nodes it should bring back. Portuguese, English, cross-language pairs, slang and idioms, and very short notes. S1's evaluation runs on them.
    - [ ] [FEATURE] Search by meaning: local embeddings, hybrid with keyword search, in Cmd+F (S3) and as a search-node criterion (S4).
-6. **P2–P3**, saves that write what changed, and tag changes that write no row per block.
+4. **P2–P3**, saves that write what changed, and tag changes that write no row per block.
    - [ ] [QUESTION] Before P2: at 100,000 blocks the file is 25 MB and more. Keep one `.org` file, or split it (one per top-level node, one per year)? Emacs, git and sync services all feel it.
    - [ ] [QUESTION] Before P3: derive a block's fields from its tags when it is read (a binding or an Extends change becomes one write), or keep stored rows and write them set-based? And templates: a Template row is a heading on every tagged block; keep, or copy a row onto a block when it is first edited there?
    - [ ] [IMPROVEMENT] P2: a save writes the headings that changed. Today it rewrites the whole file one second after the last write.
    - [ ] [IMPROVEMENT] P3: binding a field or changing Extends writes no row per block reached (2.5 s over 30,000 blocks today).
-7. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
+5. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
    - [ ] [QUESTION] The polish plan's question 2, before U3b: collapse on the first click at once, or keep the 250 ms wait. Question 5, the caret's shape, is the Styling item "Style the caret".
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.
@@ -168,6 +162,8 @@ The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as o
 ## Parked
 
 Deferred on purpose, each with what would bring it back.
+
+- [ ] [FEATURE] X1, export: any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2). Parked 2026-09-30, at your word ("Defer this"). Brings it back: your call; import (Org file & data integrity) is its reverse, and the two fit the first release's onboarding (phase 3, R1). The write-up is in `docs/roadmap.md`, Parked in phase 1.
 
 - [ ] [FEATURE] Date becomes Datetime: date, time, or both. The open question from Part 1 Stage 1: a new `datetime` type, or a flag on `date`. The recommendation on file is a flag.
   Parked 2026-09-29: Date stays a day for now ([`docs/plans/property-types.md`](docs/plans/property-types.md)). Brings it back: something that needs a time of day, such as reminders or calendar sync.
