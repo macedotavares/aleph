@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import type { SemanticHit, SemanticStatus } from '@aleph/shared'
+import type { BlockWithPlacement, SemanticStatus } from '@aleph/shared'
 import { launchWith } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
@@ -42,7 +42,8 @@ async function indexed(page: Page): Promise<SemanticStatus> {
   return status!
 }
 
-const search = (page: Page, query: string) => invoke<SemanticHit[]>(page, 'semantic_search', { query, limit: 3 })
+const search = async (page: Page, query: string) =>
+  (await invoke<BlockWithPlacement[]>(page, 'semantic_search', { query, limit: 3 })).map((r) => r.block.id)
 
 test.describe('the semantic index', () => {
   test('indexes the workspace, finds by meaning, keeps up with an edit, and outlives a relaunch', async () => {
@@ -55,14 +56,14 @@ test.describe('the semantic index', () => {
 
       // "tired" shares no word with either note, and one is in Portuguese.
       const tired = await search(ws.page, 'tired')
-      expect([TIRED_EN, TIRED_PT]).toContain(tired[0]!.blockId)
+      expect([TIRED_EN, TIRED_PT]).toContain(tired[0])
       const cansado = await search(ws.page, 'cansado')
-      expect([TIRED_EN, TIRED_PT]).toContain(cansado[0]!.blockId)
-      expect((await search(ws.page, 'what to cook for dinner'))[0]!.blockId).toBe(COD)
+      expect([TIRED_EN, TIRED_PT]).toContain(cansado[0])
+      expect((await search(ws.page, 'what to cook for dinner'))[0]).toBe(COD)
 
       // An edit reaches the index after the save.
       await invoke(ws.page, 'update_block', { id: BREAD, content: 'Marcar consulta no dentista', blockType: null })
-      await expect.poll(async () => (await search(ws.page, 'appointment with the dentist'))[0]?.blockId,
+      await expect.poll(async () => (await search(ws.page, 'appointment with the dentist'))[0],
         { timeout: 30_000, intervals: [500] }).toBe(BREAD)
 
       // The vectors live beside the index, and a relaunch finds them all.
@@ -70,7 +71,7 @@ test.describe('the semantic index', () => {
       expect(existsSync(join(ws.dir, 'userdata', 'workspaces', folder, 'vectors.db'))).toBe(true)
       const page = await ws.relaunch()
       await indexed(page)
-      expect((await search(page, 'tired'))[0]!.blockId).toMatch(/^bb000000/)
+      expect((await search(page, 'tired'))[0]).toMatch(/^bb000000/)
     } finally {
       await ws.close()
     }

@@ -1670,6 +1670,42 @@ body.outliner-dnd-active * {
   color: var(--color-text-faint);
 }
 
+/* Cmd+F's two groups (S3, design-system D35): the label reads as the sidebar's
+   "Pinned" title does, sentence case, small and faint. */
+.global-search-group-label {
+  padding: 10px 10px 4px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.global-search-group-label:first-child {
+  padding-top: 4px;
+}
+
+.global-search-group-note {
+  padding: 0 10px 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
+/* The keys, when a row was being edited as the box opened. */
+.global-search-footer {
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
+.global-search-footer kbd {
+  font-family: inherit;
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+
 /* Suggestion row: two-line layout used by mention / global-search lists.
    Title on top, optional meta line (tag chips + breadcrumb) below. The
    outer button still owns hover/selected backgrounds — the row only

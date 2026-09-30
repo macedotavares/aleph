@@ -41,6 +41,7 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
      S1 evaluated 2026-09-30, same plan: searching by meaning, granite-311m scores MRR 0.596, granite-97m 0.477, bekko-a8m 0.459, e5-small 0.391; keyword search 0.23. One document per block (with its parent, grandparent, tags and fields), FTS5 with a spelling fold for keywords, Orama out. Every fused ranking scored below meaning alone, so S3 settles how the one box ranks. The packaged app runs a model in a utility process: about 750 MB on disk with granite-311m, 575 MB with bekko (329 MB today). The corpus gained 32 long items as outlines, every multi-line note became rows (Aleph's notes are one line), and 8 blind queries (q31–q38) aim inside long content.
      Status: S1 shipped 2026-09-30. The model is granite-embedding-97m-multilingual-r2: you first picked bekko-a8m over granite-311m (my recommendation), then granite-97m when S2 found both of those carry a tokenizer taken from Gemma; granite-97m is Apache 2.0 end to end. No Intel Macs, your word the same day. S2 builds the index next.
      Status: S2 shipped 2026-09-30 ([`docs/plans/s2-semantic-index.md`](docs/plans/s2-semantic-index.md)): the model ships in the app (537 MB, from 329), and a worker per workspace indexes every block in the background and after each save: your `showoff.org` in about 20 seconds. Searchable through IPC for now; the box is S3, which decides first how it ranks.
+     Status: S3 shipped 2026-09-30 ([`docs/plans/s3-search-box.md`](docs/plans/s3-search-box.md)): Cmd+F shows two groups, Matches (typos and notes included) and By meaning, with Cmd+Enter to insert a link. S4, meaning in search nodes, is next.
 4. **P2–P3**, saves that write what changed, and tag changes that write no row per block.
    - [ ] [QUESTION] Before P2: at 100,000 blocks the file is 25 MB and more. Keep one `.org` file, or split it (one per top-level node, one per year)? Emacs, git and sync services all feel it.
    - [ ] [QUESTION] Before P3: derive a block's fields from its tags when it is read (a binding or an Extends change becomes one write), or keep stored rows and write them set-based? And templates: a Template row is a heading on every tagged block; keep, or copy a row onto a block when it is first edited there?
@@ -57,6 +58,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Outliner
 
+- [ ] [BUG] A context menu opened just as a row finishes expanding closes by itself about 10 ms later. `e2e/tag-page.spec.ts:217` right-clicks 400 ms after expanding and catches it about half the time, on S2's build as on S3's (2 of 6, 3 of 5); a trace shows the menu added, then removed, with no scroll or resize between. Likely the row re-rendering at the end of the expand. Found 2026-09-30.
 - [ ] [QUESTION] Undo, two questions left from the undo fixes ([`docs/plans/undo-gestures.md`](docs/plans/undo-gestures.md), "Left open"). Filed 2026-09-28.
   1. How small is a typing step? Today one visit to a row is one step, so everything typed there in one go undoes at once, corrections included. A Mac text field also starts a new step when the caret moves by a click or an arrow key, so an edit made elsewhere in the row undoes alone. Recommended: do the same, S. A pause or a switch from typing to deleting could start one too; the Mac doesn't.
   2. A field typed or picked into a tag's Fields undoes to the row as it was typed ("not", "age"), then to the empty row, then to nothing: three presses, faithful to what happened. Leaving the typed row after the first press binds it again, as leaving it would have before. Keep, or have the first press take the row too?
@@ -107,9 +109,11 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 ### Search
 
 - [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
-- [ ] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
+- [x] [IMPROVEMENT] Global search: fuzziness, weighting and grouping of results, and inserting a link from a result.
   Claude, 2026-09-29: semantic search's S3 (phase 1) takes this in, so global search is reworked once, there.
-- [ ] [FEATURE] Global search finds text in notes, through an index of its own (the shared one would make "Link this" offer matches inside notes). Left out of O6 by decision.
+  Status: done 2026-09-30 in S3 ([`docs/plans/s3-search-box.md`](docs/plans/s3-search-box.md)). Cmd+F shows Matches, ranked by how well they match, above By meaning. A typo still finds (47 of 64 misspelled words found, where 4 were), and Cmd+Enter inserts a link to a result at the caret of the row you were editing; undo takes it out.
+- [x] [FEATURE] Global search finds text in notes, through an index of its own (the shared one would make "Link this" offer matches inside notes). Left out of O6 by decision.
+  Status: done 2026-09-30 in S3: Matches reads its own trigram index over text and notes, accents off; "Link this" and the pickers keep theirs.
 
 ### Graph
 

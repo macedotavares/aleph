@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 → S4 → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 → P2 → P3 → U3b
 ```
 
 Rationale:
@@ -428,12 +428,9 @@ way.
 2. **S2** (✅ shipped 2026-09-30; its write-up is archived). The model
    ships in the app, and a worker per workspace keeps every block's vector
    ([`plans/s2-semantic-index.md`](./plans/s2-semantic-index.md)).
-3. **S3 — Hybrid global search** (M). Rank fusion in Cmd+F, as one box or a
-   mode (decided above). Takes in the open global-search items. **Decide
-   first:** how the box ranks. In S1 every fused ranking scored below
-   meaning alone (0.497 at best against 0.596), and meaning found the
-   exact-term queries unaided. Keep one box; settle what keyword search
-   adds (codes, rare names, quoted phrases) with queries written for it.
+3. **S3** (✅ shipped 2026-09-30; its write-up is archived). Cmd+F shows
+   Matches and By meaning
+   ([`plans/s3-search-box.md`](./plans/s3-search-box.md)).
 4. **S4 — Meaning in search nodes** (S). A criterion that matches by
    meaning.
 
@@ -839,6 +836,10 @@ Settled questions, kept here so they aren't relitigated:
   block, its parent and grandparent, its tags and fields); keywords come
   from FTS5 with a spelling fold, and Orama is out. See S1's plan.
   *(2026-09-30)*
+- **Cmd+F shows two groups**: Matches (what the text holds, typos and
+  notes included) above By meaning. Replaces "one box, keyword and meaning
+  fused" (2026-09-30): in S1 every fused ranking scored below meaning
+  alone. See S3's plan. *(2026-09-30)*
 - **No Intel Macs.** The macOS build is Apple silicon only; onnxruntime-node,
   which semantic search runs on, ships no Intel build anyway. *(2026-09-30)*
 - **Scale** → P1 (the index outlives the launch) before semantic search,

@@ -1,5 +1,6 @@
 import type {
   AddedTag,
+  SemanticStatus,
   SetTagTaskResult,
   TagTaskInfo,
   TagTaskSetting,
@@ -414,6 +415,21 @@ export async function getTagUsage(tag: string): Promise<TagUsage> {
 
 export async function getOrCreateTagBlock(tag: string): Promise<string> {
   return invoke<string>('get_or_create_tag_block', { tag })
+}
+
+/** Cmd+F's Matches: what is typed, in a heading or a note, then a typo's closest. */
+export async function searchMatches(query: string, limit: number): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('search_matches', { query, limit })
+}
+
+/** Cmd+F's By meaning, leaving out what Matches lists. */
+export async function semanticSearch(query: string, limit: number, exclude: string[]): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('semantic_search', { query, limit, exclude })
+}
+
+/** How far the semantic index has got. */
+export async function semanticStatus(): Promise<SemanticStatus> {
+  return invoke<SemanticStatus>('semantic_status', {})
 }
 
 export async function searchBlocks(query: string): Promise<BlockWithPlacement[]> {

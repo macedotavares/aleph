@@ -1297,16 +1297,24 @@ export function buildAncestorPaths(
   ctx: Ctx,
   parentIds: (string | null)[],
 ): Map<string, AncestorEntry[]> {
-  // Each block's canonical parent, so the breadcrumb walks the same trail
-  // whichever clone the entry points to: one query for every block, where
-  // one per ancestor would be slow.
-  const parentMap = new Map<string, string>()
-  try {
-    for (const [blockId, parentId] of canonicalParents(ctx)) {
-      if (parentId !== null) parentMap.set(blockId, parentId)
+  // Each ancestor's canonical parent, so the breadcrumb walks the same trail
+  // whichever clone the entry points to. Looked up as the walk climbs, one
+  // indexed query per ancestor: loading every placement to draw twenty
+  // breadcrumbs took 100 ms at 100,000 blocks (S3, docs/plans/s3-search-box.md).
+  const parentStmt = ctx.db
+    .prepare(`SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY ${CANONICAL_ORDER} LIMIT 1`)
+    .pluck()
+  const parentMap = new Map<string, string | undefined>()
+  const parentOf = (id: string): string | undefined => {
+    if (!parentMap.has(id)) {
+      try {
+        parentMap.set(id, (parentStmt.get(id) as string | undefined) ?? undefined)
+      } catch {
+        // Callers degrade to a shorter breadcrumb.
+        parentMap.set(id, undefined)
+      }
     }
-  } catch {
-    // Leave the map empty; callers degrade to breadcrumb-less entries.
+    return parentMap.get(id)
   }
 
   // Collect all unique starting parent ids
@@ -1327,7 +1335,7 @@ export function buildAncestorPaths(
     for (let i = 0; i < 15; i += 1) {
       path.push(current)
       allAncestors.add(current)
-      const next = parentMap.get(current)
+      const next = parentOf(current)
       if (next !== undefined) {
         current = next
       } else {

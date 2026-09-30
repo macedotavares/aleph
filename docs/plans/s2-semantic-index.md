@@ -194,9 +194,9 @@ status says how far it has got. S3 builds the box on these.
   collects a block's subtree only for the evaluation's `subtree` variant.
 - **An async IPC handler's failure** is wrapped and logged like a sync one's
   (`ipc/index.ts`).
-- **The worker** starts three seconds after the workspace opens, reads the
-  index read-only through `better-sqlite3`, and reads a pasted wall of text
-  in one row to its first 2,048 tokens. The main process restarts a worker
+- **The worker** starts ten seconds after the workspace opens (three,
+  until S3), reads the index read-only through `better-sqlite3`, and reads
+  a pasted wall of text in one row to its first 2,048 tokens. The main process restarts a worker
   that dies, three times a session at most.
 
 Measured on the author's Mac, 2026-09-30:

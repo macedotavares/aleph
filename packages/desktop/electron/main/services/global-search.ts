@@ -1,0 +1,84 @@
+// Cmd+F's first group, Matches (docs/plans/s3-search-box.md): the blocks whose
+// text or note holds what is typed, then those holding most of it (a typo),
+// best first. It reads `search_fts`, the trigram index V31 keeps for Cmd+F
+// alone; the pickers keep `searchBlocks`.
+
+import { flattenOrgLabel } from '@aleph/org'
+import type { BlockWithPlacement } from '@aleph/shared'
+import type { Ctx } from './context.js'
+import { searchBlocks, searchRowsFor } from './blocks.js'
+
+/** Lower case, accents off: how Matches compares text, as the index does. */
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+/** A text's trigrams, as the index cuts them, less those at a word's edge. */
+export function trigrams(text: string): Set<string> {
+  const t = fold(text)
+  const out = new Set<string>()
+  for (let i = 0; i + 3 <= t.length; i++) {
+    const g = t.slice(i, i + 3)
+    if (g[0] !== ' ' && g[2] !== ' ') out.add(g)
+  }
+  return out
+}
+
+/** Below this share of the query's trigrams, a block is no match. */
+const TYPO_FLOOR = 0.34
+/** How many candidates the index hands over for scoring. */
+const CANDIDATES = 400
+
+type Candidate = { id: string; content: string; note: string; rank: number }
+
+export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPlacement[] {
+  const q = fold(query)
+  if (q === '') return []
+  const grams = [...trigrams(q)]
+  // Two letters make no trigram: the prefix search answers, as it did.
+  if (grams.length === 0) return searchBlocks(ctx, query).slice(0, limit)
+
+  const quote = (t: string) => `"${t.replace(/"/g, '""')}"`
+  const find = (match: string): Candidate[] =>
+    ctx.db
+      .prepare(
+        `SELECT b.id, b.content, b.note, bm25(search_fts) AS rank
+           FROM search_fts JOIN blocks b ON b.rowid = search_fts.rowid
+          WHERE search_fts MATCH ? AND b.id NOT IN (SELECT block_id FROM trash)
+          ORDER BY rank LIMIT ${CANDIDATES}`,
+      )
+      .all(match) as Candidate[]
+
+  // Each tier asks the index only when the ones above it came up short: the
+  // phrase as typed, then every word somewhere, then a typo's trigrams. A
+  // typo's query matches most of a large workspace, so it runs last.
+  const ranked: string[] = []
+  const seen = new Set<string>()
+  const take = (ids: string[]) => {
+    for (const id of ids) if (!seen.has(id)) { seen.add(id); ranked.push(id) }
+  }
+  take(find(quote(q)).map((c) => c.id))
+  // A tag whose name holds the query lists what carries it, as today.
+  take(ctx.db
+    .prepare(
+      `SELECT DISTINCT bt.block_id FROM block_tags bt
+        WHERE bt.tag LIKE ? AND bt.block_id NOT IN (SELECT block_id FROM trash) LIMIT ${CANDIDATES}`,
+    )
+    .pluck()
+    .all(`%${query.trim()}%`) as string[])
+  const words = q.split(' ').filter((w) => w.length >= 3)
+  if (ranked.length < limit && words.length > 1) take(find(words.map(quote).join(' AND ')).map((c) => c.id))
+  if (ranked.length < limit && q.length >= 4) {
+    const typos = find(grams.map(quote).join(' OR '))
+      .filter((c) => !seen.has(c.id))
+      .map((c) => {
+        const own = trigrams(`${flattenOrgLabel(c.content)} ${c.note}`)
+        return { id: c.id, share: grams.filter((g) => own.has(g)).length / grams.length, rank: c.rank }
+      })
+      .filter((c) => c.share >= TYPO_FLOOR)
+      .sort((a, b) => b.share - a.share || a.rank - b.rank)
+    take(typos.map((c) => c.id))
+  }
+  // Over-asked: clones fold into their node, and a node reached twice counts once.
+  return searchRowsFor(ctx, ranked.slice(0, limit * 2)).slice(0, limit)
+}

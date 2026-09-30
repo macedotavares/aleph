@@ -25,6 +25,7 @@ import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import * as semantic from '../services/semantic-search.js'
+import * as globalSearch from '../services/global-search.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -187,8 +188,10 @@ export const HANDLERS: Record<string, Handler> = {
   get_search_query: (c, x) => search.getSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
     search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
-  // --- search by meaning (S2; the box comes with S3) -------------------------
-  semantic_search: (c, x) => semantic.semanticSearch(c, a(x, 'query'), a(x, 'limit')),
+  // --- Cmd+F (S3): Matches, then By meaning ----------------------------------
+  search_matches: (c, x) => globalSearch.searchMatches(c, a(x, 'query'), a(x, 'limit')),
+  semantic_search: (c, x) =>
+    semantic.semanticSearch(c, a(x, 'query'), a(x, 'limit'), a<string[] | undefined>(x, 'exclude') ?? []),
   semantic_status: (c) => semantic.semanticStatus(c),
   execute_search_query: (c, x) =>
     search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),

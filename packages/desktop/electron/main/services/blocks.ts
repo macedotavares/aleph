@@ -1069,6 +1069,28 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
 }
 
 /**
+ * The search rows of `ids`, in that order, drawn as `searchBlocks` draws
+ * them: clones folded into their node, trashed blocks left out, tags and
+ * path filled in. Cmd+F's two groups list their hits through it
+ * (docs/plans/s3-search-box.md).
+ */
+export function searchRowsFor(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
+  if (ids.length === 0) return []
+  const rows = rawRows(
+    ctx.db,
+    `${SEARCH_ROW_SELECT} WHERE b.id IN (${ids.map(() => '?').join(',')}) ` +
+      'AND b.id NOT IN (SELECT block_id FROM trash)',
+    [LIBRARY_BLOCK_ID, ...ids],
+  )
+  const byId = new Map(rows.map((r) => {
+    const item = toSearchItem(r)
+    return [item.block.id, item] as const
+  }))
+  const ordered = ids.map((id) => byId.get(id)).filter((x): x is BlockWithPlacement => x !== undefined)
+  return decorateSearchItems(ctx, canonicalizeSearchHits(ctx, ordered))
+}
+
+/**
  * The blocks edited most recently, for a node picker with nothing typed yet:
  * the search node's node clause and `move to…` open on these. Live, placed
  * blocks with a name, drawn like a search hit; anchors, schema blocks and

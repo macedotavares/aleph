@@ -195,8 +195,10 @@ function bootstrap(): void {
     return startSemanticIndex({
       workerPath: path.join(__dirname, 'semantic-worker.js'),
       modelDir,
-      // The launch goes first; the index starts when the window has settled.
-      startDelayMs: 3000,
+      // The launch goes first: the first index of a workspace loads the model
+      // and embeds for a few seconds on half the cores, so it waits for the
+      // window to settle. A search before then starts it at once.
+      startDelayMs: 10_000,
       ...files,
     })
   }

@@ -3,6 +3,7 @@ import { Outliner } from './components/Outliner.js'
 import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
+import { captureInsertTarget, type InsertTarget } from './lib/insert-link.js'
 import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
 import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
@@ -296,6 +297,8 @@ function AppContent() {
   const { view, activeSection, navigateToSection } = useNavigationContext()
   const { bump } = useDataVersion()
   const [searchOpen, setSearchOpen] = useState(false)
+  // The row being edited when Cmd+F opened, for its "insert a link" (S3).
+  const [insertTarget, setInsertTarget] = useState<InsertTarget | null>(null)
 
   // Cmd/Ctrl+1, 2, 3 open the sidebar's sections in its order: Home,
   // Calendar, Graph. Like a click on the row, from anywhere, the caret in a
@@ -318,6 +321,7 @@ function AppContent() {
     function onKeyDown(e: KeyboardEvent) {
       if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
+        setInsertTarget(captureInsertTarget())
         setSearchOpen(true)
       }
     }
@@ -464,7 +468,7 @@ function AppContent() {
           a tag still shows which half of the configuration it belongs to. */}
       {activeSection === 'schema' && <SchemaSwitcher />}
       {body}
-      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
+      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} />}
       <TooltipLayer />
     </>
   )

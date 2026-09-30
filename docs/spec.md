@@ -407,7 +407,7 @@ The private graph runs on the user's machine alone. The published graph
 | Graph | d3-force, d3-zoom, d3-drag, d3-selection | built |
 | Icons | Fluent UI System Icons, a committed set of path data (about 12 KB) | built |
 | Monorepo | pnpm workspaces, Turborepo, strict `tsconfig.base.json` | built |
-| Embeddings | `onnxruntime-node` and granite-embedding-97m-multilingual-r2 (int8 ONNX), in a utility process | index built (S2); search box S3 |
+| Embeddings | `onnxruntime-node` and granite-embedding-97m-multilingual-r2 (int8 ONNX), in a utility process | built (S2, S3); search nodes S4 |
 | Mobile | SwiftUI, with the org parser in JavaScriptCore | phase 2 |
 | Identity | ed25519 key pair, local and encrypted | phase 3 |
 | Handle resolution | Well-known HTTPS endpoint (NIP-05 style) | phase 3 |
@@ -2345,12 +2345,26 @@ and the motion language are in `docs/design-system.md`.
 ### 13.5 Global Search
 
 Cmd+F opens a search over the workspace ("Search blocks…"), ahead of the
-browser's find. It matches block text by prefix, or a tag name, leaves out
-the trash, and lists up to 20 results, newest edit first, each with its tags
-and path; clones fold into their node. A result hoists to its block; a tag
-opens its page. Notes are not searched.
+browser's find, with two groups under one box (S3):
 
-Fuzzy matching, weighting and grouping come with S3 (§13.6).
+- **Matches**: blocks whose text or note holds what is typed, as you type:
+  the phrase first, then every word somewhere, then blocks holding most of
+  its trigrams, so a typo still finds ("lusomra" finds Lusomar). Accents
+  don't count. Two letters take a prefix search. A tag whose name holds the
+  query lists what carries it. Up to 12, best match first. Matches reads an
+  index of its own (trigrams over text and note, V31), so the pickers and
+  unlinked mentions keep theirs and never match inside a note.
+- **By meaning**: up to 8 blocks the semantic index finds closest in meaning
+  (§13.6), leaving out what Matches lists, once the query has three
+  characters and the typing pauses. While the index fills, the group says
+  how far it has got.
+
+The arrow keys move through both groups as one list. Enter opens a result:
+it hoists to its block, or opens a tag's page. Opened while a row is being
+edited, the box offers Cmd+Enter (or Cmd+click), which inserts a link to the
+result at the caret, as an @-mention does; undo takes it out. Results leave
+out the trash, each shows its tags and path, and clones fold into their
+node. The @-mention, node and value pickers keep the prefix search.
 
 ### 13.6 Semantic Search (phase 1, S1–S4)
 
@@ -2380,9 +2394,10 @@ off to bed" comes back for "tired", and for "cansado".
   to do.
 - **Search** answers over what is indexed so far, with how far indexing has
   got (the `semantic_search` and `semantic_status` channels).
-- **Where it shows**: global search (S3) and a search-node criterion (S4),
-  not built. S3 decides first how its one box ranks: in S1, every ranking
-  that fused keyword and meaning scored below meaning alone.
+- **Where it shows**: global search's By meaning group (§13.5, S3, built),
+  and a search-node criterion (S4, to come). The box shows two groups for
+  two reasons: in S1, every ranking that fused keyword and meaning scored
+  below meaning alone, and a model can't read a name typed as it comes.
 
 ---
 

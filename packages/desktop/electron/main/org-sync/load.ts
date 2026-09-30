@@ -92,7 +92,12 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   // tag_properties reference rows that are inserted later.
   db.pragma('foreign_keys = OFF')
 
+  const searchIndex = tableExists(db, 'search_fts')
   const run = db.transaction(() => {
+    // Cmd+F's index is rebuilt once, after the load (V31): its triggers rest
+    // until then. Inside the transaction, so a failed load leaves them on.
+    if (searchIndex) db.prepare('INSERT OR IGNORE INTO search_fts_paused (id) VALUES (1)').run()
+
     // Snapshot BEFORE the trash table is touched. The resurrection pass reads
     // this to decide whether a referenced-but-missing block gets a Library
     // placement; without the snapshot, resurrecting a pill would un-delete
@@ -207,6 +212,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     })
 
     runRepairPasses(db, now, trashedSet, opts, pendingExtends, pendingTagTasks)
+    if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 
   run()
@@ -216,6 +222,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   if (tableExists(db, 'blocks_fts')) {
     db.exec("INSERT INTO blocks_fts(blocks_fts) VALUES('rebuild');")
   }
+  if (searchIndex) db.exec("INSERT INTO search_fts(search_fts) VALUES('rebuild');")
 
   db.pragma('foreign_keys = ON')
 }

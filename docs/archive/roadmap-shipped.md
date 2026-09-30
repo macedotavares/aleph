@@ -1149,6 +1149,27 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, S3 — semantic search: meaning in the search box (✅ shipped 2026-09-30)
+
+Moved from `docs/roadmap.md` when it shipped.
+
+What shipped (`docs/plans/s3-search-box.md`): Cmd+F shows two groups under
+one box. Matches reads a trigram index of its own over text and notes
+(V31): the phrase, every word, then a typo's closest (47 of 64 typos found,
+from 4). By meaning lists what the semantic index finds that Matches
+doesn't. Cmd+Enter inserts a link to a result at the caret of the row being
+edited. Breadcrumbs stopped loading every placement to draw a row (112 ms to
+1 ms at 100,000 blocks).
+
+#### S3 — Hybrid global search (M)
+
+Rank fusion in Cmd+F, as one box or a mode (decided above). Takes in the
+open global-search items. **Decide first:** how the box ranks. In S1 every
+fused ranking scored below meaning alone (0.497 at best against 0.596), and
+meaning found the exact-term queries unaided. Keep one box; settle what
+keyword search adds (codes, rare names, quoted phrases) with queries
+written for it.
+
 ## Phase 1, S2 — semantic search: the model in the app and its index (✅ shipped 2026-09-30)
 
 Moved from `docs/roadmap.md` when it shipped.

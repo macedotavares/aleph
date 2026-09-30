@@ -24,6 +24,7 @@ import { findTriggerQuery } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { isModKey } from '../lib/keys.js'
+import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 
@@ -354,6 +355,30 @@ export function useBlockEditor({
     },
     [blockId, divRef, closeMention, saveContent],
   )
+
+  // Cmd+F's "insert a link" (S3): the search box, opened while this row was
+  // being edited, hands back a result to link at the caret it left. The pill
+  // is typing, as an @-mention's is: undo takes it out.
+  useEffect(() => {
+    const el = divRef.current
+    if (!el) return
+    el.setAttribute('data-accepts-links', '')
+    const onInsert = (e: Event) => {
+      const { blockId: target, label, offset } = (e as CustomEvent<InsertLinkDetail>).detail
+      el.focus()
+      setCursorAt(el, offset)
+      insertPillAtCursor(el, target, label)
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      void saveContent(content)
+    }
+    el.addEventListener(INSERT_LINK_EVENT, onInsert)
+    return () => {
+      el.removeEventListener(INSERT_LINK_EVENT, onInsert)
+      el.removeAttribute('data-accepts-links')
+    }
+  }, [divRef, blockId, saveContent])
 
   const closeSelectionMention = useCallback(() => {
     isSelectionMentionOpenRef.current = false

@@ -1,0 +1,118 @@
+// Cmd+F in the packaged app (docs/plans/s3-search-box.md): Matches, what the
+// text holds, as you type, a typo and a note included; By meaning, what the
+// semantic index finds that Matches doesn't list; one list for the arrow
+// keys; and Cmd+Enter, a link to the result at the caret of the row being
+// edited.
+
+import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Page } from 'playwright'
+import type { SemanticStatus } from '@aleph/shared'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+
+const STAMP = '[2026-09-30 Wed 10:00]'
+const block = (id: string, text: string, note = '') =>
+  `*** ${text}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n${note ? `${note}\n` : ''}`
+const TIRED = 'cc000000-0000-4000-a000-000000000001'
+const TIRED_EN = 'cc000000-0000-4000-a000-000000000006'
+const SHOP = 'cc000000-0000-4000-a000-000000000002'
+const MEETING = 'cc000000-0000-4000-a000-000000000003'
+const COD = 'cc000000-0000-4000-a000-000000000004'
+const DRAFT = 'cc000000-0000-4000-a000-000000000005'
+
+const ORG = `* Root
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000001
+:CREATED: ${STAMP}
+:END:
+** Library
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000002
+:CREATED: ${STAMP}
+:END:
+${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm beat. off to bed")}${block(SHOP, 'Loja online Lusomar')}${block(MEETING, 'Reunião de equipa', 'Decidimos as acções da próxima semana')}${block(COD, 'Receita de bacalhau com natas')}${block(DRAFT, 'Escrever sobre')}`
+
+async function indexed(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const s = await page.evaluate(() =>
+      (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<SemanticStatus> } }).aleph.invoke('semantic_status', {}))
+    return s.total > 0 && s.indexed === s.total && !s.indexing
+  }, { timeout: 60_000, intervals: [500] }).toBe(true)
+}
+
+async function openSearch(page: Page, query: string): Promise<void> {
+  await page.keyboard.press('Meta+f')
+  await page.locator('.global-search-input').fill(query)
+}
+
+const titles = (page: Page) => page.locator('.global-search-item .suggestion-row-title').allInnerTexts()
+const labels = (page: Page) => page.locator('.global-search-group-label').allInnerTexts()
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+/** The Library's own page: the sidebar reopens the last node visited in it. */
+async function libraryRoot(page: Page): Promise<void> {
+  await gotoSection(page, 'Library')
+  const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Library' }).first()
+  if (await crumb.count() > 0) {
+    await crumb.click()
+    await page.waitForTimeout(500)
+  }
+}
+
+let ws: Workspace
+
+test.beforeAll(async () => {
+  ws = await launchWith(ORG)
+  await indexed(ws.page)
+})
+test.afterAll(async () => ws.close())
+test.afterEach(async () => {
+  await ws.page.keyboard.press('Escape')
+  await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
+})
+
+test('meaning finds a note that shares no word with the query', async () => {
+  // English, and the Portuguese note ranks too. A lone word in the notes'
+  // own language ("cansado") is the model's weak case: it put "Escrever
+  // sobre" first, the tired notes second.
+  await openSearch(ws.page, 'tired')
+  await expect.poll(() => labels(ws.page), { timeout: 10_000 }).toEqual(['By meaning'])
+  expect(["i'm beat. off to bed", 'Estou estoirado, hoje deito-me cedo']).toContain((await titles(ws.page))[0])
+})
+
+test('Matches answers a prefix as you type, and a typo, and a word in a note', async () => {
+  await openSearch(ws.page, 'Lu')
+  await expect.poll(() => titles(ws.page)).toContain('Loja online Lusomar')
+  await ws.page.locator('.global-search-input').fill('lusomra')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
+  await ws.page.locator('.global-search-input').fill('accoes')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Reunião de equipa')
+})
+
+test('the arrow keys run from Matches into By meaning, and Enter opens the result', async () => {
+  await openSearch(ws.page, 'loja')
+  await expect.poll(() => labels(ws.page), { timeout: 10_000 }).toEqual(['Matches', 'By meaning'])
+  await ws.page.keyboard.press('ArrowDown')
+  const chosen = await ws.page.locator('.global-search-item--selected .suggestion-row-title').innerText()
+  expect(chosen).not.toBe('Loja online Lusomar')
+  await ws.page.keyboard.press('Enter')
+  await expect(ws.page.locator('.hoist-title')).toHaveText(chosen)
+})
+
+test('Cmd+Enter links the result at the caret of the row being edited, and undo takes it out', async () => {
+  await libraryRoot(ws.page)
+  await ws.page.locator('.block-editor-input', { hasText: /^Escrever sobre$/ }).click()
+  await ws.page.keyboard.press('Meta+ArrowRight')
+  await ws.page.keyboard.type(' a ')
+  await openSearch(ws.page, 'loja online')
+  await expect(ws.page.locator('.global-search-footer')).toContainText('insert a link')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
+  await ws.page.keyboard.press('Meta+Enter')
+  await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
+  await expect.poll(() => org(ws), { timeout: 10_000 }).toContain(`*** Escrever sobre a [[id:${SHOP}][Loja online Lusomar]]`)
+  await ws.page.keyboard.press('Meta+z')
+  await expect.poll(() => org(ws), { timeout: 10_000 }).not.toContain(`[[id:${SHOP}]`)
+  // Reopened for the afterEach's Escape.
+  await ws.page.keyboard.press('Meta+f')
+})
