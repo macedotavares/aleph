@@ -71,13 +71,19 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Status: done 2026-09-29. Rows travel only in the commit of an edit (`useRowTravel`, each row's `layoutDependency`); the day header takes its full height before its blocks load. Measured on a copy of `showoff.org`: the three cases and typing move no row, while Tab, Shift+Tab, Cmd+Shift+↑/↓, Enter and Backspace still travel.
 - [x] [BUG] Collapsing a hoisted search node's Search panel sent its result row and the References rows travelling on their own, over the References heading and at different speeds, where the panel's shrinking should push them. Your recording `drift4.mov`, 2026-09-29; the fix above had made every row travel on a collapse.
   Status: done 2026-09-29. A collapse lets no row travel. The Search, Properties and References disclosures now shrink and grow on the tween a row's children use (`CollapsibleBody`), so what sits below is pushed, and the References section travels as one piece with the rows above it.
+- [ ] [IMPROVEMENT] Make the tags wrap below the text earlier on. Today the text area is allowed to get too small. Filed 2026-09-30.
+- [ ] [IMPROVEMENT] Allow tagging from title via "#" and not only through the right-click menu. Filed 2026-09-30.
+  Claude, 2026-09-30, filing: the hoisted title has a `#` menu of its own (`HoistTitle` in `Outliner.tsx`), so the first thing is to find where it fails.
 - [ ] [IMPROVEMENT] Rows in a Properties table snap when an edit moves them, where they used to slide: the table fetches in an effect, a commit after the bump that carries the travel topic. A search node's results and a References list take the same path, read from the code. Landing those lists with the bump, as children lists do, would let them travel. Filed 2026-09-29.
 
 ### Properties & tags
 
 - [ ] [IMPROVEMENT] Hide ref count from fields in property tables. Filed 2026-09-30.
   Claude, filing: the number beside a field's name is its definition's count of other places ("Referenced in 1 other place"), a decoration of the name's row; the table can drop it the way it drops the name's note.
+  Miguel: remove it from the Schema→Tags outline as well
 - [ ] [IMPROVEMENT] Add ref count (number of tagged items) to Tag list in Schema. Filed 2026-09-30.
+- [ ] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
+  Claude, 2026-09-30, filing: read as the tag chip's wash (`--tag-wash`, design-system D33), and for a node with several tags the blend its bullet takes.
 - [x] [IMPROVEMENT] In properties tables, allow keyboard navigation from the field name to the value. Filed 2026-09-30.
   Status: done 2026-09-30. → and Tab on a field's name land at the start of its first value, or on the + row of an empty field, where typing starts one (`onNextCell`). Before, → reached a value only when one existed, skipped an empty field, and Tab went to the reference count.
   And back, as you asked the same day: ← at the start of any value, from the left of a value's pill, or from an empty field's + row, and Shift+Tab, select the field's name (`onPrevCell`).
@@ -113,6 +119,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Graph
 
+- [ ] [IMPROVEMENT] Graph View: add a toggle for "Show tags" (off on first load). Filed 2026-09-30.
+  Claude, 2026-09-30, filing: it hides the tag rings and their dashed edges, as "Show untagged" hides untagged blocks, by CSS with the layout untouched. With tags hidden, a tagged block linked to nothing else floats alone, held in place by an edge you can't see.
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
   Assessed 2026-09-27 on copies of the workspaces. `ACME.org` (599 nodes, 844 edges) gains 128 edges (+15%): 16 from calendar nodes, 9 counted again through clones, 53 from parents the graph doesn't show (the Library anchor alone, 7), and the busiest new hubs are container rows ("Notes": 7, "6. Stakeholders": 4). `showoff.org` (46 nodes, 44 edges) gains 15 (+34%), 7 of them from day nodes. So the three pitfalls are real, plus two more: anchors, and plain container rows turning into hubs. If you want it: off by default behind a panel toggle, leaving out anchors and calendar nodes, a clone's links counted once under its home placement, and only from children that aren't nodes of their own in the graph. Your call.
 
