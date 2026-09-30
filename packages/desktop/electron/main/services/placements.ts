@@ -1770,10 +1770,14 @@ export function getUnlinkedMentions(
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
+         AND b.id NOT IN (SELECT id FROM property_definitions)
          ORDER BY b.updated_at DESC`,
     ftsQuery,
     blockId,
   ) as JoinedRow[]
+  // A field's name is schema, never a mention of a node: a definition
+  // named "pessoas" came in once per place it has (under Properties, and
+  // its binding in each tag's Fields) as an unlinked mention of "Pessoas".
 
   interface Candidate {
     block: Block

@@ -105,7 +105,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [QUESTION] Ad-hoc keys. There's no gesture to give a block a key none of its tags binds, and search nodes query definitions only, so an ad-hoc key (one typed in Emacs, or left when a binding went) can't be searched; under "Match all" with a tag clause, even a field those blocks carry ad hoc can't be. Draft 18 had both. Add them, or record ad-hoc keys as leftovers only? Found 2026-09-29 by the spec audit.
 - [ ] [QUESTION] Types on blocks. Draft 18 inferred a type from each block's content (a URL, a number, a date); nothing does now, `blocks.type` is always empty, and search has no type criterion. Bring it back, or drop it with the column? Found 2026-09-29 by the spec audit.
   Claude, 2026-09-29: the property types decision ([`docs/plans/property-types.md`](docs/plans/property-types.md)) puts formats like URLs in the renderer, which recognises them in any text. By that rule, dropping the column is the consistent answer.
-- [ ] [BUG] The "Pessoas" search node has 4 unlinked mentions, two of which come from the field called "pessoas". Fields must be excluded from the unlinked mention suggestions. Filed 2026-09-29.
+- [x] [BUG] The "Pessoas" search node has 4 unlinked mentions, two of which come from the field called "pessoas". Fields must be excluded from the unlinked mention suggestions. Filed 2026-09-29.
+  Status: done 2026-09-30, autopilot. Unlinked mentions leave out property definitions (`getUnlinkedMentions`, `placements.ts`); the field came in once per place it has, under Properties and as its binding in a tag's Fields, which was your two. Checked by `unlinked-mentions.test.ts`.
 
 ### Search
 
