@@ -1,0 +1,113 @@
+// A References panel refreshes in place.
+//
+// Every write that bumps the global topic (a property value's edit, among
+// many) refetches the panel. It used to blank itself first, and the section,
+// which renders nothing while it loads, unmounted with its collapse state:
+// a row opened in the panel folded again at the first edit made inside it.
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import type { BlockReferences, UnlinkedMentions } from '@aleph/shared'
+import { DataVersionProvider, useDataVersion } from '../contexts/DataVersion.js'
+import { localDataService } from '../services/local-data-service.js'
+import { useBlockReferences } from './useBlockReferences.js'
+
+vi.mock('../services/local-data-service.js', () => ({
+  localDataService: {
+    getBlockReferences: vi.fn(),
+    getUnlinkedMentions: vi.fn(),
+  },
+}))
+
+const getRefs = vi.mocked(localDataService.getBlockReferences)
+const getUnlinked = vi.mocked(localDataService.getUnlinkedMentions)
+
+function refs(mentionedInTotal: number): BlockReferences {
+  return {
+    mentionedIn: [],
+    mentionedInTotal,
+    clonedIn: [],
+    clonedInTotal: 0,
+    appearsAsProperty: [],
+    usedByTags: [],
+    extendedBy: [],
+  } as unknown as BlockReferences
+}
+const NO_UNLINKED: UnlinkedMentions = { entries: [], total: 0 }
+
+const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider>{children}</DataVersionProvider>
+
+function renderRefs(blockId = 'node-1') {
+  // Every state the hook renders with, so a blank frame between two can't hide.
+  const seen: Array<{ loading: boolean; hasRefs: boolean }> = []
+  const hook = renderHook(
+    (props: { blockId: string }) => {
+      const r = useBlockReferences(props.blockId, 'parent-1')
+      seen.push({ loading: r.loading, hasRefs: r.references !== null })
+      return { r, bump: useDataVersion().bump }
+    },
+    { wrapper, initialProps: { blockId } },
+  )
+  return { ...hook, seen }
+}
+
+beforeEach(() => {
+  getRefs.mockReset()
+  getUnlinked.mockReset()
+  getRefs.mockResolvedValue(refs(1))
+  getUnlinked.mockResolvedValue(NO_UNLINKED)
+})
+
+describe('useBlockReferences', () => {
+  it('keeps the panel on screen while a global bump refetches it', async () => {
+    const { result, seen } = renderRefs()
+    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    const settled = seen.length
+
+    getRefs.mockResolvedValue(refs(2))
+    act(() => result.current.bump())
+    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(2))
+
+    expect(seen.slice(settled).every((s) => s.hasRefs && !s.loading)).toBe(true)
+  })
+
+  it('refetches the pages already loaded', async () => {
+    const { result } = renderRefs()
+    await waitFor(() => expect(result.current.r.references).not.toBeNull())
+    await act(() => result.current.r.loadMoreMentions())
+
+    getRefs.mockClear()
+    act(() => result.current.bump())
+    await waitFor(() => expect(getRefs).toHaveBeenCalledTimes(1))
+    // (blockId, mentionsLimit, mentionsOffset, …)
+    expect(getRefs.mock.calls[0]?.[1]).toBe(40)
+    expect(getRefs.mock.calls[0]?.[2]).toBe(0)
+  })
+
+  it('starts over for another block', async () => {
+    const { result, rerender } = renderRefs()
+    await waitFor(() => expect(result.current.r.references).not.toBeNull())
+    await act(() => result.current.r.loadMoreMentions())
+
+    getRefs.mockClear()
+    rerender({ blockId: 'node-2' })
+    expect(result.current.r.references).toBeNull()
+    await waitFor(() => expect(result.current.r.references).not.toBeNull())
+    expect(getRefs.mock.calls[0]?.[0]).toBe('node-2')
+    expect(getRefs.mock.calls[0]?.[1]).toBe(20)
+  })
+
+  it('drops a response for the block it has left', async () => {
+    let resolveFirst: (r: BlockReferences) => void = () => {}
+    getRefs.mockImplementationOnce(() => new Promise((res) => { resolveFirst = res }))
+    const { result, rerender } = renderRefs()
+
+    getRefs.mockResolvedValue(refs(7))
+    rerender({ blockId: 'node-2' })
+    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(7))
+
+    await act(async () => resolveFirst(refs(1)))
+    expect(result.current.r.references?.mentionedInTotal).toBe(7)
+  })
+})

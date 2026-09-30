@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockReferences, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
@@ -30,42 +30,74 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   // Per-property pagination: propertyId → { offset, entries, total }
   const [propertyPages, setPropertyPages] = useState<Map<string, PropertyPagination>>(new Map())
 
-  // Fetch linked references + unlinked count on mount. Unlinked entries
-  // themselves are loaded lazily on expand, but the count is needed up-front
-  // so we can decide whether to show the "Unlinked mentions" header at all.
-  useEffect(() => {
-    setLoading(true)
-    setReferences(null)
-    setUnlinkedMentions(null)
-    setMentionsOffset(PAGE_SIZE)
-    setClonesOffset(PAGE_SIZE)
-    setUnlinkedOffset(PAGE_SIZE)
-    setPropertyPages(new Map())
+  // How far each list has been paged, read by a refresh without making the
+  // fetch depend on it.
+  const loaded = useRef({ mentions: PAGE_SIZE, clones: PAGE_SIZE, unlinked: PAGE_SIZE, property: PAGE_SIZE })
+  loaded.current = {
+    mentions: mentionsOffset,
+    clones: clonesOffset,
+    unlinked: unlinkedOffset,
+    property: Math.max(PAGE_SIZE, ...[...propertyPages.values()].map((p) => p.offset)),
+  }
+  const shownTarget = useRef<string | null>(null)
 
+  // A new block (or placement) starts from the first page with nothing
+  // shown. A refresh of the same one keeps what's on screen and swaps the
+  // lists when they land, with the pages already loaded: blanking it
+  // unmounted the section, its collapse state with it, so any edit
+  // anywhere (a property value is a global bump) folded every row a user
+  // had opened in the panel.
+  useEffect(() => {
+    const target = `${blockId}\u0000${currentParentId ?? ''}`
+    const refresh = shownTarget.current === target
+    shownTarget.current = target
+    const limits = refresh
+      ? loaded.current
+      : { mentions: PAGE_SIZE, clones: PAGE_SIZE, unlinked: PAGE_SIZE, property: PAGE_SIZE }
+    if (!refresh) {
+      setLoading(true)
+      setReferences(null)
+      setUnlinkedMentions(null)
+      setMentionsOffset(PAGE_SIZE)
+      setClonesOffset(PAGE_SIZE)
+      setUnlinkedOffset(PAGE_SIZE)
+      setPropertyPages(new Map())
+    }
+
+    let stale = false
     // Load the first page of unlinked entries up front rather than just
     // the count — the previous "count first, entries on expand" split could
     // surface a header with stale total>0 from one query while the entries
     // query later returned nothing, leaving an empty section that
     // collapsed itself on expand.
     Promise.all([
-      localDataService.getBlockReferences(blockId, PAGE_SIZE, 0, PAGE_SIZE, 0, PAGE_SIZE, 0, currentParentId),
-      localDataService.getUnlinkedMentions(blockId, PAGE_SIZE, 0),
+      localDataService.getBlockReferences(
+        blockId, limits.mentions, 0, limits.clones, 0, limits.property, 0, currentParentId,
+      ),
+      localDataService.getUnlinkedMentions(blockId, limits.unlinked, 0),
     ])
-      .then(([refs, unlinkedCount]) => {
+      .then(([refs, unlinked]) => {
+        if (stale) return
         setReferences(refs)
-        setUnlinkedMentions(unlinkedCount)
+        setUnlinkedMentions(unlinked)
         const pages = new Map<string, PropertyPagination>()
         for (const group of refs.appearsAsProperty) {
           pages.set(group.propertyId, {
-            offset: PAGE_SIZE,
+            offset: limits.property,
             entries: group.entries,
             total: group.total,
           })
         }
         setPropertyPages(pages)
       })
-      .catch(() => setReferences(null))
-      .finally(() => setLoading(false))
+      .catch(() => {
+        // A failed refresh leaves the panel as it was.
+        if (!stale && !refresh) setReferences(null)
+      })
+      .finally(() => {
+        if (!stale) setLoading(false)
+      })
+    return () => { stale = true }
   }, [blockId, currentParentId, refsVersion])
 
   // First page of unlinked entries is loaded with the initial fetch above —

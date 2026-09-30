@@ -14,6 +14,9 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Next up
 
+- [x] [BUG] [CRITICAL] Opening the references section → expanding one of the tagged items there → changing one of its properties fields (even just clicking the +) → the whole references section redraws and the item collapses again. Filed 2026-09-30.
+  Status: fixed 2026-09-30. A property edit refreshes every list on screen, and the References panel emptied itself while it fetched again; the empty panel unmounted, and every row opened in it forgot it was open. A refresh now keeps the panel on screen and swaps in the new lists when they land, with the pages "Show more…" had loaded. A small workspace hid it in three runs of five, when the fetch beat the empty frame. Checked by `hooks/useBlockReferences.test.tsx`, and in the packaged app by your steps on a tag page.
+
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
 1. **T9**, tag-driven tasks.
@@ -78,6 +81,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
+- [ ] [IMPROVEMENT] Don't show unlinked mentions for tags. Filed 2026-09-30.
+  Claude, 2026-09-30, filing: "Unlinked mentions" is a text search for the block's own name, so the #task page lists every row that says "task" anywhere. The panel knows it's on a tag page (`isTagBlock` in `ReferencesSection.tsx`), so skipping the fetch and the subsection there is S. A property definition's page has the same noise (every row that says "status"): leave it out there too?
 - [ ] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
   Claude, 2026-09-30, autopilot: which fill? A clone pill has none at rest, by design (`outliner.css`, `.clone-pill`: an unfocused clone reads as any row, and the diamond bullet is its only mark); its one fill is the accent it takes while selected. That selected fill in the tag's colour (the blend, for several tags) is small. A fill at rest, the chip's wash, reverses the design. Which one?
 - [ ] [FEATURE] Default values and system variables in properties.
