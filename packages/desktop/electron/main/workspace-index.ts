@@ -5,10 +5,10 @@
 //   <userData>/workspaces/<key>/workspace.json the org file's path, to trace a folder
 //   <userData>/workspaces/<key>/unsaved-*.org  an index's edits a file changed under
 //   <userData>/workspaces/<key>/last-open.json how the last open went: kept, recovered or rebuilt
+//   <userData>/workspaces/<key>/vectors.db     semantic search's vectors, which no rebuild touches
 //
 // `<key>` is the first 16 hex digits of the SHA-256 of the file's canonical
-// path, so one file reached two ways is one folder. Semantic search's vectors
-// will live beside the index, in a file no rebuild touches.
+// path, so one file reached two ways is one folder.
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'

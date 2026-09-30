@@ -45,7 +45,16 @@ export function registerIpc(deps: IpcDeps): void {
       throw new Error(`No workspace is open; cannot handle ${channel}`)
     }
     try {
-      return handler(ctx, args ?? {})
+      const out = handler(ctx, args ?? {})
+      // An async handler fails later, past this try: its failure gets the
+      // same wrapping and logging.
+      if (out instanceof Promise) {
+        return out.catch((err: unknown) => {
+          console.error(`[ipc] ${channel}(${summariseArgs(args)}) failed:`, err)
+          throw ipcFailure(channel, args, err)
+        })
+      }
+      return out
     } catch (err) {
       // Logged here as well as thrown: the renderer may swallow a rejection
       // (several call sites are fire-and-forget `.then()` chains with no

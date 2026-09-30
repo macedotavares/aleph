@@ -8,11 +8,12 @@ import type { Database } from 'better-sqlite3'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { WorkspaceStatus } from '@aleph/shared'
-import { openReadonlyConnection } from './db/index.js'
+import { DB_FILENAME, openReadonlyConnection } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { renderWorkspace, syncWorkspace } from './org-sync/sync.js'
 import { syncTagTemplate } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
+import type { SemanticIndex } from './services/semantic-search.js'
 import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { openWorkspaceIndex } from './open-workspace.js'
@@ -28,6 +29,13 @@ export interface OpenRequest {
   /** Build the index again from the file, whatever its record says. */
   rebuild?: boolean
 }
+
+/**
+ * Starts a workspace's semantic index from its folder's files, or returns
+ * null (no model, tests). Given by the app, which knows where the worker and
+ * the model are.
+ */
+export type StartSemanticIndex = (files: { indexPath: string; vectorsPath: string }) => SemanticIndex | null
 
 export interface WorkspaceSession {
   /** Null while no workspace is open: the setup screen runs without one. */
@@ -52,9 +60,14 @@ interface OpenWorkspace {
   /** Whether the index has changed since the last write. */
   dirty: () => boolean
   write: (db: Database) => void
+  semantic: SemanticIndex | null
 }
 
-export function createWorkspaceSession(appDataDir: string, build: string): WorkspaceSession {
+export function createWorkspaceSession(
+  appDataDir: string,
+  build: string,
+  startSemantic?: StartSemanticIndex,
+): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
 
@@ -110,6 +123,9 @@ export function createWorkspaceSession(appDataDir: string, build: string): Works
 
     const db = opened.db
     const readDb = openReadonlyConnection(dir)
+    // Vectors beside the index, in a file no rebuild touches
+    // (docs/plans/s2-semantic-index.md).
+    const semantic = startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db') }) ?? null
     let dirty = false
     let timer: NodeJS.Timeout | null = null
 
@@ -119,6 +135,8 @@ export function createWorkspaceSession(appDataDir: string, build: string): Works
       const { text, written } = syncWorkspace(from, orgPath)
       recordOrgFile(db, text, written, build)
       dirty = false
+      // A save is the semantic index's cue: it embeds what changed.
+      semantic?.changed()
     }
 
     // The first change after a write marks the index, so an open after a
@@ -161,7 +179,7 @@ export function createWorkspaceSession(appDataDir: string, build: string): Works
     }
 
     current = {
-      ctx: { db, requestOrgSync },
+      ctx: semantic === null ? { db, requestOrgSync } : { db, requestOrgSync, semantic },
       orgPath,
       readDb,
       release: lock.release,
@@ -171,6 +189,7 @@ export function createWorkspaceSession(appDataDir: string, build: string): Works
       },
       dirty: () => dirty,
       write,
+      semantic,
     }
   }
 
@@ -195,8 +214,9 @@ export function createWorkspaceSession(appDataDir: string, build: string): Works
   function close(): void {
     if (current === null) return
     flush()
-    const { ctx, readDb, release } = current
+    const { ctx, readDb, release, semantic } = current
     current = null
+    semantic?.stop()
     for (const d of [readDb, ctx.db]) {
       try {
         d.close()

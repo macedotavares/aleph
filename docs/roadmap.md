@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 → S3 → S4 → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 → S4 → P2 → P3 → U3b
 ```
 
 Rationale:
@@ -425,11 +425,9 @@ way.
 1. **S1** (✅ shipped 2026-09-30; its write-up is archived). The model is
    granite-embedding-97m-multilingual-r2; the evaluation and its decisions are in
    [`plans/s1-semantic-evaluation.md`](./plans/s1-semantic-evaluation.md).
-2. **S2 — The embedding package and its index** (M). `packages/embeddings`
-   behind its interface, in a utility process; the vector cache keyed by
-   (model, text hash), incremental, usable while it fills. S1's harness
-   and document builder are in place; the spike's packaging notes are in
-   its plan.
+2. **S2** (✅ shipped 2026-09-30; its write-up is archived). The model
+   ships in the app, and a worker per workspace keeps every block's vector
+   ([`plans/s2-semantic-index.md`](./plans/s2-semantic-index.md)).
 3. **S3 — Hybrid global search** (M). Rank fusion in Cmd+F, as one box or a
    mode (decided above). Takes in the open global-search items. **Decide
    first:** how the box ranks. In S1 every fused ranking scored below

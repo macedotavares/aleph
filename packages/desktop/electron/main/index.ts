@@ -5,14 +5,16 @@
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
 import { app, BrowserWindow, screen, shell } from 'electron'
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { registerIpc } from './ipc/index.js'
 import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
 import { resolveWorkspace } from './workspace.js'
-import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { createWorkspaceSession, type StartSemanticIndex, type WorkspaceSession } from './workspace-session.js'
+import { APP_MODEL } from '@aleph/embeddings'
+import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
 
 // Must run before anything reads the app name, including the default menu and
@@ -180,7 +182,25 @@ function bootstrap(): void {
     }
   })
 
-  const current = createWorkspaceSession(appDataDir, buildStamp())
+  // The model ships in the app (extraResources); `pnpm dev` reads the copy
+  // `scripts/fetch-model.mjs` put in build/models/.
+  const modelDir = app.isPackaged
+    ? path.join(process.resourcesPath, 'models', APP_MODEL.id)
+    : path.join(app.getAppPath(), 'build', 'models', APP_MODEL.id)
+  const startSemantic: StartSemanticIndex = (files) => {
+    if (!existsSync(path.join(modelDir, APP_MODEL.onnxFile))) {
+      console.warn(`[semantic] no model in ${modelDir}; search by meaning is off`)
+      return null
+    }
+    return startSemanticIndex({
+      workerPath: path.join(__dirname, 'semantic-worker.js'),
+      modelDir,
+      // The launch goes first; the index starts when the window has settled.
+      startDelayMs: 3000,
+      ...files,
+    })
+  }
+  const current = createWorkspaceSession(appDataDir, buildStamp(), startSemantic)
   session = current
   // The first launch after P1 hands the index every workspace shared to the
   // configured one (./workspace-index.ts).

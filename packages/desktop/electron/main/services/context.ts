@@ -4,6 +4,7 @@
 // routing only — it destructures arguments and calls a service function,
 // exactly as the Tauri command wrappers did.
 
+import type { SemanticIndex } from './semantic-search.js'
 import type { Database } from 'better-sqlite3'
 import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
 
@@ -19,6 +20,8 @@ import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
 export interface Ctx {
   db: Database
   requestOrgSync: () => void
+  /** The open workspace's semantic index; absent in tests and without a model. */
+  semantic?: SemanticIndex
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

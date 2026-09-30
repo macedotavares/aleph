@@ -1,0 +1,112 @@
+// The semantic index's worker (docs/plans/s2-semantic-index.md): an Electron
+// utility process, one per open workspace. It reads the workspace's index
+// read-only, keeps every block's vector in `vectors.db`, runs a pass when
+// told something changed, and answers searches over what it holds.
+
+import Database from 'better-sqlite3'
+import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
+import type { SemanticHit, SemanticStatus } from '@aleph/shared'
+import type { Ctx } from '../services/context.js'
+import { runPass } from './indexer.js'
+import { VectorIndex, openVectorStore } from './vector-store.js'
+import type { WorkerRequest, WorkerReply } from './worker-protocol.js'
+
+/** Past this long with nothing to embed or search, the model is let go. */
+const IDLE_MS = 10 * 60 * 1000
+/** A pasted wall of text in one row reads its first 2,048 tokens. */
+const MAX_TOKENS = 2048
+
+const port = process.parentPort
+const reply = (message: WorkerReply) => port.postMessage(message)
+
+let ctx: Ctx | null = null
+let store: ReturnType<typeof openVectorStore> | null = null
+const index = new VectorIndex(APP_MODEL.dimensions)
+let modelDir = ''
+let threads = 1
+let model: Promise<Embedder> | null = null
+let idle: NodeJS.Timeout | null = null
+let total = 0
+let running = false
+let pending = false
+let error: string | null = null
+
+/** The model, loaded on first need and let go after IDLE_MS of quiet. */
+async function embedder(): Promise<Embedder> {
+  if (idle !== null) clearTimeout(idle)
+  idle = setTimeout(() => {
+    const m = model
+    model = null
+    idle = null
+    void m?.then((e) => e.dispose())
+  }, IDLE_MS)
+  model ??= createOnnxEmbedder(APP_MODEL, modelDir, { threads, maxTokens: MAX_TOKENS, batchTokens: 8192 })
+  return model
+}
+
+/** One pass at a time; a sync while one runs asks for another after it. */
+async function pass(): Promise<void> {
+  if (ctx === null || store === null) return
+  if (running) {
+    pending = true
+    return
+  }
+  running = true
+  try {
+    const result = await runPass(ctx, store, index, async (texts) => (await embedder()).embed(texts, 'document'),
+      (_indexed, all) => { total = all })
+    total = result.total
+    error = null
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err)
+    console.error('[semantic] a pass failed:', err)
+  } finally {
+    running = false
+    if (pending) {
+      pending = false
+      void pass()
+    }
+  }
+}
+
+function status(): SemanticStatus {
+  return { model: APP_MODEL.id, indexed: index.size, total, indexing: running, error }
+}
+
+async function search(query: string, limit: number): Promise<SemanticHit[]> {
+  if (index.size === 0 || query.trim() === '') return []
+  const [vector] = await (await embedder()).embed([query], 'query')
+  return index.search(vector!, limit)
+}
+
+port.on('message', (event) => {
+  const message = event.data as WorkerRequest
+  switch (message.type) {
+    case 'start': {
+      modelDir = message.modelDir
+      threads = message.threads
+      const db = new Database(message.indexPath, { readonly: true, fileMustExist: true })
+      ctx = { db, requestOrgSync: () => {} }
+      store = openVectorStore(message.vectorsPath, APP_MODEL)
+      store.loadInto(index)
+      void pass()
+      return
+    }
+    case 'sync':
+      void pass()
+      return
+    case 'search':
+      search(message.query, message.limit).then(
+        (hits) => reply({ type: 'search', id: message.id, hits }),
+        (err: unknown) => reply({ type: 'error', id: message.id, message: String(err) }),
+      )
+      return
+    case 'status':
+      reply({ type: 'status', id: message.id, status: status() })
+      return
+    case 'stop':
+      store?.close()
+      ctx?.db.close()
+      process.exit(0)
+  }
+})

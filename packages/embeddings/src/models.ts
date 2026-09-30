@@ -69,3 +69,6 @@ export const MODELS = {
 } as const satisfies Record<string, ModelSpec>
 
 export type ModelKey = keyof typeof MODELS
+
+/** The model the app ships and its semantic index runs. */
+export const APP_MODEL: ModelSpec = MODELS.granite97m

@@ -1149,6 +1149,27 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, S2 — semantic search: the model in the app and its index (✅ shipped 2026-09-30)
+
+Moved from `docs/roadmap.md` when it shipped.
+
+What shipped (`docs/plans/s2-semantic-index.md`): granite-embedding-97m-multilingual-r2
+in the app (fetched at build time at a pinned revision, checked by
+SHA-256), and a utility process per open workspace, at low priority on half
+the cores, that keeps every block's vector in `vectors.db` beside the index
+and embeds what changed after each save. The model unloads after ten
+minutes idle. Search by meaning answers through two IPC channels; the box
+is S3's. Every block's document now builds in one pass (0.55 s at 100,000
+blocks, from 1.8 s), with the home-placement ordering written once. The
+app grew from 329 MB to 537 MB; `showoff.org`'s 2,429 blocks index in about
+20 seconds.
+
+#### S2 — The embedding package and its index (M)
+
+`packages/embeddings` behind its interface, in a utility process; the
+vector cache keyed by (model, text hash), incremental, usable while it
+fills.
+
 ## Phase 1, S1 — semantic search: the evaluation and the packaging spike (✅ shipped 2026-09-30)
 
 Moved from `docs/roadmap.md` when it shipped.

@@ -24,6 +24,7 @@ import * as adhoc from '../services/adhoc-properties.js'
 import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
 import { deleteRendering } from '../services/delete-rendering.js'
+import * as semantic from '../services/semantic-search.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -186,6 +187,9 @@ export const HANDLERS: Record<string, Handler> = {
   get_search_query: (c, x) => search.getSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
     search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+  // --- search by meaning (S2; the box comes with S3) -------------------------
+  semantic_search: (c, x) => semantic.semanticSearch(c, a(x, 'query'), a(x, 'limit')),
+  semantic_status: (c) => semantic.semanticStatus(c),
   execute_search_query: (c, x) =>
     search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
 }

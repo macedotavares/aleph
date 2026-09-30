@@ -8,8 +8,8 @@ model (`plans/s1-semantic-evaluation.md`). S2 puts the model in the app,
 keeps an index of every block's vector, and answers a search by meaning
 through a service. S3 puts that search in Cmd+F. Planned 2026-09-30.
 
-**Status: planned.** The three questions under Decide first were answered
-the same day, all as recommended. The model then changed from bekko-a8m
+**Status: shipped 2026-09-30.** The three questions under Decide first were
+answered the same day, all as recommended. The model then changed from bekko-a8m
 to granite-97m, over bekko's Gemma-derived tokenizer (S1's plan,
 Decisions).
 
@@ -77,9 +77,10 @@ process: `sync` (something changed), `search`, `status`, and `stop`.
 - `vectors`: `block_id` (the key), `text_hash` (SHA-1 of the document
   text), and the vector as a BLOB.
 
-Vectors are stored as int8 with one scale each (388 bytes a block, 39 MB
-at 100,000). Measured in S1's harness on bekko, int8 cost nothing (MRR
-0.4588 against 0.4586 for 32-bit floats); checked again on granite-97m.
+Vectors are stored as 32-bit floats: 1.5 KB a block, 150 MB at 100,000.
+int8 with one scale each would be 388 bytes, and cost bekko nothing in S1's
+harness (MRR 0.4588 against 0.4586), but it cost granite-97m 0.013 (0.4634
+against 0.4765), past the 0.005 this plan allowed.
 The worker keeps them in memory as one array for search: brute-force
 cosine over 100,000 vectors of 384 dimensions is a few tens of
 milliseconds.
@@ -172,3 +173,46 @@ status says how far it has got. S3 builds the box on these.
 - IPC, preload and the local data service: `semantic:search`,
   `semantic:status`.
 - `packages/desktop/e2e/semantic-index.spec.ts` (new).
+
+## As built (2026-09-30)
+
+- **The model** is granite-97m (see Status): its folder is named by
+  `APP_MODEL.id` (`build/models/granite-embedding-97m-multilingual-r2@int8/`,
+  121 MB with the tokenizer), fetched at revision `536a9f24` of
+  onnx-community's ONNX build. Its Apache 2.0 notice is in
+  `licenses/granite-embedding-97m-multilingual-r2-Apache-2.0.txt`.
+- **Vectors are 32-bit floats.** int8 cost granite-97m 0.013 MRR in S1's
+  harness, past the 0.005 allowed (above, The vector store).
+- **The search's renderer side waits for S3.** S2 ships the two IPC
+  channels, `semantic_search` and `semantic_status`, which the end-to-end
+  test calls; the wrappers in `src/lib/ipc.ts` and the local data service
+  come with the box that uses them.
+- **The home-placement ordering** is written once, `CANONICAL_ORDER` in
+  `placements.ts`, for `pickCanonicalPlacement` and the bulk
+  `canonicalParents`; `buildAncestorPaths` now uses `canonicalParents` too.
+  The document build fell from 1.8 s to 0.55 s at 100,000 blocks, and
+  collects a block's subtree only for the evaluation's `subtree` variant.
+- **An async IPC handler's failure** is wrapped and logged like a sync one's
+  (`ipc/index.ts`).
+- **The worker** starts three seconds after the workspace opens, reads the
+  index read-only through `better-sqlite3`, and reads a pasted wall of text
+  in one row to its first 2,048 tokens. The main process restarts a worker
+  that dies, three times a session at most.
+
+Measured on the author's Mac, 2026-09-30:
+
+- **The app**: 537 MB on disk, from 329 MB (the model 121 MB, the runtime
+  85 MB).
+- **`showoff.org`** (2,429 blocks indexed): about 20 seconds from the
+  worker's start, 90 s of CPU on half the cores at nice 10; `vectors.db`
+  3.7 MB; the worker holds 649 MB with the model loaded.
+- **Tests**: `indexer.test.ts` and `vector-store.test.ts` (with a fake
+  embedder), `canonicalParents` against `pickCanonicalPlacement`, a floor in
+  `pipeline-perf.test.ts`, and `e2e/semantic-index.spec.ts`: indexed, found
+  by meaning in two languages, an edit found after its save, the vectors
+  kept across a relaunch.
+- **The end-to-end suite**: 319 of 320. `selection.spec.ts:176`, which
+  measures rows' drift while a selection indents, read 1.5 px against the
+  1 px it allows, and passed three times of three alone. It indents about
+  3.5 s after launch, when the worker starts; watch it.
+

@@ -15,12 +15,22 @@ files:
   - out/**/*
   - package.json
   - licenses/**/*
+  # onnxruntime-node ships every platform's binaries; the app is macOS only.
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'
 
-# better-sqlite3 is a native module: it must be unpacked from the asar so the
-# .node binary can be dlopen'd, and rebuilt against Electron's ABI rather than
-# Node's.
+# Semantic search's model, fetched by scripts/fetch-model.mjs before the
+# build (docs/plans/s2-semantic-index.md).
+extraResources:
+  - from: build/models
+    to: models
+
+# better-sqlite3 and onnxruntime-node are native modules: unpacked from the
+# asar so their binaries can be dlopen'd. better-sqlite3 is rebuilt against
+# Electron's ABI; onnxruntime-node is N-API and needs no rebuild.
 asarUnpack:
   - '**/node_modules/better-sqlite3/**'
+  - '**/node_modules/onnxruntime-node/**'
 
 npmRebuild: true
 

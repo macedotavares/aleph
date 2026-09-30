@@ -407,7 +407,7 @@ The private graph runs on the user's machine alone. The published graph
 | Graph | d3-force, d3-zoom, d3-drag, d3-selection | built |
 | Icons | Fluent UI System Icons, a committed set of path data (about 12 KB) | built |
 | Monorepo | pnpm workspaces, Turborepo, strict `tsconfig.base.json` | built |
-| Embeddings | Transformers.js with a quantised ONNX model, in a utility process | phase 1 (S1–S4) |
+| Embeddings | `onnxruntime-node` and granite-embedding-97m-multilingual-r2 (int8 ONNX), in a utility process | index built (S2); search box S3 |
 | Mobile | SwiftUI, with the org parser in JavaScriptCore | phase 2 |
 | Identity | ed25519 key pair, local and encrypted | phase 3 |
 | Handle resolution | Well-known HTTPS endpoint (NIP-05 style) | phase 3 |
@@ -461,8 +461,9 @@ time.
 - **App data** lives in the user-data directory (on macOS,
   `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
   and the recents), `workspaces/<key>/` (one per recent workspace: its
-  index, `index.db`; `workspace.json`, naming its file; `last-open.json`,
-  how the last open went), and crash and startup logs. `<key>` is a hash of
+  index, `index.db`; its semantic vectors, `vectors.db`; `workspace.json`,
+  naming its file; `last-open.json`, how the last open went), and crash and
+  startup logs. `<key>` is a hash of
   the file's real path. A workspace that leaves the recents takes its
   folder with it.
 - **The index** is kept per workspace and caught up with the file at each
@@ -2360,21 +2361,28 @@ off to bed" comes back for "tired", and for "cansado".
   offline, inside the app: nothing to install separately and no API calls.
 - **Multilingual**, across languages: a Portuguese query finds an English
   note, and the reverse.
-- **Hybrid.** Keyword search and semantic search run side by side, merged by
-  reciprocal rank fusion, so names, codes and dates still match exactly.
-- **The model** runs through Transformers.js in a utility process, behind a
-  small interface that keeps it swappable, and ships in the installer. Its
-  licence is MIT or Apache 2.0, so Aleph stays free software:
-  multilingual-e5-small is the first candidate, and an evaluation on the
-  author's own queries chooses among such models (2026-09-30).
-- **Vectors** are keyed by the model and a hash of the text, in a file
-  beside the workspace's index that no rebuild touches, and only changed
-  text is embedded again.
-- **Where it shows**: in global search (S3), and as a search-node criterion
-  by meaning (S4).
-
-The model's delivery (bundled or downloaded), its licence and the search
-box's form are decided before S1 (roadmap, phase 1).
+- **The model** is granite-embedding-97m-multilingual-r2 (IBM, Apache 2.0,
+  its tokenizer pruned from GPT-OSS's, Apache 2.0 too), an int8 ONNX
+  build run through `onnxruntime-node` behind the `Embedder` interface
+  (`packages/embeddings`). It ships in the app: the build fetches it at a
+  pinned revision, checked by SHA-256. S1 chose it on a query set written
+  blind against a test workspace
+  ([`plans/s1-semantic-evaluation.md`](./plans/s1-semantic-evaluation.md)).
+- **The index** (S2, built): a utility process per open workspace, at low
+  priority on half the cores, reads the index and keeps one vector per
+  block in `vectors.db`, a file beside the index that no rebuild touches.
+  A block's document is its heading and note, its parent's and
+  grandparent's headings, its tags and field values; anchors, calendar
+  nodes, containers, schema, rows with no letter and short untagged
+  containers are left out. After each save of the org file it embeds the
+  blocks whose document changed, found by a hash of the text, and drops
+  the ones that are gone. The model unloads after ten minutes with nothing
+  to do.
+- **Search** answers over what is indexed so far, with how far indexing has
+  got (the `semantic_search` and `semantic_status` channels).
+- **Where it shows**: global search (S3) and a search-node criterion (S4),
+  not built. S3 decides first how its one box ranks: in S1, every ranking
+  that fused keyword and meaning scored below meaning alone.
 
 ---
 

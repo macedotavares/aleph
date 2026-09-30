@@ -1,5 +1,5 @@
 export type { Embedder, EmbedRole } from './embedder.js'
-export { MODELS, TOKENIZER_FILES } from './models.js'
+export { APP_MODEL, MODELS, TOKENIZER_FILES } from './models.js'
 export type { ModelKey, ModelSpec, Pooling } from './models.js'
 export { createOnnxEmbedder } from './onnx-embedder.js'
 export type { OnnxEmbedderOptions } from './onnx-embedder.js'

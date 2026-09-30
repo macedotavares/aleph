@@ -19,9 +19,11 @@ export default defineConfig({
     // they ship TypeScript source with no build step, so externalizing them
     // makes Electron try to import `packages/org/src/parse.js` at runtime and
     // fail to load the app entirely.
-    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/org', '@aleph/shared'] })],
+    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/org', '@aleph/shared', '@aleph/embeddings'] })],
     build: {
-      lib: { entry: 'electron/main/index.ts' },
+      // The semantic index's worker is a second entry: a utility process
+      // runs it (docs/plans/s2-semantic-index.md).
+      lib: { entry: { index: 'electron/main/index.ts', 'semantic-worker': 'electron/main/semantic/worker.ts' } },
     },
   },
 
