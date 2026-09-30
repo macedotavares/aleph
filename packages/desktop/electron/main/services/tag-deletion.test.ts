@@ -195,6 +195,8 @@ describe('deleteTag', () => {
       carriers: ['b1'],
       bindings: ['prop-year'],
       tagBlockId: 'tagblock-album',
+      // No tag here makes tasks, so no box came or went (T9).
+      tasks: { before: null, after: null, boxes: [], fields: [] },
     })
   })
 

@@ -80,6 +80,12 @@ export interface SerializeData {
    * alone; a tag that extends none is absent.
    */
   tagExtends: Map<string, string[]>
+  /**
+   * Tag block id -> its task setting as drawer values, links already written
+   * with their current labels (docs/plans/t9-tag-driven-tasks.md). Written by
+   * the tag-block writer alone; a tag with no setting is absent.
+   */
+  tagTasks: Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>
   /** The lines before the first heading, each ending in a newline, or ''. */
   preamble: string
 }
@@ -106,6 +112,7 @@ export function emptySerializeData(): SerializeData {
     planning: new Map(),
     tagColors: new Map(),
     tagExtends: new Map(),
+    tagTasks: new Map(),
     preamble: '',
   }
 }

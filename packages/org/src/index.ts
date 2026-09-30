@@ -22,6 +22,7 @@ export {
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   type OrgBlock,
+  type OrgTagTask,
 } from './types.js'
 export { parseHeadingTags } from './heading-tags.js'
 export { extractInlineLinks, parsePropertyValues } from './property-values.js'

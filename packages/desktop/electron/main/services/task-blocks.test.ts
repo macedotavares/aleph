@@ -100,7 +100,8 @@ describe('setTaskState', () => {
     withCtx(ctx => {
       const notes = idOf(ctx, 'Notes on the city')
       const trip = idOf(ctx, 'Plan the trip')
-      expect(setTaskState(ctx, notes, 'todo')).toEqual([trip])
+      // No tag maps its box onto a field, so no field was set (T9).
+      expect(setTaskState(ctx, notes, 'todo')).toEqual({ parents: [trip], fields: [] })
       expect(serializeWorkspace(ctx.db)).toContain('**** TODO Notes on the city\n')
       setTaskState(ctx, notes, 'done')
       expect(serializeWorkspace(ctx.db)).toContain('**** DONE Notes on the city\n')

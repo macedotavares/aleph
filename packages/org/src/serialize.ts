@@ -239,6 +239,15 @@ function writeBlock(
       // (docs/plans/t7-tag-inheritance.md).
       const parents = data.tagExtends.get(tagBlockId) ?? []
       if (parents.length > 0) out.push(`:EXTENDS: ${parents.join(' ')}\n`)
+      // Its task setting, after the tags it extends
+      // (docs/plans/t9-tag-driven-tasks.md).
+      const task = data.tagTasks.get(tagBlockId)
+      if (task !== undefined) {
+        out.push(`:TASK: ${task.mode}\n`)
+        if (task.field !== null) out.push(`:TASK_FIELD: ${task.field}\n`)
+        if (task.done !== null) out.push(`:TASK_DONE: ${task.done}\n`)
+        if (task.todo !== null) out.push(`:TASK_TODO: ${task.todo}\n`)
+      }
       out.push(':END:\n')
       for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
       // A tag's children are its `Fields` and `Template` containers, which

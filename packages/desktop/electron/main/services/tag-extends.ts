@@ -14,6 +14,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { ensureInheritedFieldsContainers, seedLineageTemplates } from './blocks.js'
 import { reconcileBlockFields } from './tag-fields.js'
 import { blocksAtOrBelow, inheritedTagFields, parentsOf, tagsAtOrBelow, wouldCycle } from './tag-lineage.js'
+import { makesTaskNow, reconcileBoxes } from './tag-tasks.js'
 
 /** The live tag block called `name`, or null. */
 function liveTagId(ctx: Ctx, name: string): string | null {
@@ -73,7 +74,9 @@ export function setTagExtends(ctx: Ctx, tagId: string, parents: string[]): SetTa
   }
 
   let seeded: string[] = []
+  let tasks: SetTagExtendsResult['tasks'] = { before: null, after: null, boxes: [], fields: [] }
   db.transaction(() => {
+    const was = makesTaskNow(db, blocksAtOrBelow(db, tag))
     db.prepare('DELETE FROM tag_extends WHERE tag_id = ?').run(tagId)
     const insert = db.prepare('INSERT INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)')
     ids.forEach((id, i) => insert.run(tagId, id, i))
@@ -91,6 +94,8 @@ export function setTagExtends(ctx: Ctx, tagId: string, parents: string[]): SetTa
       }
     }
     reconcileBlockFields(db, blocks, now)
+    // A parent that makes tasks gives its boxes; one taken away takes them (T9).
+    tasks = { before: null, after: null, ...reconcileBoxes(db, was, now) }
     // The inherited fields show in the tag's Fields, so a tag that has
     // some now has one (and so does every tag below it).
     ensureInheritedFieldsContainers(ctx, tag, now)
@@ -98,5 +103,5 @@ export function setTagExtends(ctx: Ctx, tagId: string, parents: string[]): SetTa
   seeded = [...new Set(seeded)]
 
   ctx.requestOrgSync()
-  return { before, after, seeded }
+  return { before, after, seeded, tasks }
 }

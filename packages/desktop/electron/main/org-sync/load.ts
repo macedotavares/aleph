@@ -34,6 +34,7 @@ import {
   TEMPLATE_KIND,
   slugifyPropertyName,
   type OrgBlock,
+  type OrgTagTask,
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
@@ -43,6 +44,7 @@ import { stripOrgLinks } from '../services/placements.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { inheritedTagFields, loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
+import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { positionAfterLast } from '../services/positions.js'
 
 export interface LoadOptions {
@@ -110,6 +112,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'block_search_queries',
       'tag_colors',
       'tag_extends',
+      'tag_tasks',
       'placements',
       'blocks',
       'org_preamble',
@@ -192,6 +195,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     )
 
     const pendingExtends: PendingExtends[] = []
+    const pendingTagTasks: PropLookups['pendingTagTasks'] = []
     loadBlockTree(db, blocks, now, {
       propDefIds,
       propDefNames,
@@ -199,9 +203,10 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       tagPropSet,
       propDefIdByBlock,
       pendingExtends,
+      pendingTagTasks,
     })
 
-    runRepairPasses(db, now, trashedSet, opts, pendingExtends)
+    runRepairPasses(db, now, trashedSet, opts, pendingExtends, pendingTagTasks)
   })
 
   run()
@@ -459,6 +464,8 @@ interface PropLookups {
    * order, for the repair passes to resolve once every tag is in.
    */
   pendingExtends: PendingExtends[]
+  /** Filled by the tree pass: each tag heading's task keys, as read (T9). */
+  pendingTagTasks: Array<{ tagId: string; task: OrgTagTask }>
 }
 
 function loadBlockTree(
@@ -701,6 +708,11 @@ function loadBlockTree(
       // block directly under Tags and resolved once every tag is read.
       if (parentId === TAGS_BLOCK_ID && block.extends.length > 0) {
         lookups.pendingExtends.push({ tagId: blockId, names: block.extends })
+      }
+      // Its task setting (docs/plans/t9-tag-driven-tasks.md), kept on a
+      // block directly under Tags.
+      if (parentId === TAGS_BLOCK_ID && block.tagTask !== null) {
+        lookups.pendingTagTasks.push({ tagId: blockId, task: block.tagTask })
       }
     }
 
@@ -968,6 +980,7 @@ function runRepairPasses(
   trashedSet: Set<string>,
   opts: LoadOptions,
   pendingExtends: PendingExtends[],
+  pendingTagTasks: PropLookups['pendingTagTasks'],
 ): void {
   // 1. The org file is the source of truth: a heading that came back overrides
   //    its trash record, e.g. the user re-added it by editing the file.
@@ -978,6 +991,19 @@ function runRepairPasses(
   //     3b', so a tag an `:EXTENDS:` brought into being takes a colour. Links
   //     that would close a cycle are dropped.
   loadTagExtends(db, pendingExtends, now)
+  // 1b. Each tag's task setting (T9): the mode word, and the field and its
+  //     two options by the ids their links carry. A mode other than `on`
+  //     or `off` reads as none.
+  {
+    const insert = db.prepare(
+      'INSERT OR REPLACE INTO tag_tasks (tag_id, mode, field_id, done_id, todo_id) VALUES (?, ?, ?, ?, ?)',
+    )
+    const idOf = (raw: string | null) => (raw === null ? null : (parseOrgLink(raw.trim())?.uuid ?? null))
+    for (const { tagId, task } of pendingTagTasks) {
+      if (task.mode !== 'on' && task.mode !== 'off') continue
+      insert.run(tagId, task.mode, idOf(task.field), idOf(task.done), idOf(task.todo))
+    }
+  }
 
   // 2. Self-heal orphan template copies. A block with a template_tag but no
   //    source is a leftover; clearing the tag makes it ordinary content again
@@ -1175,6 +1201,11 @@ function runRepairPasses(
       insert.run(randomUUID(), m.block_id, m.key_name, m.property_id, now, now)
     }
   }
+
+  // 8b. A task a mapped field disagrees with, after an edit outside Aleph,
+  //     takes the keyword's word (T9, Q7). The loader gives and takes no
+  //     box: the file's keywords are the truth.
+  reconcileTaskFieldsAtLoad(db, now)
 
   // 9. (Library citizenship for tagged blocks now comes from step 15, the
   //    filing pass, which covers every kind of node the Library holds.)

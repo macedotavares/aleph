@@ -38,7 +38,7 @@ import { parseHeadingTags } from './heading-tags.js'
 import { parseTaskKeyword } from './task-keyword.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
 import { parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
-import { RESERVED_KEYS, type OrgBlock } from './types.js'
+import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
 import type { TaskState } from '@aleph/shared'
 
 /**
@@ -132,6 +132,7 @@ interface Accum {
   templateSourceId: string | null
   color: string | null
   extends: string[]
+  tagTask: OrgTagTask | null
   noteLines: string[]
   task: TaskState | null
   closedAt: number | null
@@ -164,6 +165,7 @@ function emptyAccum(): Accum {
     templateSourceId: null,
     color: null,
     extends: [],
+    tagTask: null,
     noteLines: [],
     task: null,
     closedAt: null,
@@ -207,6 +209,7 @@ export function parse(content: string): OrgBlock[] {
       templateSourceId: cur.templateSourceId,
       color: cur.color,
       extends: cur.extends,
+      tagTask: cur.tagTask,
       note: normalizeNote(cur.noteLines.join('\n')),
       task: cur.task,
       closedAt: cur.closedAt,
@@ -328,6 +331,15 @@ export function parse(content: string): OrgBlock[] {
         // needs its own arm: the generic branch below drops a reserved key
         // it has no arm for.
         cur.color = emptyToNull(t.slice(':COLOR:'.length))
+      } else if (/^:TASK(_FIELD|_DONE|_TODO)?:/u.test(t)) {
+        // A tag block's task setting (docs/plans/t9-tag-driven-tasks.md).
+        const key = t.slice(1, t.indexOf(':', 1))
+        const value = emptyToNull(t.slice(key.length + 2))
+        const task = (cur.tagTask ??= { mode: null, field: null, done: null, todo: null })
+        if (key === 'TASK') task.mode = value
+        else if (key === 'TASK_FIELD') task.field = value
+        else if (key === 'TASK_DONE') task.done = value
+        else task.todo = value
       } else if (t.startsWith(':EXTENDS:')) {
         // The tags a tag block extends (docs/plans/t7-tag-inheritance.md).
         cur.extends = t

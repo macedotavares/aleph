@@ -148,6 +148,11 @@ export function blocksAtOrBelow(db: Database, tag: string): string[] {
     .all(...tags) as string[]
 }
 
+/** The live tag block called `tag`, or null. Read from the cached graph. */
+export function liveTagIdOf(db: Database, tag: string): string | null {
+  return readGraph(db).idOf.get(tag) ?? null
+}
+
 /** The names of the tags `tagId` extends, in its order. Live ones only. */
 export function parentsOf(db: Database, tagId: string): string[] {
   const g = readGraph(db)

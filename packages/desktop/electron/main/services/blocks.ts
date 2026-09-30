@@ -37,6 +37,8 @@ import type {
   BoundFieldRow,
   FieldCandidates,
   TaskState,
+  TaskBoxChange,
+  TaskStateChange,
 } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
@@ -73,6 +75,14 @@ import { routeUnderTag } from './tag-containers.js'
 import { ensureTagColors } from './tag-colors.js'
 import { blocksAtOrBelow, extendedBy, inheritedTagFields, lineageOf, requiredFieldIds, tagsAtOrBelow } from './tag-lineage.js'
 import { reconcileBlockFields } from './tag-fields.js'
+import {
+  applyBoxToFields,
+  makesTaskNow,
+  reconcileBoxes,
+  syncBoxFromFieldRow,
+  syncBoxesFromValueBlock,
+  writeBox,
+} from './tag-tasks.js'
 import { setSourceTag, sourceOf } from './search-result-sources.js'
 
 // --- binding helpers --------------------------------------------------------
@@ -496,11 +506,14 @@ export function getOrCreateTagBlock(ctx: Ctx, tag: string): string {
 export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   const { db } = ctx
   const now = nowMs()
+  const wasTask = makesTaskNow(db, [blockId])
   db.prepare(
     'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
   ).run(blockId, tag, now)
   // The tag's fields, its own and those it inherits (T7), as empty rows.
   reconcileBlockFields(db, [blockId], now)
+  // A tag that makes tasks gives the block its box (T9).
+  reconcileBoxes(db, wasTask, now)
   // Ensure the tag block exists under the Tags anchor (lazy registry —
   // first time this tag is used, the block springs into existence).
   const hadTagBlock = findTagBlock(ctx, tag) !== null
@@ -520,16 +533,22 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   return { tagBlockCreated: hadTagBlock ? null : tagBlockId, seeded }
 }
 
-export function removeTag(ctx: Ctx, blockId: string, tag: string): void {
+export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange[] {
   const { db } = ctx
+  const now = nowMs()
+  const wasTask = makesTaskNow(db, [blockId])
   db.prepare('DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(blockId, tag)
   // Its fields go, empty ones entirely, unless another tag of the block
   // binds them too, directly or through a tag it extends.
-  reconcileBlockFields(db, [blockId], nowMs())
+  reconcileBlockFields(db, [blockId], now)
+  // The box it gave goes, unless another tag of the block makes it a task
+  // (T9). Returned, so the undo gives it back as it was.
+  const { boxes } = reconcileBoxes(db, wasTask, now)
   // Untagged, it stays filed only on the rule's other terms. With no place
   // outside the Library it stays there, as a link target or an orphan.
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
+  return boxes
 }
 
 /**
@@ -700,6 +719,7 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
   // in `tag_extends` while the tag is trashed, so an undo brings them back;
   // the writer leaves a trashed parent out of the file.
   const affected = blocksAtOrBelow(db, tag)
+  const wasTask = makesTaskNow(db, affected)
 
   db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
   db.prepare('DELETE FROM block_tags WHERE tag = ?').run(tag)
@@ -735,6 +755,8 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
   // stop claiming a schema. A block holding the same definition through
   // ANOTHER tag keeps its row.
   reconcileBlockFields(db, affected, now)
+  // The boxes the tag gave go, unless another tag makes the block a task (T9).
+  const tasks = { before: null, after: null, ...reconcileBoxes(db, wasTask, now) }
 
   // Every former carrier is rewritten without its `:tag:` marker.
   if (carriers.length > 0) {
@@ -743,7 +765,7 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
   }
 
   ctx.requestOrgSync()
-  return { carriers, bindings, tagBlockId }
+  return { carriers, bindings, tagBlockId, tasks }
 }
 
 /**
@@ -1287,7 +1309,7 @@ export function setBlockNote(ctx: Ctx, id: string, note: string): string {
  * whose text lives on a drawer line) are refused. Returns the parents the
  * block sits under, whose counts of finished tasks just changed.
  */
-export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): string[] {
+export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): TaskStateChange {
   const { db } = ctx
   if (state !== null && state !== 'todo' && state !== 'done') {
     throw AppError.invalidInput(`unknown task state: ${String(state)}`)
@@ -1305,16 +1327,14 @@ export function setTaskState(ctx: Ctx, id: string, state: TaskState | null): str
     if (row.kind !== null && row.kind !== '') throw AppError.invalidInput(`a ${row.kind} block cannot be a task`)
     if (parents.length === 0) throw AppError.invalidInput('a block with no place in the outline cannot be a task')
   }
-  // When it was done (O8b): stamped on ticking, kept while it stays done,
-  // cleared on anything else. Written as Org's `CLOSED:` line.
   const now = nowMs()
-  db.prepare(
-    'UPDATE blocks SET task_state = ?, ' +
-      "closed_at = CASE WHEN ? = 'done' THEN (CASE WHEN task_state = 'done' THEN closed_at ELSE ? END) ELSE NULL END, " +
-      'updated_at = ? WHERE id = ?',
-  ).run(state, state, now, now, id)
+  const before = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null) ?? null
+  writeBox(db, id, state, now)
+  // A tick or an untick sets the fields a tag maps the box onto (T9);
+  // taking the box off sets none.
+  const fields = state !== null && state !== before ? applyBoxToFields(db, id, state, now) : []
   ctx.requestOrgSync()
-  return parents
+  return { parents, fields }
 }
 
 export function createBlock(
@@ -1705,6 +1725,9 @@ export function updateBlock(
   if (stoodFor !== standsFor) {
     reconcileLibraryFiling(ctx, ...[stoodFor, standsFor].filter((t): t is string => t !== null))
   }
+
+  // A value's text is a Boolean's value: `true` ticks a box it maps (T9).
+  syncBoxesFromValueBlock(db, id, now)
 
   ctx.requestOrgSync()
 
@@ -2416,6 +2439,8 @@ export function addPropertyValue(
     now,
     propertyId,
   )
+  // A field a tag maps the checkbox onto ticks or unticks it (T9).
+  syncBoxFromFieldRow(db, propertyId, now)
   // Property-value blocks are *not* automatically promoted to Library
   // citizens. They live only as `[[id:…][label]]` references in the
   // holder block's drawer, so they render as regular outline rows in
@@ -2482,6 +2507,9 @@ export function rebindPropertyValueRef(
   db.prepare(
     'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?',
   ).run(refBlockId, label, now, valueId)
+  // Picking a mapped field's Done ticks the box; another value unticks it (T9).
+  const fieldRow = scalar<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', [valueId])
+  if (fieldRow !== undefined && fieldRow !== null) syncBoxFromFieldRow(db, fieldRow, now)
 
   if (oldRef !== null && oldRef !== refBlockId) {
     // Trash the abandoned ref only if it was a private orphan with no
@@ -2592,6 +2620,8 @@ export function removePropertyValue(ctx: Ctx, valueId: string): void {
       now,
       propertyId,
     )
+    // A mapped field left empty unticks its box (T9).
+    syncBoxFromFieldRow(db, propertyId, now)
   }
   ctx.requestOrgSync()
 }

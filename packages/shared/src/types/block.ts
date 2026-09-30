@@ -404,6 +404,71 @@ export interface TagExtends {
   below: string[]
 }
 
+/**
+ * A tag's task setting (T9, docs/plans/t9-tag-driven-tasks.md): whether its
+ * blocks are tasks, and the field the checkbox sets. `off` is a child tag
+ * overruling a parent's `on`. `doneId` and `todoId` are option blocks of the
+ * field; a Boolean field has neither (ticked is `true`).
+ */
+export interface TagTaskSetting {
+  mode: 'on' | 'off'
+  fieldId: string | null
+  doneId: string | null
+  todoId: string | null
+}
+
+/** A field a tag's checkbox can set, with its options when it has any. */
+export interface TaskFieldChoice {
+  id: string
+  name: string
+  type: PrimitiveType
+  options: Array<{ id: string; label: string }>
+}
+
+/** What a tag's page needs for its task rows. */
+export interface TagTaskInfo {
+  /** Its own setting, or null when it takes the nearest tag's up its lineage. */
+  own: TagTaskSetting | null
+  /** The setting its blocks follow: its own, or the nearest tag's. */
+  effective: TagTaskSetting | null
+  /** The tag the effective setting comes from, when it isn't this one. */
+  fromTag: string | null
+  /** The fields the checkbox can set: own and inherited, with Fixed options, or Boolean. */
+  fields: TaskFieldChoice[]
+}
+
+/** A block whose checkbox a task change gave or took, and its state before. */
+export interface TaskBoxChange {
+  blockId: string
+  before: TaskState | null
+}
+
+/** One field's values, as a tick or an untick found them, for its undo. */
+export interface TaskFieldSnapshot {
+  blockId: string
+  /** The field's definition. */
+  propertyId: string
+  values: Array<{ value: string; refBlockId: string | null; refContent: string | null }>
+}
+
+/** What `set_task_state` changed. */
+export interface TaskStateChange {
+  /** The parents the block sits under, whose counts change. */
+  parents: string[]
+  /** The mapped fields a tick or an untick set, as they were (T9). */
+  fields: TaskFieldSnapshot[]
+}
+
+/** What `set_tag_task` changed, so the caller can record the inverse. */
+export interface SetTagTaskResult {
+  before: TagTaskSetting | null
+  after: TagTaskSetting | null
+  /** The blocks that gained or lost a box. */
+  boxes: TaskBoxChange[]
+  /** The fields put in step with a box, as they were. */
+  fields: TaskFieldSnapshot[]
+}
+
 /** What `set_tag_extends` changed, so the caller can record the inverse. */
 export interface SetTagExtendsResult {
   /** The names the tag extended before, in order. */
@@ -412,6 +477,8 @@ export interface SetTagExtendsResult {
   after: string[]
   /** The Template rows the change copied onto blocks; undo takes them away. */
   seeded: string[]
+  /** The boxes the change gave or took (T9), and the fields it put in step. */
+  tasks: SetTagTaskResult
 }
 
 /**
@@ -479,6 +546,8 @@ export interface DeletedTag {
   bindings: string[]
   /** The tag's block under the Tags anchor, if it had one. */
   tagBlockId: string | null
+  /** The boxes the delete took (T9), for the undo to give back. */
+  tasks: SetTagTaskResult
 }
 
 // Returned by `get_missing_required_props` — one entry per required

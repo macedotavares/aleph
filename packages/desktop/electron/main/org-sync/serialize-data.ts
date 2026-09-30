@@ -8,7 +8,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { isTagColorName, type TaskState } from '@aleph/shared'
+import { formatOrgLink, isTagColorName, type TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -433,6 +433,26 @@ export function loadSerializeData(db: Database): SerializeData {
     else tagExtends.set(r.tag_id, [r.name])
   }
 
+  // 11. Each tag's task setting (docs/plans/t9-tag-driven-tasks.md), its
+  //     field and options as links with their names at this save. A link to
+  //     a block that is gone is left out.
+  const tagTasks = new Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>()
+  const liveContent = db.prepare('SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').pluck()
+  const link = (id: string | null): string | null => {
+    if (id === null) return null
+    const label = liveContent.get(id) as string | undefined
+    return label === undefined ? null : formatOrgLink(id, label)
+  }
+  for (const r of db
+    .prepare(
+      'SELECT t.tag_id AS tag_id, t.mode AS mode, t.field_id AS field_id, t.done_id AS done_id, t.todo_id AS todo_id ' +
+        'FROM tag_tasks t JOIN placements p ON p.block_id = t.tag_id ' +
+        'WHERE p.parent_id = ? AND t.tag_id NOT IN (SELECT block_id FROM trash)',
+    )
+    .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; mode: string; field_id: string | null; done_id: string | null; todo_id: string | null }>) {
+    tagTasks.set(r.tag_id, { mode: r.mode, field: link(r.field_id), done: link(r.done_id), todo: link(r.todo_id) })
+  }
+
   return {
     blocks,
     tags,
@@ -454,6 +474,7 @@ export function loadSerializeData(db: Database): SerializeData {
     planning,
     tagColors,
     tagExtends,
+    tagTasks,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }

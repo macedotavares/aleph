@@ -6,6 +6,14 @@
  * process, because that stage is not a pure parse: it runs eleven repair
  * passes that mutate the database. See docs/plans/a1-org-spec/README.md.
  */
+/** A tag block's task keys as read, each null when absent (T9). */
+export interface OrgTagTask {
+  mode: string | null
+  field: string | null
+  done: string | null
+  todo: string | null
+}
+
 export interface OrgBlock {
   /** Star count. `* Root` is level 1. */
   level: number
@@ -68,6 +76,14 @@ export interface OrgBlock {
    */
   extends: string[]
   /**
+   * `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`, a tag block's task
+   * setting (docs/plans/t9-tag-driven-tasks.md), each as written: the mode
+   * word, and the three links. Null when the heading carries none of them.
+   * Read on any heading; the loader keeps it only on a block directly under
+   * Tags, and the writer emits it only there.
+   */
+  tagTask: OrgTagTask | null
+  /**
    * The body lines under the heading, as the block's note (O6): unescaped and
    * normalised by `normalizeNote`. Empty when there are none.
    */
@@ -117,6 +133,10 @@ export const RESERVED_KEYS: readonly string[] = [
   'TEMPLATE_SOURCE',
   'COLOR',
   'EXTENDS',
+  'TASK',
+  'TASK_FIELD',
+  'TASK_DONE',
+  'TASK_TODO',
 ]
 
 // The container kinds are defined in `@aleph/shared` (rule §3: the type is
