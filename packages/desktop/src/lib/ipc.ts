@@ -62,7 +62,6 @@ declare global {
       pickExistingWorkspace(): Promise<string | null>
       pickNewWorkspaceFile(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
-      toggleMaximize(): Promise<void>
     }
   }
 }
@@ -243,11 +242,6 @@ export async function createLinkTarget(content: string): Promise<BlockWithPlacem
   return invoke<BlockWithPlacement>('create_link_target', { content })
 }
 
-export async function getBacklinks(
-  blockId: string,
-): Promise<BlockWithPlacement[]> {
-  return invoke<BlockWithPlacement[]>('get_backlinks', { blockId })
-}
 
 export async function getBlockReferences(
   blockId: string,

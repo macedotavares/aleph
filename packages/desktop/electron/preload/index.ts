@@ -53,13 +53,6 @@ const api = {
    */
   setTheme: (preference: string): Promise<void> =>
     ipcRenderer.invoke('aleph:set_theme', preference),
-
-  /**
-   * Zoom the window. There is no matching start-drag call: Electron has no
-   * programmatic window-drag API, so dragging is CSS `-webkit-app-region` on
-   * the titlebar's inert spacer elements (decision D4).
-   */
-  toggleMaximize: (): Promise<void> => ipcRenderer.invoke('aleph:toggle_maximize'),
 }
 
 contextBridge.exposeInMainWorld('aleph', api)

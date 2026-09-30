@@ -8,7 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
-import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { ipcMain, nativeTheme } from 'electron'
 import { isThemePreference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
@@ -80,14 +80,5 @@ export function registerIpc(deps: IpcDeps): void {
   ipcMain.handle('aleph:set_theme', (_e, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
     nativeTheme.themeSource = preference
-  })
-
-  // Window controls. Dragging is CSS `-webkit-app-region` (decision D4), so
-  // there is no start-drag channel — Electron has no such API at all.
-  ipcMain.handle('aleph:toggle_maximize', event => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (win === null) return
-    if (win.isMaximized()) win.unmaximize()
-    else win.maximize()
   })
 }

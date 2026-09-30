@@ -135,7 +135,6 @@ export const HANDLERS: Record<string, Handler> = {
   undissolve_library_node: (c, x) => libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')),
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
   create_link_target: (c, x) => blocks.createLinkTarget(c, a(x, 'content')),
-  get_backlinks: (c, x) => placements.getBacklinks(c, a(x, 'blockId')),
   get_block_references: (c, x) =>
     placements.getBlockReferences(
       c,

@@ -779,8 +779,7 @@ export function movePlacement(
   return placement
 }
 
-// --- backlinks -------------------------------------------------------------
-
+// A joined block + placement row, as the listings below select it:
 // b.id, b.content, b.type, b.created_at, b.updated_at,
 // p.id, p.block_id, p.parent_id, p.position, p.created_at,
 // placement_count, prop_value_refs, b.kind
@@ -799,62 +798,6 @@ type JoinedRow = [
   number,
   string | null,
 ]
-
-export function getBacklinks(ctx: Ctx, blockId: string): BlockWithPlacement[] {
-  // FTS5 finds blocks whose content contains this block's UUID. The UUID is
-  // quoted so FTS5 treats it as a literal phrase.
-  const ftsQuery = ftsPhrase(blockId)
-  const rows = rawAll(
-    ctx,
-    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
-                b.kind
-         FROM blocks b
-         JOIN placements p ON p.block_id = b.id
-         WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
-         AND b.id != ?
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY p.position ASC`,
-    ftsQuery,
-    blockId,
-  ) as JoinedRow[]
-
-  const items: BlockWithPlacement[] = rows.map((row) => {
-    const placementCount = row[10]
-    const propValueRefs = row[11]
-    return {
-      block: toBlock({
-        id: row[0],
-        content: row[1],
-        type: row[2],
-        kind: row[12],
-        created_at: row[3],
-        updated_at: row[4],
-        template_tag: null,
-      }),
-      placement: toPlacement({
-        id: row[5],
-        block_id: row[6],
-        parent_id: row[7],
-        position: row[8],
-        created_at: row[9],
-        // Backlinks listing — is_reference isn't used by the reify rule
-        // (no child-add path here); default false is safe.
-        is_reference: 0,
-      }),
-      placementCount,
-      propValueRefCount: propValueRefs,
-      referenceCount: placementCount + propValueRefs,
-      tags: [],
-      ancestors: [],
-    }
-  })
-
-  finishRows(ctx, items)
-  return items
-}
 
 // --- clone conversion ------------------------------------------------------
 

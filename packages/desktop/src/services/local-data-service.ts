@@ -105,7 +105,6 @@ export interface LocalDataService {
     /** Only history replay sets this: undo of a move out of the Library. */
     restoringLibrary?: boolean,
   ): Promise<Placement>
-  getBacklinks(blockId: string): Promise<BlockWithPlacement[]>
   getBlockReferences(
     blockId: string,
     mentionsLimit: number, mentionsOffset: number,
@@ -253,7 +252,6 @@ class ElectronLocalDataService implements LocalDataService {
       touchesLibrary(ipc.movePlacement(placementId, newParentId, newPosition, undoingPromotion, restoringLibrary)),
     )
   }
-  getBacklinks(blockId: string) { return ipc.getBacklinks(blockId) }
   getBlockReferences(
     blockId: string,
     mentionsLimit: number, mentionsOffset: number,
