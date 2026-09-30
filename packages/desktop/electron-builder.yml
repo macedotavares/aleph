@@ -31,10 +31,12 @@ mac:
     # Both targets on purpose. `zip` is what generates the update metadata;
     # dropping it to ship only a disk image forecloses auto-update later with
     # an error that is hard to trace back here. See D6.
+    # Apple silicon only: Aleph doesn't support Intel Macs (2026-09-30), and
+    # onnxruntime-node, which semantic search runs on, ships no Intel build.
     - target: dmg
-      arch: [arm64, x64]
+      arch: [arm64]
     - target: zip
-      arch: [arm64, x64]
+      arch: [arm64]
   # No signing identity configured — see D6. An unsigned build reports as
   # "damaged" on current macOS, and the override lives in System Settings ›
   # Privacy & Security › Open Anyway.

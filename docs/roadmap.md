@@ -286,10 +286,10 @@ node reading "i'm beat. off to bed" comes back for "tired", and for
 sentence-embedding model inside the app, in a utility process or worker
 thread, off the main and renderer threads, so indexing never freezes the
 UI. In Node it uses `onnxruntime-node`, a native module: it has to be
-unpacked from asar (`asarUnpack` in `electron-builder.yml`) and built for
-arm64, and for x64 if that is shipped. The fallback is the WASM backend,
-slower and free of native binaries. Whether the model ships in the app or
-downloads on first run is open (below); either way the app works offline
+unpacked from asar (`asarUnpack` in `electron-builder.yml`), and its arm64
+build is the one Aleph needs (no Intel Macs, 2026-09-30). The fallback is
+the WASM backend, slower and free of native binaries. The model ships in the
+app (answered below); either way the app works offline
 once the model is present.
 
 **Model**, chosen by the evaluation below:
@@ -822,6 +822,8 @@ Settled questions, kept here so they aren't relitigated:
 - **The embedding model** ships in the installer, under MIT or Apache 2.0
   only, so EmbeddingGemma is out; S1 compares the candidates.
   *(2026-09-30)*
+- **No Intel Macs.** The macOS build is Apple silicon only; onnxruntime-node,
+  which semantic search runs on, ships no Intel build anyway. *(2026-09-30)*
 - **Scale** → P1 (the index outlives the launch) before semantic search,
   which needs its store; P2 and P3 at the end of phase 1. Claude's call, on
   Miguel's "I'll let you decide", after measuring

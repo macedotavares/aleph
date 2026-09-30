@@ -37,6 +37,8 @@ const CORPUS = process.env['ALEPH_EVAL_CORPUS'] ?? join(REPO, 'showoff.org')
 const QUERIES = process.env['ALEPH_EVAL_QUERIES'] ?? join(REPO, 'showoff.queries.json')
 const CACHE = join(homedir(), '.cache', 'aleph-eval')
 const OUT = join(REPO, 'packages/desktop/eval-results')
+/** The longest text any model reads; e5 stops at 512 on its own. */
+const MAX_TOKENS = 4096
 /** How deep each ranking goes, before the rules drop documents from it. */
 const DEPTH = 600
 
@@ -157,7 +159,9 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
       const { dir, bytes } = await ensureModel(spec)
       const rss0 = process.memoryUsage().rss
       let t = performance.now()
-      const embedder = await createOnnxEmbedder(spec, dir, { batchTokens: 8192 })
+      // A block's subtree can be the whole corpus (the Library's is); past a
+      // few thousand tokens, full attention needs tens of gigabytes.
+      const embedder = await createOnnxEmbedder(spec, dir, { batchTokens: 8192, maxTokens: MAX_TOKENS })
       const loadMs = performance.now() - t
       const rssLoaded = process.memoryUsage().rss
 
