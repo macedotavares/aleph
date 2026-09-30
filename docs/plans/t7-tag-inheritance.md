@@ -5,7 +5,10 @@ inherits its fields and template." `TASKS.md`, Next up: "A tag extends
 another and inherits its fields and template; the child's field wins on a
 name collision." Planned 2026-09-30.
 
-**Status: planned. Three questions under Decide first wait on answers.**
+**Status: planned; the three questions answered 2026-09-30, each as
+recommended: a child's blocks count as the parent's everywhere a tag stands
+for a set, a tag can extend several tags, and the child's page shows the
+inherited fields in its `Fields`.**
 
 ## What the code changes about the sketch
 
@@ -49,7 +52,8 @@ the field picker; the delete warning's count. A block's chips and bullet
 still show only the tags it carries. The other answer keeps inheritance to
 fields and template, and a search for `#task` finds blocks tagged `#task`
 alone.
-Recommended: yes, everywhere a tag stands for a set.
+Recommended: yes, everywhere a tag stands for a set. **Answered 2026-09-30:
+yes.**
 
 **Q2. One parent or several?** The roadmap says "the tag it extends", and
 Tana's documentation doesn't say. With global definitions several parents
@@ -58,7 +62,7 @@ copied once (Seeding). The drawer holds a list, `:EXTENDS: task engineering`,
 since a tag's name has no spaces. The cost is in two places: the Extends row
 becomes a multi-pick, and a field two parents bind with different Required
 flags needs a rule (required if either requires it).
-Recommended: several.
+Recommended: several. **Answered 2026-09-30: several.**
 
 **Q3. What the child's page shows of its parents.**
 (a) The inherited fields at the top of the child's `Fields`, each marked
@@ -70,7 +74,7 @@ placements under `Fields`, so they are drawn through `OutlineItem` with an
 `inherited` decoration (rule §10), the way a search node draws its results.
 Template rows stay on the parent's page in both answers: they are content,
 and a chain of them would crowd the child's page.
-Recommended: (a).
+Recommended: (a). **Answered 2026-09-30: (a).**
 
 Settled without a question: the roadmap asks the next schema-changing PR to
 split `db/migrations.ts` into one file per migration (rule §6), or say why

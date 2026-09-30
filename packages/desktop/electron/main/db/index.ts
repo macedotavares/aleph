@@ -6,7 +6,7 @@ import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { runMigrations } from './migrations.js'
+import { runMigrations } from './migrations/index.js'
 import { seedIfNeeded } from './seed.js'
 
 export const DB_FILENAME = 'aleph.db'
@@ -61,7 +61,7 @@ export function openReadonlyConnection(appDataDir: string): Db {
   return db
 }
 
-export { runMigrations } from './migrations.js'
+export { runMigrations } from './migrations/index.js'
 export {
   seedIfNeeded,
   ROOT_BLOCK_ID,
