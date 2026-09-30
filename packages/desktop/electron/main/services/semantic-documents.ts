@@ -11,7 +11,7 @@ import {
   formatDayLabel,
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { pickCanonicalPlacement } from './placements.js'
+import { canonicalParents } from './placements.js'
 
 export interface SemanticDocument {
   blockId: string
@@ -28,7 +28,8 @@ export interface SemanticDocument {
   fields: Array<{ key: string; values: string[] }>
   /**
    * The text of every row under the block, in outline order: long content
-   * in Aleph is an outline, since a note is one line.
+   * in Aleph is an outline, since a note is one line. Collected only when
+   * asked for (the `subtree` variant); empty otherwise.
    */
   rows: string[]
   /** The rules that would leave this block out; empty when none. */
@@ -66,8 +67,12 @@ export const EXCLUSION_RULES: readonly ExclusionRule[] = [
 const STRUCTURE_KINDS = new Set(['fields', 'template', 'options'])
 const LETTER = /\p{L}/u
 
-/** Every block written in full: live, with a place in the outline. */
-export function listSemanticDocuments(ctx: Ctx): SemanticDocument[] {
+/**
+ * Every block written in full: live, with a place in the outline. `rows`
+ * collects each block's subtree, which only the `subtree` variant reads:
+ * the Library's is the whole workspace.
+ */
+export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}): SemanticDocument[] {
   const rows = ctx.db
     .prepare(
       `SELECT b.id, b.content, b.note, b.kind,
@@ -79,11 +84,8 @@ export function listSemanticDocuments(ctx: Ctx): SemanticDocument[] {
     .all() as Array<{ id: string; content: string; note: string; kind: string | null; has_children: number }>
   const byId = new Map(rows.map((r) => [r.id, r]))
 
-  const parent = new Map<string, string | null>()
-  const parentOf = (id: string): string | null => {
-    if (!parent.has(id)) parent.set(id, pickCanonicalPlacement(ctx, id)?.parentId ?? null)
-    return parent.get(id)!
-  }
+  const parent = canonicalParents(ctx)
+  const parentOf = (id: string): string | null => parent.get(id) ?? null
   /** The chain above a block, nearest first, to the root. */
   const ancestors = (id: string): string[] => {
     const out: string[] = []
@@ -96,10 +98,14 @@ export function listSemanticDocuments(ctx: Ctx): SemanticDocument[] {
   }
 
   const childrenOf = new Map<string, string[]>()
-  for (const p of ctx.db
-    .prepare('SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL ORDER BY parent_id, position, rowid')
-    .all() as Array<{ block_id: string; parent_id: string }>) {
-    childrenOf.set(p.parent_id, [...(childrenOf.get(p.parent_id) ?? []), p.block_id])
+  if (options.rows === true) {
+    for (const p of ctx.db
+      .prepare('SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL ORDER BY parent_id, position, rowid')
+      .all() as Array<{ block_id: string; parent_id: string }>) {
+      const list = childrenOf.get(p.parent_id)
+      if (list === undefined) childrenOf.set(p.parent_id, [p.block_id])
+      else list.push(p.block_id)
+    }
   }
   /** Every row under a block, depth first; a row reached twice is read once. */
   const rowsUnder = (id: string): string[] => {
@@ -185,7 +191,7 @@ export function listSemanticDocuments(ctx: Ctx): SemanticDocument[] {
       path,
       tags: tags.get(row.id) ?? [],
       fields: [...(fields.get(row.id) ?? new Map<string, string[]>())].map(([key, vs]) => ({ key, values: vs })),
-      rows: rowsUnder(row.id),
+      rows: options.rows === true ? rowsUnder(row.id) : [],
       excludedBy,
     }
   })

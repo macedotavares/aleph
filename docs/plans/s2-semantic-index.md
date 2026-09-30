@@ -8,7 +8,15 @@ model (`plans/s1-semantic-evaluation.md`). S2 puts the model in the app,
 keeps an index of every block's vector, and answers a search by meaning
 through a service. S3 puts that search in Cmd+F. Planned 2026-09-30.
 
-**Status: planned.** Three questions under Decide first.
+**Status: planned.** The three questions under Decide first were answered
+the same day, all as recommended.
+
+## Answered (Miguel, 2026-09-30)
+
+1. **The build downloads the model**, at a pinned revision, checked by
+   SHA-256, and cached.
+2. **The model unloads after ten minutes idle.**
+3. **The first index uses half the cores, at low priority.**
 
 ## What it is
 

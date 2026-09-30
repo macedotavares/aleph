@@ -21,6 +21,7 @@ import { setTagExtends } from '../services/tag-extends.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { listSemanticDocuments } from '../services/semantic-documents.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const uuid = (n: number) => `aa000000-0000-4000-a000-${n.toString(16).padStart(12, '0')}`
@@ -265,6 +266,23 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  }, 600_000)
+
+  // S2 (docs/plans/s2-semantic-index.md): the semantic index rebuilds every
+  // block's document after each save, in its worker. One home-placement
+  // query per block made it 1.8 s at 100,000 blocks; one query for all of
+  // them, 0.55 s (2026-09-30).
+  it(`semantic documents grow linearly: ${2 * SCALE} tagged blocks take under 3× ${SCALE}`, () => {
+    const docsMs = (n: number) => withDb((db) => {
+      loadWorkspace(db, taggedOrg(n))
+      return time(() => listSemanticDocuments({ db, requestOrgSync: () => {} })).ms
+    })
+    const small = docsMs(SCALE)
+    const large = docsMs(2 * SCALE)
+    report(`semantic documents, ${SCALE} tagged blocks`, small)
+    report(`semantic documents, ${2 * SCALE} tagged blocks`, large)
+    expect(large / small).toBeLessThan(3)
+    expect(small).toBeLessThan(SCALE * 0.05) // 0.05 ms a block; about 0.006 today
   }, 600_000)
 
   it('serialize 1000 blocks', () => {

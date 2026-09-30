@@ -45,7 +45,7 @@ function docs(): Map<string, SemanticDocument> {
     try {
       loadWorkspace(db, SOURCE)
       const ctx: Ctx = { db, requestOrgSync: () => {} }
-      return new Map(listSemanticDocuments(ctx).map((d) => [d.blockId, d]))
+      return new Map(listSemanticDocuments(ctx, { rows: true }).map((d) => [d.blockId, d]))
     } finally {
       db.close()
     }

@@ -1188,6 +1188,30 @@ export function stripOrgLinks(content: string): string {
 }
 
 /**
+ * The order that makes a placement canonical: the Library first, then the
+ * oldest, then the first inserted. One fragment, so `canonicalParents`
+ * can't drift from `pickCanonicalPlacement`.
+ */
+const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, created_at ASC, rowid ASC`
+
+/**
+ * Every placed block's canonical parent, in one query: what
+ * `pickCanonicalPlacement` answers for one block, for all of them. A root
+ * placement's parent is null.
+ */
+export function canonicalParents(ctx: Ctx): Map<string, string | null> {
+  const rows = ctx.db
+    .prepare(
+      `SELECT block_id, parent_id FROM (
+         SELECT block_id, parent_id, ROW_NUMBER() OVER (PARTITION BY block_id ORDER BY ${CANONICAL_ORDER}) AS n
+           FROM placements
+       ) WHERE n = 1`,
+    )
+    .all() as Array<{ block_id: string; parent_id: string | null }>
+  return new Map(rows.map((r) => [r.block_id, r.parent_id]))
+}
+
+/**
  * Pick the canonical placement for a block, as the app shows it (the
  * breadcrumbs a clone's hoist follows). Library is canonical: any placement
  * whose `parent_id == LIBRARY_BLOCK_ID` wins. Otherwise the oldest
@@ -1208,10 +1232,9 @@ export function pickCanonicalPlacement(ctx: Ctx, blockId: string): Placement | n
       `SELECT id, block_id, parent_id, position, created_at, is_reference
          FROM placements
          WHERE block_id = ?
-         ORDER BY (parent_id = ?) DESC, created_at ASC
+         ORDER BY ${CANONICAL_ORDER}
          LIMIT 1`,
       blockId,
-      LIBRARY_BLOCK_ID,
     )
   } catch {
     return null
@@ -1274,24 +1297,13 @@ export function buildAncestorPaths(
   ctx: Ctx,
   parentIds: (string | null)[],
 ): Map<string, AncestorEntry[]> {
-  // Build block_id → parent_id map from all placements. For blocks with
-  // multiple placements, prefer the Library placement (canonical) so the
-  // breadcrumb walks the same trail regardless of which clone the entry
-  // points to. Same rule as `pickCanonicalPlacement`, applied in bulk so we
-  // avoid one query per ancestor.
+  // Each block's canonical parent, so the breadcrumb walks the same trail
+  // whichever clone the entry points to: one query for every block, where
+  // one per ancestor would be slow.
   const parentMap = new Map<string, string>()
   try {
-    const rows = rawAll(
-      ctx,
-      `SELECT block_id, parent_id FROM placements
-         WHERE parent_id IS NOT NULL
-         ORDER BY (parent_id = ?) DESC, created_at ASC`,
-      LIBRARY_BLOCK_ID,
-    ) as [string, string][]
-    for (const [blockId, parentId] of rows) {
-      // First row per block wins — the ORDER BY already put the canonical
-      // placement first.
-      if (!parentMap.has(blockId)) parentMap.set(blockId, parentId)
+    for (const [blockId, parentId] of canonicalParents(ctx)) {
+      if (parentId !== null) parentMap.set(blockId, parentId)
     }
   } catch {
     // Leave the map empty; callers degrade to breadcrumb-less entries.

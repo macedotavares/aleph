@@ -80,7 +80,7 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
     const db = openDatabase(tmp)
     loadWorkspace(db, readFileSync(CORPUS, 'utf8'))
     const ctx: Ctx = { db, requestOrgSync: () => {} }
-    const docs: SemanticDocument[] = listSemanticDocuments(ctx)
+    const docs: SemanticDocument[] = listSemanticDocuments(ctx, { rows: true })
     const indexOf = new Map(docs.map((d, i) => [d.blockId, i]))
     const texts = new Map<DocumentVariant, string[]>(
       DOCUMENT_VARIANTS.map((v) => [v, docs.map((d) => documentText(d, v))]),

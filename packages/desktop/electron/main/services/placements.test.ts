@@ -18,6 +18,7 @@ import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import {
+  canonicalParents,
   convertToClone,
   isWholeWordMatch,
   movePlacement,
@@ -102,6 +103,31 @@ describe('pickCanonicalPlacement', () => {
     insertPlacement('p-second', 'b1', 'h2', 'a0', 42)
 
     expect(pickCanonicalPlacement(ctx, 'b1')?.id).toBe('p-first')
+  })
+})
+
+describe('canonicalParents', () => {
+  it('answers for every block what pickCanonicalPlacement answers for one', () => {
+    for (const id of ['h1', 'h2', 'lib', 'old', 'tie']) insertBlock(id, id)
+    insertPlacement('p-h1', 'h1', LIBRARY_BLOCK_ID, 'a0', 1)
+    insertPlacement('p-h2', 'h2', LIBRARY_BLOCK_ID, 'a1', 1)
+    // The Library wins over an older placement.
+    insertPlacement('p-lib-old', 'lib', 'h1', 'a0', 10)
+    insertPlacement('p-lib', 'lib', LIBRARY_BLOCK_ID, 'a2', 20)
+    // The oldest wins, inserted newest first.
+    insertPlacement('p-old-new', 'old', 'h2', 'a0', 99)
+    insertPlacement('p-old', 'old', 'h1', 'a1', 5)
+    // A tie goes to the first inserted.
+    insertPlacement('p-tie-1', 'tie', 'h1', 'z9', 42)
+    insertPlacement('p-tie-2', 'tie', 'h2', 'a0', 42)
+
+    const bulk = canonicalParents(ctx)
+    for (const id of ['h1', 'h2', 'lib', 'old', 'tie']) {
+      expect(bulk.get(id), id).toBe(pickCanonicalPlacement(ctx, id)?.parentId)
+    }
+    expect(bulk.get('lib')).toBe(LIBRARY_BLOCK_ID)
+    expect(bulk.get('old')).toBe('h1')
+    expect(bulk.get('tie')).toBe('h1')
   })
 })
 
