@@ -7,8 +7,8 @@ and the keyword engine." S1 also answers two of the roadmap's open notes,
 what one document is and what to do about spelling and accents, since both
 are measured the same way. Planned 2026-09-30.
 
-**Status: shipped 2026-09-30.** The model is bekko-embedding-v1-a8m, your
-pick (Decisions, at the end). The two questions under Decide first were answered the same
+**Status: shipped 2026-09-30.** The model is
+granite-embedding-97m-multilingual-r2 (Decisions, at the end). The two questions under Decide first were answered the same
 day, both as recommended.
 
 ## Answered (Miguel, 2026-09-30)
@@ -328,8 +328,17 @@ In the worktree `s1-spike`, thrown away after. What it took:
    by the numbers.
 2. **FTS5 for keywords, with the spelling fold.** Orama is out.
 3. **How the one box ranks**: open for S3, above.
-4. **The model: bekko-embedding-v1-a8m**, your pick the same day. My
-   recommendation was granite-311m. It leads by 30% on MRR,
+4. **The model: granite-embedding-97m-multilingual-r2.** You first picked
+   bekko-a8m over my recommendation, granite-311m. Starting S2, its
+   provenance turned up a question: bekko is pruned from mmBERT-small,
+   whose tokenizer is Gemma 2's, and granite-311m uses Gemma 3's. Both
+   models are MIT or Apache, but no card says whether the Gemma terms, the
+   ones that ruled out EmbeddingGemma, reach a vocabulary taken from Gemma.
+   granite-97m's tokenizer is pruned from GPT-OSS's (Apache 2.0), so its
+   whole chain is Apache. Asked again, you picked it the same day. It
+   scores a little above bekko overall (0.477 against 0.459), below it on
+   very short notes and across languages, and indexes about four times
+   slower (5.8 ms a block). It leads by 30% on MRR,
    and most where semantic search earns its place: across languages (0.71
    against bekko's 0.55) and where the answer needs its parent (0.51
    against 0.27). Its costs against bekko: about 180 MB more on disk (80 MB
@@ -338,7 +347,7 @@ In the worktree `s1-spike`, thrown away after. What it took:
    pick if size and indexing time weigh more, and it finds very short notes
    far better (three queries).
 
-   For S2: bekko's weak spot is the answer that needs its parent (0.27, where
-   granite-311m has 0.51), even with the parent's heading in the document.
-   Worth watching in real use, and a reason to keep the harness: a later
-   model is one entry in `models.ts` and a rerun.
+   For S2: granite-97m's weak spots are very short notes (0.01 on the three
+   short-note queries) and cross-language queries (0.44). Worth watching in
+   real use, and a reason to keep the harness: a later model is one entry
+   in `models.ts` and a rerun.

@@ -303,12 +303,12 @@ app (answered below), so search works offline from the first launch.
   custom license with a prohibited-use policy. **Out** (2026-09-30): the
   author takes only a licence that keeps Aleph free software, MIT or Apache
   2.0.
-- **Picked 2026-09-30: bekko-embedding-v1-a8m** (MIT), by the author, over
-  granite-embedding-311m-multilingual-r2, which S1 scored 30% higher on
-  MRR but which is twice the size and ten times slower to index. 384
-  dimensions, no prefixes, mean pooling; best of the four on very short
-  notes, weakest where the answer needs its parent. S1's numbers are in
-  its plan.
+- **Picked 2026-09-30: granite-embedding-97m-multilingual-r2** (Apache
+  2.0, tokenizer pruned from GPT-OSS's, Apache 2.0). The author first
+  picked bekko-embedding-v1-a8m; its tokenizer turned out to be Gemma 2's
+  (through mmBERT), as granite-311m's is Gemma 3's, and whether the Gemma
+  terms reach a vocabulary is untested. 384 dimensions, no prefixes, CLS
+  pooling; MRR 0.477 in S1. S1's numbers are in its plan.
 - **multilingual-e5-small**, the first candidate until S1 (MRR 0.391). About 100 languages,
   about 120 MB quantized, MIT licensed; retrieval a step below
   EmbeddingGemma. It needs the `"query: "` and `"passage: "` prefixes. S1's
@@ -423,7 +423,7 @@ way.
 #### Proposed stages
 
 1. **S1** (✅ shipped 2026-09-30; its write-up is archived). The model is
-   bekko-embedding-v1-a8m; the evaluation and its decisions are in
+   granite-embedding-97m-multilingual-r2; the evaluation and its decisions are in
    [`plans/s1-semantic-evaluation.md`](./plans/s1-semantic-evaluation.md).
 2. **S2 — The embedding package and its index** (M). `packages/embeddings`
    behind its interface, in a utility process; the vector cache keyed by
@@ -835,8 +835,9 @@ Settled questions, kept here so they aren't relitigated:
 - **The embedding model** ships in the installer, under MIT or Apache 2.0
   only, so EmbeddingGemma is out; S1 compares the candidates.
   *(2026-09-30)*
-- **The embedding model: bekko-embedding-v1-a8m** (MIT), the author's pick
-  over granite-311m. Semantic search indexes one document per block (the
+- **The embedding model: granite-embedding-97m-multilingual-r2** (Apache
+  2.0 end to end). Picked over bekko-a8m and granite-311m, whose tokenizers
+  come from Gemma. Semantic search indexes one document per block (the
   block, its parent and grandparent, its tags and fields); keywords come
   from FTS5 with a spelling fold, and Orama is out. See S1's plan.
   *(2026-09-30)*

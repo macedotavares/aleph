@@ -226,6 +226,27 @@ describe.skipIf(!RUN)('semantic search evaluation', () => {
           top1.set(q.id, scored.find((x) => keeps(MAIN, x.i))?.dot ?? 0)
         }
         runs.set(`meaning|${spec.id}|${variant}`, { mode: 'meaning', engine: spec.id, variant, lists })
+        // The same vectors stored as int8, one scale each: what the index
+        // would keep if the loss is small enough (docs/plans/s2-semantic-index.md).
+        if (variant === 'full') {
+          const q8 = dv.map((v) => {
+            let max = 0
+            for (let k = 0; k < v.length; k++) max = Math.max(max, Math.abs(v[k]!))
+            const scale = max / 127 || 1
+            return Float32Array.from(v, (x) => Math.round(x / scale) * scale)
+          })
+          const lists8 = new Map<string, number[]>()
+          for (const q of queries) {
+            const qv = qVectors.get(q.id)!
+            const scored = q8.map((v, i) => {
+              let dot = 0
+              for (let k = 0; k < v.length; k++) dot += v[k]! * qv[k]!
+              return { i, dot }
+            }).sort((a, b) => b.dot - a.dot || a.i - b.i)
+            lists8.set(q.id, scored.slice(0, DEPTH).map((x) => x.i))
+          }
+          runs.set(`meaning|${spec.id} (int8 vectors)|${variant}`, { mode: 'meaning', engine: `${spec.id} (int8 vectors)`, variant, lists: lists8 })
+        }
         for (const q of noAnswer) {
           const others = answerable.map((a) => top1.get(a.id)!).sort((a, b) => a - b)
           const s = top1.get(q.id)!

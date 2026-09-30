@@ -2,7 +2,8 @@
 // so the evaluation can rerun as better models come out. All MIT or Apache
 // 2.0, the licences that keep Aleph free software. Pooling and prefixes come
 // from each model's sentence-transformers config on the hub. Aleph ships
-// `bekko` (picked 2026-09-30).
+// `granite97m` (picked 2026-09-30): the only candidate but e5 whose
+// tokenizer doesn't come from Gemma.
 
 export type Pooling = 'mean' | 'cls'
 

@@ -3,13 +3,15 @@
 `docs/roadmap.md`, phase 1, S2: "`packages/embeddings` behind its interface,
 in a utility process; the vector cache keyed by (model, text hash),
 incremental, usable while it fills." S1 picked the model
-(bekko-embedding-v1-a8m), what one document is and how the app runs a
+(granite-embedding-97m-multilingual-r2), what one document is and how the app runs a
 model (`plans/s1-semantic-evaluation.md`). S2 puts the model in the app,
 keeps an index of every block's vector, and answers a search by meaning
 through a service. S3 puts that search in Cmd+F. Planned 2026-09-30.
 
 **Status: planned.** The three questions under Decide first were answered
-the same day, all as recommended.
+the same day, all as recommended. The model then changed from bekko-a8m
+to granite-97m, over bekko's Gemma-derived tokenizer (S1's plan,
+Decisions).
 
 ## Answered (Miguel, 2026-09-30)
 
@@ -32,10 +34,12 @@ how far indexing has got.
 
 ## The model in the build
 
-The model is 130 MB, and its tokenizer 34 MB. Git doesn't hold them. A
+The model is 98 MB (int8), and its tokenizer 25 MB. Git doesn't hold them. A
 script, `scripts/fetch-model.mjs`, downloads the files from the Hugging Face
 hub at a pinned revision, checks each against a SHA-256 written in the
-repo, and puts them in `packages/desktop/build/models/bekko/` (gitignored).
+repo, and puts them in `packages/desktop/build/models/granite97m/`
+(gitignored). Its licence goes in `licenses/`: Apache 2.0, IBM's model, in
+the ONNX build onnx-community publishes.
 It runs first in `pnpm package`, and does nothing when the files are
 already there and match. electron-builder copies the folder into the app
 (`extraResources`), and the worker finds it under `process.resourcesPath`;
@@ -46,7 +50,7 @@ The rest is the spike's, from S1's plan: `@aleph/embeddings`,
 desktop app; `onnxruntime-node` goes in `asarUnpack`, with its Linux and
 Windows binaries left out; `@aleph/embeddings` is bundled like the other
 workspace packages; the worker is a second entry of the main-process build.
-The app grows by about 245 MB on disk, 140 MB compressed.
+The app grows by about 210 MB on disk.
 
 ## The worker
 
@@ -57,9 +61,10 @@ process: `sync` (something changed), `search`, `status`, and `stop`.
 
 - **CPU.** ONNX Runtime gets half the cores, and the process runs at low
   priority (`os.setPriority`), so the first index of a large workspace
-  shares the machine. At bekko's 1.5 ms per block, 100,000 blocks take
-  about two and a half minutes at full speed; at half, about five.
-- **Memory.** The model holds about 540 MB once loaded. The worker unloads
+  shares the machine. At 5.8 ms a block, 100,000 blocks take about ten
+  minutes at full speed; at half, about twenty.
+- **Memory.** The model's resident size is measured in S2 (bekko held
+  540 MB; granite-97m's graph is smaller). The worker unloads
   it after ten minutes with nothing to embed or search, and loads it again
   on the next (half a second). Question 2.
 
@@ -72,11 +77,12 @@ process: `sync` (something changed), `search`, `status`, and `stop`.
 - `vectors`: `block_id` (the key), `text_hash` (SHA-1 of the document
   text), and the vector as a BLOB.
 
-Vectors are stored as 32-bit floats (1.5 KB a block, 150 MB at 100,000)
-unless int8 costs less than 0.005 MRR in S1's harness, which S2 measures;
-int8 would be 384 bytes a block. The worker keeps them in memory as one
-array for search: brute-force cosine over 100,000 vectors of 384 dimensions
-is a few tens of milliseconds.
+Vectors are stored as int8 with one scale each (388 bytes a block, 39 MB
+at 100,000). Measured in S1's harness on bekko, int8 cost nothing (MRR
+0.4588 against 0.4586 for 32-bit floats); checked again on granite-97m.
+The worker keeps them in memory as one array for search: brute-force
+cosine over 100,000 vectors of 384 dimensions is a few tens of
+milliseconds.
 
 ## What it indexes, and when
 
@@ -143,8 +149,8 @@ status says how far it has got. S3 builds the box on these.
    Recommended: (b). 540 MB is a lot to hold for a feature used now and
    then.
 3. **CPU while indexing.** (a) Half the cores at low priority: a first
-   index of 100,000 blocks takes about five minutes and leaves the machine
-   free. (b) Every core: about half the time, with the fans on.
+   index of 100,000 blocks takes about five minutes (bekko; about twenty
+   with granite-97m) and leaves the machine free. (b) Every core: about half the time, with the fans on.
    Recommended: (a). The first index happens once, and later passes embed
    a block or two.
 
