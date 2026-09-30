@@ -128,8 +128,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Graph
 
-- [ ] [IMPROVEMENT] Graph View: add a toggle for "Show tags" (off on first load). Filed 2026-09-30.
+- [x] [IMPROVEMENT] Graph View: add a toggle for "Show tags" (off on first load). Filed 2026-09-30.
   Claude, 2026-09-30, filing: it hides the tag rings and their dashed edges, as "Show untagged" hides untagged blocks, by CSS with the layout untouched. With tags hidden, a tagged block linked to nothing else floats alone, held in place by an edge you can't see.
+  Status: done 2026-09-30, autopilot. "Show tags" sits first in the graph's card, off as the graph first opens in a session and remembered for it; the graph's search skips hidden tags. On the way: the switches' classes now land when the graph finishes loading, so "Show untagged" left off also holds when you come back to the graph. Checked by `e2e/graph-show-tags.spec.ts`.
 - [ ] [IMPROVEMENT] Count a node's children's links (one level deep) as the node's own: a link from a child very likely ties its parent to the destination. Assess the pitfalls first: a day node would link to everything written under it, a clone's links would be counted under each of its parents, and an edge would stop saying which block holds the link.
   Assessed 2026-09-27 on copies of the workspaces. `ACME.org` (599 nodes, 844 edges) gains 128 edges (+15%): 16 from calendar nodes, 9 counted again through clones, 53 from parents the graph doesn't show (the Library anchor alone, 7), and the busiest new hubs are container rows ("Notes": 7, "6. Stakeholders": 4). `showoff.org` (46 nodes, 44 edges) gains 15 (+34%), 7 of them from day nodes. So the three pitfalls are real, plus two more: anchors, and plain container rows turning into hubs. If you want it: off by default behind a panel toggle, leaving out anchors and calendar nodes, a clone's links counted once under its home placement, and only from children that aren't nodes of their own in the graph. Your call.
 

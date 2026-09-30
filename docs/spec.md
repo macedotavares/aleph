@@ -2176,8 +2176,10 @@ clears them all.
 
 A frosted card at the top right, titled "Graph", folds away. It holds a
 "Search" field ("Find a node…") that highlights matching labels and tag
-names and frames them, the switches "Show untagged" and "Always show labels",
-and the buttons "Zoom to fit" and "Reset layout". A badge at the bottom right
+names and frames them, the switches "Show tags" (off as the graph first
+opens: the tag rings and their dashed edges are hidden, the layout still
+holding them, and search skips them), "Show untagged" and "Always show
+labels", and the buttons "Zoom to fit" and "Reset layout". A badge at the bottom right
 reads "N nodes · M edges". The card's state and the camera last for the
 session.
 

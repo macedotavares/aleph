@@ -440,6 +440,14 @@
   display: none;
 }
 
+/* "Show tags" off, as the graph opens → hide the tag rings and their dashed
+   edges, the same way. The layout still holds them, so a tagged block
+   linked to nothing else keeps its place beside its hidden tag. */
+.graph-view--hide-tags .graph-node--tag,
+.graph-view--hide-tags .graph-edge--supertag {
+  display: none;
+}
+
 /* Stacked variant: label sits above the input for full-width controls
    (search box). */
 .graph-control-row--stacked {

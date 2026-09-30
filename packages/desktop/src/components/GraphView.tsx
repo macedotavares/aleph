@@ -208,6 +208,9 @@ interface TooltipState {
 // SQLite) is not requested yet.
 const persistedGraphState = {
   panelOpen: true,
+  // Off on first load (TASKS.md, 2026-09-30): the graph opens on the nodes
+  // and their links, and the tag rings come in when asked for.
+  showTags: false,
   showUntagged: true,
   alwaysShowLabels: false,
   searchQuery: '',
@@ -301,6 +304,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   }, [preview])
   useEffect(() => cancelPreviewHide, [cancelPreviewHide])
   const [panelOpen, setPanelOpen] = useState(() => persistedGraphState.panelOpen)
+  const [showTags, setShowTags] = useState(() => persistedGraphState.showTags)
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [alwaysShowLabels, setAlwaysShowLabels] = useState(() => persistedGraphState.alwaysShowLabels)
   const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
@@ -309,23 +313,23 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   // this component restores what the user left behind. Camera transform
   // is mirrored from inside the d3-zoom handler in the build effect.
   useEffect(() => { persistedGraphState.panelOpen = panelOpen }, [panelOpen])
+  useEffect(() => { persistedGraphState.showTags = showTags }, [showTags])
   useEffect(() => { persistedGraphState.showUntagged = showUntagged }, [showUntagged])
   useEffect(() => { persistedGraphState.alwaysShowLabels = alwaysShowLabels }, [alwaysShowLabels])
   useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
 
-  // Toggle a container class instead of re-running the build effect — the
-  // simulation is expensive to rebuild and CSS-based hiding is instant.
+  // Toggle container classes instead of re-running the build effect — the
+  // simulation is expensive to rebuild and CSS-based hiding is instant. On
+  // `data` too: the container mounts only once the graph has loaded, so a
+  // toggle already off when the view opens (Show tags, the first time)
+  // found no element to mark on its own change.
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
+    el.classList.toggle('graph-view--hide-tags', !showTags)
     el.classList.toggle('graph-view--hide-untagged', !showUntagged)
-  }, [showUntagged])
-
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
     el.classList.toggle('graph-view--always-labels', alwaysShowLabels)
-  }, [alwaysShowLabels])
+  }, [showTags, showUntagged, alwaysShowLabels, data])
 
   const handleResetLayout = async () => {
     await localDataService.clearGraphPositions()
@@ -392,12 +396,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   // In-graph search runs locally over the already-loaded sim nodes. Doing
   // it client-side avoids the global FTS endpoint's LIMIT 20 cap (which
   // intentionally exists for the Cmd+F palette) and matches every node
-  // whose label contains the query — including tag nodes by tag name.
+  // whose label contains the query — including tag nodes by tag name, while
+  // they show: a hidden ring would take the camera to nothing.
   const searchMatches = useMemo<Set<string>>(() => {
     const q = searchQuery.trim().toLowerCase()
     if (q.length === 0) return new Set()
     const out = new Set<string>()
     for (const n of simNodes) {
+      if (n.kind === 'tag' && !showTags) continue
       if (n.label.toLowerCase().includes(q)) {
         out.add(n.id)
         continue
@@ -407,7 +413,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       }
     }
     return out
-  }, [searchQuery, simNodes])
+  }, [searchQuery, simNodes, showTags])
 
   // Build / rebuild the simulation and the SVG node/edge structure when data changes.
   // Render structure once with React; on each tick, mutate DOM attributes
@@ -1133,6 +1139,22 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
+            <label className="graph-control-row">
+              <span className="graph-control-label">Show tags</span>
+              <span
+                className={`graph-toggle ${showTags ? 'graph-toggle--on' : ''}`}
+                role="switch"
+                aria-checked={showTags}
+              >
+                <input
+                  type="checkbox"
+                  className="graph-toggle-input"
+                  checked={showTags}
+                  onChange={(e) => setShowTags(e.target.checked)}
+                />
+                <span className="graph-toggle-knob" />
+              </span>
+            </label>
             <label className="graph-control-row">
               <span className="graph-control-label">Show untagged</span>
               <span
