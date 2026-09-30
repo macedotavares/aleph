@@ -78,6 +78,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [IMPROVEMENT] Make the tags wrap below the text earlier on. Today the text area is allowed to get too small. Filed 2026-09-30.
 - [ ] [IMPROVEMENT] Allow tagging from title via "#" and not only through the right-click menu. Filed 2026-09-30.
   Claude, 2026-09-30, filing: the hoisted title has a `#` menu of its own (`HoistTitle` in `Outliner.tsx`), so the first thing is to find where it fails.
+  Claude, 2026-09-30, autopilot: it works in a hoisted title, checked in the packaged app: " #ta" at the end of "in progress" opens the menu (#task, Create #ta), and Enter tags the node. Two ways it can look missing. A `#` glued to a word ("progress#ta") opens nothing since the word-boundary fix of the same night, the rule rows follow. And a day's title in Calendar and the section titles (Home, the Library) aren't editable text, so nothing can be typed there. Which title did you try?
 - [ ] [IMPROVEMENT] Rows in a Properties table snap when an edit moves them, where they used to slide: the table fetches in an effect, a commit after the bump that carries the travel topic. A search node's results and a References list take the same path, read from the code. Landing those lists with the bump, as children lists do, would let them travel. Filed 2026-09-29.
 
 ### Properties & tags
@@ -89,7 +90,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [x] [IMPROVEMENT] Add ref count (number of tagged items) to Tag list in Schema. Filed 2026-09-30.
   Status: done 2026-09-30, autopilot. A tag's reference count takes in the blocks that carry it (`batchTaggedCounts`, `placements.ts`), the same set its References lists under "Tagged with this". So its row in the Tags outline shows the number, and a click opens that list. Checked by `reference-count.test.ts` and `e2e/tag-count.spec.ts`.
 - [ ] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
-  Claude, 2026-09-30, filing: read as the tag chip's wash (`--tag-wash`, design-system D33), and for a node with several tags the blend its bullet takes.
+  Claude, 2026-09-30, autopilot: which fill? A clone pill has none at rest, by design (`outliner.css`, `.clone-pill`: an unfocused clone reads as any row, and the diamond bullet is its only mark); its one fill is the accent it takes while selected. That selected fill in the tag's colour (the blend, for several tags) is small. A fill at rest, the chip's wash, reverses the design. Which one?
 - [x] [IMPROVEMENT] In properties tables, allow keyboard navigation from the field name to the value. Filed 2026-09-30.
   Status: done 2026-09-30. → and Tab on a field's name land at the start of its first value, or on the + row of an empty field, where typing starts one (`onNextCell`). Before, → reached a value only when one existed, skipped an empty field, and Tab went to the reference count.
   And back, as you asked the same day: ← at the start of any value, from the left of a value's pill, or from an empty field's + row, and Shift+Tab, select the field's name (`onPrevCell`).
