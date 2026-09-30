@@ -57,6 +57,7 @@ import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from
 import {
   batchCountBlockMentions,
   batchLibraryFiled,
+  batchTaggedCounts,
   batchUnlistedPlacements,
   buildAncestorPaths,
   countBlockMentions,
@@ -1206,9 +1207,11 @@ export function getReferenceCount(ctx: Ctx, id: string): number {
     ]) ?? 0
   const mentions = countBlockMentions(ctx, id)
   // What References lists: its Library entry and its pin never are
-  // (`batchUnlistedPlacements`).
+  // (`batchUnlistedPlacements`), and a tag's carriers are
+  // (`batchTaggedCounts`).
   const unlisted = batchUnlistedPlacements(ctx, [id]).get(id) ?? 0
-  return placements + propRefs + mentions - unlisted
+  const tagged = batchTaggedCounts(ctx, [id]).get(id) ?? 0
+  return placements + propRefs + mentions + tagged - unlisted
 }
 
 /**

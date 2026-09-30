@@ -226,6 +226,33 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
 }
 
 /**
+ * For each tag block among `blockIds` (placed directly under Tags), how many
+ * live blocks carry the tag: the "Tagged with this" section of its
+ * References (`getBlocksByTag`), which a reference count takes in so the
+ * tag's row shows it. Other blocks are absent.
+ */
+export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, number> {
+  const out = new Map<string, number>()
+  if (blockIds.length === 0) return out
+  const marks = blockIds.map(() => '?').join(',')
+  for (const [id, n] of rawAll(
+    ctx,
+    `SELECT t.id, COUNT(DISTINCT bt.block_id) FROM blocks t
+       JOIN placements tp ON tp.block_id = t.id AND tp.parent_id = ?
+       JOIN block_tags bt ON bt.tag = t.content
+       WHERE t.id IN (${marks})
+         AND bt.block_id NOT IN (SELECT block_id FROM trash)
+         AND EXISTS (SELECT 1 FROM placements cp WHERE cp.block_id = bt.block_id)
+       GROUP BY t.id`,
+    TAGS_BLOCK_ID,
+    ...blockIds,
+  ) as unknown[][]) {
+    out.set(id as string, Number(n))
+  }
+  return out
+}
+
+/**
  * The clone rule (docs/plans/library-home-clones.md, D4 and D5, revised
  * 2026-09-27). A node's Library entry is its home. Once the node has two or
  * more places outside the Library, every one of them is a clone, the row
@@ -310,9 +337,10 @@ export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
 
 /**
  * Finish a batch of rows. Reference counts start as placements plus values:
- * add the links mentioning each block, and take out the placements
- * References never lists, its Library entry and its pin
- * (`batchUnlistedPlacements`). Mark each row a clone or not, by the rule
+ * add the links mentioning each block and, for a tag, the blocks carrying it
+ * (`batchTaggedCounts`), and take out the placements References never
+ * lists, its Library entry and its pin (`batchUnlistedPlacements`). Mark
+ * each row a clone or not, by the rule
  * above. The raw placement count is left alone: structure and cleanup still
  * see every placement.
  */
@@ -327,9 +355,11 @@ export function finishRows<
   const ids = rows.map((r) => r.block.id)
   const mentions = batchCountBlockMentions(ctx, ids)
   const unlisted = batchUnlistedPlacements(ctx, ids)
+  const tagged = batchTaggedCounts(ctx, ids)
   const places = batchPlaceCounts(ctx, ids)
   for (const row of rows) {
     row.referenceCount += mentions.get(row.block.id) ?? 0
+    row.referenceCount += tagged.get(row.block.id) ?? 0
     row.referenceCount -= unlisted.get(row.block.id) ?? 0
     const c = places.get(row.block.id)
     row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c?.places ?? 0, c?.filed ?? false)
