@@ -6,7 +6,38 @@
 (`plans/s2-semantic-index.md`); S3 puts meaning into Cmd+F, and settles how
 the box ranks, which S1 put in doubt. Planned 2026-09-30.
 
-**Status: planned.** Three questions under Decide first.
+**Status: planned.** The three questions under Decide first were answered
+the same day: two groups; all three open items in S3; the pickers keyword
+only.
+
+## Answered (Miguel, 2026-09-30)
+
+1. **Two groups**: Matches, then By meaning.
+2. **All three open items come into S3**: typo-tolerant matching, keyword
+   matches in notes, and inserting a link from a result. (Asked twice: the
+   first answer ticked both "none" and the three.)
+3. **The pickers stay keyword only.**
+
+## The three open items, designed
+
+- **Typos and notes, one index.** `search_fts`, an FTS5 table with the
+  trigram tokenizer (accents folded), over each block's text and its note,
+  kept by triggers as `blocks_fts` is, in a new migration. Cmd+F alone reads
+  it; `blocks_fts` stays as the pickers and unlinked mentions use it, so
+  "Link this" never offers a match inside a note. Matches becomes: blocks
+  holding the typed text, in the heading or the note, first; then blocks
+  holding most of its trigrams (a typo), by the share they hold, then
+  `bm25()`. A query under three characters takes today's prefix search,
+  since a trigram needs three. Measured before it is built: a typo set drawn
+  from `showoff.org` (a letter dropped, swapped or replaced, the accents
+  off), recall at 10 for today's search against this one, and the index's
+  size and build time at 100,000 blocks.
+- **Inserting a link from a result.** Cmd+F opened while a row is being
+  edited remembers the row and the caret. In the box, Cmd+Enter (or
+  Cmd+click) inserts a link to the selected result there, the way an
+  @-mention does, and closes the box; Enter still opens the result. The
+  footer names both keys when there is a row to insert into. Undo takes the
+  link out.
 
 ## What Cmd+F does today
 
