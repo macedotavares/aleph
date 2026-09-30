@@ -23,11 +23,22 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
    - [ ] [FEATURE] A tag turns its nodes into tasks, and the checkbox maps onto one of the tag's field values, the way Tana does it.
 3. **X1**, export.
    - [ ] [FEATURE] Export any block or subtree to org, Markdown (Obsidian-flavoured), OPML and HTML (spec §15.2).
-4. **S1–S4**, semantic search.
+4. **P1**, the index outlives the launch ([`docs/roadmap.md`](docs/roadmap.md), P — The index at scale).
+   - [x] [IMPROVEMENT] What happens at hundreds of thousands of blocks. Your question, 2026-09-30, after T7: 213 blocks proved nothing, and a cost that grows with the blocks would bite.
+     Status: measured and fixed 2026-09-30 ([`docs/plans/t7-tag-inheritance.md`](docs/plans/t7-tag-inheritance.md), Scale). The load was quadratic before T7: 20,000 tagged blocks took 54.5 s. Four lookups made once per block now take one seek or one read per pass, and 100,000 blocks load in 10.6 s. T7's reads rebuilt the tag graph each time; the graph is kept until the next write, so a properties read costs 64 µs at 100,000 blocks, inheritance or not. `pnpm test:perf` compares each against twice the size, so a pass that turns quadratic fails. What is left is linear and is P1–P3.
+   - [ ] [IMPROVEMENT] One SQLite index per workspace, so returning to a recent workspace skips the full rebuild and needs no relaunch. Notes: `docs/archive/fixes-and-improvements.md:267–283`.
+     Claude, 2026-09-28: the loader rebuilds the whole index from the org file at every launch (`org-sync/load.ts`), so keeping one index per workspace saves nothing on return until the loader can catch up on what changed, which is the larger piece of work. The switch without a relaunch stands alone and needs no per-workspace index: close the current context, open the other file into the one index, reload the renderer. S–M. Want that part on its own?
+     Claude, 2026-09-30: moved here from Org file. P1 is this: the index kept per workspace, catching up at launch on what the file says that it doesn't. It gives semantic search's vectors their store too.
+5. **S1–S4**, semantic search.
    - [ ] [QUESTION] Semantic search, before S1: ship the model in the installer or download it on first run; accept EmbeddingGemma's license (the Gemma Terms of Use); one hybrid search box or a separate semantic mode.
    - [ ] [CHORE] For you, any time before S1: 20–30 queries against your real graph, each with the node or nodes it should bring back. Portuguese, English, cross-language pairs, slang and idioms, and very short notes. S1's evaluation runs on them.
    - [ ] [FEATURE] Search by meaning: local embeddings, hybrid with keyword search, in Cmd+F (S3) and as a search-node criterion (S4).
-5. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
+6. **P2–P3**, saves that write what changed, and tag changes that write no row per block.
+   - [ ] [QUESTION] Before P2: at 100,000 blocks the file is 25 MB and more. Keep one `.org` file, or split it (one per top-level node, one per year)? Emacs, git and sync services all feel it.
+   - [ ] [QUESTION] Before P3: derive a block's fields from its tags when it is read (a binding or an Extends change becomes one write), or keep stored rows and write them set-based? And templates: a Template row is a heading on every tagged block; keep, or copy a row onto a block when it is first edited there?
+   - [ ] [IMPROVEMENT] P2: a save writes the headings that changed. Today it rewrites the whole file one second after the last write.
+   - [ ] [IMPROVEMENT] P3: binding a field or changing Extends writes no row per block reached (2.5 s over 30,000 blocks today).
+7. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
    - [ ] [QUESTION] The polish plan's question 2, before U3b: collapse on the first click at once, or keep the 250 ms wait. Question 5, the caret's shape, is the Styling item "Style the caret".
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.
@@ -137,8 +148,6 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 - [ ] [QUESTION] Should a property value keep children? Found 2026-09-28 with the item above. Two shapes: (a) write them, under the block that holds the value, in a heading the loader knows by `:KIND: value`, beside the drawer line that keeps the value (O5's decision stands; CLAUDE.md's reserved kinds gain `value`; a value several blocks point at needs a rule for where its heading goes); (b) keep the refusal. `docs/plans/o5-value-serialization.md` has the drawer decision; `property-value-fold.md` turned down values as child headings; in (a) the value stays on its drawer line.
 - [ ] [FEATURE] Live reload: pick up edits made to the org file outside Aleph (Emacs, `git pull`) without a restart. The archived sketch targets the Rust backend; its gotchas still apply (watch the directory, ignore our own writes, reload in one transaction, debounce). Notes: `docs/archive/fixes-and-improvements.md:285–346`.
-- [ ] [IMPROVEMENT] One SQLite index per workspace, so returning to a recent workspace skips the full rebuild and needs no relaunch. Notes: `docs/archive/fixes-and-improvements.md:267–283`.
-  Claude, 2026-09-28: the loader rebuilds the whole index from the org file at every launch (`org-sync/load.ts`), so keeping one index per workspace saves nothing on return until the loader can catch up on what changed, which is the larger piece of work. The switch without a relaunch stands alone and needs no per-workspace index: close the current context, open the other file into the one index, reload the renderer. S–M. Want that part on its own?
 The smaller Emacs fixes from the same doc (changes 5–8), filed 2026-09-28 as one item and split into four by the backlog autopilot the same day. Each changes a few lines of the file once.
 
 - [ ] [IMPROVEMENT] A user property key that matches one of Org's or Aleph's reserved names, in any case, takes the `slug@…` form (change 7).

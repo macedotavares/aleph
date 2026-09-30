@@ -335,3 +335,51 @@ What differs from the plan above, and why.
   one `vNN.ts` per migration with its body unchanged, and V27 the first
   written there.
 
+## Scale
+
+Measured after shipping, on synthetic tagged workspaces (`taggedOrg` in
+`org-sync/pipeline-perf.test.ts`: twenty tags with fields, nine blocks in ten
+tagged, so the Library holds most of them side by side). Miguel asked what
+happens at hundreds of thousands of blocks; 213 had proved nothing.
+
+**What was wrong, and what was fixed the same day.**
+
+- **The load was quadratic, before T7.** 2,500 blocks loaded in 0.9 s,
+  10,000 in 12.6 s (11.4 s before T7), 20,000 in 54.5 s. Four lookups ran
+  once per block and each read a share of the workspace:
+  `positionAfterLast` compared every Library child's key; `isCalendarBlock`
+  walked the calendar down from its root with a plan that scanned every
+  placement; `standIns` and `linkedFromContent` scanned every block's text;
+  the seeding pass (step 8) found a block's field row through the field's
+  rows on every block. Fixed by V28's two indexes
+  (`placements(parent_id, position)`, `block_properties(block_id,
+  property_id)`), `isCalendarBlock` walking up from the block, and one read
+  of every link for the Library's filing pass (`readLinkIndex`).
+- **T7 made a properties read ten times slower with inheritance in use**
+  (57 µs to 533 µs), since each read rebuilt the tag graph. The graph and the
+  inherited fields worked out from it are kept until the next write
+  (`cached`, `services/tag-lineage.ts`, keyed by `total_changes()`).
+- **Changing Extends cost 2.5 ms a block** (3,000 blocks, 7.6 s), for the
+  same reason, once per block. Now about 80 µs a block.
+
+**After the fixes** (Apple silicon, one run each):
+
+| | 10,000 blocks | 100,000 blocks |
+|---|---|---|
+| Load into a fresh index | 1.0 s | 10.6 s |
+| Load, twice the size | 1.8 s | 26.7 s (200,000) |
+| A properties read | 47 µs, 56 µs with every tag extending one | 64 µs, 73 µs |
+| Extends over 30% of the blocks | 0.23 s | 2.5 s |
+
+`pnpm test:perf` checks each of these by the ratio against twice the size,
+so a pass that turns quadratic fails on any machine; `ALEPH_PERF_BLOCKS`
+sets the size. The load's budget for 5,000 blocks was 60 s, which is how the
+quadratic passed unseen; it is 10 s now.
+
+**What is left** is linear and belongs to a stage of its own (P1 in
+`docs/roadmap.md`): the index is rebuilt from the file at every launch
+(10.6 s at 100,000 blocks, and into an index already full, as a real launch
+is, about twice that), the whole file is written on every save, a tag
+change writes a row per block it reaches, and a Template row becomes a
+heading on every tagged block.
+

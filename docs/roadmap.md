@@ -107,6 +107,7 @@ phase; that is phase 3's.
 **Scope.**
 - Interaction polish: the rest of U1's plan
   ([`plans/ui-polish.md`](./plans/ui-polish.md)).
+- The index at scale (P1–P3).
 - Four features: tag inheritance (T7), tag-driven tasks (T9), export (X1),
   semantic search (S1–S4). The table view in search nodes (T8) is parked.
 - The ledgers, [`architecture-audit.md`](./architecture-audit.md) and
@@ -120,7 +121,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 → X1 → S1 → S2 → S3 → S4 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 → X1 → P1 → S1 → S2 → S3 → S4 → P2 → P3 → U3b
 ```
 
 Rationale:
@@ -132,10 +133,17 @@ Rationale:
   lineage says which blocks a task-making tag reaches.
 - **X1 after the tag stages**, so the Markdown and OPML exports meet the tag
   layer's final shape (inherited fields, task status) the first time.
+- **P1 before semantic search.** S2's vectors need a store the launch
+  leaves alone (S's notes below), and P1 is the index that outlives the
+  launch. Its goal is a 100,000-block workspace that opens in about a
+  second, where it takes ten today.
 - **Semantic search near the end.** S3 takes in the open global-search items
   (fuzziness, weighting, grouping), so global search is reworked once, there.
   S1's evaluation needs 20–30 queries from the author, which can be written
   at any time.
+- **P2 and P3 after the features**: saves that write what changed, and tag
+  changes that write no row per block. Nothing in phase 1 waits on them,
+  and phase 3's imports bring the workspaces that need them.
 - **U3b last.** Row entrances and exits, undo showing what it changed, view
   transitions and collapse without the wait animate structure and views.
   After the features, one pass covers every new surface (hybrid search). The phase ends on it because its exit is a judgement of
@@ -236,6 +244,58 @@ export (§15.1).
 Import (from Obsidian, Tana, Workflowy and Notion) is the reverse. It stays
 a `[FEATURE]` in `TASKS.md`, and it fits the first release's onboarding
 (phase 3, R1).
+
+### P — The index at scale (L)
+
+Miguel's question of 2026-09-30, after T7: at hundreds of thousands of
+blocks, a cost that grows with them bites. Measured the same day on
+synthetic tagged workspaces ([`plans/t7-tag-inheritance.md`](./plans/t7-tag-inheritance.md),
+Scale): the load was quadratic (20,000 blocks took 54.5 s) and T7's reads
+rebuilt the tag graph each time. Both were fixed that day, and
+`pnpm test:perf` now fails a pass that turns quadratic. Everything left is
+linear:
+
+| At 100,000 tagged blocks | Today |
+|---|---|
+| Open (the index rebuilt from the file) | 10.6 s into a fresh index, about twice into a full one |
+| A save | the whole file, one second after the last write |
+| A properties read | 64 µs, the same at any size |
+| Binding a field, changing Extends | a row per block reached: 2.5 s over 30,000 |
+| A Template row added | a heading on every tagged block |
+
+**Goal**: such a workspace opens in about a second, and a read or a write
+costs what it touches.
+
+**Stages**:
+1. **P1 — The index outlives the launch** (M–L). Today `load.ts` empties
+   the index and rebuilds it from the file at every launch. Keep one index
+   per workspace and, at launch, catch up on what the file says that the
+   index doesn't: nothing after Aleph's own save; an edit in Emacs or a
+   `git pull` otherwise. It takes in `TASKS.md`'s "one SQLite index per
+   workspace", lays the ground for live reload, and gives S2's vectors
+   their store.
+2. **P2 — Saves write what changed** (M–L). The flusher serializes the
+   whole index into the whole file. A writer that rewrites the headings
+   that changed, or a file split by subtree.
+3. **P3 — Tag changes without a row per block** (M). A tagged block's empty
+   field rows are stored (`block_properties`), so a binding or an Extends
+   change writes to every block the tag reaches. Deriving a block's fields
+   from its tags as it is read, and storing rows only for values, makes
+   those one write. It touches the properties table, search's "is empty"
+   and the Required prompt. With it: set-based SQL for the per-block work
+   that stays, and statements prepared once (preparing was a sixth of a
+   load).
+
+Virtualizing the outline (Parked in `TASKS.md`) is the renderer's half, for
+a Library of that size.
+
+**Decide first**:
+- The file at that size, 25 MB and more: one `.org` file, or one per
+  top-level node or per year. Emacs, git and sync services all feel it.
+- P3's derived field rows, or stored rows written set-based.
+- Templates at that size: a Template row is a real heading on every tagged
+  block, by design (live templates). Keep, or copy a row onto a block when
+  it is first edited there.
 
 ### Verification template (T and X stages)
 
@@ -757,6 +817,11 @@ Settled questions, kept here so they aren't relitigated:
   self-hosted icon-font subset. *(2026-09-11)*
 - **The five phases** and the decisions under [The plan](#the-plan).
   *(2026-09-29)*
+- **Scale** → P1 (the index outlives the launch) before semantic search,
+  which needs its store; P2 and P3 at the end of phase 1. Claude's call, on
+  Miguel's "I'll let you decide", after measuring
+  ([`plans/t7-tag-inheritance.md`](./plans/t7-tag-inheritance.md), Scale).
+  *(2026-09-30)*
 
 ---
 

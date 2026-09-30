@@ -16,6 +16,8 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { parse } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
+import { getBlockProperties } from '../services/blocks.js'
+import { setTagExtends } from '../services/tag-extends.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 
@@ -60,6 +62,39 @@ function propertiesOrg(n: number): string {
   out += `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** status\n${drawer(STATUS, ':TYPE: text\n:MULTI: false\n')}`
   return out
 }
+
+/**
+ * `n` blocks as a tagged workspace has them: twenty tags with fields, four
+ * blocks in ten tagged `t0`, three `t1`, two one of the other eighteen, one
+ * untagged, and a value on every third tagged block. Every tagged block is
+ * filed in the Library, so the Library holds most of them side by side.
+ */
+function taggedOrg(n: number): string {
+  const TAGS = 20
+  const out: string[] = [HEAD]
+  const fieldsOf = (t: number) => (t === 0 ? ['priority', 'due'] : t === 1 ? ['repo'] : [`t${t}a`, `t${t}b`])
+  for (let i = 0; i < n; i++) {
+    const r = i % 10
+    const t = r < 4 ? 0 : r < 7 ? 1 : r < 9 ? 2 + (i % 18) : null
+    const value = t !== null && i % 3 === 0 ? `:${fieldsOf(t)[0]}: v${i % 7}\n` : ''
+    out.push(`*** Block ${i}${t !== null ? `  :t${t}:` : ''}\n${drawer(uuid(i), value)}`)
+  }
+  out.push(`** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}`)
+  const defs: Array<[string, string]> = []
+  for (let t = 0; t < TAGS; t++) {
+    out.push(`*** t${t}\n${drawer(tagId(t))}**** Fields\n${drawer(uuid(0xf0000 + t), ':KIND: fields\n')}`)
+    for (const name of fieldsOf(t)) {
+      const id = uuid(0xd0000 + defs.length)
+      defs.push([id, name])
+      out.push(`***** [[ref:${id}][${name}]]\n`)
+    }
+  }
+  out.push(`** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}`)
+  for (const [id, name] of defs) out.push(`*** ${name}\n${drawer(id, ':TYPE: text\n:MULTI: false\n')}`)
+  return out.join('')
+}
+
+const tagId = (t: number) => uuid(0xe0000 + t)
 
 function withDb<T>(fn: (db: Database) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-perf-'))
@@ -144,13 +179,65 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
 
   it.each([
     ['load 1000 blocks', 1000, 10_000],
-    ['load 5000 blocks', 5000, 60_000],
+    ['load 5000 blocks', 5000, 10_000],
   ] as const)('%s', (label, n, budget) => {
     const org = flatOrg(n)
     const ms = withDb((db) => time(() => loadWorkspace(db, org)).ms)
     report(label, ms)
     expect(ms).toBeLessThan(budget)
   }, 120_000)
+
+  // Growth, by the ratio of a workspace twice the size: a pass that costs
+  // N² takes four times as long, a linear one twice, whatever the machine.
+  // A load was N² in the Library's filing pass and the seeding pass until
+  // 2026-09-30 (docs/plans/t7-tag-inheritance.md, Scale): 10,000 tagged
+  // blocks took 12.6 s, 20,000 took 54.5 s. `ALEPH_PERF_BLOCKS` sets the
+  // smaller size.
+  const SCALE = Number(process.env['ALEPH_PERF_BLOCKS'] ?? 10_000)
+  const loadMs = (n: number) => withDb((db) => time(() => loadWorkspace(db, taggedOrg(n))).ms)
+
+  it(`a load grows linearly: ${2 * SCALE} tagged blocks take under 3× ${SCALE}`, () => {
+    loadMs(1000) // warm up
+    const small = loadMs(SCALE)
+    const large = loadMs(2 * SCALE)
+    report(`load ${SCALE} tagged blocks`, small)
+    report(`load ${2 * SCALE} tagged blocks`, large)
+    expect(large / small).toBeLessThan(3)
+    expect(small).toBeLessThan(SCALE * 0.5) // 0.5 ms a block; about 0.1 today
+  }, 600_000)
+
+  it('a block\'s properties read costs the same with inheritance', () => {
+    withDb((db) => {
+      loadWorkspace(db, taggedOrg(SCALE))
+      const ctx = { db, requestOrgSync: () => {} }
+      const sample = Array.from({ length: 1000 }, (_, i) => uuid((i * 97) % SCALE))
+      const read = () => time(() => { for (const b of sample) getBlockProperties(ctx, b) }).ms
+      read()
+      const plain = read()
+      for (let t = 1; t < 20; t++) setTagExtends(ctx, tagId(t), ['t0'])
+      const inherited = read()
+      report('1000 properties reads, no inheritance', plain)
+      report('1000 properties reads, every tag extends t0', inherited)
+      // The tag graph is read once between writes. Rebuilt per read, it made
+      // this ten times slower.
+      expect(inherited / plain).toBeLessThan(3)
+    })
+  }, 600_000)
+
+  it('changing Extends grows linearly with the blocks it reaches', () => {
+    const extendMs = (n: number) =>
+      withDb((db) => {
+        loadWorkspace(db, taggedOrg(n))
+        const ctx = { db, requestOrgSync: () => {} }
+        return time(() => setTagExtends(ctx, tagId(1), ['t0'])).ms
+      })
+    const small = extendMs(SCALE)
+    const large = extendMs(2 * SCALE)
+    report(`Extends over ${0.3 * SCALE} blocks`, small)
+    report(`Extends over ${0.6 * SCALE} blocks`, large)
+    expect(large / small).toBeLessThan(3)
+    expect(small).toBeLessThan(SCALE * 0.5)
+  }, 600_000)
 
   it('serialize 1000 blocks', () => {
     const org = flatOrg(1000)

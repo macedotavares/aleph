@@ -26,12 +26,25 @@ const CALENDAR_BLOCKS_CTE =
   'SELECT p.block_id, c.depth + 1 FROM placements p JOIN cal c ON p.parent_id = c.id WHERE c.depth < 3 ' +
   ') '
 
-/** True for a calendar year, month or day. */
+/**
+ * True for a calendar year, month or day: Calendar is a parent, a
+ * grandparent or a great-grandparent of one of its placements.
+ *
+ * Walked up from the block, three indexed lookups at most. The walk down
+ * from Calendar (`CALENDAR_BLOCKS_CTE`) answers the same question, but the
+ * planner scanned every placement at each of its levels, and the Library's
+ * filing pass and the search filter ask it once per block: N² at load.
+ */
 export function isCalendarBlock(db: Database, blockId: string): boolean {
-  const row = db
-    .prepare(`${CALENDAR_BLOCKS_CTE}SELECT EXISTS(SELECT 1 FROM cal WHERE id = ?) AS n`)
-    .get(DAYS_BLOCK_ID, blockId) as { n: number }
-  return row.n > 0
+  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
+  let level = new Set([blockId])
+  for (let depth = 1; depth <= 3; depth++) {
+    const up = new Set<string>()
+    for (const id of level) for (const p of parentsOf.all(id) as string[]) up.add(p)
+    if (up.has(DAYS_BLOCK_ID)) return true
+    level = up
+  }
+  return false
 }
 
 /**

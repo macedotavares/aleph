@@ -27,11 +27,42 @@ interface TagGraph {
 }
 
 /**
+ * The graph and what was worked out from it, kept until the next write.
+ *
+ * A block's properties read asks for its tags' inherited fields, and a
+ * screen of rows asks it once per row: rebuilding the graph each time cost a
+ * read ten times its size (docs/plans/t7-tag-inheritance.md, Scale). The key
+ * is `total_changes()`, the rows this connection has changed since it
+ * opened. Every write the app makes goes through it, so any write, of a tag,
+ * a binding or a link, misses the cache and nothing has to say what it
+ * touched. Only the main connection reads the graph.
+ */
+interface Cached {
+  stamp: number
+  graph: TagGraph
+  inherited: Map<string, InheritedTagField[]>
+}
+const cache = new WeakMap<Database, Cached>()
+
+function cached(db: Database): Cached {
+  const stamp = db.prepare('SELECT total_changes()').pluck().get() as number
+  const hit = cache.get(db)
+  if (hit !== undefined && hit.stamp === stamp) return hit
+  const fresh = { stamp, graph: buildGraph(db), inherited: new Map() }
+  cache.set(db, fresh)
+  return fresh
+}
+
+function readGraph(db: Database): TagGraph {
+  return cached(db).graph
+}
+
+/**
  * Live: a named block placed directly under Tags and absent from `trash`,
  * the rule `tag_colors` and the V27 views follow. A trashed tag keeps its
  * links, so an undo brings them back, and counts for nothing meanwhile.
  */
-function readGraph(db: Database): TagGraph {
+function buildGraph(db: Database): TagGraph {
   const tags = db
     .prepare(
       'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
@@ -159,6 +190,15 @@ function bindingsOf(db: Database, tag: string): Binding[] {
  * binds itself is its own and never listed here.
  */
 export function inheritedTagFields(db: Database, tag: string): InheritedTagField[] {
+  const memo = cached(db).inherited
+  const known = memo.get(tag)
+  if (known !== undefined) return known
+  const fields = computeInheritedTagFields(db, tag)
+  memo.set(tag, fields)
+  return fields
+}
+
+function computeInheritedTagFields(db: Database, tag: string): InheritedTagField[] {
   const lineage = lineageOf(db, tag).filter(l => l.depth > 0)
   if (lineage.length === 0) return []
   const own = new Set(bindingsOf(db, tag).map(b => b.property_id))
@@ -285,9 +325,14 @@ export function loadTagExtends(db: Database, pending: PendingExtends[], now: num
     }
     kept.forEach((parentId, i) => insert.run(tagId, parentId, i))
   }
+  // An uncorrelated `IN`, so the recursive view is read once for the pass;
+  // a correlated `EXISTS` read it once per row.
   db.prepare(
-    "UPDATE block_properties SET source = 'tag' WHERE source = 'adhoc' AND EXISTS (" +
-      'SELECT 1 FROM block_tags bt JOIN effective_tag_properties e ON e.tag = bt.tag ' +
-      'WHERE bt.block_id = block_properties.block_id AND e.property_id = block_properties.property_id)',
+    "UPDATE block_properties SET source = 'tag' WHERE id IN (" +
+      'SELECT bp.id FROM block_properties bp ' +
+      'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
+      'JOIN (SELECT tag, property_id FROM effective_tag_properties) e ' +
+      '  ON e.tag = bt.tag AND e.property_id = bp.property_id ' +
+      "WHERE bp.source = 'adhoc')",
   ).run()
 }
