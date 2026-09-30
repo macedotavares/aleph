@@ -2259,7 +2259,11 @@ layout" clears them all.
   double-click** goes to the node, or to a tag's page.
 - **Zoom** with a pinch or Cmd+scroll, around the pointer; a plain scroll or
   a two-finger swipe pans, and so does dragging the canvas. The range is 0.2×
-  to 4×. Labels show from 1.2× unless "Always show labels" is on.
+  to 4×. A label's opacity rides its node's on-screen size (radius × zoom)
+  as a continuous fade, so a well-connected node's label survives further
+  into a zoom-out than a barely-linked one's; its on-screen size stops
+  growing past zoom level 1.6, and "Always show labels" holds every label's
+  opacity at 1.
 
 ### 12.7 Controls and Filtering
 

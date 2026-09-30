@@ -32,7 +32,9 @@ type SimNode = SimulationNodeDatum & GraphNode & {
 
 type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
-const LABEL_ZOOM_THRESHOLD = 1.2
+// Label legibility (TASKS.md, 2026-09-30): opacity and size are driven
+// continuously by CSS off `--graph-zoom-k` and `--node-r` (graph.css), not
+// a hard show/hide threshold — see the comment there for the formula.
 
 // How a gradient edge names its paint server. True: `--edge-stroke` holds the
 // `url(#edge-gradient-N)` and the stylesheet's stroke rule reads it, the same
@@ -184,6 +186,19 @@ function nodeRadius(node: GraphNode): number {
   return Math.min(cap, Math.max(base, r))
 }
 
+// Half the label's width at its base (unscaled) font size, so the collision
+// force below can reserve room for it. This stays correct at any zoom level:
+// the label's world-space size never exceeds this base size — it rides the
+// camera like everything else up to the cap zoom graph.css sets (k=1.6), and
+// shrinks past that, so a gap sized against it always stays wide enough. A
+// very long title is clamped so it doesn't blow out spacing for the whole
+// graph.
+const AVG_LABEL_CHAR_PX = 6
+function labelHalfWidth(label: string): number {
+  const len = Math.min(label.length, 22)
+  return (len * AVG_LABEL_CHAR_PX) / 2
+}
+
 function seedPosition(id: string, w: number, h: number): { x: number; y: number } {
   const hash = hashString(id)
   const fx = ((hash & 0xffff) / 0xffff) - 0.5
@@ -255,6 +270,19 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     tagColorsRef.current = tagColors
   }, [tagColors])
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
+  // The tooltip's position while it's up is a raw pointermove — possibly
+  // hundreds of events/sec — and re-rendering the whole GraphView for each
+  // one is what made hover glitch and flicker (TASKS.md, 2026-09-30).
+  // `tooltip` state only carries *content* and the position it mounted at;
+  // every move after that writes straight to this ref's element, the same
+  // "imperative tick" the simulation already uses below.
+  const tooltipElRef = useRef<HTMLDivElement>(null)
+  const moveTooltip = useCallback((x: number, y: number) => {
+    const el = tooltipElRef.current
+    if (!el) return
+    el.style.left = `${x + 14}px`
+    el.style.top = `${y + 14}px`
+  }, [])
   // Use getBlockBreadcrumbs (not getBlockAncestors) so property-value
   // orphans — date cells, name cells, anything created inline in a
   // property field — route via the property owner and surface the
@@ -623,8 +651,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       pendingClick = { id, timer }
     }
 
-    // Build node <g> elements (circle + label). Labels start hidden — toggled
-    // on by the zoom handler when zoom level passes the threshold.
+    // Build node <g> elements (circle + label).
     const nodeEls = new Map<string, SVGGElement>()
     const labelEls = new Map<string, SVGTextElement>()
     nodesGroup.innerHTML = ''
@@ -679,6 +706,9 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       circle.setAttribute('r', String(r))
       circle.setAttribute('stroke-width', n.kind === 'tag' ? '2.5' : '1')
       g.appendChild(circle)
+      // Read by the label's opacity formula (graph.css) — a plain number, no
+      // unit, so it multiplies against --graph-zoom-k in calc().
+      g.style.setProperty('--node-r', String(r))
 
       const text = document.createElementNS('http://www.w3.org/2000/svg', 'text') as SVGTextElement
       text.setAttribute('class', 'graph-node-label')
@@ -703,7 +733,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           showPreview(n.id, ev.clientX, ev.clientY)
           return
         }
-        setTooltip(prev => prev ? { ...prev, pageX: ev.clientX, pageY: ev.clientY } : prev)
+        moveTooltip(ev.clientX, ev.clientY)
       })
       g.addEventListener('pointerleave', () => {
         if (draggingId !== null) return
@@ -725,14 +755,13 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     graphElsRef.current = { lineEls, edgeEndpoints, nodeEls, gradientEls, defs }
     applyTagTints(graphElsRef.current, simNodes, tagColorsRef.current)
 
-    // Track current zoom level so the tick handler can decide whether to
-    // paint label elements (toggled in the zoom 'zoom' handler).
+    // Track current zoom level as a CSS custom property so label opacity and
+    // size (graph.css, keyed off --graph-zoom-k and each node's --node-r)
+    // recompute themselves — one write here reaches every label via the
+    // cascade, however many nodes there are.
     let zoomScale = 1
-    function setLabelsVisibility(scale: number) {
-      const zoomedIn = scale >= LABEL_ZOOM_THRESHOLD
-      // Class on the zoom group composes with .graph-view--always-labels on
-      // the container — labels show when either is set.
-      zoomGroupRef.current?.classList.toggle('graph-zoom-group--show-labels', zoomedIn)
+    function setZoomVar(scale: number) {
+      zoomGroupRef.current?.style.setProperty('--graph-zoom-k', String(scale))
     }
 
     // Attach the zoom behavior here so we can reach into the local labelEls.
@@ -755,7 +784,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         groupSel.attr('transform', event.transform.toString())
         if (event.transform.k !== zoomScale) {
           zoomScale = event.transform.k
-          setLabelsVisibility(zoomScale)
+          setZoomVar(zoomScale)
         }
         // Persist the camera so re-mounting the section restores pan/zoom.
         // Captures programmatic transforms too (fit-to-viewport, focus,
@@ -887,7 +916,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       : computeFitTransformFor(simNodes)
     svgSel.call(zoomBehavior.transform, initialTransform)
     zoomScale = initialTransform.k
-    setLabelsVisibility(zoomScale)
+    setZoomVar(zoomScale)
 
     // Expose an imperative refit so the panel's "Zoom to fit" can re-run the
     // bbox computation against current node positions.
@@ -895,7 +924,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const t = computeFitTransformFor(simNodes)
       svgSel.call(zoomBehavior.transform, t)
       zoomScale = t.k
-      setLabelsVisibility(zoomScale)
+      setZoomVar(zoomScale)
     }
 
     // "Show in graph": center on a node + its 1-hop neighbours, mark it as
@@ -923,7 +952,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const t = computeFitTransformFor(subset, 2.5)
       svgSel.call(zoomBehavior.transform, t)
       zoomScale = t.k
-      setLabelsVisibility(zoomScale)
+      setZoomVar(zoomScale)
       const g = nodeEls.get(id)
       if (g) g.classList.add('graph-node--focused')
       focusClearTimer = window.setTimeout(clearFocusHighlight, 4000)
@@ -957,7 +986,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         const t = computeFitTransformFor(matchedNodes, 2.5)
         svgSel.call(zoomBehavior.transform, t)
         zoomScale = t.k
-        setLabelsVisibility(zoomScale)
+        setZoomVar(zoomScale)
       }
     }
 
@@ -971,7 +1000,12 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         .distance(70)
         .strength(0.4))
       .force('charge', forceManyBody<SimNode>().strength(-220).distanceMax(400))
-      .force('collide', forceCollide<SimNode>().radius(d => nodeRadius(d) + 4))
+      // +16 clears the label's own line-height below the node; the rest
+      // reserves its half-width (labelHalfWidth), so a node's label gets its
+      // own spacing whatever the current zoom or the "always show labels"
+      // switch — this is a static, one-time layout choice, so it has to
+      // cover every zoom level at once.
+      .force('collide', forceCollide<SimNode>().radius(d => nodeRadius(d) + 16 + labelHalfWidth(d.label)))
       .alphaDecay(0.06)
       .alphaMin(0.01)
 
@@ -1062,7 +1096,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       edgesGroup.innerHTML = ''
       nodesGroup.innerHTML = ''
     }
-  }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide])
+  }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip])
 
   // A colour picked while the graph is open tints the elements again, the
   // simulation untouched. The build effect tints what it makes itself, so a
@@ -1246,6 +1280,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       )}
       {tooltip && (
         <div
+          ref={tooltipElRef}
           className="graph-tooltip"
           style={{ left: tooltip.pageX + 14, top: tooltip.pageY + 14 }}
         >
