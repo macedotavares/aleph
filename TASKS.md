@@ -146,7 +146,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Sidebar
 
-- [ ] [BUG] Cycling through the three sidebar sections makes their heights change slightly and shift up and down a few pixels. Filed 2026-09-29.
+- [x] [BUG] Cycling through the three sidebar sections makes their heights change slightly and shift up and down a few pixels. Filed 2026-09-29.
+  Status: done 2026-09-30, autopilot. Calendar's "Go to Today" button, shown everywhere but on today, made its row 33px where the others are 32: its icon sat on a text line whose strut padded it. Calendar's contents moved half a pixel and Graph and everything under it a pixel at each switch. The button is a flex box now (`.sidebar-item-action`), and every row measures 32px on every switch, in the packaged app.
 - [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
   Looked at 2026-09-27, not built: the pinned tree draws its own rows (`PinnedNode`), the parallel renderer the audit files as R4, and CLAUDE.md §10 says to consolidate before building next to one. The move itself is ready (a pin is a placement under Favorites, and `recordMovePlacement` undoes it). Two ways: R4 first, so the rows are `OutlineItem`s and drag comes with them; or drag on `PinnedNode` now, knowing R4 redoes it. Your call.
 

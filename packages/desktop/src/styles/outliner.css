@@ -2396,6 +2396,13 @@ body.outliner-dnd-active * {
      shrank to match them the moment it went away. The padding still draws the
      hover chip; it just no longer decides how tall the row is. */
   margin-block: -2px;
+  /* A flex box, so the icon sits on no text line. Laid inline, its strut
+     made the button's content 19px around a 17px icon, and the row still
+     stood 1px taller with the button than without: Calendar's contents
+     moved half a pixel, and Graph and everything under it a pixel, at every
+     switch between sections (measured 2026-09-30). */
+  display: inline-flex;
+  align-items: center;
   border-radius: var(--radius-md);
   color: var(--ink-faint);
   cursor: pointer;
