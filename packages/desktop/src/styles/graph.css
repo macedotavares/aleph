@@ -218,11 +218,13 @@
 .graph-zoom-group--dimmed .graph-veil {
   opacity: 1;
   transition-duration: var(--motion-base);
-  /* A layer for the whole hover, the fade's own and after it: what rose
-     then stays a layer of its own too, so its colour fades redraw those
-     few elements alone. Drawn into the graph's layer, a hub's edges would
-     redraw most of the screen on every frame of the fade. */
-  will-change: opacity;
+  /* No `will-change` here, on purpose. The fade promotes the veil to a
+     layer on its own for its duration (an animating opacity always does),
+     and the spans still merge what rises above it; held PAST the fade, the
+     full-screen translucent layer kept stale tiles from earlier zoom
+     scales, which showed as faint geometric shapes behind the graph while
+     a hover was up (TASKS.md, 2026-10-01, Miguel's screenshots). At rest
+     the layer dissolves and the veil repaints clean into the graph's own. */
 }
 
 /* What rose fades into its highlight colours with the veils' fade-in, and

@@ -881,23 +881,27 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       raised.delete(el)
     }
     function coverGraph() {
-      // The veils cover every node and its label, so they need reach no
-      // further than the graph does: past it, there is nothing to dim. The
-      // spans (graph.css) take the same rect.
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-      for (const n of simNodes) {
-        const x = n.x ?? 0, y = n.y ?? 0
-        if (x < minX) minX = x
-        if (y < minY) minY = y
-        if (x > maxX) maxX = x
-        if (y > maxY) maxY = y
-      }
-      const margin = 400
+      // The veils dim what is on SCREEN, so they cover the viewport and no
+      // more — in world coordinates, through the camera. They used to span
+      // the whole layout, and zoomed in that translucent quad grew to
+      // hundreds of thousands of screen pixels: past the GPU's precision,
+      // its triangulation seams showed as faint geometric shapes behind the
+      // graph while a hover was up (TASKS.md, 2026-10-01, screenshots). The
+      // zoom handler refreshes this while a dim is active, so the veil
+      // follows the camera. The spans (graph.css) take the same rect.
+      const t = zoomTransform(svgEl)
+      const vw = containerRef.current?.clientWidth ?? 800
+      const vh = containerRef.current?.clientHeight ?? 600
+      const margin = 64 / t.k
+      const x = (0 - t.x) / t.k - margin
+      const y = (0 - t.y) / t.k - margin
+      const w = vw / t.k + 2 * margin
+      const h = vh / t.k + 2 * margin
       for (const veil of [edgeVeil!, nodeVeil!, nodeSpan!, raisedSpan!]) {
-        veil.setAttribute('x', String(minX - margin))
-        veil.setAttribute('y', String(minY - margin))
-        veil.setAttribute('width', String(maxX - minX + 2 * margin))
-        veil.setAttribute('height', String(maxY - minY + 2 * margin))
+        veil.setAttribute('x', String(x))
+        veil.setAttribute('y', String(y))
+        veil.setAttribute('width', String(w))
+        veil.setAttribute('height', String(h))
       }
     }
     function applyHover(hoveredId: string | null) {
@@ -1193,6 +1197,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       })
       .on('zoom', event => {
         groupSel.attr('transform', event.transform.toString())
+        // A moving camera under an active dim takes the veils with it.
+        if (zoomGroup.classList.contains('graph-zoom-group--dimmed')) coverGraph()
         if (event.transform.k !== zoomScale) {
           dropPanLayer()
           zoomScale = event.transform.k
