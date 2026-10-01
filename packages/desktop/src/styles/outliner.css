@@ -1562,13 +1562,6 @@ body.outliner-dnd-active * {
 .global-search-backdrop {
   position: fixed;
   inset: 0;
-  /* A wash, not a wall. This was an opaque surface colour, so opening search
-     replaced the whole window with a flat panel and the user lost every scrap
-     of context they had been looking at. The blur keeps the page from
-     competing with the result list while leaving it legibly present. */
-  background: var(--scrim);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
   /* The scrim fades in; the blur's radius never animates, which is the
      costly part (docs/plans/ui-polish.md, the inventory). */
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
@@ -1579,13 +1572,34 @@ body.outliner-dnd-active * {
   z-index: 1000;
 }
 
+/* A wash, not a wall. This was an opaque surface colour, so opening search
+   replaced the whole window with a flat panel and the user lost every scrap
+   of context they had been looking at. The light blur keeps the page from
+   competing with the result list while leaving it legibly present.
+
+   It lives on a layer of its own, never on the backdrop element: an element
+   with a backdrop-filter is the backdrop root for everything inside it, so
+   a blur on the container would cut the modal's own glass (D38) off from
+   the page and cap what shows through it at this wash's 2px. The backdrop's
+   z-index makes it a stacking context, so -1 sits this between the page and
+   the modal. */
+.global-search-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
 .global-search-modal {
   width: 100%;
   max-width: 560px;
   /* The field drops in from the top of the window, where Cmd+F summons it. */
   animation: aleph-pop var(--motion-base) var(--ease-out);
   transform-origin: top center;
-  /* The overlay material (D37), by hand since the modal stays off the
+  /* The overlay material (D38), by hand since the modal stays off the
      floor for its deeper shadow and centred entrance. */
   background: var(--overlay-glass);
   backdrop-filter: var(--overlay-blur);

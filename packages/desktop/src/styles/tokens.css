@@ -174,7 +174,7 @@
   /* Frosted chrome sits over scrolling content, so it is translucent and
      blurred. A fixed white alpha would be opaque white on a dark ground, so
      these follow the surface. (`--glass-strong`, the 94% step, left with
-     D37: its two surfaces took the overlay material below.) */
+     D38: its two surfaces took the overlay material below.) */
   --glass: color-mix(in srgb, var(--surface) 72%, transparent);
   /* The thinnest of the three, for the one surface with the platform's own
      material behind it: the sidebar, over a window created with
@@ -187,7 +187,7 @@
      blush of its colour and nothing more. Raise it and the glass goes. */
   --glass-thin: color-mix(in srgb, var(--surface) 50%, transparent);
 
-  /* The overlay material (design-system D37): every popup, popover and
+  /* The overlay material (design-system D38): every popup, popover and
      picker — the D15 floor and the handful of surfaces that paint
      themselves — is frosted glass, the way macOS draws its menus. Two
      tokens, so the tint and the blur can't drift apart across surfaces.

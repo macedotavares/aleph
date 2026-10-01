@@ -443,7 +443,7 @@
   animation: aleph-fade-out var(--motion-quick) var(--ease-out) forwards;
 }
 
-/* The legacy membership list that lived here is gone (D37, 2026-10-01):
+/* The legacy membership list that lived here is gone (D38, 2026-10-01):
    its last member, `.app-menu`, restated the floor's own values — every
    menu reaches it through `ContextMenu`, which carries `overlay-surface` —
    so the rule was dead weight, and deleting it closed D16's last
@@ -466,7 +466,7 @@
 :where(.overlay-surface) {
   border-radius: var(--radius-md);
   border: 1px solid var(--rule);
-  /* Frosted glass (design-system D37): the tint and the blur are one token
+  /* Frosted glass (design-system D38): the tint and the blur are one token
      pair in tokens.css, shared with the self-painting surfaces, so every
      overlay is the same material. */
   background: var(--overlay-glass);

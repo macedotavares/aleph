@@ -48,7 +48,7 @@ const ALLOWED = new Set([
   // These are NOT debt. Each was checked property by property against the
   // floor and differs for a reason; consolidating them would change pixels.
   //
-  // Frosted glass over live content, on the floor's own material since D37
+  // Frosted glass over live content, on the floor's own material since D38
   // (`--overlay-glass` + `--overlay-blur`); they stay off the floor for
   // geometry alone — one is anchored inside the graph, the other is a badge
   // beside a row — so neither can take its pop or its stacking.
@@ -66,7 +66,7 @@ const ALLOWED = new Set([
   // the floor also carries `aleph-pop` with a top-left origin, which on a
   // viewport-centred 560px dialog reads as a lurch in from the corner.
   // That is a design call, so it waits for one. See D16. Its material is
-  // the floor's glass (D37), restated by hand.
+  // the floor's glass (D38), restated by hand.
   '.global-search-modal',
 
   // --- real debt: not floating surfaces at all -------------------------

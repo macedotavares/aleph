@@ -38,7 +38,7 @@ function alphaOf(bg: string): number {
 }
 
 /**
- * Painted means the overlay is a surface, and since D37 that surface is
+ * Painted means the overlay is a surface, and since D38 that surface is
  * glass: a veil you cannot read the outline through (the 78% tint) over a
  * backdrop blur. The bug this file guards is still "no surface at all";
  * the upper bound holds the glass translucent.
