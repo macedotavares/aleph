@@ -1217,27 +1217,47 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       })
     svgSel.call(zoomBehavior)
 
-    // Trackpad gestures, the way macOS canvases read them. Chromium reports a
-    // pinch as a wheel event with `ctrlKey` set, and a two-finger swipe as a
-    // plain wheel event carrying both axes. So: a pinch (or ⌘/Ctrl + wheel)
-    // zooms around the pointer, and any other wheel pans. Click and drag stay
-    // with d3-zoom.
+    // Wheel gestures, the way Obsidian's graph reads them (TASKS.md,
+    // 2026-10-01). A pinch (Chromium reports it as wheel + `ctrlKey`) and a
+    // MOUSE WHEEL both zoom around the pointer; a trackpad two-finger swipe
+    // pans. The two arrive as the same event, so a wheel is told apart by
+    // its shape: a notched mouse reports `wheelDeltaY` in whole 120-unit
+    // ticks with an integer vertical delta and no horizontal one, where a
+    // trackpad reports fractional, often two-axis deltas (and line/page
+    // `deltaMode` only ever comes from a wheel). A swipe can land on that
+    // shape by chance — an exactly-vertical step whose delta divides evenly
+    // — and zooms for that one event; accepted, with Miguel's eyes open.
+    // Click and drag stay with d3-zoom.
+    function wheelTicks(e: WheelEvent): number {
+      const wdy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
+      if (e.deltaMode !== 0) return e.deltaY === 0 ? 0 : -Math.sign(e.deltaY)
+      if (typeof wdy !== 'number' || wdy === 0 || wdy % 120 !== 0) return 0
+      if (e.deltaX !== 0 || !Number.isInteger(e.deltaY)) return 0
+      return wdy / 120
+    }
     function onWheel(e: WheelEvent) {
       e.preventDefault()
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
       const dx = e.deltaX * unit
       const dy = e.deltaY * unit
+      const rect = svgEl.getBoundingClientRect()
+      const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top]
       if (e.ctrlKey || e.metaKey) {
-        const rect = svgEl.getBoundingClientRect()
-        const point: [number, number] = [e.clientX - rect.left, e.clientY - rect.top]
         // Pinch deltas are small and frequent; a mouse wheel with ⌘ sends
         // ~100px steps. Clamp so one wheel notch is a comfortable zoom.
         const step = Math.max(-50, Math.min(50, dy))
         zoomBehavior.scaleBy(svgSel, Math.pow(2, -step * 0.01), point)
-      } else {
-        const k = zoomTransform(svgEl).k
-        zoomBehavior.translateBy(svgSel, -dx / k, -dy / k)
+        return
       }
+      const ticks = wheelTicks(e)
+      if (ticks !== 0) {
+        // Per notch, not per pixel: macOS accelerates `deltaY`, so a slow
+        // deliberate notch would barely move a pixel-based zoom.
+        zoomBehavior.scaleBy(svgSel, Math.pow(1.18, ticks), point)
+        return
+      }
+      const k = zoomTransform(svgEl).k
+      zoomBehavior.translateBy(svgSel, -dx / k, -dy / k)
     }
     svgEl.addEventListener('wheel', onWheel, { passive: false })
 

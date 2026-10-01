@@ -163,3 +163,42 @@ test('a middle-button drag pans the graph, from a node too', async () => {
     await ws.close()
   }
 })
+
+test('a mouse wheel zooms, a trackpad swipe pans', async () => {
+  // The two arrive as the same event; GraphView tells them apart by shape
+  // (whole 120-unit wheel ticks, integer vertical delta, no horizontal one).
+  // The harness emits exactly those shapes: an integer vertical wheel is a
+  // notched mouse, a fractional delta is a swipe.
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Graph')
+    await expect(page.locator('[data-graph-node]').first()).toBeVisible()
+    await page.waitForTimeout(2000)
+    const camera = () =>
+      page.evaluate(() => {
+        const t = document.querySelector('.graph-svg > g')!.getAttribute('transform') ?? ''
+        return {
+          k: Number(/scale\(([\d.e-]+)/.exec(t)?.[1] ?? 1),
+          x: Number(/translate\((-?[\d.e]+)/.exec(t)?.[1] ?? 0),
+        }
+      })
+    await page.mouse.move(700, 450)
+
+    const rest = await camera()
+    // Wheel up, as a notched mouse reports it: the camera zooms in.
+    await page.mouse.wheel(0, -120)
+    await page.waitForTimeout(200)
+    const zoomed = await camera()
+    expect(zoomed.k).toBeGreaterThan(rest.k * 1.1)
+
+    // A swipe's fractional delta: the camera pans and the zoom holds.
+    await page.mouse.wheel(60.5, -40.5)
+    await page.waitForTimeout(200)
+    const panned = await camera()
+    expect(panned.k).toBeCloseTo(zoomed.k, 5)
+    expect(panned.x).not.toBeCloseTo(zoomed.x, 1)
+  } finally {
+    await ws.close()
+  }
+})

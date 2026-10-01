@@ -2266,9 +2266,11 @@ layout" clears them all.
   real rows. It stays while the pointer is inside it; Escape closes it.
 - **A click** keeps the highlight; a click on empty canvas clears it. **A
   double-click** goes to the node, or to a tag's page.
-- **Zoom** with a pinch or Cmd+scroll, around the pointer; a plain scroll or
-  a two-finger swipe pans, and so does dragging the canvas, or dragging
-  with the middle button from anywhere, a node included. The range is 0.2×
+- **Zoom** with a pinch, Cmd+scroll or the mouse wheel, around the pointer
+  (the wheel is told from a trackpad swipe by its whole-notch shape, as
+  Obsidian does it); a two-finger swipe pans, and so does dragging the
+  canvas, or dragging with the middle button from anywhere, a node
+  included. The range is 0.2×
   to 16×. Zooming in stretches the space between nodes far faster than the
   nodes: a node grows with the camera up to 1×, then as about the fifth root
   of the zoom, and a label is 11px, growing to 14px by 3×. No label shows
