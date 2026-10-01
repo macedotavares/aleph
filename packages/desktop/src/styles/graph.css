@@ -73,13 +73,20 @@
   pointer-events: none;
 }
 
+/* The semantic zoom (lib/graph-labels.ts). The camera scales positions, but
+   a node's disc and label sit in a body (`.graph-node-body`) that GraphView
+   scales back down, so a node grows on screen far slower than the space
+   around it, and a label stays 11-14px. Those sizes, the label's font size
+   and the edges' widths change with every zoom frame, so they live in a
+   stylesheet GraphView owns and rewrites (see `setZoom` there), not here.
+   Widths and offsets below are in a body's own units, which keep the
+   drawing's weight in step with the node it belongs to. */
 .graph-edge {
   /* Full strength: lighter than any node, darker than the canvas. At 0.7 it
      all but vanished into the page. `--edge-stroke` is a colour, or the
      `url(#edge-gradient-N)` of an edge whose ends differ. No transitions
      here or on nodes: see "The hover highlight" below. */
   stroke: var(--edge-stroke, var(--rule-strong));
-  stroke-width: 1;
   opacity: 1;
 }
 
@@ -102,8 +109,8 @@
   stop-color: var(--stop-b-hi);
 }
 
+/* Dashed: GraphView's sheet sizes the dashes. */
 .graph-edge--supertag {
-  stroke-dasharray: 3 3;
   opacity: 0.8;
 }
 
@@ -138,45 +145,31 @@
 .graph-node--tag circle {
   fill: transparent;
   stroke: var(--node-tint, var(--ink-muted));
+  stroke-width: 2.5;
 }
 
 .graph-node--tag:hover circle {
   stroke-width: 3;
 }
 
-/* Label legibility (TASKS.md, 2026-09-30). GraphView sets two custom
-   properties, both plain numbers so they multiply/divide freely in calc():
-   `--graph-zoom-k` on the zoom group, the live camera scale; `--node-r` on
-   each node, its own world radius, set once at creation. Two things ride
-   them, continuously — no threshold, no display:none/block flip, so a label
-   never pops, it fades:
-   - opacity rides *apparent* radius (r × k, i.e. the node's own on-screen
-     size): a big hub keeps its label through more of the zoom-out range
-     than a leaf, same as the node itself reads as more important. The ramp
-     (2.5px–5px of apparent radius) is low enough that even the biggest hub
-     (r capped at 28 — nodeRadius() above) still shows its label at the
-     camera's own floor (k=0.2, scaleExtent below): 28 × 0.2 = 5.6.
-   - size counter-scales past k=1.6 so a label never keeps growing once
-     zoomed in past a comfortable size; below that it tracks the camera
-     like the node it belongs to.
-   transform-box/origin center it on the label's own glyphs, so scaling it
-   holds the label still in place. */
+/* Labels (TASKS.md, 2026-10-01). Each label fades in at the zoom from which
+   it clears every visible node and every more important label
+   (lib/graph-labels.ts), so a label on screen is one that can be read.
+   GraphView writes the fade as an inline opacity while it runs, and takes a
+   label with no room yet out of the layout. */
 .graph-node-label {
-  font-size: var(--text-xs);
   fill: var(--ink-muted);
   pointer-events: none;
   user-select: none;
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scale(min(1, calc(1.6 / max(var(--graph-zoom-k, 1), 0.001))));
-  opacity: clamp(0, calc((var(--node-r, 6) * var(--graph-zoom-k, 1) - 2.5) / 2.5), 1);
 }
 
-/* "Always show labels" (the panel switch) overrides the fade only — every
-   label is fully opaque regardless of zoom or the node's own size. The size
-   cap above still applies, so a label zoomed in close still stops growing. */
+.graph-view:not(.graph-view--always-labels) .graph-node-label--off {
+  display: none;
+}
+
+/* "Always show labels" (the panel switch) shows every label, room or not. */
 .graph-view--always-labels .graph-node-label {
-  opacity: 1;
+  opacity: 1 !important;
 }
 
 .graph-node--tag .graph-node-label {
@@ -217,15 +210,12 @@
 
 .graph-edge.is-highlighted {
   stroke: var(--edge-stroke-hi, var(--color-accent));
-  stroke-width: 2;
   opacity: 1;
 }
 
-/* The fallback for a gradient edge (GRADIENT_VIA_VAR false in GraphView):
-   its stroke is set inline, so the highlight changes only the width. */
-.graph-edge--gradient.is-highlighted {
-  stroke-width: 2;
-}
+/* The fallback for a gradient edge (GRADIENT_VIA_VAR false in GraphView)
+   takes its stroke inline, so its highlight is only the width GraphView's
+   sheet gives every highlighted edge. */
 
 /* Its look is the app's tooltip (primitives.css, design-system D26). */
 .graph-tooltip {

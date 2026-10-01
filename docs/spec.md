@@ -2207,7 +2207,8 @@ One global graph.
   and anything touching a tag's `Fields` container.
 - **Labels**: the block's text, links read as their labels, cut at 80
   characters; days read "Friday, 25 September"; an empty block reads
-  "(empty)".
+  "(empty)". On the canvas a label wraps onto at most two lines and ends in
+  "…" past them; the tooltip holds the whole of it.
 
 "Show in graph" in the row menu opens the same graph framed on that node and
 its neighbours, with a ring around it for four seconds. A local graph with a
@@ -2259,11 +2260,13 @@ layout" clears them all.
   double-click** goes to the node, or to a tag's page.
 - **Zoom** with a pinch or Cmd+scroll, around the pointer; a plain scroll or
   a two-finger swipe pans, and so does dragging the canvas. The range is 0.2×
-  to 4×. A label's opacity rides its node's on-screen size (radius × zoom)
-  as a continuous fade, so a well-connected node's label survives further
-  into a zoom-out than a barely-linked one's; its on-screen size stops
-  growing past zoom level 1.6, and "Always show labels" holds every label's
-  opacity at 1.
+  to 16×. Zooming in stretches the space between nodes far faster than the
+  nodes: a node grows with the camera up to 1×, then as about the fifth root
+  of the zoom, and a label is 11px, growing to 14px by 3×. Each label fades
+  in at the zoom from which it clears every node on screen and the label of
+  every better-connected one, so labels on screen never overlap, and of two
+  that would, the more connected node's shows first. "Always show labels"
+  shows every label, room or not.
 
 ### 12.7 Controls and Filtering
 

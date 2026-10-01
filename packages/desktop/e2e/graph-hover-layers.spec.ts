@@ -32,8 +32,17 @@ test('hovering nodes zoomed in keeps the graph on a handful of GPU layers', asyn
 
     const svg = (await page.locator('.graph-svg').boundingBox())!
     await page.mouse.move(svg.x + svg.width / 2, svg.y + svg.height / 2)
+    // In to 4x, where the nodes on screen are at their largest that was
+    // first measured (the zoom went no further then).
     await page.keyboard.down('Control')
-    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -100)
+    for (let i = 0; i < 40; i++) {
+      const k = await page.evaluate(() => {
+        const g = document.querySelector('.graph-svg > g')!
+        return Number(/scale\(([\d.e-]+)/.exec(g.getAttribute('transform') ?? '')?.[1] ?? 1)
+      })
+      if (k >= 4) break
+      await page.mouse.wheel(0, -50)
+    }
     await page.keyboard.up('Control')
     await page.waitForTimeout(500)
 

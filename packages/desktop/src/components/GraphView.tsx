@@ -20,6 +20,20 @@ import { localDataService } from '../services/local-data-service.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { chromeInset } from '../lib/chrome.js'
 import { tagTintVar } from '../lib/tag-tint.js'
+import {
+  GRAPH_ZOOM_MAX,
+  GRAPH_ZOOM_MIN,
+  LABEL_ASCENT_EM,
+  LABEL_GAP_EM,
+  LABEL_LINE_EM,
+  LABEL_REF_PX,
+  labelOpacity,
+  labelScreenPx,
+  labelZooms,
+  nodeScreenScale,
+  wrapLabel,
+  type LabelSite,
+} from '../lib/graph-labels.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import '../styles/graph.css'
 import { Icon } from './Icon.js'
@@ -32,9 +46,11 @@ type SimNode = SimulationNodeDatum & GraphNode & {
 
 type SimEdge = SimulationLinkDatum<SimNode> & { kind: GraphEdge['kind'] }
 
-// Label legibility (TASKS.md, 2026-09-30): opacity and size are driven
-// continuously by CSS off `--graph-zoom-k` and `--node-r` (graph.css), not
-// a hard show/hide threshold — see the comment there for the formula.
+// The semantic zoom (lib/graph-labels.ts): the camera stretches the space
+// between nodes, while a node's size and its label's follow their own,
+// slower curves. The zoom handler writes those sizes into a stylesheet of
+// its own (`setZoom`), and each label fades in at the zoom from which it
+// has room.
 
 // How a gradient edge names its paint server. True: `--edge-stroke` holds the
 // `url(#edge-gradient-N)` and the stylesheet's stroke rule reads it, the same
@@ -186,13 +202,11 @@ function nodeRadius(node: GraphNode): number {
   return Math.min(cap, Math.max(base, r))
 }
 
-// Half the label's width at its base (unscaled) font size, so the collision
-// force below can reserve room for it. This stays correct at any zoom level:
-// the label's world-space size never exceeds this base size — it rides the
-// camera like everything else up to the cap zoom graph.css sets (k=1.6), and
-// shrinks past that, so a gap sized against it always stays wide enough. A
-// very long title is clamped so it doesn't blow out spacing for the whole
-// graph.
+// Half a label's width at zoom 1, so the collision force below can leave
+// room for it: a layout made from scratch then has its labels readable from
+// about zoom 1, and zooming in only adds room, since a label keeps its
+// screen size while the space around it stretches. A very long title is
+// clamped so it doesn't blow out spacing for the whole graph.
 const AVG_LABEL_CHAR_PX = 6
 function labelHalfWidth(label: string): number {
   const len = Math.min(label.length, 22)
@@ -258,6 +272,9 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   // the build effect, called from outer effects keyed on the relevant state.
   const applyFocusRef = useRef<((id: string | null) => void) | null>(null)
   const applySearchRef = useRef<((ids: Set<string>) => void) | null>(null)
+  // Places the labels again, for a switch that shows or hides nodes: a
+  // hidden node makes no room and takes none.
+  const placeLabelsRef = useRef<(() => void) | null>(null)
   // The elements the build effect made, for the tint effect below. Null
   // between builds.
   const graphElsRef = useRef<GraphEls | null>(null)
@@ -336,6 +353,9 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [alwaysShowLabels, setAlwaysShowLabels] = useState(() => persistedGraphState.alwaysShowLabels)
   const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
+  // The switches, for the build effect's label placement, which runs
+  // outside React.
+  const visibilityRef = useRef({ showTags, showUntagged })
 
   // Mirror panel state into the module-level cache so the next mount of
   // this component restores what the user left behind. Camera transform
@@ -358,6 +378,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     el.classList.toggle('graph-view--hide-untagged', !showUntagged)
     el.classList.toggle('graph-view--always-labels', alwaysShowLabels)
   }, [showTags, showUntagged, alwaysShowLabels, data])
+  useEffect(() => {
+    visibilityRef.current = { showTags, showUntagged }
+    placeLabelsRef.current?.()
+  }, [showTags, showUntagged])
 
   const handleResetLayout = async () => {
     await localDataService.clearGraphPositions()
@@ -653,8 +677,28 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
 
     // Build node <g> elements (circle + label).
     const nodeEls = new Map<string, SVGGElement>()
-    const labelEls = new Map<string, SVGTextElement>()
     nodesGroup.innerHTML = ''
+
+    // Each label wraps onto at most two lines, and the placement below
+    // needs its widest line. Measured once, at LABEL_REF_PX: a label's width
+    // scales with its font size, and the font size is all the zoom changes.
+    const measureCtx = document.createElement('canvas').getContext('2d')
+    const labelFamily = getComputedStyle(nodesGroup).fontFamily
+    const boldWeight = getComputedStyle(document.documentElement).getPropertyValue('--weight-bold').trim() || '600'
+    function measurer(bold: boolean): (s: string) => number {
+      if (!measureCtx) return s => s.length * AVG_LABEL_CHAR_PX
+      const font = `${bold ? boldWeight : 'normal'} ${LABEL_REF_PX}px ${labelFamily}`
+      return s => {
+        measureCtx.font = font
+        return measureCtx.measureText(s).width
+      }
+    }
+    const measureLabel = measurer(false)
+    const measureTagLabel = measurer(true)
+    const nodeRadii: number[] = []
+    const labelWidths: number[] = []
+    const labelLineCounts: number[] = []
+    const labelEls: SVGTextElement[] = []
 
     // A gradient edge's stops switch on the same classes as its line. The
     // gradient sits in <defs>, inherits from the SVG root and can't read the
@@ -701,21 +745,37 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       g.setAttribute('class', classes.join(' '))
       g.setAttribute('data-graph-node', n.id)
 
+      // The node's body: its disc and its label, which the zoom scales
+      // around the node's centre by the node curve (`setZoom` below).
+      const body = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+      body.setAttribute('class', 'graph-node-body')
+      g.appendChild(body)
+
       const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
       const r = nodeRadius(n)
       circle.setAttribute('r', String(r))
-      circle.setAttribute('stroke-width', n.kind === 'tag' ? '2.5' : '1')
-      g.appendChild(circle)
-      // Read by the label's opacity formula (graph.css) — a plain number, no
-      // unit, so it multiplies against --graph-zoom-k in calc().
-      g.style.setProperty('--node-r', String(r))
+      body.appendChild(circle)
 
+      // Hangs from the disc's bottom edge, one line per <tspan>. The zoom
+      // sets its size; the ems here follow it.
       const text = document.createElementNS('http://www.w3.org/2000/svg', 'text') as SVGTextElement
       text.setAttribute('class', 'graph-node-label')
       text.setAttribute('text-anchor', 'middle')
-      text.setAttribute('dy', String(r + 12))
-      text.textContent = n.label
-      g.appendChild(text)
+      text.setAttribute('y', String(r))
+      const measure = n.kind === 'tag' ? measureTagLabel : measureLabel
+      const lines = wrapLabel(n.label, measure)
+      lines.forEach((line, li) => {
+        const tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan')
+        tspan.setAttribute('x', '0')
+        tspan.setAttribute('dy', `${li === 0 ? LABEL_GAP_EM + LABEL_ASCENT_EM : LABEL_LINE_EM}em`)
+        tspan.textContent = line
+        text.appendChild(tspan)
+      })
+      body.appendChild(text)
+      nodeRadii.push(r)
+      labelWidths.push(Math.max(...lines.map(measure)))
+      labelLineCounts.push(lines.length)
+      labelEls.push(text)
 
       g.addEventListener('pointerenter', (e) => {
         if (draggingId !== null) return
@@ -750,27 +810,94 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
 
       nodesGroup.appendChild(g)
       nodeEls.set(n.id, g)
-      labelEls.set(n.id, text)
     }
     graphElsRef.current = { lineEls, edgeEndpoints, nodeEls, gradientEls, defs }
     applyTagTints(graphElsRef.current, simNodes, tagColorsRef.current)
 
-    // Track current zoom level as a CSS custom property so label opacity and
-    // size (graph.css, keyed off --graph-zoom-k and each node's --node-r)
-    // recompute themselves — one write here reaches every label via the
-    // cascade, however many nodes there are.
-    let zoomScale = 1
-    function setZoomVar(scale: number) {
-      zoomGroupRef.current?.style.setProperty('--graph-zoom-k', String(scale))
+    // Where each label shows (lib/graph-labels.ts): the zoom from which it
+    // has room, per node in simNodes order, Infinity for a hidden node. Each
+    // label's opacity is written as the zoom crosses it, in steps of 5%: a
+    // label in the middle of its fade carries it inline, one fully in
+    // carries none, and one with no room yet leaves the layout
+    // (`graph-node-label--off`), so a zoom frame never lays it out. Zoomed
+    // out, that is most of them.
+    const labelZoom = new Float64Array(simNodes.length).fill(Infinity)
+    const labelShown = new Float32Array(simNodes.length).fill(1)
+    function showLabelsAt(k: number) {
+      for (let i = 0; i < simNodes.length; i++) {
+        const o = Math.round(labelOpacity(k, labelZoom[i]!) * 20) / 20
+        const was = labelShown[i]!
+        if (o === was) continue
+        labelShown[i] = o
+        const el = labelEls[i]!
+        if (o === 0) el.classList.add('graph-node-label--off')
+        else if (was === 0) el.classList.remove('graph-node-label--off')
+        if (o > 0 && o < 1) el.style.opacity = String(o)
+        else el.style.removeProperty('opacity')
+      }
     }
 
-    // Attach the zoom behavior here so we can reach into the local labelEls.
+    // The zoom's sizes, in a stylesheet of the graph's own: a rule for the
+    // node bodies, one for the labels, three for the edges. A custom property
+    // on the zoom group would reach them through the cascade, but changing
+    // one there restyles all ~11,000 elements under it on every zoom frame
+    // (15ms a frame on showoff.org); a changed rule restyles only what it
+    // matches.
+    const zoomSheet = new CSSStyleSheet()
+    zoomSheet.replaceSync(
+      '.graph-node-body {} .graph-node-label {} .graph-edge {} .graph-edge.is-highlighted {} .graph-edge--supertag {}',
+    )
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, zoomSheet]
+    const [bodyRule, labelRule, edgeRule, edgeHighlightRule, dashRule] = Array.from(zoomSheet.cssRules) as CSSStyleRule[]
+    let zoomScale = 1
+    function setZoom(k: number) {
+      // A world length the camera brings to the node curve's size on screen.
+      const s = nodeScreenScale(k)
+      const unit = s / k
+      bodyRule!.style.setProperty('transform', `scale(${unit})`)
+      // Inside the body, so its own scale and the camera's bring it to
+      // 11-14px on screen.
+      labelRule!.style.setProperty('font-size', `${labelScreenPx(k) / s}px`)
+      edgeRule!.style.setProperty('stroke-width', `${unit}px`)
+      edgeHighlightRule!.style.setProperty('stroke-width', `${2 * unit}px`)
+      dashRule!.style.setProperty('stroke-dasharray', `${3 * unit} ${3 * unit}`)
+      showLabelsAt(k)
+    }
+
+    // Place the labels against the nodes' current positions and what the
+    // switches show. The most connected node's label comes first.
+    let lastPlaced = 0
+    function placeLabels() {
+      lastPlaced = performance.now()
+      const { showTags, showUntagged } = visibilityRef.current
+      const visible: number[] = []
+      for (let i = 0; i < simNodes.length; i++) {
+        const n = simNodes[i]!
+        if (!showTags && n.kind === 'tag') continue
+        if (!showUntagged && n.kind === 'block' && !n.tag) continue
+        visible.push(i)
+      }
+      visible.sort((a, b) => nodeRadii[b]! - nodeRadii[a]! || a - b)
+      const sites: LabelSite[] = visible.map(i => ({
+        x: simNodes[i]!.x ?? 0,
+        y: simNodes[i]!.y ?? 0,
+        r: nodeRadii[i]!,
+        width: labelWidths[i]!,
+        lines: labelLineCounts[i]!,
+      }))
+      const zooms = labelZooms(sites)
+      labelZoom.fill(Infinity)
+      visible.forEach((i, vi) => { labelZoom[i] = zooms[vi]! })
+      showLabelsAt(zoomScale)
+    }
+    placeLabelsRef.current = placeLabels
+
     const svgEl = svgRef.current!
     const groupEl = zoomGroupRef.current!
     const svgSel = select<SVGSVGElement, unknown>(svgEl)
     const groupSel = select<SVGGElement, unknown>(groupEl)
     const zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> = d3Zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.2, 4])
+      .scaleExtent([GRAPH_ZOOM_MIN, GRAPH_ZOOM_MAX])
       .filter(event => {
         // Wheel input is ours (see `onWheel` below): d3's wheel handler zooms
         // on every scroll, which turns a two-finger swipe into a zoom.
@@ -784,7 +911,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         groupSel.attr('transform', event.transform.toString())
         if (event.transform.k !== zoomScale) {
           zoomScale = event.transform.k
-          setZoomVar(zoomScale)
+          setZoom(zoomScale)
         }
         // Persist the camera so re-mounting the section restores pan/zoom.
         // Captures programmatic transforms too (fit-to-viewport, focus,
@@ -895,7 +1022,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const bboxH = Math.max(1, maxY - minY)
       const scaleX = (availW - padding * 2) / bboxW
       const scaleY = (availH - padding * 2) / bboxH
-      const k = Math.min(kMax, Math.max(0.2, Math.min(scaleX, scaleY)))
+      const k = Math.min(kMax, Math.max(GRAPH_ZOOM_MIN, Math.min(scaleX, scaleY)))
       const cx = (minX + maxX) / 2
       const cy = (minY + maxY) / 2
       // Centre on the available rect's midpoint, not the SVG's midpoint.
@@ -916,7 +1043,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       : computeFitTransformFor(simNodes)
     svgSel.call(zoomBehavior.transform, initialTransform)
     zoomScale = initialTransform.k
-    setZoomVar(zoomScale)
+    setZoom(zoomScale)
 
     // Expose an imperative refit so the panel's "Zoom to fit" can re-run the
     // bbox computation against current node positions.
@@ -924,7 +1051,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const t = computeFitTransformFor(simNodes)
       svgSel.call(zoomBehavior.transform, t)
       zoomScale = t.k
-      setZoomVar(zoomScale)
+      setZoom(zoomScale)
     }
 
     // "Show in graph": center on a node + its 1-hop neighbours, mark it as
@@ -952,7 +1079,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const t = computeFitTransformFor(subset, 2.5)
       svgSel.call(zoomBehavior.transform, t)
       zoomScale = t.k
-      setZoomVar(zoomScale)
+      setZoom(zoomScale)
       const g = nodeEls.get(id)
       if (g) g.classList.add('graph-node--focused')
       focusClearTimer = window.setTimeout(clearFocusHighlight, 4000)
@@ -986,7 +1113,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         const t = computeFitTransformFor(matchedNodes, 2.5)
         svgSel.call(zoomBehavior.transform, t)
         zoomScale = t.k
-        setZoomVar(zoomScale)
+        setZoom(zoomScale)
       }
     }
 
@@ -1014,6 +1141,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     let frame = 0
     function paint() {
       frame = 0
+      // The first paint places the labels. While the layout runs, or a drag
+      // moves nodes, they follow a few times a second, and the simulation's
+      // end places them for good.
+      if (performance.now() - lastPlaced > 400) placeLabels()
       for (let i = 0; i < simEdges.length; i++) {
         const e = simEdges[i]!
         const s = e.source as SimNode
@@ -1070,6 +1201,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         positions.set(id, { x: sn.x, y: sn.y })
       }
       pendingNeighborPins.clear()
+      placeLabels()
       if (positions.size > 0) {
         void localDataService.saveGraphPositions(
           Array.from(positions, ([nodeId, pos]) => ({ nodeId, x: pos.x, y: pos.y })),
@@ -1084,7 +1216,9 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       fitToViewportRef.current = null
       applyFocusRef.current = null
       applySearchRef.current = null
+      placeLabelsRef.current = null
       graphElsRef.current = null
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== zoomSheet)
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
       clearPendingClick()
