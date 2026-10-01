@@ -55,7 +55,7 @@ test('hovering nodes zoomed in keeps the graph on a handful of GPU layers', asyn
 
     const points = await page.evaluate(() => {
       const out: { x: number; y: number }[] = []
-      for (const c of document.querySelectorAll('.graph-node circle')) {
+      for (const c of document.querySelectorAll('.graph-node .graph-node-disc')) {
         const r = c.getBoundingClientRect()
         const x = r.left + r.width / 2
         const y = r.top + r.height / 2
