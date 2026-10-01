@@ -14,14 +14,16 @@ nothing.
 
 ## The model
 
-A file is an org link in a block's text, and the bytes live beside the
-org file:
+A file is an org link in a block's text, and the bytes live in
+`assets/` inside the workspace folder — the vault decided 2026-10-02
+(`docs/plans/workspace-vault.md`), which ships first as V1:
 
 ```
-workspace.org
-assets/
-  pasted-2026-10-02-09-30-12.png
-  relatório-q3.pdf
+Notes/
+  Notes.org
+  assets/
+    pasted-2026-10-02-09-30-12.png
+    relatório-q3.pdf
 ```
 
 - **The link** is `[[file:assets/NAME][LABEL]]`, standard Org. Emacs
@@ -114,6 +116,9 @@ drop or a pick keeps the source's name; collisions suffix `-2`, `-3`.
 The folder stays readable to a human and to Emacs.
 
 ## Stages
+
+V1, the workspace folder (`docs/plans/workspace-vault.md`), lands
+first; `assets/` is created inside it.
 
 1. **A1 — the pipe.** `services/assets.ts`, the IPC channel, the
    `aleph-asset://` protocol, paste of a clipboard image, both render
