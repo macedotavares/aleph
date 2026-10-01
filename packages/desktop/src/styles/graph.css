@@ -502,18 +502,37 @@
 }
 
 /* Tuning (temporary, TASKS.md 2026-10-01): the graph's constants as
-   sliders while their values are being chosen, and Animate, which runs the
-   layout live under them. */
+   sliders while their values are being chosen; a force slider re-settles
+   the layout live as it moves. The disclosure is the app's chevron, not
+   the browser's triangle, and the sliders are drawn slim: a 2px rail with
+   no outline, and a small round thumb. */
 .graph-tuning {
   border-top: 1px solid var(--rule);
   padding-top: 8px;
 }
 
 .graph-tuning-summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--text-sm);
   color: var(--ink-muted);
   cursor: pointer;
   user-select: none;
+  list-style: none;
+}
+
+.graph-tuning-summary::-webkit-details-marker {
+  display: none;
+}
+
+.graph-tuning-chevron {
+  color: var(--ink-faint);
+  transition: transform var(--motion-quick) var(--ease-out);
+}
+
+.graph-tuning[open] .graph-tuning-chevron {
+  transform: rotate(90deg);
 }
 
 .graph-tuning-body {
@@ -542,14 +561,32 @@
 }
 
 .graph-tuning-slider {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
+  height: 12px;
   margin: 0;
-  accent-color: var(--color-accent);
+  background: transparent;
 }
 
-.graph-controls-action--active,
-.graph-controls-action--active .icon {
-  color: var(--color-accent);
+.graph-tuning-slider:focus {
+  outline: none;
+}
+
+.graph-tuning-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--rule-strong);
+}
+
+.graph-tuning-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-accent);
 }
 
 .graph-controls-action--danger:hover {
@@ -568,9 +605,11 @@
 }
 
 /* "Show tags" off, as the graph opens → hide the tag rings and their dashed
-   edges, the same way. The layout still holds them, so a tagged block
-   linked to nothing else keeps its place beside its hidden tag. It stays in
-   view whatever it links to: its tag says it matters (decided 2026-09-30). */
+   edges, the same way. A hidden node also leaves the simulation's forces and
+   holds its spot, and the switch re-settles the visible layout (GraphView's
+   reflow, TASKS.md 2026-10-01): tags cluster their blocks, so the layout
+   without them is a different layout. A tagged block itself stays in view
+   whatever it links to: its tag says it matters (decided 2026-09-30). */
 .graph-view--hide-tags .graph-node--tag,
 .graph-view--hide-tags .graph-edge--supertag {
   display: none;

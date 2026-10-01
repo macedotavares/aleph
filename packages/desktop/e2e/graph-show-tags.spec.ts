@@ -1,8 +1,9 @@
 // The graph's "Show tags" switch, off on first load (TASKS.md, filed
-// 2026-09-30): the tag rings and their dashed edges are hidden, by CSS with
-// the layout untouched, until the switch brings them back, and the choice
-// holds for the session. A tagged block stays in view whatever it links to:
-// its tag says it matters (decided 2026-09-30).
+// 2026-09-30): the tag rings and their dashed edges are hidden until the
+// switch brings them back, and the choice holds for the session. A hidden
+// node also leaves the forces, and the switch re-settles the visible layout
+// (TASKS.md, 2026-10-01). A tagged block stays in view whatever it links
+// to: its tag says it matters (decided 2026-09-30).
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -91,6 +92,34 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
 
     await expect(page.locator(`[data-graph-node="${RUI}"]`)).toBeVisible()
     await expect(untagged.locator('.graph-toggle')).toHaveAttribute('aria-checked', 'true')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('flipping a switch re-arranges the layout, not just what is drawn', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await expect(page.locator(`[data-graph-node="${ANA}"]`)).toBeVisible()
+    await page.waitForTimeout(2500) // the first layout settles
+
+    const read = () =>
+      page.evaluate((ids: string[]) => ids.map(id => {
+        const m = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(
+          document.querySelector(`[data-graph-node="${id}"]`)!.getAttribute('transform') ?? '',
+        )!
+        return [Number(m[1]), Number(m[2])] as [number, number]
+      }), [ANA, EVA])
+    const before = await read()
+    await switchRow(page, 'Show tags').click()
+    await page.waitForTimeout(2000) // the reflow settles
+    const after = await read()
+    // The tag's links join the forces and pull Ana and Eva toward their
+    // shared ring.
+    const moved = before.map((p, i) => Math.hypot(after[i]![0] - p[0], after[i]![1] - p[1]))
+    expect(Math.max(...moved)).toBeGreaterThan(1)
   } finally {
     await ws.close()
   }

@@ -264,14 +264,16 @@ function loadTuning(): GraphTuning {
   }
   return { ...DEFAULT_TUNING }
 }
-const TUNING_SLIDERS: Array<{ key: keyof GraphTuning; label: string; min: number; max: number; step: number }> = [
-  { key: 'fadeZoom', label: 'Text fade threshold', min: 0.2, max: 3, step: 0.05 },
-  { key: 'nodeSize', label: 'Node size', min: 0.5, max: 3, step: 0.05 },
-  { key: 'linkWidth', label: 'Link thickness', min: 0.5, max: 3, step: 0.05 },
-  { key: 'centreForce', label: 'Centre force', min: 0, max: 1, step: 0.01 },
-  { key: 'repelForce', label: 'Repel force', min: 0, max: 20, step: 0.25 },
-  { key: 'linkForce', label: 'Link force', min: 0, max: 1, step: 0.01 },
-  { key: 'linkDistance', label: 'Link distance', min: 30, max: 400, step: 2 },
+// `force`: the slider changes the simulation, so moving it re-settles the
+// layout live; the others change only the drawing and apply on the spot.
+const TUNING_SLIDERS: Array<{ key: keyof GraphTuning; label: string; min: number; max: number; step: number; force: boolean }> = [
+  { key: 'fadeZoom', label: 'Text fade threshold', min: 0.2, max: 3, step: 0.05, force: false },
+  { key: 'nodeSize', label: 'Node size', min: 0.5, max: 3, step: 0.05, force: true },
+  { key: 'linkWidth', label: 'Link thickness', min: 0.5, max: 3, step: 0.05, force: false },
+  { key: 'centreForce', label: 'Centre force', min: 0, max: 1, step: 0.01, force: true },
+  { key: 'repelForce', label: 'Repel force', min: 0, max: 20, step: 0.25, force: true },
+  { key: 'linkForce', label: 'Link force', min: 0, max: 1, step: 0.01, force: true },
+  { key: 'linkDistance', label: 'Link distance', min: 30, max: 400, step: 2, force: true },
 ]
 
 const persistedGraphState = {
@@ -406,9 +408,13 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   // imperative appliers.
   const [tuning, setTuning] = useState<GraphTuning>(() => persistedGraphState.tuning)
   const tuningRef = useRef(tuning)
-  const applyTuningRef = useRef<(() => void) | null>(null)
-  const [animating, setAnimatingState] = useState(false)
-  const animateRef = useRef<((on: boolean) => void) | null>(null)
+  // True while the change being applied came from a force slider, so the
+  // layout re-settles under it live.
+  const forceTuneRef = useRef(false)
+  const applyTuningRef = useRef<((live?: boolean) => void) | null>(null)
+  // Re-arranges the layout for a flipped switch (set by the build effect).
+  const reflowRef = useRef<(() => void) | null>(null)
+  const reflowOnToggle = useRef(false)
   // The switches, for the build effect's label placement, which runs
   // outside React.
   const visibilityRef = useRef({ showTags, showUntagged })
@@ -437,6 +443,12 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   useEffect(() => {
     visibilityRef.current = { showTags, showUntagged }
     placeLabelsRef.current?.()
+    // Only a switch the user flipped re-arranges; "Show in graph" turning
+    // one on quietly must not re-lay the graph out under them.
+    if (reflowOnToggle.current) {
+      reflowOnToggle.current = false
+      reflowRef.current?.()
+    }
   }, [showTags, showUntagged])
   useEffect(() => {
     tuningRef.current = tuning
@@ -446,11 +458,9 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     } catch {
       // Nowhere to keep it; the session still has the values.
     }
-    applyTuningRef.current?.()
+    applyTuningRef.current?.(forceTuneRef.current)
+    forceTuneRef.current = false
   }, [tuning])
-  useEffect(() => {
-    animateRef.current?.(animating)
-  }, [animating])
 
   const handleResetLayout = async () => {
     await localDataService.clearGraphPositions()
@@ -579,6 +589,12 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     for (const n of simNodes) {
       if (n.kind === 'block' && !n.tag) mutedIds.add(n.id)
     }
+    // What the switches hide, for the forces and the drag: a hidden node
+    // holds its spot, pinned, and exerts nothing (applyVisibilityToForces).
+    function isHidden(n: SimNode): boolean {
+      const { showTags, showUntagged } = visibilityRef.current
+      return (!showTags && n.kind === 'tag') || (!showUntagged && n.kind === 'block' && !n.tag)
+    }
 
     edgesGroup.innerHTML = ''
     raisedEdges.innerHTML = ''
@@ -664,6 +680,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
             anchorK[i] = ANCHOR_BY_HOP[hop]!
             next.push(nid)
             const n = simNodes[i]!
+            if (isHidden(n)) continue
             n.fx = null
             n.fy = null
           }
@@ -677,7 +694,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const reach = (nodeRadius(d) + 34) * tuningRef.current.nodeSize
       for (let i = 0; i < simNodes.length; i++) {
         const n = simNodes[i]!
-        if (n === d || n.fx == null) continue
+        if (n === d || n.fx == null || isHidden(n)) continue
         const dx = (n.x ?? 0) - x
         const dy = (n.y ?? 0) - y
         if (dx * dx + dy * dy > reach * reach) continue
@@ -695,10 +712,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         n.vy = (n.vy ?? 0) + (anchorY[i]! - (n.y ?? 0)) * anchorK[i]! * alpha
       }
     }
-    // Set while a drag or Animate has the nodes unpinned: the simulation's
-    // 'end' then re-pins everything and saves what moved off its snapshot.
+    // Set while anything has the nodes unpinned — a drag, a flipped switch,
+    // a force slider: the simulation's 'end' then re-pins everything and
+    // saves what moved off its snapshot.
     let repinOnEnd = false
-    let animatingNow = false
     const dragBehavior = d3Drag<SVGGElement, SimNode>()
       .on('start', (event, d) => {
         dragStartX = event.x
@@ -711,7 +728,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           didMove = true
           setTooltip(null)
           applyHover(d.id)
-          if (!animatingNow) {
+          // Mid-reflow (a switch or slider still settling) the visible
+          // nodes are already unpinned and free; from rest, only the
+          // neighbourhood loosens, anchored.
+          if (!repinOnEnd) {
             snapshotPositions()
             loosenNeighbourhood(d)
             anchorsOn = true
@@ -723,7 +743,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         if (!didMove) return
         d.fx = event.x
         d.fy = event.y
-        if (!animatingNow) loosenNear(d, event.x, event.y)
+        if (anchorsOn) loosenNear(d, event.x, event.y)
       })
       .on('end', (event, d) => {
         draggingId = null
@@ -739,10 +759,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           d.fy = event.y
           // The dragged node is saved now; the rest save where they settle.
           void localDataService.saveGraphPositions([{ nodeId: d.id, x: event.x, y: event.y }])
-          if (!animatingNow) {
-            repinOnEnd = true
-            simRef.current?.alphaTarget(0)
-          }
+          repinOnEnd = true
+          simRef.current?.alphaTarget(0)
         } else {
           handleNodeClick(d)
         }
@@ -1478,54 +1496,85 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
 
     simRef.current = sim
 
+    // A hidden node leaves the forces: its links go, it repels nothing,
+    // collides with nothing and feels no centring, and it stays pinned
+    // where it stood. Tags are a clustering agent, so the layout with them
+    // is a different layout from the one without (TASKS.md, 2026-10-01).
+    function applyVisibilityToForces() {
+      const t = tuningRef.current
+      linkF.links(simEdges.filter(e => !isHidden(e.source as SimNode) && !isHidden(e.target as SimNode)))
+      chargeF.strength(d => (isHidden(d) ? 0 : -30 * t.repelForce))
+      collideF.radius(d => (isHidden(d) ? 0 : nodeRadius(d) * t.nodeSize + 3))
+    }
+
     // The tuning sliders, applied to the live simulation and the drawing.
-    // Pinned nodes don't move for a force change; a drag, Animate or Reset
-    // layout shows it.
     function applyTuning() {
       const t = tuningRef.current
       linkF.distance(t.linkDistance).strength(t.linkForce)
-      chargeF.strength(-30 * t.repelForce).distanceMax(Math.max(400, t.linkDistance * 2))
-      collideF.radius(d => nodeRadius(d) * t.nodeSize + 3)
+      chargeF.distanceMax(Math.max(400, t.linkDistance * 2))
+      applyVisibilityToForces()
       let cx = 0
       let cy = 0
       for (const n of simNodes) {
         cx += n.x ?? 0
         cy += n.y ?? 0
       }
-      centreXF.x(cx / simNodes.length).strength(t.centreForce * 0.1)
-      centreYF.y(cy / simNodes.length).strength(t.centreForce * 0.1)
+      centreXF.x(cx / simNodes.length).strength(d => (isHidden(d) ? 0 : t.centreForce * 0.1))
+      centreYF.y(cy / simNodes.length).strength(d => (isHidden(d) ? 0 : t.centreForce * 0.1))
       setZoom(zoomScale)
       placeLabels()
     }
-    applyTuningRef.current = applyTuning
-    applyTuning()
 
-    // Animate (the tuning panel): the whole layout runs live under the
-    // sliders' forces, as a fresh layout would. Saved positions pin every
-    // node by design, so without this the force sliders would show nothing
-    // until a reset. Stopping keeps what it found: everything re-pins and
-    // saves at the simulation's end.
-    function runAnimate(on: boolean) {
-      if (on === animatingNow) return
-      animatingNow = on
-      if (on) {
-        snapshotPositions()
-        anchorsOn = false
-        for (const n of simNodes) {
-          if (n.id === draggingId) continue
-          n.fx = null
-          n.fy = null
+    // The visible layout, unpinned so it can re-settle; a hidden node holds
+    // its spot. Saved positions pin every node, so a force that changed has
+    // nothing to show until something lets the layout move again.
+    function unpinVisible() {
+      for (const n of simNodes) {
+        if (n.id === draggingId) continue
+        if (isHidden(n)) {
+          n.fx = n.x
+          n.fy = n.y
+          continue
         }
-        sim.alphaTarget(0.3).restart()
-      } else {
-        repinOnEnd = true
-        sim.alphaTarget(0)
+        n.fx = null
+        n.fy = null
       }
     }
-    animateRef.current = runAnimate
-    // A rebuild starts still: mid-Animate, a reset or a data change lands
-    // here with the button still on, so turn it off.
-    setAnimatingState(false)
+
+    // A force slider moves: the layout re-settles under it in real time,
+    // staying warm while the slider keeps moving, and cooling shortly after
+    // the last change — the end re-pins and saves what it found.
+    let tuneTimer = 0
+    function tuneLive() {
+      if (!repinOnEnd) snapshotPositions()
+      anchorsOn = false
+      unpinVisible()
+      repinOnEnd = true
+      sim.alphaTarget(0.3).restart()
+      if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
+      tuneTimer = window.setTimeout(() => {
+        tuneTimer = 0
+        sim.alphaTarget(0)
+      }, 600)
+    }
+    applyTuningRef.current = (live?: boolean) => {
+      applyTuning()
+      if (live) tuneLive()
+    }
+    applyTuning()
+
+    // A flipped switch re-arranges the graph, one settling run: what was
+    // shown or hidden changes the forces, so the shape that fits them is a
+    // different shape.
+    function reflow() {
+      applyVisibilityToForces()
+      if (!repinOnEnd) snapshotPositions()
+      anchorsOn = false
+      unpinVisible()
+      repinOnEnd = true
+      sim.alpha(0.6).alphaTarget(0).restart()
+    }
+    reflowRef.current = reflow
 
     return () => {
       sim.stop()
@@ -1535,7 +1584,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       applySearchRef.current = null
       placeLabelsRef.current = null
       applyTuningRef.current = null
-      animateRef.current = null
+      reflowRef.current = null
+      if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
       graphElsRef.current = null
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== zoomSheet)
       dropPanLayer()
@@ -1660,7 +1710,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
                   type="checkbox"
                   className="graph-toggle-input"
                   checked={showTags}
-                  onChange={(e) => setShowTags(e.target.checked)}
+                  onChange={(e) => {
+                    reflowOnToggle.current = true
+                    setShowTags(e.target.checked)
+                  }}
                 />
                 <span className="graph-toggle-knob" />
               </span>
@@ -1676,7 +1729,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
                   type="checkbox"
                   className="graph-toggle-input"
                   checked={showUntagged}
-                  onChange={(e) => setShowUntagged(e.target.checked)}
+                  onChange={(e) => {
+                    reflowOnToggle.current = true
+                    setShowUntagged(e.target.checked)
+                  }}
                 />
                 <span className="graph-toggle-knob" />
               </span>
@@ -1698,9 +1754,12 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
               </span>
             </label>
             <details className="graph-tuning">
-              <summary className="graph-tuning-summary">Tuning</summary>
+              <summary className="graph-tuning-summary">
+                <Icon name="chevron_right" size={12} className="graph-tuning-chevron" />
+                Tuning
+              </summary>
               <div className="graph-tuning-body">
-                {TUNING_SLIDERS.map(({ key, label, min, max, step }) => (
+                {TUNING_SLIDERS.map(({ key, label, min, max, step, force }) => (
                   <label key={key} className="graph-tuning-row">
                     <span className="graph-tuning-label">
                       {label}
@@ -1717,20 +1776,12 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
                       value={tuning[key]}
                       onChange={(e) => {
                         const value = Number(e.target.value)
+                        if (force) forceTuneRef.current = true
                         setTuning(t => ({ ...t, [key]: value }))
                       }}
                     />
                   </label>
                 ))}
-                <button
-                  type="button"
-                  className={`graph-controls-action${animating ? ' graph-controls-action--active' : ''}`}
-                  aria-pressed={animating}
-                  onClick={() => setAnimatingState(a => !a)}
-                >
-                  <Icon name="molecule" size={16} />
-                  {animating ? 'Stop & keep layout' : 'Animate'}
-                </button>
               </div>
             </details>
             <div className="graph-controls-actions">

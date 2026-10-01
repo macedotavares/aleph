@@ -2283,14 +2283,16 @@ layout" clears them all.
 A frosted card at the top right, titled "Graph", folds away. It holds a
 "Search" field ("Find a node…") that highlights matching labels and tag
 names and frames them, the switches "Show tags" (off as the graph first
-opens: the tag rings and their dashed edges are hidden, the layout still
-holding them; a tagged block stays in view whatever it links to), "Show
-untagged" and "Always show labels", and the buttons "Zoom to fit" and
-"Reset layout". A Tuning section (temporary, while the graph's constants
+opens; a tagged block stays in view whatever it links to), "Show untagged"
+and "Always show labels", and the buttons "Zoom to fit" and "Reset layout".
+Flipping a switch re-arranges the graph, not just what is drawn: a hidden
+node leaves the forces and holds its spot, pinned, and the visible layout
+re-settles — tags cluster their blocks, so the layout without them is a
+different layout. A Tuning section (temporary, while the graph's constants
 are chosen) folds open to sliders — text fade threshold, node size, link
-thickness, centre, repel and link force, link distance — and Animate, which
-unpins the whole layout and runs it live under the sliders, keeping what it
-finds when stopped; the values persist locally. Search skips what the switches hide, and "Show in graph"
+thickness, centre, repel and link force, link distance. They act in real
+time: a force slider re-settles the layout as it moves, which then re-pins
+and saves, and the values persist locally. Search skips what the switches hide, and "Show in graph"
 on an untagged block turns "Show untagged" on. A badge at the bottom right
 reads "N nodes · M edges". The card's state and the camera last for the
 session.
