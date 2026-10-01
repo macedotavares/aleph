@@ -2251,10 +2251,11 @@ layout" clears them all.
 
 ### 12.6 Interaction
 
-- **Hover**: a tooltip with the label and the first tag ("Tag" for a tag);
-  once the pointer has rested on the node for a moment (120ms), it, its
-  neighbours and their edges fade into the accent, and the rest fades dim;
-  both fade back when the pointer leaves.
+- **Hover**: once the pointer has rested on a node for a moment (120ms),
+  a tooltip with the label and the first tag ("Tag" for a tag) comes up,
+  the node, its neighbours and their edges fade into the accent, and the
+  rest fades dim. The tooltip goes when the pointer leaves, and the rest
+  fades back.
 - **Alt+hover** on a block opens a preview: the node and its first level as
   real rows. It stays while the pointer is inside it; Escape closes it.
 - **A click** keeps the highlight; a click on empty canvas clears it. **A

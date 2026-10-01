@@ -623,7 +623,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           // The pointer is on the node it let go of.
           const src = event.sourceEvent as MouseEvent | undefined
           if (src) {
-            hovered = { node: d, x: src.clientX, y: src.clientY }
+            hovered = { node: d, x: src.clientX, y: src.clientY, previewing: false }
             setTooltip({ node: d, pageX: src.clientX, pageY: src.clientY })
           }
           applyHover(d.id)
@@ -823,7 +823,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     }
     nodeVeil.addEventListener('transitionend', onVeilFaded)
     // The highlight waits for the pointer to settle on a node, so a sweep
-    // across the graph doesn't light up every node it passes. Leaving waits
+    // across the graph doesn't light up every node it passes, and the
+    // tooltip comes with it, unless the Alt preview is up. Leaving waits
     // a little less, so a pointer on its way to the next node doesn't lift
     // the veils and drop them again in between.
     const HOVER_DELAY_MS = 120
@@ -838,13 +839,16 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       hoverTimer = window.setTimeout(() => {
         hoverTimer = 0
         applyHover(id)
+        if (id === null || hovered?.node.id !== id || hovered.previewing || draggingId !== null) return
+        setTooltip({ node: hovered.node, pageX: hovered.x, pageY: hovered.y })
       }, delay)
     }
     // The node under the pointer, so pressing Alt while already hovering
-    // opens the preview without having to move.
-    let hovered: { node: SimNode; x: number; y: number } | null = null
+    // opens the preview without having to move, and whether it has.
+    let hovered: { node: SimNode; x: number; y: number; previewing: boolean } | null = null
     function onAltDown(e: KeyboardEvent) {
       if (e.key !== 'Alt' || hovered === null || hovered.node.kind !== 'block') return
+      hovered.previewing = true
       showPreview(hovered.node.id, hovered.x, hovered.y)
     }
     window.addEventListener('keydown', onAltDown)
@@ -891,16 +895,17 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       g.addEventListener('pointerenter', (e) => {
         if (draggingId !== null) return
         const ev = e as PointerEvent
-        hovered = { node: n, x: ev.clientX, y: ev.clientY }
+        const previewing = ev.altKey && n.kind === 'block'
+        hovered = { node: n, x: ev.clientX, y: ev.clientY, previewing }
         hoverSoon(n.id, HOVER_DELAY_MS)
-        if (ev.altKey && n.kind === 'block') showPreview(n.id, ev.clientX, ev.clientY)
-        else setTooltip({ node: n, pageX: ev.clientX, pageY: ev.clientY })
+        if (previewing) showPreview(n.id, ev.clientX, ev.clientY)
       })
       g.addEventListener('pointermove', (e) => {
         if (draggingId !== null) return
         const ev = e as PointerEvent
         if (hovered) hovered = { ...hovered, x: ev.clientX, y: ev.clientY }
         if (ev.altKey && n.kind === 'block') {
+          if (hovered) hovered.previewing = true
           showPreview(n.id, ev.clientX, ev.clientY)
           return
         }
