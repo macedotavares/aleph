@@ -194,6 +194,7 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### App & settings
 
+- [ ] [IMPROVEMENT] Appearance settings: rename "Match System" to "Auto"; remove the angles and percentages from the top right of the pickers. Filed 2026-10-01.
 - [ ] [IMPROVEMENT] Every popover closes on a click outside it. Split from the calendar popover entry, filed 2026-09-30: "i think *all* popovers should. push back if you disagree."
   Claude, 2026-09-30, filing: agreed. The context menu, the pickers and the link label editor already listen for it, each on its own. One condition: a popover holding typed text (the link label editor) keeps or commits it when a click outside closes it. One dismiss rule in the overlay primitive (design-system D15) would cover every popover, the drag-region miss included.
 - [x] [FEATURE] Settings pane, with a sidebar of sections that leaves room for later additions. Start with Appearance: theme (dark / light / auto) and accent colour. The theme switch lives in the profile menu today and moves here. Suggest and plan other settings that are easy and relevant at this phase.
