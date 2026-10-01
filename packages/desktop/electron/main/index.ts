@@ -249,6 +249,10 @@ void app.whenReady().then(() => {
   if (!isFirstInstance) return
   buildAppMenu({
     rebuildIndex: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
+    openSettings: () => {
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      win?.webContents.send('aleph:open-settings')
+    },
   })
   createWindow()
   app.on('activate', () => {

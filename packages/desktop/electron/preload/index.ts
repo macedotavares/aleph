@@ -27,6 +27,16 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:graph-changed', listener)
   },
 
+  /**
+   * Hear the app menu's "Settings…" (main/menu.ts), whose Cmd+, accelerator
+   * the OS handles before the window sees the key. Returns the unsubscribe.
+   */
+  onOpenSettings(callback: () => void): () => void {
+    const listener = () => callback()
+    ipcRenderer.on('aleph:open-settings', listener)
+    return () => ipcRenderer.removeListener('aleph:open-settings', listener)
+  },
+
   getOrgPath: (): Promise<string> => ipcRenderer.invoke('aleph:get_org_path'),
   getWorkspaceStatus: (): Promise<{ path: string | null; status: string }> =>
     ipcRenderer.invoke('aleph:get_workspace_status'),

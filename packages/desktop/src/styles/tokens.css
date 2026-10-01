@@ -36,14 +36,33 @@
 :root {
   color-scheme: light;
 
+  /* ── The appearance knobs ──────────────────────────────────────────────
+     Settings → Appearance writes these four; everything chromatic below
+     derives from them (docs/plans/appearance-settings.md). `--chrome-h` is
+     the hue of the tinted neutrals and `--chrome-s` a multiplier on each
+     token's measured chroma, so one choice drives both themes and 1 is
+     exactly the palette as designed. The inks cap their share at 2× — a
+     chrome can be twice as tinted as designed before the text itself starts
+     reading as a colour. `--accent-c` is the light accent's chroma; every
+     accent step takes a fixed fraction of it, and the dark blocks scale and
+     rotate it the way the measured dark accent sits against the light one.
+     The lightnesses are not knobs: contrast lives there, so Aleph keeps
+     them. */
+  --chrome-h: 282;
+  --chrome-s: 1;
+  --accent-h: 272;
+  --accent-c: 0.189;
+
   /* ── Surfaces ──────────────────────────────────────────────────────────
      `ground` is the app behind everything; `surface` is anything raised off
-     it (sidebar, popovers, menus); `sunken` is anything you type into. */
-  --ground: #f7f7fa;
+     it (sidebar, popovers, menus); `sunken` is anything you type into.
+     `surface` stays paper-white whatever the tint: the ground carries the
+     colour, and the page the words sit on does not (direction rule 3). */
+  --ground: oklch(0.977 calc(var(--chrome-s) * 0.004) var(--chrome-h));
   --surface: #ffffff;
-  --surface-sunken: #f1f1f6;
-  --surface-hover: #f0f0f6;
-  --surface-active: #e8e8f2;
+  --surface-sunken: oklch(0.9596 calc(var(--chrome-s) * 0.0067) var(--chrome-h));
+  --surface-hover: oklch(0.9569 calc(var(--chrome-s) * 0.008) var(--chrome-h));
+  --surface-active: oklch(0.9339 calc(var(--chrome-s) * 0.0134) var(--chrome-h));
   /* The fill on the one selected row in a list of navigation rows. Mono on
      purpose — the accent is carried by the row's icon, and two accent
      treatments on the same row is one too many. Translucent, because it sits
@@ -60,26 +79,30 @@
   /* ── Ink ───────────────────────────────────────────────────────────────
      Blue-black rather than near-black. `ink` is the user's content and has
      the strongest contrast on the page by a clear margin. */
-  --ink: #15161e;
-  --ink-muted: #55576a;
-  --ink-faint: #8b8da2;
-  --ink-ghost: #b4b6c6;
+  --ink: oklch(0.2029 calc(min(var(--chrome-s), 2) * 0.016) var(--chrome-h));
+  --ink-muted: oklch(0.4622 calc(min(var(--chrome-s), 2) * 0.0309) var(--chrome-h));
+  --ink-faint: oklch(0.6488 calc(min(var(--chrome-s), 2) * 0.0312) var(--chrome-h));
+  --ink-ghost: oklch(0.7797 calc(min(var(--chrome-s), 2) * 0.0227) var(--chrome-h));
 
   /* ── Rules ─────────────────────────────────────────────────────────────
      Hairlines carry structure. They should be felt, not read. */
-  --rule: #e5e5ee;
-  --rule-strong: #d2d3e0;
+  --rule: oklch(0.9245 calc(var(--chrome-s) * 0.0121) var(--chrome-h));
+  --rule-strong: oklch(0.87 calc(var(--chrome-s) * 0.0178) var(--chrome-h));
 
   /* ── Accent ────────────────────────────────────────────────────────────
-     A deep lapis. Deliberately not the framework indigo it replaces, which
-     is bright enough to pull the eye off the text on every tagged row. */
-  --accent: #3b4ac4;
-  --accent-hover: #2f3ca6;
-  --accent-pressed: #27338c;
+     A deep lapis by default (#3b4ac4). Deliberately not the framework
+     indigo it replaces, which is bright enough to pull the eye off the text
+     on every tagged row. The fractions are the measured steps of that
+     palette: hover 0.895 of the accent's chroma, pressed 0.778, the washes
+     0.093 and 0.146, the edge 0.304 — so a user accent keeps the same
+     restraint. `--accent-on` stays literal because the lightness is fixed. */
+  --accent: oklch(0.475 var(--accent-c) var(--accent-h));
+  --accent-hover: oklch(0.4164 calc(var(--accent-c) * 0.895) var(--accent-h));
+  --accent-pressed: oklch(0.3713 calc(var(--accent-c) * 0.778) var(--accent-h));
   --accent-on: #ffffff;
-  --accent-wash: #eceefb;
-  --accent-wash-hover: #e0e4f8;
-  --accent-edge: #c3c9f2;
+  --accent-wash: oklch(0.9514 calc(var(--accent-c) * 0.093) var(--accent-h));
+  --accent-wash-hover: oklch(0.9218 calc(var(--accent-c) * 0.146) var(--accent-h));
+  --accent-edge: oklch(0.8447 calc(var(--accent-c) * 0.304) var(--accent-h));
 
   /* ── Status ────────────────────────────────────────────────────────────
      Muted enough to sit in a dense list without shouting. */
@@ -120,7 +143,11 @@
      `--tag-wash-mix` the chip's wash. Read through `--tag-tint`, which a
      tagged row or chip sets; unset, every rule falls back to the accent. */
   --tag-l: 0.50;
-  --tag-c: 0.10;
+  /* A chrome tinted past its designed chroma pulls the neutrals toward
+     colour, so the tags rise a step with it to keep standing apart from the
+     chrome. Hues and names never move: they are written into the user's
+     file for good. */
+  --tag-c: calc(0.10 + 0.012 * max(0, var(--chrome-s) - 1));
   --tag-red: oklch(var(--tag-l) var(--tag-c) 20);
   --tag-orange: oklch(var(--tag-l) var(--tag-c) 50);
   --tag-amber: oklch(var(--tag-l) var(--tag-c) 80);
@@ -321,30 +348,30 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --ground: #131419;
-  --surface: #1b1c23;
-  --surface-sunken: #0f1015;
-  --surface-hover: #23242d;
-  --surface-active: #2b2c37;
+  --ground: oklch(0.1924 calc(var(--chrome-s) * 0.0102) var(--chrome-h));
+  --surface: oklch(0.2285 calc(var(--chrome-s) * 0.0136) var(--chrome-h));
+  --surface-sunken: oklch(0.1743 calc(var(--chrome-s) * 0.0105) var(--chrome-h));
+  --surface-hover: oklch(0.2632 calc(var(--chrome-s) * 0.0168) var(--chrome-h));
+  --surface-active: oklch(0.2968 calc(var(--chrome-s) * 0.0199) var(--chrome-h));
   /* Deeper than the light scrim: on a dark page a 28% wash is barely there,
      and the dialog needs something to sit on. */
   --scrim: rgb(6 7 11 / 0.58);
 
-  --ink: #e9e9f2;
-  --ink-muted: #9ea0b4;
-  --ink-faint: #6b6d80;
-  --ink-ghost: #4e5061;
+  --ink: oklch(0.9366 calc(min(var(--chrome-s), 2) * 0.0121) var(--chrome-h));
+  --ink-muted: oklch(0.7106 calc(min(var(--chrome-s), 2) * 0.029) var(--chrome-h));
+  --ink-faint: oklch(0.5398 calc(min(var(--chrome-s), 2) * 0.0296) var(--chrome-h));
+  --ink-ghost: oklch(0.436 calc(min(var(--chrome-s), 2) * 0.028) var(--chrome-h));
 
-  --rule: #2a2b35;
-  --rule-strong: #3a3b48;
+  --rule: oklch(0.2923 calc(var(--chrome-s) * 0.0182) var(--chrome-h));
+  --rule-strong: oklch(0.3566 calc(var(--chrome-s) * 0.0225) var(--chrome-h));
 
-  --accent: #8b94f5;
-  --accent-hover: #a2a9f8;
-  --accent-pressed: #b4bafa;
+  --accent: oklch(0.7008 calc(var(--accent-c) * 0.749) calc(var(--accent-h) + 6));
+  --accent-hover: oklch(0.7597 calc(var(--accent-c) * 0.6) calc(var(--accent-h) + 6));
+  --accent-pressed: oklch(0.8071 calc(var(--accent-c) * 0.479) calc(var(--accent-h) + 6));
   --accent-on: #14151c;
-  --accent-wash: #22243a;
-  --accent-wash-hover: #2a2d45;
-  --accent-edge: #454a8f;
+  --accent-wash: oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6));
+  --accent-wash-hover: oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6));
+  --accent-edge: oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6));
 
   --danger: #f2788a;
   --danger-hover: #f79aa8;
@@ -358,7 +385,7 @@
      read as the same family. Measured: text on `--surface` 6.5 to 7.2:1;
      on the 14% wash 5.36 to 5.86. The steps rise with the surface. */
   --tag-l: 0.72;
-  --tag-c: 0.11;
+  --tag-c: calc(0.11 + 0.012 * max(0, var(--chrome-s) - 1));
   --tint-soft: 42%;
   --tint-press: 26%;
   --tag-wash-mix: 14%;
@@ -373,28 +400,28 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --ground: #131419;
-    --surface: #1b1c23;
-    --surface-sunken: #0f1015;
-    --surface-hover: #23242d;
-    --surface-active: #2b2c37;
+    --ground: oklch(0.1924 calc(var(--chrome-s) * 0.0102) var(--chrome-h));
+    --surface: oklch(0.2285 calc(var(--chrome-s) * 0.0136) var(--chrome-h));
+    --surface-sunken: oklch(0.1743 calc(var(--chrome-s) * 0.0105) var(--chrome-h));
+    --surface-hover: oklch(0.2632 calc(var(--chrome-s) * 0.0168) var(--chrome-h));
+    --surface-active: oklch(0.2968 calc(var(--chrome-s) * 0.0199) var(--chrome-h));
     --scrim: rgb(6 7 11 / 0.58);
 
-    --ink: #e9e9f2;
-    --ink-muted: #9ea0b4;
-    --ink-faint: #6b6d80;
-    --ink-ghost: #4e5061;
+    --ink: oklch(0.9366 calc(min(var(--chrome-s), 2) * 0.0121) var(--chrome-h));
+    --ink-muted: oklch(0.7106 calc(min(var(--chrome-s), 2) * 0.029) var(--chrome-h));
+    --ink-faint: oklch(0.5398 calc(min(var(--chrome-s), 2) * 0.0296) var(--chrome-h));
+    --ink-ghost: oklch(0.436 calc(min(var(--chrome-s), 2) * 0.028) var(--chrome-h));
 
-    --rule: #2a2b35;
-    --rule-strong: #3a3b48;
+    --rule: oklch(0.2923 calc(var(--chrome-s) * 0.0182) var(--chrome-h));
+    --rule-strong: oklch(0.3566 calc(var(--chrome-s) * 0.0225) var(--chrome-h));
 
-    --accent: #8b94f5;
-    --accent-hover: #a2a9f8;
-    --accent-pressed: #b4bafa;
+    --accent: oklch(0.7008 calc(var(--accent-c) * 0.749) calc(var(--accent-h) + 6));
+    --accent-hover: oklch(0.7597 calc(var(--accent-c) * 0.6) calc(var(--accent-h) + 6));
+    --accent-pressed: oklch(0.8071 calc(var(--accent-c) * 0.479) calc(var(--accent-h) + 6));
     --accent-on: #14151c;
-    --accent-wash: #22243a;
-    --accent-wash-hover: #2a2d45;
-    --accent-edge: #454a8f;
+    --accent-wash: oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6));
+    --accent-wash-hover: oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6));
+    --accent-edge: oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6));
 
     --danger: #f2788a;
     --danger-hover: #f79aa8;
@@ -404,7 +431,7 @@
     --ok: #62c39b;
 
     --tag-l: 0.72;
-    --tag-c: 0.11;
+    --tag-c: calc(0.11 + 0.012 * max(0, var(--chrome-s) - 1));
     --tint-soft: 42%;
     --tint-press: 26%;
     --tag-wash-mix: 14%;

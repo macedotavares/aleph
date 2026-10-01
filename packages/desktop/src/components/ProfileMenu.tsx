@@ -1,32 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ContextMenu } from './ContextMenu.js'
-import { THEME_LABELS, useTheme, type ThemePreference } from '../hooks/useTheme.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { MENU_SECTIONS, SECTION_LABELS } from '../lib/sections.js'
 import { SectionIcon } from './SectionIcon.js'
 import { Icon } from './Icon.js'
-
-const ORDER: ThemePreference[] = ['system', 'light', 'dark']
-
-// Fluent has no 16px drawing of the half-filled circle, so System takes the
-// 20px one.
-const ICONS: Record<ThemePreference, ReactElement> = {
-  system: <Icon name="dark_theme" size={20} className="app-menu-icon" />,
-  light: <Icon name="weather_sunny" size={16} className="app-menu-icon" />,
-  dark: <Icon name="weather_moon" size={16} className="app-menu-icon" />,
-}
 
 // Keep in step with `.app-menu`'s min-width in primitives.css. The menu is
 // anchored by its top-left corner, so lining its right edge up with the
 // button's means subtracting its own width.
 const MENU_WIDTH = 188
 
-/** Every entry the arrow keys walk: the sections, then the appearances. */
+/** Every entry the arrow keys walk: the sections, then Settings. */
 const ITEM = '[role="menuitem"], [role="menuitemradio"]'
 
 /**
  * The titlebar's profile button and its menu: the Library and Schema, which
- * the sidebar leaves out (`lib/sections.ts`), then the appearance.
+ * the sidebar leaves out (`lib/sections.ts`), then Settings.
  *
  * Reuses `ContextMenu` rather than introducing a second popup: it already
  * portals, clamps to the viewport, and closes on outside-click, scroll and
@@ -38,11 +27,10 @@ const ITEM = '[role="menuitem"], [role="menuitemradio"]'
  * without moving focus a keyboard user would have to tab through the whole
  * document to reach what they just opened.
  */
-export function ProfileMenu() {
+export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) {
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const { preference, setPreference } = useTheme()
   const { activeSection, navigateToSection } = useNavigationContext()
 
   const open = useCallback(() => {
@@ -132,32 +120,21 @@ export function ProfileMenu() {
               </button>
             ))}
             <div className="app-menu-separator" role="separator" />
-            {/* The heading is the group's accessible name, so it is announced
-                once as the name and skipped as content. */}
-            <div role="group" aria-label="Appearance">
-              <div className="app-menu-label" aria-hidden="true">
-                Appearance
-              </div>
-              {ORDER.map(option => (
-                <button
-                  key={option}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={preference === option}
-                  className={preference === option ? 'app-menu-item is-selected' : 'app-menu-item'}
-                  onClick={() => {
-                    setPreference(option)
-                    close()
-                  }}
-                >
-                  {ICONS[option]}
-                  {THEME_LABELS[option]}
-                  {preference === option && (
-                    <Icon name="checkmark" size={16} className="app-menu-check" />
-                  )}
-                </button>
-              ))}
-            </div>
+            {/* The theme switch lived here until the Settings pane took it
+                in, with the chrome tint and the accent beside it
+                (docs/plans/appearance-settings.md). */}
+            <button
+              type="button"
+              role="menuitem"
+              className="app-menu-item"
+              onClick={() => {
+                onOpenSettings()
+                close()
+              }}
+            >
+              <Icon name="dark_theme" size={20} className="app-menu-icon" />
+              Settings…
+            </button>
           </div>
         </ContextMenu>
       )}

@@ -24,6 +24,8 @@ const isMac = process.platform === 'darwin'
 export interface MenuActions {
   /** Build the open workspace's index again from its org file. */
   rebuildIndex: () => void
+  /** Open the Settings pane in the renderer (the app menu's Settings…). */
+  openSettings: () => void
 }
 
 export function buildAppMenu(actions: MenuActions): void {
@@ -34,6 +36,12 @@ export function buildAppMenu(actions: MenuActions): void {
       label: app.name,
       submenu: [
         { role: 'about' },
+        { type: 'separator' },
+        // The platform's own place and shortcut for settings. The renderer
+        // also listens for Cmd+, itself, but on macOS a menu accelerator is
+        // handled before the web contents sees the key (see the note above),
+        // so the menu owns the shortcut here and tells the window.
+        { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => actions.openSettings() },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },

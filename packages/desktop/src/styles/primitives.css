@@ -1201,6 +1201,130 @@
   margin-top: var(--space-5);
 }
 
+/* --- Settings pane (docs/plans/appearance-settings.md) --------------------
+   A floating panel over the live app, with NO scrim on purpose: what it
+   changes — the chrome tint, the accent — previews on the real window
+   behind it. Paint, stacking and the pop come from `.overlay-surface`; this
+   says only its geometry: a section rail beside a content column, centred
+   under the chrome band. */
+.settings-pane {
+  position: fixed;
+  top: calc(var(--chrome-band, 52px) + var(--space-7));
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: min(560px, calc(100vw - 2 * var(--space-7)));
+  max-height: calc(100vh - var(--chrome-band, 52px) - 2 * var(--space-7));
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  border-radius: var(--radius-lg);
+  transform-origin: top center;
+  overflow: hidden;
+}
+
+/* The section rail reuses the app menu's rows; it differs only in sitting
+   on the sunken surface, like a source list. */
+.settings-pane-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-4);
+  background: var(--surface-sunken);
+  border-right: 1px solid var(--rule);
+}
+
+.settings-pane-content {
+  position: relative;
+  padding: var(--space-6) var(--space-7) var(--space-6);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.settings-pane-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+
+.settings-pane-section-title {
+  font-size: var(--text-section);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-section);
+  color: var(--ink);
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-micro);
+  color: var(--ink-muted);
+}
+
+/* The current pick, as a quiet readout beside the label: degrees and
+   percent, a word the pad's thumb cannot say precisely. */
+.settings-field-value {
+  font-size: var(--text-small);
+  font-weight: var(--weight-normal);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-pane-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* --- Colour pad ------------------------------------------------------------
+   The one 2D control of Appearance: hue across, saturation up, lightness
+   fixed by Aleph. The canvas is painted by the component; the guardrail
+   region arrives as alpha on the canvas itself, so the sunken track shows
+   through what is not on offer. */
+.color-pad {
+  position: relative;
+  height: 112px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.color-pad:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.color-pad-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.color-pad-thumb {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgb(21 22 30 / 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 /* --- Segmented control ---------------------------------------------------
    A row of mutually exclusive options on a sunken track, the selected one
    raised by surface colour alone. No box-shadow: a lift here would read as a

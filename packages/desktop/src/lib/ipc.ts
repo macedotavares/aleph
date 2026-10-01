@@ -61,6 +61,7 @@ declare global {
     aleph: {
       invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
       onGraphChanged(callback: () => void): () => void
+      onOpenSettings(callback: () => void): () => void
       getOrgPath(): Promise<string>
       getWorkspaceStatus(): Promise<{ path: string | null; status: string }>
       setWorkspacePath(path: string): Promise<void>
@@ -83,6 +84,16 @@ function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> 
 /** Called after any write in the main process. Returns the unsubscribe. */
 export function onGraphChanged(callback: () => void): () => void {
   return window.aleph.onGraphChanged(callback)
+}
+
+/** The app menu's "Settings…" (and its Cmd+,). Returns the unsubscribe. */
+export function onOpenSettings(callback: () => void): () => void {
+  try {
+    return window.aleph.onOpenSettings(callback)
+  } catch {
+    // No bridge under test; the renderer's own listener still serves Cmd+,.
+    return () => {}
+  }
 }
 
 export async function getOrgPath(): Promise<string> {

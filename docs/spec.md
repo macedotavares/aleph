@@ -2345,10 +2345,11 @@ scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left
 "Profile and settings" on the right. The traffic lights sit in the sidebar's
 top strip, and the gap they need opens and closes with the sidebar.
 
-**The profile menu** holds Library and Schema, then "Appearance": "Match
-system", "Light", "Dark". Library and Schema moved here on 2026-09-26, on
-trial. A settings pane with sections, starting with Appearance, is an open
-item.
+**The profile menu** holds Library and Schema, then "Settings…". Library and
+Schema moved here on 2026-09-26, on trial. Settings (also Cmd+,) opens the
+Settings pane: a floating panel with a section rail, Appearance first and
+alone for now (2026-10-01, `docs/plans/appearance-settings.md`). It casts no
+scrim, since the app behind it previews what it changes.
 
 **Native menus**: Aleph, File, Edit, View, Window and Help. The Edit menu
 leaves out Undo and Redo on purpose (§11.6).
@@ -2358,9 +2359,18 @@ Cmd+A. Every `title` in the app shows in its own tooltip.
 
 ### 13.4 Appearance
 
-Light and dark, following the system by default, with the choice in the
-profile menu, applied before the first paint and passed to the system so
-native controls match. Motion follows `prefers-reduced-motion`: travel and
+Light and dark, following the system by default, with the choice in
+Settings → Appearance, applied before the first paint and passed to the
+system so native controls match. The same section holds the chrome tint and
+the accent, each one 2D pad (hue across, saturation up, Aleph fixing every
+lightness): one choice drives both themes, every chromatic token derives
+from it live, guardrails keep the pair readable by pulling the other value
+to the nearest valid point, and the twelve tag colours keep their hues and
+names, rising a step in chroma under a saturated chrome. "Use defaults"
+restores the designed palette; "Revert", what the pane opened with. The
+choice persists locally, like the theme, and never enters the org file
+(`docs/plans/appearance-settings.md`). Motion follows
+`prefers-reduced-motion`: travel and
 scale stop, and fades stay, short. Menus, pickers and dialogs grow from where
 they were opened and fade back towards it as they close. Tokens, primitives
 and the motion language are in `docs/design-system.md`.

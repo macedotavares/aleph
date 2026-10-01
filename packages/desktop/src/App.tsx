@@ -8,6 +8,8 @@ import { SidebarPinnedSection } from './components/SidebarPinnedTree.js'
 import { SchemaSwitcher } from './components/SchemaSwitcher.js'
 import { WorkspaceSetup } from './components/WorkspaceSetup.js'
 import { ProfileMenu } from './components/ProfileMenu.js'
+import { SettingsPane } from './components/settings/SettingsPane.js'
+import { onOpenSettings as onOpenSettingsFromMenu } from './lib/ipc.js'
 import {
   NavigationProvider,
   SEGMENT_ROOT,
@@ -44,10 +46,12 @@ function MainTitlebar({
   sidebarOpen,
   onToggleSidebar,
   scrolled,
+  onOpenSettings,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
   scrolled: boolean
+  onOpenSettings: () => void
 }) {
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection } =
     useNavigationContext()
@@ -105,7 +109,7 @@ function MainTitlebar({
       </div>
       <div className="main-titlebar-drag" />
       <div className="main-titlebar-right">
-        <ProfileMenu />
+        <ProfileMenu onOpenSettings={onOpenSettings} />
       </div>
     </div>
   )
@@ -517,6 +521,26 @@ export default function App() {
 
 function AppShell({ workspacePath }: { workspacePath: string | null }) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  // The Settings pane, opened by Cmd+, (the platform's own shortcut) and
+  // from the profile menu. It floats over the live app with no scrim: what
+  // it changes — the chrome tint, the accent — previews on the real window.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  useEffect(() => {
+    // On macOS the app menu owns the Cmd+, accelerator and sends this
+    // instead; the keydown below serves everywhere the menu doesn't.
+    const unsubscribe = onOpenSettingsFromMenu(() => setSettingsOpen(o => !o))
+    function onKeyDown(e: KeyboardEvent) {
+      if (isModKey(e) && !e.shiftKey && !e.altKey && e.key === ',') {
+        e.preventDefault()
+        setSettingsOpen(o => !o)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      unsubscribe()
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
   const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredWidth)
   // Everything positioned off `--sidebar-width` animates, for the open/close
   // slide. While the edge is being DRAGGED that same animation is a lag — see
@@ -597,7 +621,9 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen(o => !o)}
           scrolled={scrolled}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
+        {settingsOpen && <SettingsPane onClose={() => setSettingsOpen(false)} />}
         <main className="app-main" ref={mainRef} onScroll={onMainScroll}>
           <div className="app-main-inner">
             <AppContent />
