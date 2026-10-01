@@ -1211,6 +1211,10 @@
    rail beside a content column, centred under the chrome band until
    dragged. */
 .settings-pane {
+  /* The deepest of the three shadows, over the floor's --shadow-md: this is
+     the largest floating surface in the app, a window rather than a
+     popover, and the md shadow reads flat at this size. */
+  box-shadow: var(--shadow-lg);
   position: fixed;
   top: calc(var(--chrome-band, 52px) + var(--space-7));
   left: 0;
