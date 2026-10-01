@@ -1218,21 +1218,22 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     svgSel.call(zoomBehavior)
 
     // Wheel gestures, the way Obsidian's graph reads them (TASKS.md,
-    // 2026-10-01). A pinch (Chromium reports it as wheel + `ctrlKey`) and a
-    // MOUSE WHEEL both zoom around the pointer; a trackpad two-finger swipe
-    // pans. The two arrive as the same event, so a wheel is told apart by
-    // its shape: a notched mouse reports `wheelDeltaY` in whole 120-unit
-    // ticks with an integer vertical delta and no horizontal one, where a
-    // trackpad reports fractional, often two-axis deltas (and line/page
-    // `deltaMode` only ever comes from a wheel). A swipe can land on that
-    // shape by chance — an exactly-vertical step whose delta divides evenly
-    // — and zooms for that one event; accepted, with Miguel's eyes open.
-    // Click and drag stay with d3-zoom.
+    // 2026-10-01): any vertical scroll ZOOMS around the pointer — mouse
+    // wheel and two-finger swipe alike — and panning is dragging (the
+    // canvas, or the middle button from anywhere). A first build tried to
+    // tell a notched wheel from a swipe by its event shape and keep
+    // swipe-pan; real mice with smoothed drivers fell outside it, and
+    // Miguel had accepted the trade from the start, so the shape test now
+    // only picks the zoom CURVE: whole 120-unit ticks zoom per notch (macOS
+    // accelerates the pixel delta, so a slow deliberate notch would barely
+    // move a pixel-based zoom), and continuous input zooms by its pixels.
+    // A horizontal-dominant scroll still pans sideways, which keeps the
+    // wheel tilt and Shift+scroll useful.
     function wheelTicks(e: WheelEvent): number {
       const wdy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
       if (e.deltaMode !== 0) return e.deltaY === 0 ? 0 : -Math.sign(e.deltaY)
       if (typeof wdy !== 'number' || wdy === 0 || wdy % 120 !== 0) return 0
-      if (e.deltaX !== 0 || !Number.isInteger(e.deltaY)) return 0
+      if (!Number.isInteger(e.deltaY)) return 0
       return wdy / 120
     }
     function onWheel(e: WheelEvent) {
@@ -1249,15 +1250,18 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         zoomBehavior.scaleBy(svgSel, Math.pow(2, -step * 0.01), point)
         return
       }
+      if (Math.abs(dx) > Math.abs(dy)) {
+        const k = zoomTransform(svgEl).k
+        zoomBehavior.translateBy(svgSel, -dx / k, 0)
+        return
+      }
       const ticks = wheelTicks(e)
       if (ticks !== 0) {
-        // Per notch, not per pixel: macOS accelerates `deltaY`, so a slow
-        // deliberate notch would barely move a pixel-based zoom.
         zoomBehavior.scaleBy(svgSel, Math.pow(1.18, ticks), point)
         return
       }
-      const k = zoomTransform(svgEl).k
-      zoomBehavior.translateBy(svgSel, -dx / k, -dy / k)
+      const step = Math.max(-50, Math.min(50, dy))
+      zoomBehavior.scaleBy(svgSel, Math.pow(2, -step * 0.01), point)
     }
     svgEl.addEventListener('wheel', onWheel, { passive: false })
 

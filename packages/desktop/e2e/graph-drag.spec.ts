@@ -164,11 +164,12 @@ test('a middle-button drag pans the graph, from a node too', async () => {
   }
 })
 
-test('a mouse wheel zooms, a trackpad swipe pans', async () => {
-  // The two arrive as the same event; GraphView tells them apart by shape
-  // (whole 120-unit wheel ticks, integer vertical delta, no horizontal one).
-  // The harness emits exactly those shapes: an integer vertical wheel is a
-  // notched mouse, a fractional delta is a swipe.
+test('any vertical scroll zooms; a horizontal-dominant one pans sideways', async () => {
+  // The way Obsidian reads a graph: wheel and two-finger swipe alike zoom
+  // around the pointer, and panning is dragging. A notched wheel (whole
+  // 120-unit ticks, integer delta) zooms per notch; continuous input zooms
+  // by its pixels; a scroll that is mostly horizontal pans, which keeps the
+  // wheel tilt and Shift+scroll useful.
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -186,18 +187,24 @@ test('a mouse wheel zooms, a trackpad swipe pans', async () => {
     await page.mouse.move(700, 450)
 
     const rest = await camera()
-    // Wheel up, as a notched mouse reports it: the camera zooms in.
+    // A notched mouse wheel, up: zoom in, a full notch's worth.
     await page.mouse.wheel(0, -120)
     await page.waitForTimeout(200)
-    const zoomed = await camera()
-    expect(zoomed.k).toBeGreaterThan(rest.k * 1.1)
+    const notched = await camera()
+    expect(notched.k).toBeGreaterThan(rest.k * 1.1)
 
-    // A swipe's fractional delta: the camera pans and the zoom holds.
-    await page.mouse.wheel(60.5, -40.5)
+    // A trackpad swipe's fractional vertical delta zooms too.
+    await page.mouse.wheel(0.4, -40.5)
+    await page.waitForTimeout(200)
+    const swiped = await camera()
+    expect(swiped.k).toBeGreaterThan(notched.k * 1.05)
+
+    // Mostly-horizontal input pans sideways and holds the zoom.
+    await page.mouse.wheel(80.5, 10.5)
     await page.waitForTimeout(200)
     const panned = await camera()
-    expect(panned.k).toBeCloseTo(zoomed.k, 5)
-    expect(panned.x).not.toBeCloseTo(zoomed.x, 1)
+    expect(panned.k).toBeCloseTo(swiped.k, 5)
+    expect(panned.x).not.toBeCloseTo(swiped.x, 1)
   } finally {
     await ws.close()
   }
