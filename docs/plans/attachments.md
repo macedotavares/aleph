@@ -152,11 +152,7 @@ The folder stays readable to a human and to Emacs.
 4. **Preview cap** — 280px height, a design-system token; full size in
    the lightbox.
 
-## Open
-
-- **Where a resized width persists.** The thumb sets a width per image
-  row. Recommended: a local convenience in SQLite beside graph
-  positions — it is view layout, and the org file stays clean. The
-  alternative, a drawer key (`:IMAGE_WIDTH:`), travels with the file
-  and survives an index rebuild, at the cost of a Aleph-only key in
-  every resized block's drawer.
+5. **Where a resized width persists** (user, 2026-10-02) — a local
+   convenience in SQLite beside graph positions. View layout; the org
+   file stays clean Org, and a full index rebuild returns images to the
+   default size.
