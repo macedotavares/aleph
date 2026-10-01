@@ -59,10 +59,12 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
   }
 })
 
-// Filed 2026-10-01: holding a node still sent its neighbours flying about,
-// and a drag left them wiggling after the release. A press moves nothing
-// now, and a drag carries each neighbour a share of the way (here half:
-// every node of the ring has two links), easing in without overshoot.
+// Filed 2026-10-01, twice: holding a node still sent its neighbours flying
+// about; then, once the drag stopped touching the simulation, it stopped
+// reaching anything else, and a node could be dropped on top of another.
+// Now the simulation runs during a drag, anchored: a press still moves
+// nothing, the drag tugs past the node itself, collision keeps nodes off
+// each other, and everything is at rest soon after the release.
 const positions = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {
     const out: Record<string, [number, number]> = {}
@@ -73,7 +75,7 @@ const positions = (page: import('@playwright/test').Page) =>
     return out
   })
 
-test('a press moves nothing, and a drag carries each neighbour half the way without overshoot', async () => {
+test('a press moves nothing, a drag reaches past the node, and a drop on another node overlaps nothing', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
@@ -81,8 +83,6 @@ test('a press moves nothing, and a drag carries each neighbour half the way with
     const node = page.locator(`[data-graph-node="${id(1)}"]`)
     await expect(node).toBeVisible()
     await page.waitForTimeout(2500) // the layout settles
-    const neighbours = [id(2), id(6)]
-    const others = [id(3), id(4), id(5)]
 
     const box = (await node.locator('circle').boundingBox())!
     const x = box.x + box.width / 2
@@ -99,40 +99,36 @@ test('a press moves nothing, and a drag carries each neighbour half the way with
     await page.mouse.up()
     await page.waitForTimeout(400)
 
-    // Sample the neighbours' distance from where they started, every frame.
-    const trace = page.evaluate((ids) => new Promise<Record<string, number[]>>(res => {
-      const out: Record<string, number[]> = {}
-      const start: Record<string, [number, number]> = {}
-      const read = (k: string) => {
-        const m = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(document.querySelector(`[data-graph-node="${k}"]`)!.getAttribute('transform') ?? '')!
-        return [Number(m[1]), Number(m[2])] as [number, number]
-      }
-      for (const k of ids) { start[k] = read(k); out[k] = [] }
-      const end = performance.now() + 1500
-      const tick = (t: number) => {
-        for (const k of ids) { const p = read(k); out[k]!.push(Math.hypot(p[0] - start[k]![0], p[1] - start[k]![1])) }
-        if (t < end) requestAnimationFrame(tick); else res(out)
-      }
-      requestAnimationFrame(tick)
-    }), neighbours)
+    // Drag N1 onto its neighbour N2 and drop it right there.
+    const n2 = (await page.locator(`[data-graph-node="${id(2)}"] circle`).boundingBox())!
+    const tx = n2.x + n2.width / 2
+    const ty = n2.y + n2.height / 2
     await page.mouse.down()
-    for (let i = 1; i <= 12; i++) await page.mouse.move(x + i * 10, y + i * 4)
+    for (let i = 1; i <= 12; i++) await page.mouse.move(x + ((tx - x) * i) / 12, y + ((ty - y) * i) / 12)
     await page.mouse.up()
-    const paths = await trace
-    const after = await positions(page)
+    await page.waitForTimeout(2000) // the simulation cools and re-pins
 
+    const after = await positions(page)
     const moved = (k: string) => Math.hypot(after[k]![0] - before[k]![0], after[k]![1] - before[k]![1])
-    const dragged = moved(id(1))
-    expect(dragged).toBeGreaterThan(20)
-    for (const k of neighbours) {
-      expect(Math.abs(moved(k) - dragged / 2)).toBeLessThan(1)
-      expect(Math.max(...paths[k]!)).toBeLessThan(dragged / 2 + 0.5)
+    expect(moved(id(1))).toBeGreaterThan(10)
+    // The drag reached past the dragged node itself.
+    const others = [2, 3, 4, 5, 6].filter(n => moved(id(n)) > 1)
+    expect(others.length).toBeGreaterThan(0)
+    // Nothing rests on another node: the drop landed on N2, and collision
+    // pushed it out from under.
+    const ids = Object.keys(after)
+    for (let a = 0; a < ids.length; a++) {
+      for (let b = a + 1; b < ids.length; b++) {
+        const A = after[ids[a]!]!
+        const B = after[ids[b]!]!
+        expect(Math.hypot(A[0] - B[0], A[1] - B[1]), `${ids[a]} rests on ${ids[b]}`).toBeGreaterThan(8)
+      }
     }
-    for (const k of others) expect(moved(k)).toBeLessThan(0.01)
-    // At rest well before the trace ended.
-    for (const k of neighbours) {
-      const tail = paths[k]!.slice(-20)
-      expect(Math.max(...tail) - Math.min(...tail)).toBeLessThan(0.01)
+    // And everything is at rest: two reads apart agree.
+    await page.waitForTimeout(300)
+    const later = await positions(page)
+    for (const k of ids) {
+      expect(Math.hypot(later[k]![0] - after[k]![0], later[k]![1] - after[k]![1])).toBeLessThan(0.05)
     }
   } finally {
     await ws.close()

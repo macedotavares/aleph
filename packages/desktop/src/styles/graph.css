@@ -501,6 +501,57 @@
   color: var(--ink-faint);
 }
 
+/* Tuning (temporary, TASKS.md 2026-10-01): the graph's constants as
+   sliders while their values are being chosen, and Animate, which runs the
+   layout live under them. */
+.graph-tuning {
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+}
+
+.graph-tuning-summary {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.graph-tuning-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.graph-tuning-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.graph-tuning-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.graph-tuning-value {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-tuning-slider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.graph-controls-action--active,
+.graph-controls-action--active .icon {
+  color: var(--color-accent);
+}
+
 .graph-controls-action--danger:hover {
   color: var(--color-error);
 }

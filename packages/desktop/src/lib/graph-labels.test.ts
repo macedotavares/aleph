@@ -59,6 +59,12 @@ describe('labelOpacity', () => {
     expect(labelOpacity(LABEL_MIN_ZOOM * 1.2, 0)).toBe(1)
   })
 
+  it('takes a tunable floor', () => {
+    expect(labelOpacity(1.5, 0, 1.5)).toBe(0)
+    expect(labelOpacity(1.8, 0, 1.5)).toBe(1)
+    expect(labelOpacity(0.3, 0, 0.25)).toBe(1)
+  })
+
   it('never shows a label with no room', () => {
     expect(labelOpacity(16, Infinity)).toBe(0)
   })

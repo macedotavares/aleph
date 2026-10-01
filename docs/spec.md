@@ -2239,15 +2239,17 @@ accent where there is none, and the rest fades dim.
 
 ### 12.5 Layout
 
-d3-force, with link, charge and collision forces. On first open, nodes are
-placed from a hash of their ID, so the same workspace opens the same way.
-Positions are saved when the layout settles, and a saved node is pinned where
-it was; a new node starts at the centre of its placed neighbours. Dragging a
-node moves it with the pointer, and each neighbour a share of the way:
-all of it for a neighbour linked to nothing else, half for one with two
-links, and so on. The neighbours ease after it and come to rest soon after
-the drop, and everything moved is saved. A press that doesn't move moves
-nothing.
+d3-force, with link, charge and collision forces; collision keeps the discs
+apart, and labels make their own room by zoom (§12.6). On first open, nodes
+are placed from a hash of their ID, so the same workspace opens the same
+way. Positions are saved when the layout settles, and a saved node is pinned
+where it was; a new node starts at the centre of its placed neighbours.
+Dragging a node runs the simulation around it: its links tug the
+neighbours, a neighbour's neighbours follow more softly, and collision
+shoves whatever the drag passes over, so a node can never come to rest on
+another. The rest of the graph stays pinned, and a drag never drifts the
+layout. On release everything settles, re-pins and what moved is saved. A
+press that doesn't move moves nothing.
 
 Positions live in the index, keyed by block ID, so they survive a reload, a
 rebuild and a workspace switch, and are lost only with the index. "Reset
@@ -2284,7 +2286,11 @@ names and frames them, the switches "Show tags" (off as the graph first
 opens: the tag rings and their dashed edges are hidden, the layout still
 holding them; a tagged block stays in view whatever it links to), "Show
 untagged" and "Always show labels", and the buttons "Zoom to fit" and
-"Reset layout". Search skips what the switches hide, and "Show in graph"
+"Reset layout". A Tuning section (temporary, while the graph's constants
+are chosen) folds open to sliders — text fade threshold, node size, link
+thickness, centre, repel and link force, link distance — and Animate, which
+unpins the whole layout and runs it live under the sliders, keeping what it
+finds when stopped; the values persist locally. Search skips what the switches hide, and "Show in graph"
 on an untagged block turns "Show untagged" on. A badge at the bottom right
 reads "N nodes · M edges". The card's state and the camera last for the
 session.

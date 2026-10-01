@@ -5,6 +5,8 @@ import {
   forceLink,
   forceManyBody,
   forceSimulation,
+  forceX,
+  forceY,
   type Simulation,
   type SimulationNodeDatum,
   type SimulationLinkDatum,
@@ -24,6 +26,7 @@ import {
   GRAPH_ZOOM_MAX,
   GRAPH_ZOOM_MIN,
   LABEL_ASCENT_EM,
+  LABEL_MIN_ZOOM,
   LABEL_GAP_EM,
   LABEL_LINE_EM,
   LABEL_REF_PX,
@@ -201,16 +204,9 @@ function nodeRadius(node: GraphNode): number {
   return Math.min(cap, Math.max(base, r))
 }
 
-// Half a label's width at zoom 1, so the collision force below can leave
-// room for it: a layout made from scratch then has its labels readable from
-// about zoom 1, and zooming in only adds room, since a label keeps its
-// screen size while the space around it stretches. A very long title is
-// clamped so it doesn't blow out spacing for the whole graph.
+// A character's rough width at the labels' reference size — the fallback
+// measurer when a canvas context isn't available.
 const AVG_LABEL_CHAR_PX = 6
-function labelHalfWidth(label: string): number {
-  const len = Math.min(label.length, 22)
-  return (len * AVG_LABEL_CHAR_PX) / 2
-}
 
 function seedPosition(id: string, w: number, h: number): { x: number; y: number } {
   const hash = hashString(id)
@@ -234,6 +230,50 @@ interface TooltipState {
 // at module scope so coming back to the section restores them. Cleared
 // only on app restart — durable cross-session persistence (localStorage,
 // SQLite) is not requested yet.
+// The tuning sliders (TASKS.md, 2026-10-01): the graph's constants, exposed
+// Obsidian-style while their values are being chosen, and probably removed
+// once they settle. `fadeZoom` is the zoom below which no label shows; the
+// rest are the simulation's forces and the drawing's sizes. The defaults are
+// today's behaviour, and the values persist locally so a tuning session
+// survives a relaunch.
+interface GraphTuning {
+  fadeZoom: number
+  nodeSize: number
+  linkWidth: number
+  centreForce: number
+  repelForce: number
+  linkForce: number
+  linkDistance: number
+}
+const DEFAULT_TUNING: GraphTuning = {
+  fadeZoom: LABEL_MIN_ZOOM,
+  nodeSize: 1,
+  linkWidth: 1,
+  centreForce: 0,
+  repelForce: 7.3,
+  linkForce: 0.4,
+  linkDistance: 70,
+}
+const TUNING_KEY = 'graph-tuning'
+function loadTuning(): GraphTuning {
+  try {
+    const raw = globalThis.localStorage?.getItem(TUNING_KEY)
+    if (raw) return { ...DEFAULT_TUNING, ...(JSON.parse(raw) as Partial<GraphTuning>) }
+  } catch {
+    // Unreadable or unavailable; the defaults stand.
+  }
+  return { ...DEFAULT_TUNING }
+}
+const TUNING_SLIDERS: Array<{ key: keyof GraphTuning; label: string; min: number; max: number; step: number }> = [
+  { key: 'fadeZoom', label: 'Text fade threshold', min: 0.2, max: 3, step: 0.05 },
+  { key: 'nodeSize', label: 'Node size', min: 0.5, max: 3, step: 0.05 },
+  { key: 'linkWidth', label: 'Link thickness', min: 0.5, max: 3, step: 0.05 },
+  { key: 'centreForce', label: 'Centre force', min: 0, max: 1, step: 0.01 },
+  { key: 'repelForce', label: 'Repel force', min: 0, max: 20, step: 0.25 },
+  { key: 'linkForce', label: 'Link force', min: 0, max: 1, step: 0.01 },
+  { key: 'linkDistance', label: 'Link distance', min: 30, max: 400, step: 2 },
+]
+
 const persistedGraphState = {
   panelOpen: true,
   // Off on first load (TASKS.md, 2026-09-30): the graph opens on the nodes
@@ -243,6 +283,7 @@ const persistedGraphState = {
   alwaysShowLabels: false,
   searchQuery: '',
   camera: null as { k: number; x: number; y: number } | null,
+  tuning: loadTuning(),
 }
 
 interface GraphViewProps {
@@ -360,6 +401,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
   const [alwaysShowLabels, setAlwaysShowLabels] = useState(() => persistedGraphState.alwaysShowLabels)
   const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
+  // The tuning sliders and the Animate toggle (module comment above). The
+  // build effect reads the values through the ref and exposes the two
+  // imperative appliers.
+  const [tuning, setTuning] = useState<GraphTuning>(() => persistedGraphState.tuning)
+  const tuningRef = useRef(tuning)
+  const applyTuningRef = useRef<(() => void) | null>(null)
+  const [animating, setAnimatingState] = useState(false)
+  const animateRef = useRef<((on: boolean) => void) | null>(null)
   // The switches, for the build effect's label placement, which runs
   // outside React.
   const visibilityRef = useRef({ showTags, showUntagged })
@@ -389,6 +438,19 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     visibilityRef.current = { showTags, showUntagged }
     placeLabelsRef.current?.()
   }, [showTags, showUntagged])
+  useEffect(() => {
+    tuningRef.current = tuning
+    persistedGraphState.tuning = tuning
+    try {
+      localStorage.setItem(TUNING_KEY, JSON.stringify(tuning))
+    } catch {
+      // Nowhere to keep it; the session still has the values.
+    }
+    applyTuningRef.current?.()
+  }, [tuning])
+  useEffect(() => {
+    animateRef.current?.(animating)
+  }, [animating])
 
   const handleResetLayout = async () => {
     await localDataService.clearGraphPositions()
@@ -505,8 +567,6 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const gradientEls: (SVGLinearGradientElement | null)[] = []
     const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
     const adjacency = new Map<string, Set<string>>()
-    // Each node's edges, by index, for repainting only what a drag moves.
-    const incidentEdges = new Map<string, number[]>()
     function linkAdjacency(a: string, b: string) {
       if (!adjacency.has(a)) adjacency.set(a, new Set())
       adjacency.get(a)!.add(b)
@@ -541,11 +601,6 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       edgeEndpoints.push({ sourceId, targetId })
       linkAdjacency(sourceId, targetId)
       linkAdjacency(targetId, sourceId)
-      for (const id of [sourceId, targetId]) {
-        const list = incidentEdges.get(id)
-        if (list) list.push(lineEls.length - 1)
-        else incidentEdges.set(id, [lineEls.length - 1])
-      }
     }
 
     // Drag wiring — declared here so the per-node creation loop below can
@@ -563,109 +618,87 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     // highlight and the tooltip stays away.
     let draggingId: string | null = null
 
-    // Dragging a node (TASKS.md, 2026-10-01). It follows the pointer, and
-    // each neighbour follows a share of the way: all of it for a neighbour
-    // linked to nothing else, half for one with two links, and so on, which
-    // is where its links' springs would come to rest with the rest of the
-    // layout held still. A neighbour eases toward that point, so nothing
-    // overshoots, and settles soon after the release. The simulation stays
-    // out of it: unpinned under a heated simulation, the neighbours fought
-    // a layout denser than the collision force allows and flew about, ten
-    // thousand world units each in a second's hold on showoff.org, without
-    // the pointer moving at all. Nothing happens until the press moves.
-    const FOLLOW_EASE_MS = 50
-    interface Follow {
-      node: SimNode
-      x0: number
-      y0: number
-      tx: number
-      ty: number
-      neighbours: Array<{ n: SimNode; x0: number; y0: number; share: number }>
-      edges: number[]
-      released: boolean
-    }
-    let follow: Follow | null = null
-    let followFrame = 0
-    let followLast = 0
-    function startFollow(d: SimNode) {
-      if (follow) finishFollow()
-      const neighbours: Follow['neighbours'] = []
-      const edges = new Set<number>(incidentEdges.get(d.id) ?? [])
-      for (const nid of adjacency.get(d.id) ?? []) {
-        const n = simNodesById.get(nid)
-        if (!n) continue
-        neighbours.push({ n, x0: n.x ?? 0, y0: n.y ?? 0, share: 1 / Math.max(1, adjacency.get(nid)?.size ?? 1) })
-        for (const i of incidentEdges.get(nid) ?? []) edges.add(i)
+    // Dragging a node (TASKS.md, 2026-10-01). The simulation runs, so the
+    // drag reaches past the node itself: its links tug the neighbours,
+    // collision shoves whatever it passes over — a node can never come to
+    // rest on top of another — and they pass it on through their own links.
+    // What keeps it calm, where a drag once sent nodes flying without the
+    // pointer even moving: nothing happens until the press moves, the
+    // collision radius is the disc plus a hair (labels make their own room
+    // by zoom now, so the layout no longer reserves it), no velocity is
+    // injected, and the drag loosens only its own neighbourhood: a
+    // neighbour is nearly free, a neighbour's neighbour anchored softly to
+    // where it stood, and the rest of the graph stays pinned — anchoring it
+    // instead let one drag slide the whole cloud ~14 units on showoff.org,
+    // and the layout is the user's to keep. A pinned node the drag comes
+    // near unpins on proximity, so collision can push it out from under.
+    // On release the simulation cools, everything re-pins where it settled,
+    // and what moved is saved.
+    const ANCHOR_BY_HOP = [0, 0.1, 0.8] as const
+    const ANCHOR_FAR = 2.2
+    const ANCHOR_LOOSENED = 0.8
+    const anchorX = new Float64Array(simNodes.length)
+    const anchorY = new Float64Array(simNodes.length)
+    const anchorK = new Float64Array(simNodes.length)
+    const indexOf = new Map<string, number>()
+    simNodes.forEach((n, i) => indexOf.set(n.id, i))
+    let anchorsOn = false
+    function snapshotPositions() {
+      for (let i = 0; i < simNodes.length; i++) {
+        anchorX[i] = simNodes[i]!.x ?? 0
+        anchorY[i] = simNodes[i]!.y ?? 0
       }
-      const x0 = d.x ?? 0
-      const y0 = d.y ?? 0
-      follow = { node: d, x0, y0, tx: x0, ty: y0, neighbours, edges: [...edges], released: false }
     }
-    function kickFollow() {
-      if (followFrame !== 0) return
-      followLast = performance.now()
-      followFrame = requestAnimationFrame(stepFollow)
-    }
-    function stepFollow(t: number) {
-      followFrame = 0
-      const f = follow
-      if (!f) return
-      const ease = 1 - Math.exp(-Math.min(64, Math.max(1, t - followLast)) / FOLLOW_EASE_MS)
-      followLast = t
-      f.node.x = f.node.fx = f.tx
-      f.node.y = f.node.fy = f.ty
-      const dx = f.tx - f.x0
-      const dy = f.ty - f.y0
-      let moving = false
-      for (const nb of f.neighbours) {
-        const gx = nb.x0 + dx * nb.share
-        const gy = nb.y0 + dy * nb.share
-        let x = nb.n.x ?? gx
-        let y = nb.n.y ?? gy
-        x += (gx - x) * ease
-        y += (gy - y) * ease
-        if (Math.abs(gx - x) < 0.05 && Math.abs(gy - y) < 0.05) {
-          x = gx
-          y = gy
-        } else {
-          moving = true
+    // Marks the drag's neighbourhood in `anchorK` and unpins it; the rest
+    // keeps ANCHOR_FAR, which here means "left pinned".
+    function loosenNeighbourhood(from: SimNode) {
+      anchorK.fill(ANCHOR_FAR)
+      let ring = [from.id]
+      anchorK[indexOf.get(from.id)!] = ANCHOR_BY_HOP[0]
+      for (let hop = 1; hop < ANCHOR_BY_HOP.length; hop++) {
+        const next: string[] = []
+        for (const id of ring) {
+          for (const nid of adjacency.get(id) ?? []) {
+            const i = indexOf.get(nid)
+            if (i === undefined || anchorK[i] !== ANCHOR_FAR) continue
+            anchorK[i] = ANCHOR_BY_HOP[hop]!
+            next.push(nid)
+            const n = simNodes[i]!
+            n.fx = null
+            n.fy = null
+          }
         }
-        nb.n.x = nb.n.fx = x
-        nb.n.y = nb.n.fy = y
+        ring = next
       }
-      paintNode(f.node)
-      for (const nb of f.neighbours) paintNode(nb.n)
-      for (const i of f.edges) paintEdge(i)
-      if (moving) followFrame = requestAnimationFrame(stepFollow)
-      else if (f.released) finishFollow()
     }
-    // Puts every node of the drag where it was going, keeps it there and
-    // saves it.
-    function finishFollow() {
-      const f = follow
-      if (!f) return
-      follow = null
-      if (followFrame !== 0) cancelAnimationFrame(followFrame)
-      followFrame = 0
-      const dx = f.tx - f.x0
-      const dy = f.ty - f.y0
-      const moved: Array<{ nodeId: string; x: number; y: number }> = []
-      f.node.x = f.node.fx = f.tx
-      f.node.y = f.node.fy = f.ty
-      moved.push({ nodeId: f.node.id, x: f.tx, y: f.ty })
-      for (const nb of f.neighbours) {
-        const x = nb.x0 + dx * nb.share
-        const y = nb.y0 + dy * nb.share
-        nb.n.x = nb.n.fx = x
-        nb.n.y = nb.n.fy = y
-        moved.push({ nodeId: nb.n.id, x, y })
+    // Unpins what the drag comes near, anchored where it stood, so the
+    // dragged node ploughs through instead of sliding under.
+    function loosenNear(d: SimNode, x: number, y: number) {
+      const reach = (nodeRadius(d) + 34) * tuningRef.current.nodeSize
+      for (let i = 0; i < simNodes.length; i++) {
+        const n = simNodes[i]!
+        if (n === d || n.fx == null) continue
+        const dx = (n.x ?? 0) - x
+        const dy = (n.y ?? 0) - y
+        if (dx * dx + dy * dy > reach * reach) continue
+        anchorK[i] = ANCHOR_LOOSENED
+        n.fx = null
+        n.fy = null
       }
-      paintNode(f.node)
-      for (const nb of f.neighbours) paintNode(nb.n)
-      for (const i of f.edges) paintEdge(i)
-      void localDataService.saveGraphPositions(moved)
-      placeLabels()
     }
+    function anchorForce(alpha: number) {
+      if (!anchorsOn) return
+      for (let i = 0; i < simNodes.length; i++) {
+        const n = simNodes[i]!
+        if (n.fx != null) continue
+        n.vx = (n.vx ?? 0) + (anchorX[i]! - (n.x ?? 0)) * anchorK[i]! * alpha
+        n.vy = (n.vy ?? 0) + (anchorY[i]! - (n.y ?? 0)) * anchorK[i]! * alpha
+      }
+    }
+    // Set while a drag or Animate has the nodes unpinned: the simulation's
+    // 'end' then re-pins everything and saves what moved off its snapshot.
+    let repinOnEnd = false
+    let animatingNow = false
     const dragBehavior = d3Drag<SVGGElement, SimNode>()
       .on('start', (event, d) => {
         dragStartX = event.x
@@ -678,12 +711,19 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           didMove = true
           setTooltip(null)
           applyHover(d.id)
-          startFollow(d)
+          if (!animatingNow) {
+            snapshotPositions()
+            loosenNeighbourhood(d)
+            anchorsOn = true
+          }
+          d.fx = d.x ?? event.x
+          d.fy = d.y ?? event.y
+          simRef.current?.alphaTarget(0.3).restart()
         }
-        if (!didMove || !follow) return
-        follow.tx = event.x
-        follow.ty = event.y
-        kickFollow()
+        if (!didMove) return
+        d.fx = event.x
+        d.fy = event.y
+        if (!animatingNow) loosenNear(d, event.x, event.y)
       })
       .on('end', (event, d) => {
         draggingId = null
@@ -695,9 +735,13 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
             setTooltip({ node: d, pageX: src.clientX, pageY: src.clientY })
           }
           applyHover(d.id)
-          if (follow) {
-            follow.released = true
-            kickFollow()
+          d.fx = event.x
+          d.fy = event.y
+          // The dragged node is saved now; the rest save where they settle.
+          void localDataService.saveGraphPositions([{ nodeId: d.id, x: event.x, y: event.y }])
+          if (!animatingNow) {
+            repinOnEnd = true
+            simRef.current?.alphaTarget(0)
           }
         } else {
           handleNodeClick(d)
@@ -994,7 +1038,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const labelShown = new Float32Array(simNodes.length).fill(1)
     function showLabelsAt(k: number) {
       for (let i = 0; i < simNodes.length; i++) {
-        const o = Math.round(labelOpacity(k, labelZoom[i]!) * 20) / 20
+        const o = Math.round(labelOpacity(k, labelZoom[i]!, tuningRef.current.fadeZoom) * 20) / 20
         const was = labelShown[i]!
         if (o === was) continue
         labelShown[i] = o
@@ -1020,15 +1064,17 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const [bodyRule, labelRule, edgeRule, edgeHighlightRule, dashRule] = Array.from(zoomSheet.cssRules) as CSSStyleRule[]
     let zoomScale = 1
     function setZoom(k: number) {
-      // A world length the camera brings to the node curve's size on screen.
+      // A world length the camera brings to the node curve's size on
+      // screen, with the tuning sliders' size multipliers on top.
+      const { nodeSize, linkWidth } = tuningRef.current
       const s = nodeScreenScale(k)
       const unit = s / k
-      bodyRule!.style.setProperty('transform', `scale(${unit})`)
+      bodyRule!.style.setProperty('transform', `scale(${unit * nodeSize})`)
       // Inside the body, so its own scale and the camera's bring it to
       // 11-14px on screen.
-      labelRule!.style.setProperty('font-size', `${labelScreenPx(k) / s}px`)
-      edgeRule!.style.setProperty('stroke-width', `${unit}px`)
-      edgeHighlightRule!.style.setProperty('stroke-width', `${2 * unit}px`)
+      labelRule!.style.setProperty('font-size', `${labelScreenPx(k) / (s * nodeSize)}px`)
+      edgeRule!.style.setProperty('stroke-width', `${unit * linkWidth}px`)
+      edgeHighlightRule!.style.setProperty('stroke-width', `${2 * unit * linkWidth}px`)
       dashRule!.style.setProperty('stroke-dasharray', `${3 * unit} ${3 * unit}`)
       showLabelsAt(k)
     }
@@ -1050,7 +1096,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       const sites: LabelSite[] = visible.map(i => ({
         x: simNodes[i]!.x ?? 0,
         y: simNodes[i]!.y ?? 0,
-        r: nodeRadii[i]!,
+        r: nodeRadii[i]! * tuningRef.current.nodeSize,
         width: labelWidths[i]!,
         lines: labelLineCounts[i]!,
       }))
@@ -1323,22 +1369,33 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       }
     }
 
-    // No forceCenter: it pulls every unpinned node toward the centroid
-    // each tick, which feels like an invisible spring back to the original
-    // position when you drag a hub and unpin its neighbours. Initial framing
-    // is handled by the auto-fit transform below.
+    // The force handles are named so the tuning sliders can retune them
+    // live (applyTuning below). No centring by default: it pulls every
+    // unpinned node toward the centroid each tick, which feels like an
+    // invisible spring back when you drag a hub; the Centre force slider
+    // adds it by choice. Collision keeps the discs apart and nothing more:
+    // labels make their own room by zoom (lib/graph-labels.ts), and when
+    // the layout reserved it instead, every node sat a label's width from
+    // every other and the clusters died into a uniform cloud (TASKS.md,
+    // 2026-10-01).
+    const t0 = tuningRef.current
+    const linkF = forceLink<SimNode, SimEdge>(simEdges)
+      .id((d: SimNode) => d.id)
+      .distance(t0.linkDistance)
+      .strength(t0.linkForce)
+    const chargeF = forceManyBody<SimNode>()
+      .strength(-30 * t0.repelForce)
+      .distanceMax(Math.max(400, t0.linkDistance * 2))
+    const collideF = forceCollide<SimNode>().radius(d => nodeRadius(d) * t0.nodeSize + 3)
+    const centreXF = forceX<SimNode>(0).strength(0)
+    const centreYF = forceY<SimNode>(0).strength(0)
     const sim = forceSimulation<SimNode, SimEdge>(simNodes)
-      .force('link', forceLink<SimNode, SimEdge>(simEdges)
-        .id((d: SimNode) => d.id)
-        .distance(70)
-        .strength(0.4))
-      .force('charge', forceManyBody<SimNode>().strength(-220).distanceMax(400))
-      // +16 clears the label's own line-height below the node; the rest
-      // reserves its half-width (labelHalfWidth), so a node's label gets its
-      // own spacing whatever the current zoom or the "always show labels"
-      // switch — this is a static, one-time layout choice, so it has to
-      // cover every zoom level at once.
-      .force('collide', forceCollide<SimNode>().radius(d => nodeRadius(d) + 16 + labelHalfWidth(d.label)))
+      .force('link', linkF)
+      .force('charge', chargeF)
+      .force('collide', collideF)
+      .force('centre-x', centreXF)
+      .force('centre-y', centreYF)
+      .force('anchor', anchorForce)
       .alphaDecay(0.06)
       .alphaMin(0.01)
 
@@ -1390,11 +1447,25 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     )
     sim.on('end', () => {
       // Nodes that had no saved position on load are saved where they
-      // settled.
+      // settled; after a drag or an Animate run, everything re-pins where
+      // it stands and what moved is saved.
       const positions = new Map<string, { x: number; y: number }>()
       for (const n of simNodes) {
         if (!initiallySaved.has(n.id) && n.x != null && n.y != null) {
           positions.set(n.id, { x: n.x, y: n.y })
+        }
+      }
+      if (repinOnEnd) {
+        repinOnEnd = false
+        anchorsOn = false
+        for (let i = 0; i < simNodes.length; i++) {
+          const n = simNodes[i]!
+          if (n.x == null || n.y == null) continue
+          n.fx = n.x
+          n.fy = n.y
+          if (Math.hypot(n.x - anchorX[i]!, n.y - anchorY[i]!) > 0.5) {
+            positions.set(n.id, { x: n.x, y: n.y })
+          }
         }
       }
       placeLabels()
@@ -1406,6 +1477,56 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     })
 
     simRef.current = sim
+
+    // The tuning sliders, applied to the live simulation and the drawing.
+    // Pinned nodes don't move for a force change; a drag, Animate or Reset
+    // layout shows it.
+    function applyTuning() {
+      const t = tuningRef.current
+      linkF.distance(t.linkDistance).strength(t.linkForce)
+      chargeF.strength(-30 * t.repelForce).distanceMax(Math.max(400, t.linkDistance * 2))
+      collideF.radius(d => nodeRadius(d) * t.nodeSize + 3)
+      let cx = 0
+      let cy = 0
+      for (const n of simNodes) {
+        cx += n.x ?? 0
+        cy += n.y ?? 0
+      }
+      centreXF.x(cx / simNodes.length).strength(t.centreForce * 0.1)
+      centreYF.y(cy / simNodes.length).strength(t.centreForce * 0.1)
+      setZoom(zoomScale)
+      placeLabels()
+    }
+    applyTuningRef.current = applyTuning
+    applyTuning()
+
+    // Animate (the tuning panel): the whole layout runs live under the
+    // sliders' forces, as a fresh layout would. Saved positions pin every
+    // node by design, so without this the force sliders would show nothing
+    // until a reset. Stopping keeps what it found: everything re-pins and
+    // saves at the simulation's end.
+    function runAnimate(on: boolean) {
+      if (on === animatingNow) return
+      animatingNow = on
+      if (on) {
+        snapshotPositions()
+        anchorsOn = false
+        for (const n of simNodes) {
+          if (n.id === draggingId) continue
+          n.fx = null
+          n.fy = null
+        }
+        sim.alphaTarget(0.3).restart()
+      } else {
+        repinOnEnd = true
+        sim.alphaTarget(0)
+      }
+    }
+    animateRef.current = runAnimate
+    // A rebuild starts still: mid-Animate, a reset or a data change lands
+    // here with the button still on, so turn it off.
+    setAnimatingState(false)
+
     return () => {
       sim.stop()
       simRef.current = null
@@ -1413,12 +1534,13 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       applyFocusRef.current = null
       applySearchRef.current = null
       placeLabelsRef.current = null
+      applyTuningRef.current = null
+      animateRef.current = null
       graphElsRef.current = null
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== zoomSheet)
       dropPanLayer()
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
-      if (followFrame !== 0) cancelAnimationFrame(followFrame)
       clearPendingClick()
       svgSel.on('.zoom', null)
       window.removeEventListener('keydown', onAltDown)
@@ -1575,6 +1697,42 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
                 <span className="graph-toggle-knob" />
               </span>
             </label>
+            <details className="graph-tuning">
+              <summary className="graph-tuning-summary">Tuning</summary>
+              <div className="graph-tuning-body">
+                {TUNING_SLIDERS.map(({ key, label, min, max, step }) => (
+                  <label key={key} className="graph-tuning-row">
+                    <span className="graph-tuning-label">
+                      {label}
+                      <span className="graph-tuning-value">
+                        {key === 'linkDistance' ? tuning[key] : tuning[key].toFixed(2)}
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      className="graph-tuning-slider"
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={tuning[key]}
+                      onChange={(e) => {
+                        const value = Number(e.target.value)
+                        setTuning(t => ({ ...t, [key]: value }))
+                      }}
+                    />
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  className={`graph-controls-action${animating ? ' graph-controls-action--active' : ''}`}
+                  aria-pressed={animating}
+                  onClick={() => setAnimatingState(a => !a)}
+                >
+                  <Icon name="molecule" size={16} />
+                  {animating ? 'Stop & keep layout' : 'Animate'}
+                </button>
+              </div>
+            </details>
             <div className="graph-controls-actions">
               <button
                 type="button"
