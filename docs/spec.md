@@ -2345,11 +2345,13 @@ scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left
 "Profile and settings" on the right. The traffic lights sit in the sidebar's
 top strip, and the gap they need opens and closes with the sidebar.
 
-**The profile menu** holds Library and Schema, then "Settings…". Library and
-Schema moved here on 2026-09-26, on trial. Settings (also Cmd+,) opens the
-Settings pane: a floating panel with a section rail, Appearance first and
-alone for now (2026-10-01, `docs/plans/appearance-settings.md`). It casts no
-scrim, since the app behind it previews what it changes.
+**The profile menu** holds Library and Schema, then "Settings…" (a gear).
+Library and Schema moved here on 2026-09-26, on trial. Settings (also Cmd+,)
+opens the Settings pane: a floating window with a section rail, Appearance
+first and alone for now (2026-10-01, `docs/plans/appearance-settings.md`).
+It casts no scrim, since the app behind it previews what it changes, and it
+behaves as a window: a click outside does nothing, its header drags it, its
+corner resizes it, and only Esc or its close button dismiss it.
 
 **Native menus**: Aleph, File, Edit, View, Window and Help. The Edit menu
 leaves out Undo and Redo on purpose (§11.6).
@@ -2363,12 +2365,17 @@ Light and dark, following the system by default, with the choice in
 Settings → Appearance, applied before the first paint and passed to the
 system so native controls match. The same section holds the chrome tint and
 the accent, each one 2D pad (hue across, saturation up, Aleph fixing every
-lightness): one choice drives both themes, every chromatic token derives
-from it live, guardrails keep the pair readable by pulling the other value
-to the nearest valid point, and the twelve tag colours keep their hues and
-names, rising a step in chroma under a saturated chrome. "Use defaults"
-restores the designed palette; "Revert", what the pane opened with. The
-choice persists locally, like the theme, and never enters the org file
+lightness): one choice drives both themes and every chromatic token derives
+from it live. The two pads are mutually safe by construction — the inks
+keep their designed chroma whatever the tint, and the accent pad's
+saturation axis is a safe strip per hue, from a never-grey floor to the
+two-theme sRGB gamut ceiling — so neither control ever constrains the
+other. The twelve tag colours keep their hues and names, rising a step in
+chroma under a saturated chrome. Edits preview live and persist only on
+Save; closing discards what was not saved. "Use defaults" stages the
+designed palette; "Revert" returns to the last save. The theme applies at
+once, as a discrete setting. The choice persists locally, like the theme,
+and never enters the org file
 (`docs/plans/appearance-settings.md`). Motion follows
 `prefers-reduced-motion`: travel and
 scale stop, and fades stay, short. Menus, pickers and dialogs grow from where

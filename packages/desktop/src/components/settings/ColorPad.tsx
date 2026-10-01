@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
  * (docs/plans/appearance-settings.md): hue across, saturation up, the
  * lightness fixed by Aleph. The caller says what colour a (hue, sat) point
  * is, so the tint pad and the accent pad are the same control rendered at
- * their own lightnesses, and the accent pad dims the saturations the
- * guardrails exclude under the current tint.
+ * their own lightnesses; the accent's saturation axis is its safe strip per
+ * hue, so everything a pad shows is on offer.
  *
  * One pointer sets both dimensions; arrows move hue (Shift for a bigger
  * step) and saturation from the keyboard.
@@ -22,7 +22,6 @@ export function ColorPad({
   sat,
   onChange,
   colorAt,
-  minValidSat,
   label,
 }: {
   hue: number
@@ -31,16 +30,14 @@ export function ColorPad({
   onChange: (hue: number, sat: number) => void
   /** sRGB 0–255 at this (hue 0–360, sat 0–1), at the pad's own lightness. */
   colorAt: (hue: number, sat: number) => [number, number, number]
-  /** Below this saturation the pair is invalid at that hue; null = none valid. Omit for no guardrail shading. */
-  minValidSat?: (hue: number) => number | null
   label: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const padRef = useRef<HTMLDivElement>(null)
 
-  /* The field repaints when the palette around it changes (the guardrail
-     region follows the tint; the accent pad follows the theme). `colorAt`
-     and `minValidSat` are expected to be stable per render of the caller. */
+  /* The field repaints when the palette around it changes (the pads follow
+     the theme). `colorAt` is expected to be stable per render of the
+     caller. */
   useEffect(() => {
     const canvas = canvasRef.current
     let ctx: CanvasRenderingContext2D | null = null
@@ -53,21 +50,18 @@ export function ColorPad({
     const image = ctx.createImageData(COLS, ROWS)
     for (let x = 0; x < COLS; x++) {
       const h = (x / (COLS - 1)) * 360
-      const floor = minValidSat ? minValidSat(h) : 0
       for (let y = 0; y < ROWS; y++) {
         const s = 1 - y / (ROWS - 1)
         const [r, g, b] = colorAt(h, s)
         const i = (y * COLS + x) * 4
-        const invalid = floor === null || s < floor - 1e-6
         image.data[i] = r
         image.data[i + 1] = g
         image.data[i + 2] = b
-        /* The excluded region stays visible but clearly not on offer. */
-        image.data[i + 3] = invalid ? 64 : 255
+        image.data[i + 3] = 255
       }
     }
     ctx.putImageData(image, 0, 0)
-  }, [colorAt, minValidSat])
+  }, [colorAt])
 
   const fromPoint = useCallback(
     (e: PointerEvent | React.PointerEvent): [number, number] => {

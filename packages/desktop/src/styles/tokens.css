@@ -41,9 +41,11 @@
      derives from them (docs/plans/appearance-settings.md). `--chrome-h` is
      the hue of the tinted neutrals and `--chrome-s` a multiplier on each
      token's measured chroma, so one choice drives both themes and 1 is
-     exactly the palette as designed. The inks cap their share at 2× — a
-     chrome can be twice as tinted as designed before the text itself starts
-     reading as a colour. `--accent-c` is the light accent's chroma; every
+     exactly the palette as designed. The inks keep their designed chroma
+     whatever the saturation — only their hue follows the tint — which is
+     what lets the accent's safe range stand still while the tint moves
+     (the pads never constrain each other, lib/appearance-color.ts).
+     `--accent-c` is the light accent's chroma; every
      accent step takes a fixed fraction of it, and the dark blocks scale and
      rotate it the way the measured dark accent sits against the light one.
      The lightnesses are not knobs: contrast lives there, so Aleph keeps
@@ -79,10 +81,10 @@
   /* ── Ink ───────────────────────────────────────────────────────────────
      Blue-black rather than near-black. `ink` is the user's content and has
      the strongest contrast on the page by a clear margin. */
-  --ink: oklch(0.2029 calc(min(var(--chrome-s), 2) * 0.016) var(--chrome-h));
-  --ink-muted: oklch(0.4622 calc(min(var(--chrome-s), 2) * 0.0309) var(--chrome-h));
-  --ink-faint: oklch(0.6488 calc(min(var(--chrome-s), 2) * 0.0312) var(--chrome-h));
-  --ink-ghost: oklch(0.7797 calc(min(var(--chrome-s), 2) * 0.0227) var(--chrome-h));
+  --ink: oklch(0.2029 0.016 var(--chrome-h));
+  --ink-muted: oklch(0.4622 0.0309 var(--chrome-h));
+  --ink-faint: oklch(0.6488 0.0312 var(--chrome-h));
+  --ink-ghost: oklch(0.7797 0.0227 var(--chrome-h));
 
   /* ── Rules ─────────────────────────────────────────────────────────────
      Hairlines carry structure. They should be felt, not read. */
@@ -357,10 +359,10 @@
      and the dialog needs something to sit on. */
   --scrim: rgb(6 7 11 / 0.58);
 
-  --ink: oklch(0.9366 calc(min(var(--chrome-s), 2) * 0.0121) var(--chrome-h));
-  --ink-muted: oklch(0.7106 calc(min(var(--chrome-s), 2) * 0.029) var(--chrome-h));
-  --ink-faint: oklch(0.5398 calc(min(var(--chrome-s), 2) * 0.0296) var(--chrome-h));
-  --ink-ghost: oklch(0.436 calc(min(var(--chrome-s), 2) * 0.028) var(--chrome-h));
+  --ink: oklch(0.9366 0.0121 var(--chrome-h));
+  --ink-muted: oklch(0.7106 0.029 var(--chrome-h));
+  --ink-faint: oklch(0.5398 0.0296 var(--chrome-h));
+  --ink-ghost: oklch(0.436 0.028 var(--chrome-h));
 
   --rule: oklch(0.2923 calc(var(--chrome-s) * 0.0182) var(--chrome-h));
   --rule-strong: oklch(0.3566 calc(var(--chrome-s) * 0.0225) var(--chrome-h));
@@ -407,10 +409,10 @@
     --surface-active: oklch(0.2968 calc(var(--chrome-s) * 0.0199) var(--chrome-h));
     --scrim: rgb(6 7 11 / 0.58);
 
-    --ink: oklch(0.9366 calc(min(var(--chrome-s), 2) * 0.0121) var(--chrome-h));
-    --ink-muted: oklch(0.7106 calc(min(var(--chrome-s), 2) * 0.029) var(--chrome-h));
-    --ink-faint: oklch(0.5398 calc(min(var(--chrome-s), 2) * 0.0296) var(--chrome-h));
-    --ink-ghost: oklch(0.436 calc(min(var(--chrome-s), 2) * 0.028) var(--chrome-h));
+    --ink: oklch(0.9366 0.0121 var(--chrome-h));
+    --ink-muted: oklch(0.7106 0.029 var(--chrome-h));
+    --ink-faint: oklch(0.5398 0.0296 var(--chrome-h));
+    --ink-ghost: oklch(0.436 0.028 var(--chrome-h));
 
     --rule: oklch(0.2923 calc(var(--chrome-s) * 0.0182) var(--chrome-h));
     --rule-strong: oklch(0.3566 calc(var(--chrome-s) * 0.0225) var(--chrome-h));

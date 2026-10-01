@@ -132,7 +132,7 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
                 close()
               }}
             >
-              <Icon name="dark_theme" size={20} className="app-menu-icon" />
+              <Icon name="settings" size={20} className="app-menu-icon" />
               Settings…
             </button>
           </div>

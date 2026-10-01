@@ -20,7 +20,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   chromeHue: 282,
   chromeSat: 0.25,
   accentHue: 272,
-  accentSat: 0.8929,
+  accentSat: 0.8322,
 }
 
 function isUnitRange(value: unknown): value is number {

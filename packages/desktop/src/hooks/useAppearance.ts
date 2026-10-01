@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import {
   DEFAULT_APPEARANCE,
   isAppearanceSettings,
   type AppearanceSettings,
 } from '@aleph/shared'
-import { appearanceToCss, clampPair } from '../lib/appearance-color.js'
+import { appearanceToCss } from '../lib/appearance-color.js'
 
 const STORAGE_KEY = 'aleph.appearance'
 
@@ -37,34 +37,66 @@ function apply(s: AppearanceSettings): void {
   }
 }
 
+export function sameAppearance(a: AppearanceSettings, b: AppearanceSettings): boolean {
+  return (
+    a.chromeHue === b.chromeHue &&
+    a.chromeSat === b.chromeSat &&
+    a.accentHue === b.accentHue &&
+    a.accentSat === b.accentSat
+  )
+}
+
 /**
  * The chrome tint and accent, chosen in Settings → Appearance
- * (docs/plans/appearance-settings.md). One choice drives both themes; the
- * guardrails run in `setAppearance`, so every stored pair is a valid one.
+ * (docs/plans/appearance-settings.md). Edits PREVIEW on the live chrome and
+ * persist only on Save; closing the pane without saving discards them.
+ * Every point of either pad is valid with every point of the other
+ * (lib/appearance-color.ts), so nothing here clamps.
  */
 export function useAppearance(): {
+  /** What the window is drawing right now — the draft. */
   appearance: AppearanceSettings
-  /** `edited` names the control the user moved, so the guardrail knows which side to pull. */
-  setAppearance: (next: AppearanceSettings, edited: 'chrome' | 'accent') => AppearanceSettings
+  /** True once the draft differs from what is saved. */
+  dirty: boolean
+  /** Apply to the live chrome, without persisting. */
+  preview: (next: AppearanceSettings) => void
+  /** Persist the draft; it becomes what discard returns to. */
+  save: () => void
+  /** Back to the last saved values, on screen too. */
+  discard: () => void
 } {
-  const [appearance, setState] = useState<AppearanceSettings>(readStored)
+  const [appearance, setAppearance] = useState<AppearanceSettings>(readStored)
+  // What localStorage holds. A ref beside the state, so an unmount-time
+  // discard (the pane closing) reads it without a render in between.
+  const saved = useRef<AppearanceSettings>(appearance)
+  const [dirty, setDirty] = useState(false)
 
-  const setAppearance = useCallback(
-    (next: AppearanceSettings, edited: 'chrome' | 'accent'): AppearanceSettings => {
-      const clamped = clampPair(next, edited)
-      setState(clamped)
-      apply(clamped)
+  const preview = useCallback((next: AppearanceSettings) => {
+    setAppearance(next)
+    setDirty(!sameAppearance(next, saved.current))
+    apply(next)
+  }, [])
+
+  const save = useCallback(() => {
+    setAppearance(current => {
+      saved.current = current
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(clamped))
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(current))
       } catch {
-        // Not remembering the tint is survivable; not applying it is not.
+        // Not remembering the tint is survivable; it is already applied.
       }
-      return clamped
-    },
-    [],
-  )
+      return current
+    })
+    setDirty(false)
+  }, [])
 
-  return { appearance, setAppearance }
+  const discard = useCallback(() => {
+    setAppearance(saved.current)
+    setDirty(false)
+    apply(saved.current)
+  }, [])
+
+  return { appearance, dirty, preview, save, discard }
 }
 
 /**

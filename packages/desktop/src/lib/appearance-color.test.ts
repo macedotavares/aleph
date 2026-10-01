@@ -1,21 +1,21 @@
 // The appearance maths (docs/plans/appearance-settings.md): the defaults
-// must reproduce the palette as designed, and the guardrails must hold a
-// readable pair over the whole control space — these are what let the token
-// file hand the chrome's and accent's chroma and hue to the user at all.
+// must reproduce the palette as designed, and the two pads must be mutually
+// safe — the accent's axis is a per-hue strip whose every point is valid
+// under every tint, so the controls never constrain each other (revised
+// 2026-10-01 from the earlier pull-the-other guardrail, at Miguel's word).
 
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
 import {
+  accentCeiling,
   accentChroma,
+  accentFloor,
   appearanceToCss,
   chromeMultiplier,
-  clampPair,
   deltaEok,
   isInGamut,
-  isValidPair,
   maxChroma,
   oklchToRgb,
-  validAccentSatRange,
   wcagContrast,
   type Oklch,
 } from './appearance-color.js'
@@ -65,12 +65,6 @@ describe('the default knobs reproduce the designed palette', () => {
     expect(Math.abs(g - lg)).toBeLessThanOrEqual(4)
     expect(Math.abs(b - lb)).toBeLessThanOrEqual(4)
   })
-
-  it('accepts the default pair without pulling anything', () => {
-    expect(isValidPair(DEFAULT_APPEARANCE)).toBe(true)
-    expect(clampPair(DEFAULT_APPEARANCE, 'chrome')).toEqual(DEFAULT_APPEARANCE)
-    expect(clampPair(DEFAULT_APPEARANCE, 'accent')).toEqual(DEFAULT_APPEARANCE)
-  })
 })
 
 describe('gamut', () => {
@@ -82,60 +76,76 @@ describe('gamut', () => {
     }
   })
 
-  it('the accent axis never leaves sRGB, in either theme', () => {
+  it('the whole accent strip stays inside sRGB, in either theme', () => {
     for (let h = 0; h < 360; h += 15) {
-      const c = accentChroma(h, 1)
-      expect(isInGamut(0.475, c, h), `light h=${h}`).toBe(true)
-      expect(isInGamut(0.7008, c * 0.749, h + 6), `dark h=${h}`).toBe(true)
+      for (const sat of [0, 0.5, 1]) {
+        const c = accentChroma(h, sat)
+        expect(isInGamut(0.475, c, h), `light h=${h} sat=${sat}`).toBe(true)
+        expect(isInGamut(0.7008, c * 0.749, h + 6), `dark h=${h} sat=${sat}`).toBe(true)
+      }
     }
   })
 })
 
-describe('the guardrails hold over the whole control space', () => {
+describe('the accent strip is safe against every tint, on its own', () => {
+  it('never dips to grey and always offers some range', () => {
+    for (let h = 0; h < 360; h += 5) {
+      const floor = accentFloor(h)
+      expect(floor, `floor h=${h}`).toBeGreaterThanOrEqual(0.05)
+      expect(accentCeiling(h) - floor, `strip h=${h}`).toBeGreaterThanOrEqual(0.0199)
+    }
+  })
+
+  it('keeps the ink separation wherever the gamut allows it', () => {
+    // The inks hold their designed chroma whatever the tint (tokens.css), so
+    // the worst case — the tint's hue on the accent's — is a constant, and a
+    // floor-level accent stays ΔEok ≥ 0.03 from the muted ink in both
+    // themes. Where the gamut is too tight for that (cyan hues), the floor
+    // concedes to keep a usable strip, never below 0.05 chroma.
+    for (let h = 0; h < 360; h += 5) {
+      const floor = accentFloor(h)
+      if (floor >= accentCeiling(h) - 0.02 - 1e-9) continue // gamut-limited hue
+      const light = deltaEok(
+        { l: 0.475, c: floor, h },
+        { l: 0.4622, c: 0.0309, h },
+      )
+      const dark = deltaEok(
+        { l: 0.7008, c: floor * 0.749, h: h + 6 },
+        { l: 0.7106, c: 0.029, h: h + 6 },
+      )
+      expect(light, `light h=${h}`).toBeGreaterThanOrEqual(0.0299)
+      expect(dark, `dark h=${h}`).toBeGreaterThanOrEqual(0.0299)
+    }
+  })
+})
+
+describe('contrast holds over the whole control space, with nothing clamped', () => {
   const settings: AppearanceSettings[] = []
   for (let chromeHue = 0; chromeHue < 360; chromeHue += 60) {
     for (const chromeSat of [0, 0.25, 0.6, 1]) {
       for (let accentHue = 0; accentHue < 360; accentHue += 60) {
-        for (const accentSat of [0, 0.3, 0.7, 1]) {
+        for (const accentSat of [0, 0.5, 1]) {
           settings.push({ chromeHue, chromeSat, accentHue, accentSat })
         }
       }
     }
   }
 
-  it('clampPair always lands on a valid pair', () => {
-    for (const s of settings) {
-      expect(isValidPair(clampPair(s, 'chrome')), JSON.stringify(s)).toBe(true)
-      expect(isValidPair(clampPair(s, 'accent')), JSON.stringify(s)).toBe(true)
-    }
-  })
-
-  it('a valid pair is left exactly alone', () => {
-    for (const s of settings) {
-      if (!isValidPair(s)) continue
-      expect(clampPair(s, 'chrome')).toEqual(s)
-      expect(clampPair(s, 'accent')).toEqual(s)
-    }
-  })
-
-  it('every clamped accent reads against both themes (WCAG 4.4:1)', () => {
+  it('every accent reads against both themes (WCAG 4.4:1)', () => {
     // Fixed lightnesses are what carry contrast; this holds them honest over
     // every hue and chroma the pads can produce. 4.4 rather than 4.5: the
     // accent is UI colour (links, focus, the active thing at 15px), and the
     // designed palette itself measures 5.4 with margin that yellows spend.
     for (const s of settings) {
-      const v = clampPair(s, 'chrome')
-      const c = accentChroma(v.accentHue, v.accentSat)
-      const mult = Math.min(chromeMultiplier(v.chromeSat), 2)
-      const lightAccent: Oklch = { l: 0.475, c, h: v.accentHue }
+      const c = accentChroma(s.accentHue, s.accentSat)
+      const lightAccent: Oklch = { l: 0.475, c, h: s.accentHue }
       const white: Oklch = { l: 1, c: 0, h: 0 }
-      const lightGround: Oklch = { l: 0.977, c: (v.chromeSat / 0.25) * 0.004, h: v.chromeHue }
-      expect(wcagContrast(lightAccent, white), `light ${JSON.stringify(v)}`).toBeGreaterThan(4.4)
+      const lightGround: Oklch = { l: 0.977, c: chromeMultiplier(s.chromeSat) * 0.004, h: s.chromeHue }
+      expect(wcagContrast(lightAccent, white), `light ${JSON.stringify(s)}`).toBeGreaterThan(4.4)
       expect(wcagContrast(lightAccent, lightGround)).toBeGreaterThan(4)
-      const darkAccent: Oklch = { l: 0.7008, c: c * 0.749, h: v.accentHue + 6 }
-      const darkSurface: Oklch = { l: 0.2285, c: (v.chromeSat / 0.25) * 0.0136, h: v.chromeHue }
-      expect(wcagContrast(darkAccent, darkSurface), `dark ${JSON.stringify(v)}`).toBeGreaterThan(4.4)
-      void mult
+      const darkAccent: Oklch = { l: 0.7008, c: c * 0.749, h: s.accentHue + 6 }
+      const darkSurface: Oklch = { l: 0.2285, c: chromeMultiplier(s.chromeSat) * 0.0136, h: s.chromeHue }
+      expect(wcagContrast(darkAccent, darkSurface), `dark ${JSON.stringify(s)}`).toBeGreaterThan(4.4)
     }
   })
 
@@ -156,29 +166,6 @@ describe('the guardrails hold over the whole control space', () => {
         }
       }
     }
-  })
-
-  it('the valid range the pad shades matches what clamping accepts', () => {
-    const tinted: AppearanceSettings = { chromeHue: 272, chromeSat: 1, accentHue: 272, accentSat: 1 }
-    const range = validAccentSatRange(272, tinted)
-    expect(range).not.toBeNull()
-    const [min] = range!
-    // Just under the shaded floor is invalid; at it, valid.
-    if (min > 0.01) {
-      expect(isValidPair({ ...tinted, accentSat: Math.max(0, min - 0.02) })).toBe(false)
-    }
-    expect(isValidPair({ ...tinted, accentSat: min })).toBe(true)
-  })
-
-  it('a tint pushed onto the accent pulls the accent, not the tint', () => {
-    // A grey accent (sat 0 → chroma 0) is never valid; editing the tint must
-    // mend the pair by moving the accent's saturation.
-    const start: AppearanceSettings = { ...DEFAULT_APPEARANCE, accentSat: 0 }
-    const pulled = clampPair(start, 'chrome')
-    expect(pulled.chromeHue).toBe(start.chromeHue)
-    expect(pulled.chromeSat).toBe(start.chromeSat)
-    expect(pulled.accentSat).toBeGreaterThan(0)
-    expect(isValidPair(pulled)).toBe(true)
   })
 })
 

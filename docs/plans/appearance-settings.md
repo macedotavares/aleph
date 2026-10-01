@@ -114,3 +114,31 @@ window never paints blue for a frame.
 Per-theme tint choices, user control of tag colours, exposing lightness, the
 other Settings sections (the pane leaves room), and syncing the tint across
 machines (localStorage only, like the theme).
+
+## Revised 2026-10-01, same day, on Miguel's four points
+
+1. The profile menu's Settings… item carries a gear (`settings`, added to
+   the icon manifest), not the theme icon.
+2. **The pane is a window, and closing never commits.** A click outside
+   does nothing. Edits preview live and persist only on **Save**; Esc, the
+   close button, or Cmd+, toggling the pane away all discard what was not
+   saved (the unmount cleanup guarantees it on every path). Revert discards
+   without closing; Use defaults stages the designed palette and still
+   needs Save. The theme stays immediate — a discrete setting, applied as
+   it was from the menu.
+3. **Bigger, moveable, resizable**: 720×560 by default, dragged by its
+   header (kept on screen), resized by the native corner grip
+   (`resize: both`), with minimums that keep the controls usable.
+4. **The pads no longer constrain each other.** The pull-the-other
+   guardrail is gone. Instead the controls are mutually safe by
+   construction: the inks keep their *designed* chroma whatever the tint
+   (only their hue follows, tokens.css), which makes the accent's worst
+   case — the tint's hue on its own — a constant; the accent pad's
+   saturation axis is then a **safe strip per hue**, from a floor
+   (max(0.05, ink separation ΔEok 0.03 in both themes ≈ 0.0766, conceded
+   down to ceiling − 0.02 where the sRGB gamut is too tight — cyan hues)
+   to the two-theme gamut ceiling. Every point of either pad is valid
+   against every point of the other: no pulling, no dimmed region, nothing
+   clamped. The cost, on record: a heavily saturated tint colours surfaces
+   and rules while text keeps the designed tint at the new hue, and the
+   accent strip is thin around hue 170.

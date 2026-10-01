@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
+import { DEFAULT_APPEARANCE } from '@aleph/shared'
 import { THEME_LABELS, useTheme, type ThemePreference } from '../../hooks/useTheme.js'
-import { useAppearance } from '../../hooks/useAppearance.js'
-import {
-  accentCeiling,
-  oklchToRgb,
-  validAccentSatRange,
-} from '../../lib/appearance-color.js'
+import { sameAppearance, useAppearance } from '../../hooks/useAppearance.js'
+import { accentChroma, oklchToRgb } from '../../lib/appearance-color.js'
 import { useOverlayLeave } from '../../hooks/useOverlayLeave.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { ColorPad } from './ColorPad.js'
 import { Icon } from '../Icon.js'
 
 /**
- * The Settings pane (docs/plans/appearance-settings.md): a floating panel
- * with a section list, Appearance first and alone for now. It casts no
- * scrim on purpose — the app behind it IS the preview, and every change
- * lands on the live chrome as the pointer moves.
+ * The Settings pane (docs/plans/appearance-settings.md): a floating window
+ * with a section rail, Appearance first and alone for now. It casts no
+ * scrim on purpose — the app behind it IS the preview — and it behaves as a
+ * window: a click outside does nothing, its header drags it, its corner
+ * resizes it, and only Esc or the close button dismiss it.
+ *
+ * Edits preview live and commit on Save. Closing without saving discards
+ * them (the user's rule, 2026-10-01: closing must not commit), which the
+ * unmount cleanup guarantees whichever way the pane goes — Esc, the close
+ * button, or Cmd+, toggling it away. The theme is the exception: a discrete
+ * setting, applied and kept the moment it is chosen, as it was in the menu.
  */
 
 const THEME_ORDER: ThemePreference[] = ['system', 'light', 'dark']
@@ -26,15 +29,6 @@ const THEME_ORDER: ThemePreference[] = ['system', 'light', 'dark']
    tokens.css and appearance-color.ts. */
 const DARK_ACCENT_SCALE = 0.749
 const DARK_ACCENT_ROTATE = 6
-
-function sameAppearance(a: AppearanceSettings, b: AppearanceSettings): boolean {
-  return (
-    a.chromeHue === b.chromeHue &&
-    a.chromeSat === b.chromeSat &&
-    a.accentHue === b.accentHue &&
-    a.accentSat === b.accentSat
-  )
-}
 
 /** Which palette the window is drawing right now, following the OS when asked to. */
 function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
@@ -54,12 +48,14 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
   const { preference, setPreference } = useTheme()
-  const { appearance, setAppearance } = useAppearance()
+  const { appearance, dirty, preview, save, discard } = useAppearance()
   const theme = useEffectiveTheme(preference)
 
-  /* What the pane opened with, for Revert. A ref: it must not move when the
-     pads do. */
-  const baseline = useRef<AppearanceSettings>({ ...appearance })
+  /* Whatever closes the pane — Esc, the close button, or Cmd+, toggling it
+     away in App.tsx — an unsaved preview must not outlive it. */
+  const discardRef = useRef(discard)
+  discardRef.current = discard
+  useEffect(() => () => discardRef.current(), [])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -72,16 +68,40 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  /* A click anywhere outside closes the pane, like every popover
-     (TASKS.md, App & settings). mousedown, so a drag that starts outside
-     doesn't read as a click on the outline first. */
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      if (paneRef.current && !paneRef.current.contains(e.target as Node)) onClose()
+  /* The header drags the window. Position starts from the CSS-centred spot
+     and becomes explicit on the first move; the title bar always stays
+     reachable, so the window cannot be lost off screen. */
+  const onHeaderPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    if ((e.target as HTMLElement).closest('button')) return
+    const pane = paneRef.current
+    if (!pane) return
+    const start = pane.getBoundingClientRect()
+    const fromX = e.clientX
+    const fromY = e.clientY
+    const header = e.currentTarget
+    header.setPointerCapture(e.pointerId)
+    const onMove = (ev: PointerEvent) => {
+      const left = Math.min(
+        Math.max(start.x + ev.clientX - fromX, 8),
+        window.innerWidth - start.width - 8,
+      )
+      const top = Math.min(
+        Math.max(start.y + ev.clientY - fromY, 8),
+        window.innerHeight - 40,
+      )
+      pane.style.left = `${left}px`
+      pane.style.top = `${top}px`
+      pane.style.right = 'auto'
+      pane.style.marginInline = '0'
     }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [onClose])
+    const onUp = () => {
+      header.removeEventListener('pointermove', onMove)
+      header.removeEventListener('pointerup', onUp)
+    }
+    header.addEventListener('pointermove', onMove)
+    header.addEventListener('pointerup', onUp)
+  }, [])
 
   /* The tint pad draws at a readable lightness per theme — the real chrome
      is far too subtle to pick from — and the live app shows the truth. */
@@ -91,36 +111,30 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
   }, [theme])
 
   /* The accent pad draws the accent itself, at the active theme's fixed
-     lightness, chroma normalized to the two-theme gamut ceiling per hue. */
+     lightness. Its saturation axis is the safe strip per hue (floor to
+     two-theme gamut ceiling, lib/appearance-color.ts), so every point it
+     offers is valid under every tint — the pads never constrain each
+     other. */
   const accentColorAt = useMemo(() => {
     return (h: number, s: number): [number, number, number] => {
-      const c = s * accentCeiling(h)
+      const c = accentChroma(h, s)
       return theme === 'light'
         ? oklchToRgb(0.475, c, h)
         : oklchToRgb(0.7008, c * DARK_ACCENT_SCALE, h + DARK_ACCENT_ROTATE)
     }
   }, [theme])
 
-  const accentMinValidSat = useMemo(() => {
-    return (h: number): number | null => validAccentSatRange(h, appearance)?.[0] ?? null
-  }, [appearance])
-
   const onTint = useCallback(
-    (hue: number, sat: number) => {
-      setAppearance({ ...appearance, chromeHue: hue, chromeSat: sat }, 'chrome')
-    },
-    [appearance, setAppearance],
+    (hue: number, sat: number) => preview({ ...appearance, chromeHue: hue, chromeSat: sat }),
+    [appearance, preview],
   )
 
   const onAccent = useCallback(
-    (hue: number, sat: number) => {
-      setAppearance({ ...appearance, accentHue: hue, accentSat: sat }, 'accent')
-    },
-    [appearance, setAppearance],
+    (hue: number, sat: number) => preview({ ...appearance, accentHue: hue, accentSat: sat }),
+    [appearance, preview],
   )
 
   const isDefault = sameAppearance(appearance, DEFAULT_APPEARANCE)
-  const isBaseline = sameAppearance(appearance, baseline.current)
 
   return createPortal(
     <div
@@ -129,13 +143,8 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-label="Settings"
     >
-      <nav className="settings-pane-nav" aria-label="Settings sections">
-        <button type="button" className="app-menu-item is-selected" aria-current="page">
-          <Icon name="dark_theme" size={20} className="app-menu-icon" />
-          Appearance
-        </button>
-      </nav>
-      <div className="settings-pane-content">
+      <div className="settings-pane-header" onPointerDown={onHeaderPointerDown}>
+        <div className="settings-pane-title">Settings</div>
         <button
           type="button"
           className="btn btn--icon settings-pane-close"
@@ -145,68 +154,76 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
         >
           <Icon name="dismiss" size={16} />
         </button>
-        <div className="settings-pane-section-title">Appearance</div>
-
-        <div className="settings-field">
-          <div className="settings-field-label">Theme</div>
-          <SegmentedControl
-            segments={THEME_ORDER.map(id => ({ id, label: THEME_LABELS[id] }))}
-            value={preference}
-            onChange={setPreference}
-            label="Theme"
-          />
-        </div>
-
-        <div className="settings-field">
-          <div className="settings-field-label">
-            Chrome tint
-            <span className="settings-field-value">
-              {Math.round(appearance.chromeHue)}° · {Math.round(appearance.chromeSat * 100)}%
-            </span>
-          </div>
-          <ColorPad
-            hue={appearance.chromeHue}
-            sat={appearance.chromeSat}
-            onChange={onTint}
-            colorAt={tintColorAt}
-            label="Chrome tint: hue and saturation"
-          />
-        </div>
-
-        <div className="settings-field">
-          <div className="settings-field-label">
-            Accent
-            <span className="settings-field-value">
-              {Math.round(appearance.accentHue)}° · {Math.round(appearance.accentSat * 100)}%
-            </span>
-          </div>
-          <ColorPad
-            hue={appearance.accentHue}
-            sat={appearance.accentSat}
-            onChange={onAccent}
-            colorAt={accentColorAt}
-            minValidSat={accentMinValidSat}
-            label="Accent: hue and saturation"
-          />
-        </div>
-
-        <div className="settings-pane-actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={isBaseline}
-            onClick={() => setAppearance({ ...baseline.current }, 'chrome')}
-          >
-            Revert
+      </div>
+      <div className="settings-pane-body">
+        <nav className="settings-pane-nav" aria-label="Settings sections">
+          <button type="button" className="app-menu-item is-selected" aria-current="page">
+            <Icon name="dark_theme" size={20} className="app-menu-icon" />
+            Appearance
           </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={isDefault}
-            onClick={() => setAppearance({ ...DEFAULT_APPEARANCE }, 'chrome')}
-          >
-            Use defaults
-          </button>
+        </nav>
+        <div className="settings-pane-content">
+          <div className="settings-pane-section-title">Appearance</div>
+
+          <div className="settings-field">
+            <div className="settings-field-label">Theme</div>
+            <SegmentedControl
+              segments={THEME_ORDER.map(id => ({ id, label: THEME_LABELS[id] }))}
+              value={preference}
+              onChange={setPreference}
+              label="Theme"
+            />
+          </div>
+
+          <div className="settings-field">
+            <div className="settings-field-label">
+              Chrome tint
+              <span className="settings-field-value">
+                {Math.round(appearance.chromeHue)}° · {Math.round(appearance.chromeSat * 100)}%
+              </span>
+            </div>
+            <ColorPad
+              hue={appearance.chromeHue}
+              sat={appearance.chromeSat}
+              onChange={onTint}
+              colorAt={tintColorAt}
+              label="Chrome tint: hue and saturation"
+            />
+          </div>
+
+          <div className="settings-field">
+            <div className="settings-field-label">
+              Accent
+              <span className="settings-field-value">
+                {Math.round(appearance.accentHue)}° · {Math.round(appearance.accentSat * 100)}%
+              </span>
+            </div>
+            <ColorPad
+              hue={appearance.accentHue}
+              sat={appearance.accentSat}
+              onChange={onAccent}
+              colorAt={accentColorAt}
+              label="Accent: hue and saturation"
+            />
+          </div>
+
+          <div className="settings-pane-actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={isDefault}
+              onClick={() => preview({ ...DEFAULT_APPEARANCE })}
+            >
+              Use defaults
+            </button>
+            <span className="settings-pane-actions-gap" />
+            <button type="button" className="btn" disabled={!dirty} onClick={discard}>
+              Revert
+            </button>
+            <button type="button" className="btn btn--primary" disabled={!dirty} onClick={save}>
+              Save
+            </button>
+          </div>
         </div>
       </div>
     </div>,

@@ -1,8 +1,10 @@
-// Settings → Appearance (docs/plans/appearance-settings.md): the pane opens
-// on Cmd+, , the tint pad re-tints the live chrome, the choice survives a
-// relaunch, Use defaults restores the designed palette, and the guardrail
-// keeps the accent off grey. The pads are canvas, so this is where their
-// pixels are driven; the unit tests drive the same path from the keyboard.
+// Settings → Appearance (docs/plans/appearance-settings.md, revised
+// 2026-10-01): the pane opens on Cmd+, and from the profile menu, behaves as
+// a window (a click outside does nothing, the header drags it), previews the
+// tint live, persists only on Save, and discards on close. The accent axis
+// is its per-hue safe strip, so its lowest point is still a colour. The pads
+// are canvas, so this is where their pixels are driven; the unit tests drive
+// the same path from the keyboard.
 
 import { expect, test } from '@playwright/test'
 import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
@@ -25,62 +27,63 @@ async function openSettings(page: Page): Promise<void> {
   await expect(page.locator('.settings-pane')).toBeVisible()
 }
 
+/** A press a third across, near the top: a saturated warm tint, far from the stock blue. */
+async function pickATint(page: Page): Promise<void> {
+  const pad = page.locator('.color-pad').first()
+  const box = (await pad.boundingBox())!
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.15)
+}
+
 test.describe('settings appearance', () => {
-  test('tint applies live, survives a relaunch, and Use defaults restores the palette', async () => {
+  test('a tint previews live, dies with an unsaved close, and Save survives a relaunch', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       const stockGround = await resolved(page, '--ground')
-      const stockAccent = await resolved(page, '--accent')
 
       await openSettings(page)
-
-      // A press around a third across, near the top: a saturated warm tint,
-      // far from the stock blue.
-      const tintPad = page.locator('.color-pad').first()
-      const box = (await tintPad.boundingBox())!
-      await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.15)
-
+      await pickATint(page)
       const tintedGround = await resolved(page, '--ground')
       expect(tintedGround).not.toBe(stockGround)
-      // The accent never moved, unless the guardrail had to pull it; at this
-      // distance of hue it must not have.
-      expect(await resolved(page, '--accent')).toBe(stockAccent)
 
-      // The choice is already persisted (no save button), so a relaunch keeps
-      // the chrome as it was left, from the first paint.
+      // Closing without saving discards the preview.
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.settings-pane')).not.toBeVisible()
+      expect(await resolved(page, '--ground')).toBe(stockGround)
+
+      // Saved, it holds — through the close and through a relaunch.
+      await openSettings(page)
+      await pickATint(page)
+      await page.getByRole('button', { name: 'Save' }).click()
+      await page.keyboard.press('Escape')
+      expect(await resolved(page, '--ground')).toBe(tintedGround)
+
       const reopened = await ws.relaunch()
       expect(await resolved(reopened, '--ground')).toBe(tintedGround)
 
+      // Use defaults stages the stock palette; Save makes it stick.
       await openSettings(reopened)
       await reopened.getByRole('button', { name: 'Use defaults' }).click()
+      await reopened.getByRole('button', { name: 'Save' }).click()
       expect(await resolved(reopened, '--ground')).toBe(stockGround)
-      expect(await resolved(reopened, '--accent')).toBe(stockAccent)
     } finally {
       await ws.close()
     }
   })
 
-  test('the guardrail keeps the accent off grey', async () => {
+  test('the accent strip bottoms out on a colour, never grey', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       await openSettings(page)
 
-      // Drag the accent to the very bottom: saturation zero, a grey accent,
-      // which the guardrail refuses — the stored pair stays valid.
+      // The very bottom of the accent pad is the per-hue safe floor.
       const accentPad = page.locator('.color-pad').nth(1)
       const box = (await accentPad.boundingBox())!
       await page.mouse.click(box.x + box.width * 0.75, box.y + box.height - 1)
 
-      const stored = await page.evaluate(() =>
-        JSON.parse(localStorage.getItem('aleph.appearance') ?? 'null'),
-      )
-      expect(stored).not.toBeNull()
-      expect(stored.accentSat).toBeGreaterThan(0)
-
-      // And the drawn accent is a colour, not a grey: its channels differ.
-      // The computed value serializes as oklch(…), so a canvas resolves it.
+      // The drawn accent is a colour, not a grey: its channels differ. The
+      // computed value serializes as oklch(…), so a canvas resolves it.
       const [r, g, b] = await page.evaluate(() => {
         const canvas = document.createElement('canvas')
         canvas.width = canvas.height = 1
@@ -99,21 +102,40 @@ test.describe('settings appearance', () => {
     }
   })
 
-  test('the pane opens from the profile menu, and a click outside closes it', async () => {
+  test('the pane is a window: outside clicks do nothing, the header drags it', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
       await page.getByRole('button', { name: 'Profile and settings' }).click()
       await page.getByRole('menuitem', { name: 'Settings…' }).click()
-      await expect(page.locator('.settings-pane')).toBeVisible()
+      const pane = page.locator('.settings-pane')
+      await expect(pane).toBeVisible()
 
       // The theme moved here: three states, system included.
       await expect(page.getByRole('radio', { name: 'Match system' })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Light' })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Dark' })).toBeVisible()
 
+      // A click on the outline behind leaves the window where it is.
       await page.mouse.click(40, 400)
-      await expect(page.locator('.settings-pane')).not.toBeVisible()
+      await expect(pane).toBeVisible()
+
+      // The header drags it.
+      const before = (await pane.boundingBox())!
+      const header = page.locator('.settings-pane-header')
+      const hb = (await header.boundingBox())!
+      await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(hb.x + hb.width / 2 - 120, hb.y + hb.height / 2 + 60, { steps: 4 })
+      await page.mouse.up()
+      // The centred start sits on a fractional x, so the move lands within a
+      // couple of pixels of the gesture.
+      const after = (await pane.boundingBox())!
+      expect(Math.abs(after.x - before.x + 120)).toBeLessThan(4)
+      expect(Math.abs(after.y - before.y - 60)).toBeLessThan(4)
+
+      await page.getByRole('button', { name: 'Close settings' }).click()
+      await expect(pane).not.toBeVisible()
     } finally {
       await ws.close()
     }

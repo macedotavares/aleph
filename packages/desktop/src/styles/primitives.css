@@ -1202,24 +1202,61 @@
 }
 
 /* --- Settings pane (docs/plans/appearance-settings.md) --------------------
-   A floating panel over the live app, with NO scrim on purpose: what it
+   A floating WINDOW over the live app, with NO scrim on purpose: what it
    changes — the chrome tint, the accent — previews on the real window
-   behind it. Paint, stacking and the pop come from `.overlay-surface`; this
-   says only its geometry: a section rail beside a content column, centred
-   under the chrome band. */
+   behind it. It behaves as a window: a click outside does nothing, the
+   header drags it (SettingsPane sets left/top inline), and the native
+   corner grip resizes it. Paint, stacking and the pop come from
+   `.overlay-surface`; this says only its geometry: a header over a section
+   rail beside a content column, centred under the chrome band until
+   dragged. */
 .settings-pane {
   position: fixed;
   top: calc(var(--chrome-band, 52px) + var(--space-7));
   left: 0;
   right: 0;
   margin-inline: auto;
-  width: min(560px, calc(100vw - 2 * var(--space-7)));
-  max-height: calc(100vh - var(--chrome-band, 52px) - 2 * var(--space-7));
+  width: min(720px, calc(100vw - 2 * var(--space-7)));
+  height: min(560px, calc(100vh - var(--chrome-band, 52px) - 2 * var(--space-7)));
+  min-width: 520px;
+  min-height: 400px;
+  max-width: calc(100vw - var(--space-6));
+  max-height: calc(100vh - var(--space-6));
   display: grid;
-  grid-template-columns: 148px 1fr;
+  grid-template-rows: auto 1fr;
   border-radius: var(--radius-lg);
   transform-origin: top center;
   overflow: hidden;
+  resize: both;
+}
+
+/* The one place to grab the window. The title sits here rather than in the
+   content, so the drag region reads as a title bar. */
+.settings-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--rule);
+  cursor: grab;
+  touch-action: none;
+}
+
+.settings-pane-header:active {
+  cursor: grabbing;
+}
+
+.settings-pane-title {
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-micro);
+  color: var(--ink-muted);
+}
+
+.settings-pane-body {
+  display: grid;
+  grid-template-columns: 168px 1fr;
+  min-height: 0;
 }
 
 /* The section rail reuses the app menu's rows; it differs only in sitting
@@ -1240,12 +1277,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-}
-
-.settings-pane-close {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
 }
 
 .settings-pane-section-title {
@@ -1282,8 +1313,15 @@
 
 .settings-pane-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: var(--space-2);
+  margin-top: auto;
+}
+
+/* Use defaults sits apart from the Revert/Save pair: it stages a different
+   choice, where the pair answers "keep what I see?". */
+.settings-pane-actions-gap {
+  flex: 1;
 }
 
 /* --- Colour pad ------------------------------------------------------------

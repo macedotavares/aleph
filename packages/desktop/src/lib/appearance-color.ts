@@ -94,7 +94,7 @@ const ACCENT_L_LIGHT = 0.475
 const ACCENT_L_DARK = 0.7008
 const DARK_ACCENT_SCALE = 0.749
 const DARK_ACCENT_ROTATE = 6
-const INK_MUTED = { light: { l: 0.4622, k: 0.0309 }, dark: { l: 0.7106, k: 0.029 } }
+const INK_MUTED = { light: { l: 0.4622, c: 0.0309 }, dark: { l: 0.7106, c: 0.029 } }
 
 /** `--chrome-s`: 1 is the palette as designed; the designed sat is 0.25. */
 export function chromeMultiplier(chromeSat: number): number {
@@ -102,12 +102,32 @@ export function chromeMultiplier(chromeSat: number): number {
 }
 
 /**
- * The accent saturation axis maps onto [0, ceiling(hue)], where the ceiling
- * honours the sRGB gamut in BOTH themes: the dark accent is the light
- * chroma × 0.749 at its own lightness and hue, and near-blue hues run out of
- * gamut there first. An axis capped this way never asks the browser to
- * gamut-map the accent, so what the pad shows is what both themes draw.
+ * The accent axis is a SAFE STRIP per hue: saturation 0 sits on the floor
+ * below, 1 on the two-theme sRGB gamut ceiling, so every point of the
+ * accent pad is valid against every point of the tint pad and the two
+ * controls never constrain each other (the user's ask, 2026-10-01 — no
+ * pulling, no excluded region).
+ *
+ * The ceiling honours the gamut in BOTH themes: the dark accent is the
+ * light chroma × 0.749 at its own lightness and hue, and near-blue hues run
+ * out of gamut there first.
+ *
+ * The floor keeps the accent an accent. Never grey (0.05), and — where the
+ * gamut allows a strip of at least 0.02 above it — at least ~3/2 JNDs of
+ * chroma off the muted ink in both themes. The inks keep their designed
+ * chroma whatever the tint (tokens.css), so this worst case (the tint's hue
+ * on the accent's) is a CONSTANT, which is what makes the strip safe
+ * against every tint: at ΔEok 0.03 it works out to
+ * `inkC + sqrt(0.03² − ΔL²)` per theme, the dark theme binding through the
+ * 0.749 scale.
  */
+const SEPARATION = 0.03
+const INK_SAFE_CHROMA = Math.max(
+  INK_MUTED.light.c + Math.sqrt(SEPARATION ** 2 - (ACCENT_L_LIGHT - INK_MUTED.light.l) ** 2),
+  (INK_MUTED.dark.c + Math.sqrt(SEPARATION ** 2 - (ACCENT_L_DARK - INK_MUTED.dark.l) ** 2)) /
+    DARK_ACCENT_SCALE,
+)
+
 export function accentCeiling(accentHue: number): number {
   return Math.min(
     maxChroma(ACCENT_L_LIGHT, accentHue),
@@ -115,8 +135,13 @@ export function accentCeiling(accentHue: number): number {
   )
 }
 
+export function accentFloor(accentHue: number): number {
+  return Math.max(0.05, Math.min(INK_SAFE_CHROMA, accentCeiling(accentHue) - 0.02))
+}
+
 export function accentChroma(accentHue: number, accentSat: number): number {
-  return accentSat * accentCeiling(accentHue)
+  const floor = accentFloor(accentHue)
+  return floor + accentSat * (accentCeiling(accentHue) - floor)
 }
 
 /** The four custom properties tokens.css derives everything from. */
@@ -127,76 +152,4 @@ export function appearanceToCss(s: AppearanceSettings): Record<string, string> {
     '--accent-h': String(s.accentHue),
     '--accent-c': accentChroma(s.accentHue, s.accentSat).toFixed(4),
   }
-}
-
-/* ── Guardrails ────────────────────────────────────────────────────────── */
-
-/* The accent must stay an accent: never grey, and far enough from the
-   chrome-tinted neutrals that sit nearest it in lightness (the muted ink,
-   whose chroma rises with the tint). 0.06 is three JNDs — past it the two
-   read as different colours, not shades. Checked in both themes. */
-const ACCENT_MIN_CHROMA = 0.05
-const MIN_SEPARATION = 0.06
-
-export function isValidPair(s: AppearanceSettings): boolean {
-  const c = accentChroma(s.accentHue, s.accentSat)
-  if (c < ACCENT_MIN_CHROMA) return false
-  const mult = Math.min(chromeMultiplier(s.chromeSat), 2)
-  const light = deltaEok(
-    { l: ACCENT_L_LIGHT, c, h: s.accentHue },
-    { l: INK_MUTED.light.l, c: INK_MUTED.light.k * mult, h: s.chromeHue },
-  )
-  const dark = deltaEok(
-    { l: ACCENT_L_DARK, c: c * DARK_ACCENT_SCALE, h: s.accentHue + DARK_ACCENT_ROTATE },
-    { l: INK_MUTED.dark.l, c: INK_MUTED.dark.k * mult, h: s.chromeHue },
-  )
-  return light >= MIN_SEPARATION && dark >= MIN_SEPARATION
-}
-
-/**
- * For the accent pad's shading: the saturations valid at this hue under the
- * current tint, as [min, max] of the normalized axis (max is always 1 — the
- * ceiling already caps the chroma), or null when no saturation is valid.
- */
-export function validAccentSatRange(accentHue: number, s: AppearanceSettings): [number, number] | null {
-  const probe = { ...s, accentHue }
-  for (let sat = 0; sat <= 1.0001; sat += 0.01) {
-    if (isValidPair({ ...probe, accentSat: Math.min(sat, 1) })) return [Math.min(sat, 1), 1]
-  }
-  return null
-}
-
-/**
- * The guardrail the user chose: an edit that pushes the pair out of range
- * pulls the OTHER value to the nearest valid point — raising the accent's
- * saturation away from a tint that crept toward it, or calming a tint the
- * accent moved onto. Only saturations move; a hue is always the user's.
- * If even that cannot mend the pair, the edited value is clamped too.
- */
-export function clampPair(s: AppearanceSettings, edited: 'chrome' | 'accent'): AppearanceSettings {
-  if (isValidPair(s)) return s
-
-  const scan = (fix: (sat: number) => AppearanceSettings, from: number): AppearanceSettings | null => {
-    let best: AppearanceSettings | null = null
-    let bestDist = Infinity
-    for (let sat = 0; sat <= 1.0001; sat += 0.005) {
-      const candidate = fix(Math.min(sat, 1))
-      if (!isValidPair(candidate)) continue
-      const dist = Math.abs(Math.min(sat, 1) - from)
-      if (dist < bestDist) {
-        best = candidate
-        bestDist = dist
-      }
-    }
-    return best
-  }
-
-  const byAccent = (): AppearanceSettings | null => scan(sat => ({ ...s, accentSat: sat }), s.accentSat)
-  const byChrome = (): AppearanceSettings | null => scan(sat => ({ ...s, chromeSat: sat }), s.chromeSat)
-
-  const other = edited === 'chrome' ? byAccent() : byChrome()
-  if (other) return other
-  const self = edited === 'chrome' ? byChrome() : byAccent()
-  if (self) return self
-  return { ...DEFAULT_APPEARANCE }
 }
