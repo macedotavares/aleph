@@ -711,8 +711,10 @@ extend it lose what they inherited from it. One undo restores everything.
 **Tag chips** follow a row's text and a title's. The whole chip opens the
 tag's page; on hover a cross to remove it sits outside the chip's fill.
 
-**Every tag has a colour**, one of twelve named hues (red, orange, amber,
-lime, green, teal, cyan, blue, indigo, violet, magenta, rose), kept on the
+**Every tag has a colour**, one of twelve named colours — IBM Carbon's
+categorical palette 01–12 (purple, cyan, teal, magenta, red, maroon,
+green, blue, pink, yellow, aqua, navy; since 2026-10-01, the earlier
+OKLCH wheel's six retired names read as their replacement) — kept on the
 tag block as `:COLOR: teal` and chosen on a `◦ Colour` settings row on the
 tag's page or under its row, from a popover of twelve swatches. A tag with
 no colour gets one when it is first seen: the least-used colour, tags in
@@ -2372,8 +2374,8 @@ from it live. The two pads are mutually safe by construction — the inks
 keep their designed chroma whatever the tint, and the accent pad's
 saturation axis is a safe strip per hue, from a never-grey floor to the
 two-theme sRGB gamut ceiling — so neither control ever constrains the
-other. The twelve tag colours keep their hues and names, rising a step in
-chroma under a saturated chrome. Edits preview live and persist only on
+other. The twelve tag colours keep their fixed values and names under any
+chrome; only their derived washes follow the surface. Edits preview live and persist only on
 Save; closing discards what was not saved. "Use defaults" stages the
 designed palette; "Revert" returns to the last save. The theme applies at
 once, as a discrete setting. The choice persists locally, like the theme,

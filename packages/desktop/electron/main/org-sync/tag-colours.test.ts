@@ -69,10 +69,10 @@ const TWELVE: Array<[string]> = TAG_COLOR_NAMES.map((_, i) => [`tag${String(i + 
 
 describe('the loader', () => {
   it("keeps a file's colours", () => {
-    const list = withCtx(workspace([['pessoa', 'teal'], ['lugar', 'rose']]), listTagColors)
+    const list = withCtx(workspace([['pessoa', 'teal'], ['lugar', 'pink']]), listTagColors)
     expect(list).toEqual([
       { tagId: tagId(1), tag: 'pessoa', color: 'teal' },
-      { tagId: tagId(2), tag: 'lugar', color: 'rose' },
+      { tagId: tagId(2), tag: 'lugar', color: 'pink' },
     ])
   })
 
@@ -82,27 +82,37 @@ describe('the loader', () => {
 
   it('skips the colours already taken and continues after the last seen', () => {
     // `b` holds teal. `a` takes the first free name; after teal the walk
-    // goes on from cyan, so `c` and `d` take cyan and blue.
+    // goes on from magenta, so `c` and `d` take magenta and red.
     expect(withCtx(workspace([['a'], ['b', 'teal'], ['c'], ['d']]), colours)).toEqual([
-      'red',
+      'purple',
       'teal',
-      'cyan',
-      'blue',
+      'magenta',
+      'red',
     ])
   })
 
   it('repeats the least-used hue once the twelve are taken', () => {
     const list = withCtx(workspace([...TWELVE, ['tag13'], ['tag14']]), colours)
     expect(list.slice(0, 12)).toEqual([...TAG_COLOR_NAMES])
-    // After rose the walk wraps to red, then orange.
-    expect(list.slice(12)).toEqual(['red', 'orange'])
+    // After navy the walk wraps to purple, then cyan.
+    expect(list.slice(12)).toEqual(['purple', 'cyan'])
   })
 
   it('reads a name outside the twelve as unset', () => {
-    const [list, text] = withCtx(workspace([['a', 'purple'], ['b', 'Teal']]), ctx => [colours(ctx), serializeWorkspace(ctx.db)])
-    expect(list).toEqual(['red', 'orange'])
-    expect(text).not.toContain('purple')
+    const [list, text] = withCtx(workspace([['a', 'salmon'], ['b', 'Teal']]), ctx => [colours(ctx), serializeWorkspace(ctx.db)])
+    expect(list).toEqual(['purple', 'cyan'])
+    expect(text).not.toContain('salmon')
     expect(text).not.toContain(':COLOR: Teal')
+  })
+
+  it("reads the first palette's retired names as their Carbon replacement", () => {
+    const [list, text] = withCtx(workspace([['a', 'rose'], ['b', 'violet']]), ctx => [colours(ctx), serializeWorkspace(ctx.db)])
+    expect(list).toEqual(['pink', 'purple'])
+    // The next save writes the current names; the retired ones are gone.
+    expect(text).toContain(':COLOR: pink\n')
+    expect(text).toContain(':COLOR: purple\n')
+    expect(text).not.toContain('rose')
+    expect(text).not.toContain('violet')
   })
 
   it('writes the assigned names on the first save, and a reload assigns nothing', () => {
@@ -111,9 +121,9 @@ describe('the loader', () => {
       loadWorkspace(ctx.db, text)
       return [text, ensureTagColors(ctx.db), serializeWorkspace(ctx.db)] as const
     })
-    expect(first).toContain(`*** a\n:PROPERTIES:\n:ID: ${tagId(1)}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: red\n:END:\n`)
+    expect(first).toContain(`*** a\n:PROPERTIES:\n:ID: ${tagId(1)}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: purple\n:END:\n`)
     expect(first).toContain(':COLOR: teal\n')
-    expect(first).toContain(':COLOR: cyan\n')
+    expect(first).toContain(':COLOR: magenta\n')
     expect(assignedAgain).toBe(0)
     expect(second).toBe(first)
   })
@@ -121,12 +131,12 @@ describe('the loader', () => {
   it('leaves a trashed tag out of the count', () => {
     withCtx(workspace(TWELVE), (ctx) => {
       deleteTag(ctx, 'tag05')
-      expect(colours(ctx)).not.toContain('green')
-      // The next tag takes the hue nothing live holds, whatever the cursor.
+      expect(colours(ctx)).not.toContain('red')
+      // The next tag takes the colour nothing live holds, whatever the cursor.
       addTag(ctx, NOTE, 'tag13')
-      expect(colours(ctx).at(-1)).toBe('green')
+      expect(colours(ctx).at(-1)).toBe('red')
       // The trashed tag keeps its row, for undo.
-      expect(ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tagId(5))).toBe('green')
+      expect(ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tagId(5))).toBe('red')
       expect(serializeWorkspace(ctx.db)).not.toContain('tag05')
     })
   })

@@ -116,52 +116,44 @@
   --ok: #1f6b4a;
 
   /* ── Tag colours ───────────────────────────────────────────────────────
-     Twelve, in OKLCH at one lightness and one chroma, so they differ in hue
-     alone (docs/plans/tag-colours.md). Thirty degrees apart, offset so none
-     sits on the accent (h 272 light, 278 dark; indigo and violet are 12°
-     and 18° off it). The names are hue labels chosen from the dark
-     rendering, and they are written into the user's file for good: here in
-     the light theme amber renders ochre, lime olive and blue a teal-blue.
-     Nobody "fixes" the names later.
+     Twelve, IBM Carbon's categorical palette 01–12, light set here and the
+     dark set in the dark blocks (docs/plans/tag-colours.md). Carbon
+     replaced the first palette's OKLCH wheel (2026-10-01): twelve hues at
+     one lightness left cyan, blue and indigo hard to split in small areas,
+     and Carbon separates same-hue entries by lightness grade instead, so
+     each neighbour differs in hue or in weight. The names describe the
+     light rendering where the themes disagree (maroon and navy are pale
+     tints in the dark set — Carbon pairs a deep shade with a light one),
+     and they are written into the user's file for good. Nobody "fixes" the
+     names later.
 
-     Measured (WCAG, sRGB): text on white 5.4:1 (cyan, the floor) to 6.4:1
-     (rose); on the chip's 10% wash 4.68 to 5.54. The 4.5:1 floor for 12px
-     text holds on every surface. At fixed OKLCH lightness the spread across
-     the wheel is about 1.0:1, so one lightness is right and no hue needs its
-     own. C 0.10 keeps all twelve inside sRGB except cyan, which clips by
-     0.015; the accent is C 0.189, and twelve colours that sit on every
-     tagged row stay quieter than the one accent (direction rule 2).
+     Measured (WCAG, sRGB, text on the surface): purple, teal, magenta,
+     maroon, green, blue and navy hold 4.5:1 and up; cyan, red, pink,
+     yellow and aqua sit at Carbon's graphics floor, 3.2:1. Carbon buys
+     distinctness with lightness spread, and the spread costs the uniform
+     text floor the old wheel had — a known trade of the palette, not of
+     this file. The fixed hexes also drop the old `--tag-c` rise with
+     `--chrome-s`: the palette no longer chases a tinted chrome.
 
-     No mix toward the accent: in oklch a 10% mix rotates the hues 90° from
-     the accent by 14–17° and leaves the spacing at 27°–63°. The palette
-     adapts to the chrome's tint through the surface: every derived step is
-     a mix toward `--surface` or `--ink`, so a tinted chrome carries into
-     each wash and soft step.
-
-     The steps are mixed in oklab, hue-stable toward a near-neutral (an
-     oklch mix would drag red toward rose on the dark surface, C 0.014
-     h 279). `--tint-soft` is a solid glyph at rest, mixed into the surface;
-     `--tint-press` a line glyph on hover or focus, mixed toward ink;
-     `--tag-wash-mix` the chip's wash. Read through `--tag-tint`, which a
-     tagged row or chip sets; unset, every rule falls back to the accent. */
-  --tag-l: 0.50;
-  /* A chrome tinted past its designed chroma pulls the neutrals toward
-     colour, so the tags rise a step with it to keep standing apart from the
-     chrome. Hues and names never move: they are written into the user's
-     file for good. */
-  --tag-c: calc(0.10 + 0.012 * max(0, var(--chrome-s) - 1));
-  --tag-red: oklch(var(--tag-l) var(--tag-c) 20);
-  --tag-orange: oklch(var(--tag-l) var(--tag-c) 50);
-  --tag-amber: oklch(var(--tag-l) var(--tag-c) 80);
-  --tag-lime: oklch(var(--tag-l) var(--tag-c) 110);
-  --tag-green: oklch(var(--tag-l) var(--tag-c) 140);
-  --tag-teal: oklch(var(--tag-l) var(--tag-c) 170);
-  --tag-cyan: oklch(var(--tag-l) var(--tag-c) 200);
-  --tag-blue: oklch(var(--tag-l) var(--tag-c) 230);
-  --tag-indigo: oklch(var(--tag-l) var(--tag-c) 260);
-  --tag-violet: oklch(var(--tag-l) var(--tag-c) 290);
-  --tag-magenta: oklch(var(--tag-l) var(--tag-c) 320);
-  --tag-rose: oklch(var(--tag-l) var(--tag-c) 350);
+     The derived steps still adapt through the surface: every one is a mix
+     toward `--surface` or `--ink`, mixed in oklab, hue-stable toward a
+     near-neutral. `--tint-soft` is a solid glyph at rest, mixed into the
+     surface; `--tint-press` a line glyph on hover or focus, mixed toward
+     ink; `--tag-wash-mix` the chip's wash. Read through `--tag-tint`,
+     which a tagged row or chip sets; unset, every rule falls back to the
+     accent. */
+  --tag-purple: #6929c4; /* Carbon 01, Purple 70 */
+  --tag-cyan: #1192e8; /* Carbon 02, Cyan 50 */
+  --tag-teal: #005d5d; /* Carbon 03, Teal 70 */
+  --tag-magenta: #9f1853; /* Carbon 04, Magenta 70 */
+  --tag-red: #fa4d56; /* Carbon 05, Red 50 */
+  --tag-maroon: #570408; /* Carbon 06, Red 90 */
+  --tag-green: #198038; /* Carbon 07, Green 60 */
+  --tag-blue: #002d9c; /* Carbon 08, Blue 80 */
+  --tag-pink: #ee538b; /* Carbon 09, Magenta 50 */
+  --tag-yellow: #b28600; /* Carbon 10, Yellow 50 */
+  --tag-aqua: #009d9a; /* Carbon 11, Teal 50 */
+  --tag-navy: #012749; /* Carbon 12, Cyan 90 */
   --tint-soft: 32%;
   --tint-press: 22%;
   --tag-wash-mix: 10%;
@@ -382,12 +374,22 @@
   --warn-wash: #33280f;
   --ok: #62c39b;
 
-  /* Tag colours lift with the accent. L 0.72 sits just above it (0.70) in
-     the band of the status inks (`--danger` 0.718, `--ok` 0.747), so tags
-     read as the same family. Measured: text on `--surface` 6.5 to 7.2:1;
-     on the 14% wash 5.36 to 5.86. The steps rise with the surface. */
-  --tag-l: 0.72;
-  --tag-c: calc(0.11 + 0.012 * max(0, var(--chrome-s) - 1));
+  /* Carbon's dark categorical set, 01–12, same names as the light set.
+     Measured (WCAG, text on `--surface`): most hold 4.5:1 and up; purple,
+     teal and pink sit at Carbon's graphics floor, 3.0:1 (the light-theme
+     comment has the trade). The steps rise with the surface. */
+  --tag-purple: #8a3ffc; /* Carbon 01, Purple 60 */
+  --tag-cyan: #33b1ff; /* Carbon 02, Cyan 40 */
+  --tag-teal: #007d79; /* Carbon 03, Teal 60 */
+  --tag-magenta: #ff7eb6; /* Carbon 04, Magenta 40 */
+  --tag-red: #fa4d56; /* Carbon 05, Red 50 */
+  --tag-maroon: #fff1f1; /* Carbon 06, Red 10 */
+  --tag-green: #6fdc8c; /* Carbon 07, Green 30 */
+  --tag-blue: #4589ff; /* Carbon 08, Blue 50 */
+  --tag-pink: #d12771; /* Carbon 09, Magenta 60 */
+  --tag-yellow: #d2a106; /* Carbon 10, Yellow 40 */
+  --tag-aqua: #08bdba; /* Carbon 11, Teal 40 */
+  --tag-navy: #bae6ff; /* Carbon 12, Cyan 20 */
   --tint-soft: 42%;
   --tint-press: 26%;
   --tag-wash-mix: 14%;
@@ -432,8 +434,18 @@
     --warn-wash: #33280f;
     --ok: #62c39b;
 
-    --tag-l: 0.72;
-    --tag-c: calc(0.11 + 0.012 * max(0, var(--chrome-s) - 1));
+    --tag-purple: #8a3ffc;
+    --tag-cyan: #33b1ff;
+    --tag-teal: #007d79;
+    --tag-magenta: #ff7eb6;
+    --tag-red: #fa4d56;
+    --tag-maroon: #fff1f1;
+    --tag-green: #6fdc8c;
+    --tag-blue: #4589ff;
+    --tag-pink: #d12771;
+    --tag-yellow: #d2a106;
+    --tag-aqua: #08bdba;
+    --tag-navy: #bae6ff;
     --tint-soft: 42%;
     --tint-press: 26%;
     --tag-wash-mix: 14%;

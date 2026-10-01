@@ -318,3 +318,23 @@ rules, the graph's weights), tokens table. `spec.md` §5.4: replace the
 "Not built: tag colours" note. `emacs-org-file.md`: the `COLOR` row.
 `TASKS.md`: check the item, fold the Inbox entry in, a Status line, and the
 undo item's list.
+
+## Revision — Carbon palette (2026-10-01)
+
+The OKLCH wheel shipped above traded distinctness for a uniform text
+floor: twelve hues at one lightness left cyan, blue and indigo easily
+mistaken for each other in small areas and side by side. On Miguel's
+call the swatches are now IBM Carbon's categorical palette, entries
+01–12, as fixed hexes per theme in `tokens.css` — Carbon separates
+same-hue entries by lightness grade, so every neighbour differs in hue
+or in weight. New names, in Carbon's order and shown so in the picker:
+purple, cyan, teal, magenta, red, maroon, green, blue, pink, yellow,
+aqua, navy. The six retired names (orange, amber, lime, indigo, violet,
+rose) read as a bijection onto the six new ones (maroon, yellow, aqua,
+navy, purple, pink) at load, so twelve old tags stay twelve distinct
+colours, and the next save writes the current names. The trades, taken
+knowingly: five light and three dark entries sit at Carbon's 3:1
+graphics floor, under the old 4.5:1 text floor, and the palette no
+longer rises in chroma with a saturated chrome (`--tag-c` is gone). The
+derived steps (`--tint-soft`, `--tint-press`, `--tag-wash-mix`) and the
+oklab blend are untouched.

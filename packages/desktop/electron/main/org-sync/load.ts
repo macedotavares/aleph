@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { MONTH_NAMES, canonicalTagName, generateKeyBetween, isTagColorName } from '@aleph/shared'
+import { MONTH_NAMES, canonicalTagName, generateKeyBetween, normalizeTagColorName } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import {
   extractInlineLinks,
@@ -706,10 +706,13 @@ function loadBlockTree(
     if (parentId !== null) {
       insertPlacement.run(randomUUID(), blockId, parentId, nextPosition(parentId), now)
       // A tag's colour (docs/plans/tag-colours.md): kept on a block directly
-      // under Tags when it is one of the twelve names. Anything else reads as
-      // unset, and the repair pass assigns one the next save writes.
-      if (parentId === TAGS_BLOCK_ID && isTagColorName(block.color)) {
-        insertTagColor.run(blockId, block.color)
+      // under Tags when it is one of the twelve names, or one of the first
+      // palette's retired names, which read as their Carbon replacement and
+      // hold it from the next save. Anything else reads as unset, and the
+      // repair pass assigns one the next save writes.
+      if (parentId === TAGS_BLOCK_ID) {
+        const color = normalizeTagColorName(block.color)
+        if (color !== null) insertTagColor.run(blockId, color)
       }
       // The tags it extends (docs/plans/t7-tag-inheritance.md), kept on a
       // block directly under Tags and resolved once every tag is read.

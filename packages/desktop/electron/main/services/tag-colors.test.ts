@@ -61,8 +61,8 @@ describe('a tag takes a colour when it comes to exist', () => {
     withCtx((ctx) => {
       const { tagBlockCreated } = addTag(ctx, NOTE, 'novel')
       expect(tagBlockCreated).not.toBeNull()
-      // After teal, the walk goes on to cyan.
-      expect(colourOf(ctx, 'novel')).toBe('cyan')
+      // After teal, the walk goes on to magenta.
+      expect(colourOf(ctx, 'novel')).toBe('magenta')
       addTag(ctx, NOTE, 'book')
       expect(colourOf(ctx, 'book')).toBe('teal')
     })
@@ -74,10 +74,10 @@ describe('a tag takes a colour when it comes to exist', () => {
       // A blank row is no tag yet, and gets nothing.
       expect(listTagColors(ctx).map(c => c.tag)).toEqual(['book'])
       updateBlock(ctx, row, 'recipe', null)
-      expect(colourOf(ctx, 'recipe')).toBe('cyan')
+      expect(colourOf(ctx, 'recipe')).toBe('magenta')
       // Naming it again is a rename, and the colour stays.
       updateBlock(ctx, row, 'recipes', null)
-      expect(colourOf(ctx, 'recipes')).toBe('cyan')
+      expect(colourOf(ctx, 'recipes')).toBe('magenta')
     })
   })
 
@@ -85,7 +85,7 @@ describe('a tag takes a colour when it comes to exist', () => {
     withCtx((ctx) => {
       blankTagRow(ctx)
       renameTag(ctx, '', 'recipe')
-      expect(colourOf(ctx, 'recipe')).toBe('cyan')
+      expect(colourOf(ctx, 'recipe')).toBe('magenta')
     })
   })
 
@@ -94,7 +94,7 @@ describe('a tag takes a colour when it comes to exist', () => {
       deleteTag(ctx, 'book')
       ctx.db.prepare('DELETE FROM tag_colors WHERE tag_id = ?').run(BOOK)
       restoreBlock(ctx, BOOK)
-      expect(colourOf(ctx, 'book')).toBe('red')
+      expect(colourOf(ctx, 'book')).toBe('purple')
     })
   })
 })
@@ -104,7 +104,7 @@ describe('listTagColors', () => {
     withCtx((ctx) => {
       addTag(ctx, NOTE, 'novel')
       deleteTag(ctx, 'book')
-      expect(listTagColors(ctx)).toEqual([{ tagId: expect.any(String), tag: 'novel', color: 'cyan' }])
+      expect(listTagColors(ctx)).toEqual([{ tagId: expect.any(String), tag: 'novel', color: 'magenta' }])
       restoreBlock(ctx, BOOK)
       expect(colourOf(ctx, 'book')).toBe('teal')
     })
@@ -116,17 +116,17 @@ describe('setTagColor', () => {
     let synced = 0
     withCtx((ctx) => {
       const c = { ...ctx, requestOrgSync: () => { synced += 1 } }
-      setTagColor(c, BOOK, 'rose')
-      expect(colourOf(c, 'book')).toBe('rose')
-      expect(serializeWorkspace(c.db)).toContain(`:ID: ${BOOK}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: rose\n`)
+      setTagColor(c, BOOK, 'pink')
+      expect(colourOf(c, 'book')).toBe('pink')
+      expect(serializeWorkspace(c.db)).toContain(`:ID: ${BOOK}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:COLOR: pink\n`)
     })
     expect(synced).toBe(1)
   })
 
   it('refuses a name outside the twelve, and a block that is not a tag', () => {
     withCtx((ctx) => {
-      expect(() => setTagColor(ctx, BOOK, 'purple')).toThrow(/not a tag colour/)
-      expect(() => setTagColor(ctx, NOTE, 'rose')).toThrow(/NotFound/)
+      expect(() => setTagColor(ctx, BOOK, 'salmon')).toThrow(/not a tag colour/)
+      expect(() => setTagColor(ctx, NOTE, 'pink')).toThrow(/NotFound/)
       expect(colourOf(ctx, 'book')).toBe('teal')
     })
   })

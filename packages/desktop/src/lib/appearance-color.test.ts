@@ -149,24 +149,9 @@ describe('contrast holds over the whole control space, with nothing clamped', ()
     }
   })
 
-  it('tag text keeps its floor on both surfaces at any tint', () => {
-    // tokens.css: --tag-c compensates as the chrome's own chroma rises.
-    for (const chromeSat of [0, 0.25, 0.5, 1]) {
-      const mult = chromeSat / 0.25
-      const lightTagC = 0.1 + 0.012 * Math.max(0, mult - 1)
-      const darkTagC = 0.11 + 0.012 * Math.max(0, mult - 1)
-      for (let chromeHue = 0; chromeHue < 360; chromeHue += 60) {
-        for (const tagHue of [20, 80, 140, 200, 260, 320]) {
-          const lightTag: Oklch = { l: 0.5, c: lightTagC, h: tagHue }
-          const white: Oklch = { l: 1, c: 0, h: 0 }
-          expect(wcagContrast(lightTag, white), `light tag h=${tagHue}`).toBeGreaterThan(4.5)
-          const darkTag: Oklch = { l: 0.72, c: darkTagC, h: tagHue }
-          const darkSurface: Oklch = { l: 0.2285, c: mult * 0.0136, h: chromeHue }
-          expect(wcagContrast(darkTag, darkSurface), `dark tag h=${tagHue}`).toBeGreaterThan(4.5)
-        }
-      }
-    }
-  })
+  // The tag palette is Carbon's categorical set since 2026-10-01: fixed
+  // hexes in tokens.css that no longer derive from the chrome knobs, so
+  // there is nothing parametric to hold here.
 })
 
 describe('deltaEok', () => {

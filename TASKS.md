@@ -90,6 +90,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
+- [x] [IMPROVEMENT] Tag colours are not mutually distinct enough — cyan, blue and indigo are easily mistaken for each other, especially close together and in small areas. Use IBM Carbon's categorical colours 01–12, in order in the picker. Filed 2026-10-01, in chat.
+  Status: done 2026-10-01. The twelve swatches are Carbon's categorical sets (light and dark) as fixed hexes in `tokens.css`, named purple, cyan, teal, magenta, red, maroon, green, blue, pink, yellow, aqua, navy, in Carbon's 01–12 order in the picker and in the auto-assignment walk. The six retired names in existing files (orange, amber, lime, indigo, violet, rose) read as a bijection onto the six new ones at load, so old tags stay mutually distinct, and the next save writes the current names. Trade recorded in `plans/tag-colours.md`: some entries sit at Carbon's 3:1 graphics contrast floor, under the old palette's 4.5:1 text floor.
 - [x] [IMPROVEMENT] Don't show unlinked mentions for tags. Filed 2026-09-30.
   Claude, 2026-09-30, filing: "Unlinked mentions" is a text search for the block's own name, so the #task page lists every row that says "task" anywhere. A property definition's page has the same noise (every row that says "status"): leave it out there too?
   Your answer, the same day: "fix the unlinked mentions for tags and properties".
