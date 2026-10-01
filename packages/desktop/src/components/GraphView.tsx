@@ -505,6 +505,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const gradientEls: (SVGLinearGradientElement | null)[] = []
     const edgeEndpoints: Array<{ sourceId: string; targetId: string }> = []
     const adjacency = new Map<string, Set<string>>()
+    // Each node's edges, by index, for repainting only what a drag moves.
+    const incidentEdges = new Map<string, number[]>()
     function linkAdjacency(a: string, b: string) {
       if (!adjacency.has(a)) adjacency.set(a, new Set())
       adjacency.get(a)!.add(b)
@@ -539,6 +541,11 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       edgeEndpoints.push({ sourceId, targetId })
       linkAdjacency(sourceId, targetId)
       linkAdjacency(targetId, sourceId)
+      for (const id of [sourceId, targetId]) {
+        const list = incidentEdges.get(id)
+        if (list) list.push(lineEls.length - 1)
+        else incidentEdges.set(id, [lineEls.length - 1])
+      }
     }
 
     // Drag wiring — declared here so the per-node creation loop below can
@@ -548,76 +555,137 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     let dragStartY = 0
     let didMove = false
     // The node under a press, from mousedown to release. The node follows the
-    // pointer a tick behind, so a fast drag slips off it, and the first move
+    // pointer a frame behind, so a fast drag slips off it, and the first move
     // can leave it before the drag is even recognised: pointerleave and
     // pointerenter fired over and over, and the tooltip flashed while the
     // node dropped to its inactive colour and back. While this is set the
     // hover handlers stand down; once the press moves, the node keeps its
     // highlight and the tooltip stays away.
     let draggingId: string | null = null
-    // 1-hop neighbours of the dragged node — temporarily unpinned during the
-    // drag so the link force can flow them organically. Without this they'd
-    // stay frozen at their saved positions (every saved node is pinned by
-    // design, so the layout doesn't drift between sessions). Their original
-    // pin state is captured so a click that didn't move can restore it.
-    let dragNeighbors: Array<{ id: string; pinX: number | null; pinY: number | null }> = []
-    // Neighbours that finished a drag still in motion. We don't re-pin them
-    // immediately — that'd freeze the springy settling — instead we wait
-    // until the simulation cools and finalize their pins in sim.on('end').
-    const pendingNeighborPins = new Set<string>()
+
+    // Dragging a node (TASKS.md, 2026-10-01). It follows the pointer, and
+    // each neighbour follows a share of the way: all of it for a neighbour
+    // linked to nothing else, half for one with two links, and so on, which
+    // is where its links' springs would come to rest with the rest of the
+    // layout held still. A neighbour eases toward that point, so nothing
+    // overshoots, and settles soon after the release. The simulation stays
+    // out of it: unpinned under a heated simulation, the neighbours fought
+    // a layout denser than the collision force allows and flew about, ten
+    // thousand world units each in a second's hold on showoff.org, without
+    // the pointer moving at all. Nothing happens until the press moves.
+    const FOLLOW_EASE_MS = 50
+    interface Follow {
+      node: SimNode
+      x0: number
+      y0: number
+      tx: number
+      ty: number
+      neighbours: Array<{ n: SimNode; x0: number; y0: number; share: number }>
+      edges: number[]
+      released: boolean
+    }
+    let follow: Follow | null = null
+    let followFrame = 0
+    let followLast = 0
+    function startFollow(d: SimNode) {
+      if (follow) finishFollow()
+      const neighbours: Follow['neighbours'] = []
+      const edges = new Set<number>(incidentEdges.get(d.id) ?? [])
+      for (const nid of adjacency.get(d.id) ?? []) {
+        const n = simNodesById.get(nid)
+        if (!n) continue
+        neighbours.push({ n, x0: n.x ?? 0, y0: n.y ?? 0, share: 1 / Math.max(1, adjacency.get(nid)?.size ?? 1) })
+        for (const i of incidentEdges.get(nid) ?? []) edges.add(i)
+      }
+      const x0 = d.x ?? 0
+      const y0 = d.y ?? 0
+      follow = { node: d, x0, y0, tx: x0, ty: y0, neighbours, edges: [...edges], released: false }
+    }
+    function kickFollow() {
+      if (followFrame !== 0) return
+      followLast = performance.now()
+      followFrame = requestAnimationFrame(stepFollow)
+    }
+    function stepFollow(t: number) {
+      followFrame = 0
+      const f = follow
+      if (!f) return
+      const ease = 1 - Math.exp(-Math.min(64, Math.max(1, t - followLast)) / FOLLOW_EASE_MS)
+      followLast = t
+      f.node.x = f.node.fx = f.tx
+      f.node.y = f.node.fy = f.ty
+      const dx = f.tx - f.x0
+      const dy = f.ty - f.y0
+      let moving = false
+      for (const nb of f.neighbours) {
+        const gx = nb.x0 + dx * nb.share
+        const gy = nb.y0 + dy * nb.share
+        let x = nb.n.x ?? gx
+        let y = nb.n.y ?? gy
+        x += (gx - x) * ease
+        y += (gy - y) * ease
+        if (Math.abs(gx - x) < 0.05 && Math.abs(gy - y) < 0.05) {
+          x = gx
+          y = gy
+        } else {
+          moving = true
+        }
+        nb.n.x = nb.n.fx = x
+        nb.n.y = nb.n.fy = y
+      }
+      paintNode(f.node)
+      for (const nb of f.neighbours) paintNode(nb.n)
+      for (const i of f.edges) paintEdge(i)
+      if (moving) followFrame = requestAnimationFrame(stepFollow)
+      else if (f.released) finishFollow()
+    }
+    // Puts every node of the drag where it was going, keeps it there and
+    // saves it.
+    function finishFollow() {
+      const f = follow
+      if (!f) return
+      follow = null
+      if (followFrame !== 0) cancelAnimationFrame(followFrame)
+      followFrame = 0
+      const dx = f.tx - f.x0
+      const dy = f.ty - f.y0
+      const moved: Array<{ nodeId: string; x: number; y: number }> = []
+      f.node.x = f.node.fx = f.tx
+      f.node.y = f.node.fy = f.ty
+      moved.push({ nodeId: f.node.id, x: f.tx, y: f.ty })
+      for (const nb of f.neighbours) {
+        const x = nb.x0 + dx * nb.share
+        const y = nb.y0 + dy * nb.share
+        nb.n.x = nb.n.fx = x
+        nb.n.y = nb.n.fy = y
+        moved.push({ nodeId: nb.n.id, x, y })
+      }
+      paintNode(f.node)
+      for (const nb of f.neighbours) paintNode(nb.n)
+      for (const i of f.edges) paintEdge(i)
+      void localDataService.saveGraphPositions(moved)
+      placeLabels()
+    }
     const dragBehavior = d3Drag<SVGGElement, SimNode>()
       .on('start', (event, d) => {
         dragStartX = event.x
         dragStartY = event.y
         didMove = false
         draggingId = d.id
-        // High alphaTarget keeps forces strong while dragging — at the old
-        // 0.3, the link force was too weak (forces scale with alpha) for
-        // unpinned 1-hop neighbours to overcome the pull from their still-
-        // pinned 2-hop anchors. They'd visibly stay put.
-        if (!event.active) simRef.current?.alphaTarget(0.7).restart()
-        d.fx = d.x ?? event.x
-        d.fy = d.y ?? event.y
-        dragNeighbors = []
-        for (const nid of adjacency.get(d.id) ?? []) {
-          const sn = simNodesById.get(nid)
-          if (!sn) continue
-          dragNeighbors.push({
-            id: nid,
-            pinX: sn.fx ?? null,
-            pinY: sn.fy ?? null,
-          })
-          sn.fx = null
-          sn.fy = null
-        }
       })
       .on('drag', (event, d) => {
         if (!didMove && (Math.abs(event.x - dragStartX) > 3 || Math.abs(event.y - dragStartY) > 3)) {
           didMove = true
           setTooltip(null)
           applyHover(d.id)
+          startFollow(d)
         }
-        d.fx = event.x
-        d.fy = event.y
-        if (didMove) {
-          // Velocity impulse so each neighbour tracks the cursor regardless
-          // of how strongly its other (still-pinned) edges anchor it. Scaled
-          // by 0.6 so the sim's velocityDecay (default 0.4) damps it down
-          // close to the actual cursor speed each tick.
-          const ddx = (event.dx ?? 0) * 0.6
-          const ddy = (event.dy ?? 0) * 0.6
-          if (ddx !== 0 || ddy !== 0) {
-            for (const nb of dragNeighbors) {
-              const sn = simNodesById.get(nb.id)
-              if (!sn) continue
-              sn.vx = (sn.vx ?? 0) + ddx
-              sn.vy = (sn.vy ?? 0) + ddy
-            }
-          }
-        }
+        if (!didMove || !follow) return
+        follow.tx = event.x
+        follow.ty = event.y
+        kickFollow()
       })
       .on('end', (event, d) => {
-        if (!event.active) simRef.current?.alphaTarget(0)
         draggingId = null
         if (didMove) {
           // The pointer is on the node it let go of.
@@ -627,26 +695,11 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
             setTooltip({ node: d, pageX: src.clientX, pageY: src.clientY })
           }
           applyHover(d.id)
-          d.fx = event.x
-          d.fy = event.y
-          // Save the dragged node's new position immediately. Leave neighbours
-          // unpinned so the simulation can finish settling them after release;
-          // they get re-pinned and saved in the sim 'end' handler below.
-          void localDataService.saveGraphPositions([{ nodeId: d.id, x: event.x, y: event.y }])
-          for (const nb of dragNeighbors) {
-            pendingNeighborPins.add(nb.id)
+          if (follow) {
+            follow.released = true
+            kickFollow()
           }
-          dragNeighbors = []
         } else {
-          // No movement — restore each neighbour's original pin so a click
-          // doesn't accidentally float a previously-fixed node.
-          for (const nb of dragNeighbors) {
-            const sn = simNodesById.get(nb.id)
-            if (!sn) continue
-            sn.fx = nb.pinX
-            sn.fy = nb.pinY
-          }
-          dragNeighbors = []
           handleNodeClick(d)
         }
       })
@@ -1039,6 +1092,9 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         // Wheel input is ours (see `onWheel` below): d3's wheel handler zooms
         // on every scroll, which turns a two-finger swipe into a zoom.
         if (event.type === 'wheel') return false
+        // The middle button pans from anywhere, a node included: d3-drag
+        // takes only the left one.
+        if (event.type === 'mousedown' && event.button === 1) return true
         // Block pan-drags that originate on a node so node-drag wins.
         const target = event.target as Element | null
         if (target && target.closest('[data-graph-node]')) return false
@@ -1093,6 +1149,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     // a click for that, but the browser still does.
     let bgPointerDown: { x: number; y: number; onNode: boolean } | null = null
     function onBgPointerDown(e: PointerEvent) {
+      // Only a left click clears the selection.
+      if (e.button !== 0) return
       const t = e.target as Element | null
       bgPointerDown = {
         x: e.clientX,
@@ -1113,6 +1171,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     }
     svgEl.addEventListener('pointerdown', onBgPointerDown)
     svgEl.addEventListener('pointerup', onBgPointerUp)
+    // A middle press pans (the zoom filter above) and takes no default
+    // action, such as autoscroll where the platform has it. On mousedown:
+    // cancelling the pointerdown would hold back the mousedown d3-zoom pans
+    // from.
+    function onMiddleDown(e: MouseEvent) {
+      if (e.button === 1) e.preventDefault()
+    }
+    svgEl.addEventListener('mousedown', onMiddleDown)
 
     // Auto-fit the existing layout to the current viewport. Saved positions
     // were captured under whatever container size the user had at save time,
@@ -1279,39 +1345,39 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     // Imperative tick: write to attributes, no React re-render. rAF batched
     // so we never paint twice in the same frame.
     let frame = 0
+    function paintEdge(i: number) {
+      const e = simEdges[i]!
+      const s = e.source as SimNode
+      const t = e.target as SimNode
+      const line = lineEls[i]!
+      const x1 = String(s.x ?? 0)
+      const y1 = String(s.y ?? 0)
+      const x2 = String(t.x ?? 0)
+      const y2 = String(t.y ?? 0)
+      line.setAttribute('x1', x1)
+      line.setAttribute('y1', y1)
+      line.setAttribute('x2', x2)
+      line.setAttribute('y2', y2)
+      // A gradient edge's colour runs from end to end in user space, so
+      // the gradient follows the line.
+      const grad = gradientEls[i]
+      if (grad) {
+        grad.setAttribute('x1', x1)
+        grad.setAttribute('y1', y1)
+        grad.setAttribute('x2', x2)
+        grad.setAttribute('y2', y2)
+      }
+    }
+    function paintNode(n: SimNode) {
+      nodeEls.get(n.id)?.setAttribute('transform', `translate(${n.x ?? 0},${n.y ?? 0})`)
+    }
     function paint() {
       frame = 0
-      // The first paint places the labels. While the layout runs, or a drag
-      // moves nodes, they follow a few times a second, and the simulation's
-      // end places them for good.
+      // The first paint places the labels. While the layout runs they follow
+      // a few times a second, and the simulation's end places them for good.
       if (performance.now() - lastPlaced > 400) placeLabels()
-      for (let i = 0; i < simEdges.length; i++) {
-        const e = simEdges[i]!
-        const s = e.source as SimNode
-        const t = e.target as SimNode
-        const line = lineEls[i]!
-        const x1 = String(s.x ?? 0)
-        const y1 = String(s.y ?? 0)
-        const x2 = String(t.x ?? 0)
-        const y2 = String(t.y ?? 0)
-        line.setAttribute('x1', x1)
-        line.setAttribute('y1', y1)
-        line.setAttribute('x2', x2)
-        line.setAttribute('y2', y2)
-        // A gradient edge's colour runs from end to end in user space, so
-        // the gradient follows the line.
-        const grad = gradientEls[i]
-        if (grad) {
-          grad.setAttribute('x1', x1)
-          grad.setAttribute('y1', y1)
-          grad.setAttribute('x2', x2)
-          grad.setAttribute('y2', y2)
-        }
-      }
-      for (const n of simNodes) {
-        const g = nodeEls.get(n.id)
-        if (g) g.setAttribute('transform', `translate(${n.x ?? 0},${n.y ?? 0})`)
-      }
+      for (let i = 0; i < simEdges.length; i++) paintEdge(i)
+      for (const n of simNodes) paintNode(n)
     }
     paint()
     sim.on('tick', () => {
@@ -1323,9 +1389,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       data.nodes.filter(n => n.x != null && n.y != null).map(n => n.id),
     )
     sim.on('end', () => {
-      // Dedup positions across two sources: nodes that didn't have saved
-      // positions on load (must be persisted now), and neighbours that were
-      // unpinned during a drag and now need to be re-pinned where they
+      // Nodes that had no saved position on load are saved where they
       // settled.
       const positions = new Map<string, { x: number; y: number }>()
       for (const n of simNodes) {
@@ -1333,14 +1397,6 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           positions.set(n.id, { x: n.x, y: n.y })
         }
       }
-      for (const id of pendingNeighborPins) {
-        const sn = simNodesById.get(id)
-        if (!sn || sn.x == null || sn.y == null) continue
-        sn.fx = sn.x
-        sn.fy = sn.y
-        positions.set(id, { x: sn.x, y: sn.y })
-      }
-      pendingNeighborPins.clear()
       placeLabels()
       if (positions.size > 0) {
         void localDataService.saveGraphPositions(
@@ -1362,12 +1418,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       dropPanLayer()
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
+      if (followFrame !== 0) cancelAnimationFrame(followFrame)
       clearPendingClick()
       svgSel.on('.zoom', null)
       window.removeEventListener('keydown', onAltDown)
       svgEl.removeEventListener('wheel', onWheel)
       svgEl.removeEventListener('pointerdown', onBgPointerDown)
       svgEl.removeEventListener('pointerup', onBgPointerUp)
+      svgEl.removeEventListener('mousedown', onMiddleDown)
       cancelHover()
       nodeVeil.removeEventListener('transitionend', onVeilFaded)
       zoomGroup.classList.remove('graph-zoom-group--dimmed')

@@ -58,3 +58,112 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
     await ws.close()
   }
 })
+
+// Filed 2026-10-01: holding a node still sent its neighbours flying about,
+// and a drag left them wiggling after the release. A press moves nothing
+// now, and a drag carries each neighbour a share of the way (here half:
+// every node of the ring has two links), easing in without overshoot.
+const positions = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => {
+    const out: Record<string, [number, number]> = {}
+    for (const g of document.querySelectorAll('[data-graph-node]')) {
+      const m = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(g.getAttribute('transform') ?? '')
+      if (m) out[g.getAttribute('data-graph-node')!] = [Number(m[1]), Number(m[2])]
+    }
+    return out
+  })
+
+test('a press moves nothing, and a drag carries each neighbour half the way without overshoot', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Graph')
+    const node = page.locator(`[data-graph-node="${id(1)}"]`)
+    await expect(node).toBeVisible()
+    await page.waitForTimeout(2500) // the layout settles
+    const neighbours = [id(2), id(6)]
+    const others = [id(3), id(4), id(5)]
+
+    const box = (await node.locator('circle').boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(300)
+    const before = await positions(page)
+    await page.mouse.down()
+    await page.waitForTimeout(800)
+    const held = await positions(page)
+    for (const [k, p] of Object.entries(before)) {
+      expect(Math.hypot(held[k]![0] - p[0], held[k]![1] - p[1]), `${k} moved under a press`).toBeLessThan(0.01)
+    }
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+
+    // Sample the neighbours' distance from where they started, every frame.
+    const trace = page.evaluate((ids) => new Promise<Record<string, number[]>>(res => {
+      const out: Record<string, number[]> = {}
+      const start: Record<string, [number, number]> = {}
+      const read = (k: string) => {
+        const m = /translate\(([-\d.e]+),([-\d.e]+)\)/.exec(document.querySelector(`[data-graph-node="${k}"]`)!.getAttribute('transform') ?? '')!
+        return [Number(m[1]), Number(m[2])] as [number, number]
+      }
+      for (const k of ids) { start[k] = read(k); out[k] = [] }
+      const end = performance.now() + 1500
+      const tick = (t: number) => {
+        for (const k of ids) { const p = read(k); out[k]!.push(Math.hypot(p[0] - start[k]![0], p[1] - start[k]![1])) }
+        if (t < end) requestAnimationFrame(tick); else res(out)
+      }
+      requestAnimationFrame(tick)
+    }), neighbours)
+    await page.mouse.down()
+    for (let i = 1; i <= 12; i++) await page.mouse.move(x + i * 10, y + i * 4)
+    await page.mouse.up()
+    const paths = await trace
+    const after = await positions(page)
+
+    const moved = (k: string) => Math.hypot(after[k]![0] - before[k]![0], after[k]![1] - before[k]![1])
+    const dragged = moved(id(1))
+    expect(dragged).toBeGreaterThan(20)
+    for (const k of neighbours) {
+      expect(Math.abs(moved(k) - dragged / 2)).toBeLessThan(1)
+      expect(Math.max(...paths[k]!)).toBeLessThan(dragged / 2 + 0.5)
+    }
+    for (const k of others) expect(moved(k)).toBeLessThan(0.01)
+    // At rest well before the trace ended.
+    for (const k of neighbours) {
+      const tail = paths[k]!.slice(-20)
+      expect(Math.max(...tail) - Math.min(...tail)).toBeLessThan(0.01)
+    }
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a middle-button drag pans the graph, from a node too', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Graph')
+    const node = page.locator(`[data-graph-node="${id(1)}"]`)
+    await expect(node).toBeVisible()
+    await page.waitForTimeout(2500)
+    const before = await positions(page)
+    const box = (await node.locator('circle').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down({ button: 'middle' })
+    for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 + i * 10, box.y + box.height / 2 + i * 5)
+    await page.mouse.up({ button: 'middle' })
+    await page.waitForTimeout(300)
+    const after = (await node.locator('circle').boundingBox())!
+    // The node rode the camera across the screen, and stayed where it was
+    // in the layout.
+    expect(after.x - box.x).toBeGreaterThan(80)
+    expect(after.y - box.y).toBeGreaterThan(40)
+    const now = await positions(page)
+    for (const [k, p] of Object.entries(before)) {
+      expect(Math.hypot(now[k]![0] - p[0], now[k]![1] - p[1])).toBeLessThan(0.01)
+    }
+  } finally {
+    await ws.close()
+  }
+})

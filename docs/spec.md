@@ -2243,7 +2243,11 @@ d3-force, with link, charge and collision forces. On first open, nodes are
 placed from a hash of their ID, so the same workspace opens the same way.
 Positions are saved when the layout settles, and a saved node is pinned where
 it was; a new node starts at the centre of its placed neighbours. Dragging a
-node saves it on drop and lets its neighbours follow.
+node moves it with the pointer, and each neighbour a share of the way:
+all of it for a neighbour linked to nothing else, half for one with two
+links, and so on. The neighbours ease after it and come to rest soon after
+the drop, and everything moved is saved. A press that doesn't move moves
+nothing.
 
 Positions live in the index, keyed by block ID, so they survive a reload, a
 rebuild and a workspace switch, and are lost only with the index. "Reset
@@ -2261,7 +2265,8 @@ layout" clears them all.
 - **A click** keeps the highlight; a click on empty canvas clears it. **A
   double-click** goes to the node, or to a tag's page.
 - **Zoom** with a pinch or Cmd+scroll, around the pointer; a plain scroll or
-  a two-finger swipe pans, and so does dragging the canvas. The range is 0.2×
+  a two-finger swipe pans, and so does dragging the canvas, or dragging
+  with the middle button from anywhere, a node included. The range is 0.2×
   to 16×. Zooming in stretches the space between nodes far faster than the
   nodes: a node grows with the camera up to 1×, then as about the fifth root
   of the zoom, and a label is 11px, growing to 14px by 3×. No label shows
