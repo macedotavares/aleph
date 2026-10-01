@@ -300,7 +300,9 @@
 }
 
 /* The tag glyph and name take the tag's colour through `--tag-tint`, set on
-   the element by GraphView, with today's ink as the fallback. */
+   the element by GraphView, with today's ink as the fallback. The tooltip
+   is the inverted surface, so its flipped colour scheme (primitives.css)
+   resolves the tint to the other theme's palette. */
 .graph-tooltip-tag {
   margin-top: 4px;
   font-size: var(--text-xs);

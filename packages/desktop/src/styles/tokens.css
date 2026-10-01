@@ -141,19 +141,26 @@
      surface; `--tint-press` a line glyph on hover or focus, mixed toward
      ink; `--tag-wash-mix` the chip's wash. Read through `--tag-tint`,
      which a tagged row or chip sets; unset, every rule falls back to the
-     accent. */
-  --tag-purple: #6929c4; /* Carbon 01, Purple 70 */
-  --tag-cyan: #1192e8; /* Carbon 02, Cyan 50 */
-  --tag-teal: #005d5d; /* Carbon 03, Teal 70 */
-  --tag-magenta: #9f1853; /* Carbon 04, Magenta 70 */
-  --tag-red: #fa4d56; /* Carbon 05, Red 50 */
-  --tag-maroon: #570408; /* Carbon 06, Red 90 */
-  --tag-green: #198038; /* Carbon 07, Green 60 */
-  --tag-blue: #002d9c; /* Carbon 08, Blue 80 */
-  --tag-pink: #ee538b; /* Carbon 09, Magenta 50 */
-  --tag-yellow: #b28600; /* Carbon 10, Yellow 50 */
-  --tag-aqua: #009d9a; /* Carbon 11, Teal 50 */
-  --tag-navy: #012749; /* Carbon 12, Cyan 90 */
+     accent.
+
+     The swatches are `light-dark()` pairs, defined once here: each resolves
+     against the colour scheme of the element that reads it, so the theme
+     blocks below carry no copies, and an inverted surface (the tooltip,
+     `primitives.css` D26) flips the whole palette by flipping its
+     `color-scheme` — a dark-theme pale tint would vanish on the tooltip's
+     near-white ink. */
+  --tag-purple: light-dark(#6929c4, #8a3ffc); /* Carbon 01, Purple 70 / 60 */
+  --tag-cyan: light-dark(#1192e8, #33b1ff); /* Carbon 02, Cyan 50 / 40 */
+  --tag-teal: light-dark(#005d5d, #007d79); /* Carbon 03, Teal 70 / 60 */
+  --tag-magenta: light-dark(#9f1853, #ff7eb6); /* Carbon 04, Magenta 70 / 40 */
+  --tag-red: light-dark(#fa4d56, #fa4d56); /* Carbon 05, Red 50 / 50 */
+  --tag-maroon: light-dark(#570408, #fff1f1); /* Carbon 06, Red 90 / 10 */
+  --tag-green: light-dark(#198038, #6fdc8c); /* Carbon 07, Green 60 / 30 */
+  --tag-blue: light-dark(#002d9c, #4589ff); /* Carbon 08, Blue 80 / 50 */
+  --tag-pink: light-dark(#ee538b, #d12771); /* Carbon 09, Magenta 50 / 60 */
+  --tag-yellow: light-dark(#b28600, #d2a106); /* Carbon 10, Yellow 50 / 40 */
+  --tag-aqua: light-dark(#009d9a, #08bdba); /* Carbon 11, Teal 50 / 40 */
+  --tag-navy: light-dark(#012749, #bae6ff); /* Carbon 12, Cyan 90 / 20 */
   --tint-soft: 32%;
   --tint-press: 22%;
   --tag-wash-mix: 10%;
@@ -374,22 +381,12 @@
   --warn-wash: #33280f;
   --ok: #62c39b;
 
-  /* Carbon's dark categorical set, 01–12, same names as the light set.
-     Measured (WCAG, text on `--surface`): most hold 4.5:1 and up; purple,
-     teal and pink sit at Carbon's graphics floor, 3.0:1 (the light-theme
-     comment has the trade). The steps rise with the surface. */
-  --tag-purple: #8a3ffc; /* Carbon 01, Purple 60 */
-  --tag-cyan: #33b1ff; /* Carbon 02, Cyan 40 */
-  --tag-teal: #007d79; /* Carbon 03, Teal 60 */
-  --tag-magenta: #ff7eb6; /* Carbon 04, Magenta 40 */
-  --tag-red: #fa4d56; /* Carbon 05, Red 50 */
-  --tag-maroon: #fff1f1; /* Carbon 06, Red 10 */
-  --tag-green: #6fdc8c; /* Carbon 07, Green 30 */
-  --tag-blue: #4589ff; /* Carbon 08, Blue 50 */
-  --tag-pink: #d12771; /* Carbon 09, Magenta 60 */
-  --tag-yellow: #d2a106; /* Carbon 10, Yellow 40 */
-  --tag-aqua: #08bdba; /* Carbon 11, Teal 40 */
-  --tag-navy: #bae6ff; /* Carbon 12, Cyan 20 */
+  /* The swatches live in the light block as `light-dark()` pairs, and
+     `color-scheme: dark` above picks their dark side here: Carbon's dark
+     categorical set. Measured (WCAG, text on `--surface`): most hold 4.5:1
+     and up; purple, teal and pink sit at Carbon's graphics floor, 3.0:1
+     (the light-theme comment has the trade). The steps rise with the
+     surface. */
   --tint-soft: 42%;
   --tint-press: 26%;
   --tag-wash-mix: 14%;
@@ -434,18 +431,6 @@
     --warn-wash: #33280f;
     --ok: #62c39b;
 
-    --tag-purple: #8a3ffc;
-    --tag-cyan: #33b1ff;
-    --tag-teal: #007d79;
-    --tag-magenta: #ff7eb6;
-    --tag-red: #fa4d56;
-    --tag-maroon: #fff1f1;
-    --tag-green: #6fdc8c;
-    --tag-blue: #4589ff;
-    --tag-pink: #d12771;
-    --tag-yellow: #d2a106;
-    --tag-aqua: #08bdba;
-    --tag-navy: #bae6ff;
     --tint-soft: 42%;
     --tint-press: 26%;
     --tag-wash-mix: 14%;

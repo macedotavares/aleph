@@ -527,6 +527,22 @@
   max-width: 280px;
   pointer-events: none;
   box-shadow: var(--shadow-md);
+  /* The tooltip is the inverted surface, so its colour scheme is the other
+     theme's: every `light-dark()` token read inside it — the tag palette —
+     flips with it, and a tag's tint stays legible on the near-ink fill
+     (tokens.css, "Tag colours"). The three blocks mirror tokens.css's
+     theme switch. */
+  color-scheme: dark;
+}
+[data-theme='dark'] .app-tooltip,
+[data-theme='dark'] .graph-tooltip {
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .app-tooltip,
+  :root:not([data-theme='light']) .graph-tooltip {
+    color-scheme: light;
+  }
 }
 .app-tooltip {
   z-index: 1200;

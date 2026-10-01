@@ -194,6 +194,17 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     expect(edge!.gradient).toBe('linearGradient')
     expect(edge!.stops).toHaveLength(2)
     expect(edge!.stops[0]).not.toBe(edge!.stops[1])
+
+    // The tooltip is the inverted surface, so the tag line inside it takes
+    // the OTHER theme's tint: the token resolved inside the tooltip, which
+    // differs from its resolution outside (Carbon's purples differ by
+    // theme).
+    await alphaNode.hover()
+    const tagLine = page.locator('.graph-tooltip-tag')
+    await expect(tagLine).toBeVisible()
+    const inverted = await resolve(page, 'var(--tag-purple)', '.graph-tooltip')
+    expect(inverted).not.toBe(await resolve(page, 'var(--tag-purple)'))
+    expect(await tagLine.evaluate(el => getComputedStyle(el).color)).toBe(inverted)
   } finally {
     await ws.close()
   }

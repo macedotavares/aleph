@@ -1711,7 +1711,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
   // The tooltip's tag glyph and name take the tag's colour through the same
   // seam as the chip: `--tag-tint` on the element, today's ink as the
-  // fallback.
+  // fallback. On the tooltip's inverted surface the var resolves to the
+  // other theme's palette (primitives.css flips its colour scheme).
   const tooltipTagName = tooltip?.node.tag ? tagColors.get(tooltip.node.tag) : undefined
   const tooltipTint = tooltipTagName
     ? ({ '--tag-tint': tagTintVar(tooltipTagName) } as CSSProperties)
