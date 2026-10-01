@@ -4,8 +4,8 @@
 // Each node and edge faded its own opacity into the highlight, and Chromium
 // gave every fading element a GPU layer: 2,180 on a real workspace, which at
 // full zoom ran it out of tile memory, so whole parts of the graph stopped
-// drawing. The highlight now switches in one frame; this holds the layer
-// count down while it does.
+// drawing. The highlight now fades two veils and nothing else; this holds
+// the layer count down while it does.
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -69,9 +69,11 @@ test('hovering nodes zoomed in keeps the graph on a handful of GPU layers', asyn
       await page.waitForTimeout(80)
     }
     await page.waitForTimeout(300)
-    // At rest the window has ~16. A fade per element puts one layer on each
-    // node and edge on screen, hundreds here.
-    expect(maxLayers).toBeLessThan(60)
+    // At rest the window has ~16, and the hover's fading veils add a few.
+    // A fade per element puts one layer on each node and edge on screen,
+    // hundreds here, and nodes above a fading veil without its span
+    // (graph.css) take one each, over a hundred on showoff.org.
+    expect(maxLayers).toBeLessThan(30)
   } finally {
     await ws.close()
   }

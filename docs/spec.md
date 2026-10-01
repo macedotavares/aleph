@@ -2235,7 +2235,7 @@ it fades from the colour to the edge's grey; between untagged nodes it is
 grey. The resting weights sit on the ink steps the greyscale graph used, so
 the canvas reads as a calm topology with colour in it. Hover lifts the
 hovered node, its neighbours and their edges to their full colour, the
-accent where there is none, and dims the rest.
+accent where there is none, and the rest fades dim.
 
 ### 12.5 Layout
 
@@ -2253,7 +2253,7 @@ layout" clears them all.
 
 - **Hover**: a tooltip with the label and the first tag ("Tag" for a tag);
   the node, its neighbours and their edges light up in the accent, and the
-  rest dims.
+  rest fades dim, and back when the pointer leaves.
 - **Alt+hover** on a block opens a preview: the node and its first level as
   real rows. It stays while the pointer is inside it; Escape closes it.
 - **A click** keeps the highlight; a click on empty canvas clears it. **A

@@ -189,19 +189,45 @@
    a tinted one in its full tint (label too) and the rest in the accent;
    everything else dims so the local subgraph reads at a glance.
 
-   It switches in one frame, and no node, edge or label carries a transition.
-   A fade on each one's own opacity made Chromium give every element its own
-   GPU layer, 2,180 on a real workspace, and at full zoom those ran it out of
-   tile memory: parts of the graph stopped drawing mid-hover (TASKS.md,
-   2026-09-30). Fading the dim cheaply at this size needs a canvas renderer;
-   a fade on fill- and stroke-opacity repaints the whole graph every frame
-   (p95 83ms), and one on the two groups still split the nodes into layers. */
-.graph-node.is-subdued {
-  opacity: 0.5;
+   The dim fades, and only two elements carry it. GraphView raises the
+   highlighted nodes and edges into the groups at the top of the zoom group,
+   and two veils in the canvas colour fade in beneath them: one over the
+   edges, one over the nodes. The rest of the graph keeps its own opacity.
+   A fade on each element's own opacity made Chromium give every element a
+   GPU layer, 2,180 on a real workspace, and at full zoom those ran it out
+   of tile memory: parts of the graph stopped drawing mid-hover (TASKS.md,
+   2026-09-30). The veils take the dim the elements took: a node at half
+   strength, an edge at 15% (0.3 under the edge veil, halved again under
+   the node veil). Nothing else in the graph carries a transition. */
+.graph-veil {
+  fill: var(--surface);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--ease-out);
 }
 
-.graph-edge.is-subdued {
-  opacity: 0.15;
+.graph-veil--edges {
+  fill-opacity: 0.7;
+}
+
+.graph-veil--nodes {
+  fill-opacity: 0.5;
+}
+
+.graph-zoom-group--dimmed .graph-veil {
+  opacity: 1;
+  transition-duration: var(--motion-base);
+}
+
+/* While a veil fades it is a compositor layer, and what is drawn above it
+   has to be one too. Chromium won't merge sparse things into one layer, so
+   every node above a fading veil took a layer of its own: 144 on a copy of
+   showoff.org. A span, the veil's rect drawn first and all but transparent
+   in the canvas colour, makes what follows it one dense layer: 20 at most. */
+.graph-veil-span {
+  fill: var(--surface);
+  fill-opacity: 0.004;
+  pointer-events: none;
 }
 
 .graph-node.is-highlighted.graph-node--block circle {

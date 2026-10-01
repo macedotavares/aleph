@@ -160,7 +160,6 @@ function applyTagTints(
       grad.append(stopA, stopB)
       // The line may be mid-hover when a colour changes.
       grad.classList.toggle('is-highlighted', line.classList.contains('is-highlighted'))
-      grad.classList.toggle('is-subdued', line.classList.contains('is-subdued'))
       defs.appendChild(grad)
       gradientEls[i] = grad
     }
@@ -263,6 +262,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   const zoomGroupRef = useRef<SVGGElement>(null)
   const edgesGroupRef = useRef<SVGGElement>(null)
   const nodesGroupRef = useRef<SVGGElement>(null)
+  // The hover highlight's veils and the groups its subgraph rises into
+  // (`applyHover` in the build effect).
+  const edgeVeilRef = useRef<SVGRectElement>(null)
+  const nodeVeilRef = useRef<SVGRectElement>(null)
+  const nodeSpanRef = useRef<SVGRectElement>(null)
+  const raisedSpanRef = useRef<SVGRectElement>(null)
+  const raisedEdgesRef = useRef<SVGGElement>(null)
+  const raisedNodesRef = useRef<SVGGElement>(null)
   const simRef = useRef<Simulation<SimNode, SimEdge> | null>(null)
   // Imperative hook the build effect populates so the panel can call
   // "Zoom to fit" without forcing the whole effect to re-run.
@@ -478,7 +485,14 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     if (!data || simNodes.length === 0) return
     const edgesGroup = edgesGroupRef.current
     const nodesGroup = nodesGroupRef.current
-    if (!edgesGroup || !nodesGroup) return
+    const edgeVeil = edgeVeilRef.current
+    const nodeVeil = nodeVeilRef.current
+    const raisedEdges = raisedEdgesRef.current
+    const raisedNodes = raisedNodesRef.current
+    const zoomGroup = zoomGroupRef.current
+    const nodeSpan = nodeSpanRef.current
+    const raisedSpan = raisedSpanRef.current
+    if (!edgesGroup || !nodesGroup || !edgeVeil || !nodeVeil || !raisedEdges || !raisedNodes || !zoomGroup || !nodeSpan || !raisedSpan) return
 
     const w = containerRef.current?.clientWidth ?? 800
     const h = containerRef.current?.clientHeight ?? 600
@@ -505,6 +519,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     }
 
     edgesGroup.innerHTML = ''
+    raisedEdges.innerHTML = ''
+    raisedNodes.innerHTML = ''
     // The edge gradients live here, so the wipe above takes them too. Where
     // they sit changes nothing: a gradient in user space takes the
     // referencing line's, the zoom group's transform included.
@@ -700,34 +716,110 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const labelLineCounts: number[] = []
     const labelEls: SVGTextElement[] = []
 
-    // A gradient edge's stops switch on the same classes as its line. The
-    // gradient sits in <defs>, inherits from the SVG root and can't read the
-    // line's class, so the toggle reaches both.
+    // The hover highlight (graph.css, "The hover highlight"). The hovered
+    // node, its neighbours and the edges between them rise above two veils
+    // in the canvas colour, and the veils fade in over the rest of the
+    // graph: two elements fade, whatever the graph's size. A raised element
+    // leaves a placeholder behind and goes back to it, so the paint order
+    // comes back as it was. A gradient edge's stops switch on the same class
+    // as its line: the gradient sits in <defs> and can't read the line's.
+    let litNodes = new Set<string>()
+    let litEdges = new Set<number>()
+    const raised = new Map<Element, Comment>()
+    function raise(el: Element, into: SVGGElement) {
+      if (raised.has(el)) return
+      const mark = document.createComment('')
+      el.replaceWith(mark)
+      into.appendChild(el)
+      raised.set(el, mark)
+    }
+    function lower(el: Element) {
+      const mark = raised.get(el)
+      if (!mark) return
+      mark.replaceWith(el)
+      raised.delete(el)
+    }
+    function coverGraph() {
+      // The veils cover every node and its label, so they need reach no
+      // further than the graph does: past it, there is nothing to dim. The
+      // spans (graph.css) take the same rect.
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+      for (const n of simNodes) {
+        const x = n.x ?? 0, y = n.y ?? 0
+        if (x < minX) minX = x
+        if (y < minY) minY = y
+        if (x > maxX) maxX = x
+        if (y > maxY) maxY = y
+      }
+      const margin = 400
+      for (const veil of [edgeVeil!, nodeVeil!, nodeSpan!, raisedSpan!]) {
+        veil.setAttribute('x', String(minX - margin))
+        veil.setAttribute('y', String(minY - margin))
+        veil.setAttribute('width', String(maxX - minX + 2 * margin))
+        veil.setAttribute('height', String(maxY - minY + 2 * margin))
+      }
+    }
     function applyHover(hoveredId: string | null) {
-      if (hoveredId === null) {
-        for (const g of nodeEls.values()) g.classList.remove('is-highlighted', 'is-subdued')
-        for (const line of lineEls) line.classList.remove('is-highlighted', 'is-subdued')
-        for (const grad of gradientEls) grad?.classList.remove('is-highlighted', 'is-subdued')
-        return
-      }
-      const neighbors = adjacency.get(hoveredId) ?? new Set<string>()
-      for (const [id, g] of nodeEls) {
-        const on = id === hoveredId || neighbors.has(id)
-        g.classList.toggle('is-highlighted', on)
-        g.classList.toggle('is-subdued', !on)
-      }
-      for (let i = 0; i < edgeEndpoints.length; i++) {
-        const { sourceId, targetId } = edgeEndpoints[i]!
-        const on = sourceId === hoveredId || targetId === hoveredId
-        const line = lineEls[i]!
-        line.classList.toggle('is-highlighted', on)
-        line.classList.toggle('is-subdued', !on)
-        const grad = gradientEls[i]
-        if (grad) {
-          grad.classList.toggle('is-highlighted', on)
-          grad.classList.toggle('is-subdued', !on)
+      const nodes = new Set<string>()
+      const edges = new Set<number>()
+      if (hoveredId !== null) {
+        nodes.add(hoveredId)
+        for (const nid of adjacency.get(hoveredId) ?? []) nodes.add(nid)
+        for (let i = 0; i < edgeEndpoints.length; i++) {
+          const { sourceId, targetId } = edgeEndpoints[i]!
+          if (sourceId === hoveredId || targetId === hoveredId) edges.add(i)
         }
       }
+      for (const id of litNodes) {
+        if (nodes.has(id)) continue
+        const g = nodeEls.get(id)!
+        g.classList.remove('is-highlighted')
+        // Leaving the highlight for another node's, it goes under the veil
+        // now; leaving it for none, once the veil has faded.
+        if (hoveredId !== null) lower(g)
+      }
+      for (const i of litEdges) {
+        if (edges.has(i)) continue
+        lineEls[i]!.classList.remove('is-highlighted')
+        gradientEls[i]?.classList.remove('is-highlighted')
+        if (hoveredId !== null) lower(lineEls[i]!)
+      }
+      for (const i of edges) {
+        lineEls[i]!.classList.add('is-highlighted')
+        gradientEls[i]?.classList.add('is-highlighted')
+        raise(lineEls[i]!, raisedEdges!)
+      }
+      for (const id of nodes) {
+        const g = nodeEls.get(id)!
+        g.classList.add('is-highlighted')
+        raise(g, raisedNodes!)
+      }
+      litNodes = nodes
+      litEdges = edges
+      const dim = hoveredId !== null
+      if (dim && !zoomGroup!.classList.contains('graph-zoom-group--dimmed')) coverGraph()
+      zoomGroup!.classList.toggle('graph-zoom-group--dimmed', dim)
+    }
+    // Once the veils have faded out, what rose goes back where it was.
+    function onVeilFaded() {
+      if (zoomGroup!.classList.contains('graph-zoom-group--dimmed')) return
+      for (const el of [...raised.keys()]) lower(el)
+    }
+    nodeVeil.addEventListener('transitionend', onVeilFaded)
+    // Leaving a node for another, the pointer crosses empty canvas for a
+    // moment; the veils wait out that moment, so they don't lift and fall
+    // again in between.
+    let leaveTimer = 0
+    function cancelLeave() {
+      if (leaveTimer !== 0) window.clearTimeout(leaveTimer)
+      leaveTimer = 0
+    }
+    function hoverAfterLeave() {
+      cancelLeave()
+      leaveTimer = window.setTimeout(() => {
+        leaveTimer = 0
+        applyHover(selectedId)
+      }, 80)
     }
     // The node under the pointer, so pressing Alt while already hovering
     // opens the preview without having to move.
@@ -781,6 +873,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         if (draggingId !== null) return
         const ev = e as PointerEvent
         hovered = { node: n, x: ev.clientX, y: ev.clientY }
+        cancelLeave()
         applyHover(n.id)
         if (ev.altKey && n.kind === 'block') showPreview(n.id, ev.clientX, ev.clientY)
         else setTooltip({ node: n, pageX: ev.clientX, pageY: ev.clientY })
@@ -800,7 +893,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         hovered = null
         setTooltip(null)
         schedulePreviewHide()
-        applyHover(selectedId)
+        hoverAfterLeave()
       })
 
       // Bind datum + drag at creation. Doing this here avoids a separate
@@ -1252,8 +1345,13 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       svgEl.removeEventListener('wheel', onWheel)
       svgEl.removeEventListener('pointerdown', onBgPointerDown)
       svgEl.removeEventListener('pointerup', onBgPointerUp)
+      cancelLeave()
+      nodeVeil.removeEventListener('transitionend', onVeilFaded)
+      zoomGroup.classList.remove('graph-zoom-group--dimmed')
       edgesGroup.innerHTML = ''
       nodesGroup.innerHTML = ''
+      raisedEdges.innerHTML = ''
+      raisedNodes.innerHTML = ''
     }
   }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip])
 
@@ -1420,7 +1518,13 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       <svg ref={svgRef} className="graph-svg" width="100%" height="100%">
         <g ref={zoomGroupRef}>
           <g ref={edgesGroupRef} className="graph-edges" />
+          <rect ref={edgeVeilRef} className="graph-veil graph-veil--edges" />
+          <rect ref={nodeSpanRef} className="graph-veil-span" />
           <g ref={nodesGroupRef} className="graph-nodes" />
+          <rect ref={nodeVeilRef} className="graph-veil graph-veil--nodes" />
+          <rect ref={raisedSpanRef} className="graph-veil-span" />
+          <g ref={raisedEdgesRef} className="graph-edges" />
+          <g ref={raisedNodesRef} className="graph-nodes" />
         </g>
       </svg>
       {preview && (
