@@ -173,9 +173,9 @@
 
   /* Frosted chrome sits over scrolling content, so it is translucent and
      blurred. A fixed white alpha would be opaque white on a dark ground, so
-     these follow the surface. */
+     these follow the surface. (`--glass-strong`, the 94% step, left with
+     D37: its two surfaces took the overlay material below.) */
   --glass: color-mix(in srgb, var(--surface) 72%, transparent);
-  --glass-strong: color-mix(in srgb, var(--surface) 94%, transparent);
   /* The thinnest of the three, for the one surface with the platform's own
      material behind it: the sidebar, over a window created with
      `vibrancy: 'sidebar'`. macOS has already blurred the desktop by the time
@@ -186,6 +186,19 @@
      the window behind was still readable through the panel; at 50% it is a
      blush of its colour and nothing more. Raise it and the glass goes. */
   --glass-thin: color-mix(in srgb, var(--surface) 50%, transparent);
+
+  /* The overlay material (design-system D37): every popup, popover and
+     picker — the D15 floor and the handful of surfaces that paint
+     themselves — is frosted glass, the way macOS draws its menus. Two
+     tokens, so the tint and the blur can't drift apart across surfaces.
+     78% holds 13px menu text legible over the busiest outline because the
+     blur has already smeared what's behind into a wash; the saturation
+     lift keeps the colour of that wash alive, which is what reads as
+     "glass" and not "fog". Both follow `--surface`, so each theme gets its
+     own tint with no second definition. The tooltip stays opaque: it is
+     the inverted surface, and ink has no material. */
+  --overlay-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --overlay-blur: saturate(180%) blur(24px);
 
   /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);

@@ -390,9 +390,9 @@
   right: 24px;
   z-index: 10;
   width: 220px;
-  background: var(--glass-strong);
-  backdrop-filter: saturate(180%) blur(8px);
-  -webkit-backdrop-filter: saturate(180%) blur(8px);
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
   border: 1px solid var(--rule);
   border-radius: 8px;
   box-shadow: var(--shadow-md);

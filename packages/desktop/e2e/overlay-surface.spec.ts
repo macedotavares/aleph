@@ -26,13 +26,26 @@ function row(page: Page, text: string) {
     .first()
 }
 
-/** Opaque means "you cannot see the outline through it". */
-function isOpaque(bg: string): boolean {
-  const m = /^rgba?\(([^)]+)\)$/.exec(bg.trim())
-  if (!m) return false
+/** The background's alpha, whatever colour syntax Chromium serialises to. */
+function alphaOf(bg: string): number {
+  const t = bg.trim()
+  const slash = /\/\s*([\d.]+%?)\s*\)$/.exec(t)
+  if (slash) return slash[1]!.endsWith('%') ? parseFloat(slash[1]!) / 100 : parseFloat(slash[1]!)
+  const m = /^rgba?\(([^)]+)\)$/.exec(t)
+  if (!m) return NaN
   const parts = m[1]!.split(',').map(p => parseFloat(p.trim()))
-  const alpha = parts.length > 3 ? parts[3]! : 1
-  return alpha >= 0.99
+  return parts.length > 3 ? parts[3]! : 1
+}
+
+/**
+ * Painted means the overlay is a surface, and since D37 that surface is
+ * glass: a veil you cannot read the outline through (the 78% tint) over a
+ * backdrop blur. The bug this file guards is still "no surface at all";
+ * the upper bound holds the glass translucent.
+ */
+function isGlass(bg: string, backdropFilter: string): boolean {
+  const alpha = alphaOf(bg)
+  return alpha >= 0.5 && alpha <= 0.95 && /blur\(/.test(backdropFilter)
 }
 
 test.describe('overlays are painted', () => {
@@ -54,6 +67,7 @@ test.describe('overlays are painted', () => {
         const cs = getComputedStyle(el)
         return {
           background: cs.backgroundColor,
+          blur: cs.backdropFilter,
           shadow: cs.boxShadow,
           zIndex: cs.zIndex,
           position: cs.position,
@@ -61,7 +75,7 @@ test.describe('overlays are painted', () => {
       })
 
       // The three things the screenshot showed missing.
-      expect(isOpaque(style.background), `background was ${style.background}`).toBe(true)
+      expect(isGlass(style.background, style.blur), `surface was ${style.background} / ${style.blur}`).toBe(true)
       expect(style.shadow === 'none', `box-shadow was ${style.shadow}`).toBe(false)
       expect(Number(style.zIndex), `z-index was ${style.zIndex}`).toBeGreaterThan(0)
       expect(style.position).toBe('fixed')
@@ -84,9 +98,9 @@ test.describe('overlays are painted', () => {
       await expect(menu).toBeVisible()
       const style = await menu.evaluate((el) => {
         const cs = getComputedStyle(el)
-        return { background: cs.backgroundColor, radius: cs.borderRadius, zIndex: cs.zIndex }
+        return { background: cs.backgroundColor, blur: cs.backdropFilter, radius: cs.borderRadius, zIndex: cs.zIndex }
       })
-      expect(isOpaque(style.background)).toBe(true)
+      expect(isGlass(style.background, style.blur), `surface was ${style.background} / ${style.blur}`).toBe(true)
       // The menu now takes background, border, shadow and stacking from the
       // floor — those four were declared here under alias token names and
       // were deleted. The RADIUS is its one real difference and must
@@ -138,13 +152,14 @@ test.describe('overlays are painted', () => {
         const cs = getComputedStyle(el)
         return {
           bg: cs.backgroundColor,
+          blur: cs.backdropFilter,
           z: cs.zIndex,
           pos: cs.position,
           shadow: cs.boxShadow,
           radius: cs.borderRadius,
         }
       })
-      expect(isOpaque(style.bg), `background was ${style.bg}`).toBe(true)
+      expect(isGlass(style.bg, style.blur), `surface was ${style.bg} / ${style.blur}`).toBe(true)
       expect(style.pos).toBe('fixed')
       expect(Number(style.z)).toBeGreaterThan(0)
       expect(style.shadow).not.toBe('none')

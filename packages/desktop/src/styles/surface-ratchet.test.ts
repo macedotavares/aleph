@@ -48,10 +48,10 @@ const ALLOWED = new Set([
   // These are NOT debt. Each was checked property by property against the
   // floor and differs for a reason; consolidating them would change pixels.
   //
-  // Frosted glass over live content: `--glass-strong` is
-  // `color-mix(in srgb, var(--surface) 94%, transparent)`, paired with a
-  // `backdrop-filter` on the same rule. The floor's opaque `--surface`
-  // would make the graph stop showing through.
+  // Frosted glass over live content, on the floor's own material since D37
+  // (`--overlay-glass` + `--overlay-blur`); they stay off the floor for
+  // geometry alone — one is anchored inside the graph, the other is a badge
+  // beside a row — so neither can take its pop or its stacking.
   '.graph-controls',
   '.clone-edit-warning',
   // An INVERTED tooltip — dark on light, light on dark. Four of the five
@@ -65,18 +65,13 @@ const ALLOWED = new Set([
   // `--shadow-md`. Its background/border/radius COULD take the floor, but
   // the floor also carries `aleph-pop` with a top-left origin, which on a
   // viewport-centred 560px dialog reads as a lurch in from the corner.
-  // That is a design call, so it waits for one. See D16.
+  // That is a design call, so it waits for one. See D16. Its material is
+  // the floor's glass (D37), restated by hand.
   '.global-search-modal',
 
   // --- real debt: not floating surfaces at all -------------------------
   // An in-flow card, 14px corners against the floor's 10px.
   '.workspace-setup-card',
-
-  // --- real debt: a floating surface painted off the floor --------------
-  // The legacy membership list's last member: a real menu that paints
-  // itself, where the floor should. (`.property-tray` shared this rule until
-  // 2026-09-25, when it became the flow row it always was.)
-  '.app-menu',
 
   // --- not surfaces; they carry a shadow for another reason ------------
   // A drop indicator is a line.

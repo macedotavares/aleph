@@ -909,7 +909,9 @@ body.outliner-dnd-active * {
   font-size: var(--text-xs);
   line-height: 1;
   color: var(--color-text-muted);
-  background: var(--glass-strong);
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
   padding: 4px 8px;
   border-radius: var(--radius-round);
   border: 1px solid var(--color-border);
@@ -1583,7 +1585,11 @@ body.outliner-dnd-active * {
   /* The field drops in from the top of the window, where Cmd+F summons it. */
   animation: aleph-pop var(--motion-base) var(--ease-out);
   transform-origin: top center;
-  background: var(--color-bg);
+  /* The overlay material (D37), by hand since the modal stays off the
+     floor for its deeper shadow and centred entrance. */
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);

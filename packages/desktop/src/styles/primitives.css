@@ -443,29 +443,12 @@
   animation: aleph-fade-out var(--motion-quick) var(--ease-out) forwards;
 }
 
-/* Legacy membership list, kept for the surfaces that are NOT rendered
-   through a portal primitive. `overlay-surface` above is the mechanism now;
-   this is the remainder.
-
-   An audit on 2026-09-24 found three of its seven selectors matched no
-   element in the app — `.context-menu`, `.tag-autocomplete` and
-   `.global-search-panel` (the real class is `.global-search-modal`, which
-   paints itself in outliner.css). They are removed here: a list that is
-   supposed to be the single source of truth for overlay paint, and is
-   nearly half dead, is exactly why nobody noticed `.settings-popover` had
-   never joined it.
-
-   `.property-tray` left on 2026-09-25 (design-system D16): it is an inline
-   flow row, and it now reads as one — a bare row of dashed chips, like the
-   search panel's. */
-.app-menu {
-  animation: aleph-pop var(--motion-base) var(--ease-out);
-  transform-origin: top left;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--rule);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-}
+/* The legacy membership list that lived here is gone (D37, 2026-10-01):
+   its last member, `.app-menu`, restated the floor's own values — every
+   menu reaches it through `ContextMenu`, which carries `overlay-surface` —
+   so the rule was dead weight, and deleting it closed D16's last
+   floating-surface debt. `.app-menu`'s real styling (width, padding, its
+   top-right origin) lives in its own rule below. */
 
 /* ──────────────────────────────────────────────────────────────────────────
    Overlay floor  (design-system D15)
@@ -483,7 +466,12 @@
 :where(.overlay-surface) {
   border-radius: var(--radius-md);
   border: 1px solid var(--rule);
-  background: var(--surface);
+  /* Frosted glass (design-system D37): the tint and the blur are one token
+     pair in tokens.css, shared with the self-painting surfaces, so every
+     overlay is the same material. */
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
   box-shadow: var(--shadow-md);
   /* Above the outliner's own layers (marquee 50, panels 1000). Matches the
      block context menu, which is the highest overlay in the app today. */
