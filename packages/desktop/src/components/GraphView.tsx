@@ -896,6 +896,27 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     const groupEl = zoomGroupRef.current!
     const svgSel = select<SVGSVGElement, unknown>(svgEl)
     const groupSel = select<SVGGElement, unknown>(groupEl)
+    // A pan moves the graph as one picture: while the camera moves and its
+    // scale holds, the zoom group is a compositor layer of its own
+    // (graph.css), so a pan frame moves pixels already drawn. Drawn afresh,
+    // the 1,720 edges of showoff.org took the GPU 35-90ms a frame, and
+    // panning stuttered the more of the graph was on screen. The layer goes
+    // when the pan stops or the scale changes: a zoom frame redraws the
+    // graph anyway, and redrawing a layer larger than the screen doubled
+    // its cost.
+    let panLayerTimer = 0
+    function holdPanLayer() {
+      if (panLayerTimer === 0) groupEl.classList.add('graph-zoom-group--panning')
+      else window.clearTimeout(panLayerTimer)
+      panLayerTimer = window.setTimeout(dropPanLayer, 300)
+    }
+    function dropPanLayer() {
+      if (panLayerTimer === 0) return
+      window.clearTimeout(panLayerTimer)
+      panLayerTimer = 0
+      groupEl.classList.remove('graph-zoom-group--panning')
+    }
+
     const zoomBehavior: ZoomBehavior<SVGSVGElement, unknown> = d3Zoom<SVGSVGElement, unknown>()
       .scaleExtent([GRAPH_ZOOM_MIN, GRAPH_ZOOM_MAX])
       .filter(event => {
@@ -910,8 +931,11 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       .on('zoom', event => {
         groupSel.attr('transform', event.transform.toString())
         if (event.transform.k !== zoomScale) {
+          dropPanLayer()
           zoomScale = event.transform.k
           setZoom(zoomScale)
+        } else {
+          holdPanLayer()
         }
         // Persist the camera so re-mounting the section restores pan/zoom.
         // Captures programmatic transforms too (fit-to-viewport, focus,
@@ -1219,6 +1243,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       placeLabelsRef.current = null
       graphElsRef.current = null
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== zoomSheet)
+      dropPanLayer()
       if (focusClearTimer != null) clearTimeout(focusClearTimer)
       if (frame) cancelAnimationFrame(frame)
       clearPendingClick()

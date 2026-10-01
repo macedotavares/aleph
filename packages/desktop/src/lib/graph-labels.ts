@@ -106,17 +106,21 @@ export function wrapLabel(
   return lines
 }
 
+// No label shows below this zoom, room or not: zoomed out, the graph reads
+// as its shape, and the labels come in as the camera moves in.
+export const LABEL_MIN_ZOOM = 0.6
 // A label fades in from the zoom at which it has room to this many times it.
 const LABEL_FADE = 1.2
 
 /**
  * A label's opacity at zoom `k`, given the zoom from which it has room:
- * nothing until then, and fully in a fifth further in. Continuous, so a
- * label never pops, and never shown before it has room.
+ * nothing until then or until LABEL_MIN_ZOOM, whichever is further in, and
+ * fully in a fifth further in. Continuous, so a label never pops, and never
+ * shown before it has room.
  */
 export function labelOpacity(k: number, zoom: number): number {
-  if (zoom === 0) return 1
-  return Math.min(1, Math.max(0, (k / zoom - 1) / (LABEL_FADE - 1)))
+  const from = Math.max(zoom, LABEL_MIN_ZOOM)
+  return Math.min(1, Math.max(0, (k / from - 1) / (LABEL_FADE - 1)))
 }
 
 /** A node and its label, as `labelZooms` places them. */
@@ -131,10 +135,11 @@ export interface LabelSite {
   lines: number
 }
 
-// The zooms `labelZooms` tries, a geometric ladder over the camera's range.
+// The zooms `labelZooms` tries, a geometric ladder from the zoom at which
+// labels may first show to the camera's limit.
 const LADDER_STEPS = 96
 const LADDER = Array.from({ length: LADDER_STEPS + 1 }, (_, m) => {
-  const k = GRAPH_ZOOM_MIN * Math.pow(GRAPH_ZOOM_MAX / GRAPH_ZOOM_MIN, m / LADDER_STEPS)
+  const k = LABEL_MIN_ZOOM * Math.pow(GRAPH_ZOOM_MAX / LABEL_MIN_ZOOM, m / LADDER_STEPS)
   const px = labelScreenPx(k)
   return { k, s: nodeScreenScale(k), px, scale: px / LABEL_REF_PX }
 })
@@ -177,7 +182,7 @@ function firstClearStep(a: LabelSite, b: LabelSite, withLabel: boolean): number 
 
 /**
  * For each site, the zoom from which its label has room: 0 when it has room
- * at every zoom, Infinity when it has none within GRAPH_ZOOM_MAX.
+ * from LABEL_MIN_ZOOM on, Infinity when it has none within GRAPH_ZOOM_MAX.
  *
  * `sites` come most important first. A label keeps clear of every node, and
  * of the label of every site before it; a site after it waits for its own

@@ -2262,10 +2262,11 @@ layout" clears them all.
   a two-finger swipe pans, and so does dragging the canvas. The range is 0.2×
   to 16×. Zooming in stretches the space between nodes far faster than the
   nodes: a node grows with the camera up to 1×, then as about the fifth root
-  of the zoom, and a label is 11px, growing to 14px by 3×. Each label fades
-  in at the zoom from which it clears every node on screen and the label of
-  every better-connected one, so labels on screen never overlap, and of two
-  that would, the more connected node's shows first. "Always show labels"
+  of the zoom, and a label is 11px, growing to 14px by 3×. No label shows
+  below 0.6×. From there each label fades in at the zoom from which it
+  clears every node on screen and the label of every better-connected one,
+  so labels on screen never overlap, and of two that would, the more
+  connected node's shows first. "Always show labels"
   shows every label, room or not.
 
 ### 12.7 Controls and Filtering

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GRAPH_ZOOM_MAX,
   LABEL_MAX_PX,
+  LABEL_MIN_ZOOM,
   LABEL_MIN_PX,
   labelOpacity,
   labelScreenPx,
@@ -52,8 +53,13 @@ describe('labelOpacity', () => {
     expect(labelOpacity(2.4, 2)).toBe(1)
   })
 
-  it('shows a label with room at every zoom, and hides one with none', () => {
-    expect(labelOpacity(0.2, 0)).toBe(1)
+  it('shows no label zoomed out, room or not', () => {
+    expect(labelOpacity(0.2, 0)).toBe(0)
+    expect(labelOpacity(LABEL_MIN_ZOOM, 0)).toBe(0)
+    expect(labelOpacity(LABEL_MIN_ZOOM * 1.2, 0)).toBe(1)
+  })
+
+  it('never shows a label with no room', () => {
     expect(labelOpacity(16, Infinity)).toBe(0)
   })
 })
@@ -99,11 +105,11 @@ describe('labelZooms', () => {
   })
 
   it('shows a label once it clears the node below it, and that node’s once it clears the label above', () => {
-    const [top, below] = labelZooms([site(0, 0), site(0, 30)])
+    const [top, below] = labelZooms([site(0, 0), site(0, 15)])
     expect(top).toBeGreaterThan(0)
-    expect(top).toBeLessThan(2)
+    expect(top).toBeLessThan(4)
     expect(below).toBeGreaterThan(0)
-    expect(below).toBeLessThan(2)
+    expect(below).toBeLessThan(4)
   })
 
   it('never shows a label buried under another node', () => {
@@ -122,7 +128,7 @@ describe('labelZooms', () => {
       sites.push(site((i * 37) % 200, (i * 53) % 170, { width: 30 + (i % 5) * 20 }))
     }
     const zooms = labelZooms(sites)
-    for (const k of [0.5, 1, 2, 4, 8, 16]) {
+    for (const k of [LABEL_MIN_ZOOM, 1, 2, 4, 8, 16]) {
       const s = nodeScreenScale(k)
       const px = labelScreenPx(k)
       const boxes = sites

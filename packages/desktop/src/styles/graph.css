@@ -69,6 +69,14 @@
   cursor: grabbing;
 }
 
+/* While a pan runs (GraphView toggles the class), the graph is a compositor
+   layer of its own, so a pan frame moves pixels already drawn and the GPU
+   doesn't draw every edge again. Only then: a zoom changes what is drawn on
+   every frame, and a layer larger than the screen doubles that cost. */
+.graph-zoom-group--panning {
+  will-change: transform;
+}
+
 .graph-edges {
   pointer-events: none;
 }
