@@ -198,7 +198,8 @@
    of tile memory: parts of the graph stopped drawing mid-hover (TASKS.md,
    2026-09-30). The veils take the dim the elements took: a node at half
    strength, an edge at 15% (0.3 under the edge veil, halved again under
-   the node veil). Nothing else in the graph carries a transition. */
+   the node veil). Besides the veils, only what rose carries a transition:
+   its colours, below. */
 .graph-veil {
   fill: var(--surface);
   pointer-events: none;
@@ -216,6 +217,38 @@
 
 .graph-zoom-group--dimmed .graph-veil {
   opacity: 1;
+  transition-duration: var(--motion-base);
+  /* A layer for the whole hover, the fade's own and after it: what rose
+     then stays a layer of its own too, so its colour fades redraw those
+     few elements alone. Drawn into the graph's layer, a hub's edges would
+     redraw most of the screen on every frame of the fade. */
+  will-change: opacity;
+}
+
+/* What rose fades into its highlight colours with the veils' fade-in, and
+   back with their fade-out. Only what is raised: an element going under
+   the veil takes its rest colour at once. */
+.graph-raised .graph-node circle,
+.graph-raised .graph-node-label {
+  transition:
+    fill var(--motion-slow) var(--ease-out),
+    stroke var(--motion-slow) var(--ease-out);
+}
+
+.graph-raised .graph-edge {
+  transition:
+    stroke var(--motion-slow) var(--ease-out),
+    stroke-width var(--motion-slow) var(--ease-out);
+}
+
+.graph-edge-gradient.is-raised stop {
+  transition: stop-color var(--motion-slow) var(--ease-out);
+}
+
+.graph-raised .graph-node.is-highlighted circle,
+.graph-raised .graph-node.is-highlighted .graph-node-label,
+.graph-raised .graph-edge.is-highlighted,
+.graph-edge-gradient.is-raised.is-highlighted stop {
   transition-duration: var(--motion-base);
 }
 

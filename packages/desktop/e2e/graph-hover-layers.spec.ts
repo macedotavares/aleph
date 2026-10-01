@@ -64,9 +64,11 @@ test('hovering nodes zoomed in keeps the graph on a handful of GPU layers', asyn
       return out.slice(0, 8)
     })
     expect(points.length).toBeGreaterThan(0)
+    // Long enough on each for the highlight to come in (it waits 120ms for
+    // the pointer to settle) and its fade to run.
     for (const p of points) {
       await page.mouse.move(p.x, p.y, { steps: 4 })
-      await page.waitForTimeout(80)
+      await page.waitForTimeout(350)
     }
     await page.waitForTimeout(300)
     // At rest the window has ~16, and the hover's fading veils add a few.

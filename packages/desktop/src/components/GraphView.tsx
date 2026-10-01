@@ -719,19 +719,21 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     // The hover highlight (graph.css, "The hover highlight"). The hovered
     // node, its neighbours and the edges between them rise above two veils
     // in the canvas colour, and the veils fade in over the rest of the
-    // graph: two elements fade, whatever the graph's size. A raised element
-    // leaves a placeholder behind and goes back to it, so the paint order
-    // comes back as it was. A gradient edge's stops switch on the same class
-    // as its line: the gradient sits in <defs> and can't read the line's.
+    // graph: two elements fade, whatever the graph's size, and what rose
+    // fades into its highlight colours on top. A raised element leaves a
+    // placeholder behind and goes back to it, so the paint order comes back
+    // as it was. A gradient edge's stops switch on the same classes as its
+    // line: the gradient sits in <defs> and can't read the line's.
     let litNodes = new Set<string>()
     let litEdges = new Set<number>()
     const raised = new Map<Element, Comment>()
-    function raise(el: Element, into: SVGGElement) {
-      if (raised.has(el)) return
+    function raise(el: Element, into: SVGGElement): boolean {
+      if (raised.has(el)) return false
       const mark = document.createComment('')
       el.replaceWith(mark)
       into.appendChild(el)
       raised.set(el, mark)
+      return true
     }
     function lower(el: Element) {
       const mark = raised.get(el)
@@ -760,6 +762,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       }
     }
     function applyHover(hoveredId: string | null) {
+      cancelHover()
       const nodes = new Set<string>()
       const edges = new Set<number>()
       if (hoveredId !== null) {
@@ -770,30 +773,42 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           if (sourceId === hoveredId || targetId === hoveredId) edges.add(i)
         }
       }
+      // Leaving the highlight for another node's, an element goes under the
+      // veil at once, in its rest colour; leaving it for none, it fades back
+      // to that colour above the veil, and goes under once the veil is gone.
       for (const id of litNodes) {
         if (nodes.has(id)) continue
         const g = nodeEls.get(id)!
         g.classList.remove('is-highlighted')
-        // Leaving the highlight for another node's, it goes under the veil
-        // now; leaving it for none, once the veil has faded.
         if (hoveredId !== null) lower(g)
       }
       for (const i of litEdges) {
         if (edges.has(i)) continue
         lineEls[i]!.classList.remove('is-highlighted')
         gradientEls[i]?.classList.remove('is-highlighted')
-        if (hoveredId !== null) lower(lineEls[i]!)
+        if (hoveredId !== null) {
+          lower(lineEls[i]!)
+          gradientEls[i]?.classList.remove('is-raised')
+        }
       }
+      // What joins the highlight rises at its rest colour, and takes the
+      // highlight's in a style change of its own: a moved element starts
+      // with no style to fade from, so the read in between gives it one.
+      let rose = false
+      for (const i of edges) {
+        if (!raise(lineEls[i]!, raisedEdges!)) continue
+        gradientEls[i]?.classList.add('is-raised')
+        rose = true
+      }
+      for (const id of nodes) {
+        if (raise(nodeEls.get(id)!, raisedNodes!)) rose = true
+      }
+      if (rose) void getComputedStyle(raisedNodes!).opacity
       for (const i of edges) {
         lineEls[i]!.classList.add('is-highlighted')
         gradientEls[i]?.classList.add('is-highlighted')
-        raise(lineEls[i]!, raisedEdges!)
       }
-      for (const id of nodes) {
-        const g = nodeEls.get(id)!
-        g.classList.add('is-highlighted')
-        raise(g, raisedNodes!)
-      }
+      for (const id of nodes) nodeEls.get(id)!.classList.add('is-highlighted')
       litNodes = nodes
       litEdges = edges
       const dim = hoveredId !== null
@@ -804,22 +819,26 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     function onVeilFaded() {
       if (zoomGroup!.classList.contains('graph-zoom-group--dimmed')) return
       for (const el of [...raised.keys()]) lower(el)
+      for (const grad of gradientEls) grad?.classList.remove('is-raised')
     }
     nodeVeil.addEventListener('transitionend', onVeilFaded)
-    // Leaving a node for another, the pointer crosses empty canvas for a
-    // moment; the veils wait out that moment, so they don't lift and fall
-    // again in between.
-    let leaveTimer = 0
-    function cancelLeave() {
-      if (leaveTimer !== 0) window.clearTimeout(leaveTimer)
-      leaveTimer = 0
+    // The highlight waits for the pointer to settle on a node, so a sweep
+    // across the graph doesn't light up every node it passes. Leaving waits
+    // a little less, so a pointer on its way to the next node doesn't lift
+    // the veils and drop them again in between.
+    const HOVER_DELAY_MS = 120
+    const LEAVE_DELAY_MS = 80
+    let hoverTimer = 0
+    function cancelHover() {
+      if (hoverTimer !== 0) window.clearTimeout(hoverTimer)
+      hoverTimer = 0
     }
-    function hoverAfterLeave() {
-      cancelLeave()
-      leaveTimer = window.setTimeout(() => {
-        leaveTimer = 0
-        applyHover(selectedId)
-      }, 80)
+    function hoverSoon(id: string | null, delay: number) {
+      cancelHover()
+      hoverTimer = window.setTimeout(() => {
+        hoverTimer = 0
+        applyHover(id)
+      }, delay)
     }
     // The node under the pointer, so pressing Alt while already hovering
     // opens the preview without having to move.
@@ -873,8 +892,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         if (draggingId !== null) return
         const ev = e as PointerEvent
         hovered = { node: n, x: ev.clientX, y: ev.clientY }
-        cancelLeave()
-        applyHover(n.id)
+        hoverSoon(n.id, HOVER_DELAY_MS)
         if (ev.altKey && n.kind === 'block') showPreview(n.id, ev.clientX, ev.clientY)
         else setTooltip({ node: n, pageX: ev.clientX, pageY: ev.clientY })
       })
@@ -893,7 +911,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
         hovered = null
         setTooltip(null)
         schedulePreviewHide()
-        hoverAfterLeave()
+        hoverSoon(selectedId, LEAVE_DELAY_MS)
       })
 
       // Bind datum + drag at creation. Doing this here avoids a separate
@@ -1345,7 +1363,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       svgEl.removeEventListener('wheel', onWheel)
       svgEl.removeEventListener('pointerdown', onBgPointerDown)
       svgEl.removeEventListener('pointerup', onBgPointerUp)
-      cancelLeave()
+      cancelHover()
       nodeVeil.removeEventListener('transitionend', onVeilFaded)
       zoomGroup.classList.remove('graph-zoom-group--dimmed')
       edgesGroup.innerHTML = ''
@@ -1523,8 +1541,8 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
           <g ref={nodesGroupRef} className="graph-nodes" />
           <rect ref={nodeVeilRef} className="graph-veil graph-veil--nodes" />
           <rect ref={raisedSpanRef} className="graph-veil-span" />
-          <g ref={raisedEdgesRef} className="graph-edges" />
-          <g ref={raisedNodesRef} className="graph-nodes" />
+          <g ref={raisedEdgesRef} className="graph-edges graph-raised" />
+          <g ref={raisedNodesRef} className="graph-nodes graph-raised" />
         </g>
       </svg>
       {preview && (
