@@ -40,7 +40,7 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
       }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
     }, nodeId)
 
-    const box = (await node.locator('.graph-node-disc').boundingBox())!
+    const box = (await node.locator('circle').boundingBox())!
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
     await page.mouse.move(x, y)
@@ -84,7 +84,7 @@ test('a press moves nothing, a drag reaches past the node, and a drop on another
     await expect(node).toBeVisible()
     await page.waitForTimeout(2500) // the layout settles
 
-    const box = (await node.locator('.graph-node-disc').boundingBox())!
+    const box = (await node.locator('circle').boundingBox())!
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
     await page.mouse.move(x, y)
@@ -100,7 +100,7 @@ test('a press moves nothing, a drag reaches past the node, and a drop on another
     await page.waitForTimeout(400)
 
     // Drag N1 onto its neighbour N2 and drop it right there.
-    const n2 = (await page.locator(`[data-graph-node="${id(2)}"] .graph-node-disc`).boundingBox())!
+    const n2 = (await page.locator(`[data-graph-node="${id(2)}"] circle`).boundingBox())!
     const tx = n2.x + n2.width / 2
     const ty = n2.y + n2.height / 2
     await page.mouse.down()
@@ -144,13 +144,13 @@ test('a middle-button drag pans the graph, from a node too', async () => {
     await expect(node).toBeVisible()
     await page.waitForTimeout(2500)
     const before = await positions(page)
-    const box = (await node.locator('.graph-node-disc').boundingBox())!
+    const box = (await node.locator('circle').boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down({ button: 'middle' })
     for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 + i * 10, box.y + box.height / 2 + i * 5)
     await page.mouse.up({ button: 'middle' })
     await page.waitForTimeout(300)
-    const after = (await node.locator('.graph-node-disc').boundingBox())!
+    const after = (await node.locator('circle').boundingBox())!
     // The node rode the camera across the screen, and stayed where it was
     // in the layout.
     expect(after.x - box.x).toBeGreaterThan(80)

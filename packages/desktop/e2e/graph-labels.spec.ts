@@ -30,7 +30,7 @@ async function onScreen(page: Page) {
     const labels: { left: number; right: number; top: number; bottom: number; px: number }[] = []
     let nodes = 0
     for (const g of document.querySelectorAll<SVGGElement>('.graph-node')) {
-      const disc = g.querySelector('.graph-node-disc')!.getBoundingClientRect()
+      const disc = g.querySelector('circle')!.getBoundingClientRect()
       if (!inView(disc)) continue
       nodes++
       const t = g.querySelector<SVGTextElement>('.graph-node-label')!

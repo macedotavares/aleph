@@ -22,7 +22,6 @@ import { localDataService } from '../services/local-data-service.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { chromeInset } from '../lib/chrome.js'
 import { tagTintVar } from '../lib/tag-tint.js'
-import { appendNodePaintDefs, nodePaintKey, nodePaintVars } from '../lib/graph-paint.js'
 import {
   GRAPH_ZOOM_MAX,
   GRAPH_ZOOM_MIN,
@@ -118,17 +117,6 @@ function applyTagTints(
     }
     g.style.setProperty('--node-tint', n.kind === 'tag' ? tint : discTint(tint))
     g.style.setProperty('--node-tint-hi', tint)
-  }
-
-  // The gradient paints (lib/graph-paint.ts), for every node: the key is the
-  // tag's colour, or the untinted inks. Always set, so a tag losing its
-  // colour falls back with no removal pass.
-  for (const n of simNodes) {
-    const g = nodeEls.get(n.id)
-    if (!g) continue
-    const name = n.tag ? tagColors.get(n.tag) : undefined
-    const key = nodePaintKey(name, n.kind === 'block' && !n.tag)
-    for (const [prop, value] of Object.entries(nodePaintVars(key))) g.style.setProperty(prop, value)
   }
 
   for (let i = 0; i < lineEls.length; i++) {
@@ -616,9 +604,6 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     // referencing line's, the zoom group's transform included.
     const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
     edgesGroup.appendChild(defs)
-    // The node paints: glow (dark) and glass (light), as shared gradients
-    // (lib/graph-paint.ts). One set serves every node.
-    appendNodePaintDefs(defs)
     for (const e of simEdges) {
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
       const sourceId = typeof e.source === 'string' ? e.source : (e.source as SimNode).id
@@ -996,30 +981,10 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       body.setAttribute('class', 'graph-node-body')
       g.appendChild(body)
 
-      const r = nodeRadius(n)
-      // Painted back to front: the light the node casts (dark theme only),
-      // its brighter cast while highlighted, the disc, and the disc's
-      // highlighted paint, which fades in over the rest one by fill-opacity
-      // — a gradient fill can't interpolate, and an opacity transition would
-      // give every raised node a GPU layer (lib/graph-paint.ts).
-      const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-      halo.setAttribute('class', 'graph-node-halo')
-      halo.setAttribute('r', String(r * 2.2))
-      body.appendChild(halo)
-      const haloHi = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-      haloHi.setAttribute('class', 'graph-node-halo-hi')
-      haloHi.setAttribute('r', String(r * 2.2))
-      body.appendChild(haloHi)
       const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-      circle.setAttribute('class', 'graph-node-disc')
+      const r = nodeRadius(n)
       circle.setAttribute('r', String(r))
       body.appendChild(circle)
-      if (n.kind === 'block') {
-        const discHi = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-        discHi.setAttribute('class', 'graph-node-disc-hi')
-        discHi.setAttribute('r', String(r))
-        body.appendChild(discHi)
-      }
 
       // Hangs from the disc's bottom edge, one line per <tspan>. The zoom
       // sets its size; the ems here follow it.

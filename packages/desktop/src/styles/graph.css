@@ -27,46 +27,6 @@
   }
 }
 
-/* Dark draws the glow paints and casts the halos; light the glass spheres.
-   The urls are per-node custom properties (GraphView), so this only picks
-   the theme's pair. Written twice, like `--graph-disc-mix` above. */
-:root[data-theme='dark'] .graph-node--block .graph-node-disc {
-  fill: var(--nf-dark, var(--node-tint, var(--ink-faint)));
-}
-:root[data-theme='dark'] .graph-node--block .graph-node-disc-hi {
-  fill: var(--nf-hi-dark, var(--node-tint-hi, var(--color-accent)));
-}
-:root[data-theme='dark'] .graph-node-halo,
-:root[data-theme='dark'] .graph-node-halo-hi {
-  display: inline;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .graph-node--block .graph-node-disc {
-    fill: var(--nf-dark, var(--node-tint, var(--ink-faint)));
-  }
-  :root:not([data-theme='light']) .graph-node--block .graph-node-disc-hi {
-    fill: var(--nf-hi-dark, var(--node-tint-hi, var(--color-accent)));
-  }
-  :root:not([data-theme='light']) .graph-node-halo,
-  :root:not([data-theme='light']) .graph-node-halo-hi {
-    display: inline;
-  }
-}
-
-.graph-node-halo {
-  fill: var(--node-halo, none);
-}
-
-.graph-node-halo-hi {
-  fill: var(--node-halo-hi, none);
-  fill-opacity: 0;
-}
-
-.graph-node.is-highlighted .graph-node-halo-hi {
-  fill-opacity: 1;
-}
-
 /* The graph's background, on a layer that outlives the graph (rendered by
    App.tsx, always mounted — see `GraphBackdrop`).
 
@@ -168,11 +128,8 @@
 
 /* The rest ladder. Each level one ink step apart, so nodes, edges and the
    canvas read as three things: a tagged node, then an untagged one, then the
-   edges. A block is a disc with no outline — painted as a glass sphere in
-   the light theme and a glowing point of light in the dark one, shared
-   radial gradients whose body keeps the flat disc's colour and weight
-   (lib/graph-paint.ts, TASKS.md 2026-10-01). A tag is a ring with no fill,
-   so the ring is the node itself; in the dark it casts a halo like a block.
+   edges. A block is a flat disc with no outline. A tag is a ring with no
+   fill, so the ring is the node itself.
 
    A tagged node and its edges carry the tag's colour at the weight that
    lands on the same step (docs/plans/tag-colours.md, "The palette"): the
@@ -184,40 +141,22 @@
    dense, and at 0.7 opacity they vanished (`.graph-edge` above). GraphView
    sets the tints as custom properties; unset, every rule falls back to the
    ink step, so an untagged node or edge looks as it did. */
-.graph-node--block .graph-node-disc {
-  fill: var(--nf-light, var(--node-tint, var(--ink-faint)));
+.graph-node--block circle {
+  fill: var(--node-tint, var(--ink-faint));
   stroke: none;
 }
 
-/* The disc's highlighted paint sits over the rest one at fill-opacity 0 and
-   fades in when the node rises (lib/graph-paint.ts): a gradient fill can't
-   interpolate, and a transition on OPACITY would hand every raised node a
-   compositor layer, which the hover fix exists to prevent. */
-.graph-node--block .graph-node-disc-hi {
-  fill: var(--nf-hi-light, var(--node-tint-hi, var(--color-accent)));
-  fill-opacity: 0;
-  pointer-events: none;
+.graph-node--block.graph-node--muted circle {
+  fill: var(--ink-ghost);
 }
 
-.graph-node.is-highlighted .graph-node-disc-hi {
-  fill-opacity: 1;
-}
-
-/* The light a node casts, dark theme only: a halo gradient behind the disc,
-   never hit-testable, with a brighter cast that fades in on highlight. */
-.graph-node-halo,
-.graph-node-halo-hi {
-  display: none;
-  pointer-events: none;
-}
-
-.graph-node--tag .graph-node-disc {
+.graph-node--tag circle {
   fill: transparent;
   stroke: var(--node-tint, var(--ink-muted));
   stroke-width: 2.5;
 }
 
-.graph-node--tag:hover .graph-node-disc {
+.graph-node--tag:hover circle {
   stroke-width: 3;
 }
 
@@ -293,8 +232,7 @@
 .graph-raised .graph-node-label {
   transition:
     fill var(--motion-slow) var(--ease-out),
-    stroke var(--motion-slow) var(--ease-out),
-    fill-opacity var(--motion-slow) var(--ease-out);
+    stroke var(--motion-slow) var(--ease-out);
 }
 
 .graph-raised .graph-edge {
@@ -325,7 +263,11 @@
   pointer-events: none;
 }
 
-.graph-node.is-highlighted.graph-node--tag .graph-node-disc {
+.graph-node.is-highlighted.graph-node--block circle {
+  fill: var(--node-tint-hi, var(--color-accent));
+}
+
+.graph-node.is-highlighted.graph-node--tag circle {
   stroke: var(--node-tint-hi, var(--color-accent));
 }
 
@@ -701,7 +643,7 @@
 
 /* "Show in graph" focus highlight. Survives 4s after the affordance fires
    so the eye has time to find the node, then auto-clears. */
-.graph-node.graph-node--focused .graph-node-disc {
+.graph-node.graph-node--focused circle {
   stroke: var(--color-accent);
   stroke-width: 4;
 }
@@ -721,7 +663,7 @@
   opacity: 0.08;
 }
 
-.graph-node.graph-node--match .graph-node-disc {
+.graph-node.graph-node--match circle {
   stroke: var(--color-accent);
   stroke-width: 3;
 }
