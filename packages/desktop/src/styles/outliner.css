@@ -2371,7 +2371,10 @@ body.outliner-dnd-active * {
      a capsule — which is not what the platform draws, and at four rows in a
      column the capsules chain into a lozenge stack. */
   border-radius: var(--radius-md);
-  transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
+  /* No transition on the fill: the selection is ambient state and switches
+     instantly (motion rule 6). It faded over `quick` once, and the graph's
+     mount dropped enough frames to stretch that fade into a visible lag —
+     the old row read as staying lit after the click (TASKS.md, 2026-10-01). */
   /* The Calendar item is a <div role="button"> (it nests a real button
      inside), and divs don't carry the native "labels aren't selectable"
      behavior that real <button>s do — double-clicking the label would

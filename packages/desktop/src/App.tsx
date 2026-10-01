@@ -416,6 +416,18 @@ function AppContent() {
     }
   }, [])
 
+  // The graph stays mounted after its first visit, hidden, so returning to
+  // it shows the scene as it was left — camera included — with no rebuild
+  // and no loading state. Hidden by `visibility`, not `display`, so the
+  // scene keeps real dimensions while away. Miguel's ask (TASKS.md,
+  // 2026-10-01): the first open builds once and fades in; every later open
+  // is the kept scene, at once.
+  const graphShowing = view.type === 'section' && view.section === 'graph'
+  const [graphKept, setGraphKept] = useState(false)
+  useEffect(() => {
+    if (graphShowing) setGraphKept(true)
+  }, [graphShowing])
+
   let body: React.ReactNode
 
   if (view.type === 'block') {
@@ -433,7 +445,7 @@ function AppContent() {
     if (section === 'calendar') {
       body = <CalendarSection />
     } else if (section === 'graph') {
-      body = <GraphView focusBlockId={view.focusBlockId ?? null} />
+      body = null // the kept GraphView below draws the whole section
     } else if (section === 'schema') {
       // Both halves of Schema are anchors rendered by the outliner. Tags used
       // to have a bespoke `TagsSection` that listed tag NAMES from a search
@@ -472,6 +484,14 @@ function AppContent() {
           a tag still shows which half of the configuration it belongs to. */}
       {activeSection === 'schema' && <SchemaSwitcher />}
       {body}
+      {(graphShowing || graphKept) && (
+        <div className="graph-keeper" data-showing={graphShowing ? 'true' : 'false'}>
+          <GraphView
+            shown={graphShowing}
+            focusBlockId={graphShowing && view.type === 'section' ? (view.focusBlockId ?? null) : null}
+          />
+        </div>
+      )}
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} />}
       <TooltipLayer />
     </>

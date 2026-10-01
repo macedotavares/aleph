@@ -345,6 +345,28 @@
   font-size: var(--text-base);
 }
 
+/* "Loading graph…" earns its place only on a real wait: invisible for
+   400ms, then fading in. A fast load shows nothing at all, where it used
+   to flash the words for a frame (TASKS.md, 2026-10-01). */
+.graph-view--loading {
+  opacity: 0;
+  animation: aleph-fade-in var(--motion-base) var(--ease-out) 400ms forwards;
+}
+
+/* The keeper (App.tsx): after its first visit the graph stays mounted and
+   hides by visibility, so the scene keeps real dimensions and its camera
+   while away, and returning shows it at once. Each show fades the view in
+   over `slow` — one opacity on the container, which groups the whole
+   subtree, so the reveal is one compositor layer for its duration. */
+.graph-keeper[data-showing='false'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.graph-keeper[data-showing='true'] .graph-view:not(.graph-view--loading) {
+  animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
+}
+
 .graph-empty-message {
   max-width: 400px;
   text-align: center;

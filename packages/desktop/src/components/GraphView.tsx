@@ -294,10 +294,29 @@ interface GraphViewProps {
   // "Show in graph" affordance). Treated as a one-shot: applied once per
   // value, then user pan/zoom or a search supersedes it.
   focusBlockId?: string | null
+  /**
+   * False while the view is kept mounted but another section is open
+   * (App.tsx keeps the graph after its first visit, so returning shows the
+   * scene as it was left). A data change that arrives while hidden defers
+   * its rebuild to the next show, so a write in the outliner never pays the
+   * graph's build.
+   */
+  shown?: boolean
 }
 
-export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
+export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps = {}) {
   const { data, loading, error } = useGraphData()
+  const shownRef = useRef(shown)
+  shownRef.current = shown
+  // Bumped when a deferred rebuild is due; the build effect depends on it.
+  const [buildTick, setBuildTick] = useState(0)
+  const needsBuildRef = useRef(false)
+  useEffect(() => {
+    if (shown && needsBuildRef.current) {
+      needsBuildRef.current = false
+      setBuildTick(t => t + 1)
+    }
+  }, [shown])
   const { navigateToBlock, navigateToTag } = useNavigationContext()
   const { bump } = useDataVersion()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -555,6 +574,11 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
   // imperatively so we don't pay React reconciliation 60×/sec.
   useEffect(() => {
     if (!data || simNodes.length === 0) return
+    // Hidden, the scene stands as it is; the rebuild runs at the next show.
+    if (!shownRef.current) {
+      needsBuildRef.current = true
+      return
+    }
     const edgesGroup = edgesGroupRef.current
     const nodesGroup = nodesGroupRef.current
     const edgeVeil = edgeVeilRef.current
@@ -962,6 +986,9 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
     // opens the preview without having to move, and whether it has.
     let hovered: { node: SimNode; x: number; y: number; previewing: boolean } | null = null
     function onAltDown(e: KeyboardEvent) {
+      // A hover can go stale when the view hides under the pointer: no
+      // pointerleave fires, and Alt elsewhere must not open a preview here.
+      if (!shownRef.current) return
       if (e.key !== 'Alt' || hovered === null || hovered.node.kind !== 'block') return
       hovered.previewing = true
       showPreview(hovered.node.id, hovered.x, hovered.y)
@@ -1606,7 +1633,7 @@ export function GraphView({ focusBlockId = null }: GraphViewProps = {}) {
       raisedEdges.innerHTML = ''
       raisedNodes.innerHTML = ''
     }
-  }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip])
+  }, [data, simNodes, simEdges, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
 
   // A colour picked while the graph is open tints the elements again, the
   // simulation untouched. The build effect tints what it makes itself, so a
