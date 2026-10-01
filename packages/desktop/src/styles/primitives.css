@@ -1296,6 +1296,12 @@
   gap: var(--space-3);
 }
 
+/* The pads stretch; a control row keeps its own width. A column's children
+   stretch by default, which made the theme switch span the pane. */
+.settings-field .segmented-control {
+  align-self: flex-start;
+}
+
 .settings-field-label {
   display: flex;
   align-items: baseline;

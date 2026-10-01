@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { DEFAULT_APPEARANCE } from '@aleph/shared'
 import { THEME_LABELS, useTheme, type ThemePreference } from '../../hooks/useTheme.js'
@@ -24,6 +24,14 @@ import { Icon } from '../Icon.js'
  */
 
 const THEME_ORDER: ThemePreference[] = ['system', 'light', 'dark']
+
+// Fluent has no 16px drawing of the half-filled circle, so System takes the
+// 20px one; Icon draws at 1em either way.
+const THEME_ICONS: Record<ThemePreference, ReactElement> = {
+  system: <Icon name="dark_theme" size={20} />,
+  light: <Icon name="weather_sunny" size={16} />,
+  dark: <Icon name="weather_moon" size={16} />,
+}
 
 /* The dark accent's placement against the light one; keep in step with
    tokens.css and appearance-color.ts. */
@@ -168,7 +176,7 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
           <div className="settings-field">
             <div className="settings-field-label">Theme</div>
             <SegmentedControl
-              segments={THEME_ORDER.map(id => ({ id, label: THEME_LABELS[id] }))}
+              segments={THEME_ORDER.map(id => ({ id, label: THEME_LABELS[id], icon: THEME_ICONS[id] }))}
               value={preference}
               onChange={setPreference}
               label="Theme"

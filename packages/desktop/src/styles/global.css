@@ -174,3 +174,12 @@ input[type='number'],
   background: var(--ink-ghost);
   background-clip: content-box;
 }
+
+/* The theme switch cross-fades (useTheme): the window's old and new
+   snapshots dissolve over `slow`, one compositor animation for the whole
+   page. Under reduced motion the switch never starts a view transition. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-out);
+}

@@ -35,11 +35,28 @@ function readStored(): ThemePreference {
  * renderer paints: scrollbars and the popup of a native `<select>` are drawn
  * by the platform and would otherwise stay on the desktop's own setting.
  */
-function apply(pref: ThemePreference): void {
+function apply(pref: ThemePreference, animate = false): void {
   const root = document.documentElement
-  if (pref === 'system') root.removeAttribute('data-theme')
-  else root.setAttribute('data-theme', pref)
-  void setNativeTheme(pref)
+  const next = pref === 'system' ? null : pref
+  const flip = () => {
+    if (next === null) root.removeAttribute('data-theme')
+    else root.setAttribute('data-theme', next)
+    void setNativeTheme(pref)
+  }
+  // A chosen switch cross-fades: the whole window at once, as one
+  // compositor cross-fade of two snapshots (the View Transitions API), so
+  // no element carries a transition of its own — a `transition` on every
+  // row is the per-element fade the graph's hover already paid for.
+  // Launch, a no-op change and reduced motion all skip it.
+  const startViewTransition = (
+    document as Document & { startViewTransition?: (cb: () => void) => void }
+  ).startViewTransition
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  if (!animate || next === root.getAttribute('data-theme') || reduced || !startViewTransition) {
+    flip()
+    return
+  }
+  startViewTransition.call(document, flip)
 }
 
 export function useTheme(): {
@@ -49,7 +66,10 @@ export function useTheme(): {
   const [preference, setPref] = useState<ThemePreference>(readStored)
 
   useEffect(() => {
-    apply(preference)
+    // At mount the early apply already set the attribute, so this no-ops
+    // synchronously; a change of preference afterwards is a user's switch
+    // and cross-fades.
+    apply(preference, true)
   }, [preference])
 
   const setPreference = useCallback((next: ThemePreference) => {
