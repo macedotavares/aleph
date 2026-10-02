@@ -3,6 +3,7 @@ import {
   AUTO_LINK_HINT,
   contentToPlainText,
   fileLinksIn,
+  parseSoleFileLink,
   hasLinks,
   linkifyTextToHtml,
   normalizeAutoLinkUrl,
@@ -219,5 +220,14 @@ describe('file links', () => {
 
   it('are no sole-link pill: a row holding only a file link stays a row', () => {
     expect(parseSoleLink('[[file:assets/shot.png][shot.png]]')).toBeNull()
+  })
+
+  it('a sole file link is found, and anything beside it is none', () => {
+    expect(parseSoleFileLink(' [[file:assets/shot.png][shot.png]] ')).toEqual({
+      path: 'assets/shot.png',
+      label: 'shot.png',
+    })
+    expect(parseSoleFileLink('x [[file:assets/shot.png][shot.png]]')).toBeNull()
+    expect(parseSoleFileLink('[[id:00000000-0000-0000-0000-000000000001][a]]')).toBeNull()
   })
 })

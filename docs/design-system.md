@@ -289,14 +289,21 @@ accent's look.
 
 ---
 
-### Attachments ✅ (A1, added 2026-10-02)
+### Attachments ✅ (A1+A2, added 2026-10-02)
 
 `--attachment-preview-max-height: 280px` bounds the inline image preview
-under a row (`.attachment-preview`, `docs/plans/attachments.md`, decided
-2026-10-02); full size is the lightbox, A2. The chip in the text is
-`.file-chip` (see the `<Chip>` inventory below), on `--color-accent-bg`
-with `--radius-xs`, its thumbnail 14px. The preview corner is
-`--radius-sm` with a `--color-border-soft` hairline.
+under a row and the sole-image row's default size (`.attachment-preview`,
+`.attachment-image`, `docs/plans/attachments.md`, decided 2026-10-02).
+The chip in the text is `.file-chip` (see the `<Chip>` inventory below),
+on `--color-accent-bg` with `--radius-xs`, its thumbnail 14px. Image
+corners are `--radius-sm` with a `--color-border-soft` hairline. A2's
+surfaces ride the existing tokens: the hover menu's buttons
+(`.attachment-image-btn`, 24px, `--overlay-glass` + `--overlay-blur`
+like every frosted surface, D38), the resize thumb
+(`.attachment-image-thumb`, 6×36px, `--radius-full`, shown on hover over
+`--motion-quick`), and the lightbox (`.attachment-lightbox`, the frosted
+pair over the whole window at z-index 1200, one step above
+`.overlay-surface`'s 1100).
 
 ## Primitives (catalogued, not implemented)
 

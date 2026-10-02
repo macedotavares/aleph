@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { formatOrgFileLink, isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -56,7 +56,7 @@ import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolv
 import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToPlainText, hasLinks, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
+import { contentToPlainText, hasLinks, parseSoleFileLink, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -69,6 +69,8 @@ import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsConte
 import { BlockRowShell } from './BlockRowShell.js'
 import { BlockNote } from './BlockNote.js'
 import { AttachmentPreviews } from './AttachmentPreviews.js'
+import { AttachmentImage } from './AttachmentImage.js'
+import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
@@ -1396,6 +1398,8 @@ export function OutlineItem({
     handleFocus,
     handleEditorBlur,
     handlePaste,
+    handleDragOver,
+    handleDrop,
     mentionQuery,
     mentionAnchor,
     insertMention,
@@ -1773,12 +1777,55 @@ export function OutlineItem({
       onFocusChange={note.onFocusChange}
     />
   ) : undefined
-  // Image attachments draw under the text, above the note (A1,
-  // docs/plans/attachments.md), live off the editor so a pasted image
-  // shows on the same tick its chip lands.
-  const attachmentSlot = hasLinks(liveBlockContent) ? (
-    <AttachmentPreviews content={liveBlockContent} />
-  ) : undefined
+  // Attachments (A1/A2, docs/plans/attachments.md). A sole image link
+  // draws the image as the row; an image chip amid text expands a preview
+  // under it on click, ephemeral like a pill's portal; a preview or the
+  // image's menu opens the lightbox.
+  const [expandedChips, setExpandedChips] = useState<ReadonlySet<string>>(() => new Set<string>())
+  const toggleChip = useCallback((path: string) => {
+    setExpandedChips(prev => {
+      const next = new Set(prev)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
+  }, [])
+  const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
+  // Double-clicking the image opens the link as editable text; blur returns.
+  const [imageEditing, setImageEditing] = useState(false)
+  const soleFile = parseSoleFileLink(liveBlockContent)
+  const soleImage = soleFile !== null && isImageFileName(soleFile.path) ? soleFile : null
+  useEffect(() => {
+    if (!imageEditing) return
+    const el = divRef.current
+    if (el) {
+      el.focus()
+      setCursorAtEnd(el)
+    }
+  }, [imageEditing, divRef])
+
+  // The row menu's "Attach file…": each pick is copied into assets/ and its
+  // link appended to the row's text, one recorded edit.
+  const attachFiles = useCallback(async () => {
+    const saved = await localDataService.pickAttachments()
+    if (saved.length === 0) return
+    const links = saved.map(f => formatOrgFileLink(f.relPath, f.fileName)).join(' ')
+    const base = liveBlockContent.trim()
+    await localDataService.updateBlock(item.block.id, base === '' ? links : `${base} ${links}`, null)
+    bump([`block:${item.block.id}`, `children:${parentBlockId}`])
+  }, [liveBlockContent, item.block.id, parentBlockId, bump])
+
+  // Expanded chip previews draw under the text, above the note, live off
+  // the editor so a pasted image shows on the same tick its chip lands. A
+  // sole-image row shows no previews: the image is the row.
+  const attachmentSlot =
+    soleImage === null && hasLinks(liveBlockContent) ? (
+      <AttachmentPreviews
+        content={liveBlockContent}
+        expanded={expandedChips}
+        onOpenFullScreen={(path, label) => setLightbox({ path, label })}
+      />
+    ) : undefined
   const underRowSlot =
     attachmentSlot !== undefined || noteSlot !== undefined ? (
       <>
@@ -2092,6 +2139,17 @@ export function OutlineItem({
   // through to the inline-link handler otherwise.
   const handleDivMouseDown = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
+      // An attachment chip (A2): an image toggles its preview below, any
+      // other file opens in its OS default app. Atomic like a pill, so the
+      // press never moves the caret into it.
+      const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
+      if (chip?.dataset['filePath']) {
+        e.preventDefault()
+        const path = chip.dataset['filePath']
+        if (isImageFileName(path)) toggleChip(path)
+        else void localDataService.openAsset(path)
+        return
+      }
       handleAutoLinkClick(e)
       if (e.defaultPrevented) return
       // Virtual pills are dressed-up inline-links representing the row
@@ -2104,7 +2162,7 @@ export function OutlineItem({
       if (isVirtualPill) return
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist, isVirtualPill],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled
@@ -2195,6 +2253,7 @@ export function OutlineItem({
     parentBlockId,
     extraItems: menuExtras,
     onEditNote: decoration.notes ? openNote : undefined,
+    onAttachFile: decoration.editors ? () => void attachFiles() : undefined,
     hasNote: blockNote !== '',
     onToggleCheckbox: taskable ? taskActions.toggleCheckbox : undefined,
     hasCheckbox: taskState !== null,
@@ -2335,6 +2394,20 @@ export function OutlineItem({
               {decoration.contentCell}
               <div ref={divRef} data-block-id={item.block.id} style={{ display: 'none' }} />
             </>
+          ) : soleImage !== null && !imageEditing && !isPill ? (
+            // The image is the row (A2): the hidden editable beside it is
+            // load-bearing, exactly as in the typed-cell branch above —
+            // `useBlockEditor` owns this block's content through `divRef`.
+            <div className="attachment-image-cell" onDoubleClick={() => setImageEditing(true)}>
+              <AttachmentImage
+                blockId={item.block.id}
+                path={soleImage.path}
+                label={soleImage.label}
+                onFullScreen={() => setLightbox({ path: soleImage.path, label: soleImage.label })}
+                onDelete={onDeleteRow}
+              />
+              <div ref={divRef} data-block-id={item.block.id} style={{ display: 'none' }} />
+            </div>
           ) : isPill && !isEditingPill ? (
             asClonePill ? (
               // Read-only-at-rest clone pill: single-key typing
@@ -2393,10 +2466,12 @@ export function OutlineItem({
               onBeforeInput={handleBeforeInput}
               onInput={handleInputWithCloneWarning}
               onFocus={handleFocusWithCloneWarning}
-              onBlur={handleBlur}
+              onBlur={() => { handleBlur(); if (imageEditing) setImageEditing(false) }}
               onMouseDown={handleDivMouseDown}
               onDoubleClick={handlePillDoubleClick}
               onPaste={rowGestures?.onPaste ?? handlePaste}
+              onDragOver={handleDragOver}
+              onDrop={handleDrop}
               // Seed the editable's DOM during render so text + pills paint
               // in the first frame. useBlockEditor's mount effect skips its
               // own write when the DOM is already populated.
@@ -2601,6 +2676,9 @@ export function OutlineItem({
       ) : null}
     />
     {tagDeleteDialog}
+    {lightbox !== null && (
+      <AttachmentLightbox path={lightbox.path} label={lightbox.label} onClose={() => setLightbox(null)} />
+    )}
     <BlockMenu
       {...menuBase}
       movablePlacement={movablePlacement}

@@ -484,6 +484,35 @@ app data.
   shows "Couldn't read the workspace", with the error in
   `startup-error.log` and "Try again".
 
+### 4.2a Attachments
+
+A file pasted, dropped or picked into a block (since 2026-10-02, A1+A2,
+`docs/plans/attachments.md`). The bytes are copied into `assets/` inside
+the workspace folder — a paste is named by its moment
+(`pasted-2026-10-02-09-30-12.png`), a file keeps its name, collisions
+suffix, nothing is overwritten — and the block's text gains
+`[[file:assets/NAME][NAME]]`, a standard Org link, relative to the org
+file so the folder moves whole and Emacs follows it. The link is content:
+stored, flushed, undone and indexed like any text. Undo removes the link
+and leaves the bytes; nothing but the cleanup command (A3, planned)
+deletes from `assets/`.
+
+- **In the UI**, the link draws as a chip (name, and a small thumbnail for
+  images), atomic in the editor like a pill. Clicking an image's chip
+  expands a bounded preview under the row, ephemeral like a portal peek;
+  any other file's chip opens it in the OS default app.
+- **A row whose whole text is one image link draws the image** in place of
+  text, its height capped until resized. Hovering shows Show full screen,
+  Show in Finder and Delete, plus a right-edge thumb that drags the width;
+  the width persists in SQLite beside graph positions, a local
+  convenience. Double-click opens the link as editable text.
+- **Show full screen**, and a click on any expanded preview, open a
+  frosted lightbox; Esc or a click closes it.
+- **Getting a file in**: Cmd+V with a file or image on the clipboard (text
+  beside it wins and pastes as text), a drag from the OS onto a row, or
+  "Attach file…" in the row's menu. The renderer shows the bytes over an
+  `aleph-asset:` protocol scoped to the open workspace's `assets/`.
+
 ### 4.3 Cross-Device Sync (Private Graph)
 
 Bring your own sync. The org file can sit in any folder that iCloud, Dropbox,
@@ -626,8 +655,8 @@ A type earns its place when it changes how a value is entered, compared,
 sorted or added up; how a value looks is the renderer's
 (`docs/plans/property-types.md`, 2026-09-29). URL, Image, File and Location
 were retired then: they load as Text. A URL in any text is a link, and a
-file attached to a block is planned as content. A setting that doesn't apply
-to a type is kept and not enforced. Not built: a time of day on Date (parked
+file attached to a block is content — an attachment (§4.2a). A setting that
+doesn't apply to a type is kept and not enforced. Not built: a time of day on Date (parked
 until something needs it), and number display in the system's locale.
 
 Blocks themselves have no type. Draft 18 inferred one from each block's

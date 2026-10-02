@@ -21,6 +21,8 @@ interface BlockContextMenuProps {
   // Opens the rendering's note editor (O6). Omitted where the surface shows
   // no notes. `hasNote` picks "Edit note" over "Add note".
   onEditNote?: (() => void) | undefined
+  /** "Attach file…" (A2, docs/plans/attachments.md). */
+  onAttachFile?: (() => void) | undefined
   hasNote?: boolean | undefined
   // Adds the row's checkbox, or takes it off (O8). Omitted where the block
   // cannot be a task. `hasCheckbox` picks "Remove checkbox".
@@ -67,6 +69,7 @@ export function BlockContextMenu({
   onAddTag,
   addTagMultiCount,
   onEditNote,
+  onAttachFile,
   hasNote,
   onToggleCheckbox,
   hasCheckbox,
@@ -102,7 +105,7 @@ export function BlockContextMenu({
           <div className="block-context-menu-divider" />
         </>
       )}
-      {(onAddTag || onEditNote || onToggleCheckbox) && (
+      {(onAddTag || onEditNote || onAttachFile || onToggleCheckbox) && (
         <>
           {onAddTag && (
             <button
@@ -130,6 +133,18 @@ export function BlockContextMenu({
               }}
             >
               <span className="block-context-menu-label">{hasNote ? 'Edit note' : 'Add note'}</span>
+            </button>
+          )}
+          {onAttachFile && (
+            <button
+              className="block-context-menu-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onAttachFile()
+                onClose()
+              }}
+            >
+              <span className="block-context-menu-label">Attach file…</span>
             </button>
           )}
           {onToggleCheckbox && (

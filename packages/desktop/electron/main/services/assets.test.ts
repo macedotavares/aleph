@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pastedAssetName } from '@aleph/shared'
-import { resolveAssetPath, saveAsset } from './assets.js'
+import { copyAssetIntoWorkspace, resolveAssetPath, saveAsset } from './assets.js'
 
 function withWorkspace<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-assets-'))
@@ -44,6 +44,19 @@ describe('saveAsset', () => {
       expect(saveAsset(dir, '../../evil.png', bytes('x')).fileName).toBe('evil.png')
       expect(saveAsset(dir, '/tmp/deep/photo.jpg', bytes('x')).fileName).toBe('photo.jpg')
       expect(saveAsset(dir, '.hidden', bytes('x')).fileName).toBe('file')
+    })
+  })
+})
+
+describe('copyAssetIntoWorkspace', () => {
+  it('copies a picked or dropped file by name and leaves the source', () => {
+    withWorkspace(dir => {
+      const source = join(dir, 'relatório.pdf')
+      writeFileSync(source, 'pdf bytes')
+      const saved = copyAssetIntoWorkspace(dir, source)
+      expect(saved).toEqual({ relPath: 'assets/relatório.pdf', fileName: 'relatório.pdf' })
+      expect(readFileSync(join(dir, 'assets', 'relatório.pdf'), 'utf8')).toBe('pdf bytes')
+      expect(readFileSync(source, 'utf8')).toBe('pdf bytes')
     })
   })
 })

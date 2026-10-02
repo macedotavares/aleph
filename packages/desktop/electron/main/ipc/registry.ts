@@ -15,6 +15,7 @@ import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
 import * as search from '../services/search.js'
 import * as graph from '../services/graph.js'
+import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
@@ -182,6 +183,11 @@ export const HANDLERS: Record<string, Handler> = {
   save_graph_positions: (c, x) =>
     graph.saveGraphPositions(c, a<GraphPosition[]>(x, 'positions')),
   clear_graph_positions: c => graph.clearGraphPositions(c),
+
+  // --- attachments (A2, docs/plans/attachments.md) ---------------------------
+  get_asset_width: (c, x) => assetWidths.getAssetWidth(c, a(x, 'blockId')),
+  set_asset_width: (c, x) =>
+    assetWidths.setAssetWidth(c, a(x, 'blockId'), x['width'] as number | null),
 
   // --- search nodes ---------------------------------------------------------
   set_block_kind: (c, x) => search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')),

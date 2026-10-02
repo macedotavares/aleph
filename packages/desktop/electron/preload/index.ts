@@ -54,6 +54,10 @@ const api = {
   openUrl: (url: string): Promise<void> => ipcRenderer.invoke('aleph:open_url', url),
   saveAsset: (name: string, bytes: ArrayBuffer): Promise<{ relPath: string; fileName: string }> =>
     ipcRenderer.invoke('aleph:save_asset', name, bytes),
+  pickAttachments: (): Promise<Array<{ relPath: string; fileName: string }>> =>
+    ipcRenderer.invoke('aleph:pick_attachments'),
+  openAsset: (relPath: string): Promise<void> => ipcRenderer.invoke('aleph:open_asset', relPath),
+  revealAsset: (relPath: string): Promise<void> => ipcRenderer.invoke('aleph:reveal_asset', relPath),
   pickExistingWorkspace: (): Promise<string | null> =>
     ipcRenderer.invoke('aleph:pick_existing_workspace'),
   pickNewWorkspaceFolder: (): Promise<string | null> =>

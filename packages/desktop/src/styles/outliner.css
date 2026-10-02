@@ -1203,6 +1203,118 @@ body.outliner-dnd-active * {
   width: auto;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-soft);
+  cursor: zoom-in;
+}
+
+/* The image as the row (A2): a sole [[file:…]] image link draws in place
+   of text, at the default cap until the thumb has dragged a width. The
+   hover menu and the thumb live on the figure, shown on hover. */
+.attachment-image-cell {
+  flex: 1;
+  min-width: 0;
+}
+
+.attachment-image {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.attachment-image > img {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+}
+
+/* At the default size the image keeps its natural width under the cap. */
+.attachment-image:not([data-sized]) {
+  width: auto;
+}
+.attachment-image:not([data-sized]) > img {
+  width: auto;
+  max-width: 100%;
+  max-height: var(--attachment-preview-max-height);
+}
+
+.attachment-image-menu {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  gap: var(--space-2);
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.attachment-image:hover .attachment-image-menu {
+  opacity: 1;
+}
+
+.attachment-image-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  color: var(--color-text);
+  cursor: pointer;
+  padding: 0;
+}
+
+.attachment-image-btn:hover {
+  background: var(--color-accent-bg);
+}
+
+/* The resize thumb: a quiet bar on the right edge, dragged between the
+   minimum and the row's full width. */
+.attachment-image-thumb {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 36px;
+  max-height: 60%;
+  border-radius: var(--radius-full);
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  border: 1px solid var(--color-border-soft);
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.attachment-image:hover .attachment-image-thumb {
+  opacity: 1;
+}
+
+/* Show full screen (A2): the image over a frosted backdrop (D38), closed
+   by Esc or any click. Above every overlay surface. */
+.attachment-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--overlay-glass);
+  backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  cursor: zoom-out;
+}
+
+.attachment-lightbox > img {
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 48px);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-overlay, 0 24px 64px rgb(0 0 0 / 0.35));
 }
 
 /* Pill mode — applied to any row whose underlying block has more than one

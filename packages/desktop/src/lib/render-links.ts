@@ -197,6 +197,16 @@ export function fileLinksIn(content: string): Array<{ path: string; label: strin
   return tokenize(content).flatMap((t) => (t.type === 'file' ? [{ path: t.path, label: t.label }] : []))
 }
 
+/** If content is exactly one `[[file:…]]` link and nothing else, its path
+ * and label. The sole-image row draws the image in place of text (A2,
+ * docs/plans/attachments.md). */
+export function parseSoleFileLink(content: string): { path: string; label: string } | null {
+  const tokens = tokenize(content.trim())
+  if (tokens.length !== 1) return null
+  const only = tokens[0]!
+  return only.type === 'file' ? { path: only.path, label: only.label } : null
+}
+
 /** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.). */
 export function contentToPlainText(content: string): string {
   return flattenLabel(content)

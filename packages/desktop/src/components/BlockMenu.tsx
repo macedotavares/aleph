@@ -40,6 +40,7 @@ interface BlockMenuProps {
   addTagMultiCount?: number | undefined
   /** Opens this rendering's note (O6); omitted where the surface shows none. */
   onEditNote?: (() => void) | undefined
+  onAttachFile?: (() => void) | undefined
   hasNote?: boolean | undefined
   /** Adds or takes off the block's checkbox (O8); omitted where it can't be a task. */
   onToggleCheckbox?: (() => void) | undefined
@@ -85,6 +86,7 @@ export function BlockMenu({
   onAddTag,
   addTagMultiCount,
   onEditNote,
+  onAttachFile,
   hasNote,
   onToggleCheckbox,
   hasCheckbox,
@@ -126,6 +128,7 @@ export function BlockMenu({
           addTagMultiCount={addTagMultiCount}
           // A note belongs to one block: not offered on a multi-selection.
           onEditNote={batch ? undefined : onEditNote}
+          onAttachFile={batch ? undefined : onAttachFile}
           hasNote={hasNote}
           // One block's checkbox: a selection takes Cmd+Enter instead.
           onToggleCheckbox={batch ? undefined : onToggleCheckbox}

@@ -1,4 +1,4 @@
-# Attachments: paste, drop and pick a file into any block (A1 ✅ 2026-10-02)
+# Attachments: paste, drop and pick a file into any block (A1 ✅, A2 ✅ 2026-10-02)
 
 Planned 2026-10-01, answers 2026-10-02 (user). From the TASKS.md item
 under Properties & tags ("Attach a file to any block…"). The property
@@ -131,9 +131,21 @@ first; `assets/` is created inside it.
    in A1 as chip + preview below; the in-place image-as-the-row swap
    sits on the pill machinery and joins A2's hover menu and resize
    thumb, where the rest of that interaction lives.
-2. **A2 — the hands.** Drop onto a row, "Attach file…" in the row
-   menu, the image as the row for a sole link, the chip's
-   expand-below, the hover menu, the lightbox, the resize thumb.
+2. **A2 — the hands** (✅ shipped 2026-10-02). A file dragged from the
+   OS drops onto a row at the pointer's caret, through the paste path
+   (the reorder drag is mouse-event based, so the two never meet).
+   "Attach file…" in the row menu copies each pick into `assets/` and
+   appends its link, one recorded edit. A sole image link draws the
+   image as the row — the hidden editable beside it stays load-bearing,
+   the typed-cell pattern — with the hover menu (Show full screen, Show
+   in Finder, Delete), the right-edge resize thumb (80px to the row's
+   width, persisted in `asset_widths`, V32: a local convenience beside
+   graph positions, kept across loads and carried into a rebuilt
+   index), and double-click opening the link as editable text. An image
+   chip amid text toggles a preview below on click, ephemeral like a
+   pill's portal; a chip for any other file opens it in the OS app; a
+   preview or Show full screen opens the frosted lightbox (D38), closed
+   by Esc or a click.
 3. **A3 — hygiene.** The cleanup command, chips in value cells, copy of
    a row keeping its file links (meets the existing clipboard bug's
    fix).

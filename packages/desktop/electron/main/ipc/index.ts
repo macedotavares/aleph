@@ -8,12 +8,12 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
-import { ipcMain, nativeTheme } from 'electron'
+import { dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { isThemePreference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
-import { saveAsset } from '../services/assets.js'
+import { copyAssetIntoWorkspace, resolveAssetPath, saveAsset } from '../services/assets.js'
 import { AppError } from '../services/context.js'
 import {
   adoptWorkspace,
@@ -39,6 +39,16 @@ export interface IpcDeps {
   getOrgPath: () => string
   /** Open another workspace folder in place of the current one. */
   switchWorkspace: (dir: string) => void
+}
+
+/** The absolute file a renderer-supplied relPath may touch: inside the
+ *  open workspace's assets/, or refused. */
+function requireAsset(deps: IpcDeps, relPath: string): string {
+  const dir = deps.getWorkspaceDir()
+  if (dir === null) throw AppError.invalidInput('No workspace is open')
+  const file = resolveAssetPath(dir, relPath)
+  if (file === null) throw AppError.invalidInput(`Not an attachment path: ${relPath}`)
+  return file
 }
 
 export function registerIpc(deps: IpcDeps): void {
@@ -97,6 +107,27 @@ export function registerIpc(deps: IpcDeps): void {
     const dir = deps.getWorkspaceDir()
     if (dir === null) throw AppError.invalidInput('No workspace is open')
     return saveAsset(dir, name, new Uint8Array(bytes))
+  })
+  // A2 (docs/plans/attachments.md): the row menu's "Attach file…" picks
+  // files and copies each into assets/; open and reveal act on a link's
+  // relPath, resolved through the same gate as the aleph-asset: protocol.
+  ipcMain.handle('aleph:pick_attachments', async () => {
+    const dir = deps.getWorkspaceDir()
+    if (dir === null) throw AppError.invalidInput('No workspace is open')
+    const result = await dialog.showOpenDialog({
+      title: 'Attach a file',
+      buttonLabel: 'Attach',
+      properties: ['openFile', 'multiSelections'],
+    })
+    if (result.canceled) return []
+    return result.filePaths.map(p => copyAssetIntoWorkspace(dir, p))
+  })
+  ipcMain.handle('aleph:open_asset', (_e, relPath: string) => {
+    const file = requireAsset(deps, relPath)
+    return shell.openPath(file)
+  })
+  ipcMain.handle('aleph:reveal_asset', (_e, relPath: string) => {
+    shell.showItemInFolder(requireAsset(deps, relPath))
   })
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
   ipcMain.handle('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())

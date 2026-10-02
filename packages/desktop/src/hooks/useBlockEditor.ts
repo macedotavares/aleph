@@ -849,6 +849,37 @@ export function useBlockEditor({
     [divRef, closeTypingRun, pasteFiles],
   )
 
+  // A file dragged from the OS onto the row (A2, docs/plans/attachments.md):
+  // the same path as a paste, with the caret placed where the file was
+  // dropped. The outline's row-reorder drag is mouse-event based, so these
+  // two never collide; only a drag carrying Files is taken.
+  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    if (!Array.from(e.dataTransfer.types).includes('Files')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }, [])
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      const el = divRef.current
+      if (!el) return
+      const files = Array.from(e.dataTransfer.files)
+      if (files.length === 0) return
+      e.preventDefault()
+      el.focus()
+      const range = document.caretRangeFromPoint(e.clientX, e.clientY)
+      const sel = window.getSelection()
+      if (range && sel && el.contains(range.startContainer)) {
+        sel.removeAllRanges()
+        sel.addRange(range)
+      } else {
+        setCursorAtEnd(el)
+      }
+      void pasteFiles(el, files)
+    },
+    [divRef, pasteFiles],
+  )
+
   // contentEditable's spec-defined editing operations (insertParagraph,
   // insertLineBreak) are cancelled via `beforeinput`, not `keydown`. WebKit
   // can intermittently bypass `keydown.preventDefault()` for Enter — most
@@ -881,6 +912,8 @@ export function useBlockEditor({
     handleFocus,
     handleEditorBlur,
     handlePaste,
+    handleDragOver,
+    handleDrop,
     mentionQuery,
     mentionAnchor,
     insertMention,

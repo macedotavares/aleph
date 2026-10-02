@@ -246,11 +246,26 @@ export interface LocalDataService {
    *  docs/plans/attachments.md). The link that names it is an ordinary
    *  text edit, recorded by the editor's own undo path. */
   saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
+  /** The OS file dialog; each pick is copied into assets/ (A2). */
+  pickAttachments(): Promise<SavedAsset[]>
+  /** Open an attachment in its OS default app (A2). */
+  openAsset(relPath: string): Promise<void>
+  /** Show an attachment in the system's file manager (A2). */
+  revealAsset(relPath: string): Promise<void>
+  /** An image row's resized width — a local convenience beside graph
+   *  positions, outside history (decided 2026-10-02). Null is the default. */
+  getAssetWidth(blockId: string): Promise<number | null>
+  setAssetWidth(blockId: string, width: number | null): Promise<void>
 }
 
 class ElectronLocalDataService implements LocalDataService {
   getBlock(id: string) { return ipc.getBlock(id) }
   saveAsset(name: string, bytes: ArrayBuffer) { return ipc.saveAsset(name, bytes) }
+  pickAttachments() { return ipc.pickAttachments() }
+  openAsset(relPath: string) { return ipc.openAsset(relPath) }
+  revealAsset(relPath: string) { return ipc.revealAsset(relPath) }
+  getAssetWidth(blockId: string) { return ipc.getAssetWidth(blockId) }
+  setAssetWidth(blockId: string, width: number | null) { return ipc.setAssetWidth(blockId, width) }
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string, targetLabel: string) {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
   }

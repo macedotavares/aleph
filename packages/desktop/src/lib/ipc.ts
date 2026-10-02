@@ -73,6 +73,9 @@ declare global {
       revealWorkspace(path: string): Promise<void>
       openUrl(url: string): Promise<void>
       saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
+      pickAttachments(): Promise<SavedAsset[]>
+      openAsset(relPath: string): Promise<void>
+      revealAsset(relPath: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
       pickNewWorkspaceFolder(): Promise<string | null>
       pickAdoptionParent(): Promise<string | null>
@@ -107,6 +110,28 @@ export async function getOrgPath(): Promise<string> {
 /** An attachment's bytes into the workspace folder's assets/ (A1). */
 export async function saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset> {
   return window.aleph.saveAsset(name, bytes)
+}
+
+/** The OS file dialog; each pick is copied into assets/ (A2). */
+export async function pickAttachments(): Promise<SavedAsset[]> {
+  return window.aleph.pickAttachments()
+}
+
+export async function openAsset(relPath: string): Promise<void> {
+  await window.aleph.openAsset(relPath)
+}
+
+export async function revealAsset(relPath: string): Promise<void> {
+  await window.aleph.revealAsset(relPath)
+}
+
+/** The saved width an image row was resized to, or null for the default. */
+export function getAssetWidth(blockId: string): Promise<number | null> {
+  return invoke('get_asset_width', { blockId })
+}
+
+export function setAssetWidth(blockId: string, width: number | null): Promise<void> {
+  return invoke('set_asset_width', { blockId, width })
 }
 
 export async function getWorkspaceStatus(): Promise<WorkspaceStatus> {

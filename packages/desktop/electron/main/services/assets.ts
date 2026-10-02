@@ -4,7 +4,7 @@
 // by the ordinary edit path, and nothing here touches SQLite. An edit never
 // deletes bytes — cleanup is its own explicit command (A3).
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, normalize, sep } from 'node:path'
 
 export const ASSETS_DIR = 'assets'
@@ -47,6 +47,15 @@ export function saveAsset(workspaceDir: string, suggestedName: string, bytes: Ui
   const fileName = freeName(dir, safeName(suggestedName))
   writeFileSync(join(dir, fileName), bytes)
   return { relPath: `${ASSETS_DIR}/${fileName}`, fileName }
+}
+
+/**
+ * Copy the file at `sourcePath` into the workspace's `assets/`, keeping its
+ * name (collisions suffix). The source is never touched (A2, a pick or a
+ * drop of a path the OS hands the main process).
+ */
+export function copyAssetIntoWorkspace(workspaceDir: string, sourcePath: string): SavedAsset {
+  return saveAsset(workspaceDir, basename(sourcePath), readFileSync(sourcePath))
 }
 
 /**

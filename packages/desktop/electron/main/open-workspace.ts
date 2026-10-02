@@ -138,10 +138,12 @@ function keepUnsaved(db: Database, dir: string, now: number): void {
   console.error(`[startup] the org file changed outside Aleph after edits it never wrote; they are in ${file}`)
 }
 
-/** What lives only in the index: the trash list and the graph's node positions. */
+/** What lives only in the index: the trash list, the graph's node
+ *  positions, and image rows' resized widths (A2). */
 interface LocalState {
   trash: Array<{ block_id: string; trashed_at: number }>
   positions: Array<{ node_id: string; x: number; y: number; updated_at: number }>
+  assetWidths: Array<{ block_id: string; width: number; updated_at: number }>
 }
 
 function readLocalState(db: Database): LocalState | null {
@@ -151,11 +153,21 @@ function readLocalState(db: Database): LocalState | null {
       positions: db
         .prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions')
         .all() as LocalState['positions'],
+      // An index from before V32 has no table; its widths are none.
+      assetWidths: tableHas(db, 'asset_widths')
+        ? (db.prepare('SELECT block_id, width, updated_at FROM asset_widths').all() as LocalState['assetWidths'])
+        : [],
     }
   } catch (err) {
     console.error('[startup] the old index could not be read; its trash list and graph positions go:', err)
     return null
   }
+}
+
+function tableHas(db: Database, name: string): boolean {
+  return (
+    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined
+  )
 }
 
 /**
@@ -183,6 +195,10 @@ function rebuildInto(
           'INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)',
         )
         for (const r of local.positions) position.run(r.node_id, r.x, r.y, r.updated_at)
+        const width = db.prepare(
+          'INSERT OR IGNORE INTO asset_widths (block_id, width, updated_at) VALUES (?, ?, ?)',
+        )
+        for (const r of local.assetWidths) width.run(r.block_id, r.width, r.updated_at)
       })()
       db.pragma('foreign_keys = ON')
     }
