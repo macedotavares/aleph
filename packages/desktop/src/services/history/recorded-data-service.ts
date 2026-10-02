@@ -56,6 +56,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // local convenience beside graph positions, outside history too.
   saveAsset(name: string, bytes: ArrayBuffer) { return this.raw.saveAsset(name, bytes) }
   pickAttachments() { return this.raw.pickAttachments() }
+  renameAsset(relPath: string, newName: string) { return this.raw.renameAsset(relPath, newName) }
   openAsset(relPath: string) { return this.raw.openAsset(relPath) }
   revealAsset(relPath: string) { return this.raw.revealAsset(relPath) }
   getAssetWidth(blockId: string, path: string) { return this.raw.getAssetWidth(blockId, path) }

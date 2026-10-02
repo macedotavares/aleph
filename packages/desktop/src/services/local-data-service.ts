@@ -248,6 +248,8 @@ export interface LocalDataService {
   saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
   /** The OS file dialog; each pick is copied into assets/ (A2). */
   pickAttachments(): Promise<SavedAsset[]>
+  /** Rename an attachment's file; the caller rewrites the link (A2). */
+  renameAsset(relPath: string, newName: string): Promise<SavedAsset>
   /** Open an attachment in its OS default app (A2). */
   openAsset(relPath: string): Promise<void>
   /** Show an attachment in the system's file manager (A2). */
@@ -263,6 +265,7 @@ class ElectronLocalDataService implements LocalDataService {
   getBlock(id: string) { return ipc.getBlock(id) }
   saveAsset(name: string, bytes: ArrayBuffer) { return ipc.saveAsset(name, bytes) }
   pickAttachments() { return ipc.pickAttachments() }
+  renameAsset(relPath: string, newName: string) { return ipc.renameAsset(relPath, newName) }
   openAsset(relPath: string) { return ipc.openAsset(relPath) }
   revealAsset(relPath: string) { return ipc.revealAsset(relPath) }
   getAssetWidth(blockId: string, path: string) { return ipc.getAssetWidth(blockId, path) }

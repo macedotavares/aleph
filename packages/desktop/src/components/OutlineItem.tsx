@@ -70,6 +70,7 @@ import { BlockRowShell } from './BlockRowShell.js'
 import { BlockNote } from './BlockNote.js'
 import { AttachmentPreviews } from './AttachmentPreviews.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
+import { beginChipRename, type ChipRenameResult } from '../lib/chip-rename.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
@@ -1794,6 +1795,35 @@ export function OutlineItem({
     [soleImage?.path],
   )
   const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
+  // A chip's single click waits out the double-click window (the collapse
+  // gesture's own grace), so a rename never flickers the figure.
+  const chipClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // A renamed file: persist the row through the editor's input path and
+  // carry the per-path toggle to the new path.
+  const onChipRenamed = useCallback(
+    (renamed: ChipRenameResult | null) => {
+      if (renamed === null) return
+      setChipOverrides(prev => {
+        if (!prev.has(renamed.from)) return prev
+        const next = new Map(prev)
+        next.set(renamed.to, next.get(renamed.from)!)
+        next.delete(renamed.from)
+        return next
+      })
+      divRef.current?.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))
+    },
+    [divRef],
+  )
+  const renameChip = useCallback(
+    (chip: HTMLElement) => {
+      if (chipClickTimer.current) {
+        clearTimeout(chipClickTimer.current)
+        chipClickTimer.current = null
+      }
+      beginChipRename(chip, onChipRenamed)
+    },
+    [onChipRenamed],
+  )
 
   // The row menu's "Attach file…": each pick is copied into assets/ and its
   // chip appended to the row — through the editor's DOM, the row's
@@ -2170,13 +2200,23 @@ export function OutlineItem({
       // press never moves the caret into it.
       const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
       if (chip?.dataset['filePath']) {
+        if (chip.dataset['renaming'] === 'true') return
         // Primary button only: a right-click is the row's context menu,
         // never a toggle.
         if (e.button !== 0) return
         e.preventDefault()
+        if (chipClickTimer.current) {
+          clearTimeout(chipClickTimer.current)
+          chipClickTimer.current = null
+        }
+        // The second press of a double-click: the rename takes it.
+        if (e.detail > 1) return
         const path = chip.dataset['filePath']
-        if (isImageFileName(path)) toggleChip(path)
-        else void localDataService.openAsset(path)
+        chipClickTimer.current = setTimeout(() => {
+          chipClickTimer.current = null
+          if (isImageFileName(path)) toggleChip(path)
+          else void localDataService.openAsset(path)
+        }, 250)
         return
       }
       handleAutoLinkClick(e)
@@ -2242,6 +2282,7 @@ export function OutlineItem({
     ;(rowGestures?.onBulletHoist ?? onHoist)(id, ancestors)
   }, [rowGestures, onHoist])
 
+  const menuChipRef = useRef<HTMLElement | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     menuRowRef.current = e.currentTarget
@@ -2249,6 +2290,8 @@ export function OutlineItem({
     // as: that one is the block itself, and its name is the block's content.
     const pill = e.target instanceof Element ? e.target.closest<HTMLElement>('.inline-link[data-link-id]') : null
     setMenuPill(pill && !isVirtualPill && divRef.current?.contains(pill) ? pill : null)
+    const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
+    menuChipRef.current = chip && divRef.current?.contains(chip) ? chip : null
     setMenuPos({ x: e.clientX, y: e.clientY })
     setMenuMultiTagIds(selectedTagTargets(rowKey, selectedIds))
     const batch =
@@ -2280,7 +2323,18 @@ export function OutlineItem({
     deleteLabel: rowGestures?.deleteLabel,
     editorRef: divRef,
     parentBlockId,
-    extraItems: menuExtras,
+    extraItems: menuChipRef.current
+      ? [
+          ...(menuExtras ?? []),
+          {
+            label: 'Rename file…',
+            onSelect: () => {
+              const chip = menuChipRef.current
+              if (chip) renameChip(chip)
+            },
+          },
+        ]
+      : menuExtras,
     onEditNote: decoration.notes ? openNote : undefined,
     onAttachFile: decoration.editors ? () => void attachFiles() : undefined,
     hasNote: blockNote !== '',
@@ -2483,7 +2537,14 @@ export function OutlineItem({
               onFocus={handleFocusWithCloneWarning}
               onBlur={handleBlur}
               onMouseDown={handleDivMouseDown}
-              onDoubleClick={handlePillDoubleClick}
+              onDoubleClick={e => {
+                const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
+                if (chip) {
+                  renameChip(chip)
+                  return
+                }
+                handlePillDoubleClick()
+              }}
               onPaste={rowGestures?.onPaste ?? handlePaste}
               // Seed the editable's DOM during render so text + pills paint
               // in the first frame. useBlockEditor's mount effect skips its

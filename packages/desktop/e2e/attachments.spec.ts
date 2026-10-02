@@ -152,6 +152,20 @@ test('a file dropped on a row appends at the end, with the drop-on highlight', a
     // Appended at the END of the row's content.
     await expect.poll(() => orgText(ws.dir)).toContain('*** Alpha [[file:assets/mockup.png][mockup.png]]')
 
+    // Rename, from the chip itself: the row menu offers it, and a
+    // double-click edits the label in place — stem selected, extension
+    // kept — renaming the file on disk and the link with it.
+    await chip.click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Rename file…' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await chip.dblclick()
+    await page.keyboard.type('hero shot')
+    await page.keyboard.press('Enter')
+    await expect(chip.locator('.file-chip-label')).toHaveText('hero shot.png')
+    await expect.poll(() => existsSync(join(ws.dir, 'assets', 'hero shot.png'))).toBe(true)
+    expect(existsSync(join(ws.dir, 'assets', 'mockup.png'))).toBe(false)
+    await expect.poll(() => orgText(ws.dir)).toContain('*** Alpha [[file:assets/hero shot.png][hero shot.png]]')
+
     // The expanded figure has the same hover affordances everywhere: expand
     // it, click the image itself to enlarge, then Delete removes the link.
     await chip.click()
@@ -166,7 +180,7 @@ test('a file dropped on a row appends at the end, with the drop-on highlight', a
     await expect(page.locator('.file-chip')).toHaveCount(0)
     await expect.poll(() => orgText(ws.dir)).toContain('*** Alpha\n')
     // The bytes stay: only the link went.
-    expect(existsSync(join(ws.dir, 'assets', 'mockup.png'))).toBe(true)
+    expect(existsSync(join(ws.dir, 'assets', 'hero shot.png'))).toBe(true)
   } finally {
     await ws.close()
   }

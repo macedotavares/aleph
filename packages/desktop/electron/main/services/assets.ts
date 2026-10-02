@@ -4,7 +4,7 @@
 // by the ordinary edit path, and nothing here touches SQLite. An edit never
 // deletes bytes — cleanup is its own explicit command (A3).
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, normalize, sep } from 'node:path'
 
 export const ASSETS_DIR = 'assets'
@@ -56,6 +56,24 @@ export function saveAsset(workspaceDir: string, suggestedName: string, bytes: Ui
  */
 export function copyAssetIntoWorkspace(workspaceDir: string, sourcePath: string): SavedAsset {
   return saveAsset(workspaceDir, basename(sourcePath), readFileSync(sourcePath))
+}
+
+/**
+ * Rename an attachment's file (A2: double-click the chip, or the row
+ * menu). The typed name is made safe the way a save is, keeps the old
+ * extension when the new name has none, and takes a collision suffix;
+ * the caller rewrites the links and carries the widths to the new path.
+ */
+export function renameAsset(workspaceDir: string, relPath: string, newName: string): SavedAsset {
+  const dir = join(workspaceDir, ASSETS_DIR)
+  const from = resolveAssetPath(workspaceDir, relPath)
+  if (from === null || !existsSync(from)) throw new Error(`Not an attachment: ${relPath}`)
+  let name = safeName(newName)
+  if (extname(name) === '' && extname(from) !== '') name = `${name}${extname(from)}`
+  if (name === basename(from)) return { relPath, fileName: name }
+  const fileName = freeName(dir, name)
+  renameSync(from, join(dir, fileName))
+  return { relPath: `${ASSETS_DIR}/${fileName}`, fileName }
 }
 
 /**

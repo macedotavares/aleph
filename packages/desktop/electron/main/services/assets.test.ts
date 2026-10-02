@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pastedAssetName } from '@aleph/shared'
-import { copyAssetIntoWorkspace, resolveAssetPath, saveAsset } from './assets.js'
+import { copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset } from './assets.js'
 
 function withWorkspace<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-assets-'))
@@ -57,6 +57,33 @@ describe('copyAssetIntoWorkspace', () => {
       expect(saved).toEqual({ relPath: 'assets/relatório.pdf', fileName: 'relatório.pdf' })
       expect(readFileSync(join(dir, 'assets', 'relatório.pdf'), 'utf8')).toBe('pdf bytes')
       expect(readFileSync(source, 'utf8')).toBe('pdf bytes')
+    })
+  })
+})
+
+describe('renameAsset', () => {
+  it('renames on disk, keeps the extension when the new name has none', () => {
+    withWorkspace(dir => {
+      const saved = saveAsset(dir, 'pasted-x.png', bytes('png'))
+      const renamed = renameAsset(dir, saved.relPath, 'mockup da home')
+      expect(renamed).toEqual({ relPath: 'assets/mockup da home.png', fileName: 'mockup da home.png' })
+      expect(readFileSync(join(dir, 'assets', 'mockup da home.png'), 'utf8')).toBe('png')
+    })
+  })
+
+  it('suffixes a collision and refuses a path outside assets/', () => {
+    withWorkspace(dir => {
+      saveAsset(dir, 'a.png', bytes('a'))
+      const b = saveAsset(dir, 'b.png', bytes('b'))
+      expect(renameAsset(dir, b.relPath, 'a.png').fileName).toBe('a-2.png')
+      expect(() => renameAsset(dir, '../workspace.org', 'x')).toThrow(/Not an attachment/)
+    })
+  })
+
+  it('is a no-op on the same name', () => {
+    withWorkspace(dir => {
+      const saved = saveAsset(dir, 'a.png', bytes('a'))
+      expect(renameAsset(dir, saved.relPath, 'a.png')).toEqual(saved)
     })
   })
 })

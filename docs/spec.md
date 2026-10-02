@@ -502,7 +502,10 @@ deletes from `assets/`.
   so an image row always collapses down to its chip. Clicking an image's
   chip toggles its figure under the row, animated the way a link portal
   opens, ephemeral; a sole image's figure is open by default. Any other
-  file's chip opens it in the OS default app.
+  file's chip opens it in the OS default app. A double-click, or the row
+  menu's "Rename file…", edits the chip's label in place — stem selected,
+  extension kept — renaming the file in `assets/` and the link with it,
+  the resized width following.
 - **The figure** is one rendering everywhere: height capped until resized,
   the pointer a magnifier — a click anywhere on the image opens the
   frosted lightbox (Esc or a click closes it) — and on hover, Show in

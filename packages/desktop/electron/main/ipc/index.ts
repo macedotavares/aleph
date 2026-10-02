@@ -13,7 +13,7 @@ import { isThemePreference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
-import { copyAssetIntoWorkspace, resolveAssetPath, saveAsset } from '../services/assets.js'
+import { copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset } from '../services/assets.js'
 import { AppError } from '../services/context.js'
 import {
   adoptWorkspace,
@@ -121,6 +121,16 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (result.canceled) return []
     return result.filePaths.map(p => copyAssetIntoWorkspace(dir, p))
+  })
+  ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string) => {
+    const dir = deps.getWorkspaceDir()
+    if (dir === null) throw AppError.invalidInput('No workspace is open')
+    const renamed = renameAsset(dir, relPath, newName)
+    // A resized width follows its file: the key is (block, path).
+    if (renamed.relPath !== relPath) {
+      deps.getCtx()?.db.prepare('UPDATE asset_widths SET path = ? WHERE path = ?').run(renamed.relPath, relPath)
+    }
+    return renamed
   })
   ipcMain.handle('aleph:open_asset', (_e, relPath: string) => {
     const file = requireAsset(deps, relPath)

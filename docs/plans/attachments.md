@@ -155,7 +155,14 @@ first; `assets/` is created inside it.
    And the ninth note: Delete on the figure of
    a row that holds nothing else — no text beside the link, no
    children, no note — deletes the row, one undoable step; children
-   keep their parent, a note keeps its row.
+   keep their parent, a note keeps its row. Then the tenth and
+   eleventh: the chip shows a pointer cursor, and a double-click or the
+   row menu's "Rename file…" edits the label in place (stem selected,
+   extension kept), renaming the file on disk through `renameAsset` —
+   collisions suffixed, the width row following the path — while the
+   chip's single click waits out the double-click window so a rename
+   never flickers the figure. A rename is one row edit to undo; the
+   file on disk keeps its new name, as the bytes sit outside history.
 
 2. **A2 — the hands** (✅ shipped 2026-10-02). A file dragged from the
    OS drops onto a row at the pointer's caret, through the paste path

@@ -74,6 +74,7 @@ declare global {
       openUrl(url: string): Promise<void>
       saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
       pickAttachments(): Promise<SavedAsset[]>
+      renameAsset(relPath: string, newName: string): Promise<SavedAsset>
       openAsset(relPath: string): Promise<void>
       revealAsset(relPath: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
@@ -115,6 +116,11 @@ export async function saveAsset(name: string, bytes: ArrayBuffer): Promise<Saved
 /** The OS file dialog; each pick is copied into assets/ (A2). */
 export async function pickAttachments(): Promise<SavedAsset[]> {
   return window.aleph.pickAttachments()
+}
+
+/** Rename an attachment's file; the caller rewrites the link (A2). */
+export async function renameAsset(relPath: string, newName: string): Promise<SavedAsset> {
+  return window.aleph.renameAsset(relPath, newName)
 }
 
 export async function openAsset(relPath: string): Promise<void> {

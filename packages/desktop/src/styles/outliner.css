@@ -1170,6 +1170,26 @@ body.outliner-dnd-active * {
   user-select: none;
   vertical-align: baseline;
   max-width: 100%;
+  /* The chip acts on click (toggle its figure, open the file), so it says
+     so, the way pills and links do. */
+  cursor: pointer;
+}
+
+.file-chip:hover {
+  background: var(--color-accent-bg-hover);
+}
+
+/* Renaming in place (double-click, or the row menu): the label is the
+   editor, so it reads and selects as text while the rest of the chip
+   stays atomic. */
+.file-chip[data-renaming='true'] {
+  cursor: text;
+}
+
+.file-chip[data-renaming='true'] .file-chip-label {
+  user-select: text;
+  text-overflow: clip;
+  outline: none;
 }
 
 .file-chip-thumb {
