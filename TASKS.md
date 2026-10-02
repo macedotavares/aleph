@@ -12,8 +12,6 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Inbox
 
-- [ ] The workspace picker popover has no glass blur.
-
 ## Next up
 
 - [x] [BUG] [CRITICAL] Opening the references section → expanding one of the tagged items there → changing one of its properties fields (even just clicking the +) → the whole references section redraws and the item collapses again. Filed 2026-09-30.
@@ -209,6 +207,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
 
 ### Styling
+
+- [ ] [BUG] The workspace picker popover has no glass blur. Filed 2026-10-02, from the Inbox.
+  Claude, 2026-10-02, filing: the switcher renders through `ContextMenu`, whose `.overlay-surface` floor carries D38's glass, and `.workspace-menu` overrides no background — so by the code it should be frosted. Needs DevTools ground truth: which popover (the sidebar switcher, or the setup screen's recents?), and the computed `backdrop-filter` on it. One suspect: an ancestor with its own `backdrop-filter` (the sidebar's `--glass-thin` veil) becomes the backdrop root, the trap the Cmd+F fix (4521632) hit.
 
 - [ ] [IMPROVEMENT] Style the caret: 3px wide, fully rounded corners, accent colour. Filed 2026-09-28.
   Claude, 2026-09-28: this changes the caret recommendation in [`docs/plans/ui-polish.md`](docs/plans/ui-polish.md) §3. The accent colour is `caret-color` on the native caret, like the pulse above. Width and rounded ends are beyond it: Chromium 152 offers `caret-shape` (bar, block, underscore), none with a width. A 3px rounded caret has to be drawn (option B there, M–L), with the risks the plan lists. Question 5 in the plan.
