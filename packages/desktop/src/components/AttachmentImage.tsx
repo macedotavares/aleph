@@ -46,6 +46,10 @@ export function AttachmentImage({
   const [width, setWidth] = useState<number | null>(initialWidth)
   const figureRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ startX: number; startWidth: number } | null>(null)
+  // A thumb drag's release fires a click on the figure (mousedown and
+  // mouseup land on different children, so the browser clicks their common
+  // ancestor), and the figure's click is the lightbox. Swallow that one.
+  const suppressClick = useRef(false)
 
   const onThumbPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     const figure = figureRef.current
@@ -71,6 +75,10 @@ export function AttachmentImage({
       setWidth(next)
       void localDataService.setAssetWidth(blockId, path, Math.round(next))
       onWidthSaved(path, Math.round(next))
+      suppressClick.current = true
+      // In case the release lands where no click follows (outside the
+      // window), the flag must never eat a later, real click.
+      setTimeout(() => { suppressClick.current = false }, 150)
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
@@ -86,6 +94,10 @@ export function AttachmentImage({
       // On the figure, so a click that starts and ends anywhere on the
       // image opens it, whichever child the browser resolves the pair to.
       onClick={e => {
+        if (suppressClick.current) {
+          suppressClick.current = false
+          return
+        }
         const t = e.target as HTMLElement
         if (t.closest('.attachment-image-btn') || t.closest('.attachment-image-thumb')) return
         onFullScreen()

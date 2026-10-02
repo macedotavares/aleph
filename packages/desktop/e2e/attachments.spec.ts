@@ -259,6 +259,9 @@ test('the figure resizes by its thumb and keeps the width across a relaunch', as
     await expect(figure).toHaveAttribute('data-sized', 'true')
     const width = await figure.evaluate(el => el.getBoundingClientRect().width)
     expect(width).toBeGreaterThan(140)
+    // The release is the drag's end, never a click: no lightbox.
+    await page.waitForTimeout(300)
+    await expect(page.locator('.attachment-lightbox')).toHaveCount(0)
 
     await page.keyboard.press('Escape')
     const relaunched = await ws.relaunch()
