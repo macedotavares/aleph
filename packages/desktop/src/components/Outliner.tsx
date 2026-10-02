@@ -1,6 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { morphOrigin, recordMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -24,6 +24,7 @@ import { TagSettingsRows } from './TagSettingsRows.js'
 import { InheritedFieldRows } from './InheritedFieldRows.js'
 import { useInheritedTagFields } from '../hooks/useTagExtends.js'
 import { useIsTagBlock } from '../hooks/useTagColors.js'
+import type { SavedAsset } from '@aleph/shared'
 import { AddBlockRow } from './AddBlockRow.js'
 import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
@@ -652,6 +653,19 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
     ctx.requestFocus(newItem.block.id)
   }, [hoistedBlockId, items, bump, ctx])
 
+  // Files attached on the outline's + row — right-click's "Attach file…",
+  // or a drop — land as one row per file at the end, the shape a drop on
+  // empty space makes (A2, docs/plans/attachments.md).
+  const handleAttachFiles = useCallback(async (saved: SavedAsset[]) => {
+    let last = items[items.length - 1]?.placement.position ?? null
+    for (const f of saved) {
+      const key = generateKeyBetween(last, null)
+      await localDataService.createBlock(formatOrgFileLink(f.relPath, f.fileName), null, hoistedBlockId, key)
+      last = key
+    }
+    bump([`children:${hoistedBlockId}`])
+  }, [hoistedBlockId, items, bump])
+
   // A key typed on the + of an empty outline starts its first row with it.
   // The keys are held until that row's editor has focus.
   const typeFirstChild = useCallback((char: string) => {
@@ -765,8 +779,8 @@ function OutlinerInner({ hoistedBlockId, hoistStack, onHoist, calendarMeta }: Ou
         // With no rows, the + is where the caret goes from the title: an
         // arrow stop that takes the first keystroke.
         items.length === 0
-          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop />
-          : <AddBlockRow onAdd={handleAppendChild} />
+          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop onAttachFiles={handleAttachFiles} />
+          : <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} />
       )}
     </>
   )

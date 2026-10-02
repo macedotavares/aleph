@@ -368,3 +368,55 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
     await ws.close()
   }
 })
+
+test('an empty field takes files too: + then Backspace, the menu, and a drop on the + row', async () => {
+  const ws = await launchWith(VALUE_EDITING)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Library')
+    await page.waitForTimeout(500)
+    await page
+      .locator('.outline-item-row')
+      .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
+      .first()
+      .locator('.outline-item-bullet')
+      .first()
+      .click()
+    await page.waitForTimeout(600)
+    const statusRow = page
+      .locator('.property-table-row')
+      .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^status$/ }) })
+      .first()
+
+    // The reported flow: + makes a fresh cell, Backspace removes it and the
+    // field's + row takes the caret back. Its right-click offers Attach.
+    await statusRow.locator('.outline-item-add-row').first().click()
+    await page.waitForTimeout(400)
+    await page.keyboard.press('Backspace')
+    const addRow = statusRow.locator('.outline-item-add-row')
+    await expect(addRow).toHaveCount(1)
+    await addRow.click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Attach file…' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // A file dropped on the + row becomes the field's value: chip, and —
+    // the sole image — its figure, open by default.
+    const box = (await addRow.boundingBox())!
+    await dragFileTo(page, 'foto.png', box.x + 40, box.y + box.height / 2)
+    const chip = statusRow.locator('.file-chip')
+    await expect(chip.locator('.file-chip-label')).toHaveText('foto.png')
+    await expect
+      .poll(() => loaded(statusRow.locator('.attachment-image img')))
+      .toBeGreaterThan(0)
+    await expect.poll(() => orgText(ws.dir)).toContain(':status: [[file:assets/foto.png][foto.png]]')
+
+    // The outline's own + row carries the same menu.
+    await gotoSection(page, 'Home')
+    const homeAdd = page.locator('.outline-item-add-row').first()
+    await homeAdd.click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Attach file…' })).toBeVisible()
+    await page.keyboard.press('Escape')
+  } finally {
+    await ws.close()
+  }
+})

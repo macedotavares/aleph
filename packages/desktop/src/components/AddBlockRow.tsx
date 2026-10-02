@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion } from 'motion/react'
+import type { SavedAsset } from '@aleph/shared'
 import { SPRING } from '../lib/motion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useRowTravel } from '../contexts/DataVersion.js'
+import { localDataService } from '../services/local-data-service.js'
+import { ContextMenu } from './ContextMenu.js'
 
 interface AddBlockRowProps {
   onAdd: () => void | Promise<void>
@@ -55,6 +58,15 @@ interface AddBlockRowProps {
    * Only meaningful with `onType`.
    */
   onPrevCell?: (() => void) | undefined
+  /**
+   * A new entry can be made of files here (A2, docs/plans/attachments.md):
+   * right-click offers "Attach file…", and a file dragged from the OS onto
+   * this row lands as one (`useFileDrop` targets the row and hands the
+   * saved files over through an `aleph:attach-files` event). The owner
+   * says what an entry is — a value in an empty field, rows at an
+   * outline's end.
+   */
+  onAttachFiles?: ((saved: SavedAsset[]) => void | Promise<void>) | undefined
 }
 
 // Affordance for "create a new block at the end of this list". Mirrors the
@@ -63,9 +75,24 @@ interface AddBlockRowProps {
 // `layout="position"` and `layoutDependency` match BlockRowShell, so when a
 // click inserts a block above it the "+" slides down with the sibling rows,
 // and it stays put when anything else moves it.
-export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell }: AddBlockRowProps) {
+export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, focusKey, escapeTo, placeholder, onPrevCell, onAttachFiles }: AddBlockRowProps) {
   const ctx = useOutlinerContext()
   const rowRef = useRef<HTMLDivElement>(null)
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const attachRef = useRef(onAttachFiles)
+  attachRef.current = onAttachFiles
+
+  // Files dropped on this row arrive saved from `useFileDrop`.
+  useEffect(() => {
+    if (onAttachFiles === undefined) return
+    const el = rowRef.current
+    if (!el) return
+    const onFiles = (e: Event) => {
+      void attachRef.current?.((e as CustomEvent<SavedAsset[]>).detail)
+    }
+    el.addEventListener('aleph:attach-files', onFiles)
+    return () => el.removeEventListener('aleph:attach-files', onFiles)
+  }, [onAttachFiles])
   const typable = onType !== undefined
   // True while the caret sits here because it was sent through `focusKey`.
   const sentRef = useRef(false)
@@ -129,11 +156,20 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
         aria-label={label ?? 'Add block'}
         tabIndex={typable ? -1 : undefined}
         data-row-stop={typable && arrowStop ? '' : undefined}
+        data-attach-files={onAttachFiles !== undefined ? 'true' : undefined}
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.stopPropagation()
           void onAdd()
         }}
+        onContextMenu={
+          onAttachFiles === undefined
+            ? undefined
+            : (e) => {
+                e.preventDefault()
+                setMenuAt({ x: e.clientX, y: e.clientY })
+              }
+        }
         onKeyDown={typable ? handleKeyDown : undefined}
         onBlur={() => { sentRef.current = false }}
       >
@@ -160,6 +196,24 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
           <span className="outline-item-add-label outline-item-add-placeholder">{placeholder}</span>
         )}
       </div>
+
+      {menuAt !== null && onAttachFiles !== undefined && (
+        <ContextMenu x={menuAt.x} y={menuAt.y} onClose={() => setMenuAt(null)} className="block-context-menu">
+          <button
+            className="block-context-menu-item"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setMenuAt(null)
+              void (async () => {
+                const saved = await localDataService.pickAttachments()
+                if (saved.length > 0) await attachRef.current?.(saved)
+              })()
+            }}
+          >
+            <span className="block-context-menu-label">Attach file…</span>
+          </button>
+        </ContextMenu>
+      )}
     </motion.div>
   )
 }

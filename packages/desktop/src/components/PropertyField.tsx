@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { BlockProperty, PropertyValue } from '@aleph/shared'
-import { generateKeyBetween } from '@aleph/shared'
+import type { BlockProperty, PropertyValue, SavedAsset } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { PropertyValueOutlineItem } from './PropertyValueOutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
+import { contentToPlainText } from '../lib/render-links.js'
 import { fieldFocusKey } from '../lib/property-keys.js'
 
 interface PropertyFieldProps {
@@ -88,6 +89,27 @@ export function PropertyField({
     }
   }, [property.id, onAddValue, bump, ctx])
 
+  // Files attached on the empty field's + row — right-click's "Attach
+  // file…", or a drop (A2, docs/plans/attachments.md) — become one value
+  // holding their chips, the shape a paste into a cell makes.
+  const handleAttachFiles = useCallback(async (saved: SavedAsset[]) => {
+    if (isCreating.current || saved.length === 0) return
+    isCreating.current = true
+    try {
+      const links = saved.map(f => formatOrgFileLink(f.relPath, f.fileName)).join(' ')
+      const newBlock = await localDataService.createBlock(
+        links,
+        null,
+        null,
+        generateKeyBetween(null, null),
+      )
+      await onAddValue(property.id, contentToPlainText(links), newBlock.block.id)
+      bump()
+    } finally {
+      requestAnimationFrame(() => { isCreating.current = false })
+    }
+  }, [property.id, onAddValue, bump])
+
   // A key typed on the + row is the first character of the new value.
   const handleTypeOnAddRow = useCallback((char: string) => {
     void typeHeldKeysInto(
@@ -131,6 +153,7 @@ export function PropertyField({
         <div className={`property-field-add-row${showRequiredHint ? ' property-field-add-row--required' : ''}`}>
           <AddBlockRow
             onAdd={handleAddValue}
+            onAttachFiles={handleAttachFiles}
             onType={handleTypeOnAddRow}
             focusOnMount={focusAddRow}
             // The required-field prompt sends the caret here when a tag

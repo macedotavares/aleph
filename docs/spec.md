@@ -524,7 +524,9 @@ deletes from `assets/`.
   scoped to the open workspace's `assets/`.
 - **Property value cells take all of it** — paste, drop (the whole cell
   the target), chips, figures, rename, delete — since a value is a block
-  row (§10). A value whose links are file-only stays a literal: its
+  row (§10). An empty field's + row, and the outline's own, offer "Attach
+  file…" on right-click and take file drops themselves: one value holding
+  the chips there, one row per file at the outline's end. A value whose links are file-only stays a literal: its
   drawer line carries the content verbatim
   (`:captura: [[file:assets/x.png][x.png]]`), legible in Emacs and
   rebuilt whole at the next load. Deleting a sole-image value's figure

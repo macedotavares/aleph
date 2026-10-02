@@ -46,6 +46,10 @@ type DropTarget =
       indicator: { left: number; y: number; width: number }
     }
   | { kind: 'end'; indicator: { left: number; y: number; width: number } }
+  // An add-row that makes entries of files itself (`AddBlockRow` with
+  // `onAttachFiles`): an empty field's +, the outline's +. The drop hands
+  // the saved files to the row through an `aleph:attach-files` event.
+  | { kind: 'attach'; row: HTMLElement; box: { left: number; top: number; width: number; height: number } }
 
 /** The row's content editor, when it is visible — a typed cell (a date, a
  *  boolean) keeps a hidden one that nothing should append to. */
@@ -122,6 +126,10 @@ export function useFileDrop({
         const t = rowTarget(row, e.clientY)
         if (t) return t
       }
+      if (row?.getAttribute('data-attach-files') === 'true') {
+        const rect = row.getBoundingClientRect()
+        return { kind: 'attach', row, box: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } }
+      }
       return hoistRef.current !== null ? endTarget(container) : null
     }
 
@@ -153,6 +161,11 @@ export function useFileDrop({
         const saved = await saveFilesAsAssets(files)
         if (saved.length === 0) return
         const links = saved.map(f => formatOrgFileLink(f.relPath, f.fileName))
+
+        if (t.kind === 'attach') {
+          t.row.dispatchEvent(new CustomEvent('aleph:attach-files', { detail: saved }))
+          return
+        }
 
         if (t.kind === 'row') {
           // Append at the end of the row's content, as pills — through the
@@ -227,7 +240,7 @@ export function useFileDrop({
 export function FileDropOverlay({ target }: { target: DropTarget | null }) {
   if (target === null) return null
   return createPortal(
-    target.kind === 'row' ? (
+    target.kind === 'row' || target.kind === 'attach' ? (
       <div
         className="outliner-dnd-drop-on"
         style={{

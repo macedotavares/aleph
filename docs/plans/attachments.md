@@ -217,6 +217,14 @@ first; `assets/` is created inside it.
    dropped chip's figure state reads the DOM-fresh content and lets the
    store reclaim it when it catches up. Delete on a sole-image VALUE
    removes the value — `onDeleteRow` is the cell's own gesture there.
+   The follow-up (your screenshot, the same day): "+ then Backspace"
+   leaves the field's + row holding the caret, whose right-click offered
+   nothing. An add-row with an `onAttachFiles` owner now carries "Attach
+   file…" on right-click and is a file-drop target of its own (the drop
+   hands the saved files over through an `aleph:attach-files` event, with
+   row DnD's drop-on highlight): an empty field's + makes one value
+   holding the chips, and the outline's + makes one row per file at the
+   end — the shapes a paste and an empty-space drop already make.
 
 1. **Where an image shows** — both modes, by context (user,
    2026-10-02): the chip with a small thumbnail and the filename when
