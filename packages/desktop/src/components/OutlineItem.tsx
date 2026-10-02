@@ -53,10 +53,10 @@ import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
-import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { appendFileChip, getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToPlainText, hasLinks, parseSoleFileLink, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
+import { contentToPlainText, hasLinks, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeFileLink } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -69,7 +69,6 @@ import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsConte
 import { BlockRowShell } from './BlockRowShell.js'
 import { BlockNote } from './BlockNote.js'
 import { AttachmentPreviews } from './AttachmentPreviews.js'
-import { AttachmentImage } from './AttachmentImage.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
@@ -1398,8 +1397,6 @@ export function OutlineItem({
     handleFocus,
     handleEditorBlur,
     handlePaste,
-    handleDragOver,
-    handleDrop,
     mentionQuery,
     mentionAnchor,
     insertMention,
@@ -1777,55 +1774,77 @@ export function OutlineItem({
       onFocusChange={note.onFocusChange}
     />
   ) : undefined
-  // Attachments (A1/A2, docs/plans/attachments.md). A sole image link
-  // draws the image as the row; an image chip amid text expands a preview
-  // under it on click, ephemeral like a pill's portal; a preview or the
-  // image's menu opens the lightbox.
-  const [expandedChips, setExpandedChips] = useState<ReadonlySet<string>>(() => new Set<string>())
-  const toggleChip = useCallback((path: string) => {
-    setExpandedChips(prev => {
-      const next = new Set(prev)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-  }, [])
-  const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
-  // Double-clicking the image opens the link as editable text; blur returns.
-  const [imageEditing, setImageEditing] = useState(false)
+  // Attachments (A2, docs/plans/attachments.md). Every image link is a
+  // chip in the text, a sole one included — the chip stays on top, so any
+  // image row collapses down to it — and its figure draws below, open by
+  // default for a sole image, toggled by clicking the chip, ephemeral like
+  // a portal peek. A figure's menu opens the lightbox or removes the link.
+  const [chipOverrides, setChipOverrides] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   const soleFile = parseSoleFileLink(liveBlockContent)
   const soleImage = soleFile !== null && isImageFileName(soleFile.path) ? soleFile : null
-  useEffect(() => {
-    if (!imageEditing) return
-    const el = divRef.current
-    if (el) {
-      el.focus()
-      setCursorAtEnd(el)
-    }
-  }, [imageEditing, divRef])
+  const toggleChip = useCallback(
+    (path: string) => {
+      setChipOverrides(prev => {
+        const effective = prev.get(path) ?? path === soleImage?.path
+        const next = new Map(prev)
+        next.set(path, !effective)
+        return next
+      })
+    },
+    [soleImage?.path],
+  )
+  const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
 
   // The row menu's "Attach file…": each pick is copied into assets/ and its
-  // link appended to the row's text, one recorded edit.
+  // chip appended to the row — through the editor's DOM, the row's
+  // authority while mounted, whose input path makes it one ordinary edit.
   const attachFiles = useCallback(async () => {
     const saved = await localDataService.pickAttachments()
     if (saved.length === 0) return
+    const el = divRef.current
+    if (el) {
+      for (const f of saved) appendFileChip(el, f.relPath, f.fileName)
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))
+      return
+    }
     const links = saved.map(f => formatOrgFileLink(f.relPath, f.fileName)).join(' ')
     const base = liveBlockContent.trim()
     await localDataService.updateBlock(item.block.id, base === '' ? links : `${base} ${links}`, null)
     bump([`block:${item.block.id}`, `children:${parentBlockId}`])
-  }, [liveBlockContent, item.block.id, parentBlockId, bump])
+  }, [divRef, liveBlockContent, item.block.id, parentBlockId, bump])
 
-  // Expanded chip previews draw under the text, above the note, live off
-  // the editor so a pasted image shows on the same tick its chip lands. A
-  // sole-image row shows no previews: the image is the row.
-  const attachmentSlot =
-    soleImage === null && hasLinks(liveBlockContent) ? (
-      <AttachmentPreviews
-        content={liveBlockContent}
-        expanded={expandedChips}
-        onOpenFullScreen={(path, label) => setLightbox({ path, label })}
-      />
-    ) : undefined
+  // The figure's Delete: the link goes from the text, the bytes stay.
+  const removeLink = useCallback(
+    (path: string) => {
+      setChipOverrides(prev => {
+        const next = new Map(prev)
+        next.delete(path)
+        return next
+      })
+      const el = divRef.current
+      if (el && removeFileChipFromEditor(el, path)) {
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }))
+        return
+      }
+      void (async () => {
+        await localDataService.updateBlock(item.block.id, removeFileLink(liveBlockContent, path), null)
+        bump([`block:${item.block.id}`, `children:${parentBlockId}`])
+      })()
+    },
+    [divRef, liveBlockContent, item.block.id, parentBlockId, bump],
+  )
+
+  // The figures draw under the text, above the note, live off the editor
+  // so a pasted image shows on the same tick its chip lands.
+  const attachmentSlot = hasLinks(liveBlockContent) ? (
+    <AttachmentPreviews
+      blockId={item.block.id}
+      content={liveBlockContent}
+      overrides={chipOverrides}
+      onOpenFullScreen={(path, label) => setLightbox({ path, label })}
+      onRemoveLink={removeLink}
+    />
+  ) : undefined
   const underRowSlot =
     attachmentSlot !== undefined || noteSlot !== undefined ? (
       <>
@@ -2394,20 +2413,6 @@ export function OutlineItem({
               {decoration.contentCell}
               <div ref={divRef} data-block-id={item.block.id} style={{ display: 'none' }} />
             </>
-          ) : soleImage !== null && !imageEditing && !isPill ? (
-            // The image is the row (A2): the hidden editable beside it is
-            // load-bearing, exactly as in the typed-cell branch above —
-            // `useBlockEditor` owns this block's content through `divRef`.
-            <div className="attachment-image-cell" onDoubleClick={() => setImageEditing(true)}>
-              <AttachmentImage
-                blockId={item.block.id}
-                path={soleImage.path}
-                label={soleImage.label}
-                onFullScreen={() => setLightbox({ path: soleImage.path, label: soleImage.label })}
-                onDelete={onDeleteRow}
-              />
-              <div ref={divRef} data-block-id={item.block.id} style={{ display: 'none' }} />
-            </div>
           ) : isPill && !isEditingPill ? (
             asClonePill ? (
               // Read-only-at-rest clone pill: single-key typing
@@ -2466,12 +2471,10 @@ export function OutlineItem({
               onBeforeInput={handleBeforeInput}
               onInput={handleInputWithCloneWarning}
               onFocus={handleFocusWithCloneWarning}
-              onBlur={() => { handleBlur(); if (imageEditing) setImageEditing(false) }}
+              onBlur={handleBlur}
               onMouseDown={handleDivMouseDown}
               onDoubleClick={handlePillDoubleClick}
               onPaste={rowGestures?.onPaste ?? handlePaste}
-              onDragOver={handleDragOver}
-              onDrop={handleDrop}
               // Seed the editable's DOM during render so text + pills paint
               // in the first frame. useBlockEditor's mount effect skips its
               // own write when the DOM is already populated.

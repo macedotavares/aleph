@@ -185,9 +185,9 @@ export const HANDLERS: Record<string, Handler> = {
   clear_graph_positions: c => graph.clearGraphPositions(c),
 
   // --- attachments (A2, docs/plans/attachments.md) ---------------------------
-  get_asset_width: (c, x) => assetWidths.getAssetWidth(c, a(x, 'blockId')),
+  get_asset_width: (c, x) => assetWidths.getAssetWidth(c, a(x, 'blockId'), a(x, 'path')),
   set_asset_width: (c, x) =>
-    assetWidths.setAssetWidth(c, a(x, 'blockId'), x['width'] as number | null),
+    assetWidths.setAssetWidth(c, a(x, 'blockId'), a(x, 'path'), x['width'] as number | null),
 
   // --- search nodes ---------------------------------------------------------
   set_block_kind: (c, x) => search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')),

@@ -143,7 +143,7 @@ function keepUnsaved(db: Database, dir: string, now: number): void {
 interface LocalState {
   trash: Array<{ block_id: string; trashed_at: number }>
   positions: Array<{ node_id: string; x: number; y: number; updated_at: number }>
-  assetWidths: Array<{ block_id: string; width: number; updated_at: number }>
+  assetWidths: Array<{ block_id: string; path: string; width: number; updated_at: number }>
 }
 
 function readLocalState(db: Database): LocalState | null {
@@ -154,8 +154,9 @@ function readLocalState(db: Database): LocalState | null {
         .prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions')
         .all() as LocalState['positions'],
       // An index from before V32 has no table; its widths are none.
-      assetWidths: tableHas(db, 'asset_widths')
-        ? (db.prepare('SELECT block_id, width, updated_at FROM asset_widths').all() as LocalState['assetWidths'])
+      // An index from before V33 keyed widths by block alone; those go.
+      assetWidths: columnHas(db, 'asset_widths', 'path')
+        ? (db.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths'])
         : [],
     }
   } catch (err) {
@@ -164,10 +165,13 @@ function readLocalState(db: Database): LocalState | null {
   }
 }
 
-function tableHas(db: Database, name: string): boolean {
-  return (
-    db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined
-  )
+function columnHas(db: Database, table: string, column: string): boolean {
+  try {
+    const cols = db.prepare(`PRAGMA table_info('${table}')`).all() as Array<{ name: string }>
+    return cols.some(c => c.name === column)
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -196,9 +200,9 @@ function rebuildInto(
         )
         for (const r of local.positions) position.run(r.node_id, r.x, r.y, r.updated_at)
         const width = db.prepare(
-          'INSERT OR IGNORE INTO asset_widths (block_id, width, updated_at) VALUES (?, ?, ?)',
+          'INSERT OR IGNORE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)',
         )
-        for (const r of local.assetWidths) width.run(r.block_id, r.width, r.updated_at)
+        for (const r of local.assetWidths) width.run(r.block_id, r.path, r.width, r.updated_at)
       })()
       db.pragma('foreign_keys = ON')
     }

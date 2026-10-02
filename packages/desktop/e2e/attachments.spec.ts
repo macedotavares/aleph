@@ -1,9 +1,10 @@
 // Attachments (A1+A2, docs/plans/attachments.md): a pasted image's bytes
 // land in the workspace folder's assets/ and the org file carries the
-// [[file:…]] link. A sole image link draws the image as the row, resizable,
-// with the lightbox behind its hover menu; an image chip amid text expands
-// a preview on click; a file dropped from the OS lands the same way as a
-// paste.
+// [[file:…]] link. Every image link is a chip; its figure below opens by
+// default for a sole image and toggles on the chip, animated. Files drag
+// from the OS onto a row (append as chips, drop-on highlight), into the gap
+// between rows (accent rule, new row there), or onto empty space (new row
+// at the bottom).
 
 import { expect, test } from '@playwright/test'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -16,7 +17,8 @@ const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:U
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
-`
+${drawer('aa000000-0000-4000-a000-000000000001')}*** Omega
+${drawer('aa000000-0000-4000-a000-000000000002')}`
 
 // A 1×1 red PNG.
 const PNG_BASE64 =
@@ -29,117 +31,207 @@ async function focusNewHomeRow(page: Page): Promise<void> {
   await page.waitForTimeout(400)
 }
 
-/** Dispatch `kind` ('paste' or 'drop') on the focused editor with one PNG file. */
-async function sendFile(page: Page, kind: 'paste' | 'drop', name: string): Promise<void> {
+/** Paste one PNG file onto the focused editor. */
+async function pasteFile(page: Page, name: string): Promise<void> {
   await page.evaluate(
-    async ({ b64, kind, name }) => {
+    async ({ b64, name }) => {
       const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
-      const file = new File([bytes], name, { type: 'image/png' })
       const dt = new DataTransfer()
-      dt.items.add(file)
+      dt.items.add(new File([bytes], name, { type: 'image/png' }))
       const el = document.activeElement as HTMLElement
-      const event =
-        kind === 'paste'
-          ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })
-          : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
-      el.dispatchEvent(event)
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
     },
-    { b64: PNG_BASE64, kind, name },
+    { b64: PNG_BASE64, name },
+  )
+}
+
+/** Drag one PNG from the OS to viewport (x, y): dragover, then drop. */
+async function dragFileTo(page: Page, name: string, x: number, y: number): Promise<void> {
+  await page.evaluate(
+    async ({ b64, name, x, y }) => {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+      const dt = new DataTransfer()
+      dt.items.add(new File([bytes], name, { type: 'image/png' }))
+      const target = document.elementFromPoint(x, y)!
+      const fire = (type: string) =>
+        target.dispatchEvent(
+          new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y }),
+        )
+      fire('dragover')
+      // One frame with the overlay showing, so the test can assert it.
+      await new Promise(r => requestAnimationFrame(() => r(null)))
+      fire('drop')
+    },
+    { b64: PNG_BASE64, name, x, y },
   )
 }
 
 const loaded = (img: ReturnType<Page['locator']>) =>
   img.evaluate(el => (el as HTMLImageElement).naturalWidth)
 
-test('a pasted image becomes the row: assets/ file, org link, image render, relaunch', async () => {
+const orgText = (dir: string) => readFileSync(join(dir, 'workspace.org'), 'utf8')
+
+test('a pasted image is a chip whose figure opens by default and collapses on the chip', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
     await focusNewHomeRow(page)
-    await sendFile(page, 'paste', 'image.png')
+    await pasteFile(page, 'image.png')
 
-    // A sole image link draws the image as the row — no chip.
-    const image = page.locator('.attachment-image img')
-    await expect(image).toHaveCount(1)
-    await expect.poll(() => loaded(image)).toBeGreaterThan(0)
-    await expect(page.locator('.file-chip')).toHaveCount(0)
-
-    // The bytes are on disk, named by the moment, and the org file names them.
-    const assets = join(ws.dir, 'assets')
-    expect(existsSync(assets)).toBe(true)
-    const files = readdirSync(assets)
-    expect(files).toHaveLength(1)
-    expect(files[0]).toMatch(/^pasted-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.png$/)
-    await page.keyboard.press('Escape')
-    await expect
-      .poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
-      .toContain(`[[file:assets/${files[0]}][${files[0]}]]`)
-
-    // A relaunch still draws it, from the kept index.
-    const relaunched = await ws.relaunch()
-    await gotoSection(relaunched, 'Home')
-    const again = relaunched.locator('.attachment-image img')
-    await expect(again).toHaveCount(1)
-    await expect.poll(() => loaded(again)).toBeGreaterThan(0)
-  } finally {
-    await ws.close()
-  }
-})
-
-test('a file dropped onto a row keeps its name and lands as a chip amid the text', async () => {
-  const ws = await launchWith(ORG)
-  try {
-    const { page } = ws
-    await focusNewHomeRow(page)
-    await page.keyboard.type('the mock ', { delay: 20 })
-    await sendFile(page, 'drop', 'mockup.png')
-
-    // Amid text: a chip with the dropped file's own name, and no preview
-    // until its chip is clicked.
+    // The chip stays on top — the row always collapses down to it — and
+    // the sole image's figure is open by default.
     const chip = page.locator('.file-chip')
     await expect(chip).toHaveCount(1)
-    await expect(chip.locator('.file-chip-label')).toHaveText('mockup.png')
-    await expect(page.locator('.attachment-preview')).toHaveCount(0)
+    await expect(chip.locator('.file-chip-label')).toHaveText(/^pasted-.*\.png$/)
+    const figure = page.locator('.attachment-image img')
+    await expect(figure).toHaveCount(1)
+    await expect.poll(() => loaded(figure)).toBeGreaterThan(0)
 
-    // Click the chip: the preview expands; click again: it folds.
+    // The chip toggles the figure, animated through CollapsibleBody.
     await chip.click()
-    const preview = page.locator('.attachment-preview')
-    await expect(preview).toHaveCount(1)
-    await expect.poll(() => loaded(preview)).toBeGreaterThan(0)
+    await expect(page.locator('.attachment-image')).toHaveCount(0)
     await chip.click()
-    await expect(page.locator('.attachment-preview')).toHaveCount(0)
+    await expect(page.locator('.attachment-image img')).toHaveCount(1)
 
+    // Bytes on disk, the link in the file, and a relaunch opens expanded.
+    const files = readdirSync(join(ws.dir, 'assets'))
+    expect(files).toHaveLength(1)
     await page.keyboard.press('Escape')
-    await expect
-      .poll(() => readFileSync(join(ws.dir, 'workspace.org'), 'utf8'))
-      .toContain('the mock [[file:assets/mockup.png][mockup.png]]')
+    await expect.poll(() => orgText(ws.dir)).toContain(`[[file:assets/${files[0]}][${files[0]}]]`)
+    const relaunched = await ws.relaunch()
+    await gotoSection(relaunched, 'Home')
+    await expect(relaunched.locator('.file-chip')).toHaveCount(1)
+    await expect.poll(() => loaded(relaunched.locator('.attachment-image img'))).toBeGreaterThan(0)
   } finally {
     await ws.close()
   }
 })
 
-test('the image row resizes by its thumb, keeps the width across a relaunch, and opens the lightbox', async () => {
+test('a file dropped on a row appends at the end, with the drop-on highlight', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const alpha = page.locator('.outline-item-row', { hasText: 'Alpha' }).first()
+    const box = (await alpha.boundingBox())!
+
+    // Mid-row: the row is the target and wears the drop-on box.
+    const x = box.x + 40
+    const y = box.y + box.height / 2
+    await page.evaluate(
+      ({ x, y }) => {
+        const dt = new DataTransfer()
+        dt.items.add(new File([new Uint8Array(8)], 'probe.png', { type: 'image/png' }))
+        document
+          .elementFromPoint(x, y)!
+          .dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y }))
+      },
+      { x, y },
+    )
+    await expect(page.locator('.outliner-dnd-drop-on')).toHaveCount(1)
+
+    await dragFileTo(page, 'mockup.png', x, y)
+    await expect(page.locator('.outliner-dnd-drop-on')).toHaveCount(0)
+    const chip = page.locator('.file-chip')
+    await expect(chip).toHaveCount(1)
+    // Appended at the END of the row's content.
+    await expect.poll(() => orgText(ws.dir)).toContain('*** Alpha [[file:assets/mockup.png][mockup.png]]')
+
+    // The expanded figure has the same hover affordances everywhere: expand
+    // it, click the image itself to enlarge, then Delete removes the link.
+    await chip.click()
+    const figure = page.locator('.attachment-image')
+    await expect(figure).toHaveCount(1)
+    await figure.locator('img').click()
+    await expect(page.locator('.attachment-lightbox img')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.attachment-lightbox')).toHaveCount(0)
+    await figure.hover()
+    await figure.locator('.attachment-image-btn[aria-label="Delete"]').click()
+    await expect(page.locator('.file-chip')).toHaveCount(0)
+    await expect.poll(() => orgText(ws.dir)).toContain('*** Alpha\n')
+    // The bytes stay: only the link went.
+    expect(existsSync(join(ws.dir, 'assets', 'mockup.png'))).toBe(true)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a file dropped in the gap between rows makes a new row there, under the accent rule', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const omega = page.locator('.outline-item-row', { hasText: 'Omega' }).first()
+    const box = (await omega.boundingBox())!
+
+    // The top band of Omega: the gap between Alpha and Omega.
+    const x = box.x + 40
+    const y = box.y + 2
+    await page.evaluate(
+      ({ x, y }) => {
+        const dt = new DataTransfer()
+        dt.items.add(new File([new Uint8Array(8)], 'probe.png', { type: 'image/png' }))
+        document
+          .elementFromPoint(x, y)!
+          .dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y }))
+      },
+      { x, y },
+    )
+    await expect(page.locator('.outliner-dnd-indicator')).toHaveCount(1)
+
+    await dragFileTo(page, 'between.png', x, y)
+    await expect(page.locator('.file-chip')).toHaveCount(1)
+    await expect
+      .poll(() => orgText(ws.dir))
+      .toMatch(/\*\*\* Alpha\n[\s\S]*?\[\[file:assets\/between\.png\]\[between\.png\]\][\s\S]*?\*\*\* Omega/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a file dropped on empty space lands as a new row at the bottom', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    const addRow = page.locator('.outline-item-add-row').first()
+    const box = (await addRow.boundingBox())!
+    await dragFileTo(page, 'bottom.png', box.x + 40, box.y + box.height / 2)
+    await expect(page.locator('.file-chip')).toHaveCount(1)
+    // After Omega: the outline's last row.
+    await expect
+      .poll(() => orgText(ws.dir))
+      .toMatch(/\*\*\* Omega\n[\s\S]*?\[\[file:assets\/bottom\.png\]\[bottom\.png\]\]/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the figure resizes by its thumb and keeps the width across a relaunch', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
     await focusNewHomeRow(page)
-    await sendFile(page, 'paste', 'image.png')
+    await pasteFile(page, 'image.png')
     const figure = page.locator('.attachment-image')
     await expect(figure).toHaveCount(1)
     await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
 
-    // Drag the right-edge thumb 120px out; the width persists.
+    // Drag the right-edge thumb 140px out; the width persists per block
+    // and path, in SQLite beside graph positions.
     await figure.hover()
     const thumb = figure.locator('.attachment-image-thumb')
     const box = (await thumb.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
-    await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 4 })
+    await page.mouse.move(box.x + box.width / 2 + 140, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
     await expect(figure).toHaveAttribute('data-sized', 'true')
     const width = await figure.evaluate(el => el.getBoundingClientRect().width)
-    expect(width).toBeGreaterThan(120)
+    expect(width).toBeGreaterThan(140)
 
+    await page.keyboard.press('Escape')
     const relaunched = await ws.relaunch()
     await gotoSection(relaunched, 'Home')
     const kept = relaunched.locator('.attachment-image')
@@ -148,9 +240,8 @@ test('the image row resizes by its thumb, keeps the width across a relaunch, and
       .poll(() => kept.evaluate(el => Math.round(el.getBoundingClientRect().width)))
       .toBe(Math.round(width))
 
-    // Show full screen opens the frosted lightbox; Esc closes it.
-    await kept.hover()
-    await kept.locator('.attachment-image-btn[aria-label="Show full screen"]').click()
+    // A click on the image opens the frosted lightbox; Esc closes it.
+    await kept.locator('img').click()
     await expect(relaunched.locator('.attachment-lightbox img')).toHaveCount(1)
     await relaunched.keyboard.press('Escape')
     await expect(relaunched.locator('.attachment-lightbox')).toHaveCount(0)

@@ -4,6 +4,7 @@ import {
   contentToPlainText,
   fileLinksIn,
   parseSoleFileLink,
+  removeFileLink,
   hasLinks,
   linkifyTextToHtml,
   normalizeAutoLinkUrl,
@@ -220,6 +221,15 @@ describe('file links', () => {
 
   it('are no sole-link pill: a row holding only a file link stays a row', () => {
     expect(parseSoleLink('[[file:assets/shot.png][shot.png]]')).toBeNull()
+  })
+
+  it('removes one link, folds the gap, and leaves the rest alone', () => {
+    expect(removeFileLink('a [[file:assets/x.png][x.png]] b', 'assets/x.png')).toBe('a b')
+    expect(removeFileLink('[[file:assets/x.png][x.png]]', 'assets/x.png')).toBe('')
+    expect(removeFileLink('a [[file:assets/x.png][x]] [[file:assets/y.png][y]]', 'assets/y.png')).toBe(
+      'a [[file:assets/x.png][x]]',
+    )
+    expect(removeFileLink('nothing here', 'assets/x.png')).toBe('nothing here')
   })
 
   it('a sole file link is found, and anything beside it is none', () => {

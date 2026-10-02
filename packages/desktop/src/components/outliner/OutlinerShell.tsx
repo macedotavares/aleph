@@ -12,6 +12,7 @@ import {
 } from './canvasHooks.js'
 import { useOutlinerDnD } from './useOutlinerDnD.js'
 import { DnDOverlay } from './DnDOverlay.js'
+import { FileDropOverlay, useFileDrop } from './useFileDrop.js'
 
 // Shared shell for top-level outline-style views. Bundles the provider
 // stack (Collapse / Portal / References / Selection / Outliner), the
@@ -138,6 +139,7 @@ function ShellCanvasWithDnD({
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
   useFocusKeeper(containerRef, hoistedBlockId)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
+  const fileDrop = useFileDrop({ containerRef, hoistedBlockId })
 
   // A new hoist target makes the previous selection meaningless — those rows
   // are gone from view. Clear so stale entries can't linger across navigation.
@@ -159,6 +161,7 @@ function ShellCanvasWithDnD({
         />
       )}
       <DnDOverlay state={dndOverlay} />
+      <FileDropOverlay target={fileDrop} />
       {deleteDialog}
     </div>
   )
@@ -181,6 +184,9 @@ function ShellCanvasNoDnD({
   const deleteDialog = useSelectionActions(containerRef)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
   useFocusKeeper(containerRef, null)
+  // No hoist root here, so files drop onto rows only — no gap or
+  // bottom-insert targets.
+  const fileDrop = useFileDrop({ containerRef, hoistedBlockId: null })
 
   return (
     <div ref={containerRef} className={className}>
@@ -192,6 +198,7 @@ function ShellCanvasNoDnD({
           style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
         />
       )}
+      <FileDropOverlay target={fileDrop} />
       {deleteDialog}
     </div>
   )

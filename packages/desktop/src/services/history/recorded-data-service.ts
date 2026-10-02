@@ -58,8 +58,8 @@ export class RecordedLocalDataService implements LocalDataService {
   pickAttachments() { return this.raw.pickAttachments() }
   openAsset(relPath: string) { return this.raw.openAsset(relPath) }
   revealAsset(relPath: string) { return this.raw.revealAsset(relPath) }
-  getAssetWidth(blockId: string) { return this.raw.getAssetWidth(blockId) }
-  setAssetWidth(blockId: string, width: number | null) { return this.raw.setAssetWidth(blockId, width) }
+  getAssetWidth(blockId: string, path: string) { return this.raw.getAssetWidth(blockId, path) }
+  setAssetWidth(blockId: string, path: string, width: number | null) { return this.raw.setAssetWidth(blockId, path, width) }
   getChildren(parentId: string | null) { return this.raw.getChildren(parentId) }
   getChildrenOf(parentIds: (string | null)[]) { return this.raw.getChildrenOf(parentIds) }
   getBlockReferences(

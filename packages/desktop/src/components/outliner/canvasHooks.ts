@@ -81,8 +81,12 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // around the pill content — clicks there reify the placement
       // into a wrapper block, and we need the click event to fire
       // (WebKit suppresses click after a preventDefault'd mousedown).
+      // `.attachment-image` and `.file-chip`: an image figure's click opens
+      // the lightbox and its thumb drags a resize; a chip's press toggles
+      // or opens (A2, docs/plans/attachments.md). A marquee starting there
+      // would eat the click pair under its shield.
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, .attachment-image, .file-chip'
       )
     }
 

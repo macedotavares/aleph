@@ -23,7 +23,7 @@ import {
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
-import { pastedAssetName } from '@aleph/shared'
+import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { isModKey } from '../lib/keys.js'
 import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
@@ -769,19 +769,11 @@ export function useBlockEditor({
   }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix, onTaskPrefix])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
-  // the workspace folder's assets/, and a chip lands at the caret. A raw
-  // clipboard image (a screenshot) has no name of its own — Chromium calls
-  // it image.png — so it is named by its moment; a pasted file keeps its
-  // name. Sequential on purpose: several files land as chips in order.
+  // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands
+  // at the caret for each.
   const pasteFiles = useCallback(async (el: HTMLElement, files: File[]) => {
-    for (const file of files) {
-      const unnamed = file.name === '' || /^image\.[a-z0-9]+$/i.test(file.name)
-      const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.') + 1) : (file.type.split('/')[1] ?? '')
-      const name = unnamed ? pastedAssetName(ext) : file.name
-      const bytes = await file.arrayBuffer()
-      const saved = await localDataService.saveAsset(name, bytes)
-      insertFileChipAtCursor(el, saved.relPath, saved.fileName)
-    }
+    const saved = await saveFilesAsAssets(files)
+    for (const file of saved) insertFileChipAtCursor(el, file.relPath, file.fileName)
     // Persist the way a picked mention does: cancel the debounce, write now.
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     const content = serializeEditorDOM(el)
@@ -849,37 +841,6 @@ export function useBlockEditor({
     [divRef, closeTypingRun, pasteFiles],
   )
 
-  // A file dragged from the OS onto the row (A2, docs/plans/attachments.md):
-  // the same path as a paste, with the caret placed where the file was
-  // dropped. The outline's row-reorder drag is mouse-event based, so these
-  // two never collide; only a drag carrying Files is taken.
-  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
-    if (!Array.from(e.dataTransfer.types).includes('Files')) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'copy'
-  }, [])
-
-  const handleDrop = useCallback(
-    (e: React.DragEvent<HTMLDivElement>) => {
-      const el = divRef.current
-      if (!el) return
-      const files = Array.from(e.dataTransfer.files)
-      if (files.length === 0) return
-      e.preventDefault()
-      el.focus()
-      const range = document.caretRangeFromPoint(e.clientX, e.clientY)
-      const sel = window.getSelection()
-      if (range && sel && el.contains(range.startContainer)) {
-        sel.removeAllRanges()
-        sel.addRange(range)
-      } else {
-        setCursorAtEnd(el)
-      }
-      void pasteFiles(el, files)
-    },
-    [divRef, pasteFiles],
-  )
-
   // contentEditable's spec-defined editing operations (insertParagraph,
   // insertLineBreak) are cancelled via `beforeinput`, not `keydown`. WebKit
   // can intermittently bypass `keydown.preventDefault()` for Enter — most
@@ -912,8 +873,6 @@ export function useBlockEditor({
     handleFocus,
     handleEditorBlur,
     handlePaste,
-    handleDragOver,
-    handleDrop,
     mentionQuery,
     mentionAnchor,
     insertMention,

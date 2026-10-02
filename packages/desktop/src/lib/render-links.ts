@@ -197,8 +197,35 @@ export function fileLinksIn(content: string): Array<{ path: string; label: strin
   return tokenize(content).flatMap((t) => (t.type === 'file' ? [{ path: t.path, label: t.label }] : []))
 }
 
+/**
+ * `content` with its first `[[file:PATH][…]]` link removed — the figure's
+ * Delete (A2, docs/plans/attachments.md). The bytes stay; only the link
+ * goes. Doubled spaces the removal leaves are folded, ends trimmed.
+ */
+export function removeFileLink(content: string, path: string): string {
+  const head = `[[file:${path}][`
+  const start = content.indexOf(head)
+  if (start < 0) return content
+  let depth = 1
+  let j = start + head.length
+  while (j < content.length) {
+    if (content.startsWith('[[id:', j) || content.startsWith('[[file:', j)) {
+      depth++
+      j += 5
+    } else if (content[j] === ']' && content[j + 1] === ']') {
+      if (depth === 1) break
+      depth--
+      j += 2
+    } else {
+      j++
+    }
+  }
+  if (j >= content.length) return content
+  return (content.slice(0, start) + content.slice(j + 2)).replace(/  +/g, ' ').trim()
+}
+
 /** If content is exactly one `[[file:…]]` link and nothing else, its path
- * and label. The sole-image row draws the image in place of text (A2,
+ * and label. A sole image's figure opens by default under its chip (A2,
  * docs/plans/attachments.md). */
 export function parseSoleFileLink(content: string): { path: string; label: string } | null {
   const tokens = tokenize(content.trim())

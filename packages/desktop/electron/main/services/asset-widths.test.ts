@@ -34,24 +34,35 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
+const SHOT = 'assets/shot.png'
+
 describe('asset widths', () => {
   it('defaults to null, saves rounded, and clears to the default', () => {
     withCtx(ctx => {
-      expect(getAssetWidth(ctx, BLOCK)).toBeNull()
-      setAssetWidth(ctx, BLOCK, 341.7)
-      expect(getAssetWidth(ctx, BLOCK)).toBe(342)
-      setAssetWidth(ctx, BLOCK, 200)
-      expect(getAssetWidth(ctx, BLOCK)).toBe(200)
-      setAssetWidth(ctx, BLOCK, null)
-      expect(getAssetWidth(ctx, BLOCK)).toBeNull()
+      expect(getAssetWidth(ctx, BLOCK, SHOT)).toBeNull()
+      setAssetWidth(ctx, BLOCK, SHOT, 341.7)
+      expect(getAssetWidth(ctx, BLOCK, SHOT)).toBe(342)
+      setAssetWidth(ctx, BLOCK, SHOT, 200)
+      expect(getAssetWidth(ctx, BLOCK, SHOT)).toBe(200)
+      setAssetWidth(ctx, BLOCK, SHOT, null)
+      expect(getAssetWidth(ctx, BLOCK, SHOT)).toBeNull()
+    })
+  })
+
+  it('keys by block AND path: two images in one row resize apart', () => {
+    withCtx(ctx => {
+      setAssetWidth(ctx, BLOCK, SHOT, 300)
+      setAssetWidth(ctx, BLOCK, 'assets/other.png', 500)
+      expect(getAssetWidth(ctx, BLOCK, SHOT)).toBe(300)
+      expect(getAssetWidth(ctx, BLOCK, 'assets/other.png')).toBe(500)
     })
   })
 
   it('survives a reload of the workspace', () => {
     withCtx(ctx => {
-      setAssetWidth(ctx, BLOCK, 420)
+      setAssetWidth(ctx, BLOCK, SHOT, 420)
       loadWorkspace(ctx.db, SOURCE)
-      expect(getAssetWidth(ctx, BLOCK)).toBe(420)
+      expect(getAssetWidth(ctx, BLOCK, SHOT)).toBe(420)
     })
   })
 })

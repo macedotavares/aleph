@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, syncAutoLinks } from './editor-dom.js'
+import { appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, syncAutoLinks } from './editor-dom.js'
 
 const ZWSP = '​'
 
@@ -274,6 +274,23 @@ describe('file chips', () => {
     expect(chip.getAttribute('contenteditable')).toBe('false')
     expect(chip.dataset['filePath']).toBe('assets/shot.png')
     expect(serializeEditorDOM(el)).toBe(content)
+  })
+
+  it('append puts a separating space in; remove takes it back out', () => {
+    const el = document.createElement('div')
+    setEditorContent(el, 'Alpha')
+    appendFileChip(el, 'assets/a.png', 'a.png')
+    expect(serializeEditorDOM(el)).toBe('Alpha [[file:assets/a.png][a.png]]')
+    expect(removeFileChipFromEditor(el, 'assets/a.png')).toBe(true)
+    expect(serializeEditorDOM(el)).toBe('Alpha')
+
+    setEditorContent(el, 'a [[file:assets/x.png][x]] b')
+    removeFileChipFromEditor(el, 'assets/x.png')
+    expect(serializeEditorDOM(el)).toBe('a b')
+
+    setEditorContent(el, '[[file:assets/x.png][x]] tail')
+    removeFileChipFromEditor(el, 'assets/x.png')
+    expect(serializeEditorDOM(el)).toBe('tail')
   })
 
   it('setEditorContent builds the same DOM', () => {

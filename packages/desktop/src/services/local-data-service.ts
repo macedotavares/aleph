@@ -252,10 +252,11 @@ export interface LocalDataService {
   openAsset(relPath: string): Promise<void>
   /** Show an attachment in the system's file manager (A2). */
   revealAsset(relPath: string): Promise<void>
-  /** An image row's resized width — a local convenience beside graph
-   *  positions, outside history (decided 2026-10-02). Null is the default. */
-  getAssetWidth(blockId: string): Promise<number | null>
-  setAssetWidth(blockId: string, width: number | null): Promise<void>
+  /** An image's resized width in this block — a local convenience beside
+   *  graph positions, outside history (decided 2026-10-02). Null is the
+   *  default. Keyed by block and path: one row can hold several images. */
+  getAssetWidth(blockId: string, path: string): Promise<number | null>
+  setAssetWidth(blockId: string, path: string, width: number | null): Promise<void>
 }
 
 class ElectronLocalDataService implements LocalDataService {
@@ -264,8 +265,8 @@ class ElectronLocalDataService implements LocalDataService {
   pickAttachments() { return ipc.pickAttachments() }
   openAsset(relPath: string) { return ipc.openAsset(relPath) }
   revealAsset(relPath: string) { return ipc.revealAsset(relPath) }
-  getAssetWidth(blockId: string) { return ipc.getAssetWidth(blockId) }
-  setAssetWidth(blockId: string, width: number | null) { return ipc.setAssetWidth(blockId, width) }
+  getAssetWidth(blockId: string, path: string) { return ipc.getAssetWidth(blockId, path) }
+  setAssetWidth(blockId: string, path: string, width: number | null) { return ipc.setAssetWidth(blockId, path, width) }
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string, targetLabel: string) {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
   }

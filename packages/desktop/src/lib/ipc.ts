@@ -125,13 +125,14 @@ export async function revealAsset(relPath: string): Promise<void> {
   await window.aleph.revealAsset(relPath)
 }
 
-/** The saved width an image row was resized to, or null for the default. */
-export function getAssetWidth(blockId: string): Promise<number | null> {
-  return invoke('get_asset_width', { blockId })
+/** The saved width an image was resized to in this block, or null for the
+ *  default. Keyed by block and path: one row can hold several images. */
+export function getAssetWidth(blockId: string, path: string): Promise<number | null> {
+  return invoke('get_asset_width', { blockId, path })
 }
 
-export function setAssetWidth(blockId: string, width: number | null): Promise<void> {
-  return invoke('set_asset_width', { blockId, width })
+export function setAssetWidth(blockId: string, path: string, width: number | null): Promise<void> {
+  return invoke('set_asset_width', { blockId, path, width })
 }
 
 export async function getWorkspaceStatus(): Promise<WorkspaceStatus> {

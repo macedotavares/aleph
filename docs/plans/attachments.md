@@ -131,6 +131,24 @@ first; `assets/` is created inside it.
    in A1 as chip + preview below; the in-place image-as-the-row swap
    sits on the pill machinery and joins A2's hover menu and resize
    thumb, where the rest of that interaction lives.
+2b. **A2 refinements** (✅ shipped 2026-10-02, your eight notes of the
+   morning). Every image link is a chip, a sole one included — the chip
+   stays on top, so any image row collapses down to it — and the figure
+   below is the one `AttachmentImage` everywhere (§10): hover menu
+   (Show in Finder, Delete the link), the resize thumb, widths keyed by
+   block AND path (V33) so two images in one row resize apart. The
+   figure opens and closes through `CollapsibleBody`, the motion a
+   portal rides; a sole image's opens by default. The image is its own
+   lightbox trigger: magnifier pointer, click anywhere on it. File
+   drags gained one geometric controller on the canvas
+   (`useFileDrop`): a row's middle is the target, highlighted with row
+   DnD's drop-on box, and the drop appends chips at the end of its text
+   through the editor's DOM — the row's authority while mounted; a
+   row's top or bottom edge is the gap, drawn with row DnD's accent
+   rule, one new sibling row per file; empty space and the + row insert
+   at the bottom. Figures and chips are exempt from the marquee, whose
+   shield ate their clicks.
+
 2. **A2 — the hands** (✅ shipped 2026-10-02). A file dragged from the
    OS drops onto a row at the pointer's caret, through the paste path
    (the reorder drag is mouse-event based, so the two never meet).

@@ -467,6 +467,50 @@ export function insertFileChipAtCursor(el: HTMLElement, path: string, label: str
   sel.addRange(after)
 }
 
+/**
+ * Append an attachment chip at the end of the editor's content, a space
+ * before it when text ends flush (A2: a drop on a row, "Attach file…").
+ * The editor DOM is the row's authority while mounted, so out-of-band
+ * writes land here and persist through the editor's own input path —
+ * callers dispatch an `input` event after.
+ */
+export function appendFileChip(el: HTMLElement, path: string, label: string): void {
+  const text = (el.textContent ?? '').replace(ZWSP_RE, '')
+  if (text !== '' && !/\s$/.test(text)) el.appendChild(document.createTextNode(' '))
+  el.appendChild(buildFileChip(path, label))
+  ensureTrailingTextNode(el)
+}
+
+/**
+ * Remove the chip for `path` from the editor's DOM (the figure's Delete),
+ * folding a doubled space the removal leaves. True when one was there;
+ * callers dispatch an `input` event after, which persists the removal.
+ */
+export function removeFileChipFromEditor(el: HTMLElement, path: string): boolean {
+  const chip = [...el.querySelectorAll<HTMLElement>('.file-chip')].find(c => c.dataset['filePath'] === path)
+  if (!chip) return false
+  const before = chip.previousSibling
+  const after = chip.nextSibling
+  chip.remove()
+  const afterText = (after?.textContent ?? '').replace(ZWSP_RE, '')
+  if (
+    before?.nodeType === Node.TEXT_NODE &&
+    after?.nodeType === Node.TEXT_NODE &&
+    /\s$/.test(before.textContent ?? '') &&
+    /^\s/.test(afterText)
+  ) {
+    // "a  b" where "a [chip] b" was: trim one of the doubled spaces.
+    after.textContent = (after.textContent ?? '').replace(/^\s+/, '')
+  } else if (before?.nodeType === Node.TEXT_NODE && afterText === '') {
+    // "a [chip]" at the end: the separating space goes with the chip.
+    before.textContent = (before.textContent ?? '').replace(/\s+$/, '')
+  } else if (after?.nodeType === Node.TEXT_NODE && (before === null || before.textContent === '')) {
+    // "[chip] a" at the start: likewise.
+    after.textContent = (after.textContent ?? '').replace(/^\s+/, '')
+  }
+  return true
+}
+
 /** Split the editor DOM at the current cursor position, returning the
  * canonical content before and after the cursor. */
 export function splitAtCursor(el: HTMLElement): { head: string; tail: string } {

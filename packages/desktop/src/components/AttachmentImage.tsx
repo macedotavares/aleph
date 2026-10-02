@@ -4,13 +4,15 @@ import { localDataService } from '../services/local-data-service.js'
 import { assetUrl } from '../lib/render-links.js'
 import { Icon } from './Icon.js'
 
-// A sole-image row's content (A2, docs/plans/attachments.md): the image in
-// place of text, at a default size capped by the preview token, with the
-// hover menu (Show full screen, Show in Finder, Delete) and the right-edge
-// thumb that drags the width between a minimum and the row's full width.
-// The dragged width persists in SQLite beside graph positions, a local
-// convenience outside history (decided 2026-10-02). Double-click falls to
-// the row, which opens the link as editable text.
+// An image attachment's figure (A2, docs/plans/attachments.md): the one
+// rendering of an image under its chip's row, sole link or amid text alike
+// (rule §10) — at a default size capped by the preview token. The image is
+// its own lightbox trigger: the pointer is a magnifier, a click anywhere
+// on it enlarges. Hover shows the menu (Show in Finder, and Delete — the
+// link, never the bytes) and the right-edge thumb that drags the width
+// between a minimum and the row's full width. The dragged width persists
+// per block and path in SQLite beside graph positions, a local convenience
+// outside history (decided 2026-10-02).
 
 const MIN_WIDTH = 80
 
@@ -31,11 +33,11 @@ export function AttachmentImage({ blockId, path, label, onFullScreen, onDelete }
   useEffect(() => {
     let cancelled = false
     localDataService
-      .getAssetWidth(blockId)
+      .getAssetWidth(blockId, path)
       .then(w => { if (!cancelled) setWidth(w) })
       .catch(() => { if (!cancelled) setWidth(null) })
     return () => { cancelled = true }
-  }, [blockId])
+  }, [blockId, path])
 
   const onThumbPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     const figure = figureRef.current
@@ -43,8 +45,9 @@ export function AttachmentImage({ blockId, path, label, onFullScreen, onDelete }
     e.preventDefault()
     e.stopPropagation()
     drag.current = { startX: e.clientX, startWidth: figure.getBoundingClientRect().width }
-    const row = figure.parentElement
-    const maxWidth = row ? row.getBoundingClientRect().width : Number.POSITIVE_INFINITY
+    // The figure's flex parents shrink to it; the previews line spans the row.
+    const line = figure.closest('.attachment-previews')
+    const maxWidth = line ? line.getBoundingClientRect().width : Number.POSITIVE_INFINITY
 
     const onMove = (ev: PointerEvent) => {
       if (!drag.current) return
@@ -58,11 +61,11 @@ export function AttachmentImage({ blockId, path, label, onFullScreen, onDelete }
       const next = Math.min(maxWidth, Math.max(MIN_WIDTH, drag.current.startWidth + (ev.clientX - drag.current.startX)))
       drag.current = null
       setWidth(next)
-      void localDataService.setAssetWidth(blockId, Math.round(next))
+      void localDataService.setAssetWidth(blockId, path, Math.round(next))
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
-  }, [blockId])
+  }, [blockId, path])
 
   // Before the width loads, render nothing: a frame at the default size
   // that then jumps to the saved width is worse than one empty frame.
@@ -75,18 +78,16 @@ export function AttachmentImage({ blockId, path, label, onFullScreen, onDelete }
       style={width === null ? undefined : { width: `${width}px` }}
       data-sized={width === null ? undefined : 'true'}
       contentEditable={false}
+      // On the figure, so a click that starts and ends anywhere on the
+      // image opens it, whichever child the browser resolves the pair to.
+      onClick={e => {
+        const t = e.target as HTMLElement
+        if (t.closest('.attachment-image-btn') || t.closest('.attachment-image-thumb')) return
+        onFullScreen()
+      }}
     >
       <img src={assetUrl(path)} alt={label} draggable={false} />
       <div className="attachment-image-menu">
-        <button
-          type="button"
-          className="attachment-image-btn"
-          aria-label="Show full screen"
-          title="Show full screen"
-          onClick={onFullScreen}
-        >
-          <Icon name="full_screen_maximize" size={16} />
-        </button>
         <button
           type="button"
           className="attachment-image-btn"

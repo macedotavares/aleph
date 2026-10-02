@@ -299,11 +299,16 @@ on `--color-accent-bg` with `--radius-xs`, its thumbnail 14px. Image
 corners are `--radius-sm` with a `--color-border-soft` hairline. A2's
 surfaces ride the existing tokens: the hover menu's buttons
 (`.attachment-image-btn`, 24px, `--overlay-glass` + `--overlay-blur`
-like every frosted surface, D38), the resize thumb
+like every frosted surface, D38; two of them — the image itself is the
+lightbox trigger, `cursor: zoom-in`), the resize thumb
 (`.attachment-image-thumb`, 6×36px, `--radius-full`, shown on hover over
-`--motion-quick`), and the lightbox (`.attachment-lightbox`, the frosted
-pair over the whole window at z-index 1200, one step above
-`.overlay-surface`'s 1100).
+`--motion-quick`), the figure's open and close through `CollapsibleBody`
+(the portal's motion), and the lightbox (`.attachment-lightbox`, the
+frosted pair over the whole window at z-index 1200, one step above
+`.overlay-surface`'s 1100). The unsized figure floors its image at 96px
+so the menu always fits. File-drop targeting reuses row DnD's
+`.outliner-dnd-indicator` rule and `.outliner-dnd-drop-on` box, so the
+two drags read as one system.
 
 ## Primitives (catalogued, not implemented)
 

@@ -1189,11 +1189,18 @@ body.outliner-dnd-active * {
 /* The image attachments a row names, drawn under its text, above its note:
    one bounded preview each, in order. */
 .attachment-previews {
+  /* The row is a wrapping flex line (bullet, content, extras); the figures
+     take a full line below the text, indented to it, the way the note
+     does. */
+  flex: 0 0 calc(100% - 24px);
+  margin-left: 24px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-3);
-  margin: var(--space-2) 0 var(--space-2);
+}
+
+.attachment-previews-body {
+  padding: var(--space-2) 0;
 }
 
 .attachment-preview {
@@ -1206,14 +1213,11 @@ body.outliner-dnd-active * {
   cursor: zoom-in;
 }
 
-/* The image as the row (A2): a sole [[file:…]] image link draws in place
-   of text, at the default cap until the thumb has dragged a width. The
-   hover menu and the thumb live on the figure, shown on hover. */
-.attachment-image-cell {
-  flex: 1;
-  min-width: 0;
-}
-
+/* An image attachment's figure (A2): one rendering under the chip's row,
+   sole link or amid text alike, at the default cap until the thumb has
+   dragged a width. The hover menu and the thumb live on the figure, shown
+   on hover; the open and close grow through CollapsibleBody, like a
+   portal. */
 .attachment-image {
   position: relative;
   display: inline-block;
@@ -1225,14 +1229,19 @@ body.outliner-dnd-active * {
   width: 100%;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-soft);
+  /* The image is its own lightbox trigger: click anywhere to enlarge. */
+  cursor: zoom-in;
 }
 
-/* At the default size the image keeps its natural width under the cap. */
+/* At the default size the image keeps its natural width under the cap. The
+   floor keeps the hover menu's three buttons inside the figure when the
+   image itself is tiny. */
 .attachment-image:not([data-sized]) {
   width: auto;
 }
 .attachment-image:not([data-sized]) > img {
   width: auto;
+  min-width: 96px;
   max-width: 100%;
   max-height: var(--attachment-preview-max-height);
 }

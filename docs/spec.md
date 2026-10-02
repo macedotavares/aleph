@@ -498,20 +498,25 @@ and leaves the bytes; nothing but the cleanup command (A3, planned)
 deletes from `assets/`.
 
 - **In the UI**, the link draws as a chip (name, and a small thumbnail for
-  images), atomic in the editor like a pill. Clicking an image's chip
-  expands a bounded preview under the row, ephemeral like a portal peek;
-  any other file's chip opens it in the OS default app.
-- **A row whose whole text is one image link draws the image** in place of
-  text, its height capped until resized. Hovering shows Show full screen,
-  Show in Finder and Delete, plus a right-edge thumb that drags the width;
-  the width persists in SQLite beside graph positions, a local
-  convenience. Double-click opens the link as editable text.
-- **Show full screen**, and a click on any expanded preview, open a
-  frosted lightbox; Esc or a click closes it.
+  images), atomic in the editor like a pill — a sole image link included,
+  so an image row always collapses down to its chip. Clicking an image's
+  chip toggles its figure under the row, animated the way a link portal
+  opens, ephemeral; a sole image's figure is open by default. Any other
+  file's chip opens it in the OS default app.
+- **The figure** is one rendering everywhere: height capped until resized,
+  the pointer a magnifier — a click anywhere on the image opens the
+  frosted lightbox (Esc or a click closes it) — and on hover, Show in
+  Finder, Delete (the link; the bytes stay) and a right-edge thumb that
+  drags the width between a minimum and the row's width. Widths persist
+  per block and image in SQLite beside graph positions, a local
+  convenience.
 - **Getting a file in**: Cmd+V with a file or image on the clipboard (text
-  beside it wins and pastes as text), a drag from the OS onto a row, or
-  "Attach file…" in the row's menu. The renderer shows the bytes over an
-  `aleph-asset:` protocol scoped to the open workspace's `assets/`.
+  beside it wins and pastes as text), "Attach file…" in the row's menu, or
+  a drag from the OS — onto a row's middle (highlighted; the chips land at
+  the end of its text), into the gap at a row's edge (the accent rule; one
+  new row per file), or onto empty space and the + row (a new row at the
+  bottom). The renderer shows the bytes over an `aleph-asset:` protocol
+  scoped to the open workspace's `assets/`.
 
 ### 4.3 Cross-Device Sync (Private Graph)
 
