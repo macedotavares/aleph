@@ -308,7 +308,9 @@ frosted pair over the whole window at z-index 1200, one step above
 `.overlay-surface`'s 1100). The unsized figure floors its image at 96px
 so the menu always fits. File-drop targeting reuses row DnD's
 `.outliner-dnd-indicator` rule and `.outliner-dnd-drop-on` box, so the
-two drags read as one system.
+two drags read as one system. Settings › Storage (A3) adds
+`.settings-storage-row` and `.settings-storage-note` on the existing
+settings-field grammar, no new tokens.
 
 ## Primitives (catalogued, not implemented)
 

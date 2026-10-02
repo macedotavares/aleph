@@ -13,7 +13,7 @@ import { isThemePreference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
-import { copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset } from '../services/assets.js'
+import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, unusedAssetFiles } from '../services/assets.js'
 import { AppError } from '../services/context.js'
 import {
   adoptWorkspace,
@@ -121,6 +121,22 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (result.canceled) return []
     return result.filePaths.map(p => copyAssetIntoWorkspace(dir, p))
+  })
+  // The Storage section (A3): what assets/ holds, and the one deleter —
+  // unused files recomputed at action time and moved to the OS trash.
+  ipcMain.handle('aleph:asset_storage_stats', () => {
+    const dir = deps.getWorkspaceDir()
+    const ctx = deps.getCtx()
+    if (dir === null || ctx === null) return { files: 0, bytes: 0, unused: [] }
+    return assetStorageStats(dir, ctx.db)
+  })
+  ipcMain.handle('aleph:trash_unused_assets', async () => {
+    const dir = deps.getWorkspaceDir()
+    const ctx = deps.getCtx()
+    if (dir === null || ctx === null) throw AppError.invalidInput('No workspace is open')
+    const files = unusedAssetFiles(dir, ctx.db)
+    for (const file of files) await shell.trashItem(file)
+    return files.length
   })
   ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string) => {
     const dir = deps.getWorkspaceDir()

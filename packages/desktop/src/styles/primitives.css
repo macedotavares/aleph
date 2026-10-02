@@ -1306,6 +1306,19 @@
   align-self: flex-start;
 }
 
+/* Settings › Storage (A3): the attachments count and the one deleter. */
+.settings-storage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.settings-storage-note {
+  color: var(--ink-faint);
+  font-size: var(--text-small);
+}
+
 .settings-field-label {
   display: flex;
   align-items: baseline;

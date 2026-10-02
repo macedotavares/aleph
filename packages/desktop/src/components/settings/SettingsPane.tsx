@@ -8,6 +8,7 @@ import { useOverlayLeave } from '../../hooks/useOverlayLeave.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { ColorPad } from './ColorPad.js'
 import { Icon } from '../Icon.js'
+import { StorageSection } from './StorageSection.js'
 
 /**
  * The Settings pane (docs/plans/appearance-settings.md): a floating window
@@ -52,7 +53,10 @@ function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
 }
 
+type SettingsSection = 'appearance' | 'storage'
+
 export function SettingsPane({ onClose }: { onClose: () => void }) {
+  const [section, setSection] = useState<SettingsSection>('appearance')
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
   const { preference, setPreference } = useTheme()
@@ -165,11 +169,30 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
       </div>
       <div className="settings-pane-body">
         <nav className="settings-pane-nav" aria-label="Settings sections">
-          <button type="button" className="app-menu-item is-selected" aria-current="page">
+          <button
+            type="button"
+            className={section === 'appearance' ? 'app-menu-item is-selected' : 'app-menu-item'}
+            aria-current={section === 'appearance' ? 'page' : undefined}
+            onClick={() => setSection('appearance')}
+          >
             <Icon name="dark_theme" size={20} className="app-menu-icon" />
             Appearance
           </button>
+          <button
+            type="button"
+            className={section === 'storage' ? 'app-menu-item is-selected' : 'app-menu-item'}
+            aria-current={section === 'storage' ? 'page' : undefined}
+            onClick={() => setSection('storage')}
+          >
+            <Icon name="folder_open" size={24} className="app-menu-icon" />
+            Storage
+          </button>
         </nav>
+        {section === 'storage' ? (
+          <div className="settings-pane-content">
+            <StorageSection />
+          </div>
+        ) : (
         <div className="settings-pane-content">
           <div className="settings-pane-section-title">Appearance</div>
 
@@ -233,6 +256,7 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>,
     document.body,

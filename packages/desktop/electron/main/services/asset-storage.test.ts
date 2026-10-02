@@ -1,0 +1,59 @@
+// The Storage section's numbers (A3, docs/plans/attachments.md): what
+// assets/ holds, and which of it no block names — content links and literal
+// value lines both counting as use.
+
+import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { assetStorageStats } from './assets.js'
+
+const STAMP = '[2026-10-02 Thu 09:00]'
+const SOURCE =
+  `* Root\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000001\n:CREATED: ${STAMP}\n:END:\n` +
+  `** Library\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000002\n:CREATED: ${STAMP}\n:END:\n` +
+  `*** see [[file:assets/used.png][used.png]]\n` +
+  `:PROPERTIES:\n:ID: aa000000-0000-4000-a000-000000000001\n:CREATED: ${STAMP}\n` +
+  `:captura: [[file:assets/valor.png][valor.png]]\n:END:\n`
+
+it('counts the folder and lists what nothing names', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+  try {
+    const assets = join(root, 'assets')
+    mkdirSync(assets)
+    writeFileSync(join(assets, 'used.png'), Buffer.alloc(10))
+    writeFileSync(join(assets, 'valor.png'), Buffer.alloc(20))
+    writeFileSync(join(assets, 'orphan.png'), Buffer.alloc(40))
+    const db = openDatabase(root)
+    try {
+      loadWorkspace(db, SOURCE)
+      const stats = assetStorageStats(root, db)
+      expect(stats.files).toBe(3)
+      expect(stats.bytes).toBe(70)
+      expect(stats.unused).toEqual([{ name: 'orphan.png', bytes: 40 }])
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+describe('without the folder', () => {
+  it('is zero of everything', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+    try {
+      const db = openDatabase(root)
+      try {
+        loadWorkspace(db, SOURCE)
+        expect(assetStorageStats(root, db)).toEqual({ files: 0, bytes: 0, unused: [] })
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

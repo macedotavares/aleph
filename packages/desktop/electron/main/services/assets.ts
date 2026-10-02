@@ -4,15 +4,21 @@
 // by the ordinary edit path, and nothing here touches SQLite. An edit never
 // deletes bytes — cleanup is its own explicit command (A3).
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, normalize, sep } from 'node:path'
+import type { Database } from 'better-sqlite3'
 
 export const ASSETS_DIR = 'assets'
 
 /** A name safe to write under `assets/`: its own basename, no separators,
- *  no leading dot, nothing a path could travel on. */
+ *  no leading dot, nothing a path could travel on — and no square
+ *  brackets, which would end the `[[file:…]]` link that names the file. */
 function safeName(name: string): string {
-  const base = basename(normalize(name)).replace(/[\u0000-\u001f]/g, '').trim()
+  const base = basename(normalize(name))
+    .replace(/[\u0000-\u001f]/g, '')
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
+    .trim()
   if (base === '' || base === '.' || base === '..' || base.startsWith('.')) {
     return `file${extname(base) || ''}`
   }
@@ -86,4 +92,62 @@ export function resolveAssetPath(workspaceDir: string, relPath: string): string 
   const resolved = normalize(join(workspaceDir, relPath))
   if (!resolved.startsWith(assetsDir + sep)) return null
   return resolved
+}
+
+/** Every `assets/…` path the workspace names: block content and property
+ *  values both carry `[[file:…]]` links (a value may be a literal line). */
+export function usedAssetPaths(db: Database): Set<string> {
+  const used = new Set<string>()
+  const collect = (text: string) => {
+    const re = /\[\[file:([^\]]+)\]\[/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text)) !== null) used.add(m[1]!)
+  }
+  for (const row of db
+    .prepare("SELECT content FROM blocks WHERE instr(content, '[[file:') > 0")
+    .pluck()
+    .all() as string[]) {
+    collect(row)
+  }
+  for (const row of db
+    .prepare("SELECT value FROM block_property_values WHERE instr(value, '[[file:') > 0")
+    .pluck()
+    .all() as string[]) {
+    collect(row)
+  }
+  return used
+}
+
+export interface AssetStorageStats {
+  /** Every file in assets/, with its bytes. */
+  files: number
+  bytes: number
+  /** The ones no block names: the cleanup command's list. */
+  unused: Array<{ name: string; bytes: number }>
+}
+
+/** What assets/ holds and which of it nothing names (A3, the Storage
+ *  section's numbers). An absent assets/ is zero of everything. */
+export function assetStorageStats(workspaceDir: string, db: Database): AssetStorageStats {
+  const dir = join(workspaceDir, ASSETS_DIR)
+  if (!existsSync(dir)) return { files: 0, bytes: 0, unused: [] }
+  const used = usedAssetPaths(db)
+  let files = 0
+  let bytes = 0
+  const unused: Array<{ name: string; bytes: number }> = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const size = statSync(join(dir, entry.name)).size
+    files += 1
+    bytes += size
+    if (!used.has(`${ASSETS_DIR}/${entry.name}`)) unused.push({ name: entry.name, bytes: size })
+  }
+  unused.sort((a, b) => a.name.localeCompare(b.name))
+  return { files, bytes, unused }
+}
+
+/** The absolute paths the cleanup may move to the OS trash, recomputed at
+ *  action time — a stale list from the renderer is never trusted. */
+export function unusedAssetFiles(workspaceDir: string, db: Database): string[] {
+  return assetStorageStats(workspaceDir, db).unused.map(u => join(workspaceDir, ASSETS_DIR, u.name))
 }

@@ -1,4 +1,5 @@
 import type {
+  AssetStorageStats,
   SetTagTaskResult,
   TagTaskInfo,
   TagTaskSetting,
@@ -248,6 +249,10 @@ export interface LocalDataService {
   saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
   /** The OS file dialog; each pick is copied into assets/ (A2). */
   pickAttachments(): Promise<SavedAsset[]>
+  /** The Storage section's numbers (A3). */
+  assetStorageStats(): Promise<AssetStorageStats>
+  /** Move every unused attachment to the OS trash; how many went (A3). */
+  trashUnusedAssets(): Promise<number>
   /** Rename an attachment's file; the caller rewrites the link (A2). */
   renameAsset(relPath: string, newName: string): Promise<SavedAsset>
   /** Open an attachment in its OS default app (A2). */
@@ -265,6 +270,8 @@ class ElectronLocalDataService implements LocalDataService {
   getBlock(id: string) { return ipc.getBlock(id) }
   saveAsset(name: string, bytes: ArrayBuffer) { return ipc.saveAsset(name, bytes) }
   pickAttachments() { return ipc.pickAttachments() }
+  assetStorageStats() { return ipc.assetStorageStats() }
+  trashUnusedAssets() { return ipc.trashUnusedAssets() }
   renameAsset(relPath: string, newName: string) { return ipc.renameAsset(relPath, newName) }
   openAsset(relPath: string) { return ipc.openAsset(relPath) }
   revealAsset(relPath: string) { return ipc.revealAsset(relPath) }

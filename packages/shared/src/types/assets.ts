@@ -30,6 +30,14 @@ export function pastedAssetName(ext: string, at = new Date()): string {
   return `pasted-${stamp}${suffix}`
 }
 
+/** The Storage section's numbers (A3): what assets/ holds, and which of
+ *  it no block names. */
+export interface AssetStorageStats {
+  files: number
+  bytes: number
+  unused: Array<{ name: string; bytes: number }>
+}
+
 /** The extensions a row draws in place as an image; anything else is a chip. */
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'heic', 'avif'])
 

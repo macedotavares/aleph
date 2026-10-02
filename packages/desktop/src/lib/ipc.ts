@@ -1,4 +1,5 @@
 import type {
+  AssetStorageStats,
   SavedAsset,
   AddedTag,
   SemanticStatus,
@@ -74,6 +75,8 @@ declare global {
       openUrl(url: string): Promise<void>
       saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
       pickAttachments(): Promise<SavedAsset[]>
+      assetStorageStats(): Promise<AssetStorageStats>
+      trashUnusedAssets(): Promise<number>
       renameAsset(relPath: string, newName: string): Promise<SavedAsset>
       openAsset(relPath: string): Promise<void>
       revealAsset(relPath: string): Promise<void>
@@ -116,6 +119,16 @@ export async function saveAsset(name: string, bytes: ArrayBuffer): Promise<Saved
 /** The OS file dialog; each pick is copied into assets/ (A2). */
 export async function pickAttachments(): Promise<SavedAsset[]> {
   return window.aleph.pickAttachments()
+}
+
+/** The Storage section's numbers (A3). */
+export async function assetStorageStats(): Promise<AssetStorageStats> {
+  return window.aleph.assetStorageStats()
+}
+
+/** Move every unused attachment to the OS trash; how many went (A3). */
+export async function trashUnusedAssets(): Promise<number> {
+  return window.aleph.trashUnusedAssets()
 }
 
 /** Rename an attachment's file; the caller rewrites the link (A2). */

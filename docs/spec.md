@@ -494,8 +494,12 @@ suffix, nothing is overwritten — and the block's text gains
 `[[file:assets/NAME][NAME]]`, a standard Org link, relative to the org
 file so the folder moves whole and Emacs follows it. The link is content:
 stored, flushed, undone and indexed like any text. Undo removes the link
-and leaves the bytes; nothing but the cleanup command (A3, planned)
-deletes from `assets/`.
+and leaves the bytes; nothing deletes from `assets/` but Settings ›
+Storage's "Clean up…", which lists what no block names — a trashed
+block's files still count, since a restore must bring a working image
+back — and moves it to the OS trash after a confirm. Copying a selection
+that holds pills or chips puts their canonical syntax on the clipboard
+(real Org anywhere else), and pasting that syntax lands live.
 
 - **In the UI**, the link draws as a chip (name, and a small thumbnail for
   images), atomic in the editor like a pill — a sole image link included,

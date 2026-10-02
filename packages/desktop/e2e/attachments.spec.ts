@@ -420,3 +420,72 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
     await ws.close()
   }
 })
+
+test('Settings › Storage counts the attachments, and Clean up trashes the unused', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await focusNewHomeRow(page)
+    // Amid text, so the figure's Delete removes the LINK alone — a sole
+    // row would go to the trash, whose blocks still name their files (a
+    // restore must bring a working image back), and the file would count
+    // as used.
+    await page.keyboard.type('keep ', { delay: 20 })
+    await pasteFile(page, 'image.png')
+    const chip = page.locator('.file-chip')
+    await chip.waitFor()
+    await chip.click()
+    const figure = page.locator('.attachment-image')
+    await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
+    await figure.hover()
+    await figure.locator('.attachment-image-btn[aria-label="Delete"]').click()
+    await expect(page.locator('.file-chip')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => orgText(ws.dir)).not.toContain('[[file:')
+    expect(readdirSync(join(ws.dir, 'assets'))).toHaveLength(1)
+
+    // Settings › Storage shows one unused file; Clean up moves it to the
+    // OS trash after the confirm.
+    await page.keyboard.press('Meta+,')
+    await page.locator('.settings-pane').waitFor()
+    await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
+    await expect(page.locator('.settings-storage-note')).toContainText('1 file')
+    await page.locator('.settings-storage-row .btn', { hasText: 'Clean up…' }).click()
+    await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
+    await expect(page.locator('.settings-storage-note')).toContainText('moved to the Trash')
+    await expect.poll(() => readdirSync(join(ws.dir, 'assets')).length).toBe(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('copying a chip keeps the link, and pasting it lands live', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await focusNewHomeRow(page)
+    await page.keyboard.type('mock ', { delay: 20 })
+    await pasteFile(page, 'shot.png')
+    await page.locator('.file-chip').waitFor()
+
+    // Select the row's text and copy: the clipboard holds the org syntax.
+    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('Meta+Shift+ArrowRight')
+    await page.keyboard.press('Meta+c')
+    const clip = await page.evaluate(() => navigator.clipboard.readText())
+    expect(clip).toBe('mock [[file:assets/shot.png][shot.png]]')
+
+    // Paste into a fresh row: the chip comes back live, and the file holds
+    // both rows' links.
+    await page.keyboard.press('Escape')
+    await focusNewHomeRow(page)
+    await page.keyboard.press('Meta+v')
+    await expect(page.locator('.file-chip')).toHaveCount(2)
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => (orgText(ws.dir).match(/\[\[file:assets\/shot\.png\]\[shot\.png\]\]/g) ?? []).length)
+      .toBe(2)
+  } finally {
+    await ws.close()
+  }
+})

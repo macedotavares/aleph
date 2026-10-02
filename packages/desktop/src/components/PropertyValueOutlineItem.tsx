@@ -17,7 +17,7 @@ import {
   untrackTextEdits,
 } from '../services/history/index.js'
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
-import { getCursorOffset } from '../lib/editor-dom.js'
+import { getCursorOffset, insertContentAtCursor } from '../lib/editor-dom.js'
 import { propertyValueRow } from '../lib/decoration.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import {
@@ -621,12 +621,23 @@ function PropertyValueRow({
     },
     onEditorInput: (content) => { setIsFocused(true); setCurrentText(content); edited.current = true },
     // A value is one cell: strip formatting AND collapse newlines so a
-    // multi-line paste lands as a single value.
+    // multi-line paste lands as a single value. Canonical link syntax —
+    // what a copy of a pill or a chip holds — lands live (A3), persisted
+    // through the editor's own input path.
     onPaste: (e) => {
       const text = e.clipboardData.getData('text/plain')
       if (text == null) return
       e.preventDefault()
-      document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '))
+      const line = text.replace(/[\r\n]+/g, ' ')
+      if (line.includes('[[id:') || line.includes('[[file:')) {
+        const editor = (e.target as HTMLElement).closest<HTMLElement>('.block-editor-input')
+        if (editor) {
+          insertContentAtCursor(editor, line)
+          editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))
+          return
+        }
+      }
+      document.execCommand('insertText', false, line)
     },
   }), [
     handleEnter, removeValue, handleShiftEnter, handleMoveUp, handleMoveDown,

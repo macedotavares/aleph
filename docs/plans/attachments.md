@@ -1,4 +1,4 @@
-# Attachments: paste, drop and pick a file into any block (A1 ✅, A2 ✅ 2026-10-02)
+# Attachments: paste, drop and pick a file into any block (A1 ✅, A2 ✅, A3 ✅ 2026-10-02)
 
 Planned 2026-10-01, answers 2026-10-02 (user). From the TASKS.md item
 under Properties & tags ("Attach a file to any block…"). The property
@@ -179,9 +179,21 @@ first; `assets/` is created inside it.
    pill's portal; a chip for any other file opens it in the OS app; a
    preview or Show full screen opens the frosted lightbox (D38), closed
    by Esc or a click.
-3. **A3 — hygiene.** The cleanup command, chips in value cells, copy of
-   a row keeping its file links (meets the existing clipboard bug's
-   fix).
+3. **A3 — hygiene** (✅ shipped 2026-10-02). The cleanup lives in
+   Settings › Storage (your placement, "a Storage that will hold other
+   stuff in the future"): the section counts `assets/` and lists what no
+   block names — content links and literal value lines both counting,
+   and a TRASHED block still counting, since a restore must bring a
+   working image back — with "Clean up…" moving the unused to the OS
+   trash after a confirm, the list recomputed main-side at action time.
+   Chips in value cells had landed with the twelfth note. Copy keeps the
+   links: a selection holding a pill or a chip goes to the clipboard as
+   its canonical syntax (real Org in Emacs), and pasting that syntax
+   into any row or cell lands live pills and chips
+   (`insertContentAtCursor`); plain selections keep the native copy, and
+   the structural multi-row clipboard stays its own backlog item. Also
+   closed on the way: a filename carrying square brackets would have
+   ended its own link's syntax — `safeName` bends them to parentheses.
 
 ## Tests
 

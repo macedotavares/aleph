@@ -10,12 +10,14 @@ import {
   ensureTrailingTextNode,
   getCursorOffset,
   getSelectionRange,
+  insertContentAtCursor,
   insertPillAtCursor,
   linkifyAfterInput,
   elementEndOffsets,
   serializeEditorDOM,
   setCursorAt,
   setCursorAtEnd,
+  serializeSelection,
   setEditorContent,
   splitAtCursor,
   syncAutoLinks,
@@ -800,6 +802,22 @@ export function useBlockEditor({
     [divRef, pasteFiles],
   )
 
+  // Copy keeps the links (A3): the clipboard gets the selection's
+  // canonical syntax when it holds a pill or a chip — pasted into Aleph it
+  // comes back live, into Emacs it is real Org. Plain selections keep the
+  // native copy.
+  const handleCopy = useCallback(
+    (e: React.ClipboardEvent<HTMLDivElement>) => {
+      const el = divRef.current
+      if (!el) return
+      const serialized = serializeSelection(el)
+      if (serialized === null) return
+      e.preventDefault()
+      e.clipboardData.setData('text/plain', serialized)
+    },
+    [divRef],
+  )
+
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
       const el = divRef.current
@@ -819,7 +837,17 @@ export function useBlockEditor({
         // the cursor. execCommand is deprecated but still the cleanest cross-
         // browser path that fires a proper input event so the autosave runs.
         // A single row takes several lines as one, joined by spaces.
-        const text = lines.length === 1 ? lines[0] : lines.filter((l) => l.trim() !== '').join(' ')
+        const text = (lines.length === 1 ? lines[0] : lines.filter((l) => l.trim() !== '').join(' ')) ?? ''
+        // Canonical link syntax — what a copy of a pill or a chip holds —
+        // lands live (A3), persisted the way a picked mention is.
+        if (text.includes('[[id:') || text.includes('[[file:')) {
+          insertContentAtCursor(el, text)
+          if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+          const content = serializeEditorDOM(el)
+          updateTextEdit(blockId, content, null)
+          saveContent(content)
+          return
+        }
         document.execCommand('insertText', false, text)
         // A pasted URL arrives whole: it is a link at once.
         linkifyAfterInput(el, { wrapAll: true })
@@ -850,7 +878,7 @@ export function useBlockEditor({
       setEditorContent(el, head + firstLine)
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
     },
-    [divRef, closeTypingRun, handleFilePaste],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent],
   )
 
   // contentEditable's spec-defined editing operations (insertParagraph,
@@ -886,6 +914,7 @@ export function useBlockEditor({
     handleEditorBlur,
     handlePaste,
     handleFilePaste,
+    handleCopy,
     mentionQuery,
     mentionAnchor,
     insertMention,

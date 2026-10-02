@@ -511,6 +511,62 @@ export function removeFileChipFromEditor(el: HTMLElement, path: string): boolean
   return true
 }
 
+/**
+ * Insert canonical content at the current selection, its links as live
+ * pills and chips (A3: pasting what `serializeEditorDOM` copied). The
+ * caret lands after the insert; the caller persists, the editor's input
+ * path or its own.
+ */
+export function insertContentAtCursor(el: HTMLElement, content: string): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const fragment = document.createDocumentFragment()
+  LINK_RE.lastIndex = 0
+  let lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = LINK_RE.exec(content)) !== null) {
+    if (m.index > lastIndex) appendLinkifiedText(fragment, content.slice(lastIndex, m.index))
+    fragment.appendChild(
+      m[1] === 'file' ? buildFileChip(m[2]!, unescapeOrgLabel(m[3]!)) : buildPill(m[2]!, unescapeOrgLabel(m[3]!)),
+    )
+    lastIndex = m.index + m[0].length
+  }
+  if (lastIndex < content.length) appendLinkifiedText(fragment, content.slice(lastIndex))
+  const last = fragment.lastChild
+  if (sel.rangeCount === 0) {
+    el.appendChild(fragment)
+  } else {
+    const range = sel.getRangeAt(0)
+    range.deleteContents()
+    range.insertNode(fragment)
+  }
+  ensureTrailingTextNode(el)
+  if (last) {
+    const after = document.createRange()
+    after.setStartAfter(last)
+    after.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(after)
+  }
+}
+
+/**
+ * The canonical content of the current selection inside `el`, for the
+ * clipboard: pills and chips come back as their `[[…]]` syntax, so a copy
+ * holds the links the label alone would lose. Null when there is no
+ * selection in `el`, or it holds no links — the native copy serves there.
+ */
+export function serializeSelection(el: HTMLElement): string | null {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null
+  const range = sel.getRangeAt(0)
+  if (!el.contains(range.commonAncestorContainer)) return null
+  const holder = document.createElement('div')
+  holder.appendChild(range.cloneContents())
+  if (holder.querySelector('.inline-link, .file-chip') === null) return null
+  return serializeEditorDOM(holder)
+}
+
 /** Split the editor DOM at the current cursor position, returning the
  * canonical content before and after the cursor. */
 export function splitAtCursor(el: HTMLElement): { head: string; tail: string } {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, syncAutoLinks } from './editor-dom.js'
+import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, syncAutoLinks } from './editor-dom.js'
 
 const ZWSP = '​'
 
@@ -300,5 +300,20 @@ describe('file chips', () => {
     setEditorContent(b, content)
     expect(b.innerHTML).toBe(a.innerHTML)
     expect(serializeEditorDOM(b)).toBe(content)
+  })
+})
+
+// A3: a copied selection keeps its links, and pasted syntax lands live.
+describe('insertContentAtCursor', () => {
+  it('inserts text, pills and chips as live nodes, caret after', () => {
+    const el = document.createElement('div')
+    setEditorContent(el, '')
+    el.focus?.()
+    insertContentAtCursor(el, 'see [[id:00000000-0000-0000-0000-000000000001][plan]] and [[file:assets/a.png][a.png]]')
+    expect(el.querySelectorAll('.inline-link').length).toBe(1)
+    expect(el.querySelectorAll('.file-chip').length).toBe(1)
+    expect(serializeEditorDOM(el)).toBe(
+      'see [[id:00000000-0000-0000-0000-000000000001][plan]] and [[file:assets/a.png][a.png]]',
+    )
   })
 })
