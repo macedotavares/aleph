@@ -20,8 +20,10 @@ import { useDataVersion } from '../../contexts/DataVersion.js'
 //                                 adds one row per file at the bottom.
 //
 // Row reordering is mouse-event based, so the two drags never meet: only a
-// drag carrying Files engages this. Property-value rows are no target —
-// chips in value cells are A3.
+// drag carrying Files engages this. A property-value row is a plain row
+// target, whole — a value is one entry in a field, so the gap bands mean
+// nothing there — and only while its cell is an editor (a date or boolean
+// cell has none to append to).
 
 // Outside this band of a row's height, top and bottom, the pointer means
 // the gap beside it. Row DnD reads 40% off each end for drop-on; file
@@ -45,13 +47,25 @@ type DropTarget =
     }
   | { kind: 'end'; indicator: { left: number; y: number; width: number } }
 
+/** The row's content editor, when it is visible — a typed cell (a date, a
+ *  boolean) keeps a hidden one that nothing should append to. */
+function visibleEditor(row: HTMLElement): HTMLElement | null {
+  const editor = row.querySelector<HTMLElement>('.block-editor-input')
+  return editor && editor.offsetParent !== null ? editor : null
+}
+
 function rowTarget(row: HTMLElement, clientY: number): DropTarget | null {
   const blockId = row.getAttribute('data-row-block-id')
   const parentBlockId = row.getAttribute('data-parent-block-id')
   const placementId = row.getAttribute('data-placement-id')
-  if (!blockId || !parentBlockId) return null
-  if (row.getAttribute('data-property-value-id')) return null
+  if (!blockId) return null
   const rect = row.getBoundingClientRect()
+  const box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+  if (row.getAttribute('data-property-value-id')) {
+    if (visibleEditor(row) === null) return null
+    return { kind: 'row', blockId, parentBlockId: parentBlockId ?? '', row, box }
+  }
+  if (!parentBlockId) return null
   const rel = (clientY - rect.top) / Math.max(1, rect.height)
   const indicator = {
     left: rect.left + 24,
@@ -61,13 +75,7 @@ function rowTarget(row: HTMLElement, clientY: number): DropTarget | null {
   if ((rel < GAP_BAND || rel > 1 - GAP_BAND) && placementId) {
     return { kind: 'gap', parentBlockId, placementId, side: rel < GAP_BAND ? 'before' : 'after', indicator }
   }
-  return {
-    kind: 'row',
-    blockId,
-    parentBlockId,
-    row,
-    box: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-  }
+  return { kind: 'row', blockId, parentBlockId, row, box }
 }
 
 /** The rule under the outline's last row — the bottom-insert target. */
@@ -151,12 +159,15 @@ export function useFileDrop({
           // editor's own DOM, which is the row's authority while mounted:
           // the dispatched input runs the editor's ordinary save path, so
           // undo and the flush both see one edit.
-          const editor = t.row.querySelector<HTMLElement>('.block-editor-input')
+          const editor = visibleEditor(t.row)
           if (editor) {
             for (const f of saved) appendFileChip(editor, f.relPath, f.fileName)
             editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))
             return
           }
+          // A value row appends through its editor alone; its own write
+          // path is the cell's, never a block update from here.
+          if (t.row.getAttribute('data-property-value-id')) return
           // No editor mounted (a pill at rest): write through the service.
           const block = await localDataService.getBlock(t.blockId)
           const base = block.content.trim()

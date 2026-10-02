@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { VALUE_EDITING, gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -277,6 +277,93 @@ test('the figure resizes by its thumb and keeps the width across a relaunch', as
     await expect(relaunched.locator('.attachment-lightbox img')).toHaveCount(1)
     await relaunched.keyboard.press('Escape')
     await expect(relaunched.locator('.attachment-lightbox')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a value cell takes the same image actions: paste, drop, figure, delete', async () => {
+  const ws = await launchWith(VALUE_EDITING)
+  try {
+    const { page } = ws
+    // Open Draft's properties pane and land in a fresh `status` cell.
+    await gotoSection(page, 'Library')
+    await page.waitForTimeout(500)
+    await page
+      .locator('.outline-item-row')
+      .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
+      .first()
+      .locator('.outline-item-bullet')
+      .first()
+      .click()
+    await page.waitForTimeout(600)
+    const statusRow = page
+      .locator('.property-table-row')
+      .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^status$/ }) })
+      .first()
+    await statusRow.locator('.outline-item-add-row').first().click()
+    await page.waitForTimeout(500)
+
+    // Paste an image into the cell: the chip lands, and — the cell's whole
+    // content — its figure opens by default, collapsing on the chip.
+    await pasteFile(page, 'image.png')
+    const cell = statusRow.locator('.property-field-values .outline-item-row').first()
+    const chip = cell.locator('.file-chip')
+    await expect(chip).toHaveCount(1)
+    const figure = statusRow.locator('.attachment-image')
+    await expect(figure).toHaveCount(1)
+    await expect.poll(() => loaded(figure.locator('img'))).toBeGreaterThan(0)
+    await chip.click()
+    await expect(statusRow.locator('.attachment-image')).toHaveCount(0)
+    await chip.click()
+    await expect(statusRow.locator('.attachment-image')).toHaveCount(1)
+
+    // An image value stays a literal (decided 2026-10-02): the drawer line
+    // carries the file link itself, and no hidden Library block appears.
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => orgText(ws.dir))
+      .toMatch(/:status: \[\[file:assets\/pasted-[^\]]+\]\[pasted-[^\]]+\]\]/)
+
+    // A drop on the cell appends beside it, the whole row the target. The
+    // pasted figure stays open — the toggle above pinned it — while the
+    // dropped one rests folded, the cell no sole image any more.
+    const box = (await cell.boundingBox())!
+    await dragFileTo(page, 'extra.png', box.x + Math.min(60, box.width / 2), box.y + box.height / 2)
+    const chips = cell.locator('.file-chip')
+    await expect(chips).toHaveCount(2)
+    await expect.poll(() => orgText(ws.dir)).toContain('[[file:assets/extra.png][extra.png]]')
+    await expect(statusRow.locator('.attachment-image')).toHaveCount(1)
+
+    // Delete the pasted image from its figure: its link goes, the dropped
+    // one stays.
+    const first = statusRow.locator('.attachment-image').first()
+    await first.hover()
+    await first.locator('.attachment-image-btn[aria-label="Delete"]').click()
+    await expect(cell.locator('.file-chip')).toHaveCount(1)
+    await expect.poll(() => orgText(ws.dir)).not.toContain('[[file:assets/pasted-')
+    await expect.poll(() => orgText(ws.dir)).toContain('[[file:assets/extra.png]')
+
+    // The reload is what D is for: the literal drawer line loads back into
+    // a cell with its chip, now the sole image, figure open by default.
+    const relaunched = await ws.reopen()
+    await gotoSection(relaunched, 'Library')
+    await relaunched
+      .locator('.outline-item-row')
+      .filter({ has: relaunched.locator('.block-editor-input', { hasText: /^Draft$/ }) })
+      .first()
+      .locator('.outline-item-bullet')
+      .first()
+      .click()
+    await relaunched.waitForTimeout(600)
+    const statusAfter = relaunched
+      .locator('.property-table-row')
+      .filter({ has: relaunched.locator('.property-table-key .clone-pill', { hasText: /^status$/ }) })
+      .first()
+    await expect(statusAfter.locator('.file-chip-label')).toHaveText('extra.png')
+    await expect
+      .poll(() => loaded(statusAfter.locator('.attachment-image img')))
+      .toBeGreaterThan(0)
   } finally {
     await ws.close()
   }

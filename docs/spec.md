@@ -522,6 +522,13 @@ deletes from `assets/`.
   new row per file), or onto empty space and the + row (a new row at the
   bottom). The renderer shows the bytes over an `aleph-asset:` protocol
   scoped to the open workspace's `assets/`.
+- **Property value cells take all of it** — paste, drop (the whole cell
+  the target), chips, figures, rename, delete — since a value is a block
+  row (§10). A value whose links are file-only stays a literal: its
+  drawer line carries the content verbatim
+  (`:captura: [[file:assets/x.png][x.png]]`), legible in Emacs and
+  rebuilt whole at the next load. Deleting a sole-image value's figure
+  removes the value.
 
 ### 4.3 Cross-Device Sync (Private Graph)
 

@@ -197,6 +197,27 @@ first; `assets/` is created inside it.
 
 ## Decided
 
+0. **Value cells take every image action** (user, 2026-10-02, "allow all
+   the outliner image actions inside value fields"). Paste, drop, chips,
+   figures, rename and delete work in a property value cell the way they
+   do in the outline — the fold's dividend (rule §10): the cell IS an
+   `OutlineItem`, so the one divergence was its paste override, which now
+   takes files first. A value whose links are file-only stays a
+   **literal** (your call, over the block-model alternative of filing its
+   draft in the Library, which flipped the cell into a pick-pill): the
+   drawer line carries the content verbatim — `:captura:
+   [[file:assets/x.png][x.png]]` — through `ownLine`
+   (org-sync/serialize-data.ts), whose gate widened from "holds an id
+   link" (O5's mixed text-and-pill case) to "holds an id or file link".
+   Found by the e2e on the way: a plain draft value lives only in its
+   drawer LABEL, and labels flatten links, so without the literal line
+   the image died at the next load. The figures also now follow the
+   editor's live serialization (`editorLiveContent` in OutlineItem):
+   nothing bumps `block:` topics for the editor's own saves, so a
+   dropped chip's figure state reads the DOM-fresh content and lets the
+   store reclaim it when it catches up. Delete on a sole-image VALUE
+   removes the value — `onDeleteRow` is the cell's own gesture there.
+
 1. **Where an image shows** — both modes, by context (user,
    2026-10-02): the chip with a small thumbnail and the filename when
    the link sits amid text, expanding below on click like a link

@@ -1398,6 +1398,7 @@ export function OutlineItem({
     handleFocus,
     handleEditorBlur,
     handlePaste,
+    handleFilePaste,
     mentionQuery,
     mentionAnchor,
     insertMention,
@@ -1781,7 +1782,18 @@ export function OutlineItem({
   // default for a sole image, toggled by clicking the chip, ephemeral like
   // a portal peek. A figure's menu opens the lightbox or removes the link.
   const [chipOverrides, setChipOverrides] = useState<ReadonlyMap<string, boolean>>(() => new Map())
-  const soleFile = parseSoleFileLink(liveBlockContent)
+  // The figures follow the EDITOR, the row's authority while mounted: a
+  // chip landed by a drop or Attach writes the DOM and the store, and
+  // nothing bumps `block:` topics for the editor's own saves — so a row
+  // that holds links keeps the editor's serialization here, and lets the
+  // store's copy reclaim it when it catches up. Null means "read the
+  // store"; rows with no links never set it, so typing pays nothing.
+  const [editorLiveContent, setEditorLiveContent] = useState<string | null>(null)
+  useEffect(() => {
+    setEditorLiveContent(null)
+  }, [liveBlockContent])
+  const attachmentsContent = editorLiveContent ?? liveBlockContent
+  const soleFile = parseSoleFileLink(attachmentsContent)
   const soleImage = soleFile !== null && isImageFileName(soleFile.path) ? soleFile : null
   const toggleChip = useCallback(
     (path: string) => {
@@ -1864,19 +1876,19 @@ export function OutlineItem({
         return
       }
       void (async () => {
-        await localDataService.updateBlock(item.block.id, removeFileLink(liveBlockContent, path), null)
+        await localDataService.updateBlock(item.block.id, removeFileLink(attachmentsContent, path), null)
         bump([`block:${item.block.id}`, `children:${parentBlockId}`])
       })()
     },
-    [divRef, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
+    [divRef, attachmentsContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
   )
 
   // The figures draw under the text, above the note, live off the editor
   // so a pasted image shows on the same tick its chip lands.
-  const attachmentSlot = hasLinks(liveBlockContent) ? (
+  const attachmentSlot = hasLinks(attachmentsContent) ? (
     <AttachmentPreviews
       blockId={item.block.id}
-      content={liveBlockContent}
+      content={attachmentsContent}
       overrides={chipOverrides}
       onOpenFullScreen={(path, label) => setLightbox({ path, label })}
       onRemoveLink={removeLink}
@@ -2024,6 +2036,7 @@ export function OutlineItem({
     // — no waiting for the 300ms autosave roundtrip.
     refreshVirtualPill()
     const live = divRef.current ? serializeEditorDOM(divRef.current) : ''
+    setEditorLiveContent(prev => (prev !== null || hasLinks(live) ? live : prev))
     rowGestures?.onEditorInput?.(live)
     if (fieldPickerEnabled) fieldPicker.onInput(live)
   }, [tickCloneWarning, handleInput, refreshVirtualPill, rowGestures, fieldPickerEnabled, fieldPicker, divRef])
@@ -2336,7 +2349,7 @@ export function OutlineItem({
         ]
       : menuExtras,
     onEditNote: decoration.notes ? openNote : undefined,
-    onAttachFile: decoration.editors ? () => void attachFiles() : undefined,
+    onAttachFile: decoration.editors && decoration.contentCell === null ? () => void attachFiles() : undefined,
     hasNote: blockNote !== '',
     onToggleCheckbox: taskable ? taskActions.toggleCheckbox : undefined,
     hasCheckbox: taskState !== null,
@@ -2545,7 +2558,12 @@ export function OutlineItem({
                 }
                 handlePillDoubleClick()
               }}
-              onPaste={rowGestures?.onPaste ?? handlePaste}
+              onPaste={e => {
+                // Files land as attachments on every surface; a gesture's
+                // own paste (a value cell's single line) takes the rest.
+                if (handleFilePaste(e)) return
+                ;(rowGestures?.onPaste ?? handlePaste)(e)
+              }}
               // Seed the editable's DOM during render so text + pills paint
               // in the first frame. useBlockEditor's mount effect skips its
               // own write when the DOM is already populated.

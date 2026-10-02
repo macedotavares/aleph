@@ -246,10 +246,15 @@ export function loadSerializeData(db: Database): SerializeData {
   // a second rendering and turn the cell into a pill. So only when the line
   // says everything the block holds: no placement, children, tags, properties
   // or kind, one value pointing at it, nothing linking to it, and content the
-  // parser reads back as one whole value. Anything else keeps its id link.
+  // parser reads back as one whole value. Anything else keeps its id link,
+  // whose label resurrects it at the next load — except that a label
+  // flattens links, so a draft holding a `[[file:…]]` attachment
+  // (docs/plans/attachments.md, decided 2026-10-02: an image value stays a
+  // literal) must write its own line too, or the link dies with the label.
   const ownLine = (refId: string): string | null => {
     const content = blocks.get(refId)?.[0]
-    if (content === undefined || !content.includes('[[id:') || content.includes('\n')) return null
+    if (content === undefined || content.includes('\n')) return null
+    if (!content.includes('[[id:') && !content.includes('[[file:')) return null
     if (placed.has(refId) || children.has(refId) || tags.has(refId) || holders.has(refId)) return null
     if (blockKinds.has(refId) || templateTags.has(refId) || templateSources.has(refId)) return null
     if (isTemplateSource.has(refId) || contentLinked.has(refId) || notes.has(refId)) return null

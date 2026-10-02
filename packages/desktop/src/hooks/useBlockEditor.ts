@@ -781,20 +781,32 @@ export function useBlockEditor({
     saveContent(content)
   }, [blockId, saveContent])
 
+  // Files on the clipboard with no text: the attachment path. With both,
+  // text wins and keeps today's behaviour (docs/plans/attachments.md).
+  // Exposed on its own so a surface that overrides paste — a value cell's
+  // single-line paste — still takes files first (rule §10: the affordance
+  // follows the row, whatever the surface).
+  const handleFilePaste = useCallback(
+    (e: React.ClipboardEvent<HTMLDivElement>): boolean => {
+      const el = divRef.current
+      if (!el) return false
+      const text = e.clipboardData.getData('text/plain')
+      const files = Array.from(e.clipboardData.files)
+      if (files.length === 0 || text !== '') return false
+      e.preventDefault()
+      void pasteFiles(el, files)
+      return true
+    },
+    [divRef, pasteFiles],
+  )
+
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
       const el = divRef.current
       if (!el) return
       const text = e.clipboardData.getData('text/plain')
       if (text == null) return
-      // Files on the clipboard with no text: the attachment path. With both,
-      // text wins and keeps today's behaviour (docs/plans/attachments.md).
-      const files = Array.from(e.clipboardData.files)
-      if (files.length > 0 && text === '') {
-        e.preventDefault()
-        void pasteFiles(el, files)
-        return
-      }
+      if (handleFilePaste(e)) return
       e.preventDefault()
       // The rows the paste becomes, line endings from any system read alike:
       // no leading spaces where a line starts a row, and no blank rows
@@ -838,7 +850,7 @@ export function useBlockEditor({
       setEditorContent(el, head + firstLine)
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
     },
-    [divRef, closeTypingRun, pasteFiles],
+    [divRef, closeTypingRun, handleFilePaste],
   )
 
   // contentEditable's spec-defined editing operations (insertParagraph,
@@ -873,6 +885,7 @@ export function useBlockEditor({
     handleFocus,
     handleEditorBlur,
     handlePaste,
+    handleFilePaste,
     mentionQuery,
     mentionAnchor,
     insertMention,
