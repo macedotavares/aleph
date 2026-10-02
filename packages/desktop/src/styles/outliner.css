@@ -1156,6 +1156,55 @@ body.outliner-dnd-active * {
   text-decoration-thickness: 1px;
 }
 
+/* Attachment chips (A1, docs/plans/attachments.md) — a `[[file:…]]` link
+   drawn in the text: type thumbnail (images) + file name, atomic in the
+   editor the way a pill is. Click behaviour (open, expand) is A2. */
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  background: var(--color-accent-bg);
+  border-radius: var(--radius-xs);
+  color: var(--color-text);
+  user-select: none;
+  vertical-align: baseline;
+  max-width: 100%;
+}
+
+.file-chip-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex: none;
+}
+
+.file-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The image attachments a row names, drawn under its text, above its note:
+   one bounded preview each, in order. */
+.attachment-previews {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-2);
+}
+
+.attachment-preview {
+  display: block;
+  max-height: var(--attachment-preview-max-height);
+  max-width: 100%;
+  width: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-soft);
+}
+
 /* Pill mode — applied to any row whose underlying block has more than one
    rendering (clones). Visually the content cell is INDISTINGUISHABLE
    from a normal row — black text, no background — so the only

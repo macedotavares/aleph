@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   AUTO_LINK_HINT,
   contentToPlainText,
+  fileLinksIn,
+  hasLinks,
   linkifyTextToHtml,
   normalizeAutoLinkUrl,
   parseSoleLink,
+  renderLinksHTML,
   splitUrlSegments,
 } from './render-links.js'
 
@@ -183,5 +186,38 @@ describe('a link label that holds a ]', () => {
 
   it('is one sole link, with its label whole', () => {
     expect(parseSoleLink(escaped)).toEqual({ id: 'W', label: 'Q1 [draft]' })
+  })
+})
+
+// Attachments (A1, docs/plans/attachments.md): `[[file:assets/…][label]]`
+// tokens draw as chips and read as their labels.
+describe('file links', () => {
+  const content = 'before [[file:assets/shot.png][shot.png]] after'
+
+  it('are found, in order, with path and label', () => {
+    expect(fileLinksIn(content)).toEqual([{ path: 'assets/shot.png', label: 'shot.png' }])
+    expect(fileLinksIn('a [[file:assets/a.pdf][a.pdf]] b [[file:assets/b.png][b]]')).toEqual([
+      { path: 'assets/a.pdf', label: 'a.pdf' },
+      { path: 'assets/b.png', label: 'b' },
+    ])
+  })
+
+  it('count as links and read as their label in plain text', () => {
+    expect(hasLinks(content)).toBe(true)
+    expect(contentToPlainText(content)).toBe('before shot.png after')
+  })
+
+  it('render as a chip, with a thumbnail only for an image', () => {
+    const html = renderLinksHTML(content)
+    expect(html).toContain('class="file-chip"')
+    expect(html).toContain('data-file-path="assets/shot.png"')
+    expect(html).toContain('aleph-asset://workspace/assets/shot.png')
+    const pdf = renderLinksHTML('[[file:assets/report.pdf][report.pdf]]')
+    expect(pdf).toContain('class="file-chip"')
+    expect(pdf).not.toContain('file-chip-thumb')
+  })
+
+  it('are no sole-link pill: a row holding only a file link stays a row', () => {
+    expect(parseSoleLink('[[file:assets/shot.png][shot.png]]')).toBeNull()
   })
 })

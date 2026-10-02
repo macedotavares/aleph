@@ -243,6 +243,12 @@
   --radius-lg: 14px;  /* panels, sidebar */
   --radius-full: 999px;
 
+  /* ── Attachments (A1, docs/plans/attachments.md) ──────────────────────
+     The bound on an inline image preview, so a tall screenshot doesn't
+     push the outline down. Decided 2026-10-02. Full size is the lightbox
+     (A2). */
+  --attachment-preview-max-height: 280px;
+
   /* ── Space ─────────────────────────────────────────────────────────────
      A 2px-based scale. `gutter` is the outline's indentation step and is the
      one measure the whole layout is tuned around. */

@@ -1,4 +1,5 @@
 import type {
+  SavedAsset,
   AddedTag,
   SemanticStatus,
   SetTagTaskResult,
@@ -71,6 +72,7 @@ declare global {
       forgetRecentWorkspace(path: string): Promise<void>
       revealWorkspace(path: string): Promise<void>
       openUrl(url: string): Promise<void>
+      saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
       pickExistingWorkspace(): Promise<string | null>
       pickNewWorkspaceFolder(): Promise<string | null>
       pickAdoptionParent(): Promise<string | null>
@@ -100,6 +102,11 @@ export function onOpenSettings(callback: () => void): () => void {
 
 export async function getOrgPath(): Promise<string> {
   return window.aleph.getOrgPath()
+}
+
+/** An attachment's bytes into the workspace folder's assets/ (A1). */
+export async function saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset> {
+  return window.aleph.saveAsset(name, bytes)
 }
 
 export async function getWorkspaceStatus(): Promise<WorkspaceStatus> {

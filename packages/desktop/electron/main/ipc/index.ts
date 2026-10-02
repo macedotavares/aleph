@@ -13,6 +13,8 @@ import { isThemePreference } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
+import { saveAsset } from '../services/assets.js'
+import { AppError } from '../services/context.js'
 import {
   adoptWorkspace,
   createWorkspace,
@@ -32,6 +34,8 @@ export interface IpcDeps {
   getCtx: () => Ctx | null
   appDataDir: string
   getWorkspaceStatus: () => WorkspaceStatus
+  /** The open workspace's folder; null while none is open. */
+  getWorkspaceDir: () => string | null
   getOrgPath: () => string
   /** Open another workspace folder in place of the current one. */
   switchWorkspace: (dir: string) => void
@@ -86,6 +90,14 @@ export function registerIpc(deps: IpcDeps): void {
     revealWorkspace(deps.appDataDir, path),
   )
   ipcMain.handle('aleph:open_url', (_e, url: string) => openUrl(url))
+  // Attachments (A1, docs/plans/attachments.md): the bytes land in the
+  // workspace folder's assets/, and the link the caller inserts is an
+  // ordinary text edit, so this writes no SQLite and asks for no sync.
+  ipcMain.handle('aleph:save_asset', (_e, name: string, bytes: ArrayBuffer) => {
+    const dir = deps.getWorkspaceDir()
+    if (dir === null) throw AppError.invalidInput('No workspace is open')
+    return saveAsset(dir, name, new Uint8Array(bytes))
+  })
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
   ipcMain.handle('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
   ipcMain.handle('aleph:pick_adoption_parent', () => pickAdoptionParent())

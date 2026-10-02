@@ -12,7 +12,7 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-import { UNTITLED_SEARCH_LABEL, unescapeOrgLabel } from '@aleph/shared'
+import { UNTITLED_SEARCH_LABEL, isImageFileName, unescapeOrgLabel } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { IS_MAC } from './keys.js'
 
@@ -107,7 +107,7 @@ export function linkifyTextToHtml(text: string): string {
 }
 
 export function hasLinks(content: string): boolean {
-  return content.includes('[[id:')
+  return content.includes('[[id:') || content.includes('[[file:')
 }
 
 interface LinkToken {
@@ -116,12 +116,19 @@ interface LinkToken {
   label: string
 }
 
+/** `[[file:assets/…][label]]` — an attachment (docs/plans/attachments.md). */
+interface FileToken {
+  type: 'file'
+  path: string
+  label: string
+}
+
 interface TextToken {
   type: 'text'
   value: string
 }
 
-type Token = LinkToken | TextToken
+type Token = LinkToken | FileToken | TextToken
 
 // Walk content and split into a flat list of top-level tokens. A link's
 // label is recursively flattened to plain text — nested inner links lose
@@ -132,24 +139,27 @@ function tokenize(content: string): Token[] {
   let textStart = 0
 
   while (i < content.length) {
-    if (!content.startsWith('[[id:', i)) {
+    const isId = content.startsWith('[[id:', i)
+    const isFile = !isId && content.startsWith('[[file:', i)
+    if (!isId && !isFile) {
       i++
       continue
     }
-    // Find end of UUID — the first single `]` after `[[id:`. UUIDs cannot
-    // contain `]`, so this is unambiguous.
-    const idEnd = content.indexOf(']', i + 5)
+    const headLen = isId ? 5 : 7
+    // Find end of the target — the first single `]` after the scheme.
+    // Neither a UUID nor an assets path contains `]`, so this is unambiguous.
+    const idEnd = content.indexOf(']', i + headLen)
     if (idEnd < 0 || content[idEnd + 1] !== '[') {
       i++
       continue
     }
-    // Walk the label, counting nested `[[id:...]]` so the closing `]]`
-    // we accept actually closes the outer link.
+    // Walk the label, counting nested links so the closing `]]` we accept
+    // actually closes the outer link.
     const labelStart = idEnd + 2
     let depth = 1
     let j = labelStart
     while (j < content.length) {
-      if (content.startsWith('[[id:', j)) {
+      if (content.startsWith('[[id:', j) || content.startsWith('[[file:', j)) {
         depth++
         j += 5
       } else if (content[j] === ']' && content[j + 1] === ']') {
@@ -166,9 +176,10 @@ function tokenize(content: string): Token[] {
       continue
     }
     if (textStart < i) out.push({ type: 'text', value: content.slice(textStart, i) })
-    const id = content.slice(i + 5, idEnd)
+    const target = content.slice(i + headLen, idEnd)
     const rawLabel = content.slice(labelStart, j)
-    out.push({ type: 'link', id, label: unescapeOrgLabel(flattenLabel(rawLabel)) })
+    const label = unescapeOrgLabel(flattenLabel(rawLabel))
+    out.push(isId ? { type: 'link', id: target, label } : { type: 'file', path: target, label })
     i = j + 2
     textStart = i
   }
@@ -179,6 +190,11 @@ function tokenize(content: string): Token[] {
 
 function flattenLabel(content: string): string {
   return tokenize(content).map((t) => (t.type === 'text' ? t.value : t.label)).join('')
+}
+
+/** The `[[file:…]]` attachments named in `content`, in order. */
+export function fileLinksIn(content: string): Array<{ path: string; label: string }> {
+  return tokenize(content).flatMap((t) => (t.type === 'file' ? [{ path: t.path, label: t.label }] : []))
 }
 
 /** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.). */
@@ -210,12 +226,28 @@ export function parseSoleLink(content: string): { id: string; label: string } | 
  * additionally have http(s) URLs wrapped as `<span class="auto-link">`. */
 export function renderLinksHTML(content: string): string {
   return tokenize(content)
-    .map((t) =>
-      t.type === 'text'
-        ? linkifyTextToHtml(t.value)
-        : `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(t.id)}">${escapeHtml(t.label)}</span>`,
-    )
+    .map((t) => {
+      if (t.type === 'text') return linkifyTextToHtml(t.value)
+      if (t.type === 'file') return fileChipHtml(t.path, t.label)
+      return `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(t.id)}">${escapeHtml(t.label)}</span>`
+    })
     .join('')
+}
+
+/** The URL an attachment's bytes are served at (electron/main/index.ts:
+ * the `aleph-asset:` handler, scoped to the open workspace's `assets/`). */
+export function assetUrl(relPath: string): string {
+  return `aleph-asset://workspace/${relPath.split('/').map(encodeURIComponent).join('/')}`
+}
+
+/** An attachment drawn in text: a chip with the file's name, and a small
+ * thumbnail when it is an image (docs/plans/attachments.md). Atomic in the
+ * editor, as a pill is. */
+export function fileChipHtml(path: string, label: string): string {
+  const thumb = isImageFileName(path)
+    ? `<img class="file-chip-thumb" src="${escapeHtml(assetUrl(path))}" alt="" draggable="false">`
+    : ''
+  return `<span class="file-chip" contenteditable="false" data-file-path="${escapeHtml(path)}">${thumb}<span class="file-chip-label">${escapeHtml(label)}</span></span>`
 }
 
 /**

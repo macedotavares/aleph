@@ -32,6 +32,7 @@ function startsWithAt(bytes: Uint8Array, at: number, needle: Uint8Array): boolea
 
 const ID_PREFIX = enc.encode('[[id:')
 const REF_PREFIX = enc.encode('[[ref:')
+const FILE_PREFIX = enc.encode('[[file:')
 const BRACKET = 0x5d // ']'
 const OPEN_BRACKET = 0x5b // '['
 
@@ -80,8 +81,40 @@ export function walkLink(
 export { escapeOrgLabel, unescapeOrgLabel }
 
 /**
- * Collapse every `[[id:UUID][LABEL]]`, recursively, to its plain-text label.
- * Nested links are flattened so the org file emits a single clean label.
+ * Byte offsets of a `[[file:PATH][LABEL]]` starting at `start`, the shape
+ * `walkLink` returns for an id link (docs/plans/attachments.md). Depth
+ * counts both `[[id:` and `[[file:`, since a copied label may hold either.
+ */
+function walkFileLink(bytes: Uint8Array, start: number): [number, number, number] | null {
+  if (!startsWithAt(bytes, start, FILE_PREFIX)) return null
+  const pathSearchStart = start + 7
+  let pathEndAbs = -1
+  for (let i = pathSearchStart; i < bytes.length; i++) {
+    if (bytes[i] === BRACKET) { pathEndAbs = i; break }
+  }
+  if (pathEndAbs < 0) return null
+  if (bytes[pathEndAbs + 1] !== OPEN_BRACKET) return null
+  const labelStart = pathEndAbs + 2
+  let depth = 1
+  let j = labelStart
+  while (j < bytes.length) {
+    if (startsWithAt(bytes, j, ID_PREFIX)) { depth += 1; j += 5 }
+    else if (startsWithAt(bytes, j, FILE_PREFIX)) { depth += 1; j += 7 }
+    else if (bytes[j] === BRACKET && bytes[j + 1] === BRACKET) {
+      if (depth === 1) return [pathSearchStart, labelStart, j]
+      depth -= 1
+      j += 2
+    } else {
+      j += 1
+    }
+  }
+  return null
+}
+
+/**
+ * Collapse every `[[id:UUID][LABEL]]` — and every `[[file:PATH][LABEL]]`
+ * attachment link — recursively, to its plain-text label. Nested links are
+ * flattened so the org file emits a single clean label.
  */
 export function flattenOrgLabel(s: string): string {
   const bytes = toBytes(s)
@@ -91,16 +124,18 @@ export function flattenOrgLabel(s: string): string {
     let i = 0
     let textStart = 0
     while (i < b.length) {
-      if (startsWithAt(b, i, ID_PREFIX)) {
-        const hit = walkLink(b, i)
-        if (hit) {
-          const [, labelStart, labelEnd] = hit
-          for (let k = textStart; k < i; k++) out.push(b[k]!)
-          walk(b.subarray(labelStart, labelEnd))
-          i = labelEnd + 2
-          textStart = i
-          continue
-        }
+      const hit = startsWithAt(b, i, ID_PREFIX)
+        ? walkLink(b, i)
+        : startsWithAt(b, i, FILE_PREFIX)
+          ? walkFileLink(b, i)
+          : null
+      if (hit) {
+        const [, labelStart, labelEnd] = hit
+        for (let k = textStart; k < i; k++) out.push(b[k]!)
+        walk(b.subarray(labelStart, labelEnd))
+        i = labelEnd + 2
+        textStart = i
+        continue
       }
       i += 1
     }

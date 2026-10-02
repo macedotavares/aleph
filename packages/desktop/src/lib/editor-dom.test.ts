@@ -260,3 +260,28 @@ describe('syncAutoLinks', () => {
     expect(shape(el)).toBe('<Pill>| |[https://x.com]| and more |[www.y.org]| ')
   })
 })
+
+// Attachments (A1, docs/plans/attachments.md): a `[[file:…]]` chip is
+// atomic like a pill and round-trips through serializeEditorDOM.
+describe('file chips', () => {
+  const content = 'see [[file:assets/shot.png][shot.png]] here'
+
+  it('renderEditorHtml emits the chip and serializeEditorDOM reads it back', () => {
+    const el = document.createElement('div')
+    el.innerHTML = renderEditorHtml(content)
+    const chip = el.querySelector('.file-chip') as HTMLElement
+    expect(chip).not.toBeNull()
+    expect(chip.getAttribute('contenteditable')).toBe('false')
+    expect(chip.dataset['filePath']).toBe('assets/shot.png')
+    expect(serializeEditorDOM(el)).toBe(content)
+  })
+
+  it('setEditorContent builds the same DOM', () => {
+    const a = document.createElement('div')
+    a.innerHTML = renderEditorHtml(content)
+    const b = document.createElement('div')
+    setEditorContent(b, content)
+    expect(b.innerHTML).toBe(a.innerHTML)
+    expect(serializeEditorDOM(b)).toBe(content)
+  })
+})

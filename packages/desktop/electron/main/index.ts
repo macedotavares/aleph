@@ -4,7 +4,7 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
-import { app, BrowserWindow, screen, shell } from 'electron'
+import { app, BrowserWindow, net, protocol, screen, shell } from 'electron'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -12,6 +12,8 @@ import { registerIpc } from './ipc/index.js'
 import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
+import { resolveAssetPath } from './services/assets.js'
+import { pathToFileURL } from 'node:url'
 import { createWorkspaceSession, type StartSemanticIndex, type WorkspaceSession } from './workspace-session.js'
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
@@ -25,6 +27,14 @@ app.setName('Aleph')
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
+
+// The renderer shows a workspace's attachments over `aleph-asset:` URLs
+// (A1, docs/plans/attachments.md): the dev build loads over HTTP, so
+// `file:` is out, and the handler below serves only the open workspace's
+// `assets/`. Privileges must be claimed before the app is ready.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'aleph-asset', privileges: { standard: true, secure: true, stream: true } },
+])
 
 let session: WorkspaceSession | null = null
 
@@ -212,6 +222,7 @@ function bootstrap(): void {
     getCtx: () => current.getCtx(),
     appDataDir,
     getWorkspaceStatus: () => current.getStatus(),
+    getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),
   })
@@ -247,6 +258,19 @@ try {
 
 void app.whenReady().then(() => {
   if (!isFirstInstance) return
+  // aleph-asset://workspace/assets/NAME → the open workspace's assets/.
+  // `resolveAssetPath` is the gate: nothing outside that folder is served.
+  // Handled here because a protocol handler can only be set once the app
+  // is ready; the scheme's privileges were claimed above, before it.
+  protocol.handle('aleph-asset', req => {
+    const dir = session?.getStatus().dir ?? null
+    if (dir === null) return new Response(null, { status: 404 })
+    const url = new URL(req.url)
+    const relPath = decodeURIComponent(url.pathname).replace(/^\//, '')
+    const file = resolveAssetPath(dir, relPath)
+    if (file === null || !existsSync(file)) return new Response(null, { status: 404 })
+    return net.fetch(pathToFileURL(file).toString())
+  })
   buildAppMenu({
     rebuildIndex: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
     openSettings: () => {

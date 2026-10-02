@@ -6,6 +6,7 @@ import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '..
 import {
   deleteTagQuery,
   deleteVisibleRange,
+  insertFileChipAtCursor,
   ensureTrailingTextNode,
   getCursorOffset,
   getSelectionRange,
@@ -22,6 +23,7 @@ import {
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
+import { pastedAssetName } from '@aleph/shared'
 import { ringRowBell } from '../lib/row-bell.js'
 import { isModKey } from '../lib/keys.js'
 import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
@@ -766,12 +768,41 @@ export function useBlockEditor({
     }, 300)
   }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix, onTaskPrefix])
 
+  // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
+  // the workspace folder's assets/, and a chip lands at the caret. A raw
+  // clipboard image (a screenshot) has no name of its own — Chromium calls
+  // it image.png — so it is named by its moment; a pasted file keeps its
+  // name. Sequential on purpose: several files land as chips in order.
+  const pasteFiles = useCallback(async (el: HTMLElement, files: File[]) => {
+    for (const file of files) {
+      const unnamed = file.name === '' || /^image\.[a-z0-9]+$/i.test(file.name)
+      const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.') + 1) : (file.type.split('/')[1] ?? '')
+      const name = unnamed ? pastedAssetName(ext) : file.name
+      const bytes = await file.arrayBuffer()
+      const saved = await localDataService.saveAsset(name, bytes)
+      insertFileChipAtCursor(el, saved.relPath, saved.fileName)
+    }
+    // Persist the way a picked mention does: cancel the debounce, write now.
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+    const content = serializeEditorDOM(el)
+    updateTextEdit(blockId, content, null)
+    saveContent(content)
+  }, [blockId, saveContent])
+
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
       const el = divRef.current
       if (!el) return
       const text = e.clipboardData.getData('text/plain')
       if (text == null) return
+      // Files on the clipboard with no text: the attachment path. With both,
+      // text wins and keeps today's behaviour (docs/plans/attachments.md).
+      const files = Array.from(e.clipboardData.files)
+      if (files.length > 0 && text === '') {
+        e.preventDefault()
+        void pasteFiles(el, files)
+        return
+      }
       e.preventDefault()
       // The rows the paste becomes, line endings from any system read alike:
       // no leading spaces where a line starts a row, and no blank rows
@@ -815,7 +846,7 @@ export function useBlockEditor({
       setEditorContent(el, head + firstLine)
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
     },
-    [divRef, closeTypingRun],
+    [divRef, closeTypingRun, pasteFiles],
   )
 
   // contentEditable's spec-defined editing operations (insertParagraph,

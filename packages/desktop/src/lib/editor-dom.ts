@@ -11,12 +11,14 @@
 // `serializeEditorDOM` recurses into them so they round-trip as their text.
 // ---------------------------------------------------------------------------
 
-import { formatOrgLink, unescapeOrgLabel } from '@aleph/shared'
-import { AUTO_LINK_HINT, linkifyTextToHtml, splitUrlSegments } from './render-links.js'
+import { formatOrgFileLink, formatOrgLink, unescapeOrgLabel } from '@aleph/shared'
+import { AUTO_LINK_HINT, fileChipHtml, linkifyTextToHtml, splitUrlSegments } from './render-links.js'
 
 // A label may hold a `]` that Org's escape follows with a zero-width space
-// (`escapeOrgLabel`); an unescaped `]]` still ends it.
-const LINK_RE = /\[\[id:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]/g
+// (`escapeOrgLabel`); an unescaped `]]` still ends it. `id:` links draw as
+// pills, `file:` links as attachment chips (docs/plans/attachments.md) —
+// both atomic, both round-tripped by `serializeEditorDOM`.
+const LINK_RE = /\[\[(id|file):([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]/g
 // Zero-width space. Appended after a trailing pill so the browser has a
 // text node to anchor the caret against — without it, moving the cursor
 // past the last pill renders the caret at the container edge. Stripped
@@ -37,6 +39,10 @@ export function serializeEditorDOM(root: Node): string {
     const el = node as HTMLElement
     if (el.classList.contains('inline-link') && el.dataset.linkId) {
       out += formatOrgLink(el.dataset.linkId, el.textContent ?? '')
+      return
+    }
+    if (el.classList.contains('file-chip') && el.dataset.filePath) {
+      out += formatOrgFileLink(el.dataset.filePath, el.textContent ?? '')
       return
     }
     // Unknown wrapper (e.g. <br> inserted by the browser) — recurse.
@@ -63,7 +69,10 @@ export function renderEditorHtml(content: string): string {
       html += linkifyTextToHtml(content.slice(lastIndex, m.index))
       lastWasPill = false
     }
-    html += `<span class="inline-link" data-link-id="${escapeAttr(m[1]!)}" contenteditable="false">${escapeText(unescapeOrgLabel(m[2]!))}</span>`
+    html +=
+      m[1] === 'file'
+        ? fileChipHtml(m[2]!, unescapeOrgLabel(m[3]!))
+        : `<span class="inline-link" data-link-id="${escapeAttr(m[2]!)}" contenteditable="false">${escapeText(unescapeOrgLabel(m[3]!))}</span>`
     lastIndex = m.index + m[0].length
     lastWasPill = true
   }
@@ -98,7 +107,9 @@ export function setEditorContent(el: HTMLElement, content: string): void {
     if (m.index > lastIndex) {
       appendLinkifiedText(el, content.slice(lastIndex, m.index))
     }
-    el.appendChild(buildPill(m[1]!, unescapeOrgLabel(m[2]!)))
+    el.appendChild(
+      m[1] === 'file' ? buildFileChip(m[2]!, unescapeOrgLabel(m[3]!)) : buildPill(m[2]!, unescapeOrgLabel(m[3]!)),
+    )
     lastIndex = m.index + m[0].length
   }
   if (lastIndex < content.length) {
@@ -256,6 +267,14 @@ function buildPill(id: string, label: string): HTMLSpanElement {
   span.contentEditable = 'false'
   span.textContent = label
   return span
+}
+
+/** An attachment chip, atomic like a pill. Built from the same HTML as
+ * `fileChipHtml` so the first paint and the imperative write agree. */
+function buildFileChip(path: string, label: string): HTMLSpanElement {
+  const holder = document.createElement('div')
+  holder.innerHTML = fileChipHtml(path, label)
+  return holder.firstChild as HTMLSpanElement
 }
 
 /** Range of the current selection, if it lives inside `el`. Returns `null`
@@ -422,6 +441,27 @@ export function insertPillAtCursor(
   ensureTrailingTextNode(el)
   const after = document.createRange()
   after.setStartAfter(pill)
+  after.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(after)
+}
+
+/** Insert an attachment chip at the current selection, the way
+ * `insertPillAtCursor` lands a pill: atomic, cursor just after it. */
+export function insertFileChipAtCursor(el: HTMLElement, path: string, label: string): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const chip = buildFileChip(path, label)
+  if (sel.rangeCount === 0) {
+    el.appendChild(chip)
+  } else {
+    const range = sel.getRangeAt(0)
+    range.deleteContents()
+    range.insertNode(chip)
+  }
+  ensureTrailingTextNode(el)
+  const after = document.createRange()
+  after.setStartAfter(chip)
   after.collapse(true)
   sel.removeAllRanges()
   sel.addRange(after)

@@ -289,6 +289,15 @@ accent's look.
 
 ---
 
+### Attachments ✅ (A1, added 2026-10-02)
+
+`--attachment-preview-max-height: 280px` bounds the inline image preview
+under a row (`.attachment-preview`, `docs/plans/attachments.md`, decided
+2026-10-02); full size is the lightbox, A2. The chip in the text is
+`.file-chip` (see the `<Chip>` inventory below), on `--color-accent-bg`
+with `--radius-xs`, its thumbnail 14px. The preview corner is
+`--radius-sm` with a `--color-border-soft` hairline.
+
 ## Primitives (catalogued, not implemented)
 
 Each primitive consolidates 2–6 parallel CSS rule sets. Sketches what
@@ -309,6 +318,7 @@ text + optional remove/click affordance":
 | `.search-clause-quick-chip` | Today/now quick-add buttons | Outline-only style |
 | `.tag-schema-add` | "+ Add property" button | Half-chip, half-button |
 | `.date-property-value` | Date pill in property cells | Pill that opens a picker |
+| `.file-chip` | Attachment links in row text (A1, 2026-10-02) | Mini thumbnail (images) + file name; atomic in the editor like a pill; click/expand is A2 |
 
 Proposed variants on a single `<Chip>`:
 - `tone`: tinted | outlined | warning | muted

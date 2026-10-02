@@ -56,7 +56,7 @@ import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolv
 import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
+import { contentToPlainText, hasLinks, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -68,6 +68,7 @@ import { bulletGlyphFor } from '../lib/bullet-glyph.js'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { BlockNote } from './BlockNote.js'
+import { AttachmentPreviews } from './AttachmentPreviews.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
@@ -1772,6 +1773,19 @@ export function OutlineItem({
       onFocusChange={note.onFocusChange}
     />
   ) : undefined
+  // Image attachments draw under the text, above the note (A1,
+  // docs/plans/attachments.md), live off the editor so a pasted image
+  // shows on the same tick its chip lands.
+  const attachmentSlot = hasLinks(liveBlockContent) ? (
+    <AttachmentPreviews content={liveBlockContent} />
+  ) : undefined
+  const underRowSlot =
+    attachmentSlot !== undefined || noteSlot !== undefined ? (
+      <>
+        {attachmentSlot}
+        {noteSlot}
+      </>
+    ) : undefined
   rowContextRef.current = {
     children,
     hasChildren,
@@ -2392,7 +2406,7 @@ export function OutlineItem({
         </BlockTitleText>
         </>
       }
-      note={noteSlot}
+      note={underRowSlot}
       rowExtras={
         <>
           {decoration.editors && decoration.trailingChips.length > 0 && (

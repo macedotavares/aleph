@@ -1,4 +1,4 @@
-# Attachments: paste, drop and pick a file into any block
+# Attachments: paste, drop and pick a file into any block (A1 ✅ 2026-10-02)
 
 Planned 2026-10-01, answers 2026-10-02 (user). From the TASKS.md item
 under Properties & tags ("Attach a file to any block…"). The property
@@ -120,13 +120,20 @@ The folder stays readable to a human and to Emacs.
 V1, the workspace folder (`docs/plans/workspace-vault.md`), lands
 first; `assets/` is created inside it.
 
-1. **A1 — the pipe.** `services/assets.ts`, the IPC channel, the
-   `aleph-asset://` protocol, paste of a clipboard image, both render
-   modes at their defaults (chip with mini thumbnail; the capped image
-   row). The newcomer's gesture works end to end.
+1. **A1 — the pipe** (✅ shipped 2026-10-02). `services/assets.ts`, the
+   `aleph:save_asset` channel, the `aleph-asset://workspace/…` protocol
+   (handled at app-ready, gated by `resolveAssetPath`), paste of a
+   clipboard file, the chip with its mini thumbnail, and the capped
+   preview under the row. The newcomer's gesture works end to end:
+   `e2e/attachments.spec.ts` pastes a PNG, sees the chip and the
+   preview, reads the link from the org file, and relaunches onto it.
+   One staging call: a row whose whole text is one image link renders
+   in A1 as chip + preview below; the in-place image-as-the-row swap
+   sits on the pill machinery and joins A2's hover menu and resize
+   thumb, where the rest of that interaction lives.
 2. **A2 — the hands.** Drop onto a row, "Attach file…" in the row
-   menu, the chip's expand-below, the hover menu, the lightbox, the
-   resize thumb.
+   menu, the image as the row for a sole link, the chip's
+   expand-below, the hover menu, the lightbox, the resize thumb.
 3. **A3 — hygiene.** The cleanup command, chips in value cells, copy of
    a row keeping its file links (meets the existing clipboard bug's
    fix).

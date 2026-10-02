@@ -43,6 +43,7 @@ import type {
   DissolvedLibraryNode,
   LibraryNodeUsage,
   TaskState,
+  SavedAsset,
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
@@ -241,10 +242,15 @@ export interface LocalDataService {
   getSearchQuery(blockId: string): Promise<SearchQuery | null>
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   executeSearchQuery(blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]>
+  /** An attachment's bytes into the workspace folder's assets/ (A1,
+   *  docs/plans/attachments.md). The link that names it is an ordinary
+   *  text edit, recorded by the editor's own undo path. */
+  saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
 }
 
 class ElectronLocalDataService implements LocalDataService {
   getBlock(id: string) { return ipc.getBlock(id) }
+  saveAsset(name: string, bytes: ArrayBuffer) { return ipc.saveAsset(name, bytes) }
   linkUnlinkedMention(sourceBlockId: string, targetBlockId: string, targetLabel: string) {
     return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
   }

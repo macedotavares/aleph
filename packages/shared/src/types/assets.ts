@@ -1,0 +1,40 @@
+// Attachments (A1, docs/plans/attachments.md): a file pasted, dropped or
+// picked into a block. The bytes live in `assets/` inside the workspace
+// folder; the block's text carries a standard Org link to them,
+// `[[file:assets/NAME][LABEL]]`, relative to the org file so the folder
+// moves whole and Emacs can follow it.
+
+import { escapeOrgLabel } from '../org-label.js'
+
+/** What saving an attachment's bytes returns. */
+export interface SavedAsset {
+  /** The path the org link carries, relative to the org file: `assets/NAME`. */
+  relPath: string
+  fileName: string
+}
+
+/** `[[file:assets/NAME][LABEL]]`, the label escaped as Org writes it. */
+export function formatOrgFileLink(relPath: string, label: string): string {
+  return `[[file:${relPath}][${escapeOrgLabel(label)}]]`
+}
+
+/**
+ * A pasted file's name: its moment, to the second, plus the type's
+ * extension. A drop or a pick keeps the source's own name instead
+ * (decided 2026-10-02, docs/plans/attachments.md).
+ */
+export function pastedAssetName(ext: string, at = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}`
+  const suffix = ext.startsWith('.') ? ext : ext === '' ? '' : `.${ext}`
+  return `pasted-${stamp}${suffix}`
+}
+
+/** The extensions a row draws in place as an image; anything else is a chip. */
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'heic', 'avif'])
+
+export function isImageFileName(name: string): boolean {
+  const dot = name.lastIndexOf('.')
+  if (dot < 0) return false
+  return IMAGE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
+}

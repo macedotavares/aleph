@@ -52,6 +52,8 @@ const api = {
   revealWorkspace: (path: string): Promise<void> =>
     ipcRenderer.invoke('aleph:reveal_workspace', path),
   openUrl: (url: string): Promise<void> => ipcRenderer.invoke('aleph:open_url', url),
+  saveAsset: (name: string, bytes: ArrayBuffer): Promise<{ relPath: string; fileName: string }> =>
+    ipcRenderer.invoke('aleph:save_asset', name, bytes),
   pickExistingWorkspace: (): Promise<string | null> =>
     ipcRenderer.invoke('aleph:pick_existing_workspace'),
   pickNewWorkspaceFolder: (): Promise<string | null> =>

@@ -51,6 +51,9 @@ export class RecordedLocalDataService implements LocalDataService {
 
   // ---- read-only pass-throughs ----
   getBlock(id: string) { return this.raw.getBlock(id) }
+  // Bytes on disk, outside history by design (docs/plans/attachments.md):
+  // undo of the insert removes the link and leaves the file.
+  saveAsset(name: string, bytes: ArrayBuffer) { return this.raw.saveAsset(name, bytes) }
   getChildren(parentId: string | null) { return this.raw.getChildren(parentId) }
   getChildrenOf(parentIds: (string | null)[]) { return this.raw.getChildrenOf(parentIds) }
   getBlockReferences(
