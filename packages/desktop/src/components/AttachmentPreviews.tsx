@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useState } from 'react'
 import { isImageFileName } from '@aleph/shared'
-import { fileLinksIn, parseSoleFileLink } from '../lib/render-links.js'
+import { assetUrl, fileLinksIn, parseSoleFileLink } from '../lib/render-links.js'
+import { localDataService } from '../services/local-data-service.js'
 import { AttachmentImage } from './AttachmentImage.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 
@@ -8,9 +10,14 @@ import { CollapsibleBody } from './CollapsibleBody.js'
 // order, each the same `AttachmentImage` the hover menu and resize thumb
 // live on (rule §10). The chip in the text is the toggle: a sole image's
 // figure opens by default — the chip stays on top, so the row always
-// collapses down to it — and an image amid text opens on click. The
-// open and close grow and shrink through `CollapsibleBody`, the same
-// motion a link portal rides. Toggles are ephemeral, like a portal peek.
+// collapses down to it — and an image amid text opens on click. The open
+// and close grow and shrink through `CollapsibleBody`, the same motion a
+// link portal rides. Toggles are ephemeral, like a portal peek.
+//
+// A figure opens only PREPARED: its saved width fetched and its image
+// decoded first, so the grow animation measures the real height. Opening
+// against an image that decodes mid-animation is the stagger the
+// asyncBelow note in BlockRowShell describes for portals.
 interface AttachmentPreviewsProps {
   blockId: string
   content: string
@@ -21,6 +28,19 @@ interface AttachmentPreviewsProps {
   onRemoveLink: (path: string) => void
 }
 
+/** Decode `url` into the browser's cache; a failure still resolves, and
+ *  the figure then shows the broken image it would have shown anyway. */
+function preloadImage(url: string): Promise<void> {
+  return new Promise(resolve => {
+    const img = new Image()
+    img.src = url
+    img
+      .decode()
+      .catch(() => {})
+      .finally(resolve)
+  })
+}
+
 export function AttachmentPreviews({
   blockId,
   content,
@@ -28,23 +48,57 @@ export function AttachmentPreviews({
   onOpenFullScreen,
   onRemoveLink,
 }: AttachmentPreviewsProps) {
+  // path → saved width, present once the width is known AND the image is
+  // decoded. The map survives a close, so reopening is instant and a
+  // resized width stays current through `onWidthSaved`.
+  const [prepared, setPrepared] = useState<ReadonlyMap<string, number | null>>(() => new Map())
+  const onWidthSaved = useCallback((path: string, width: number) => {
+    setPrepared(prev => new Map(prev).set(path, width))
+  }, [])
+
   const images = fileLinksIn(content).filter(f => isImageFileName(f.path))
-  if (images.length === 0) return null
   const solePath = parseSoleFileLink(content)?.path ?? null
+  const wantOpen = (path: string) => overrides.get(path) ?? path === solePath
+  // One string the effect can key on: the paths that want preparing.
+  const toPrepare = images
+    .map(i => i.path)
+    .filter(path => wantOpen(path) && !prepared.has(path))
+  const toPrepareKey = toPrepare.join('\n')
+
+  useEffect(() => {
+    if (toPrepareKey === '') return
+    let cancelled = false
+    for (const path of toPrepareKey.split('\n')) {
+      void (async () => {
+        const [width] = await Promise.all([
+          localDataService.getAssetWidth(blockId, path).catch(() => null),
+          preloadImage(assetUrl(path)),
+        ])
+        if (!cancelled) setPrepared(prev => (prev.has(path) ? prev : new Map(prev).set(path, width)))
+      })()
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [blockId, toPrepareKey])
+
+  if (images.length === 0) return null
   return (
     <div className="attachment-previews" contentEditable={false}>
       {images.map(img => (
         <CollapsibleBody
           key={img.path}
-          open={overrides.get(img.path) ?? img.path === solePath}
+          open={wantOpen(img.path) && prepared.has(img.path)}
           className="attachment-previews-body"
         >
           <AttachmentImage
             blockId={blockId}
             path={img.path}
             label={img.label}
+            initialWidth={prepared.get(img.path) ?? null}
             onFullScreen={() => onOpenFullScreen(img.path, img.label)}
             onDelete={() => onRemoveLink(img.path)}
+            onWidthSaved={onWidthSaved}
           />
         </CollapsibleBody>
       ))}

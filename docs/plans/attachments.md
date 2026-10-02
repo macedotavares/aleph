@@ -147,7 +147,12 @@ first; `assets/` is created inside it.
    row's top or bottom edge is the gap, drawn with row DnD's accent
    rule, one new sibling row per file; empty space and the + row insert
    at the bottom. Figures and chips are exempt from the marquee, whose
-   shield ate their clicks. And the ninth note: Delete on the figure of
+   shield ate their clicks. The open staggered at first — the grow
+   measured its height while the width and the image were still arriving,
+   the very trap BlockRowShell's asyncBelow note describes — so a figure
+   now opens prepared: width fetched and image decoded first, then one
+   clean grow (measured monotonic to a stable height, frame by frame).
+   And the ninth note: Delete on the figure of
    a row that holds nothing else — no text beside the link, no
    children, no note — deletes the row, one undoable step; children
    keep their parent, a note keeps its row.

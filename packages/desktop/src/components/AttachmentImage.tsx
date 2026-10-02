@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { localDataService } from '../services/local-data-service.js'
 import { assetUrl } from '../lib/render-links.js'
@@ -13,6 +13,11 @@ import { Icon } from './Icon.js'
 // between a minimum and the row's full width. The dragged width persists
 // per block and path in SQLite beside graph positions, a local convenience
 // outside history (decided 2026-10-02).
+//
+// The width arrives as a prop: `AttachmentPreviews` fetches it and decodes
+// the image BEFORE the body's open animation runs, so the grow measures
+// the figure's real height instead of an empty frame that fills in
+// mid-animation (the stagger the portal's asyncBelow note describes).
 
 const MIN_WIDTH = 80
 
@@ -20,24 +25,27 @@ interface AttachmentImageProps {
   blockId: string
   path: string
   label: string
+  /** The saved width, fetched by the parent before the figure opens. */
+  initialWidth: number | null
   onFullScreen: () => void
   onDelete: () => void
+  /** A thumb drag ended; the parent keeps its copy of the width current. */
+  onWidthSaved: (path: string, width: number) => void
 }
 
-export function AttachmentImage({ blockId, path, label, onFullScreen, onDelete }: AttachmentImageProps) {
-  // undefined while loading, null for the default size.
-  const [width, setWidth] = useState<number | null | undefined>(undefined)
+export function AttachmentImage({
+  blockId,
+  path,
+  label,
+  initialWidth,
+  onFullScreen,
+  onDelete,
+  onWidthSaved,
+}: AttachmentImageProps) {
+  // null is the default size.
+  const [width, setWidth] = useState<number | null>(initialWidth)
   const figureRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ startX: number; startWidth: number } | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    localDataService
-      .getAssetWidth(blockId, path)
-      .then(w => { if (!cancelled) setWidth(w) })
-      .catch(() => { if (!cancelled) setWidth(null) })
-    return () => { cancelled = true }
-  }, [blockId, path])
 
   const onThumbPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     const figure = figureRef.current
@@ -62,14 +70,11 @@ export function AttachmentImage({ blockId, path, label, onFullScreen, onDelete }
       drag.current = null
       setWidth(next)
       void localDataService.setAssetWidth(blockId, path, Math.round(next))
+      onWidthSaved(path, Math.round(next))
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
-  }, [blockId, path])
-
-  // Before the width loads, render nothing: a frame at the default size
-  // that then jumps to the saved width is worse than one empty frame.
-  if (width === undefined) return <div className="attachment-image" ref={figureRef} />
+  }, [blockId, path, onWidthSaved])
 
   return (
     <div
