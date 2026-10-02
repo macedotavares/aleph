@@ -93,6 +93,12 @@ test('a pasted image is a chip whose figure opens by default and collapses on th
     await chip.click()
     await expect(page.locator('.attachment-image img')).toHaveCount(1)
 
+    // A right-click is the row's context menu, never a toggle.
+    await chip.click({ button: 'right' })
+    await expect(page.locator('.block-context-menu-item').first()).toBeVisible()
+    await expect(page.locator('.attachment-image img')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
     // Bytes on disk, the link in the file, and a relaunch opens expanded.
     const files = readdirSync(join(ws.dir, 'assets'))
     expect(files).toHaveLength(1)

@@ -2170,6 +2170,9 @@ export function OutlineItem({
       // press never moves the caret into it.
       const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
       if (chip?.dataset['filePath']) {
+        // Primary button only: a right-click is the row's context menu,
+        // never a toggle.
+        if (e.button !== 0) return
         e.preventDefault()
         const path = chip.dataset['filePath']
         if (isImageFileName(path)) toggleChip(path)
