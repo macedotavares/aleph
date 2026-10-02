@@ -1,4 +1,4 @@
-# The workspace is a folder
+# The workspace is a folder (✅ V1 shipped 2026-10-02)
 
 Decided 2026-10-02 (user), while planning attachments
 (`docs/plans/attachments.md`): a full vault, like Obsidian's. Until now
@@ -85,9 +85,11 @@ repo is the cleaner end state. Miguel places it at adoption time.
 
 One PR, **V1**, before attachments A1 (`docs/plans/attachments.md`),
 which creates `assets/` inside the workspace folder. Tests: resolve,
-create, open and adoption paths (`workspace.test.ts` additions), the
-index-dir migration keeping the kept index (`workspace-index.test.ts`),
-and an e2e pass of create → relaunch → reopen.
+create, open and adoption paths (`workspace.test.ts`), the index-dir
+migration keeping the kept index (`workspace-index.test.ts` and
+`workspace.test.ts`), and e2e: the adoption flow end to end and the
+ambiguous-folder stop (`e2e/workspace-vault.spec.ts`), with the switcher
+and relaunch specs moved to folders.
 
 ## Decided (user, 2026-10-02)
 

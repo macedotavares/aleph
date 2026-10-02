@@ -2,13 +2,16 @@
 // docs/plans/p1-index-outlives-launch.md).
 //
 //   <userData>/workspaces/<key>/index.db       the index
-//   <userData>/workspaces/<key>/workspace.json the org file's path, to trace a folder
+//   <userData>/workspaces/<key>/workspace.json the workspace folder and its org file, to trace a key
 //   <userData>/workspaces/<key>/unsaved-*.org  an index's edits a file changed under
 //   <userData>/workspaces/<key>/last-open.json how the last open went: kept, recovered or rebuilt
 //   <userData>/workspaces/<key>/vectors.db     semantic search's vectors, which no rebuild touches
 //
-// `<key>` is the first 16 hex digits of the SHA-256 of the file's canonical
-// path, so one file reached two ways is one folder.
+// `<key>` is the first 16 hex digits of the SHA-256 of the workspace
+// folder's canonical path (docs/plans/workspace-vault.md), so one folder
+// reached two ways is one key. Everything here is derived or machine-local
+// state, which is exactly why it lives in app data and never in the
+// workspace folder: that folder syncs and backs up whole.
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -18,17 +21,48 @@ import { canonicalPath } from './recents.js'
 
 const WORKSPACES_DIR = 'workspaces'
 
-export function workspaceKey(orgPath: string): string {
-  return createHash('sha256').update(canonicalPath(orgPath)).digest('hex').slice(0, 16)
+export function workspaceKey(workspaceDir: string): string {
+  return createHash('sha256').update(canonicalPath(workspaceDir)).digest('hex').slice(0, 16)
 }
 
 /** The workspace's index folder, made if it is new. */
-export function workspaceIndexDir(appDataDir: string, orgPath: string): string {
-  const dir = join(appDataDir, WORKSPACES_DIR, workspaceKey(orgPath))
+export function workspaceIndexDir(appDataDir: string, workspaceDir: string, orgPath: string): string {
+  const dir = join(appDataDir, WORKSPACES_DIR, workspaceKey(workspaceDir))
   mkdirSync(dir, { recursive: true })
   const note = join(dir, 'workspace.json')
-  if (!existsSync(note)) writeFileSync(note, `${JSON.stringify({ path: canonicalPath(orgPath) }, null, 2)}\n`, 'utf8')
+  if (!existsSync(note)) {
+    writeFileSync(
+      note,
+      `${JSON.stringify({ dir: canonicalPath(workspaceDir), path: canonicalPath(orgPath) }, null, 2)}\n`,
+      'utf8',
+    )
+  }
   return dir
+}
+
+/**
+ * Carry a bare file's index over to its adopted folder's key
+ * (docs/plans/workspace-vault.md). The move leaves the file's bytes as they
+ * were, so the kept index, the semantic vectors and last-open.json all stay
+ * good; only the key they sit under changes. Before this model the key was
+ * the file's own canonical path, which is what `workspaceKey(oldOrgPath)`
+ * still computes.
+ */
+export function migrateIndexDir(
+  appDataDir: string,
+  oldOrgPath: string,
+  workspaceDir: string,
+  newOrgPath: string,
+): void {
+  const from = join(appDataDir, WORKSPACES_DIR, workspaceKey(oldOrgPath))
+  const to = join(appDataDir, WORKSPACES_DIR, workspaceKey(workspaceDir))
+  if (!existsSync(from) || existsSync(to)) return
+  renameSync(from, to)
+  writeFileSync(
+    join(to, 'workspace.json'),
+    `${JSON.stringify({ dir: canonicalPath(workspaceDir), path: canonicalPath(newOrgPath) }, null, 2)}\n`,
+    'utf8',
+  )
 }
 
 /**

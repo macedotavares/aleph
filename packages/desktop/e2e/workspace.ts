@@ -50,6 +50,8 @@ export interface Workspace {
 }
 
 export async function launchWith(org: string): Promise<Workspace> {
+  // `dir` is the workspace folder (docs/plans/workspace-vault.md): its one
+  // root .org file, with the test's own user-data directory tucked inside.
   const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-'))
   const userData = join(dir, 'userdata')
   mkdirSync(userData, { recursive: true })
@@ -57,7 +59,7 @@ export async function launchWith(org: string): Promise<Workspace> {
   writeFileSync(orgPath, org, 'utf8')
   writeFileSync(
     join(userData, 'config.json'),
-    JSON.stringify({ workspacePath: orgPath }),
+    JSON.stringify({ workspaceDir: dir }),
     'utf8',
   )
 

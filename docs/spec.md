@@ -163,9 +163,10 @@ old MVP's thin publishing lands.
 
 **On openness:**
 
-- Your data is always yours. The workspace is a plain `.org` file, readable
-  by any text editor or Emacs without Aleph installed. Emacs needs a small
-  companion for one link type (§18.1).
+- Your data is always yours. The workspace is a folder holding one plain
+  `.org` file, readable by any text editor or Emacs without Aleph installed,
+  with its attachments beside it. Emacs needs a small companion for one link
+  type (§18.1).
 - The block format is open. Anyone could implement it; its written
   specification is phase 5 work.
 - Self-hosting is a first-class deployment model (phase 3).
@@ -224,9 +225,10 @@ rebuilds it.
 
 ### 3.2 The Org File Is the Source of Truth
 
-A workspace is a single `.org` file. It is the canonical store for the
-private graph, and it stays valid Org: open it in Emacs, edit it, sync it
-with Dropbox or git. SQLite is a derived index. Each workspace keeps its own,
+A workspace is a folder Aleph manages, holding a single `.org` file at its
+root (since 2026-10-02, V1, `docs/plans/workspace-vault.md`). The file is
+the canonical store for the private graph, and it stays valid Org: open it
+in Emacs, edit it, sync the folder with Dropbox or git. SQLite is a derived index. Each workspace keeps its own,
 and a launch rebuilds it from the file only when the file changed outside
 Aleph or a new build arrived (since 2026-09-30, P1).
 
@@ -440,19 +442,29 @@ alongside phase 1.
 
 ### 4.2 Workspaces and Local Storage
 
-A workspace is an `.org` file wherever the user puts it. One is open at a
-time.
+A workspace is a folder wherever the user puts it, holding one `.org` file
+at its root plus whatever Aleph writes beside it (since 2026-10-02, V1,
+`docs/plans/workspace-vault.md`); the folder is the unit to move, sync and
+back up, and one is open at a time. What lives in the folder is what should
+survive sync, backup and restore; derived and machine-local state stays in
+app data.
 
 - **First run** shows "Welcome to Aleph": "Create new workspace" (a save
-  dialog, default name `workspace.org`), "Open existing workspace", and
-  recent workspaces. A configured file that has moved or gone shows
-  "Workspace not found" with the same choices.
+  dialog naming a new folder, which gets `<Name>.org` inside), "Open
+  existing workspace" (a folder picker), and recent workspaces. A
+  configured folder that has moved or gone, or whose file is gone, shows
+  "Workspace not found" with the same choices; one that grew a second root
+  `.org` file stops at setup and names the model, one file per workspace.
+- **Adoption.** A config from before this model names a bare `.org` file;
+  setup offers the one-time move into a folder named after it, beside it or
+  where the user points, and the move carries the kept index and the
+  semantic vectors over, so nothing rebuilds.
 - **One copy per workspace.** A second launch of Aleph brings the open
   window forward. A second copy with its own data directory (a dev build
   beside the packaged app) finds the workspace locked and shows "Workspace
-  already open", with "Try again". The lock is keyed by the file's real
-  path and kept in the system's temp folder, never in the synced folder; a
-  lock left by a crash is taken over.
+  already open", with "Try again". The lock is keyed by the org file's real
+  path and kept in the system's temp folder, never in the workspace folder;
+  a lock left by a crash is taken over.
 - **The switcher** in the sidebar lists up to five recent workspaces, the
   open one ticked, with Show in Finder and Remove on hover, then
   "New workspace…" and "Open…". A switch saves the choice, writes what is
@@ -460,12 +472,12 @@ time.
   which reloads; there is no relaunch (P1).
 - **App data** lives in the user-data directory (on macOS,
   `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
-  and the recents), `workspaces/<key>/` (one per recent workspace: its
-  index, `index.db`; its semantic vectors, `vectors.db`; `workspace.json`,
-  naming its file; `last-open.json`, how the last open went), and crash and
-  startup logs. `<key>` is a hash of
-  the file's real path. A workspace that leaves the recents takes its
-  folder with it.
+  folder and the recents), `workspaces/<key>/` (one per recent workspace:
+  its index, `index.db`; its semantic vectors, `vectors.db`;
+  `workspace.json`, naming its folder and file; `last-open.json`, how the
+  last open went), and crash and startup logs. `<key>` is a hash of the
+  workspace folder's real path. A workspace that leaves the recents takes
+  its index folder with it.
 - **The index** is kept per workspace and caught up with the file at each
   open (§3.2). One that won't open is deleted and built again. A file that
   won't load is left exactly as it was, and so is the old index: the app

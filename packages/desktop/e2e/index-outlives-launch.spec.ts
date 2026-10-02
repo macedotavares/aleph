@@ -4,8 +4,8 @@
 // happens in the window, with no relaunch.
 
 import { expect, test } from '@playwright/test'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
 
@@ -60,17 +60,26 @@ test('switching to another workspace and back happens in the window', async () =
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    const other = join(ws.dir, 'other.org')
-    writeFileSync(other, OTHER, 'utf8')
+    // The second workspace is a folder of its own (a second root .org would
+    // make the first one ambiguous).
+    const other = join(ws.dir, 'other')
+    mkdirSync(other)
+    writeFileSync(join(other, 'other.org'), OTHER, 'utf8')
     const configPath = join(ws.dir, 'userdata', 'config.json')
     const config = JSON.parse(readFileSync(configPath, 'utf8'))
-    writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspacePath, other] }), 'utf8')
+    writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')
     const pid = await app.evaluate(() => process.pid)
 
     await typeInNewHomeRow(page, 'left in the first workspace')
     const switchTo = async (name: string) => {
       await page.locator('.sidebar-workspace-trigger').click()
-      await page.locator('.recent-workspace', { hasText: name }).first().click()
+      // By the name element: the other row's displayDir holds this
+      // workspace's folder name, so a whole-row match would hit it too.
+      await page
+        .locator('.recent-workspace')
+        .filter({ has: page.locator('.recent-workspace-name', { hasText: name }) })
+        .first()
+        .click()
       await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
       await gotoSection(page, 'Home')
     }
@@ -81,7 +90,8 @@ test('switching to another workspace and back happens in the window', async () =
     // What was typed before the switch reached the first workspace's file.
     expect(readFileSync(orgPath(ws), 'utf8')).toContain('left in the first workspace')
 
-    await switchTo('workspace')
+    // The first workspace's name is its folder's: the temp dir's basename.
+    await switchTo(basename(ws.dir))
     await expect(rowText(page, 'left in the first workspace')).toHaveCount(1)
     await expect(rowText(page, 'Only in the other workspace')).toHaveCount(0)
     expect(await app.evaluate(() => process.pid)).toBe(pid)

@@ -38,12 +38,14 @@ const api = {
   },
 
   getOrgPath: (): Promise<string> => ipcRenderer.invoke('aleph:get_org_path'),
-  getWorkspaceStatus: (): Promise<{ path: string | null; status: string }> =>
+  getWorkspaceStatus: (): Promise<{ path: string | null; dir: string | null; status: string }> =>
     ipcRenderer.invoke('aleph:get_workspace_status'),
-  setWorkspacePath: (path: string): Promise<void> =>
-    ipcRenderer.invoke('aleph:set_workspace_path', path),
-  createWorkspace: (path: string): Promise<void> =>
-    ipcRenderer.invoke('aleph:create_workspace', path),
+  openWorkspaceDir: (dir: string): Promise<void> =>
+    ipcRenderer.invoke('aleph:open_workspace_dir', dir),
+  createWorkspace: (dir: string): Promise<void> =>
+    ipcRenderer.invoke('aleph:create_workspace', dir),
+  adoptWorkspace: (file: string, destParent: string | null): Promise<string> =>
+    ipcRenderer.invoke('aleph:adopt_workspace', file, destParent),
   listRecentWorkspaces: (): Promise<unknown[]> => ipcRenderer.invoke('aleph:list_recent_workspaces'),
   forgetRecentWorkspace: (path: string): Promise<void> =>
     ipcRenderer.invoke('aleph:forget_recent_workspace', path),
@@ -52,8 +54,10 @@ const api = {
   openUrl: (url: string): Promise<void> => ipcRenderer.invoke('aleph:open_url', url),
   pickExistingWorkspace: (): Promise<string | null> =>
     ipcRenderer.invoke('aleph:pick_existing_workspace'),
-  pickNewWorkspaceFile: (): Promise<string | null> =>
-    ipcRenderer.invoke('aleph:pick_new_workspace_file'),
+  pickNewWorkspaceFolder: (): Promise<string | null> =>
+    ipcRenderer.invoke('aleph:pick_new_workspace_folder'),
+  pickAdoptionParent: (): Promise<string | null> =>
+    ipcRenderer.invoke('aleph:pick_adoption_parent'),
 
   /**
    * Hand the appearance choice to Electron, so the surfaces it draws natively

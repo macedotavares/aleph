@@ -63,15 +63,17 @@ declare global {
       onGraphChanged(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
       getOrgPath(): Promise<string>
-      getWorkspaceStatus(): Promise<{ path: string | null; status: string }>
-      setWorkspacePath(path: string): Promise<void>
-      createWorkspace(path: string): Promise<void>
+      getWorkspaceStatus(): Promise<{ path: string | null; dir: string | null; status: string }>
+      openWorkspaceDir(dir: string): Promise<void>
+      createWorkspace(dir: string): Promise<void>
+      adoptWorkspace(file: string, destParent: string | null): Promise<string>
       listRecentWorkspaces(): Promise<RecentWorkspace[]>
       forgetRecentWorkspace(path: string): Promise<void>
       revealWorkspace(path: string): Promise<void>
       openUrl(url: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
-      pickNewWorkspaceFile(): Promise<string | null>
+      pickNewWorkspaceFolder(): Promise<string | null>
+      pickAdoptionParent(): Promise<string | null>
       setTheme(preference: ThemePreference): Promise<void>
     }
   }
@@ -104,12 +106,16 @@ export async function getWorkspaceStatus(): Promise<WorkspaceStatus> {
   return (await window.aleph.getWorkspaceStatus()) as WorkspaceStatus
 }
 
-export async function setWorkspacePath(path: string): Promise<void> {
-  await window.aleph.setWorkspacePath(path)
+export async function openWorkspaceDir(dir: string): Promise<void> {
+  await window.aleph.openWorkspaceDir(dir)
 }
 
-export async function createWorkspace(path: string): Promise<void> {
-  await window.aleph.createWorkspace(path)
+export async function createWorkspace(dir: string): Promise<void> {
+  await window.aleph.createWorkspace(dir)
+}
+
+export async function adoptWorkspace(file: string, destParent: string | null): Promise<string> {
+  return window.aleph.adoptWorkspace(file, destParent)
 }
 
 export async function listRecentWorkspaces(): Promise<RecentWorkspace[]> {

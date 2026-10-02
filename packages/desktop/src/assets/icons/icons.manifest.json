@@ -3,35 +3,183 @@
   "version": "1.1.343",
   "license": "MIT",
   "icons": {
-    "add": { "16": ["regular"] },
-    "arrow_counterclockwise": { "16": ["regular"], "24": ["regular"] },
-    "arrow_left": { "20": ["regular"] },
-    "arrow_right": { "20": ["regular"] },
-    "calendar_ltr": { "16": ["regular", "filled"] },
-    "calendar_today": { "16": ["regular"] },
-    "checkmark": { "12": ["regular"], "16": ["regular"] },
-    "chevron_down": { "12": ["regular"], "16": ["regular"] },
-    "chevron_left": { "16": ["regular"] },
-    "chevron_right": { "12": ["regular"], "16": ["regular"] },
-    "chevron_up": { "16": ["regular"] },
-    "chevron_up_down": { "16": ["regular"] },
-    "dark_theme": { "20": ["regular"] },
-    "delete": { "16": ["regular"] },
-    "dismiss": { "12": ["regular"], "16": ["regular"] },
-    "flowchart": { "16": ["regular", "filled"] },
-    "folder_add": { "24": ["regular"] },
-    "folder_open": { "16": ["regular"], "24": ["regular"] },
-    "home": { "16": ["regular", "filled"] },
-    "library": { "16": ["regular", "filled"] },
-    "molecule": { "16": ["regular", "filled"] },
-    "panel_left_contract": { "20": ["regular"] },
-    "panel_left_expand": { "20": ["regular"] },
-    "person_circle": { "20": ["regular"] },
-    "re_order_dots_vertical": { "16": ["regular"] },
-    "search": { "20": ["regular"] },
-    "settings": { "20": ["regular"] },
-    "weather_moon": { "16": ["regular"] },
-    "weather_sunny": { "16": ["regular"] },
-    "zoom_fit": { "16": ["regular"] }
+    "add": {
+      "16": [
+        "regular"
+      ]
+    },
+    "arrow_counterclockwise": {
+      "16": [
+        "regular"
+      ],
+      "24": [
+        "regular"
+      ]
+    },
+    "arrow_left": {
+      "20": [
+        "regular"
+      ]
+    },
+    "arrow_right": {
+      "20": [
+        "regular"
+      ]
+    },
+    "calendar_ltr": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "calendar_today": {
+      "16": [
+        "regular"
+      ]
+    },
+    "checkmark": {
+      "12": [
+        "regular"
+      ],
+      "16": [
+        "regular"
+      ]
+    },
+    "chevron_down": {
+      "12": [
+        "regular"
+      ],
+      "16": [
+        "regular"
+      ]
+    },
+    "chevron_left": {
+      "16": [
+        "regular"
+      ]
+    },
+    "chevron_right": {
+      "12": [
+        "regular"
+      ],
+      "16": [
+        "regular"
+      ]
+    },
+    "chevron_up": {
+      "16": [
+        "regular"
+      ]
+    },
+    "chevron_up_down": {
+      "16": [
+        "regular"
+      ]
+    },
+    "dark_theme": {
+      "20": [
+        "regular"
+      ]
+    },
+    "delete": {
+      "16": [
+        "regular"
+      ]
+    },
+    "dismiss": {
+      "12": [
+        "regular"
+      ],
+      "16": [
+        "regular"
+      ]
+    },
+    "flowchart": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "folder_add": {
+      "24": [
+        "regular"
+      ]
+    },
+    "folder_arrow_right": {
+      "24": [
+        "regular"
+      ]
+    },
+    "folder_open": {
+      "16": [
+        "regular"
+      ],
+      "24": [
+        "regular"
+      ]
+    },
+    "home": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "library": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "molecule": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "panel_left_contract": {
+      "20": [
+        "regular"
+      ]
+    },
+    "panel_left_expand": {
+      "20": [
+        "regular"
+      ]
+    },
+    "person_circle": {
+      "20": [
+        "regular"
+      ]
+    },
+    "re_order_dots_vertical": {
+      "16": [
+        "regular"
+      ]
+    },
+    "search": {
+      "20": [
+        "regular"
+      ]
+    },
+    "settings": {
+      "20": [
+        "regular"
+      ]
+    },
+    "weather_moon": {
+      "16": [
+        "regular"
+      ]
+    },
+    "weather_sunny": {
+      "16": [
+        "regular"
+      ]
+    },
+    "zoom_fit": {
+      "16": [
+        "regular"
+      ]
+    }
   }
 }

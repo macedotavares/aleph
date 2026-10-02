@@ -6,22 +6,24 @@ import type { RecentWorkspace } from '@aleph/shared'
 
 const service = vi.hoisted(() => ({
   getStatus: vi.fn(),
-  setPath: vi.fn(),
+  open: vi.fn(),
   create: vi.fn(),
+  adopt: vi.fn(),
   listRecent: vi.fn(),
   forgetRecent: vi.fn(),
   reveal: vi.fn(),
   pickExisting: vi.fn(),
-  pickNewFile: vi.fn(),
+  pickNewFolder: vi.fn(),
+  pickAdoptionParent: vi.fn(),
 }))
 vi.mock('../services/workspace-service.js', () => ({ workspaceService: service }))
 
 import { WorkspaceMenu } from './WorkspaceMenu.js'
 
 const RECENTS: RecentWorkspace[] = [
-  { path: '/u/a/ACME.org', name: 'ACME', displayDir: '~/a', exists: true, current: true },
-  { path: '/u/b/notes.org', name: 'notes', displayDir: '~/b', exists: true, current: false },
-  { path: '/u/c/gone.org', name: 'gone', displayDir: '~/c', exists: false, current: false },
+  { path: '/u/a/ACME', name: 'ACME', displayDir: '~/a', exists: true, current: true },
+  { path: '/u/b/notes', name: 'notes', displayDir: '~/b', exists: true, current: false },
+  { path: '/u/c/gone', name: 'gone', displayDir: '~/c', exists: false, current: false },
 ]
 
 function press(el: Element): void {
@@ -31,7 +33,7 @@ function press(el: Element): void {
 }
 
 async function openMenu(): Promise<void> {
-  render(<WorkspaceMenu path="/u/a/ACME.org" />)
+  render(<WorkspaceMenu path="/u/a/ACME/ACME.org" />)
   await act(async () => press(screen.getByRole('button', { name: /ACME/ })))
 }
 
@@ -45,8 +47,8 @@ describe('WorkspaceMenu', () => {
     service.listRecent.mockResolvedValue(RECENTS)
     service.forgetRecent.mockResolvedValue(undefined)
     service.reveal.mockResolvedValue(undefined)
-    service.setPath.mockResolvedValue(undefined)
-    service.pickNewFile.mockResolvedValue(null)
+    service.open.mockResolvedValue(undefined)
+    service.pickNewFolder.mockResolvedValue(null)
   })
 
   it('opens a menu, with no file dialog', async () => {
@@ -68,14 +70,14 @@ describe('WorkspaceMenu', () => {
   it('switches to another workspace', async () => {
     await openMenu()
     await act(async () => press(row('notes')))
-    expect(service.setPath).toHaveBeenCalledWith('/u/b/notes.org')
+    expect(service.open).toHaveBeenCalledWith('/u/b/notes')
   })
 
   it('does nothing for the current or a missing workspace', async () => {
     await openMenu()
     await act(async () => press(row('ACME')))
     await act(async () => press(row('gone')))
-    expect(service.setPath).not.toHaveBeenCalled()
+    expect(service.open).not.toHaveBeenCalled()
   })
 
   it('offers no remove button on the current workspace', async () => {
@@ -89,7 +91,7 @@ describe('WorkspaceMenu', () => {
     await act(async () =>
       press(screen.getByLabelText('Remove gone from recent workspaces')),
     )
-    expect(service.forgetRecent).toHaveBeenCalledWith('/u/c/gone.org')
+    expect(service.forgetRecent).toHaveBeenCalledWith('/u/c/gone')
     expect(screen.queryByText('gone')).toBeNull()
     expect(menu()).not.toBeNull()
   })
@@ -101,7 +103,7 @@ describe('WorkspaceMenu', () => {
     await act(async () => {
       fireEvent.keyDown(notes, { key: 'Delete' })
     })
-    expect(service.forgetRecent).toHaveBeenCalledWith('/u/b/notes.org')
+    expect(service.forgetRecent).toHaveBeenCalledWith('/u/b/notes')
     expect(document.activeElement).toBe(row('gone'))
   })
 
@@ -112,7 +114,7 @@ describe('WorkspaceMenu', () => {
     await act(async () =>
       press(screen.getByLabelText(/notes$/, { selector: '.recent-workspace-reveal' })),
     )
-    expect(service.reveal).toHaveBeenCalledWith('/u/b/notes.org')
+    expect(service.reveal).toHaveBeenCalledWith('/u/b/notes')
     expect(menu()).toBeNull()
   })
 
@@ -123,17 +125,17 @@ describe('WorkspaceMenu', () => {
   })
 
   it('creates a workspace from the Save dialog', async () => {
-    service.pickNewFile.mockResolvedValue('/u/new/fresh.org')
+    service.pickNewFolder.mockResolvedValue('/u/new/Fresh')
     await openMenu()
     await act(async () => press(screen.getByRole('menuitem', { name: /New workspace/ })))
-    expect(service.create).toHaveBeenCalledWith('/u/new/fresh.org')
+    expect(service.create).toHaveBeenCalledWith('/u/new/Fresh')
   })
 
   it('reopens with the error when a switch fails', async () => {
-    service.setPath.mockRejectedValue(new Error('Workspace must be a .org file'))
+    service.open.mockRejectedValue(new Error('This folder holds no .org file'))
     await openMenu()
     await act(async () => press(row('notes')))
     expect(menu()).not.toBeNull()
-    expect(screen.getByRole('alert').textContent).toContain('must be a .org file')
+    expect(screen.getByRole('alert').textContent).toContain('holds no .org file')
   })
 })

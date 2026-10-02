@@ -68,7 +68,7 @@ export function createWorkspaceSession(
   build: string,
   startSemantic?: StartSemanticIndex,
 ): WorkspaceSession {
-  let status: WorkspaceStatus = { path: null, status: 'not_configured' }
+  let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
 
   const load = (db: Database, content: string) =>
@@ -89,11 +89,13 @@ export function createWorkspaceSession(
     // directory may have this workspace open already (./workspace-lock.ts).
     const lock = acquireWorkspaceLock(orgPath)
     if (!lock.held) {
-      status = { path: orgPath, status: 'in_use' }
+      status = { path: orgPath, dir: next.dir, status: 'in_use' }
       return
     }
 
-    const dir = workspaceIndexDir(appDataDir, orgPath)
+    // `dir` here is the workspace's INDEX folder in app data; the
+    // workspace folder itself is `next.dir` (docs/plans/workspace-vault.md).
+    const dir = workspaceIndexDir(appDataDir, next.dir ?? orgPath, orgPath)
     if (request.adoptLegacy === true) adoptLegacyIndex(appDataDir, dir)
     const opened = openWorkspaceIndex(dir, orgPath, { load, build, rebuild: request.rebuild === true })
     if (!opened.ok) {
@@ -105,7 +107,7 @@ export function createWorkspaceSession(
       } catch {
         // Nothing further to try.
       }
-      status = { path: orgPath, status: 'unreadable' }
+      status = { path: orgPath, dir: next.dir, status: 'unreadable' }
       lock.release()
       return
     }

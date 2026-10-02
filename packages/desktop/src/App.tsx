@@ -522,7 +522,7 @@ export default function App() {
   useEffect(() => {
     workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {
       console.error('Failed to load workspace status:', err)
-      setWorkspaceStatus({ path: null, status: 'not_configured' })
+      setWorkspaceStatus({ path: null, dir: null, status: 'not_configured' })
     })
   }, [])
 

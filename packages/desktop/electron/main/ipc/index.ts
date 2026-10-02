@@ -14,14 +14,16 @@ import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import {
+  adoptWorkspace,
   createWorkspace,
   forgetRecentWorkspace,
   listRecentWorkspaces,
   openUrl,
+  openWorkspaceDir,
+  pickAdoptionParent,
   pickExistingWorkspace,
-  pickNewWorkspaceFile,
+  pickNewWorkspaceFolder,
   revealWorkspace,
-  setWorkspacePath,
   type WorkspaceStatus,
 } from '../workspace.js'
 
@@ -31,8 +33,8 @@ export interface IpcDeps {
   appDataDir: string
   getWorkspaceStatus: () => WorkspaceStatus
   getOrgPath: () => string
-  /** Open another workspace in place of the current one. */
-  switchWorkspace: (path: string) => void
+  /** Open another workspace folder in place of the current one. */
+  switchWorkspace: (dir: string) => void
 }
 
 export function registerIpc(deps: IpcDeps): void {
@@ -67,11 +69,14 @@ export function registerIpc(deps: IpcDeps): void {
 
   ipcMain.handle('aleph:get_org_path', () => deps.getOrgPath())
   ipcMain.handle('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
-  ipcMain.handle('aleph:set_workspace_path', (_e, path: string) =>
-    setWorkspacePath(deps.appDataDir, path, deps.switchWorkspace),
+  ipcMain.handle('aleph:open_workspace_dir', (_e, dir: string) =>
+    openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace),
   )
-  ipcMain.handle('aleph:create_workspace', (_e, path: string) =>
-    createWorkspace(deps.appDataDir, path, deps.switchWorkspace),
+  ipcMain.handle('aleph:create_workspace', (_e, dir: string) =>
+    createWorkspace(deps.appDataDir, dir, deps.switchWorkspace),
+  )
+  ipcMain.handle('aleph:adopt_workspace', (_e, file: string, destParent: string | null) =>
+    adoptWorkspace(deps.appDataDir, file, destParent, deps.switchWorkspace),
   )
   ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
@@ -82,7 +87,8 @@ export function registerIpc(deps: IpcDeps): void {
   )
   ipcMain.handle('aleph:open_url', (_e, url: string) => openUrl(url))
   ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
-  ipcMain.handle('aleph:pick_new_workspace_file', () => pickNewWorkspaceFile())
+  ipcMain.handle('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
+  ipcMain.handle('aleph:pick_adoption_parent', () => pickAdoptionParent())
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium draws natively — scrollbars, and the popup a native

@@ -3,7 +3,7 @@
 // beside it that shows the file in Finder.
 
 import { expect, test } from '@playwright/test'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchWith } from './workspace.js'
 
@@ -18,12 +18,14 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    // A second recent workspace, read when the menu opens.
-    const other = join(ws.dir, 'other.org')
-    writeFileSync(other, ORG, 'utf8')
+    // A second recent workspace, read when the menu opens: a folder of its
+    // own, since a second root .org would make the first one ambiguous.
+    const other = join(ws.dir, 'other')
+    mkdirSync(other)
+    writeFileSync(join(other, 'other.org'), ORG, 'utf8')
     const configPath = join(ws.dir, 'userdata', 'config.json')
     const config = JSON.parse(readFileSync(configPath, 'utf8'))
-    writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspacePath, other] }), 'utf8')
+    writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')
     // Finder stays shut: the main process records the call.
     await app.evaluate(({ shell }) => {
       shell.showItemInFolder = (p: string) => { (globalThis as { revealed?: string }).revealed = p }

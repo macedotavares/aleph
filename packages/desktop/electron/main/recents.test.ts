@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAX_RECENTS, canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
-import { loadConfig, saveConfig } from './config.js'
+import { legacyWorkspaceFile, loadConfig, saveConfig } from './config.js'
 
 let dir: string
 
@@ -77,18 +77,29 @@ describe('describeRecents', () => {
 })
 
 describe('config', () => {
-  it('loads a config written before recents existed', () => {
+  it('reads no workspace from a config written before folders', () => {
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ workspacePath: '/x/a.org' }))
-    expect(loadConfig(dir)).toEqual({ workspacePath: '/x/a.org', recentWorkspaces: [] })
+    expect(loadConfig(dir)).toBeNull()
   })
 
-  it("still reads the Tauri build's snake_case field", () => {
+  it('offers the pre-folder file for adoption, camelCase or the Tauri snake_case', () => {
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ workspacePath: '/x/a.org' }))
+    expect(legacyWorkspaceFile(dir)).toBe('/x/a.org')
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ workspace_path: '/x/a.org' }))
-    expect(loadConfig(dir)?.workspacePath).toBe('/x/a.org')
+    expect(legacyWorkspaceFile(dir)).toBe('/x/a.org')
+  })
+
+  it('offers no adoption once a folder is configured', () => {
+    writeFileSync(
+      join(dir, 'config.json'),
+      JSON.stringify({ workspaceDir: '/x/a', workspacePath: '/x/a.org' }),
+    )
+    expect(legacyWorkspaceFile(dir)).toBeNull()
+    expect(loadConfig(dir)?.workspaceDir).toBe('/x/a')
   })
 
   it('round-trips the recent list', () => {
-    const cfg = { workspacePath: '/x/a.org', recentWorkspaces: ['/x/a.org', '/y/b.org'] }
+    const cfg = { workspaceDir: '/x/a', recentWorkspaces: ['/x/a', '/y/b'] }
     saveConfig(dir, cfg)
     expect(loadConfig(dir)).toEqual(cfg)
   })
@@ -96,8 +107,8 @@ describe('config', () => {
   it('drops junk entries from a hand-edited list', () => {
     writeFileSync(
       join(dir, 'config.json'),
-      JSON.stringify({ workspacePath: '/x/a.org', recentWorkspaces: ['/x/a.org', 3, '', null] }),
+      JSON.stringify({ workspaceDir: '/x/a', recentWorkspaces: ['/x/a', 3, '', null] }),
     )
-    expect(loadConfig(dir)?.recentWorkspaces).toEqual(['/x/a.org'])
+    expect(loadConfig(dir)?.recentWorkspaces).toEqual(['/x/a'])
   })
 })

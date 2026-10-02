@@ -11,7 +11,7 @@ import path from 'node:path'
 import { registerIpc } from './ipc/index.js'
 import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
-import { resolveWorkspace } from './workspace.js'
+import { resolveWorkspace, statusForDir } from './workspace.js'
 import { createWorkspaceSession, type StartSemanticIndex, type WorkspaceSession } from './workspace-session.js'
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
@@ -213,7 +213,7 @@ function bootstrap(): void {
     appDataDir,
     getWorkspaceStatus: () => current.getStatus(),
     getOrgPath: () => current.getOrgPath(),
-    switchWorkspace: (p: string) => reopenWorkspace(s => s.open({ path: p, status: 'ready' })),
+    switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),
   })
 }
 
