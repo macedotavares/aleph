@@ -102,6 +102,15 @@ test('a pasted image is a chip whose figure opens by default and collapses on th
     await gotoSection(relaunched, 'Home')
     await expect(relaunched.locator('.file-chip')).toHaveCount(1)
     await expect.poll(() => loaded(relaunched.locator('.attachment-image img'))).toBeGreaterThan(0)
+
+    // Delete on the figure of a row that holds nothing else takes the row
+    // with it; the bytes stay.
+    const figure2 = relaunched.locator('.attachment-image')
+    await figure2.hover()
+    await figure2.locator('.attachment-image-btn[aria-label="Delete"]').click()
+    await expect(relaunched.locator('.file-chip')).toHaveCount(0)
+    await expect.poll(() => orgText(ws.dir)).not.toContain('pasted-')
+    expect(readdirSync(join(ws.dir, 'assets'))).toHaveLength(1)
   } finally {
     await ws.close()
   }

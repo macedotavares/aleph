@@ -506,7 +506,9 @@ deletes from `assets/`.
 - **The figure** is one rendering everywhere: height capped until resized,
   the pointer a magnifier — a click anywhere on the image opens the
   frosted lightbox (Esc or a click closes it) — and on hover, Show in
-  Finder, Delete (the link; the bytes stay) and a right-edge thumb that
+  Finder, Delete (the link; the bytes stay — and a row holding nothing
+  else, no text, children or note, goes with it, one undoable step) and a
+  right-edge thumb that
   drags the width between a minimum and the row's width. Widths persist
   per block and image in SQLite beside graph positions, a local
   convenience.

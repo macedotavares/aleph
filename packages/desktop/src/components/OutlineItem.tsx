@@ -1813,9 +1813,16 @@ export function OutlineItem({
     bump([`block:${item.block.id}`, `children:${parentBlockId}`])
   }, [divRef, liveBlockContent, item.block.id, parentBlockId, bump])
 
-  // The figure's Delete: the link goes from the text, the bytes stay.
+  // The figure's Delete: the link goes from the text, the bytes stay. A
+  // row that holds nothing else — the image its whole text, no children,
+  // no note — goes with it, one undoable step; a row with children stays
+  // as their parent, and a note keeps its row too.
   const removeLink = useCallback(
     (path: string) => {
+      if (soleImage?.path === path && children.length === 0 && blockNote === '') {
+        onDeleteRow()
+        return
+      }
       setChipOverrides(prev => {
         const next = new Map(prev)
         next.delete(path)
@@ -1831,7 +1838,7 @@ export function OutlineItem({
         bump([`block:${item.block.id}`, `children:${parentBlockId}`])
       })()
     },
-    [divRef, liveBlockContent, item.block.id, parentBlockId, bump],
+    [divRef, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
   )
 
   // The figures draw under the text, above the note, live off the editor

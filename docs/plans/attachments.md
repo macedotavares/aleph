@@ -147,7 +147,10 @@ first; `assets/` is created inside it.
    row's top or bottom edge is the gap, drawn with row DnD's accent
    rule, one new sibling row per file; empty space and the + row insert
    at the bottom. Figures and chips are exempt from the marquee, whose
-   shield ate their clicks.
+   shield ate their clicks. And the ninth note: Delete on the figure of
+   a row that holds nothing else — no text beside the link, no
+   children, no note — deletes the row, one undoable step; children
+   keep their parent, a note keeps its row.
 
 2. **A2 — the hands** (✅ shipped 2026-10-02). A file dragged from the
    OS drops onto a row at the pointer's caret, through the paste path
