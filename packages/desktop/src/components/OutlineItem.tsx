@@ -211,6 +211,9 @@ interface OutlineItemProps {
   menuExtras?: MenuExtra[] | undefined
 }
 
+/** What a search node's result row takes away: it is not a tree position. */
+const SEARCH_RESULT = { structural: false } as const
+
 /** Two notes as one, when a merge keeps one block of two (O6). */
 function joinNotes(a: string, b: string): string {
   return a !== '' && b !== '' ? `${a}\n\n${b}` : a || b
@@ -1016,6 +1019,9 @@ export function OutlineItem({
       if (PROTECTED_IDS.has(item.block.id) || atLibraryTop) { ringRowBell(divRef.current); return }
       const prevInfo = ctx.getPrevEditorInfo(item.block.id)
       if (!prevInfo) { ringRowBell(divRef.current); return }
+      // The row above is a listing (the search node's last result): joining
+      // it would write into a node held somewhere else.
+      if (prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.notTreePosition === 'true') { ringRowBell(divRef.current); return }
       isProcessing.current = true
       try {
         // The merge trashes this row's block: not one that is held or
@@ -1090,8 +1096,10 @@ export function OutlineItem({
     // Refused, it shakes the row, as in handleMergeWithPrev.
     const nextInfo = ctx.getNextEditorInfo(item.block.id)
     if (!nextInfo || PROTECTED_IDS.has(nextInfo.blockId)) { ringRowBell(divRef.current); return }
-    // Merging would delete the next row: a Library node goes only by Delete.
-    if (nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.parentBlockId === LIBRARY_BLOCK_ID) { ringRowBell(divRef.current); return }
+    // Merging would delete the next row: a Library node goes only by Delete,
+    // and a listing (a search node's first result) is a node held elsewhere.
+    const nextRow = nextInfo.el.closest<HTMLElement>('.outline-item-row')
+    if (nextRow?.dataset.parentBlockId === LIBRARY_BLOCK_ID || nextRow?.dataset.notTreePosition === 'true') { ringRowBell(divRef.current); return }
     isProcessing.current = true
     try {
       // The merge trashes the next row's block: not one that is held or
@@ -1392,6 +1400,12 @@ export function OutlineItem({
   // take keys from — the editor, the pill hook and `PillWidget` — because a
   // value row at rest is a pill, and a pill that skipped the surface's
   // gestures fell through to tree handlers that no-op without a placement.
+  // A row that lists its block somewhere other than its place in the tree
+  // (a search result, a References entry) and brings no gestures of its
+  // own: Enter, a merge, Tab or a move would act on the block's real place,
+  // or write a row nothing shows. The search node's results did all four.
+  const listingOnly = !decoration.structural && rowGestures === undefined
+  const refuseGesture = () => ringRowBell(divRef.current)
   const onEnterRow = rowGestures?.onEnter
     ? (head: string, tail: string) => rowGestures.onEnter!(head, tail, rowContextRef.current)
     : handleEnter
@@ -1428,20 +1442,22 @@ export function OutlineItem({
     // Tab, Shift+Tab and the two merges are deliberately NOT overridable:
     // there is no sensible field-level reading of "join this value to the
     // one above", and the tree versions already no-op without a placement.
+    // A listing row with no gestures of its own refuses them all, with the
+    // bell: `singleRow` takes Enter and pastes lines as text.
     onEnter: onEnterRow,
     holdSplitTail: rowGestures?.onEnter === undefined,
     onEnterEmpty: rowGestures?.onEnterEmpty ?? handleEnterEmpty,
     onShiftEnter: onShiftEnterRow,
     onAltEnter: () => openNoteRef.current(),
-    onBackspaceEmpty: rowGestures?.onBackspaceEmpty ?? handleBackspaceEmpty,
-    onMergeWithPrev: handleMergeWithPrev,
-    onMergeWithNext: handleMergeWithNext,
-    onTab: handleTab,
-    onShiftTab: handleShiftTab,
-    onMoveUp: onMoveUpRow,
-    onMoveDown: onMoveDownRow,
+    onBackspaceEmpty: rowGestures?.onBackspaceEmpty ?? (listingOnly ? refuseGesture : handleBackspaceEmpty),
+    onMergeWithPrev: listingOnly ? refuseGesture : handleMergeWithPrev,
+    onMergeWithNext: listingOnly ? refuseGesture : handleMergeWithNext,
+    onTab: listingOnly ? refuseGesture : handleTab,
+    onShiftTab: listingOnly ? refuseGesture : handleShiftTab,
+    onMoveUp: listingOnly ? refuseGesture : onMoveUpRow,
+    onMoveDown: listingOnly ? refuseGesture : onMoveDownRow,
     onMultiLinePaste: handleMultiLinePaste,
-    singleRow: atLibraryTop,
+    singleRow: atLibraryTop || listingOnly,
     onToggleTask: taskActions.cmdEnter,
     onTaskPrefix: taskable && taskState === null ? taskActions.typedPrefix : undefined,
     onSearchPrefix: !PROTECTED_IDS.has(item.block.id) && !isSearchKind
@@ -2459,6 +2475,7 @@ export function OutlineItem({
           libraryEntry={isLibraryEntry}
           parentBlockId={parentBlockId}
           dndDisabled={!decoration.draggable}
+          notTreePosition={!decoration.structural}
           onRowContextMenu={handleRowContextMenu}
           layoutId={decoration.motion ? `row:${rowKey}` : undefined}
           bullet={
@@ -2530,6 +2547,7 @@ export function OutlineItem({
       libraryEntry={isLibraryEntry}
       parentBlockId={parentBlockId}
       dndDisabled={!decoration.draggable}
+          notTreePosition={!decoration.structural}
       pillMode={isPill || isVirtualPill}
       {...((isPill && isEditingPill) || isVirtualPill || taskState !== null
         ? {
@@ -2835,6 +2853,9 @@ export function OutlineItem({
               <OutlineItem
                 key={child.block.id}
                 item={child}
+                // A result is the node, shown by the query: its place in the
+                // tree is elsewhere, so it takes no tree gesture here.
+                decorationOverrides={isSearchKind ? SEARCH_RESULT : undefined}
                 parentBlockId={item.block.id}
                 parentKind={item.block.kind}
                 tagContext={childTagContext}

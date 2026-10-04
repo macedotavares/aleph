@@ -46,6 +46,10 @@ interface BlockRowShellProps {
   // the placement and its parent without a service round-trip per row.
   placementId?: string | undefined
   parentBlockId?: string
+  /** The row is a listing of its block (a search result, a References
+   *  entry, a value), not a position in the tree: a neighbour's merge
+   *  must not join it. */
+  notTreePosition?: boolean
 
   // The row's placement is the block's Library entry (O7), wherever the row
   // renders it (a search result can show a node by that entry). Stamped so
@@ -126,6 +130,7 @@ export function BlockRowShell({
   blockId,
   placementId,
   parentBlockId,
+  notTreePosition = false,
   libraryEntry = false,
   propertyValueId,
   propertyId,
@@ -193,6 +198,7 @@ export function BlockRowShell({
         data-placement-id={placementId}
         data-library-entry={libraryEntry ? 'true' : undefined}
         data-parent-block-id={parentBlockId}
+        data-not-tree-position={notTreePosition ? 'true' : undefined}
         data-property-value-id={propertyValueId}
         data-property-id={propertyId}
         data-dnd-disabled={dndDisabled ? 'true' : undefined}

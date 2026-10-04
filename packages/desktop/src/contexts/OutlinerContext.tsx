@@ -103,6 +103,21 @@ function getFocusables(container: HTMLDivElement): HTMLDivElement[] {
 }
 
 /**
+ * The row of `blockId` among `focusables`: the focused one when it shows
+ * that block, since a block can be on screen twice (a clone, a search
+ * result beside the node itself) and the gesture comes from the row that
+ * has focus. The first other one otherwise. The hoisted title never counts.
+ */
+function rowIndexOf(focusables: HTMLDivElement[], blockId: string): number {
+  const active = document.activeElement
+  if (active instanceof HTMLDivElement && active.dataset.blockId === blockId && active.dataset.titleRow === undefined) {
+    const at = focusables.indexOf(active)
+    if (at >= 0) return at
+  }
+  return focusables.findIndex((el) => el.dataset.blockId === blockId && el.dataset.titleRow === undefined)
+}
+
+/**
  * The rows either side of focus, as indexes into `focusables`. Focus is
  * usually on a row; it can also be on something in the outline that is not
  * one — the + row of a field whose last value was just removed — and then its
@@ -329,7 +344,7 @@ export function OutlinerProvider({
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
       const focusables = getFocusables(containerRef.current)
-      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId && el.dataset.titleRow === undefined)
+      const idx = rowIndexOf(focusables, blockId)
       if (idx <= 0) return null
       const el = focusables[idx - 1]
       if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null
@@ -342,7 +357,7 @@ export function OutlinerProvider({
     (blockId: string): EditorInfo | null => {
       if (!containerRef.current) return null
       const focusables = getFocusables(containerRef.current)
-      const idx = focusables.findIndex((el) => el.dataset.blockId === blockId && el.dataset.titleRow === undefined)
+      const idx = rowIndexOf(focusables, blockId)
       if (idx < 0 || idx >= focusables.length - 1) return null
       const el = focusables[idx + 1]
       if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null

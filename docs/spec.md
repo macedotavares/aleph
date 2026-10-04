@@ -1137,7 +1137,12 @@ levels, tag blocks, definitions, containers, trashed blocks and value blocks
 with no place. They are sorted by last edit, newest first, up to 200 — and
 by closeness when a meaning clause is present, scored rows first. Each
 result is the node itself (its Library entry when filed), with its checkbox
-and tags, editable in place. An empty query returns nothing.
+and tags, editable in place. Its place in the tree is elsewhere, so a tree
+gesture on it (Enter, Tab, Shift+Tab, a merge by Backspace or Delete, a move
+by Cmd+Shift+↑/↓) rings the visual bell and changes nothing, and the rows
+beside the results can't merge into them; Shift+Enter still makes a child
+of the node, and pasted lines land in the row as text. An empty query
+returns nothing.
 
 **Live results**: a search node on screen runs its query again after any
 write, wherever it was made. A collapsed one waits until the writes pause,
