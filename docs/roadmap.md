@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30. Next: S1, semantic search's evaluation; X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. Next: P2–P3, saves that write what changed; X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 → P3 → U3b
 ```
 
 Rationale:
@@ -431,8 +431,9 @@ way.
 3. **S3** (✅ shipped 2026-09-30; its write-up is archived). Cmd+F shows
    Matches and By meaning
    ([`plans/s3-search-box.md`](./plans/s3-search-box.md)).
-4. **S4 — Meaning in search nodes** (S). A criterion that matches by
-   meaning.
+4. **S4** (✅ shipped 2026-10-04; its write-up is archived). The Meaning
+   criterion in search nodes
+   ([`plans/s4-meaning-in-search-nodes.md`](./plans/s4-meaning-in-search-nodes.md)).
 
 ### Parked in phase 1
 

@@ -231,3 +231,46 @@ describe('shape clause round-trip', () => {
     expect(draftToQuery(draft, keyById)).toEqual(query)
   })
 })
+
+// The meaning clause (S4): its text and window survive the round-trip, a
+// stored Not around one loads as the clause itself (the save refuses the
+// negation), and an absent count hydrates to the default.
+import { MEANING_DEFAULT_COUNT } from '@aleph/shared'
+
+describe('a meaning clause round-trip', () => {
+  it('keeps the text and the count through hydrate → save', () => {
+    const q: SearchQuery = {
+      filter: { kind: 'all', children: [{ kind: 'meaning', text: 'receitas de bacalhau', count: 40 }] },
+    }
+    const draft = queryToDraft(q, idByKey)
+    expect(draft.clauses).toEqual([
+      expect.objectContaining({ kind: 'meaning', text: 'receitas de bacalhau', count: 40 }),
+    ])
+    const saved = draftToQuery(draft, keyById)
+    expect((saved.filter as { children: unknown[] }).children).toEqual([
+      { kind: 'meaning', text: 'receitas de bacalhau', count: 40 },
+    ])
+  })
+
+  it('hydrates an absent count to the default, and writes it out', () => {
+    const q: SearchQuery = { filter: { kind: 'all', children: [{ kind: 'meaning', text: 'jantar' }] } }
+    const draft = queryToDraft(q, idByKey)
+    expect(draft.clauses[0]).toMatchObject({ count: MEANING_DEFAULT_COUNT })
+    const saved = draftToQuery(draft, keyById)
+    expect((saved.filter as { children: unknown[] }).children).toEqual([
+      { kind: 'meaning', text: 'jantar', count: MEANING_DEFAULT_COUNT },
+    ])
+  })
+
+  it('loads a stored Not around one as the clause itself', () => {
+    const q: SearchQuery = {
+      filter: { kind: 'all', children: [{ kind: 'not', child: { kind: 'meaning', text: 'jantar', count: 25 } }] },
+    }
+    const draft = queryToDraft(q, idByKey)
+    expect(draft.clauses[0]).toMatchObject({ kind: 'meaning', text: 'jantar', not: false })
+    const saved = draftToQuery(draft, keyById)
+    expect((saved.filter as { children: unknown[] }).children).toEqual([
+      { kind: 'meaning', text: 'jantar', count: 25 },
+    ])
+  })
+})

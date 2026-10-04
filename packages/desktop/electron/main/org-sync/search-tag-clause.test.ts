@@ -29,14 +29,14 @@ const SOURCE =
   '*** Plain\n' +
   heading(3, 'shelf', SEARCH, ':KIND: search\n')
 
-function withCtx<T>(fn: (ctx: Ctx) => T): T {
+async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-searchtags-'))
   try {
     const db = openDatabase(dir)
     try {
       const ctx: Ctx = { db, requestOrgSync: () => {} }
       loadWorkspace(db, SOURCE)
-      return fn(ctx)
+      return await fn(ctx)
     } finally {
       db.close()
     }
@@ -45,9 +45,9 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-function run(filter: FilterNode): string[] {
-  return withCtx((ctx) =>
-    executeSearchQuery(ctx, SEARCH, { filter })
+function run(filter: FilterNode): Promise<string[]> {
+  return withCtx(async (ctx) =>
+    (await executeSearchQuery(ctx, SEARCH, { filter }))
       .map((r) => r.block.content)
       .sort(),
   )
@@ -56,31 +56,31 @@ function run(filter: FilterNode): string[] {
 const tag = (op: TagOp, tags: string[] = []): FilterNode => ({ kind: 'tag', op, tags })
 
 describe('a tag clause', () => {
-  it('"is one of" matches a block carrying any of the tags', () => {
-    expect(run(tag('has-any', ['album']))).toEqual(['Album', 'Both'])
-    expect(run(tag('has-any', ['album', 'book']))).toEqual(['Album', 'Book', 'Both'])
+  it('"is one of" matches a block carrying any of the tags', async () => {
+    expect(await run(tag('has-any', ['album']))).toEqual(['Album', 'Both'])
+    expect(await run(tag('has-any', ['album', 'book']))).toEqual(['Album', 'Book', 'Both'])
   })
 
-  it('"is all of" needs every tag', () => {
-    expect(run(tag('has-all', ['album', 'book']))).toEqual(['Both'])
+  it('"is all of" needs every tag', async () => {
+    expect(await run(tag('has-all', ['album', 'book']))).toEqual(['Both'])
   })
 
-  it('"is none of" is the negated "is one of"', () => {
-    expect(run({ kind: 'not', child: tag('has-any', ['album']) })).toEqual(['Book', 'Plain'])
+  it('"is none of" is the negated "is one of"', async () => {
+    expect(await run({ kind: 'not', child: tag('has-any', ['album']) })).toEqual(['Book', 'Plain'])
   })
 
-  it('"has a tag" / "has no tag" ignore the list', () => {
-    expect(run(tag('exists'))).toEqual(['Album', 'Book', 'Both'])
-    expect(run(tag('not-exists', ['album']))).toEqual(['Plain'])
+  it('"has a tag" / "has no tag" ignore the list', async () => {
+    expect(await run(tag('exists'))).toEqual(['Album', 'Book', 'Both'])
+    expect(await run(tag('not-exists', ['album']))).toEqual(['Plain'])
   })
 
-  it('an empty list matches nothing for "one of" and everything for "all of"', () => {
-    expect(run(tag('has-any'))).toEqual([])
-    expect(run(tag('has-all'))).toEqual(['Album', 'Book', 'Both', 'Plain'])
+  it('an empty list matches nothing for "one of" and everything for "all of"', async () => {
+    expect(await run(tag('has-any'))).toEqual([])
+    expect(await run(tag('has-all'))).toEqual(['Album', 'Book', 'Both', 'Plain'])
   })
 
-  it('the legacy single-tag shape still reads as "is one of"', () => {
-    expect(run({ kind: 'tag', tag: 'book' })).toEqual(['Book', 'Both'])
+  it('the legacy single-tag shape still reads as "is one of"', async () => {
+    expect(await run({ kind: 'tag', tag: 'book' })).toEqual(['Book', 'Both'])
   })
 })
 
@@ -102,14 +102,14 @@ const SYSTEM =
   '****** five\n'
 
 describe('the workspace\'s own structure', () => {
-  it('is left out of results, and the user\'s blocks inside it are not', () => {
+  it('is left out of results, and the user\'s blocks inside it are not', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'aleph-searchsys-'))
     try {
       const db = openDatabase(dir)
       try {
         const ctx: Ctx = { db, requestOrgSync: () => {} }
         loadWorkspace(db, SYSTEM)
-        const hits = executeSearchQuery(ctx, SEARCH, { filter: tag('not-exists') })
+        const hits = (await executeSearchQuery(ctx, SEARCH, { filter: tag('not-exists') }))
           .map((r) => r.block.content)
           .sort()
         expect(hits).toEqual(['Plain', 'Written today', 'five'])
@@ -123,8 +123,8 @@ describe('the workspace\'s own structure', () => {
 })
 
 describe('renaming or deleting a tag named in a list', () => {
-  it('rewrites every query naming it, in either shape', () => {
-    const [listed, legacy] = withCtx((ctx) => {
+  it('rewrites every query naming it, in either shape', async () => {
+    const [listed, legacy] = await withCtx((ctx) => {
       setSearchQuery(ctx, SEARCH, {
         filter: { kind: 'all', children: [tag('has-all', ['album', 'book'])] },
       })
@@ -141,8 +141,8 @@ describe('renaming or deleting a tag named in a list', () => {
     expect(legacy?.filter).toEqual({ kind: 'tag', tag: 'novel' })
   })
 
-  it('counts a query naming it in a list', () => {
-    const usage = withCtx((ctx) => {
+  it('counts a query naming it in a list', async () => {
+    const usage = await withCtx((ctx) => {
       setSearchQuery(ctx, SEARCH, { filter: tag('has-any', ['book', 'album']) })
       return getTagUsage(ctx, 'album')
     })

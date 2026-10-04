@@ -3,8 +3,8 @@
 // turns a filter into a list of `BlockWithPlacement` rows for the
 // outliner to render as children of the search node.
 
-import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, TAGS_BLOCK_ID, tagFilterParts } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, holdsMeaningClause, meaningUnderNot, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -142,24 +142,24 @@ const VALUE_MENTIONS_SQL =
  * returned fragment — the caller splices that fragment into a larger
  * statement and must preserve the order.
  */
-export function translate(node: FilterNode, params: string[]): string {
+export function translate(node: FilterNode, params: string[], meaning?: MeaningResolution): string {
   switch (node.kind) {
     case 'all': {
       if (node.children.length === 0) {
         return '1=1'
       }
-      const parts = node.children.map((c) => translate(c, params))
+      const parts = node.children.map((c) => translate(c, params, meaning))
       return `(${parts.join(' AND ')})`
     }
     case 'any': {
       if (node.children.length === 0) {
         return '1=0'
       }
-      const parts = node.children.map((c) => translate(c, params))
+      const parts = node.children.map((c) => translate(c, params, meaning))
       return `(${parts.join(' OR ')})`
     }
     case 'not': {
-      const inner = translate(node.child, params)
+      const inner = translate(node.child, params, meaning)
       return `NOT (${inner})`
     }
     case 'tag': {
@@ -233,7 +233,106 @@ export function translate(node: FilterNode, params: string[]): string {
       return taskSql(node.state)
     case 'shape':
       return shapeSql(node.shape)
+    case 'meaning': {
+      // The pre-pass resolved the clause against the semantic index; with
+      // nothing resolved (no worker, an empty text) it matches nothing.
+      const ids = meaning?.ids.get(node) ?? []
+      if (ids.length === 0) return '1=0'
+      params.push(...ids)
+      return `b.id IN (${ids.map(() => '?').join(', ')})`
+    }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Meaning criterion (S4, docs/plans/s4-meaning-in-search-nodes.md)
+// ---------------------------------------------------------------------------
+
+/** The candidate pool a meaning clause asks the worker for. */
+const MEANING_POOL_LIMIT = 1000
+
+/** What the pre-pass resolved: per clause the ids its SQL admits, per
+ * matched block its score (the best, when clauses overlap), and the
+ * tightest root-level window, which cuts the result after the other
+ * clauses have filtered. */
+export interface MeaningResolution {
+  ids: Map<FilterNode, string[]>
+  scores: Map<string, number>
+  rootCount: number | null
+}
+
+/** A meaning clause's window, clamped to something the pool can serve. */
+function meaningCount(node: Extract<FilterNode, { kind: 'meaning' }>): number {
+  const raw = node.count ?? MEANING_DEFAULT_COUNT
+  if (!Number.isFinite(raw)) return MEANING_DEFAULT_COUNT
+  return Math.min(Math.max(Math.floor(raw), 1), MEANING_POOL_LIMIT)
+}
+
+/**
+ * Ask the semantic index for each meaning clause's candidates. A clause at
+ * the root (the root itself, or a child of a root `all`) admits the whole
+ * pool and cuts the final list to its count instead, so the window lands
+ * after the other clauses have filtered — "the 25 tasks closest to
+ * cooking". Anywhere else (a root `any`'s arm, a nested group) the window
+ * lands here, on the pool itself. Null when the tree holds no meaning
+ * clause, the fast path.
+ */
+async function resolveMeaningClauses(ctx: Ctx, root: FilterNode): Promise<MeaningResolution | null> {
+  type MeaningNode = Extract<FilterNode, { kind: 'meaning' }>
+  const found: Array<{ node: MeaningNode; atRoot: boolean }> = []
+  const collect = (node: FilterNode): void => {
+    switch (node.kind) {
+      case 'meaning':
+        found.push({ node, atRoot: false })
+        return
+      case 'all':
+      case 'any':
+        node.children.forEach(collect)
+        return
+      case 'not':
+        collect(node.child)
+        return
+      default:
+        return
+    }
+  }
+  if (root.kind === 'meaning') {
+    found.push({ node: root, atRoot: true })
+  } else if (root.kind === 'all') {
+    for (const child of root.children) {
+      if (child.kind === 'meaning') found.push({ node: child, atRoot: true })
+      else collect(child)
+    }
+  } else {
+    collect(root)
+  }
+  if (found.length === 0) return null
+
+  const resolution: MeaningResolution = { ids: new Map(), scores: new Map(), rootCount: null }
+  for (const { node, atRoot } of found) {
+    const text = node.text?.trim() ?? ''
+    let hits: SemanticHit[] = []
+    if (text !== '' && ctx.semantic !== undefined) {
+      try {
+        hits = await ctx.semantic.search(text, MEANING_POOL_LIMIT)
+      } catch (err) {
+        // A worker that is down answers like an empty index; the panel's
+        // status line says why.
+        console.error('[search] the semantic index did not answer', err)
+      }
+    }
+    const count = meaningCount(node)
+    const taken = atRoot ? hits : hits.slice(0, count)
+    resolution.ids.set(node, taken.map((h) => h.blockId))
+    for (const h of taken) {
+      const held = resolution.scores.get(h.blockId)
+      if (held === undefined || h.score > held) resolution.scores.set(h.blockId, h.score)
+    }
+    if (atRoot) {
+      resolution.rootCount = Math.min(resolution.rootCount ?? Infinity, count)
+    }
+  }
+  return resolution
 }
 
 /**
@@ -611,6 +710,10 @@ export function getSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
 }
 
 export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): void {
+  if (query.filter !== null && query.filter !== undefined && meaningUnderNot(query.filter)) {
+    // Decided with S4: "far in meaning" has no edge a user could predict.
+    throw AppError.invalidInput('a meaning clause cannot sit under Not')
+  }
   const now = nowMs()
   let json: string
   try {
@@ -658,11 +761,11 @@ const SYSTEM_BLOCK_EXCLUSION_SQL = `
            AND b.id NOT IN (SELECT id FROM property_definitions)
            AND COALESCE(b.kind, '') NOT IN (${CONTAINER_KINDS.map(quote).join(', ')})`
 
-export function executeSearchQuery(
+export async function executeSearchQuery(
   ctx: Ctx,
   blockId: string,
   query: SearchQuery,
-): BlockWithPlacement[] {
+): Promise<BlockWithPlacement[]> {
   // Collect the search node and its ancestors so they're excluded from the
   // result set — otherwise a search node living under Library could list
   // itself, creating visual recursion.
@@ -701,14 +804,29 @@ export function executeSearchQuery(
     return []
   }
 
+  // A meaning clause under Not never matches (refused at save; only an
+  // edit outside Aleph writes one). Structural, because NOT(an empty IN)
+  // would match everything instead.
+  if (meaningUnderNot(filter)) {
+    console.error('[search] a meaning clause under Not matches nothing')
+    return []
+  }
+
+  // Meaning clauses resolve against the semantic index before the SQL
+  // runs; every other query skips the round-trip.
+  const meaning = await resolveMeaningClauses(ctx, filter)
+
   // Stored queries name properties by key; the compiler works in ids.
   // Resolve once here so `translate` stays a pure AST → SQL function.
   resolvePropertyKeys(ctx.db, filter)
 
   const params: string[] = []
-  const whereSql = translate(filter, params)
+  const whereSql = translate(filter, params, meaning ?? undefined)
 
   const limit = Math.min(Math.max(query.limit ?? DEFAULT_SEARCH_LIMIT, 1), 1000)
+  // With a meaning clause the score decides the final order and the window
+  // cuts last, so the SQL fetches up to the cap and the cut lands below.
+  const fetchLimit = meaning === null ? limit : 1000
 
   // Trailing positional params: LIBRARY_BLOCK_ID for canonical-placement
   // ordering, then the limit. Excluded IDs use `IN (?, ?, ...)`.
@@ -746,13 +864,13 @@ export function executeSearchQuery(
     bound.push(id)
   }
   bound.push(...params)
-  bound.push(limit)
+  bound.push(fetchLimit)
 
   // Raw mode: the SELECT list repeats column names across `b` and `p`
   // (`id`, `created_at`), which an object-keyed row would collapse.
   const rows = ctx.db.prepare(sql).raw().all(...bound) as unknown[][]
 
-  return rows.map((row) => {
+  const results = rows.map((row) => {
     const placementCount = row[11] as number
     const propValueRefs = row[12] as number
     const tagsCsv = row[13] as string | null
@@ -783,4 +901,19 @@ export function executeSearchQuery(
       ancestors: [],
     }
   })
+
+  if (meaning === null) return results
+
+  // A ranked criterion ranks its results: scored rows first, closest
+  // first; the rest keep the SQL's newest-edit order (the sort is stable).
+  results.sort((x, y) => {
+    const sx = meaning.scores.get(x.block.id)
+    const sy = meaning.scores.get(y.block.id)
+    if (sx !== undefined && sy !== undefined) return sy - sx
+    if (sx !== undefined) return -1
+    if (sy !== undefined) return 1
+    return 0
+  })
+  const cut = Math.min(limit, meaning.rootCount ?? limit)
+  return results.slice(0, cut)
 }

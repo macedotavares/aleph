@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
-import { tagFilterParts } from '@aleph/shared'
+import { MEANING_DEFAULT_COUNT, tagFilterParts } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
+import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -39,6 +40,9 @@ export type ClauseDraft =
     }
   | { id: string; kind: 'relation'; relation: SearchRelation; target: string; not: boolean }
   | { id: string; kind: 'text'; text: string; exact: boolean; not: boolean }
+  // A meaning clause offers no Not (decided with S4: "far in meaning" has
+  // no edge a user could predict), so its draft keeps `not` false.
+  | { id: string; kind: 'meaning'; text: string; count: number; not: boolean }
   | { id: string; kind: 'task'; state: TaskFilterState; not: boolean }
   | { id: string; kind: 'shape'; shape: ShapeFilter; not: boolean }
   | {
@@ -80,6 +84,14 @@ function clauseToFilter(
   } else if (c.kind === 'text') {
     if (c.text.trim() === '') return null
     inner = { kind: 'text', text: c.text.trim(), ...(c.exact ? { exact: true } : {}) }
+  } else if (c.kind === 'meaning') {
+    if (c.text.trim() === '') return null
+    const count = Number.isFinite(c.count) && c.count >= 1
+      ? Math.min(Math.floor(c.count), 1000)
+      : MEANING_DEFAULT_COUNT
+    // Written out even at the default, so the `:QUERY:` line reads whole.
+    inner = { kind: 'meaning', text: c.text.trim(), count }
+    return inner
   } else if (c.kind === 'task') {
     inner = { kind: 'task', state: c.state }
   } else if (c.kind === 'shape') {
@@ -176,6 +188,11 @@ function filterToClause(
   }
   if (inner.kind === 'text') {
     return { id: nextDraftId(), kind: 'text', text: inner.text, exact: inner.exact ?? false, not }
+  }
+  if (inner.kind === 'meaning') {
+    // A Not around it (only an edit outside Aleph writes one) matches
+    // nothing until saved again; the draft shows the clause itself.
+    return { id: nextDraftId(), kind: 'meaning', text: inner.text, count: inner.count ?? MEANING_DEFAULT_COUNT, not: false }
   }
   if (inner.kind === 'task') {
     return { id: nextDraftId(), kind: 'task', state: inner.state, not }
@@ -753,6 +770,13 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
               </DashedAddButton>
               <DashedAddButton
                 onClick={() =>
+                  addClause({ id: nextDraftId(), kind: 'meaning', text: '', count: MEANING_DEFAULT_COUNT, not: false })
+                }
+              >
+                + Meaning
+              </DashedAddButton>
+              <DashedAddButton
+                onClick={() =>
                   addClause({
                     id: nextDraftId(),
                     kind: 'time',
@@ -777,8 +801,29 @@ export function SearchSetupPanel({ blockId, placementId }: SearchSetupPanelProps
                 + Shape
               </DashedAddButton>
             </div>
+            {draft.clauses.some((c) => c.kind === 'meaning') && <SemanticIndexNote />}
           </div>
       </CollapsibleBody>
+    </div>
+  )
+}
+
+/**
+ * What the semantic index can answer right now, under a meaning clause:
+ * nothing while it is healthy and full, the Cmd+F line while it fills, and
+ * the error when the worker is gone.
+ */
+function SemanticIndexNote() {
+  const status = useSemanticStatus()
+  if (status === null || status.model === null) return null
+  if (status.error !== null) {
+    return <div className="search-setup-error">Search by meaning is unavailable: {status.error}</div>
+  }
+  const filling = status.total === 0 || status.indexed < status.total || status.indexing
+  if (!filling) return null
+  return (
+    <div className="search-setup-empty">
+      Indexing: {status.indexed.toLocaleString()} of {status.total.toLocaleString()} blocks
     </div>
   )
 }

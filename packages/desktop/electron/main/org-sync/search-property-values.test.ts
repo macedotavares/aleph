@@ -53,7 +53,7 @@ const SOURCE =
   heading(3, 'idade', IDADE, ':TYPE: number\n') +
   heading(3, 'nacionalidade', NACIONALIDADE, ':TYPE: text\n:MULTI: true\n')
 
-function withCtx<T>(fn: (ctx: Ctx) => T): T {
+async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-searchvals-'))
   try {
     const db = openDatabase(dir)
@@ -64,7 +64,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
       db.prepare(
         "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES ('bp-caio', ?, 'idade', '', 'tag', ?, 0, 0)",
       ).run(CAIO, IDADE)
-      return fn(ctx)
+      return await fn(ctx)
     } finally {
       db.close()
     }
@@ -73,7 +73,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-function people(key: string, op: PropertyOp, values: TypedValue[] = []): string[] {
+function people(key: string, op: PropertyOp, values: TypedValue[] = []): Promise<string[]> {
   const filter: FilterNode = {
     kind: 'all',
     children: [
@@ -81,8 +81,8 @@ function people(key: string, op: PropertyOp, values: TypedValue[] = []): string[
       { kind: 'property', key, op, values },
     ],
   }
-  return withCtx((ctx) =>
-    executeSearchQuery(ctx, SEARCH, { filter }).map((r) => r.block.content).sort(),
+  return withCtx(async (ctx) =>
+    (await executeSearchQuery(ctx, SEARCH, { filter })).map((r) => r.block.content).sort(),
   )
 }
 
@@ -90,42 +90,42 @@ const num = (raw: string): TypedValue => ({ type: 'number', raw, refBlockId: nul
 const text = (raw: string): TypedValue => ({ type: 'text', raw, refBlockId: null })
 
 describe('a property clause', () => {
-  it('"is set" needs a value with something in it', () => {
-    expect(people('idade', 'exists')).toEqual(['Ana', 'Duda', 'Eva'])
+  it('"is set" needs a value with something in it', async () => {
+    expect(await people('idade', 'exists')).toEqual(['Ana', 'Duda', 'Eva'])
   })
 
-  it('"is not set" takes empty rows and empty values', () => {
-    expect(people('idade', 'not-exists')).toEqual(['Bea', 'Caio'])
+  it('"is not set" takes empty rows and empty values', async () => {
+    expect(await people('idade', 'not-exists')).toEqual(['Bea', 'Caio'])
   })
 
-  it('compares numbers against what the cell shows, skipping empty values', () => {
-    expect(people('idade', 'gte', [num('40')])).toEqual(['Duda', 'Eva'])
-    expect(people('idade', 'lt', [num('40')])).toEqual(['Ana'])
-    expect(people('idade', 'eq', [num('45')])).toEqual(['Duda'])
+  it('compares numbers against what the cell shows, skipping empty values', async () => {
+    expect(await people('idade', 'gte', [num('40')])).toEqual(['Duda', 'Eva'])
+    expect(await people('idade', 'lt', [num('40')])).toEqual(['Ana'])
+    expect(await people('idade', 'eq', [num('45')])).toEqual(['Duda'])
   })
 
-  it('"is not" is set and holds none of the values', () => {
-    expect(people('nacionalidade', 'neq', [text('Francesa')])).toEqual(['Bea'])
-    expect(people('idade', 'neq', [num('30')])).toEqual(['Duda', 'Eva'])
+  it('"is not" is set and holds none of the values', async () => {
+    expect(await people('nacionalidade', 'neq', [text('Francesa')])).toEqual(['Bea'])
+    expect(await people('idade', 'neq', [num('30')])).toEqual(['Duda', 'Eva'])
   })
 
-  it('"is one of" / "is all of" match typed text', () => {
-    expect(people('nacionalidade', 'has-any', [text('Portuguesa')])).toEqual(['Ana', 'Bea'])
-    expect(people('nacionalidade', 'has-all', [text('Francesa'), text('Portuguesa')])).toEqual(['Ana'])
+  it('"is one of" / "is all of" match typed text', async () => {
+    expect(await people('nacionalidade', 'has-any', [text('Portuguesa')])).toEqual(['Ana', 'Bea'])
+    expect(await people('nacionalidade', 'has-all', [text('Francesa'), text('Portuguesa')])).toEqual(['Ana'])
   })
 })
 
 describe('a value typed into after it was made', () => {
-  it('takes its text as the label, so the drawer is not left empty', () => {
-    const drawer = withCtx((ctx) => {
+  it('takes its text as the label, so the drawer is not left empty', async () => {
+    const drawer = await withCtx((ctx) => {
       updateBlock(ctx, v(2), '28', null)
       return serializeWorkspace(ctx.db)
     })
     expect(drawer).toContain(`:idade: [[id:${v(2)}][28]]`)
   })
 
-  it('an empty label already in the file is repaired on load', () => {
-    const drawer = withCtx((ctx) => serializeWorkspace(ctx.db))
+  it('an empty label already in the file is repaired on load', async () => {
+    const drawer = await withCtx((ctx) => serializeWorkspace(ctx.db))
     expect(drawer).toContain(`:idade: [[id:${v(3)}][45]]`)
     // A value whose block is empty too has nothing to take.
     expect(drawer).toContain(`:idade: [[id:${v(2)}][]]`)
@@ -133,8 +133,8 @@ describe('a value typed into after it was made', () => {
 })
 
 describe('the value picker\'s counts', () => {
-  it('lists each filled value once, with the blocks carrying it', () => {
-    const [nat, age] = withCtx((ctx) => [
+  it('lists each filled value once, with the blocks carrying it', async () => {
+    const [nat, age] = await withCtx((ctx) => [
       getPropertyValueCounts(ctx, NACIONALIDADE),
       getPropertyValueCounts(ctx, IDADE),
     ])
@@ -151,8 +151,8 @@ describe('the value picker\'s counts', () => {
     ])
   })
 
-  it('each count is what picking that value returns', () => {
-    expect(people('nacionalidade', 'has-any', [text('Portuguesa')])).toHaveLength(2)
-    expect(people('idade', 'eq', [text('45')])).toHaveLength(1)
+  it('each count is what picking that value returns', async () => {
+    expect(await people('nacionalidade', 'has-any', [text('Portuguesa')])).toHaveLength(2)
+    expect(await people('idade', 'eq', [text('45')])).toHaveLength(1)
   })
 })

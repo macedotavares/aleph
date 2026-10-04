@@ -1095,8 +1095,8 @@ property clause names its property by name.
 
 **The panel** under the title is a "Search" disclosure: "Match all | any
 of", the clauses (dragged by a grip to reorder), "No filters yet. Add one
-below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text", "+ Date",
-"+ Task", "+ Shape".
+below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text",
+"+ Meaning", "+ Date", "+ Task", "+ Shape".
 
 **The criteria:**
 
@@ -1114,6 +1114,18 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text", "+ Date",
   linked from, references, against a picked node. Clones count; pins don't.
 - **Text**: "contains" matches every word as a prefix; "contains exactly"
   matches the phrase. Notes are not searched.
+- **Meaning** (S4): the blocks closest in meaning to a text, from the
+  semantic index (§13.6), whatever their words or language. The clause
+  names its window — "the N closest", default 25 — and the window lands
+  after the other clauses have filtered, so `#task` plus meaning "cooking"
+  reads: the 25 tasks closest to cooking. Under "Match any" the arm stands
+  alone, its N closest joining the union. It takes no Not: "far in meaning"
+  has no edge a user could predict, so the save refuses one and a negated
+  clause arriving from the file matches nothing. In the `:QUERY:` JSON it
+  is `{"kind":"meaning","text":"…","count":25}`. While the index fills, the
+  panel shows how far it has got and the list completes itself once a pass
+  settles; without a worker the clause matches nothing and the panel says
+  why.
 - **Date**: Created, Edited or Done; before, after, or in the last N days;
   a day or today.
 - **Task**: is open, is done, is a task, is not done, is not a task.
@@ -1122,7 +1134,8 @@ below." when empty, and "+ Tag", "+ Property", "+ Node", "+ Text", "+ Date",
 
 **Results** leave out the search node and its ancestors, anchors, calendar
 levels, tag blocks, definitions, containers, trashed blocks and value blocks
-with no place. They are sorted by last edit, newest first, up to 200. Each
+with no place. They are sorted by last edit, newest first, up to 200 — and
+by closeness when a meaning clause is present, scored rows first. Each
 result is the node itself (its Library entry when filed), with its checkbox
 and tags, editable in place. An empty query returns nothing.
 
@@ -2508,7 +2521,9 @@ off to bed" comes back for "tired", and for "cansado".
 - **Search** answers over what is indexed so far, with how far indexing has
   got (the `semantic_search` and `semantic_status` channels).
 - **Where it shows**: global search's By meaning group (§13.5, S3, built),
-  and a search-node criterion (S4, to come). The box shows two groups for
+  and the search-node Meaning criterion (§6.7, S4, built): the executor
+  asks the worker for a scored candidate pool, compiles the clause into
+  the one SQL statement, and orders the results by score. The box shows two groups for
   two reasons: in S1, every ranking that fused keyword and meaning scored
   below meaning alone, and a model can't read a name typed as it comes.
 

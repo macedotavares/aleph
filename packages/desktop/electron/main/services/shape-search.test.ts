@@ -31,13 +31,13 @@ ${drawer(SHARED)}*** Leaf
 ${drawer(FILED)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}`
 
-function withCtx<T>(fn: (ctx: Ctx) => T): T {
+async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-shape-search-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
+      return await fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
     }
@@ -47,45 +47,41 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 }
 
 const shape = (s: ShapeFilter): FilterNode => ({ kind: 'shape', shape: s })
-const run = (ctx: Ctx, filter: FilterNode) =>
-  executeSearchQuery(ctx, SEARCH, { filter }).map(r => r.block.content)
+const run = async (ctx: Ctx, filter: FilterNode) =>
+  (await executeSearchQuery(ctx, SEARCH, { filter })).map(r => r.block.content)
 
 describe('the Shape criterion', () => {
-  it('has children: the blocks with rows under them', () => {
-    withCtx((ctx) => {
-      const hits = run(ctx, shape('children'))
+  it('has children: the blocks with rows under them', () =>
+    withCtx(async (ctx) => {
+      const hits = await run(ctx, shape('children'))
       expect(hits).toContain('Parent')
       expect(hits).not.toContain('Leaf')
       expect(hits).not.toContain('Child')
-    })
-  })
+    }))
 
-  it('has no children, under Not', () => {
-    withCtx((ctx) => {
-      const hits = run(ctx, { kind: 'not', child: shape('children') })
+  it('has no children, under Not', () =>
+    withCtx(async (ctx) => {
+      const hits = await run(ctx, { kind: 'not', child: shape('children') })
       expect(hits).toContain('Leaf')
       expect(hits).toContain('Child')
       expect(hits).not.toContain('Parent')
-    })
-  })
+    }))
 
-  it('in more than one place: the block placed twice, and only it', () => {
-    withCtx((ctx) => {
-      const hits = run(ctx, shape('multi-placed'))
+  it('in more than one place: the block placed twice, and only it', () =>
+    withCtx(async (ctx) => {
+      const hits = await run(ctx, shape('multi-placed'))
       expect(hits).toContain('Shared')
       expect(hits).not.toContain('Leaf')
       expect(hits).not.toContain('Parent')
-    })
-  })
+    }))
 
-  it('in more than one place leaves out the Library entry, which filing makes', () => {
-    withCtx((ctx) => {
+  it('in more than one place leaves out the Library entry, which filing makes', () =>
+    withCtx(async (ctx) => {
       const places = ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(FILED)
       expect(places).toBe(2)
-      expect(run(ctx, shape('multi-placed'))).not.toContain('Filed')
-      expect(run(ctx, { kind: 'not', child: shape('multi-placed') })).toContain('Filed')
-    })
-  })
+      expect(await run(ctx, shape('multi-placed'))).not.toContain('Filed')
+      expect(await run(ctx, { kind: 'not', child: shape('multi-placed') })).toContain('Filed')
+    }))
 })
 
 // The places the clone rule counts (TASKS.md, "Places are counted three
@@ -113,13 +109,13 @@ ${drawer(WRAPPER)}***** typed under the clone
 ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${PINNED}][Pinned]]
 `
 
-function withPlaces<T>(fn: (ctx: Ctx) => T): T {
+async function withPlaces<T>(fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-shape-places-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, PLACES)
-      return fn({ db, requestOrgSync: () => {} })
+      return await fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
     }
@@ -129,23 +125,20 @@ function withPlaces<T>(fn: (ctx: Ctx) => T): T {
 }
 
 describe('in more than one place counts what the clone rule counts', () => {
-  it('a pin is no place', () => {
-    withPlaces((ctx) => {
-      expect(run(ctx, shape('multi-placed'))).not.toContain('Pinned')
-    })
-  })
+  it('a pin is no place', () =>
+    withPlaces(async (ctx) => {
+      expect(await run(ctx, shape('multi-placed'))).not.toContain('Pinned')
+    }))
 
-  it('a place under a trashed parent is no place', () => {
-    withPlaces((ctx) => {
-      expect(run(ctx, shape('multi-placed'))).toContain('Binned')
+  it('a place under a trashed parent is no place', () =>
+    withPlaces(async (ctx) => {
+      expect(await run(ctx, shape('multi-placed'))).toContain('Binned')
       trashBlock(ctx, OLD_PARENT)
-      expect(run(ctx, shape('multi-placed'))).not.toContain('Binned')
-    })
-  })
+      expect(await run(ctx, shape('multi-placed'))).not.toContain('Binned')
+    }))
 
-  it("a stand-in's place is the node's", () => {
-    withPlaces((ctx) => {
-      expect(run(ctx, shape('multi-placed'))).toContain('Wrapped')
-    })
-  })
+  it("a stand-in's place is the node's", () =>
+    withPlaces(async (ctx) => {
+      expect(await run(ctx, shape('multi-placed'))).toContain('Wrapped')
+    }))
 })

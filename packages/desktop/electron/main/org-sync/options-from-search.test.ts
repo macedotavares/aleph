@@ -82,12 +82,12 @@ const SOURCE = `* Root
 :END:
 `
 
-function withCtx<T>(fn: (ctx: Ctx, db: ReturnType<typeof openDatabase>) => T): T {
+async function withCtx<T>(fn: (ctx: Ctx, db: ReturnType<typeof openDatabase>) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-optsearch-'))
   try {
     const db = openDatabase(dir)
     try {
-      return fn({ db, requestOrgSync: () => {} }, db)
+      return await fn({ db, requestOrgSync: () => {} }, db)
     } finally {
       db.close()
     }
@@ -103,7 +103,7 @@ function withCtx<T>(fn: (ctx: Ctx, db: ReturnType<typeof openDatabase>) => T): T
  *   - Options, with children → its children
  *   - Options, leaf          → itself
  */
-function resolveOptionNames(ctx: Ctx, defId: string): string[] {
+async function resolveOptionNames(ctx: Ctx, defId: string): Promise<string[]> {
   const searchResult = getPropertyDefinition(ctx, defId).type === 'search-result'
   const containerId = searchResult ? defId : getOptionsContainer(ctx, defId)
   if (containerId === null) return []
@@ -113,7 +113,7 @@ function resolveOptionNames(ctx: Ctx, defId: string): string[] {
     let resolved: BlockWithPlacement[]
     if (src.block.kind === 'search') {
       const q = searchResult ? getSearchQuery(ctx, src.block.id) : null
-      resolved = q ? executeSearchQuery(ctx, src.block.id, q) : []
+      resolved = q ? await executeSearchQuery(ctx, src.block.id, q) : []
     } else if (searchResult) {
       resolved = []
     } else {
@@ -137,8 +137,8 @@ function genreSearchUnder(ctx: Ctx, parentId: string): void {
 }
 
 describe('a search query supplies a property’s values', () => {
-  it('resolves the search results as the choices', () => {
-    const names = withCtx((ctx) => {
+  it('resolves the search results as the choices', async () => {
+    const names = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       // 1. The type says the values are search results.
       updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
@@ -149,49 +149,49 @@ describe('a search query supplies a property’s values', () => {
       setSearchQuery(ctx, row.block.id, {
         filter: { kind: 'tag', tag: 'genre' },
       } as never)
-      return resolveOptionNames(ctx, GENRE)
+      return await resolveOptionNames(ctx, GENRE)
     })
     expect(names.sort()).toEqual(['Ambient', 'Jazz', 'Rock'])
   })
 
-  it('tracks the query — a newly tagged block joins the options', () => {
+  it('tracks the query — a newly tagged block joins the options', async () => {
     // The point of a query over a list: nobody maintains the option set.
-    const [before, after] = withCtx((ctx) => {
+    const [before, after] = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
       genreSearchUnder(ctx, GENRE)
-      const before = resolveOptionNames(ctx, GENRE).length
+      const before = (await resolveOptionNames(ctx, GENRE)).length
       const fresh = createBlock(ctx, 'Dub', null, '00000000-0000-0000-0000-000000000008', 'z0')
       ctx.db
         .prepare('INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)')
         .run(fresh.block.id, 'genre', Date.now())
-      return [before, resolveOptionNames(ctx, GENRE).length] as const
+      return [before, (await resolveOptionNames(ctx, GENRE)).length] as const
     })
     expect(before).toBe(3)
     expect(after).toBe(4)
   })
 
-  it('survives the org file and still resolves after a reload', () => {
+  it('survives the org file and still resolves after a reload', async () => {
     // The whole reason stage 1 and 2 existed: an option source that the
     // file cannot hold is one the user loses on the next launch.
-    const names = withCtx((ctx) => {
+    const names = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
       genreSearchUnder(ctx, GENRE)
       loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
-      return resolveOptionNames(ctx, GENRE)
+      return await resolveOptionNames(ctx, GENRE)
     })
     expect(names.sort()).toEqual(['Ambient', 'Jazz', 'Rock'])
   })
 
-  it('adds nothing from a search inside a Fixed property’s Options, which hold values', () => {
-    const names = withCtx((ctx) => {
+  it('adds nothing from a search inside a Fixed property’s Options, which hold values', async () => {
+    const names = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       updatePropertyDefinition(ctx, GENRE, { valuesMode: 'fixed' })
       const containerId = getOptionsContainer(ctx, GENRE)!
       createBlock(ctx, 'Folk', null, containerId, 'Z0')
       genreSearchUnder(ctx, containerId)
-      return resolveOptionNames(ctx, GENRE)
+      return await resolveOptionNames(ctx, GENRE)
     })
     expect(names).toEqual(['Folk'])
   })

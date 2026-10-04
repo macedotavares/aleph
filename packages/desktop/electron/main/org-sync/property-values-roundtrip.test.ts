@@ -88,13 +88,13 @@ const CITIES = [
   `:city: [[id:${LISBON}][Lisbon Portugal]]`,
 ].join('\n')
 
-function withCtx<T>(source: string, fn: (ctx: Ctx) => T): T {
+async function withCtx<T>(source: string, fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-values-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, source)
-      return fn({ db, requestOrgSync: () => {} })
+      return await fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
     }
@@ -128,8 +128,8 @@ const appearsAs = (ctx: Ctx, blockId: string) =>
   ])
 
 describe('values through the org file', () => {
-  it('one line per value, labels with spaces, in order, byte-stable', () => {
-    withCtx(workspace(CITIES), ctx => {
+  it('one line per value, labels with spaces, in order, byte-stable', async () => {
+    await withCtx(workspace(CITIES), async ctx => {
       const first = serializeWorkspace(ctx.db)
       expect(drawerLines(first, 'city')).toEqual(CITIES.split('\n'))
       loadWorkspace(ctx.db, first)
@@ -138,14 +138,14 @@ describe('values through the org file', () => {
     })
   })
 
-  it('reads the legacy space-joined line as separate values', () => {
-    withCtx(workspace(`:city: [[id:${NY}][New York]] [[id:${SF}][San Francisco]]`), ctx => {
+  it('reads the legacy space-joined line as separate values', async () => {
+    await withCtx(workspace(`:city: [[id:${NY}][New York]] [[id:${SF}][San Francisco]]`), ctx => {
       expect(valuesOf(ctx, TRIP, 'city').map(v => v.value)).toEqual(['New York', 'San Francisco'])
     })
   })
 
-  it('keeps a label ending in ] one value across restarts', () => {
-    withCtx(workspace(`:note: [[id:${DRAFT}][Q1 [draft]]]`), ctx => {
+  it('keeps a label ending in ] one value across restarts', async () => {
+    await withCtx(workspace(`:note: [[id:${DRAFT}][Q1 [draft]]]`), ctx => {
       for (let restart = 0; restart < 3; restart += 1) {
         expect(valuesOf(ctx, TRIP, 'note').map(v => v.value)).toEqual(['Q1 [draft]'])
         loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
@@ -155,8 +155,8 @@ describe('values through the org file', () => {
     })
   })
 
-  it('files a hand-written free-text value nowhere', () => {
-    withCtx(workspace(':mood: calm and rested'), ctx => {
+  it('files a hand-written free-text value nowhere', async () => {
+    await withCtx(workspace(':mood: calm and rested'), ctx => {
       const value = valuesOf(ctx, TRIP, 'mood')[0]!
       expect(value.value).toBe('calm and rested')
       expect(parentsOf(ctx, value.refBlockId!)).toEqual([])
@@ -165,8 +165,8 @@ describe('values through the org file', () => {
 })
 
 describe('a value holding text beside a pill', () => {
-  it('is written on its drawer line and reloads with its pill, unplaced', () => {
-    withCtx(workspace(CITIES), ctx => {
+  it('is written on its drawer line and reloads with its pill, unplaced', async () => {
+    await withCtx(workspace(CITIES), async ctx => {
       typeBesidePill(ctx)
       const first = serializeWorkspace(ctx.db)
       expect(drawerLines(first, 'director')).toEqual([`:director: Directed by [[id:${WKW}][Chen Ka-wing]]`])
@@ -179,8 +179,8 @@ describe('a value holding text beside a pill', () => {
     })
   })
 
-  it('keeps the target referenced: count, "Appears as", search', () => {
-    withCtx(workspace(CITIES), ctx => {
+  it('keeps the target referenced: count, "Appears as", search', async () => {
+    await withCtx(workspace(CITIES), async ctx => {
       const before = getReferenceCount(ctx, WKW)
       expect(appearsAs(ctx, WKW)).toEqual([['director', [FILM]]])
 
@@ -192,19 +192,19 @@ describe('a value holding text beside a pill', () => {
       expect(getReferenceCount(ctx, WKW)).toBe(before)
       expect(appearsAs(ctx, WKW)).toEqual([['director', [FILM]]])
 
-      const is = executeSearchQuery(ctx, 'no-search-node', {
+      const is = await executeSearchQuery(ctx, 'no-search-node', {
         filter: { kind: 'property', key: 'director', op: 'eq', values: [{ type: 'text', raw: 'Chen Ka-wing', refBlockId: WKW }] },
       })
       expect(is.map(r => r.block.id)).toEqual([FILM])
-      const references = executeSearchQuery(ctx, 'no-search-node', {
+      const references = await executeSearchQuery(ctx, 'no-search-node', {
         filter: { kind: 'relation', relation: 'references', target: WKW },
       })
       expect(references.map(r => r.block.id)).toContain(FILM)
     })
   })
 
-  it('shared by two values, keeps its id link', () => {
-    withCtx(workspace(CITIES), ctx => {
+  it('shared by two values, keeps its id link', async () => {
+    await withCtx(workspace(CITIES), async ctx => {
       const holder = typeBesidePill(ctx)
       const trip = getBlockProperties(ctx, TRIP).find(p => p.key === 'city')!
       ctx.db

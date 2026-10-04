@@ -1149,6 +1149,23 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, S4 — semantic search: meaning in search nodes (✅ shipped 2026-10-04)
+
+Moved from `docs/roadmap.md` when it shipped.
+
+What shipped (`docs/plans/s4-meaning-in-search-nodes.md`): a Meaning
+criterion in the search panel — "about <text>, the N closest", default 25,
+no Not. The executor asks the worker for a scored candidate pool, compiles
+the clause into the one SQL statement, orders the results by score, and the
+window cuts after the other clauses have filtered, so `#task` plus meaning
+"cooking" reads: the 25 tasks closest to cooking. While the index fills the
+panel says how far it has got, and the list fetches again when a pass
+settles.
+
+#### S4 — Meaning in search nodes (S)
+
+A criterion that matches by meaning.
+
 ## Phase 1, S3 — semantic search: meaning in the search box (✅ shipped 2026-09-30)
 
 Moved from `docs/roadmap.md` when it shipped.

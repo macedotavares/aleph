@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
+import { holdsMeaningClause } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { useSemanticFillSettled } from './useSemanticSearch.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 
@@ -44,6 +46,12 @@ export function useSearchResults(
   const shown = useRef({ key: '', items: [] as BlockWithPlacement[], json: '[]' })
   const held = useRef(new Set<string>())
   const inside = useRef(false)
+
+  // A query that matches by meaning runs again when the index finishes a
+  // pass, so its list completes as the vectors do (S4).
+  const fillTick = useSemanticFillSettled(
+    query?.filter !== null && query?.filter !== undefined && holdsMeaningClause(query.filter),
+  )
 
   // Stable cache key so the effect doesn't fire when an equal query is
   // re-built each render.
@@ -109,7 +117,7 @@ export function useSearchResults(
     return () => {
       cancelled = true
     }
-  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed])
+  }, [blockId, queryKey, searchVersion, graphVersion, releases, collapsed, fillTick])
 
   return { items, loading }
 }

@@ -5,6 +5,20 @@ put meaning into Cmd+F; S4 puts it into a search node's query, so a saved
 search can hold "the blocks about X" and stay live. The last semantic
 stage. Planned 2026-10-04.
 
+**Status: shipped 2026-10-04.** Built as designed; `translate` takes the
+resolution as a parameter (no scratch field on the shared type), the score
+ordering and the window cut land in JS after the one SQL statement (the
+candidate pool is at most 1000 rows, the statement's own cap), and the
+refetch-on-fill is a shared renderer poll (`useSemanticFillSettled`) that
+runs only while a meaning query is on screen. An older build meeting the
+new kind: `getSearchQuery` parses it (plain JSON), its `translate` throws
+on the unknown kind, and the hook catches and shows an empty list — the
+file itself stays intact, verified against the switch's shape.
+
+**Answered (Miguel, 2026-10-04), both as recommended:** the window is the
+count — "the N closest", default 25, visible in the clause row — and Not
+on a meaning clause is refused.
+
 ## What exists
 
 - A search node's query is a `FilterNode` AST (`@aleph/shared`,

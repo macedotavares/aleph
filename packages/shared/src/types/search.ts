@@ -80,6 +80,18 @@ export type FilterNode =
       exact?: boolean
     }
   | {
+      // Meaning (S4, docs/plans/s4-meaning-in-search-nodes.md): the blocks
+      // closest in meaning to `text`, from the semantic index. `count` is
+      // the clause's window — it admits the `count` closest blocks among
+      // what the query's other clauses allow (MEANING_DEFAULT_COUNT when
+      // absent), and results order by the score while a query holds one.
+      // Never valid under `not`: "far in meaning" has no edge a user could
+      // predict, so the save refuses it and the executor matches nothing.
+      kind: 'meaning'
+      text: string
+      count?: number
+    }
+  | {
       // Tasks (O8b): every task, the open ones (`todo`), or the done ones.
       // Not + any finds plain rows.
       kind: 'task'
@@ -131,6 +143,39 @@ export interface SearchQuery {
 }
 
 export const DEFAULT_SEARCH_LIMIT = 200
+
+/** A meaning clause's window when it names none: the N closest blocks. */
+export const MEANING_DEFAULT_COUNT = 25
+
+/** Whether any meaning clause sits in the tree (the executor and the
+ * results hook both ask, to take the semantic path only when needed). */
+export function holdsMeaningClause(node: FilterNode): boolean {
+  switch (node.kind) {
+    case 'meaning':
+      return true
+    case 'all':
+    case 'any':
+      return node.children.some(holdsMeaningClause)
+    case 'not':
+      return holdsMeaningClause(node.child)
+    default:
+      return false
+  }
+}
+
+/** Whether a `not` anywhere in the tree holds a meaning clause, which no
+ * query may: the save refuses it and the executor returns no rows. */
+export function meaningUnderNot(node: FilterNode): boolean {
+  switch (node.kind) {
+    case 'not':
+      return holdsMeaningClause(node.child)
+    case 'all':
+    case 'any':
+      return node.children.some(meaningUnderNot)
+    default:
+      return false
+  }
+}
 
 /**
  * A tag filter's op and tags, whichever shape it was stored in. The legacy

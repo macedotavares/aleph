@@ -90,13 +90,13 @@ const SOURCE =
   def(REPO, 'repo') +
   def(OWNER, 'owner')
 
-function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
+async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, source = SOURCE): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-inherit-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, source)
-      return fn({ db, requestOrgSync: () => {} })
+      return await fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
     }
@@ -119,33 +119,33 @@ function contentsOf(ctx: Ctx, ids: string[]): string[] {
   return ids.map(id => get.get(id) as string)
 }
 
-function searchTags(ctx: Ctx, filter: FilterNode): string[] {
-  return executeSearchQuery(ctx, SEARCH, { filter })
+async function searchTags(ctx: Ctx, filter: FilterNode): Promise<string[]> {
+  return (await executeSearchQuery(ctx, SEARCH, { filter }))
     .map(r => r.block.content)
     .sort()
 }
 
 describe('the file', () => {
-  it('loads :EXTENDS: and writes it back unchanged', () => {
-    withCtx((ctx) => {
+  it('loads :EXTENDS: and writes it back unchanged', async () => {
+    await withCtx(async (ctx) => {
       expect(getTagExtends(ctx, ENG).parents).toEqual(['task'])
       const once = serializeWorkspace(ctx.db)
       expect(once).toContain(':COLOR: navy\n:EXTENDS: task\n:END:')
-      withCtx((again) => expect(serializeWorkspace(again.db)).toBe(once), once)
+      await withCtx(async (again) => expect(serializeWorkspace(again.db)).toBe(once), once)
     })
   })
 
-  it('keeps several parents in their order', () => {
+  it('keeps several parents in their order', async () => {
     const source = SOURCE.replace(':EXTENDS: task\n', ':EXTENDS: area task\n')
-    withCtx((ctx) => {
+    await withCtx(async (ctx) => {
       expect(getTagExtends(ctx, ENG).parents).toEqual(['area', 'task'])
       expect(serializeWorkspace(ctx.db)).toContain(':EXTENDS: area task\n')
     }, source)
   })
 
-  it('makes a tag a name matches nothing for', () => {
+  it('makes a tag a name matches nothing for', async () => {
     const source = SOURCE.replace(':EXTENDS: task\n', ':EXTENDS: task project\n')
-    withCtx((ctx) => {
+    await withCtx(async (ctx) => {
       expect(getTagExtends(ctx, ENG).parents).toEqual(['task', 'project'])
       const tags = ctx.db
         .prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?')
@@ -155,9 +155,9 @@ describe('the file', () => {
     }, source)
   })
 
-  it('drops the link that closes a cycle, and a tag naming itself', () => {
+  it('drops the link that closes a cycle, and a tag naming itself', async () => {
     const source = SOURCE.replace(':COLOR: teal\n', ':COLOR: teal\n:EXTENDS: engineering_task task\n')
-    withCtx((ctx) => {
+    await withCtx(async (ctx) => {
       // #task comes first in the file and keeps its link; #engineering_task's
       // would close the cycle.
       expect(getTagExtends(ctx, TASK).parents).toEqual(['engineering_task'])
@@ -169,8 +169,8 @@ describe('the file', () => {
 })
 
 describe('inherited fields', () => {
-  it('come from the parent, farthest first, with the nearest flag', () => {
-    withCtx((ctx) => {
+  it('come from the parent, farthest first, with the nearest flag', async () => {
+    await withCtx(async (ctx) => {
       expect(getInheritedTagFields(ctx, 'engineering_task')).toEqual([
         { propertyId: PRIORITY, fromTag: 'task', required: true },
         { propertyId: DUE, fromTag: 'task', required: false },
@@ -179,8 +179,8 @@ describe('inherited fields', () => {
     })
   })
 
-  it('reach down several levels', () => {
-    withCtx((ctx) => {
+  it('reach down several levels', async () => {
+    await withCtx(async (ctx) => {
       setTagExtends(ctx, AREA, ['engineering_task'])
       expect(getInheritedTagFields(ctx, 'area').map(f => [f.propertyId, f.fromTag])).toEqual([
         [PRIORITY, 'task'],
@@ -189,8 +189,8 @@ describe('inherited fields', () => {
     })
   })
 
-  it('from two parents are a union, required if either requires it', () => {
-    withCtx((ctx) => {
+  it('from two parents are a union, required if either requires it', async () => {
+    await withCtx(async (ctx) => {
       // #area binds due, which #task binds too; mark #area's required.
       ctx.db.prepare("UPDATE tag_properties SET required = 1 WHERE tag = 'area' AND property_id = ?").run(DUE)
       setTagExtends(ctx, ENG, ['task', 'area'])
@@ -202,8 +202,8 @@ describe('inherited fields', () => {
     })
   })
 
-  it('seed onto a child tag\'s blocks at load, as the tag\'s own rows', () => {
-    withCtx((ctx) => {
+  it('seed onto a child tag\'s blocks at load, as the tag\'s own rows', async () => {
+    await withCtx(async (ctx) => {
       expect(fieldRows(ctx, FIX)).toEqual({ [PRIORITY]: 'tag', [DUE]: 'tag', [REPO]: 'tag' })
       // Required through #task.
       expect(getBlockProperties(ctx, FIX).find(p => p.propertyId === PRIORITY)?.isRequired).toBe(true)
@@ -211,12 +211,12 @@ describe('inherited fields', () => {
     })
   })
 
-  it('a child that binds the field itself sets its flag', () => {
+  it('a child that binds the field itself sets its flag', async () => {
     const source = SOURCE.replace(
       `***** [[ref:${REPO}][repo]]\n`,
       `***** [[ref:${REPO}][repo]]\n***** [[ref:${PRIORITY}][priority]]\n`,
     )
-    withCtx((ctx) => {
+    await withCtx(async (ctx) => {
       expect(getInheritedTagFields(ctx, 'engineering_task').map(f => f.propertyId)).toEqual([DUE])
       expect(getBlockProperties(ctx, FIX).find(p => p.propertyId === PRIORITY)?.isRequired).toBe(false)
       expect(getMissingRequiredProps(ctx, FIX, 'engineering_task')).toEqual([])
@@ -225,23 +225,23 @@ describe('inherited fields', () => {
 })
 
 describe('field rows follow every change', () => {
-  it('a field another tag of the block binds stays when one tag comes off', () => {
-    withCtx((ctx) => {
+  it('a field another tag of the block binds stays when one tag comes off', async () => {
+    await withCtx(async (ctx) => {
       expect(fieldRows(ctx, AREAWORK)[DUE]).toBe('tag')
       removeTag(ctx, AREAWORK, 'area')
       expect(fieldRows(ctx, AREAWORK)).toEqual({ [PRIORITY]: 'tag', [DUE]: 'tag' })
     })
   })
 
-  it('taking a child tag off takes its inherited rows too', () => {
-    withCtx((ctx) => {
+  it('taking a child tag off takes its inherited rows too', async () => {
+    await withCtx(async (ctx) => {
       removeTag(ctx, FIX, 'engineering_task')
       expect(fieldRows(ctx, FIX)).toEqual({})
     })
   })
 
-  it('extending a tag in use seeds its blocks; dropping the link takes the empty rows back', () => {
-    withCtx((ctx) => {
+  it('extending a tag in use seeds its blocks; dropping the link takes the empty rows back', async () => {
+    await withCtx(async (ctx) => {
       const r = setTagExtends(ctx, AREA, ['task'])
       expect(r).toMatchObject({ before: [], after: ['task'] })
       // Area work carries #area and #task already; nothing new there.
@@ -256,8 +256,8 @@ describe('field rows follow every change', () => {
     })
   })
 
-  it('refuses a cycle, the tag itself, and a name with no tag', () => {
-    withCtx((ctx) => {
+  it('refuses a cycle, the tag itself, and a name with no tag', async () => {
+    await withCtx(async (ctx) => {
       expect(() => setTagExtends(ctx, TASK, ['engineering_task'])).toThrow()
       expect(() => setTagExtends(ctx, TASK, ['task'])).toThrow()
       expect(() => setTagExtends(ctx, TASK, ['nothing'])).toThrow()
@@ -267,8 +267,8 @@ describe('field rows follow every change', () => {
 })
 
 describe('templates', () => {
-  it('come along the lineage, the parent\'s first, once per source tag', () => {
-    withCtx((ctx) => {
+  it('come along the lineage, the parent\'s first, once per source tag', async () => {
+    await withCtx(async (ctx) => {
       const { seeded } = addTag(ctx, PLAIN, 'engineering_task')
       expect(contentsOf(ctx, seeded)).toEqual(['Notes', 'Checklist'])
       const marks = ctx.db
@@ -280,8 +280,8 @@ describe('templates', () => {
     })
   })
 
-  it('a parent\'s Template reaches the blocks of the tags below it', () => {
-    withCtx((ctx) => {
+  it('a parent\'s Template reaches the blocks of the tags below it', async () => {
+    await withCtx(async (ctx) => {
       syncTagTemplate(ctx, 'task', Date.now())
       const copies = ctx.db
         .prepare(
@@ -293,8 +293,8 @@ describe('templates', () => {
     })
   })
 
-  it('extending a tag in use copies the parent\'s Template onto its blocks', () => {
-    withCtx((ctx) => {
+  it('extending a tag in use copies the parent\'s Template onto its blocks', async () => {
+    await withCtx(async (ctx) => {
       // Area work carries #task, so it holds #task's Notes once the
       // Template reaches it (a test load broadcasts nothing).
       syncTagTemplate(ctx, 'task', Date.now())
@@ -305,24 +305,24 @@ describe('templates', () => {
 })
 
 describe('a child\'s blocks are the parent\'s', () => {
-  it('in a search tag clause', () => {
-    withCtx((ctx) => {
-      expect(searchTags(ctx, { kind: 'tag', op: 'has-any', tags: ['task'] })).toEqual([
+  it('in a search tag clause', async () => {
+    await withCtx(async (ctx) => {
+      expect(await searchTags(ctx, { kind: 'tag', op: 'has-any', tags: ['task'] })).toEqual([
         'Area work',
         'Both',
         'Fix login',
         'Write docs',
       ])
-      expect(searchTags(ctx, { kind: 'tag', op: 'has-any', tags: ['engineering_task'] })).toEqual([
+      expect(await searchTags(ctx, { kind: 'tag', op: 'has-any', tags: ['engineering_task'] })).toEqual([
         'Both',
         'Fix login',
       ])
-      expect(searchTags(ctx, { kind: 'tag', op: 'has-all', tags: ['task', 'area'] })).toEqual(['Area work'])
+      expect(await searchTags(ctx, { kind: 'tag', op: 'has-all', tags: ['task', 'area'] })).toEqual(['Area work'])
     })
   })
 
-  it('in "Tagged with this", once each, and in the tag\'s count', () => {
-    withCtx((ctx) => {
+  it('in "Tagged with this", once each, and in the tag\'s count', async () => {
+    await withCtx(async (ctx) => {
       expect(getBlocksByTag(ctx, 'task').map(e => e.block.content).sort()).toEqual([
         'Area work',
         'Both',
@@ -334,8 +334,8 @@ describe('a child\'s blocks are the parent\'s', () => {
     })
   })
 
-  it('References lists the tags that extend it', () => {
-    withCtx((ctx) => {
+  it('References lists the tags that extend it', async () => {
+    await withCtx(async (ctx) => {
       const refs = getBlockReferences(ctx, TASK, 10, 0, 10, 0, 10, 0, null)
       expect(refs.extendedBy.map(e => e.block.id)).toEqual([ENG])
     })
@@ -343,8 +343,8 @@ describe('a child\'s blocks are the parent\'s', () => {
 })
 
 describe('deleting a parent', () => {
-  it('takes what the child inherited, leaves it out of the file, and comes back on restore', () => {
-    withCtx((ctx) => {
+  it('takes what the child inherited, leaves it out of the file, and comes back on restore', async () => {
+    await withCtx(async (ctx) => {
       expect(getTagUsage(ctx, 'task').extendedByCount).toBe(1)
       deleteTag(ctx, 'task')
       expect(getTagExtends(ctx, ENG).parents).toEqual([])

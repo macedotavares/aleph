@@ -32,13 +32,13 @@ CLOSED: [2026-09-20 Sun 10:00]
 *** DONE Pay rent
 `
 
-function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
+async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, source = SOURCE): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-task-search-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, source)
-      return fn({ db, requestOrgSync: () => {} })
+      return await fn({ db, requestOrgSync: () => {} })
     } finally {
       db.close()
     }
@@ -47,8 +47,8 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
   }
 }
 
-const run = (ctx: Ctx, filter: FilterNode) =>
-  executeSearchQuery(ctx, SEARCH, { filter }).map(r => r.block.content).sort()
+const run = async (ctx: Ctx, filter: FilterNode) =>
+  (await executeSearchQuery(ctx, SEARCH, { filter })).map(r => r.block.content).sort()
 
 const task = (state: 'any' | 'todo' | 'done'): FilterNode => ({ kind: 'task', state })
 const not = (child: FilterNode): FilterNode => ({ kind: 'not', child })
@@ -56,35 +56,35 @@ const idOf = (ctx: Ctx, content: string) =>
   ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(content) as string
 
 describe('the Task criterion', () => {
-  it('finds every task, the open ones, the done ones', () => {
-    withCtx(ctx => {
-      expect(run(ctx, task('any'))).toEqual(['Book the room', 'Draft the brief', 'Pay rent', 'Water the plants'])
-      expect(run(ctx, task('todo'))).toEqual(['Draft the brief', 'Water the plants'])
-      expect(run(ctx, task('done'))).toEqual(['Book the room', 'Pay rent'])
+  it('finds every task, the open ones, the done ones', async () => {
+    await withCtx(async (ctx) => {
+      expect(await run(ctx, task('any'))).toEqual(['Book the room', 'Draft the brief', 'Pay rent', 'Water the plants'])
+      expect(await run(ctx, task('todo'))).toEqual(['Draft the brief', 'Water the plants'])
+      expect(await run(ctx, task('done'))).toEqual(['Book the room', 'Pay rent'])
     })
   })
 
-  it('with Not: plain rows, or everything not done', () => {
-    withCtx(ctx => {
-      expect(run(ctx, not(task('any')))).toEqual(['Notes', 'Project'])
-      expect(run(ctx, not(task('done')))).toEqual(['Draft the brief', 'Notes', 'Project', 'Water the plants'])
+  it('with Not: plain rows, or everything not done', async () => {
+    await withCtx(async (ctx) => {
+      expect(await run(ctx, not(task('any')))).toEqual(['Notes', 'Project'])
+      expect(await run(ctx, not(task('done')))).toEqual(['Draft the brief', 'Notes', 'Project', 'Water the plants'])
     })
   })
 
-  it('narrows with the Node criterion: open tasks under Project', () => {
-    withCtx(ctx => {
+  it('narrows with the Node criterion: open tasks under Project', async () => {
+    await withCtx(async (ctx) => {
       const filter: FilterNode = {
         kind: 'all',
         children: [task('todo'), { kind: 'relation', relation: 'descendant-of', target: PROJECT }],
       }
-      expect(run(ctx, filter)).toEqual(['Draft the brief'])
+      expect(await run(ctx, filter)).toEqual(['Draft the brief'])
     })
   })
 })
 
 describe('when a task was done', () => {
-  it('stamps the time on ticking, keeps it while done, clears it otherwise', () => {
-    withCtx(ctx => {
+  it('stamps the time on ticking, keeps it while done, clears it otherwise', async () => {
+    await withCtx(async (ctx) => {
       const water = idOf(ctx, 'Water the plants')
       const closedAt = () =>
         ctx.db.prepare('SELECT closed_at FROM blocks WHERE id = ?').pluck().get(water) as number | null
@@ -100,8 +100,8 @@ describe('when a task was done', () => {
     })
   })
 
-  it('writes it as a CLOSED line, and a reload reads it back', () => {
-    withCtx(ctx => {
+  it('writes it as a CLOSED line, and a reload reads it back', async () => {
+    await withCtx(async (ctx) => {
       const text = serializeWorkspace(ctx.db)
       expect(withoutPropertyDrawers(text)).toContain('**** DONE Book the room\nCLOSED: [2026-09-20 Sun 10:00]\n**** Notes\n')
       // Pay rent was done before dates were kept: no line.
@@ -111,21 +111,21 @@ describe('when a task was done', () => {
     })
   })
 
-  it('drops a CLOSED line left on a task that is not done', () => {
+  it('drops a CLOSED line left on a task that is not done', async () => {
     const source = SOURCE.replace('*** TODO Water the plants\n', '*** TODO Water the plants\nCLOSED: [2026-09-20 Sun 10:00]\n')
-    withCtx(ctx => {
+    await withCtx(async (ctx) => {
       expect(withoutPropertyDrawers(serializeWorkspace(ctx.db))).toContain('*** TODO Water the plants\n*** DONE Pay rent\n')
     }, source)
   })
 
-  it('"Done in the last 7 days" finds what was ticked this week; Not finds the rest', () => {
-    withCtx(ctx => {
+  it('"Done in the last 7 days" finds what was ticked this week; Not finds the rest', async () => {
+    await withCtx(async (ctx) => {
       const room = idOf(ctx, 'Book the room')
       ctx.db.prepare('UPDATE blocks SET closed_at = ? WHERE id = ?').run(Date.now() - 30 * DAY, room)
       setTaskState(ctx, idOf(ctx, 'Water the plants'), 'done')
       const doneThisWeek: FilterNode = { kind: 'time', field: 'done', op: 'within', days: 7 }
-      expect(run(ctx, doneThisWeek)).toEqual(['Water the plants'])
-      expect(run(ctx, { kind: 'all', children: [task('any'), not(doneThisWeek)] })).toEqual([
+      expect(await run(ctx, doneThisWeek)).toEqual(['Water the plants'])
+      expect(await run(ctx, { kind: 'all', children: [task('any'), not(doneThisWeek)] })).toEqual([
         'Book the room',
         'Draft the brief',
         'Pay rent',

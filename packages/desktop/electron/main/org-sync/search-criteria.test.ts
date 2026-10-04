@@ -46,7 +46,7 @@ const SOURCE =
 
 const DAY = 24 * 60 * 60 * 1000
 
-function withCtx<T>(fn: (ctx: Ctx) => T): T {
+async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-criteria-'))
   try {
     const db = openDatabase(dir)
@@ -62,7 +62,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
       db.prepare('UPDATE blocks SET created_at = ?, updated_at = ?').run(now - 30 * DAY, now - 30 * DAY)
       db.prepare('UPDATE blocks SET created_at = ? WHERE id = ?').run(now - 2 * DAY, DUNE)
       db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, FILM)
-      return fn(ctx)
+      return await fn(ctx)
     } finally {
       db.close()
     }
@@ -71,78 +71,78 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-function run(filter: FilterNode): string[] {
-  return withCtx((ctx) =>
-    executeSearchQuery(ctx, SEARCH, { filter }).map((r) => r.block.content.replace(/\[\[id:[^\]]+\]\[([^\]]*)\]\]/g, '$1')).sort(),
+function run(filter: FilterNode): Promise<string[]> {
+  return withCtx(async (ctx) =>
+    (await executeSearchQuery(ctx, SEARCH, { filter })).map((r) => r.block.content.replace(/\[\[id:[^\]]+\]\[([^\]]*)\]\]/g, '$1')).sort(),
   )
 }
 
 const rel = (relation: SearchRelation, target: string): FilterNode => ({ kind: 'relation', relation, target })
 
 describe('structure', () => {
-  it('child of: every placement, the clone included', () => {
-    expect(run(rel('child-of', READING))).toEqual(['About Dune and the sea', 'Dune'])
-    expect(run(rel('child-of', IDEAS))).toEqual(['Dune'])
+  it('child of: every placement, the clone included', async () => {
+    expect(await run(rel('child-of', READING))).toEqual(['About Dune and the sea', 'Dune'])
+    expect(await run(rel('child-of', IDEAS))).toEqual(['Dune'])
   })
 
-  it('descendant of reaches through a clone', () => {
-    expect(run(rel('descendant-of', IDEAS))).toEqual(['Chapter one', 'Dune'])
-    expect(run(rel('descendant-of', READING))).toEqual(['About Dune and the sea', 'Chapter one', 'Dune'])
+  it('descendant of reaches through a clone', async () => {
+    expect(await run(rel('descendant-of', IDEAS))).toEqual(['Chapter one', 'Dune'])
+    expect(await run(rel('descendant-of', READING))).toEqual(['About Dune and the sea', 'Chapter one', 'Dune'])
   })
 
-  it('parent of and ancestor of go up every placement', () => {
-    expect(run(rel('parent-of', DUNE))).toEqual(['Ideas', 'Reading list'])
-    expect(run(rel('ancestor-of', CHAPTER))).toEqual(['Dune', 'Ideas', 'Reading list'])
+  it('parent of and ancestor of go up every placement', async () => {
+    expect(await run(rel('parent-of', DUNE))).toEqual(['Ideas', 'Reading list'])
+    expect(await run(rel('ancestor-of', CHAPTER))).toEqual(['Dune', 'Ideas', 'Reading list'])
   })
 
-  it('a missing target matches nothing', () => {
-    expect(run(rel('child-of', 'aa000000-0000-4000-a000-00070000dead'))).toEqual([])
+  it('a missing target matches nothing', async () => {
+    expect(await run(rel('child-of', 'aa000000-0000-4000-a000-00070000dead'))).toEqual([])
   })
 })
 
 describe('links', () => {
-  it('links to: a link in the content, not the id typed as text', () => {
-    expect(run(rel('links-to', DUNE))).toEqual(['About Dune and the sea'])
+  it('links to: a link in the content, not the id typed as text', async () => {
+    expect(await run(rel('links-to', DUNE))).toEqual(['About Dune and the sea'])
   })
 
-  it('linked from: the blocks a block links to', () => {
-    expect(run(rel('linked-from', NOTE))).toEqual(['Dune'])
+  it('linked from: the blocks a block links to', async () => {
+    expect(await run(rel('linked-from', NOTE))).toEqual(['Dune'])
   })
 
-  it('references: links, the parents of its placements, and property values', () => {
-    expect(run(rel('references', DUNE))).toEqual(['About Dune and the sea', 'Film', 'Ideas', 'Reading list'])
+  it('references: links, the parents of its placements, and property values', async () => {
+    expect(await run(rel('references', DUNE))).toEqual(['About Dune and the sea', 'Film', 'Ideas', 'Reading list'])
   })
 })
 
 describe('text', () => {
-  it('matches every word as a prefix, in any order', () => {
-    expect(run({ kind: 'text', text: 'sea abo' })).toEqual(['About Dune and the sea'])
+  it('matches every word as a prefix, in any order', async () => {
+    expect(await run({ kind: 'text', text: 'sea abo' })).toEqual(['About Dune and the sea'])
   })
 
-  it('"exactly" matches the phrase as typed, ignoring case', () => {
-    expect(run({ kind: 'text', text: 'THE SEA', exact: true })).toEqual(['About Dune and the sea'])
-    expect(run({ kind: 'text', text: 'sea the', exact: true })).toEqual([])
+  it('"exactly" matches the phrase as typed, ignoring case', async () => {
+    expect(await run({ kind: 'text', text: 'THE SEA', exact: true })).toEqual(['About Dune and the sea'])
+    expect(await run({ kind: 'text', text: 'sea the', exact: true })).toEqual([])
   })
 
-  it('treats % and _ as themselves', () => {
-    expect(run({ kind: 'text', text: '%', exact: true })).toEqual([])
+  it('treats % and _ as themselves', async () => {
+    expect(await run({ kind: 'text', text: '%', exact: true })).toEqual([])
   })
 })
 
 describe('time', () => {
-  it('created in the last N days', () => {
-    expect(run({ kind: 'time', field: 'created', op: 'within', days: 7 })).toEqual(['Dune'])
+  it('created in the last N days', async () => {
+    expect(await run({ kind: 'time', field: 'created', op: 'within', days: 7 })).toEqual(['Dune'])
   })
 
-  it('edited after / before a day', () => {
+  it('edited after / before a day', async () => {
     const lastWeek = new Date(Date.now() - 7 * DAY)
     const iso = `${lastWeek.getFullYear()}-${String(lastWeek.getMonth() + 1).padStart(2, '0')}-${String(lastWeek.getDate()).padStart(2, '0')}`
-    expect(run({ kind: 'time', field: 'edited', op: 'after', date: iso })).toEqual(['Film'])
-    expect(run({ kind: 'time', field: 'edited', op: 'before', date: 'today' })).not.toContain('Film')
-    expect(run({ kind: 'time', field: 'edited', op: 'before', date: 'today' })).toContain('Dune')
+    expect(await run({ kind: 'time', field: 'edited', op: 'after', date: iso })).toEqual(['Film'])
+    expect(await run({ kind: 'time', field: 'edited', op: 'before', date: 'today' })).not.toContain('Film')
+    expect(await run({ kind: 'time', field: 'edited', op: 'before', date: 'today' })).toContain('Dune')
   })
 
-  it('an unreadable date matches nothing', () => {
-    expect(run({ kind: 'time', field: 'created', op: 'before', date: 'soon' })).toEqual([])
+  it('an unreadable date matches nothing', async () => {
+    expect(await run({ kind: 'time', field: 'created', op: 'before', date: 'soon' })).toEqual([])
   })
 })

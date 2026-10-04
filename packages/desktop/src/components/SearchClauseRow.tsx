@@ -258,6 +258,8 @@ export function SearchClauseRow({
         <RelationClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'text' ? (
         <TextClauseEditor clause={clause} onChange={onChange} />
+      ) : clause.kind === 'meaning' ? (
+        <MeaningClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'task' ? (
         <TaskClauseEditor clause={clause} onChange={onChange} />
       ) : clause.kind === 'shape' ? (
@@ -502,6 +504,46 @@ function TextClauseEditor({
         placeholder={clause.exact ? 'a phrase' : 'words'}
         onChange={(e) => onChange({ text: e.target.value })}
       />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Meaning clause (S4): the blocks closest in meaning to the text, the
+// `count` closest among what the other clauses allow. No Not and no op
+// select: the clause is one sentence with a window.
+// ---------------------------------------------------------------------------
+
+function MeaningClauseEditor({
+  clause,
+  onChange,
+}: {
+  clause: Extract<ClauseDraft, { kind: 'meaning' }>
+  onChange: (patch: Partial<ClauseDraft>) => void
+}) {
+  return (
+    <div className="search-clause-body">
+      <span className="search-clause-subject">Meaning</span>
+      <span className="search-clause-subject">about</span>
+      <input
+        type="text"
+        className="search-clause-input"
+        value={clause.text}
+        placeholder="what the blocks are about"
+        onChange={(e) => onChange({ text: e.target.value })}
+      />
+      <input
+        type="number"
+        className="search-clause-input search-clause-input-number"
+        value={clause.count}
+        min={1}
+        max={1000}
+        onChange={(e) => {
+          const n = Math.floor(Number(e.target.value))
+          onChange({ count: Number.isFinite(n) ? Math.min(Math.max(n, 1), 1000) : clause.count })
+        }}
+      />
+      <span className="search-clause-subject">closest</span>
     </div>
   )
 }
