@@ -49,6 +49,7 @@ import type {
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, PROPERTY_DEFINITIONS_TOPIC, bridgeBump } from './data-version-bridge.js'
+import { announceTagAdded } from './tag-added-signal.js'
 
 /**
  * Tell `PropertyDefinitionsContext` that the set of definitions may have
@@ -81,6 +82,13 @@ async function touchesLibrary<T>(call: Promise<T>, blockId?: string): Promise<T>
 async function touchesTags<T>(call: Promise<T>, blockId: string): Promise<T> {
   const result = await call
   bridgeBump([`tags:${blockId}`])
+  return result
+}
+
+/** Tells the views showing `blockId` that `tag` landed, for the tag wave. */
+async function announcesTag<T>(call: Promise<T>, blockId: string, tag: string): Promise<T> {
+  const result = await call
+  announceTagAdded(blockId, tag)
   return result
 }
 
@@ -327,7 +335,7 @@ class ElectronLocalDataService implements LocalDataService {
     return touchesLibrary(ipc.reifyPlacementToWrapper(placementId))
   }
   getBlockTags(blockId: string) { return ipc.getBlockTags(blockId) }
-  addTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.addTag(blockId, tag), blockId), blockId) }
+  addTag(blockId: string, tag: string) { return announcesTag(touchesTags(touchesLibrary(ipc.addTag(blockId, tag), blockId), blockId), blockId, tag) }
   removeTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.removeTag(blockId, tag), blockId), blockId) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   listTagColors() { return ipc.listTagColors() }

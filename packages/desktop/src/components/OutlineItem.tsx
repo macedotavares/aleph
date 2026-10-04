@@ -40,6 +40,7 @@ import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
 import { InheritedFieldRows } from './InheritedFieldRows.js'
 import { useIsTagBlock, useTagColors } from '../hooks/useTagColors.js'
+import { useTagWave } from '../hooks/useTagWave.js'
 import { blendTagTints, tagTintVar } from '../lib/tag-tint.js'
 import { PortalView } from './PortalView.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -371,6 +372,15 @@ export function OutlineItem({
   const divRef = useRef<HTMLDivElement>(null)
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
+  // A tag that lands sweeps its colour over the row's text (D41): the
+  // editor, or the pill widget when the row rests as a pill and the editor
+  // div is the hidden stand-in.
+  useTagWave(item.block.id, () => {
+    const editor = divRef.current
+    if (!editor) return null
+    if (editor.offsetParent !== null) return editor
+    return editor.closest('.block-title-cell')?.querySelector<HTMLElement>('.pill-widget') ?? null
+  })
   const { navigateToTag, navigateToGraphFocused } = useNavigationContext()
   // The bullet's colour (docs/plans/tag-colours.md): a tag's own row takes
   // its colour; a tagged row blends its tags' colours in oklab, leaving out

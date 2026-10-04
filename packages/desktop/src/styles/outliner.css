@@ -1211,6 +1211,33 @@ body.outliner-dnd-active * {
   animation: none;
 }
 
+/* The tag wave (design-system D41, `lib/tag-wave.ts`): while it runs, the
+   text's fill is a gradient clipped to the glyphs, ink with one band of the
+   tag's colour, sized to three text-widths and slid across by the
+   animation. One background on the whole text box, so a wrapped block takes
+   the wave as one block. The fill goes transparent; `color` stays, so a
+   done task keeps its strike-through. What paints its own background (a
+   chip, a selected pill) keeps its own fill, or its label would vanish
+   into it. */
+[data-tag-wave] {
+  background-color: transparent;
+  background-image: linear-gradient(
+    in oklab 90deg,
+    var(--wave-ink) 0% 43.3%,
+    var(--wave-tint) 50%,
+    var(--wave-ink) 56.7% 100%
+  );
+  background-size: var(--wave-width) 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+[data-tag-wave] :is(.file-chip, [data-selected='true']) {
+  -webkit-text-fill-color: currentcolor;
+}
+
 /* Renaming in place (double-click, or the row menu): the label is the
    editor, so it reads and selects as text while the rest of the chip
    stays atomic. */

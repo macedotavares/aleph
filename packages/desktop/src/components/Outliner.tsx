@@ -46,6 +46,7 @@ import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { isModKey } from '../lib/keys.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { useTags } from '../hooks/useTags.js'
+import { useTagWave } from '../hooks/useTagWave.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { commitTagName } from '../services/tag-names.js'
 import { useSearchTags } from '../hooks/useSearchTags.js'
@@ -382,6 +383,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const row = useRowUnder(blockId, parentId)
   const hasMenu = !ANCHOR_BLOCK_IDS.has(blockId)
   const wrapperRef = useRef<HTMLDivElement | null>(null)
+  useTagWave(blockId, () => wrapperRef.current?.querySelector<HTMLElement>('.hoist-title') ?? null)
   const setWrapper = useCallback((el: HTMLDivElement | null) => {
     wrapperRef.current = el
     if (typeof forwardedRef === 'function') forwardedRef(el)
