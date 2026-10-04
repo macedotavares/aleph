@@ -1526,7 +1526,14 @@ export function updateBlock(
   // new fields bound to that name, and the next load made a second block for
   // the real one. A name that folds to nothing stays as typed.
   const orgName = isTagRow > 0 ? canonicalTagName(linked) : ''
-  const content = orgName !== '' ? orgName : linked
+  // Whitespace around a sole link is stored trimmed, for the same reason the
+  // loader trims it (packages/org parse.ts): content that differs from one
+  // link only by invisible spaces wore a clone's look while behaving as a
+  // wrapper (TASKS.md, Xavier, 2026-10-02).
+  const soleTrimmed = linked.trim()
+  const normalized =
+    soleTrimmed !== linked && soleLinkTarget(soleTrimmed) !== null ? soleTrimmed : linked
+  const content = orgName !== '' ? orgName : normalized
   if (isTagRow > 0 && content.trim() !== '') {
     const taken =
       scalar<number>(
