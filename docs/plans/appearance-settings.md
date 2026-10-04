@@ -44,9 +44,10 @@ become `oklch()` expressions over four new properties on `:root`:
   measured chromas, so one choice drives both themes.
   *Revised 2026-10-04 (design-system D42), on Miguel's report that light
   mode stayed white:* the outline page is `--surface`, so rule 3 kept the
-  page white. The light block reads `--chrome-s-light`, the multiplier to
-  the power 1.5 (1 at the default), and `--surface` is white up to the
-  default saturation and tints above it.
+  page white. Saturation past the default now buys the light theme
+  lightness: `--light-drop` (0.06 at the top) steps every light chrome
+  token and the two faint inks down together, and `--surface` takes up
+  to 0.03 of chroma. At the default nothing moves.
 - `--accent-h` (default 272) and `--accent-c` (default 0.189, the light
   accent's chroma): the accent family keeps per-token L, hue
   `var(--accent-h)` (+6° in dark, preserving today's light/dark hue split),

@@ -12,7 +12,7 @@ import {
   accentFloor,
   appearanceToCss,
   chromeMultiplier,
-  chromeMultiplierLight,
+  lightDrop,
   deltaEok,
   isInGamut,
   lightSurface,
@@ -53,7 +53,6 @@ describe('the default knobs reproduce the designed palette', () => {
     const css = appearanceToCss(DEFAULT_APPEARANCE)
     expect(css['--chrome-h']).toBe('282')
     expect(Number(css['--chrome-s'])).toBeCloseTo(1, 4)
-    expect(Number(css['--chrome-s-light'])).toBeCloseTo(1, 4)
     expect(css['--accent-h']).toBe('272')
     expect(Number(css['--accent-c'])).toBeCloseTo(0.189, 3)
   })
@@ -143,7 +142,7 @@ describe('contrast holds over the whole control space, with nothing clamped', ()
       const c = accentChroma(s.accentHue, s.accentSat)
       const lightAccent: Oklch = { l: 0.475, c, h: s.accentHue }
       const surface = lightSurface(s.chromeHue, s.chromeSat)
-      const lightGround: Oklch = { l: 0.977, c: chromeMultiplierLight(s.chromeSat) * 0.004, h: s.chromeHue }
+      const lightGround: Oklch = { l: 0.977 - lightDrop(s.chromeSat), c: chromeMultiplier(s.chromeSat) * 0.004, h: s.chromeHue }
       expect(wcagContrast(lightAccent, surface), `light ${JSON.stringify(s)}`).toBeGreaterThan(4.4)
       expect(wcagContrast(lightAccent, lightGround)).toBeGreaterThan(4)
       const darkAccent: Oklch = { l: 0.7008, c: c * 0.749, h: s.accentHue + 6 }
@@ -159,15 +158,26 @@ describe('contrast holds over the whole control space, with nothing clamped', ()
 
 describe('the light tint', () => {
   it('leaves the designed light palette as it was at the default', () => {
-    expect(chromeMultiplierLight(DEFAULT_APPEARANCE.chromeSat)).toBeCloseTo(1, 6)
+    expect(lightDrop(DEFAULT_APPEARANCE.chromeSat)).toBe(0)
     expect(lightSurface(282, DEFAULT_APPEARANCE.chromeSat)).toEqual({ l: 1, c: 0, h: 282 })
   })
 
-  it('runs twice as far as the dark one at the top of the pad, and tints the surface there', () => {
-    expect(chromeMultiplierLight(1)).toBeCloseTo(2 * chromeMultiplier(1), 6)
+  it('spends the rest of the pad on a darker, tinted paper', () => {
     const top = lightSurface(282, 1)
-    expect(top.c).toBeCloseTo(7 * 0.0028, 6)
-    expect(top.l).toBeCloseTo(1 - 7 * 0.002, 6)
+    expect(top.l).toBeCloseTo(0.94, 6)
+    expect(top.c).toBeCloseTo(0.03, 6)
+  })
+
+  it('keeps the faint ink as legible on the tinted paper as on white', () => {
+    for (let chromeHue = 0; chromeHue < 360; chromeHue += 15) {
+      for (const chromeSat of [0.25, 0.6, 1]) {
+        const page = lightSurface(chromeHue, chromeSat)
+        const faint: Oklch = { l: 0.6488 - lightDrop(chromeSat), c: 0.0312, h: chromeHue }
+        const ink: Oklch = { l: 0.2029, c: 0.016, h: chromeHue }
+        expect(wcagContrast(faint, page), `faint ${chromeHue} ${chromeSat}`).toBeGreaterThan(3.1)
+        expect(wcagContrast(ink, page), `ink ${chromeHue} ${chromeSat}`).toBeGreaterThan(12)
+      }
+    }
   })
 })
 

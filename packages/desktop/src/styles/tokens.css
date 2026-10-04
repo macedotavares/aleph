@@ -52,9 +52,12 @@
      them. */
   --chrome-h: 282;
   --chrome-s: 1;
-  /* The light theme's own multiplier (`chromeMultiplierLight`): the dark
-     one to the power 1.5, so 1 at the default and twice as far at the top. */
-  --chrome-s-light: 1;
+  /* How far past the designed saturation the tint is (`chromeOver`): 0 up
+     to the default, 3 at the top. The light theme spends it on lightness
+     (`--light-drop`, 0.06 at the top): near white there is no room for
+     colour, so the whole light ramp steps down together as the tint rises. */
+  --chrome-over: max(0, calc(var(--chrome-s) - 1));
+  --light-drop: calc(var(--chrome-over) * 0.02);
   --accent-h: 272;
   --accent-c: 0.189;
 
@@ -62,20 +65,22 @@
      `ground` is the app behind everything; `surface` is anything raised off
      it (sidebar, popovers, menus, and the outline page itself);
      `sunken` is anything you type into. `surface` is paper-white up to the
-     default saturation and takes a pale tint above it (`lightSurface` in
-     lib/appearance-color.ts holds the same formula). Until 2026-10-04 it
-     stayed white whatever the tint (direction rule 3), and the page the
-     words sit on is this surface, so a light theme showed the tint only in
-     the strips of ground around it (design-system D42). */
-  --ground: oklch(0.977 calc(var(--chrome-s-light) * 0.004) var(--chrome-h));
+     default saturation and a tinted paper above it (`lightSurface` in
+     lib/appearance-color.ts holds the same formula). Every light chrome
+     token gives up `--light-drop` of lightness, so the steps hold. Until
+     2026-10-04 the surface stayed white whatever the tint (direction rule
+     3), and the page the words sit on is this surface, so a light theme
+     showed the tint only in the strips of ground around it
+     (design-system D42). */
+  --ground: oklch(calc(0.977 - var(--light-drop)) calc(var(--chrome-s) * 0.004) var(--chrome-h));
   --surface: oklch(
-    calc(1 - max(0, var(--chrome-s-light) - 1) * 0.002)
-    calc(max(0, var(--chrome-s-light) - 1) * 0.0028)
+    calc(1 - var(--light-drop))
+    calc(var(--chrome-over) * 0.01)
     var(--chrome-h)
   );
-  --surface-sunken: oklch(0.9596 calc(var(--chrome-s-light) * 0.0067) var(--chrome-h));
-  --surface-hover: oklch(0.9569 calc(var(--chrome-s-light) * 0.008) var(--chrome-h));
-  --surface-active: oklch(0.9339 calc(var(--chrome-s-light) * 0.0134) var(--chrome-h));
+  --surface-sunken: oklch(calc(0.9596 - var(--light-drop)) calc(var(--chrome-s) * 0.0067) var(--chrome-h));
+  --surface-hover: oklch(calc(0.9569 - var(--light-drop)) calc(var(--chrome-s) * 0.008) var(--chrome-h));
+  --surface-active: oklch(calc(0.9339 - var(--light-drop)) calc(var(--chrome-s) * 0.0134) var(--chrome-h));
   /* The fill on the one selected row in a list of navigation rows. Mono on
      purpose — the accent is carried by the row's icon, and two accent
      treatments on the same row is one too many. Translucent, because it sits
@@ -94,13 +99,15 @@
      the strongest contrast on the page by a clear margin. */
   --ink: oklch(0.2029 0.016 var(--chrome-h));
   --ink-muted: oklch(0.4622 0.0309 var(--chrome-h));
-  --ink-faint: oklch(0.6488 0.0312 var(--chrome-h));
-  --ink-ghost: oklch(0.7797 0.0227 var(--chrome-h));
+  /* The faint inks step down with the light ramp, so they keep their
+     contrast on a tinted page; the ink and muted ink have it to spare. */
+  --ink-faint: oklch(calc(0.6488 - var(--light-drop)) 0.0312 var(--chrome-h));
+  --ink-ghost: oklch(calc(0.7797 - var(--light-drop)) 0.0227 var(--chrome-h));
 
   /* ── Rules ─────────────────────────────────────────────────────────────
      Hairlines carry structure. They should be felt, not read. */
-  --rule: oklch(0.9245 calc(var(--chrome-s-light) * 0.0121) var(--chrome-h));
-  --rule-strong: oklch(0.87 calc(var(--chrome-s-light) * 0.0178) var(--chrome-h));
+  --rule: oklch(calc(0.9245 - var(--light-drop)) calc(var(--chrome-s) * 0.0121) var(--chrome-h));
+  --rule-strong: oklch(calc(0.87 - var(--light-drop)) calc(var(--chrome-s) * 0.0178) var(--chrome-h));
 
   /* ── Accent ────────────────────────────────────────────────────────────
      A deep lapis by default (#3b4ac4). Deliberately not the framework
