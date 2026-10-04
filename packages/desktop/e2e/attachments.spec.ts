@@ -578,6 +578,25 @@ test('two chips traverse left to right and back, and both dress while open', asy
     await expect(page.locator('.attachment-image')).toHaveCount(2)
     await expect(eu).toHaveAttribute('data-open', 'true')
     await expect(workshop).toHaveAttribute('data-open', 'true')
+
+    // Deleting the space between the chips glues them on ONE line: the
+    // backspace that merges around a non-editable island leaves a <br>
+    // behind in Chromium, which forced the second chip onto a new line
+    // with room to spare (the user, 2026-10-04). The editor strips it.
+    // (The click left Workshop traversal-selected, caret parked after it:
+    // ArrowLeft steps out to its left, Backspace takes the space.)
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('.block-editor-input br')).toHaveCount(0)
+    const ys = await page.evaluate(() => {
+      const chips = [...document.querySelectorAll('.file-chip')]
+      return chips.map(c => Math.round(c.getBoundingClientRect().y))
+    })
+    expect(new Set(ys).size).toBe(1)
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => orgText(ws.dir))
+      .toContain('[[file:assets/eu.jpeg][eu.jpeg]][[file:assets/Workshop.jpeg][Workshop.jpeg]]')
   } finally {
     await ws.close()
   }

@@ -750,6 +750,15 @@ export function useBlockEditor({
       if (isTagOpenRef.current) closeTag()
     }
 
+    // A row is one line by design (handleBeforeInput blocks the inputs that
+    // mean a break), so any <br> is browser debris: Chromium's backspace,
+    // merging around a non-editable island (a chip, a pill), leaves one
+    // behind — the chip after it wrapped to a new line with room to spare
+    // (the user, 2026-10-04), and the long-filed stray-newline-on-Enter has
+    // the same shape. Ranges adjust themselves on removal, so the caret
+    // stays put.
+    for (const br of el.querySelectorAll('br')) br.remove()
+
     // A URL becomes a link once its word is done (a space after it).
     linkifyAfterInput(el, { event: e.nativeEvent })
 
