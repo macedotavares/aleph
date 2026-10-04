@@ -1179,6 +1179,19 @@ body.outliner-dnd-active * {
   background: var(--color-accent-bg-hover);
 }
 
+/* A selected chip, the pill's selected dressing on the chip's shape: the
+   arrow-key stop, the two-step delete's first step, and the state the
+   expanding click leaves behind. The filled chip IS the selection, so the
+   caret hides beside it. */
+.file-chip[data-selected='true'] {
+  background: var(--color-accent);
+  color: var(--surface);
+}
+
+.block-editor-input:has(.file-chip[data-selected='true']) {
+  caret-color: transparent;
+}
+
 /* Renaming in place (double-click, or the row menu): the label is the
    editor, so it reads and selects as text while the rest of the chip
    stays atomic. */

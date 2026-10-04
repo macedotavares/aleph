@@ -489,3 +489,42 @@ test('copying a chip keeps the link, and pasting it lands live', async () => {
     await ws.close()
   }
 })
+
+test('a chip selects like a pill: arrows, two-step delete, and the expanding click', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await focusNewHomeRow(page)
+    await page.keyboard.type('pic ', { delay: 20 })
+    await pasteFile(page, 'image.png')
+    const chip = page.locator('.file-chip')
+    await chip.waitFor()
+
+    // The caret sits after the chip (the paste left it there): ArrowLeft
+    // selects the chip whole; the next ArrowLeft steps past it.
+    await page.keyboard.press('ArrowLeft')
+    await expect(chip).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('ArrowLeft')
+    await expect(chip).not.toHaveAttribute('data-selected', 'true')
+    // From its left, ArrowRight selects again; Escape steps out.
+    await page.keyboard.press('ArrowRight')
+    await expect(chip).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('Escape')
+    await expect(chip).not.toHaveAttribute('data-selected', 'true')
+
+    // The expanding click selects the chip too, and the figure follows.
+    await chip.click()
+    await expect(chip).toHaveAttribute('data-selected', 'true')
+    await expect(page.locator('.attachment-image')).toHaveCount(1)
+
+    // Two-step delete: Backspace selects from the right, Backspace removes.
+    // (The click selected it already, so one press takes it.)
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('.file-chip')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => orgText(ws.dir)).not.toContain('[[file:')
+    await expect.poll(() => orgText(ws.dir)).toContain('pic')
+  } finally {
+    await ws.close()
+  }
+})

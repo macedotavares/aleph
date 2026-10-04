@@ -502,7 +502,10 @@ that holds pills or chips puts their canonical syntax on the clipboard
 (real Org anywhere else), and pasting that syntax lands live.
 
 - **In the UI**, the link draws as a chip (name, and a small thumbnail for
-  images), atomic in the editor like a pill — a sole image link included,
+  images), atomic in the editor like a pill, selected like one too — an
+  arrow against it selects it whole, the next steps past, Backspace takes
+  it in two steps, and the expanding click selects it — a sole image link
+  included,
   so an image row always collapses down to its chip. Clicking an image's
   chip toggles its figure under the row, animated the way a link portal
   opens, ephemeral; a sole image's figure is open by default. Any other

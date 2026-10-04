@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AssetStorageStats } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
+import { useTopicVersion } from '../../contexts/DataVersion.js'
+import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
 import { ConfirmDialog } from '../ConfirmDialog.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
@@ -26,7 +28,11 @@ export function StorageSection() {
       .then(setStats)
       .catch(() => setStats({ files: 0, bytes: 0, unused: [] }))
   }, [])
-  useEffect(refresh, [refresh])
+  // Counted again after every main-process write, the way search results
+  // are: the numbers follow edits made while the pane is open, and a mount
+  // that races a pending autosave heals on the save's own bump.
+  const writes = useTopicVersion(GRAPH_CHANGED_TOPIC)
+  useEffect(refresh, [refresh, writes])
 
   const cleanUp = useCallback(() => {
     setConfirming(false)

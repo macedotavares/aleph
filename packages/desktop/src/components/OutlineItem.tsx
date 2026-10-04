@@ -53,7 +53,7 @@ import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
-import { appendFileChip, getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { appendFileChip, chipEdgeOffsets, getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
 import { contentToPlainText, hasLinks, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeFileLink } from '../lib/render-links.js'
@@ -71,6 +71,7 @@ import { BlockNote } from './BlockNote.js'
 import { AttachmentPreviews } from './AttachmentPreviews.js'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { beginChipRename, type ChipRenameResult } from '../lib/chip-rename.js'
+import { useChipSelection } from '../hooks/useChipSelection.js'
 import { PillWidget } from './PillWidget.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockReferenceBadge } from './BlockReferenceBadge.js'
@@ -1808,6 +1809,15 @@ export function OutlineItem({
     [soleImage?.path],
   )
   const [lightbox, setLightbox] = useState<{ path: string; label: string } | null>(null)
+  // A chip selects the way a pill does: arrows against it, two-step
+  // delete, and the expanding click (the user's notes, 2026-10-04).
+  // `removeLink` is defined below with the other figure actions; the ref
+  // bridges the declaration order.
+  const removeLinkRef = useRef<(path: string) => void>(() => {})
+  const { handleChipKeyDown, selectChip, clearChipSelection } = useChipSelection({
+    divRef,
+    onRemove: path => removeLinkRef.current(path),
+  })
   // A chip's single click waits out the double-click window (the collapse
   // gesture's own grace), so a rename never flickers the figure.
   const chipClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1833,9 +1843,10 @@ export function OutlineItem({
         clearTimeout(chipClickTimer.current)
         chipClickTimer.current = null
       }
+      clearChipSelection()
       beginChipRename(chip, onChipRenamed)
     },
-    [onChipRenamed],
+    [onChipRenamed, clearChipSelection],
   )
 
   // The row menu's "Attach file…": each pick is copied into assets/ and its
@@ -1883,6 +1894,7 @@ export function OutlineItem({
     },
     [divRef, attachmentsContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
   )
+  removeLinkRef.current = removeLink
 
   // The figures draw under the text, above the note, live off the editor
   // so a pasted image shows on the same tick its chip lands.
@@ -2225,6 +2237,14 @@ export function OutlineItem({
         }
         // The second press of a double-click: the rename takes it.
         if (e.detail > 1) return
+        // The click selects the chip, as clicking a pill does: the editor
+        // takes focus, the caret parks after the chip (hidden while the
+        // filled chip IS the selection), and the figure toggle follows.
+        const editor = e.currentTarget as HTMLElement
+        editor.focus()
+        const edges = chipEdgeOffsets(editor, chip)
+        if (edges) setCursorAt(editor, edges.end)
+        selectChip(chip)
         const path = chip.dataset['filePath']
         chipClickTimer.current = setTimeout(() => {
           chipClickTimer.current = null
@@ -2245,7 +2265,7 @@ export function OutlineItem({
       if (isVirtualPill) return
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip, selectChip],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled
@@ -2545,11 +2565,14 @@ export function OutlineItem({
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="off"
-              onKeyDown={pillModeActive ? handlePillKeyDown : handleKeyDownWithMention}
+              onKeyDown={e => {
+                if (!pillModeActive && handleChipKeyDown(e)) return
+                ;(pillModeActive ? handlePillKeyDown : handleKeyDownWithMention)(e)
+              }}
               onBeforeInput={handleBeforeInput}
               onInput={handleInputWithCloneWarning}
               onFocus={handleFocusWithCloneWarning}
-              onBlur={handleBlur}
+              onBlur={() => { clearChipSelection(); void handleBlur() }}
               onMouseDown={handleDivMouseDown}
               onDoubleClick={e => {
                 const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null

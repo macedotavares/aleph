@@ -551,6 +551,49 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
 }
 
 /**
+ * The chip beside a collapsed caret in `el`, on `side` of it, or null —
+ * the arrow-key selection step an attachment chip shares with pills (the
+ * user's two notes, 2026-10-04). A pure-ZWSP gap counts as adjacent: the
+ * editor pads a trailing chip with one for the caret's sake.
+ */
+export function chipBesideCursor(el: HTMLElement, side: 'left' | 'right'): HTMLElement | null {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !sel.getRangeAt(0).collapsed) return null
+  if (!el.contains(sel.anchorNode)) return null
+  const cursor = getCursorOffset(el)
+  let offset = 0
+  for (const node of el.childNodes) {
+    const len = node.textContent?.length ?? 0
+    if (node instanceof HTMLElement && node.classList.contains('file-chip')) {
+      if (side === 'right' && atBoundary(el, cursor, offset, -1)) return node
+      if (side === 'left' && atBoundary(el, cursor, offset + len, 1)) return node
+    }
+    offset += len
+  }
+  return null
+}
+
+/** Whether `cursor` sits at `edge`, ZWSPs between them included. */
+function atBoundary(el: HTMLElement, cursor: number, edge: number, dir: -1 | 1): boolean {
+  if (cursor === edge) return true
+  const text = el.textContent ?? ''
+  const [from, to] = dir === 1 ? [edge, cursor] : [cursor, edge]
+  if (from > to) return false
+  return from < to && text.slice(from, to).replace(ZWSP_RE, '') === ''
+}
+
+/** A chip's visible-offset edges in `el`, for parking the caret beside it. */
+export function chipEdgeOffsets(el: HTMLElement, chip: HTMLElement): { start: number; end: number } | null {
+  let offset = 0
+  for (const node of el.childNodes) {
+    const len = node.textContent?.length ?? 0
+    if (node === chip) return { start: offset, end: offset + len }
+    offset += len
+  }
+  return null
+}
+
+/**
  * The canonical content of the current selection inside `el`, for the
  * clipboard: pills and chips come back as their `[[…]]` syntax, so a copy
  * holds the links the label alone would lose. Null when there is no

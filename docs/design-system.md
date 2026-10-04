@@ -310,7 +310,10 @@ so the menu always fits. File-drop targeting reuses row DnD's
 `.outliner-dnd-indicator` rule and `.outliner-dnd-drop-on` box, so the
 two drags read as one system. Settings › Storage (A3) adds
 `.settings-storage-row` and `.settings-storage-note` on the existing
-settings-field grammar, no new tokens.
+settings-field grammar, no new tokens. A selected chip
+(`.file-chip[data-selected]`, 2026-10-04) wears the pill's selected
+dressing — `--color-accent` fill, `--surface` text, the caret hidden
+beside it — so the two atomic inlines read as one selection model.
 
 ## Primitives (catalogued, not implemented)
 
