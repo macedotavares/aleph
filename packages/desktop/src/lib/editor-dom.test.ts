@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, syncAutoLinks } from './editor-dom.js'
+import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, splitAtCursor, syncAutoLinks } from './editor-dom.js'
 
 const ZWSP = '​'
 
@@ -315,5 +315,94 @@ describe('insertContentAtCursor', () => {
     expect(serializeEditorDOM(el)).toBe(
       'see [[id:00000000-0000-0000-0000-000000000001][plan]] and [[file:assets/a.png][a.png]]',
     )
+  })
+})
+
+// splitAtCursor and the atomic islands (the Inbox bug of 2026-10-04): a
+// boundary inside a chip cloned the chip into BOTH halves — the data
+// attributes serialize whole from a partial clone — so Enter duplicated the
+// link, one empty label and one mangled. The boundary snaps out of the
+// island now: before it at its start edge, after it from anywhere inside.
+describe('splitAtCursor', () => {
+  const TWO_CHIPS = 'test node [[file:assets/eu.jpeg][eu.jpeg]][[file:assets/Workshop.jpeg][Workshop.jpeg]]'
+
+  function mounted(content: string): HTMLDivElement {
+    const el = seed(content)
+    document.body.appendChild(el)
+    return el
+  }
+
+  function placeCollapsed(node: Node, offset: number) {
+    const range = document.createRange()
+    range.setStart(node, offset)
+    range.collapse(true)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  }
+
+  function firstTextInside(el: Element): Text {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const node = walker.nextNode()
+    if (!node) throw new Error('no text inside the island')
+    return node as Text
+  }
+
+  it('splits between two chips, one whole link in each half', () => {
+    const el = mounted(TWO_CHIPS)
+    const second = el.querySelectorAll('.file-chip')[1]!
+    const range = document.createRange()
+    range.setStartBefore(second)
+    range.collapse(true)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+    const { head, tail } = splitAtCursor(el)
+    expect(head).toBe('test node [[file:assets/eu.jpeg][eu.jpeg]]')
+    expect(tail).toBe('[[file:assets/Workshop.jpeg][Workshop.jpeg]]')
+    el.remove()
+  })
+
+  it('a boundary inside a chip snaps after it — the link stays whole, nothing duplicates', () => {
+    const el = mounted(TWO_CHIPS)
+    const second = el.querySelectorAll('.file-chip')[1]!
+    placeCollapsed(firstTextInside(second), 3)
+    const { head, tail } = splitAtCursor(el)
+    expect(head).toBe(TWO_CHIPS)
+    expect(tail).toBe('')
+    el.remove()
+  })
+
+  it("a boundary at a chip's start edge snaps before it, where the caret shows", () => {
+    const el = mounted(TWO_CHIPS)
+    const second = el.querySelectorAll('.file-chip')[1]!
+    placeCollapsed(second, 0)
+    expect(splitAtCursor(el)).toEqual({
+      head: 'test node [[file:assets/eu.jpeg][eu.jpeg]]',
+      tail: '[[file:assets/Workshop.jpeg][Workshop.jpeg]]',
+    })
+    placeCollapsed(firstTextInside(second), 0)
+    expect(splitAtCursor(el)).toEqual({
+      head: 'test node [[file:assets/eu.jpeg][eu.jpeg]]',
+      tail: '[[file:assets/Workshop.jpeg][Workshop.jpeg]]',
+    })
+    el.remove()
+  })
+
+  it("a lone chip with the caret at its start: the whole chip goes to the tail, so Enter adds a row above", () => {
+    const el = mounted('[[file:assets/Workshop.jpeg][Workshop.jpeg]]')
+    placeCollapsed(firstTextInside(el.querySelector('.file-chip')!), 0)
+    expect(splitAtCursor(el)).toEqual({ head: '', tail: '[[file:assets/Workshop.jpeg][Workshop.jpeg]]' })
+    el.remove()
+  })
+
+  it('a boundary inside a pill snaps after it too', () => {
+    const el = mounted('see [[id:aa000000-0000-4000-a000-000000000001][the label]] after')
+    const pill = el.querySelector('.inline-link')!
+    placeCollapsed(firstTextInside(pill), 2)
+    const { head, tail } = splitAtCursor(el)
+    expect(head).toBe('see [[id:aa000000-0000-4000-a000-000000000001][the label]]')
+    expect(tail).toBe(' after')
+    el.remove()
   })
 })

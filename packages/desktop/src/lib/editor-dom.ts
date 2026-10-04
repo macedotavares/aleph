@@ -624,14 +624,42 @@ export function splitAtCursor(el: HTMLElement): { head: string; tail: string } {
   const range = sel.getRangeAt(0)
   const before = document.createRange()
   before.selectNodeContents(el)
-  before.setEnd(range.startContainer, range.startOffset)
   const after = document.createRange()
   after.selectNodeContents(el)
-  after.setStart(range.startContainer, range.startOffset)
+  // A boundary inside an atomic island (a pill, a chip) would clone the
+  // island into BOTH halves: its data attributes serialize whole from a
+  // partial clone, so the link would duplicate, one empty label and one
+  // mangled (the Inbox bug of 2026-10-04). Snap out of it: at the island's
+  // start edge to before it, where the caret shows; strictly inside to
+  // after it, the atomic rule `locateVisibleOffset` documents.
+  const island = atomicIslandAround(range.startContainer, el)
+  if (island) {
+    const lead = document.createRange()
+    lead.selectNodeContents(island)
+    lead.setEnd(range.startContainer, range.startOffset)
+    if (lead.toString().replace(ZWSP_RE, '') === '') {
+      before.setEndBefore(island)
+      after.setStartBefore(island)
+    } else {
+      before.setEndAfter(island)
+      after.setStartAfter(island)
+    }
+  } else {
+    before.setEnd(range.startContainer, range.startOffset)
+    after.setStart(range.startContainer, range.startOffset)
+  }
   return {
     head: serializeEditorDOM(before.cloneContents()),
     tail: serializeEditorDOM(after.cloneContents()),
   }
+}
+
+/** The pill or chip that `node` sits inside, when it is one of `root`'s
+ *  islands; null for a boundary already between them. */
+function atomicIslandAround(node: Node, root: HTMLElement): HTMLElement | null {
+  const start = node instanceof HTMLElement ? node : node.parentElement
+  const island = start?.closest<HTMLElement>('.inline-link, .file-chip') ?? null
+  return island !== null && island !== root && root.contains(island) ? island : null
 }
 
 // ---------------------------------------------------------------------------

@@ -1814,9 +1814,11 @@ export function OutlineItem({
   // `removeLink` is defined below with the other figure actions; the ref
   // bridges the declaration order.
   const removeLinkRef = useRef<(path: string) => void>(() => {})
+  const activateChipRef = useRef<(chip: HTMLElement) => void>(() => {})
   const { handleChipKeyDown, selectChip, clearChipSelection } = useChipSelection({
     divRef,
     onRemove: path => removeLinkRef.current(path),
+    onActivate: chip => activateChipRef.current(chip),
   })
   // A chip's single click waits out the double-click window (the collapse
   // gesture's own grace), so a rename never flickers the figure. The wait
@@ -1830,6 +1832,22 @@ export function OutlineItem({
     chipClickPending.current = null
     if (pending.path !== forPath) pending.fire()
   }, [])
+  // Enter on the selected chip is the click (useChipSelection): an image
+  // toggles its figure — collapsed means deselected, the click's own rule —
+  // and any other file opens in its OS app. A pending click on the same
+  // chip clears without firing first, so click-then-Enter toggles once.
+  activateChipRef.current = (chip: HTMLElement) => {
+    const path = chip.dataset['filePath']
+    if (!path || chip.dataset['renaming'] === 'true') return
+    settleChipClick(path)
+    if (isImageFileName(path)) {
+      const wasOpen = chipOverrides.get(path) ?? path === soleImage?.path
+      toggleChip(path)
+      if (wasOpen) clearChipSelection()
+    } else {
+      void localDataService.openAsset(path)
+    }
+  }
   // A renamed file: persist the row through the editor's input path and
   // carry the per-path toggle to the new path.
   const onChipRenamed = useCallback(

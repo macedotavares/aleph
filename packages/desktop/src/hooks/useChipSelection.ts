@@ -6,16 +6,19 @@ import { isModKey } from '../lib/keys.js'
 // An attachment chip selects the way a pill does (the user's notes,
 // 2026-10-04): an arrow against it selects it whole — accent fill, caret
 // hidden — the next arrow steps past, Backspace or Delete takes it in two
-// steps, Escape and typing step out, and the click that expands a figure
+// steps, Enter is the click (an image toggles its figure, any other file
+// opens), Escape and typing step out, and the click that expands a figure
 // selects its chip too. The state is DOM-mirrored (`data-selected`) like
 // the pill's, held per row here; a re-render that rebuilds the editor
 // drops it, which is a deselect.
 export function useChipSelection({
   divRef,
   onRemove,
+  onActivate,
 }: {
   divRef: RefObject<HTMLElement | null>
   onRemove: (path: string) => void
+  onActivate: (chip: HTMLElement) => void
 }) {
   const selectedRef = useRef<HTMLElement | null>(null)
 
@@ -54,6 +57,14 @@ export function useChipSelection({
 
       const selected = current()
       if (selected) {
+        // Enter acts on the chip, never on the row: falling through split
+        // the row at the parked caret (the Inbox bug of 2026-10-04), with
+        // the split point hidden while the chip is the selection.
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          onActivate(selected)
+          return true
+        }
         if (e.key === 'Backspace' || e.key === 'Delete') {
           e.preventDefault()
           const path = selected.dataset['filePath']
@@ -90,7 +101,7 @@ export function useChipSelection({
       }
       return false
     },
-    [divRef, current, clearChipSelection, selectChip, onRemove],
+    [divRef, current, clearChipSelection, selectChip, onRemove, onActivate],
   )
 
   return { handleChipKeyDown, selectChip, clearChipSelection }

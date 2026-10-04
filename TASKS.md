@@ -13,7 +13,6 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 ## Inbox
 
 - [IMPROVEMENT] discuss/pushback/plan: in one further step towards "hiding"/abstracting the library: replace the Library breadcumb with the parent from which the placement was hoisted.
-- [BUG] Friday 2 October, "test node [[file:assets/eu.jpeg][eu.jpeg]][[file:assets/Workshop.jpeg][Workshop.jpeg]]" : selecting *any* of the pills with arrow keys and pressing enter moves workshop.jpeg to a new row below. One more Enter leaves a small thumbnail alone in the new row created previously, and adds a third one under it, with the full file name. (that is the state you'll find now.) when a pill is seleted, row should maybe expand. only with the caret in between two pills should it add a new line. and never duplicate lke the second enter does.
 
 ## Next up
 
@@ -44,6 +43,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Outliner
 
+- [x] [BUG] Friday 2 October, "test node [[file:assets/eu.jpeg][eu.jpeg]][[file:assets/Workshop.jpeg][Workshop.jpeg]]": selecting *any* of the chips with arrow keys and pressing Enter moves Workshop.jpeg to a new row below. One more Enter leaves a small thumbnail alone in the new row, and adds a third one under it, with the full file name. When a chip is selected, the row should maybe expand; only with the caret between two chips should Enter add a new line, and never duplicate. Filed 2026-10-04, from the Inbox.
+  Status: fixed 2026-10-04. Two causes. Enter on a selected chip fell through to the row's split, at a caret hidden while the chip is the selection; Enter is now the chip's click: an image opens or folds its figure (folded means deselected, the click's rule), any other file opens in its app. And a split whose boundary sat inside a chip cloned the chip into both halves, since its attributes serialize whole from a partial clone: your middle row is `[[file:assets/Workshop.jpeg][]]`, the empty-label copy. `splitAtCursor` now snaps out of a chip or pill, to before it at its start edge and to after it from inside, so a split keeps every link whole. With the caret between the chips, Enter splits there as before. The three rows the repro left in `showoff.org` are still there for you to delete. Checked by four `splitAtCursor` cases in `editor-dom.test.ts` and an attachments scenario with your steps, both chips, from either side.
 - [ ] [BUG] A context menu opened just as a row finishes expanding closes by itself about 10 ms later. `e2e/tag-page.spec.ts:217` right-clicks 400 ms after expanding and catches it about half the time, on S2's build as on S3's (2 of 6, 3 of 5); a trace shows the menu added, then removed, with no scroll or resize between. Likely the row re-rendering at the end of the expand. Found 2026-09-30.
 - [ ] [QUESTION] Undo, two questions left from the undo fixes ([`docs/plans/undo-gestures.md`](docs/plans/undo-gestures.md), "Left open"). Filed 2026-09-28.
   1. How small is a typing step? Today one visit to a row is one step, so everything typed there in one go undoes at once, corrections included. A Mac text field also starts a new step when the caret moves by a click or an arrow key, so an edit made elsewhere in the row undoes alone. Recommended: do the same, S. A pause or a switch from typing to deleting could start one too; the Mac doesn't.

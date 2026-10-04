@@ -535,6 +535,70 @@ test('a chip selects like a pill: arrows, two-step delete, and the expanding cli
   }
 })
 
+test('Enter on a selected chip is the click, and a split between chips never duplicates', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await focusNewHomeRow(page)
+    await page.keyboard.type('test node ', { delay: 15 })
+    await pasteFile(page, 'eu.jpeg')
+    await page.locator('.file-chip').waitFor()
+    await pasteFile(page, 'Workshop.jpeg')
+    const chips = page.locator('.file-chip')
+    await expect(chips).toHaveCount(2)
+    const eu = chips.nth(0)
+    const workshop = chips.nth(1)
+
+    // The user's repro (the Inbox, 2026-10-04): select a chip, press
+    // Enter. It split the row at the parked caret — Workshop moved to a
+    // new row, and the next Enter duplicated it, one thumbnail with an
+    // empty label and one with the full name. Enter is the click now: the
+    // figure opens, and the row never splits.
+    await page.keyboard.press('ArrowLeft')
+    await expect(workshop).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect(workshop).toHaveAttribute('data-open', 'true')
+    await expect(page.locator('.attachment-image')).toHaveCount(1)
+    await expect(chips).toHaveCount(2)
+
+    // Enter again folds the figure; collapsed means deselected, the
+    // click's own rule.
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.attachment-image')).toHaveCount(0)
+    await expect(workshop).not.toHaveAttribute('data-selected', 'true')
+    await expect.poll(() => orgText(ws.dir)).toContain(
+      'test node [[file:assets/eu.jpeg][eu.jpeg]][[file:assets/Workshop.jpeg][Workshop.jpeg]]',
+    )
+
+    // Any chip, from either side: eu, selected from its left.
+    await page.keyboard.press('Meta+ArrowLeft')
+    for (let i = 0; i < 'test node '.length; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(eu).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect(eu).toHaveAttribute('data-open', 'true')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.attachment-image')).toHaveCount(0)
+    await expect(chips).toHaveCount(2)
+    await page.keyboard.press('Meta+ArrowRight')
+
+    // With the caret BETWEEN the chips, Enter splits: one whole link in
+    // each half, labels intact, nothing duplicated.
+    await page.keyboard.press('ArrowLeft')
+    await expect(workshop).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('ArrowLeft')
+    await expect(workshop).not.toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => orgText(ws.dir)).toContain('test node [[file:assets/eu.jpeg][eu.jpeg]]\n')
+    await expect.poll(() => orgText(ws.dir)).toContain('[[file:assets/Workshop.jpeg][Workshop.jpeg]]\n')
+    const text = orgText(ws.dir)
+    expect(text.match(/\[\[file:assets\/eu\.jpeg\]\[eu\.jpeg\]\]/g)).toHaveLength(1)
+    expect(text.match(/\[\[file:assets\/Workshop\.jpeg\]\[Workshop\.jpeg\]\]/g)).toHaveLength(1)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('two chips traverse left to right and back, and both dress while open', async () => {
   const ws = await launchWith(ORG)
   try {
