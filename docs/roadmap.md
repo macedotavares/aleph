@@ -236,6 +236,8 @@ a Library of that size.
 **Decide first**:
 - The file at that size, 25 MB and more: one `.org` file, or one per
   top-level node or per year. Emacs, git and sync services all feel it.
+  **Answered 2026-10-05: one file.** P2's plan is
+  [`plans/p2-saves-write-what-changed.md`](./plans/p2-saves-write-what-changed.md).
 - P3's derived field rows, or stored rows written set-based.
 - Templates at that size: a Template row is a real heading on every tagged
   block, by design (live templates). Keep, or copy a row onto a block when
