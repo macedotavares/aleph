@@ -143,11 +143,11 @@ input[type='number'],
   }
 }
 
-/* Selection picks up the accent wash rather than the browser's blue, which
-   clashes with every surface in the app. */
+/* Selection is the accent as a translucent band (design-system D39),
+   visible on any ground; the text keeps its own inks, so a link stays a
+   link. The old `--accent-wash-hover` fill was a whisper in dark mode. */
 ::selection {
-  background: var(--accent-wash-hover);
-  color: var(--ink);
+  background: var(--selection);
 }
 
 /* Scrollbars. The default macOS overlay bar is fine in light mode and

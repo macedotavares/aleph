@@ -105,6 +105,11 @@
   --accent-wash: oklch(0.9514 calc(var(--accent-c) * 0.093) var(--accent-h));
   --accent-wash-hover: oklch(0.9218 calc(var(--accent-c) * 0.146) var(--accent-h));
   --accent-edge: oklch(0.8447 calc(var(--accent-c) * 0.304) var(--accent-h));
+  /* Text selection (design-system D39): a translucent band of the accent
+     over whatever ground the text sits on, the macOS way. The text keeps
+     its own inks — a link stays a link — and the band reads on the page,
+     in an input and over a chip alike. */
+  --selection: color-mix(in oklab, var(--accent) 22%, transparent);
 
   /* ── Status ────────────────────────────────────────────────────────────
      Muted enough to sit in a dense list without shouting. */
@@ -392,6 +397,7 @@
   --accent-wash: oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6));
   --accent-wash-hover: oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6));
   --accent-edge: oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6));
+  --selection: color-mix(in oklab, var(--accent) 38%, transparent);
 
   --danger: #f2788a;
   --danger-hover: #f79aa8;
@@ -442,6 +448,7 @@
     --accent-wash: oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6));
     --accent-wash-hover: oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6));
     --accent-edge: oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6));
+  --selection: color-mix(in oklab, var(--accent) 38%, transparent);
 
     --danger: #f2788a;
     --danger-hover: #f79aa8;

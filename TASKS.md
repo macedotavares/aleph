@@ -138,6 +138,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Styling
 
+- [x] [BUG] Text selection is barely noticeable, especially inside input fields. Filed 2026-10-04, in chat, with screenshots.
+  Status: fixed 2026-10-04 (design-system D39). The old fill was `--accent-wash-hover`, in dark mode a wash one shade over the row's ground, with the text forced to `--ink`. Selection is now one token, `--selection`: the accent as a translucent band (22% light, 38% dark) over whatever the text sits on, and the text keeps its own inks, so a link stays a link inside a selection. Checked by screenshot in both themes, in a row and in Cmd+F's box, in the packaged app.
 - [ ] [BUG] The workspace picker popover has no glass blur. Filed 2026-10-02, from the Inbox.
   Claude, 2026-10-02, filing: the switcher renders through `ContextMenu`, whose `.overlay-surface` floor carries D38's glass, and `.workspace-menu` overrides no background — so by the code it should be frosted. Needs DevTools ground truth: which popover (the sidebar switcher, or the setup screen's recents?), and the computed `backdrop-filter` on it. One suspect: an ancestor with its own `backdrop-filter` (the sidebar's `--glass-thin` veil) becomes the backdrop root, the trap the Cmd+F fix (4521632) hit.
 
