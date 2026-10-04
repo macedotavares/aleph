@@ -1920,11 +1920,11 @@ export function OutlineItem({
   )
   removeLinkRef.current = removeLink
 
-  // A chip whose figure is open wears the selected dressing, every open
-  // one at once, and drops it on collapse (the user's clarification,
-  // 2026-10-04). The chips live in the editor's DOM, so the open set is
-  // mirrored onto them the way selection is; this pairs with
-  // AttachmentPreviews' own open computation.
+  // A chip whose figure is open is tinted (design-system D40), every open
+  // one at once, until the figure collapses. The chips live in the
+  // editor's DOM, so the open set is mirrored onto them as `data-open`,
+  // the way selection is; this pairs with AttachmentPreviews' own open
+  // computation.
   useEffect(() => {
     const el = divRef.current
     if (!el) return

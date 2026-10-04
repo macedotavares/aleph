@@ -1164,6 +1164,9 @@ body.outliner-dnd-active * {
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-3);
+  /* Two chips glued with no character between still read as two: a
+     --space-1 gap between them, half on each side. */
+  margin-inline: calc(var(--space-1) / 2);
   background: var(--color-accent-bg);
   border-radius: var(--radius-xs);
   color: var(--color-text);
@@ -1179,20 +1182,30 @@ body.outliner-dnd-active * {
   background: var(--color-accent-bg-hover);
 }
 
-/* One selected dressing, two sources (the user's clarification,
-   2026-10-04): a chip whose figure is OPEN wears it for as long as the
-   figure shows — several at once — and the keyboard's traversal stop
-   wears it in passing. Only the traversal selection hides the caret: the
-   open state is durable, and typing beside an open figure's chip still
-   needs one. */
-.file-chip[data-open='true'],
+/* Open and selected are two states (design-system D40). A chip whose
+   figure shows is tinted — the stronger wash, an accent edge and an accent
+   label, a toggle switched on — for as long as the figure shows, several
+   at once. Selected is the solid fill every atomic inline wears (a link
+   pill's too), open or not, and it wins: the figure under the row already
+   says the chip is open. */
+.file-chip[data-open='true'] {
+  background: var(--color-accent-bg-hover);
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+  color: var(--accent);
+}
+
 .file-chip[data-selected='true'] {
   background: var(--color-accent);
+  box-shadow: none;
   color: var(--surface);
 }
 
+/* The filled chip is the selection, so the caret hides, as beside a
+   selected link pill. The breathing loop animates `caret-color`, and an
+   animation beats a declaration, so it stops here too. */
 .block-editor-input:has(.file-chip[data-selected='true']) {
   caret-color: transparent;
+  animation: none;
 }
 
 /* Renaming in place (double-click, or the row menu): the label is the

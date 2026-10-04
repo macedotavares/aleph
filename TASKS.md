@@ -139,6 +139,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Styling
 
+- [x] [IMPROVEMENT] An image chip's open and selected states look the same, so once its figure is open there's no way of knowing whether it's selected. A selected chip should hide the caret, as a selected link pill does. And two chips with no character between them should still show a small gap. Filed 2026-10-04, in chat, with a screenshot.
+  Your pick, the same day, of three: "Tinted when open".
+  Status: done 2026-10-04 (design-system D40). An open chip is tinted: the stronger wash, an accent edge and an accent label, for as long as its figure shows. Selected is the solid fill, open or not, the look a selected link pill has. The caret now hides beside a selected chip: the rule hid it, but the breathing caret's animation painted it back, and it stops now as it does for a pill. Glued chips show a 2px gap. Checked by the attachments scenario with your Enter steps (computed background, caret and gap) and by screenshot in both themes.
 - [x] [BUG] Text selection is barely noticeable, especially inside input fields. Filed 2026-10-04, in chat, with screenshots.
   Status: fixed 2026-10-04 (design-system D39). The old fill was `--accent-wash-hover`, in dark mode a wash one shade over the row's ground, with the text forced to `--ink`. Selection is now one token, `--selection`: the accent as a translucent band (22% light, 38% dark) over whatever the text sits on, and the text keeps its own inks, so a link stays a link inside a selection. Checked by screenshot in both themes, in a row and in Cmd+F's box, in the packaged app.
 - [ ] [BUG] The workspace picker popover has no glass blur. Filed 2026-10-02, from the Inbox.

@@ -549,6 +549,13 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     const eu = chips.nth(0)
     const workshop = chips.nth(1)
 
+    // Glued with no character between, the two chips still show a gap.
+    const gap = await page.evaluate(() => {
+      const [a, b] = [...document.querySelectorAll('.file-chip')].map(c => c.getBoundingClientRect())
+      return b!.left - a!.right
+    })
+    expect(gap).toBeGreaterThanOrEqual(1.5)
+
     // The user's repro (the Inbox, 2026-10-04): select a chip, press
     // Enter. It split the row at the parked caret — Workshop moved to a
     // new row, and the next Enter duplicated it, one thumbnail with an
@@ -556,10 +563,29 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     // figure opens, and the row never splits.
     await page.keyboard.press('ArrowLeft')
     await expect(workshop).toHaveAttribute('data-selected', 'true')
+    // The filled chip is the selection: no caret, the breathing loop
+    // stopped too (it animates caret-color, which beats a declaration).
+    const caret = await page.evaluate(() => {
+      const style = getComputedStyle(document.activeElement as HTMLElement)
+      return { color: style.caretColor, animation: style.animationName }
+    })
+    expect(caret).toEqual({ color: 'rgba(0, 0, 0, 0)', animation: 'none' })
     await page.keyboard.press('Enter')
     await expect(workshop).toHaveAttribute('data-open', 'true')
     await expect(page.locator('.attachment-image')).toHaveCount(1)
     await expect(chips).toHaveCount(2)
+
+    // Open and selected are two looks (design-system D40): selected is the
+    // fill, open or not; stepping off leaves the open chip tinted.
+    const look = () => workshop.evaluate(el => getComputedStyle(el).backgroundColor)
+    const filled = await look()
+    await page.keyboard.press('ArrowRight')
+    await expect(workshop).not.toHaveAttribute('data-selected', 'true')
+    await expect(workshop).toHaveAttribute('data-open', 'true')
+    expect(await look()).not.toBe(filled)
+    await page.keyboard.press('ArrowLeft')
+    await expect(workshop).toHaveAttribute('data-selected', 'true')
+    expect(await look()).toBe(filled)
 
     // Enter again folds the figure; collapsed means deselected, the
     // click's own rule.
