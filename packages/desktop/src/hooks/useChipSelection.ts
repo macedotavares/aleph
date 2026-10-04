@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
-import { chipBesideCursor, chipEdgeOffsets, setCursorAt } from '../lib/editor-dom.js'
+import { chipBesideCursor, setCursorBesideChip } from '../lib/editor-dom.js'
 import { isModKey } from '../lib/keys.js'
 
 // An attachment chip selects the way a pill does (the user's notes,
@@ -63,9 +63,8 @@ export function useChipSelection({
         }
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Escape') {
           e.preventDefault()
-          const edges = chipEdgeOffsets(el, selected)
           clearChipSelection()
-          if (edges) setCursorAt(el, e.key === 'ArrowLeft' ? edges.start : edges.end)
+          setCursorBesideChip(selected, e.key === 'ArrowLeft' ? 'left' : 'right')
           return true
         }
         // Any other key steps out of the selection and means what it says.

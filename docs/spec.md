@@ -504,7 +504,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
 - **In the UI**, the link draws as a chip (name, and a small thumbnail for
   images), atomic in the editor like a pill, selected like one too — an
   arrow against it selects it whole, the next steps past, Backspace takes
-  it in two steps, and the expanding click selects it — a sole image link
+  it in two steps — and an open figure dresses its chip with the same
+  fill for as long as it shows, several at once, the collapse taking it
+  off — a sole image link
   included,
   so an image row always collapses down to its chip. Clicking an image's
   chip toggles its figure under the row, animated the way a link portal

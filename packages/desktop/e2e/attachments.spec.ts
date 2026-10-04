@@ -512,18 +512,72 @@ test('a chip selects like a pill: arrows, two-step delete, and the expanding cli
     await page.keyboard.press('Escape')
     await expect(chip).not.toHaveAttribute('data-selected', 'true')
 
-    // The expanding click selects the chip too, and the figure follows.
+    // The expanding click dresses the chip for as long as the figure is
+    // open; the collapsing click takes both the figure and the dressing.
     await chip.click()
-    await expect(chip).toHaveAttribute('data-selected', 'true')
+    await expect(chip).toHaveAttribute('data-open', 'true')
     await expect(page.locator('.attachment-image')).toHaveCount(1)
+    await chip.click()
+    await expect(chip).not.toHaveAttribute('data-open', 'true')
+    await expect(chip).not.toHaveAttribute('data-selected', 'true')
+    await expect(page.locator('.attachment-image')).toHaveCount(0)
 
     // Two-step delete: Backspace selects from the right, Backspace removes.
-    // (The click selected it already, so one press takes it.)
+    await page.keyboard.press('Backspace')
+    await expect(chip).toHaveAttribute('data-selected', 'true')
     await page.keyboard.press('Backspace')
     await expect(page.locator('.file-chip')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect.poll(() => orgText(ws.dir)).not.toContain('[[file:')
     await expect.poll(() => orgText(ws.dir)).toContain('pic')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('two chips traverse left to right and back, and both dress while open', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await focusNewHomeRow(page)
+    await page.keyboard.type('this is me ', { delay: 15 })
+    await pasteFile(page, 'eu.jpeg')
+    await page.locator('.file-chip').waitFor()
+    await page.keyboard.type(' ', { delay: 15 })
+    await pasteFile(page, 'Workshop.jpeg')
+    const chips = page.locator('.file-chip')
+    await expect(chips).toHaveCount(2)
+    const eu = chips.nth(0)
+    const workshop = chips.nth(1)
+
+    // Xavier's repro, left to right: through the text, onto eu, past it,
+    // over the space, onto Workshop, past it — never stuck after eu.
+    await page.keyboard.press('Meta+ArrowLeft')
+    for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(eu).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('ArrowRight')
+    await expect(eu).not.toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(workshop).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('ArrowRight')
+    await expect(workshop).not.toHaveAttribute('data-selected', 'true')
+
+    // And back, right to left.
+    await page.keyboard.press('ArrowLeft')
+    await expect(workshop).toHaveAttribute('data-selected', 'true')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(eu).toHaveAttribute('data-selected', 'true')
+
+    // Both figures open, both chips dressed at once.
+    await eu.click()
+    await workshop.click()
+    await expect(page.locator('.attachment-image')).toHaveCount(2)
+    await expect(eu).toHaveAttribute('data-open', 'true')
+    await expect(workshop).toHaveAttribute('data-open', 'true')
   } finally {
     await ws.close()
   }

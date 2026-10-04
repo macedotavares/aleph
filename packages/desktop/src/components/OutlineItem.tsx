@@ -53,7 +53,7 @@ import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
-import { appendFileChip, chipEdgeOffsets, getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { appendFileChip, getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
 import { contentToPlainText, hasLinks, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeFileLink } from '../lib/render-links.js'
@@ -1819,8 +1819,17 @@ export function OutlineItem({
     onRemove: path => removeLinkRef.current(path),
   })
   // A chip's single click waits out the double-click window (the collapse
-  // gesture's own grace), so a rename never flickers the figure.
-  const chipClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // gesture's own grace), so a rename never flickers the figure. The wait
+  // belongs to ONE chip: a click on another flushes it at once, so two
+  // quick clicks open two figures.
+  const chipClickPending = useRef<{ path: string; timer: ReturnType<typeof setTimeout>; fire: () => void } | null>(null)
+  const settleChipClick = useCallback((forPath: string | null) => {
+    const pending = chipClickPending.current
+    if (!pending) return
+    clearTimeout(pending.timer)
+    chipClickPending.current = null
+    if (pending.path !== forPath) pending.fire()
+  }, [])
   // A renamed file: persist the row through the editor's input path and
   // carry the per-path toggle to the new path.
   const onChipRenamed = useCallback(
@@ -1839,14 +1848,11 @@ export function OutlineItem({
   )
   const renameChip = useCallback(
     (chip: HTMLElement) => {
-      if (chipClickTimer.current) {
-        clearTimeout(chipClickTimer.current)
-        chipClickTimer.current = null
-      }
+      settleChipClick(chip.dataset['filePath'] ?? null)
       clearChipSelection()
       beginChipRename(chip, onChipRenamed)
     },
-    [onChipRenamed, clearChipSelection],
+    [onChipRenamed, clearChipSelection, settleChipClick],
   )
 
   // The row menu's "Attach file…": each pick is copied into assets/ and its
@@ -1895,6 +1901,22 @@ export function OutlineItem({
     [divRef, attachmentsContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
   )
   removeLinkRef.current = removeLink
+
+  // A chip whose figure is open wears the selected dressing, every open
+  // one at once, and drops it on collapse (the user's clarification,
+  // 2026-10-04). The chips live in the editor's DOM, so the open set is
+  // mirrored onto them the way selection is; this pairs with
+  // AttachmentPreviews' own open computation.
+  useEffect(() => {
+    const el = divRef.current
+    if (!el) return
+    for (const chip of el.querySelectorAll<HTMLElement>('.file-chip[data-file-path]')) {
+      const path = chip.dataset['filePath']!
+      const open = isImageFileName(path) && (chipOverrides.get(path) ?? path === soleImage?.path)
+      if (open) chip.dataset['open'] = 'true'
+      else delete chip.dataset['open']
+    }
+  }, [divRef, chipOverrides, soleImage?.path, attachmentsContent])
 
   // The figures draw under the text, above the note, live off the editor
   // so a pasted image shows on the same tick its chip lands.
@@ -2231,10 +2253,10 @@ export function OutlineItem({
         // never a toggle.
         if (e.button !== 0) return
         e.preventDefault()
-        if (chipClickTimer.current) {
-          clearTimeout(chipClickTimer.current)
-          chipClickTimer.current = null
-        }
+        const path = chip.dataset['filePath']
+        // Another chip's wait flushes now; this chip's own is the
+        // double-click grace, so it clears.
+        settleChipClick(path)
         // The second press of a double-click: the rename takes it.
         if (e.detail > 1) return
         // The click selects the chip, as clicking a pill does: the editor
@@ -2242,15 +2264,27 @@ export function OutlineItem({
         // filled chip IS the selection), and the figure toggle follows.
         const editor = e.currentTarget as HTMLElement
         editor.focus()
-        const edges = chipEdgeOffsets(editor, chip)
-        if (edges) setCursorAt(editor, edges.end)
+        setCursorBesideChip(chip, 'right')
         selectChip(chip)
-        const path = chip.dataset['filePath']
-        chipClickTimer.current = setTimeout(() => {
-          chipClickTimer.current = null
-          if (isImageFileName(path)) toggleChip(path)
-          else void localDataService.openAsset(path)
-        }, 250)
+        const wasOpen = chipOverrides.get(path) ?? path === soleImage?.path
+        const fire = () => {
+          if (isImageFileName(path)) {
+            toggleChip(path)
+            // Collapsed means deselected (the user's clarification): the
+            // click that folds the figure takes the keyboard selection too.
+            if (wasOpen) clearChipSelection()
+          } else {
+            void localDataService.openAsset(path)
+          }
+        }
+        chipClickPending.current = {
+          path,
+          fire,
+          timer: setTimeout(() => {
+            chipClickPending.current = null
+            fire()
+          }, 250),
+        }
         return
       }
       handleAutoLinkClick(e)
@@ -2265,7 +2299,7 @@ export function OutlineItem({
       if (isVirtualPill) return
       void handleLinkHoist(e)
     },
-    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip, selectChip],
+    [handleAutoLinkClick, handleLinkHoist, isVirtualPill, toggleChip, selectChip, clearChipSelection, chipOverrides, soleImage?.path, settleChipClick],
   )
 
   // If this row unmounts while a portal is open under it (host scrolled

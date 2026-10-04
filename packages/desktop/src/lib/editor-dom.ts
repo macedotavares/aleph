@@ -582,15 +582,19 @@ function atBoundary(el: HTMLElement, cursor: number, edge: number, dir: -1 | 1):
   return from < to && text.slice(from, to).replace(ZWSP_RE, '') === ''
 }
 
-/** A chip's visible-offset edges in `el`, for parking the caret beside it. */
-export function chipEdgeOffsets(el: HTMLElement, chip: HTMLElement): { start: number; end: number } | null {
-  let offset = 0
-  for (const node of el.childNodes) {
-    const len = node.textContent?.length ?? 0
-    if (node === chip) return { start: offset, end: offset + len }
-    offset += len
-  }
-  return null
+/** Park the collapsed caret beside `chip` — anchored on the node itself,
+ *  never on visible offsets, which land off-by-one against atomic spans
+ *  (the trap `setCursorAtEnd`'s note describes; Xavier's stuck
+ *  left-to-right traversal, 2026-10-02). */
+export function setCursorBesideChip(chip: HTMLElement, side: 'left' | 'right'): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const range = document.createRange()
+  if (side === 'left') range.setStartBefore(chip)
+  else range.setStartAfter(chip)
+  range.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(range)
 }
 
 /**

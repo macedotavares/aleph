@@ -313,7 +313,10 @@ two drags read as one system. Settings › Storage (A3) adds
 settings-field grammar, no new tokens. A selected chip
 (`.file-chip[data-selected]`, 2026-10-04) wears the pill's selected
 dressing — `--color-accent` fill, `--surface` text, the caret hidden
-beside it — so the two atomic inlines read as one selection model.
+beside it — so the two atomic inlines read as one selection model. A
+chip whose figure is open (`data-open`) wears the same fill for as long
+as the figure shows, several at once; only the keyboard's traversal
+selection hides the caret.
 
 ## Primitives (catalogued, not implemented)
 

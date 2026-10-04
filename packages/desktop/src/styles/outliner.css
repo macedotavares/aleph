@@ -1179,10 +1179,13 @@ body.outliner-dnd-active * {
   background: var(--color-accent-bg-hover);
 }
 
-/* A selected chip, the pill's selected dressing on the chip's shape: the
-   arrow-key stop, the two-step delete's first step, and the state the
-   expanding click leaves behind. The filled chip IS the selection, so the
-   caret hides beside it. */
+/* One selected dressing, two sources (the user's clarification,
+   2026-10-04): a chip whose figure is OPEN wears it for as long as the
+   figure shows — several at once — and the keyboard's traversal stop
+   wears it in passing. Only the traversal selection hides the caret: the
+   open state is durable, and typing beside an open figure's chip still
+   needs one. */
+.file-chip[data-open='true'],
 .file-chip[data-selected='true'] {
   background: var(--color-accent);
   color: var(--surface);
