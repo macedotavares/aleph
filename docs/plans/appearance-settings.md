@@ -42,6 +42,11 @@ become `oklch()` expressions over four new properties on `:root`:
   C ≤ 0.03). Light `--surface` stays `#ffffff`: the ground carries the tint
   and cards stay paper (direction rule 3). Dark tokens scale their own
   measured chromas, so one choice drives both themes.
+  *Revised 2026-10-04 (design-system D42), on Miguel's report that light
+  mode stayed white:* the outline page is `--surface`, so rule 3 kept the
+  page white. The light block reads `--chrome-s-light`, the multiplier to
+  the power 1.5 (1 at the default), and `--surface` is white up to the
+  default saturation and tints above it.
 - `--accent-h` (default 272) and `--accent-c` (default 0.189, the light
   accent's chroma): the accent family keeps per-token L, hue
   `var(--accent-h)` (+6° in dark, preserving today's light/dark hue split),

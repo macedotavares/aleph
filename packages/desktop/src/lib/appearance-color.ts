@@ -102,6 +102,30 @@ export function chromeMultiplier(chromeSat: number): number {
 }
 
 /**
+ * `--chrome-s-light`: the light theme's multiplier, steeper than the dark
+ * one. The same chroma that reads as a clear tint on a dark ground is a
+ * whisper near white, so the light curve is the dark one to the power 1.5:
+ * exactly 1 at the default, so the designed palette stands, and 8 at the
+ * top of the pad where the dark theme reaches 4.
+ */
+export function chromeMultiplierLight(chromeSat: number): number {
+  return chromeMultiplier(chromeSat) ** 1.5
+}
+
+/**
+ * The light `--surface` (tokens.css holds the same formula): paper-white
+ * up to the default saturation, then a pale tint whose lightness gives up
+ * 0.002 and whose chroma gains 0.0028 per step of the light multiplier.
+ * Near white the sRGB room for blue and violet hues is a sliver, so a
+ * strong tint there leans on the display's gamut mapping, which moves it
+ * toward white.
+ */
+export function lightSurface(chromeHue: number, chromeSat: number): Oklch {
+  const over = Math.max(0, chromeMultiplierLight(chromeSat) - 1)
+  return { l: 1 - over * 0.002, c: over * 0.0028, h: chromeHue }
+}
+
+/**
  * The accent axis is a SAFE STRIP per hue: saturation 0 sits on the floor
  * below, 1 on the two-theme sRGB gamut ceiling, so every point of the
  * accent pad is valid against every point of the tint pad and the two
@@ -144,11 +168,12 @@ export function accentChroma(accentHue: number, accentSat: number): number {
   return floor + accentSat * (accentCeiling(accentHue) - floor)
 }
 
-/** The four custom properties tokens.css derives everything from. */
+/** The custom properties tokens.css derives everything from. */
 export function appearanceToCss(s: AppearanceSettings): Record<string, string> {
   return {
     '--chrome-h': String(s.chromeHue),
     '--chrome-s': chromeMultiplier(s.chromeSat).toFixed(4),
+    '--chrome-s-light': chromeMultiplierLight(s.chromeSat).toFixed(4),
     '--accent-h': String(s.accentHue),
     '--accent-c': accentChroma(s.accentHue, s.accentSat).toFixed(4),
   }

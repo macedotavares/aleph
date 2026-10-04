@@ -12,8 +12,10 @@ import {
   accentFloor,
   appearanceToCss,
   chromeMultiplier,
+  chromeMultiplierLight,
   deltaEok,
   isInGamut,
+  lightSurface,
   maxChroma,
   oklchToRgb,
   wcagContrast,
@@ -51,6 +53,7 @@ describe('the default knobs reproduce the designed palette', () => {
     const css = appearanceToCss(DEFAULT_APPEARANCE)
     expect(css['--chrome-h']).toBe('282')
     expect(Number(css['--chrome-s'])).toBeCloseTo(1, 4)
+    expect(Number(css['--chrome-s-light'])).toBeCloseTo(1, 4)
     expect(css['--accent-h']).toBe('272')
     expect(Number(css['--accent-c'])).toBeCloseTo(0.189, 3)
   })
@@ -139,9 +142,9 @@ describe('contrast holds over the whole control space, with nothing clamped', ()
     for (const s of settings) {
       const c = accentChroma(s.accentHue, s.accentSat)
       const lightAccent: Oklch = { l: 0.475, c, h: s.accentHue }
-      const white: Oklch = { l: 1, c: 0, h: 0 }
-      const lightGround: Oklch = { l: 0.977, c: chromeMultiplier(s.chromeSat) * 0.004, h: s.chromeHue }
-      expect(wcagContrast(lightAccent, white), `light ${JSON.stringify(s)}`).toBeGreaterThan(4.4)
+      const surface = lightSurface(s.chromeHue, s.chromeSat)
+      const lightGround: Oklch = { l: 0.977, c: chromeMultiplierLight(s.chromeSat) * 0.004, h: s.chromeHue }
+      expect(wcagContrast(lightAccent, surface), `light ${JSON.stringify(s)}`).toBeGreaterThan(4.4)
       expect(wcagContrast(lightAccent, lightGround)).toBeGreaterThan(4)
       const darkAccent: Oklch = { l: 0.7008, c: c * 0.749, h: s.accentHue + 6 }
       const darkSurface: Oklch = { l: 0.2285, c: chromeMultiplier(s.chromeSat) * 0.0136, h: s.chromeHue }
@@ -152,6 +155,20 @@ describe('contrast holds over the whole control space, with nothing clamped', ()
   // The tag palette is Carbon's categorical set since 2026-10-01: fixed
   // hexes in tokens.css that no longer derive from the chrome knobs, so
   // there is nothing parametric to hold here.
+})
+
+describe('the light tint', () => {
+  it('leaves the designed light palette as it was at the default', () => {
+    expect(chromeMultiplierLight(DEFAULT_APPEARANCE.chromeSat)).toBeCloseTo(1, 6)
+    expect(lightSurface(282, DEFAULT_APPEARANCE.chromeSat)).toEqual({ l: 1, c: 0, h: 282 })
+  })
+
+  it('runs twice as far as the dark one at the top of the pad, and tints the surface there', () => {
+    expect(chromeMultiplierLight(1)).toBeCloseTo(2 * chromeMultiplier(1), 6)
+    const top = lightSurface(282, 1)
+    expect(top.c).toBeCloseTo(7 * 0.0028, 6)
+    expect(top.l).toBeCloseTo(1 - 7 * 0.002, 6)
+  })
 })
 
 describe('deltaEok', () => {

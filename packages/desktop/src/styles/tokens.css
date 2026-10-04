@@ -52,19 +52,30 @@
      them. */
   --chrome-h: 282;
   --chrome-s: 1;
+  /* The light theme's own multiplier (`chromeMultiplierLight`): the dark
+     one to the power 1.5, so 1 at the default and twice as far at the top. */
+  --chrome-s-light: 1;
   --accent-h: 272;
   --accent-c: 0.189;
 
   /* ── Surfaces ──────────────────────────────────────────────────────────
      `ground` is the app behind everything; `surface` is anything raised off
-     it (sidebar, popovers, menus); `sunken` is anything you type into.
-     `surface` stays paper-white whatever the tint: the ground carries the
-     colour, and the page the words sit on does not (direction rule 3). */
-  --ground: oklch(0.977 calc(var(--chrome-s) * 0.004) var(--chrome-h));
-  --surface: #ffffff;
-  --surface-sunken: oklch(0.9596 calc(var(--chrome-s) * 0.0067) var(--chrome-h));
-  --surface-hover: oklch(0.9569 calc(var(--chrome-s) * 0.008) var(--chrome-h));
-  --surface-active: oklch(0.9339 calc(var(--chrome-s) * 0.0134) var(--chrome-h));
+     it (sidebar, popovers, menus, and the outline page itself);
+     `sunken` is anything you type into. `surface` is paper-white up to the
+     default saturation and takes a pale tint above it (`lightSurface` in
+     lib/appearance-color.ts holds the same formula). Until 2026-10-04 it
+     stayed white whatever the tint (direction rule 3), and the page the
+     words sit on is this surface, so a light theme showed the tint only in
+     the strips of ground around it (design-system D42). */
+  --ground: oklch(0.977 calc(var(--chrome-s-light) * 0.004) var(--chrome-h));
+  --surface: oklch(
+    calc(1 - max(0, var(--chrome-s-light) - 1) * 0.002)
+    calc(max(0, var(--chrome-s-light) - 1) * 0.0028)
+    var(--chrome-h)
+  );
+  --surface-sunken: oklch(0.9596 calc(var(--chrome-s-light) * 0.0067) var(--chrome-h));
+  --surface-hover: oklch(0.9569 calc(var(--chrome-s-light) * 0.008) var(--chrome-h));
+  --surface-active: oklch(0.9339 calc(var(--chrome-s-light) * 0.0134) var(--chrome-h));
   /* The fill on the one selected row in a list of navigation rows. Mono on
      purpose — the accent is carried by the row's icon, and two accent
      treatments on the same row is one too many. Translucent, because it sits
@@ -88,8 +99,8 @@
 
   /* ── Rules ─────────────────────────────────────────────────────────────
      Hairlines carry structure. They should be felt, not read. */
-  --rule: oklch(0.9245 calc(var(--chrome-s) * 0.0121) var(--chrome-h));
-  --rule-strong: oklch(0.87 calc(var(--chrome-s) * 0.0178) var(--chrome-h));
+  --rule: oklch(0.9245 calc(var(--chrome-s-light) * 0.0121) var(--chrome-h));
+  --rule-strong: oklch(0.87 calc(var(--chrome-s-light) * 0.0178) var(--chrome-h));
 
   /* ── Accent ────────────────────────────────────────────────────────────
      A deep lapis by default (#3b4ac4). Deliberately not the framework
