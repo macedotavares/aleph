@@ -774,9 +774,14 @@ export function OutlineItem({
           // The caret goes to the start of the new row, before the text that
           // moved into it (SPEC §11.3).
           landIn(newItem.block.id, 0)
-          bump(hasChildren && !collapsed
-            ? [`children:${item.block.id}`]
-            : [`children:${parentBlockId}`]
+          // A tail was on screen a moment ago, in this row: its new row
+          // shows it at once, with no fade (lib/row-presence.ts).
+          bump(
+            hasChildren && !collapsed
+              ? [`children:${item.block.id}`]
+              : [`children:${parentBlockId}`],
+            undefined,
+            tail !== '' ? { still: [newItem.block.id] } : undefined,
           )
         }, item.block.id)
       } finally {

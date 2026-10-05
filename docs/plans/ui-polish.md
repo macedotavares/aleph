@@ -384,6 +384,12 @@ Measured with Playwright probes against the packaged app.
    `BlockRowShell` record why `AnimatePresence` around rows caused
    duplicates before), a focus keeper that skips exiting rows, and blur
    auto-trash that ignores them.
+
+   **Done 2026-10-05** (U3b, `plans/u3b-rows-undo-views.md`, item 2;
+   design-system D43), differently: the live row goes at once, and a
+   stand-in holds its space and closes while a picture of the row fades in
+   a closed shadow root, so the focus keeper and blur cleanup needed no
+   change.
 4. **Live drag and drop** (L). Rows make room under the pointer the way
    search clauses do; the ghost settles into the slot on drop; the source
    row never blinks back. It shares its groundwork with virtualization

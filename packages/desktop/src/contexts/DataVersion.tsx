@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useSyncExter
 import type { BlockWithPlacement } from '@aleph/shared'
 import { setBumpBridge } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
+import { rowPresence, type RowPresence } from '../lib/row-presence.js'
 
 /**
  * `afterNotify` runs right after the topics are notified, before React paints
@@ -10,8 +11,15 @@ import { localDataService } from '../services/local-data-service.js'
  *
  * `travel: false` says the bump moves no rows (typing's autosave refreshing
  * its list), so it doesn't let them travel. A global bump always does.
+ *
+ * `still` names blocks whose new rows arrive without a fade, since their
+ * text was on screen already: a split's tail (`lib/row-presence.ts`).
  */
-type BumpFn = (topics?: string[], afterNotify?: () => void, options?: { travel?: boolean }) => void
+export interface BumpOptions {
+  travel?: boolean
+  still?: string[]
+}
+type BumpFn = (topics?: string[], afterNotify?: () => void, options?: BumpOptions) => void
 type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
 
 interface DataVersionContextValue {
@@ -48,6 +56,15 @@ interface DataVersionContextValue {
   keptChildren: (parentKey: string) => void
   /** A `useChildren` says its list is on screen, so a global bump refreshes it. */
   registerChildrenList: (parentKey: string) => () => void
+  /** A `useChildren` says which rows its list shows, for the next edit to compare. */
+  showChildren: (parentKey: string, placementIds: readonly string[]) => void
+  /**
+   * Whether a row comes or goes with the edit React is committing
+   * (`lib/row-presence.ts`): read by a row as it mounts, to fade in, and as
+   * it unmounts, to leave a closing space (`lib/row-leave.ts`).
+   */
+  isArriving: (placementId: string) => boolean
+  isLeaving: (placementId: string) => boolean
   /**
    * A bump is fetching this list. A `useChildren` that mounts meanwhile (a
    * host Tab or a drop just expanded) waits for it, where its own fetch
@@ -106,6 +123,9 @@ export const DataVersionContext = createContext<DataVersionContextValue>({
   readChildren: () => undefined,
   keptChildren: () => {},
   registerChildrenList: () => () => {},
+  showChildren: () => {},
+  isArriving: () => false,
+  isLeaving: () => false,
   isRefreshing: () => false,
 })
 
@@ -122,6 +142,10 @@ export function DataVersionProvider({
   const stashes = useRef(new Map<string, Stash>())
   const mountedLists = useRef(new Map<string, number>())
   const refreshing = useRef(new Map<string, number>())
+  // What each list on screen shows, and what the edit being committed brings
+  // and takes away.
+  const shown = useRef(new Map<string, readonly string[]>())
+  const presence = useRef<(RowPresence & { at: number }) | null>(null)
   const bumpCount = useRef(0)
   const fetchRef = useRef(fetchLists)
   fetchRef.current = fetchLists
@@ -171,7 +195,7 @@ export function DataVersionProvider({
     return { keys, lists }
   }, [])
 
-  const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: { travel?: boolean }) => {
+  const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: BumpOptions) => {
     const global = topics === undefined || topics.length === 0
     const listTopics = global ? [] : [...new Set(topics.filter(t => t.startsWith(CHILDREN_PREFIX)))]
     if (!global) {
@@ -212,6 +236,10 @@ export function DataVersionProvider({
         // in one commit. A new row's list isn't notified: its hook mounts
         // in that commit, at the version it has now.
         const at = ++bumpCount.current
+        // Rows come and go only where they travel.
+        if (global || options?.travel !== false) {
+          presence.current = { ...rowPresence(shown.current, fetched, lists, new Set(options?.still)), at }
+        }
         fetched.forEach((key, i) => {
           stashes.current.set(key, {
             items: lists[i]!,
@@ -231,6 +259,7 @@ export function DataVersionProvider({
             const s = stashes.current.get(key)
             if (s?.kind === 'bump' && s.at === at) stashes.current.delete(key)
           }
+          if (presence.current?.at === at) presence.current = null
         }, 0)
       },
       (err: unknown) => {
@@ -274,10 +303,19 @@ export function DataVersionProvider({
     counts.set(parentKey, (counts.get(parentKey) ?? 0) + 1)
     return () => {
       const n = (counts.get(parentKey) ?? 1) - 1
-      if (n <= 0) counts.delete(parentKey)
-      else counts.set(parentKey, n)
+      if (n <= 0) {
+        counts.delete(parentKey)
+        shown.current.delete(parentKey)
+      } else counts.set(parentKey, n)
     }
   }, [])
+
+  const showChildren = useCallback((parentKey: string, placementIds: readonly string[]) => {
+    shown.current.set(parentKey, placementIds)
+  }, [])
+
+  const isArriving = useCallback((placementId: string) => presence.current?.arriving.has(placementId) === true, [])
+  const isLeaving = useCallback((placementId: string) => presence.current?.leaving.has(placementId) === true, [])
 
   const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])
 
@@ -290,6 +328,9 @@ export function DataVersionProvider({
       readChildren,
       keptChildren,
       registerChildrenList,
+      showChildren,
+      isArriving,
+      isLeaving,
       isRefreshing,
     }}>
       {children}

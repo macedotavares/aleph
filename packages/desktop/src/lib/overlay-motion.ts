@@ -21,6 +21,8 @@
 // styles and sits where the overlay sat (measured: no difference but the
 // live one's focus ring). The layer is inert and hidden from assistive tech.
 
+import { pageSheet } from './page-sheet.js'
+
 /** Where an overlay grows from: `anchor` (the click, the caret, the trigger)
  *  in the overlay's own box, and which way its 2px drop runs. An overlay
  *  whose anchor is below its middle flipped above it, so it rises. */
@@ -87,7 +89,7 @@ export function leaveAsCopy(el: HTMLElement): void {
   })
 }
 
-let layer: { host: HTMLElement; root: ShadowRoot; sheets: CSSStyleSheet[] } | null = null
+let layer: { host: HTMLElement; root: ShadowRoot } | null = null
 
 /** The closed shadow root the copies play in, carrying the page's rules. */
 function leaveLayer(): ShadowRoot {
@@ -98,25 +100,10 @@ function leaveLayer(): ShadowRoot {
     host.inert = true
     host.setAttribute('aria-hidden', 'true')
     document.body.append(host)
-    layer = { host, root: host.attachShadow({ mode: 'closed' }), sheets: [] }
+    layer = { host, root: host.attachShadow({ mode: 'closed' }) }
   }
-  // The page's rules, copied once. Again only when the sheets change, which
-  // is the dev server's hot reload.
-  const sheets = [...document.styleSheets]
-  if (sheets.length !== layer.sheets.length || sheets.some((sheet, i) => sheet !== layer!.sheets[i])) {
-    let text = ''
-    for (const sheet of sheets) {
-      try {
-        for (const rule of sheet.cssRules) text += rule.cssText + '\n'
-      } catch {
-        // A sheet from another origin can't be read; the app has none.
-      }
-    }
-    const copied = new CSSStyleSheet()
-    copied.replaceSync(text)
-    layer.root.adoptedStyleSheets = [copied]
-    layer.sheets = sheets
-  }
+  const sheet = pageSheet()
+  if (layer.root.adoptedStyleSheets[0] !== sheet) layer.root.adoptedStyleSheets = [sheet]
   return layer.root
 }
 

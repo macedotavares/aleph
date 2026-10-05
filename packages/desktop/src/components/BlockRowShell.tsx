@@ -1,9 +1,11 @@
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode, Ref } from 'react'
 import { rowKeyFor } from '../lib/row-key.js'
 import { motion } from 'motion/react'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
-import { useRowTravel } from '../contexts/DataVersion.js'
-import { SPRING } from '../lib/motion.js'
+import { DataVersionContext, useRowTravel } from '../contexts/DataVersion.js'
+import { SPRING, tween } from '../lib/motion.js'
+import { leaveAsSpace } from '../lib/row-leave.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 
 interface BlockRowShellProps {
@@ -148,6 +150,31 @@ export function BlockRowShell({
   const showBelow = hasBelow && !collapsed
   const { isSelected } = useSelectionContext()
   const travel = useRowTravel()
+  const { isArriving, isLeaving } = useContext(DataVersionContext)
+  // A row an edit brings fades in over `base` while the rows below spring
+  // aside; one it takes away leaves a space that closes and a picture that
+  // fades (docs/plans/u3b-rows-undo-views.md, item 2; design-system D43).
+  // Decided where the edit lands (`lib/row-presence.ts`), so a row that
+  // mounts for any other reason (a view, a collapse, a Tab's morph) appears
+  // in place, and one that unmounts for any other reason just goes.
+  const [arriving] = useState(() => placementId !== undefined && isArriving(placementId))
+  const element = useRef<HTMLDivElement | null>(null)
+  const setElement = useCallback((el: HTMLDivElement | null) => {
+    element.current = el
+    if (typeof itemRef === 'function') itemRef(el)
+    else if (itemRef) (itemRef as { current: HTMLDivElement | null }).current = el
+  }, [itemRef])
+  // The row as of the last commit, and the placement it showed. A layout
+  // effect's cleanup runs while React removes the row, before its element
+  // leaves the document.
+  const last = useRef<{ el: HTMLDivElement | null; placementId: string | undefined }>({ el: null, placementId })
+  useLayoutEffect(() => {
+    last.current = { el: element.current, placementId }
+  })
+  useLayoutEffect(() => () => {
+    const { el, placementId: id } = last.current
+    if (el !== null && id !== undefined && isLeaving(id)) leaveAsSpace(el)
+  }, [isLeaving])
   // Per-row selection identity. A clone block has the same blockId at
   // multiple visible rows; keying selection by blockId would highlight
   // (and act on) every rendering of it. placementId / propertyValueId
@@ -182,14 +209,15 @@ export function BlockRowShell({
   //   one (measured 2026-09-29: 37 px, 86 px, 757 px).
   return (
     <motion.div
-      ref={itemRef}
+      ref={setElement}
       className={itemClassName ? `outline-item ${itemClassName}` : 'outline-item'}
       {...(layoutId !== undefined ? { layoutId } : {})}
       layout="position"
       layoutDependency={travel}
+      {...(arriving ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : {})}
       // Travel springs (motion rule 5): a held Tab or Cmd+Shift+↓ flows from
-      // one move into the next.
-      transition={SPRING.row}
+      // one move into the next. An arrival fades on the tokens.
+      transition={{ layout: SPRING.row, opacity: tween() }}
     >
       <div
         className={rowClasses.join(' ')}

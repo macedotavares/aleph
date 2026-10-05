@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { DataVersionContext, useTopicVersion } from '../contexts/DataVersion.js'
@@ -12,7 +12,7 @@ interface CachedChildren {
 export function useChildren(parentId: string | null) {
   const key = parentId ?? 'null'
   const version = useTopicVersion(`children:${key}`)
-  const { readChildren, keptChildren, registerChildrenList, isRefreshing } = useContext(DataVersionContext)
+  const { readChildren, keptChildren, registerChildrenList, showChildren, isRefreshing } = useContext(DataVersionContext)
   // Items are tagged with the parentId they belong to so a render where
   // `parentId` has just changed doesn't leak the previous parent's
   // children for one frame. That stale frame caused the hoist morph to
@@ -52,11 +52,16 @@ export function useChildren(parentId: string | null) {
   }, [key, parentId, version, keptChildren, isRefreshing])
 
   const isCurrent = stashed !== undefined || cached.parentId === parentId
+  const items = stashed ?? (isCurrent ? cached.items : NONE)
   // A row opening around this list grows once its rows are here.
   useHoldReveal(!isCurrent)
-  if (stashed !== undefined) return { items: stashed, loading: false }
-  return {
-    items: isCurrent ? cached.items : [],
-    loading: !isCurrent,
-  }
+  // What the list shows, for the next edit to tell the rows it brings and
+  // takes away (`lib/row-presence.ts`). A list still loading shows nothing
+  // yet, and says nothing.
+  useLayoutEffect(() => {
+    if (isCurrent) showChildren(key, items.map((row) => row.placement.id))
+  }, [key, items, isCurrent, showChildren])
+  return { items, loading: !isCurrent }
 }
+
+const NONE: BlockWithPlacement[] = []

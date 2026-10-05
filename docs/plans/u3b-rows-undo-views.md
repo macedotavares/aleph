@@ -304,3 +304,33 @@ row's attachments).
 a row with an open child grows in steps that only rise and end below 10 px;
 a double click hoists and Back finds the row as it was, closed or open,
 with one height on every frame.
+
+**Item 2, rows arrive and leave** (2026-10-05). As planned, with these
+details. `lib/row-presence.ts` is the diff, a pure function with its own
+test; `DataVersion` keeps what each list showed (`useChildren` reports it
+in a layout effect, and says nothing while it loads) and computes the two
+sets for every bump that travels. `BlockRowShell` reads them: a row reads
+`isArriving` once, as it mounts, and `isLeaving` in its layout-effect
+cleanup, which React runs before the row's element leaves the document.
+The stand-in and its picture are `lib/row-leave.ts`; the page's rules as a
+constructed sheet moved to `lib/page-sheet.ts`, which D29's overlay layer
+now shares. Measured: Enter's row fades from 0 to 1 over ~180 ms while the
+rows below spring down; Backspace on an empty row leaves a 27 px stand-in,
+and the rows below rise with it frame by frame (no step above 5 px) until
+it goes at ~270 ms; a deleted row with its children open leaves one
+stand-in three rows high and one picture; undo's restored row fades in;
+a split's tail and a Tab show no fade on any frame; a merge closes its
+line's space with no picture. A screenshot with the stand-in frozen
+mid-close shows the picture styled as the row: type, the tag-tinted
+bullet, the guide line, clipped from below as the space closes.
+
+Two edges, both as before. Deleting a row's only child unmounts its
+children container in the same commit, and the stand-in with it, so that
+row goes at once and the rows below spring up. A merge into a closed row
+opens it, and its children grow on the body's fast-starting tween while
+the rows below travel on the spring, so they overshoot by ~16 px and
+settle.
+
+`e2e/row-presence.spec.ts`; `one-commit-edits`, `delete-caret`,
+`selection`, `blur-cleanup`, `paste-lines`, `undo-gestures`, `move-to`,
+`focus-ring`, `caret-continuity` and `title-enter` pass unchanged.
