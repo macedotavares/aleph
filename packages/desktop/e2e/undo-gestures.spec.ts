@@ -357,9 +357,9 @@ test.describe('text', () => {
     })
   })
 
-  // A step ends where a Mac text field ends one (the user's answer,
-  // 2026-10-05): the caret moved by an arrow key or a click, and a switch
-  // between typing and deleting.
+  // A step ends where a Mac text field ends one (the user's answers,
+  // 2026-10-05): the caret moved by an arrow key or a click, a switch
+  // between typing and deleting, and a pause of two seconds.
   test('typing after the caret moved by an arrow is a step of its own', async () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
@@ -410,6 +410,48 @@ test.describe('text', () => {
 
       await undo(page)
       await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May 2026'))
+      await undo(page)
+      await expectScreen(page, HOME)
+    })
+  })
+
+  test('typing after a pause is a step of its own', async () => {
+    await withHome(async (page, ws) => {
+      await caretIn(page, 'Plans for May', 'end')
+      await page.keyboard.type(' and')
+      // `TYPING_PAUSE_MS`, and a margin.
+      await page.waitForTimeout(2300)
+      await page.keyboard.type(' June')
+      await blur(page)
+      const both = replace(HOME, 'Plans for May', 'Plans for May and June')
+      await expectScreen(page, both)
+
+      await undo(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May and'))
+      await undo(page)
+      await expectScreen(page, HOME)
+      await redo(page)
+      await redo(page)
+      await expectScreen(page, both)
+      await expectScreen(await afterReload(ws), both)
+    })
+  })
+
+  test('a pause inside an accent typed with a dead key ends no step', async () => {
+    await withHome(async (page) => {
+      await caretIn(page, 'Plans for May', 'end')
+      await page.keyboard.type(', at')
+      await page.waitForTimeout(2300)
+      // The dead key opens a composition holding "´"; the next key ends it as "é".
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.imeSetComposition', { text: '´', selectionStart: 1, selectionEnd: 1 })
+      await page.waitForTimeout(2300)
+      await cdp.send('Input.insertText', { text: 'é' })
+      await blur(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May, até'))
+
+      await undo(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May, at'))
       await undo(page)
       await expectScreen(page, HOME)
     })

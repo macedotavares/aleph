@@ -2053,9 +2053,10 @@ to replay is skipped, and its batch still moves between the stacks.
 **Typing is one step per visit to a row, ended where a Mac text field ends
 one.** A step opens on focus and closes on blur, before undo or redo, when
 another row's step opens, before any key that acts on the row, when the
-caret moves by a click or an arrow key, and when typing in turns to deleting
-or back (since 2026-10-05). A pause doesn't split it yet: its length is an
-open question.
+caret moves by a click or an arrow key, when typing in turns to deleting
+or back, and after a pause of two seconds, at the next keystroke (since
+2026-10-05). A pause inside a composition, such as an accent typed with a
+dead key, doesn't split it.
 
 **How steps group:**
 

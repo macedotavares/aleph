@@ -8,6 +8,7 @@ import {
   flushTextEdit,
   rebaseTextEdit,
   settleTextEdit,
+  TYPING_PAUSE_MS,
   untrackTextEdits,
   updateTextEdit,
 } from './text-edit-coalesce.js'
@@ -203,6 +204,57 @@ describe('text-edit coalescing', () => {
       updateTextEdit('b', 'same!!')
       flushTextEdit()
       expect(await undoneTo()).toEqual(['same'])
+    })
+
+    describe('a pause', () => {
+      let now = 0
+      beforeEach(() => {
+        now = 1_000_000
+        vi.spyOn(Date, 'now').mockImplementation(() => now)
+      })
+      afterEach(() => {
+        vi.restoreAllMocks()
+      })
+
+      function type(text: string, inputType = 'insertText', midComposition = false) {
+        noteTextEditInput('b', inputType, midComposition)
+        updateTextEdit('b', text)
+      }
+
+      it('ends the step at the next keystroke, and a shorter one does not', async () => {
+        beginTextEdit('b', '')
+        type('Plans')
+        now += TYPING_PAUSE_MS - 1
+        type('Plans for')
+        now += TYPING_PAUSE_MS
+        type('Plans for May')
+        flushTextEdit()
+        expect(await undoneTo()).toEqual(['Plans for', ''])
+      })
+
+      it('counts from the last keystroke, deleting as typing', async () => {
+        beginTextEdit('b', 'abc')
+        now += 10 * TYPING_PAUSE_MS
+        type('ab', 'deleteContentBackward')
+        now += 500
+        type('a', 'deleteContentBackward')
+        now += TYPING_PAUSE_MS
+        type('', 'deleteContentBackward')
+        flushTextEdit()
+        expect(await undoneTo()).toEqual(['a', 'abc'])
+      })
+
+      it('inside a composition ends no step; before one it does', async () => {
+        beginTextEdit('b', '')
+        type('Isto ')
+        now += TYPING_PAUSE_MS
+        type('Isto ´', 'insertCompositionText')
+        now += TYPING_PAUSE_MS
+        type('Isto é', 'insertCompositionText', true)
+        type('Isto é bom')
+        flushTextEdit()
+        expect(await undoneTo()).toEqual(['Isto ', ''])
+      })
     })
   })
 })

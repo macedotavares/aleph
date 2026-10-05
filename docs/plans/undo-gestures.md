@@ -104,7 +104,8 @@ visit before the key does that for every key.
   one row undo at once. A Mac text field also breaks the step when the caret
   moves by a click or an arrow key. That is a question for the user.
   Answered 2026-10-05: as a Mac does, and a switch between typing and
-  deleting, and a pause, too. The pause's length is still open.
+  deleting, and a pause, too. The pause is two seconds (answered the same
+  day), measured between inputs and checked at the next one, with no timer.
 - **Fields rows undo to what was typed.** Undoing a picked field gives back
   the row reading what was typed ("not"), and a field made by typing a name
   and leaving it undoes to the typed row: faithful, and three presses to

@@ -13,9 +13,15 @@ interface ActiveRun {
   attached: Command[]
   // Typing in or deleting: a switch ends the step (`noteTextEditInput`).
   kind?: InputKind
+  // When the run's last input came (`Date.now`): a pause ends the step.
+  lastInputAt?: number
 }
 
 type InputKind = 'insert' | 'delete'
+
+// How long a pause in the typing ends a step (the user's answer, 2026-10-05):
+// long enough that a pause to think mid-sentence doesn't split it.
+export const TYPING_PAUSE_MS = 2000
 
 let active: ActiveRun | null = null
 // The last committed `after` per block. When a fresh run opens via
@@ -68,12 +74,13 @@ function commit() {
 }
 
 /**
- * Begin a typing run. The run stays open across the entire focus session and
- * is committed on blur, on the next undo/redo, when focus moves to a
- * different block, and before a key that acts on the row (`settleTextEdit`).
- * No idle timer — pausing while typing must NOT close the run, otherwise
- * post-pause keystrokes go unrecorded and the next Cmd+Z deletes them along
- * with the prior committed segment.
+ * Begin a typing run. The run stays open across the focus session and is
+ * committed on blur, on the next undo/redo, when focus moves to a different
+ * block, before a key that acts on the row (`settleTextEdit`), and where a
+ * Mac text field ends a step (`breakTextEdit`, `noteTextEditInput`). A pause
+ * ends the step at the next keystroke, from no timer: a run committed while
+ * the editor sits idle would leave the keystrokes after it unrecorded, and
+ * the next Cmd+Z would take them with the step before.
  */
 export function beginTextEdit(
   blockId: string,
@@ -120,7 +127,7 @@ export function updateTextEdit(
       beforeKind: afterKind,
       afterKind,
       attached: [],
-      ...(pendingKind?.blockId === blockId ? { kind: pendingKind.kind } : {}),
+      ...(pendingKind?.blockId === blockId ? { kind: pendingKind.kind, lastInputAt: pendingKind.at } : {}),
     }
     pendingKind = null
     return
@@ -129,14 +136,15 @@ export function updateTextEdit(
   active.afterKind = afterKind
 }
 
-// The kind an input announced before the run it starts was open.
-let pendingKind: { blockId: string; kind: InputKind } | null = null
+// The kind an input announced before the run it starts was open, and when.
+let pendingKind: { blockId: string; kind: InputKind; at: number } | null = null
 
 /**
  * A step of typing ends where a Mac text field ends one (the user's answer,
- * 2026-10-05): when the caret moves by a click or an arrow key, and when
- * typing in turns to deleting or back. The typing so far becomes a step; the
- * next keystroke opens a run from where it ended (`lastCommittedAfter`).
+ * 2026-10-05): when the caret moves by a click or an arrow key, when typing
+ * in turns to deleting or back, and after a pause of `TYPING_PAUSE_MS`. The
+ * typing so far becomes a step; the next keystroke opens a run from where it
+ * ended (`lastCommittedAfter`).
  */
 export function breakTextEdit(blockId: string): void {
   if (active && active.blockId === blockId) commit()
@@ -145,21 +153,27 @@ export function breakTextEdit(blockId: string): void {
 /**
  * What the input about to land in `blockId` does, from its `inputType`
  * (`beforeinput`, before the text changes): a switch between typing in and
- * deleting closes the run there. Enter and line breaks are structural, and
- * settle the run themselves.
+ * deleting, or a pause since the last input, closes the run there. Enter and
+ * line breaks are structural, and settle the run themselves. An input in the
+ * middle of a composition (`midComposition`: an accent, an input method's
+ * candidates) ends no step, so a step never holds half a character.
  */
-export function noteTextEditInput(blockId: string, inputType: string): void {
+export function noteTextEditInput(blockId: string, inputType: string, midComposition = false): void {
   if (suspended || inputType === 'insertParagraph' || inputType === 'insertLineBreak') return
   const kind: InputKind | null = inputType.startsWith('delete') ? 'delete' : inputType.startsWith('insert') ? 'insert' : null
   if (kind === null) return
+  const now = Date.now()
   if (active && active.blockId === blockId) {
-    if (active.kind !== undefined && active.kind !== kind) commit()
+    const switched = active.kind !== undefined && active.kind !== kind
+    const paused = active.lastInputAt !== undefined && now - active.lastInputAt >= TYPING_PAUSE_MS
+    if (!midComposition && (switched || paused)) commit()
     else {
       active.kind = kind
+      active.lastInputAt = now
       return
     }
   }
-  pendingKind = { blockId, kind }
+  pendingKind = { blockId, kind, at: now }
 }
 
 /**
