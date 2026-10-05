@@ -171,6 +171,15 @@ As designed, with these details the build found.
   asked for, or a gesture not yet measured, since the click's
   `selectionchange` may not have fired) before it records itself. A gesture
   asks for no frame of its own; the selection change it causes does.
+- **A frame asked for after the change.** Miguel's recording, the same
+  evening: on ↑/↓ the caret showed at the start of the row it moved to for
+  one frame, then at its column. `focusTarget` focuses the row (the
+  selection goes to its start) and places the caret in its next frame; the
+  controller had asked for that frame during the focus, so it measured
+  first. It now asks once the code that caused the change has run (a
+  microtask), and the landing measures before it. Measured after each paint
+  over twelve arrow presses: 7 frames at a row's start before, none after;
+  `drawn-caret.spec.ts` holds it at none.
 - **One race moved.** The full suite failed `title-enter.spec.ts` on every
   run: a key typed 12 ms after Enter on a title went into the title, where
   the baseline's new row already had focus. A trace showed the main thread
@@ -205,9 +214,9 @@ rows that close a leaving row's space it rides them. Screenshots in both
 themes show the 3px bar and its rounded ends, clear of a focused pill's
 outline.
 
-Tests: `e2e/drawn-caret.spec.ts` (four tests: the wrap, gesture by gesture,
-with a composition and a selection; the surfaces; the pill's slots; motion
-and scroll), `e2e/caret-look.spec.ts` (rewritten for the drawn caret), the
+Tests: `e2e/drawn-caret.spec.ts` (five tests: the wrap, gesture by gesture,
+with a composition and a selection; the surfaces; the pill's slots; no
+frame at a row's start on ↑/↓; motion and scroll), `e2e/caret-look.spec.ts` (rewritten for the drawn caret), the
 caret checks in `focus-ring`, `property-value-pills` (the + row's caret over
 its slot) and `attachments`, and `lib/drawn-caret.test.ts` for the wrap
 rule.

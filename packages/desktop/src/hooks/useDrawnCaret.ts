@@ -68,6 +68,9 @@ export function useDrawnCaret(): void {
 
     let drawnOn: HTMLElement | null = null
     let frame = 0
+    // A measure is wanted, and its frame not asked for yet.
+    let dirty = false
+    let asking = false
     let intent: CaretIntent = { kind: 'none' }
     // The element focused when the intent was taken; a key that moves the
     // caret into another element says nothing about the line there.
@@ -166,6 +169,7 @@ export function useDrawnCaret(): void {
 
     const update = () => {
       frame = 0
+      dirty = false
       const el = document.activeElement
       if (!(el instanceof HTMLElement) || el === document.body || !document.hasFocus()) {
         if (!(el instanceof HTMLElement) || el === document.body) forget()
@@ -217,8 +221,19 @@ export function useDrawnCaret(): void {
       last = { position: found.position, box, elTop }
     }
 
+    // The frame is asked for once the code that caused the change has run.
+    // A row reached by ↑/↓ takes focus, which puts the selection at its
+    // start, and has its caret placed in the next frame (OutlinerContext's
+    // landing); asking during the focus itself would measure first in that
+    // frame and draw the caret at the row's start for one frame.
     function schedule() {
-      if (frame === 0) frame = requestAnimationFrame(update)
+      dirty = true
+      if (frame !== 0 || asking) return
+      asking = true
+      queueMicrotask(() => {
+        asking = false
+        if (dirty && frame === 0) frame = requestAnimationFrame(update)
+      })
     }
 
     // ── The hold ──────────────────────────────────────────────────────────
@@ -246,7 +261,7 @@ export function useDrawnCaret(): void {
     // counts as pending too. A gesture asks for no frame of its own: the
     // selection change it causes does.
     const flush = () => {
-      if (frame === 0 && !gesture) return
+      if (frame === 0 && !gesture && !dirty) return
       if (frame !== 0) cancelAnimationFrame(frame)
       update()
     }

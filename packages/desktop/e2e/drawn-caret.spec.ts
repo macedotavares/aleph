@@ -310,6 +310,50 @@ test.describe('the drawn caret', () => {
     }
   })
 
+  test('never shows at a row’s start on its way to the column ↑/↓ land on', async () => {
+    // A row reached by ↑/↓ takes focus with the selection at its start, and
+    // its caret is placed a frame later (Miguel's recording, 2026-10-05).
+    const ws = await launchWith(`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}*** Row one\n*** Row two\n*** Row three\n`)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await editor(page, /^Row two$/).click()
+      await page.keyboard.press('Meta+ArrowRight')
+      await page.waitForTimeout(300)
+
+      // After each paint, read where the caret was drawn.
+      await page.evaluate(() => {
+        const w = window as unknown as { painted: { atStart: boolean }[] }
+        w.painted = []
+        const channel = new MessageChannel()
+        channel.port1.onmessage = () => {
+          const c = document.querySelector<HTMLElement>('.drawn-caret')
+          const el = document.activeElement as HTMLElement | null
+          if (!c || !el?.isContentEditable || getComputedStyle(c).display === 'none') return
+          const caret = c.getBoundingClientRect()
+          const r = document.createRange()
+          r.selectNodeContents(el)
+          const text = r.getBoundingClientRect()
+          w.painted.push({ atStart: Math.abs(caret.left + caret.width / 2 - text.left) < 2 })
+        }
+        const tick = () => {
+          channel.port2.postMessage(0)
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press(i % 2 === 0 ? 'ArrowUp' : 'ArrowDown')
+        await page.waitForTimeout(120)
+      }
+      const painted = await page.evaluate(() => (window as unknown as { painted: { atStart: boolean }[] }).painted)
+      expect(painted.length).toBeGreaterThan(30)
+      expect(painted.filter((f) => f.atStart)).toHaveLength(0)
+    } finally {
+      await ws.close()
+    }
+  })
+
   test('rides its row through Tab’s slide and through a scroll', async () => {
     const rows = Array.from({ length: 60 }, (_, i) => `*** Row number ${i + 1}\n`).join('')
     const ws = await launchWith(`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}${rows}`)
