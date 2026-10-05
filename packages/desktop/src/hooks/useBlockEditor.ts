@@ -31,6 +31,7 @@ import { isModKey } from '../lib/keys.js'
 import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
+import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -205,6 +206,13 @@ export function useBlockEditor({
     { start: number; end: number; label: string } | null
   >(null)
   const isSelectionMentionOpenRef = useRef(false)
+  // A step of typing also ends where a Mac text field ends one: a caret moved
+  // by a click or an arrow, a switch between typing and deleting.
+  useTypingStepBreaks(
+    divRef,
+    blockId,
+    () => isMentionOpenRef.current || isTagOpenRef.current || isSelectionMentionOpenRef.current,
+  )
   useEffect(() => { isSelectionMentionOpenRef.current = selectionMention !== null }, [selectionMention])
 
   const singleRowRef = useRef(singleRow)

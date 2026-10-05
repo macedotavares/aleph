@@ -357,6 +357,64 @@ test.describe('text', () => {
     })
   })
 
+  // A step ends where a Mac text field ends one (the user's answer,
+  // 2026-10-05): the caret moved by an arrow key or a click, and a switch
+  // between typing and deleting.
+  test('typing after the caret moved by an arrow is a step of its own', async () => {
+    await withHome(async (page, ws) => {
+      await caretIn(page, 'Plans for May', 'end')
+      await page.keyboard.type(' and June')
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft')
+      await page.keyboard.type('X')
+      await blur(page)
+      const both = replace(HOME, 'Plans for May', 'Plans for May andX June')
+      await expectScreen(page, both)
+
+      await undo(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May and June'))
+      await undo(page)
+      await expectScreen(page, HOME)
+      await redo(page)
+      await redo(page)
+      await expectScreen(page, both)
+      await expectScreen(await afterReload(ws), both)
+    })
+  })
+
+  test('typing after a click elsewhere in the row is a step of its own', async () => {
+    await withHome(async (page) => {
+      await caretIn(page, 'Plans for May', 'end')
+      await page.keyboard.type('!')
+      const input = page.locator('.block-editor-input', { hasText: 'Plans for May!' }).first()
+      const box = (await input.boundingBox())!
+      await page.mouse.click(box.x + 2, box.y + box.height / 2)
+      await page.keyboard.type('Big ')
+      await blur(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Big Plans for May!'))
+
+      await undo(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May!'))
+      await undo(page)
+      await expectScreen(page, HOME)
+    })
+  })
+
+  test('typing that turns to deleting is two steps', async () => {
+    await withHome(async (page) => {
+      await caretIn(page, 'Plans for May', 'end')
+      await page.keyboard.type(' 2026')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await blur(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May 20'))
+
+      await undo(page)
+      await expectScreen(page, replace(HOME, 'Plans for May', 'Plans for May 2026'))
+      await undo(page)
+      await expectScreen(page, HOME)
+    })
+  })
+
   test('typing after an undo is a step of its own', async () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
@@ -1034,10 +1092,16 @@ test.describe('values', () => {
       await blur(page)
       await expectValues(page, 'role', ['engineer'])
 
+      // Deleting, then typing: two steps, as in a Mac text field (the user's
+      // answer, 2026-10-05). The first takes the typing, the second the delete.
+      await undo(page)
+      await expectValues(page, 'role', [])
       await undo(page)
       await expectValues(page, 'role', ['designer'])
       await redo(page)
+      await redo(page)
       await expectValues(page, 'role', ['engineer'])
+      await undo(page)
       await undo(page)
       await expectValues(page, 'role', ['designer'])
 

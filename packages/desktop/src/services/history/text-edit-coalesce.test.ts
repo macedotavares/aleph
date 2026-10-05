@@ -3,6 +3,8 @@ import { historyStore } from './history-store.js'
 import {
   attachToTextEdit,
   beginTextEdit,
+  breakTextEdit,
+  noteTextEditInput,
   flushTextEdit,
   rebaseTextEdit,
   settleTextEdit,
@@ -148,5 +150,59 @@ describe('text-edit coalescing', () => {
     const past = (historyStore as any).past as { commands: { kind: string }[] }[]
     expect(past).toHaveLength(1)
     expect(past[0]!.commands.map((c) => c.kind)).toEqual(['createBlock', 'updateBlock'])
+  })
+
+  describe('a step ends where a Mac text field ends one', () => {
+    /** The text each undo puts back, newest first. */
+    async function undoneTo(): Promise<string[]> {
+      const seen: string[] = []
+      const spy = vi.spyOn(historyStore as any, 'replay')
+      while (true) {
+        const before = spy.mock.calls.length
+        await historyStore.undo()
+        if (spy.mock.calls.length === before) break
+        const commands = spy.mock.calls.at(-1)![0] as Array<{ kind: string; before?: string }>
+        seen.push(commands.map(c => c.before ?? '').join('|'))
+      }
+      spy.mockRestore()
+      return seen
+    }
+
+    it('a caret moved by a click or an arrow ends the step', async () => {
+      beginTextEdit('b', '')
+      noteTextEditInput('b', 'insertText')
+      updateTextEdit('b', 'hello')
+      breakTextEdit('b')
+      noteTextEditInput('b', 'insertText')
+      updateTextEdit('b', 'hellXo')
+      flushTextEdit()
+      expect(await undoneTo()).toEqual(['hello', ''])
+    })
+
+    it('typing that turns to deleting ends the step, and back', async () => {
+      beginTextEdit('b', '')
+      noteTextEditInput('b', 'insertText')
+      updateTextEdit('b', 'abc')
+      noteTextEditInput('b', 'deleteContentBackward')
+      updateTextEdit('b', 'a')
+      noteTextEditInput('b', 'deleteContentBackward')
+      updateTextEdit('b', '')
+      noteTextEditInput('b', 'insertText')
+      updateTextEdit('b', 'x')
+      flushTextEdit()
+      expect(await undoneTo()).toEqual(['', 'abc', ''])
+    })
+
+    it('a break with nothing typed records nothing, and Enter is no switch', async () => {
+      beginTextEdit('b', 'same')
+      breakTextEdit('b')
+      noteTextEditInput('b', 'insertText')
+      updateTextEdit('b', 'same!')
+      noteTextEditInput('b', 'insertParagraph')
+      noteTextEditInput('b', 'insertText')
+      updateTextEdit('b', 'same!!')
+      flushTextEdit()
+      expect(await undoneTo()).toEqual(['same'])
+    })
   })
 })

@@ -2050,11 +2050,12 @@ it is made. A step may batch several commands. The log holds 500 steps, lives
 in memory, and ends with the session or a workspace switch. A step that fails
 to replay is skipped, and its batch still moves between the stacks.
 
-**Typing is one step per visit to a row.** A step opens on focus and closes
-on blur, before undo or redo, when another row's step opens, and before any
-key that acts on the row. A pause never splits it. Whether a caret move by
-click or arrow should start a new step, as a Mac text field does, is an open
-question.
+**Typing is one step per visit to a row, ended where a Mac text field ends
+one.** A step opens on focus and closes on blur, before undo or redo, when
+another row's step opens, before any key that acts on the row, when the
+caret moves by a click or an arrow key, and when typing in turns to deleting
+or back (since 2026-10-05). A pause doesn't split it yet: its length is an
+open question.
 
 **How steps group:**
 

@@ -63,7 +63,10 @@ half. A test covers it now.
   a delete, a paste of several lines, a tag picked, `?`, `[] `. The pending
   save goes at the same moment. Undo then takes the key's step first and the
   typing after it, in the order they happened (`settleTextEdit`, called from
-  `useBlockEditor`'s `closeTypingRun`).
+  `useBlockEditor`'s `closeTypingRun`). Since 2026-10-05 a step also ends
+  where a Mac text field ends one: a caret moved by a click or an arrow key,
+  and a switch between typing in and deleting (`breakTextEdit`,
+  `noteTextEditInput`, through `useTypingStepBreaks` in a row and the title).
 - **The `#` and `@` queries are never text.** A tag picked closes the
   typing on the row without its query. A mention is part of the typing, and
   so is a node it makes (`attachToTextEdit`): one undo takes both.
@@ -100,6 +103,8 @@ visit before the key does that for every key.
 - **How small a typing step is.** One visit is one step, so ten minutes in
   one row undo at once. A Mac text field also breaks the step when the caret
   moves by a click or an arrow key. That is a question for the user.
+  Answered 2026-10-05: as a Mac does, and a switch between typing and
+  deleting, and a pause, too. The pause's length is still open.
 - **Fields rows undo to what was typed.** Undoing a picked field gives back
   the row reading what was typed ("not"), and a field made by typing a name
   and leaving it undoes to the typed row: faithful, and three presses to

@@ -11,7 +11,11 @@ interface ActiveRun {
   // What the typing did besides the text, undone with it: the node a mention
   // made (`attachToTextEdit`).
   attached: Command[]
+  // Typing in or deleting: a switch ends the step (`noteTextEditInput`).
+  kind?: InputKind
 }
+
+type InputKind = 'insert' | 'delete'
 
 let active: ActiveRun | null = null
 // The last committed `after` per block. When a fresh run opens via
@@ -92,6 +96,7 @@ export function beginTextEdit(
     afterKind: beforeKind,
     attached: [],
   }
+  pendingKind = null
 }
 
 /** Update the latest content for the active run. */
@@ -115,11 +120,46 @@ export function updateTextEdit(
       beforeKind: afterKind,
       afterKind,
       attached: [],
+      ...(pendingKind?.blockId === blockId ? { kind: pendingKind.kind } : {}),
     }
+    pendingKind = null
     return
   }
   active.after = after
   active.afterKind = afterKind
+}
+
+// The kind an input announced before the run it starts was open.
+let pendingKind: { blockId: string; kind: InputKind } | null = null
+
+/**
+ * A step of typing ends where a Mac text field ends one (the user's answer,
+ * 2026-10-05): when the caret moves by a click or an arrow key, and when
+ * typing in turns to deleting or back. The typing so far becomes a step; the
+ * next keystroke opens a run from where it ended (`lastCommittedAfter`).
+ */
+export function breakTextEdit(blockId: string): void {
+  if (active && active.blockId === blockId) commit()
+}
+
+/**
+ * What the input about to land in `blockId` does, from its `inputType`
+ * (`beforeinput`, before the text changes): a switch between typing in and
+ * deleting closes the run there. Enter and line breaks are structural, and
+ * settle the run themselves.
+ */
+export function noteTextEditInput(blockId: string, inputType: string): void {
+  if (suspended || inputType === 'insertParagraph' || inputType === 'insertLineBreak') return
+  const kind: InputKind | null = inputType.startsWith('delete') ? 'delete' : inputType.startsWith('insert') ? 'insert' : null
+  if (kind === null) return
+  if (active && active.blockId === blockId) {
+    if (active.kind !== undefined && active.kind !== kind) commit()
+    else {
+      active.kind = kind
+      return
+    }
+  }
+  pendingKind = { blockId, kind }
 }
 
 /**

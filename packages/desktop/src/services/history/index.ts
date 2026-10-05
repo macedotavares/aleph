@@ -2,6 +2,8 @@ export { historyStore } from './history-store.js'
 export {
   attachToTextEdit,
   beginNoteEdit,
+  breakTextEdit,
+  noteTextEditInput,
   beginTextEdit,
   updateNoteEdit,
   updateTextEdit,

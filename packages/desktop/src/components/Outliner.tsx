@@ -38,6 +38,7 @@ import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { useAttachFiles } from '../hooks/useAttachFiles.js'
+import { useTypingStepBreaks } from '../hooks/useTypingStepBreaks.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -244,6 +245,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     textAtFocus.current = before
     beginTextEdit(blockId, before, null)
   }, [blockId])
+  // Where a step of typing ends in the title, as in a row.
+  useTypingStepBreaks(ref, blockId, () => tagQuery !== null)
 
   const handleBlur = useCallback(() => {
     const el = ref.current
