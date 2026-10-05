@@ -8,7 +8,7 @@
  * fit-to-viewport — has to subtract the chrome, or it will act on rows that
  * are behind it.
  *
- * The number lives in one place, `--chrome-inset` on `.app-layout`
+ * The number lives in one place, `--chrome-inset` on `:root`
  * (styles/outliner.css), registered via `@property` so it computes to a real
  * length rather than the literal `calc(...)` string. Reading it here instead
  * of restating `12 + 40 + 8` means the titlebar's height can change in one

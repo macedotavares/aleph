@@ -27,7 +27,9 @@ function rule(source: string, selector: string): string {
 
 describe('window chrome metrics', () => {
   it('derives both chrome lengths from the titlebar height', () => {
-    const layout = rule(CSS, '.app-layout')
+    // On the root since 2026-10-05, so a view transition's pseudo-elements,
+    // which hang from it, can clip at the band (U3b).
+    const layout = rule(CSS, ':root')
     expect(layout).toMatch(/--chrome-band:\s*calc\(2 \* var\(--titlebar-top\) \+ var\(--titlebar-height\)\)/)
     expect(layout).toMatch(/--chrome-inset:\s*calc\(var\(--chrome-band\) \+ 8px\)/)
   })
