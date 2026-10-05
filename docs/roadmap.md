@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, shipped 2026-10-05. Next: P3, tag changes without a row per block; X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05. Next: U3b; X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b
 ```
 
 Rationale:
@@ -135,9 +135,8 @@ Rationale:
   (fuzziness, weighting, grouping), so global search is reworked once, there.
   S1 shipped 2026-09-30, on a query set written blind against
   `showoff.org`.
-- **P2 and P3 after the features**: saves that write what changed, and tag
-  changes that write no row per block. Nothing in phase 1 waits on them,
-  and phase 3's imports bring the workspaces that need them.
+- **P2 and P3 after the features** (✅ shipped 2026-10-05; the rationale is
+  archived).
 - **U3b last.** Row entrances and exits, undo showing what it changed, view
   transitions and collapse without the wait animate structure and views.
   After the features, one pass covers every new surface (hybrid search). The phase ends on it because its exit is a judgement of
@@ -204,11 +203,12 @@ linear:
 
 | At 100,000 tagged blocks | Today |
 |---|---|
-| Open | 59 ms when the file is as Aleph wrote it (P1); 11.5 s after a new build, or after an edit outside Aleph that you load (P2 asks), rebuilt into a fresh index |
+| Open | 59 ms when the file is as Aleph wrote it (P1); about 4 s after a new build, or after an edit outside Aleph that you load (P2 asks), rebuilt into a fresh index (1.0 s at 25,000 since P3, which stores no empty field rows) |
 | A save | the headings that changed, the whole file written and hashed: about 90 ms (P2; 45 ms at 50,000), where a full render takes 0.5–1 s |
-| A properties read | 64 µs, the same at any size |
-| Binding a field, changing Extends | a row per block reached: 2.5 s over 30,000 |
-| A Template row added | a heading on every tagged block |
+| A properties read | 26 µs, the same at any size (P3) |
+| Binding a field, changing Extends | one write, under a millisecond at any size (P3) |
+| A Template row added | a heading on every block the tag reaches, written in bulk: 217 ms over 17,500 (P3) |
+| A tag deleted | linear in its carriers: 671 ms for 7,500 (P3) |
 
 **Goal**: such a workspace opens in about a second, and a read or a write
 costs what it touches.
@@ -223,14 +223,11 @@ costs what it touches.
    is never loaded or written over without asking. The write-up is
    archived; the plan is
    [`plans/p2-saves-write-what-changed.md`](./plans/p2-saves-write-what-changed.md).
-3. **P3 — Tag changes without a row per block** (M). A tagged block's empty
-   field rows are stored (`block_properties`), so a binding or an Extends
-   change writes to every block the tag reaches. Deriving a block's fields
-   from its tags as it is read, and storing rows only for values, makes
-   those one write. It touches the properties table, search's "is empty"
-   and the Required prompt. With it: set-based SQL for the per-block work
-   that stays. (Statements prepared once shipped 2026-10-05, ahead of P3:
-   `db/statements.ts`.)
+3. **P3 — Tag changes without a row per block** (✅ shipped 2026-10-05). A
+   block's fields are read from its tags; a row is stored for a value, and a
+   tag field hidden on one block is written (`:HIDDEN:`). The write-up is
+   archived; the plan is
+   [`plans/p3-tag-changes-without-a-row-per-block.md`](./plans/p3-tag-changes-without-a-row-per-block.md).
 
 Virtualizing the outline (Parked in `TASKS.md`) is the renderer's half, for
 a Library of that size.

@@ -1,80 +1,126 @@
-// A tagged block's field rows (docs/plans/t7-tag-inheritance.md, Seeding).
+// A tagged block's fields (docs/plans/p3-tag-changes-without-a-row-per-block.md).
 //
-// A block carrying a tag has one `block_properties` row per field the tag
-// binds, its own and inherited, empty until typed into. Every change that
-// can alter which fields a block's tags bind goes through
-// `reconcileBlockFields`: a tag applied or taken off, a binding added or
-// removed, a tag deleted, a tag's Extends changed, and the load. One rule
-// for all of them, so a field another tag of the block still binds stays.
+// A block's fields are derived from its tags as it is read: each tag's
+// bindings, its own and inherited. A `block_properties` row is stored only
+// when a value is, so binding a field, unbinding one and changing a tag's
+// Extends write nothing per block. Until P3 (2026-10-05) every tagged block
+// held an empty row per field, and those changes wrote one to every block
+// the tag reached.
+//
+// An empty field's id is computed from the block and the definition
+// (`fieldRowId`), and the first value written creates the row under it
+// (`ensureFieldRow`). So the id the renderer holds, and every undo step that
+// names it, stays valid whether the row exists or not.
 
 import type { Database } from 'better-sqlite3'
-import { randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import type { FieldAddress } from '@aleph/shared'
+import { statement } from '../db/statements.js'
+import { AppError } from './context.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 
+/** The namespace of `fieldRowId`'s name-based UUIDs. */
+const FIELD_ROW_NAMESPACE = Buffer.from('a1e9d3c4b5f64e7a8b9c0d1e2f3a4b5c', 'hex')
+
 /**
- * Bring each block's tag rows in line with what its tags bind:
- *
- * - a field a tag binds and the block has no row for gets an empty one;
- * - a row kept as `'trashed'` from an earlier unbinding comes back, with the
- *   values it kept;
- * - a tag row whose field no tag of the block binds any more goes when it
- *   is empty, and is kept as `'trashed'` when it holds a value, so the table
- *   says it is no longer in the tag's schema.
- *
- * Rows the user added by hand (`'adhoc'`) are left alone. New rows come in
- * the tags' order, inherited fields first, so a block tagged once reads the
- * way its tag's page does.
+ * The id of `propertyId`'s field on `blockId`: a name-based UUID (version 5),
+ * the same on every read, so an empty field keeps its id until its first
+ * value stores the row under it.
  */
-export function reconcileBlockFields(db: Database, blockIds: Iterable<string>, now: number): void {
-  const tagsOf = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at ASC, rowid ASC').pluck()
-  const rowsOf = db.prepare(
-    'SELECT id, property_id, source FROM block_properties WHERE block_id = ? AND property_id IS NOT NULL',
-  )
-  const nameOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-  // OR IGNORE: a hand-typed row with the field's key and no definition would
-  // collide on (block_id, key); it stays as it is.
-  const insert = db.prepare(
+export function fieldRowId(blockId: string, propertyId: string): string {
+  const hash = createHash('sha1').update(FIELD_ROW_NAMESPACE).update(`${blockId}/${propertyId}`).digest()
+  hash[6] = (hash[6]! & 0x0f) | 0x50
+  hash[8] = (hash[8]! & 0x3f) | 0x80
+  const hex = hash.subarray(0, 16).toString('hex')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+/**
+ * The fields `blockId`'s tags give it, in the order it reads them: for each
+ * tag in the order the block got them, the tag's effective fields (inherited
+ * ones first, farthest ancestor first, then its own in `Fields` order). Each
+ * field once.
+ */
+export function boundFieldIds(db: Database, blockId: string): string[] {
+  const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at ASC, rowid ASC', {
+    pluck: true,
+  }).all(blockId) as string[]
+  if (tags.length === 1) return effectiveFieldIds(db, tags[0]!)
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const tag of tags) {
+    for (const pid of effectiveFieldIds(db, tag)) {
+      if (seen.has(pid)) continue
+      seen.add(pid)
+      out.push(pid)
+    }
+  }
+  return out
+}
+
+/** Whether a tag of `blockId` binds `propertyId`, directly or through a tag it extends. */
+export function isBoundOn(db: Database, blockId: string, propertyId: string): boolean {
+  return boundFieldIds(db, blockId).includes(propertyId)
+}
+
+/**
+ * The field's stored row, created when it has none yet, and its id. A new
+ * row takes the address's id, and the source the read would give it: `tag`
+ * when a tag of the block binds the field, `adhoc` otherwise. A field that
+ * gets a row is shown, so its hidden mark goes.
+ */
+export function ensureFieldRow(db: Database, field: FieldAddress, now: number): string {
+  if (statement(db, 'SELECT 1 FROM block_properties WHERE id = ?').get(field.id) !== undefined) return field.id
+  if (field.propertyId === null) throw AppError.notFound(field.id)
+  const rowOf = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', {
+    pluck: true,
+  })
+  const existing = rowOf.get(field.blockId, field.propertyId) as string | undefined
+  if (existing !== undefined) return existing
+  const name = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(field.propertyId) as
+    | string
+    | undefined
+  if (name === undefined) throw AppError.notFound(field.propertyId)
+  const source = isBoundOn(db, field.blockId, field.propertyId) ? 'tag' : 'adhoc'
+  // OR IGNORE: another field of the block with the same name holds the key.
+  statement(
+    db,
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
-      "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
+      "VALUES (?, ?, ?, '', ?, ?, ?, ?)",
+  ).run(field.id, field.blockId, name, source, field.propertyId, now, now)
+  const id = rowOf.get(field.blockId, field.propertyId) as string | undefined
+  if (id === undefined) throw AppError.invalidInput(`Another field on this block is called "${name}".`)
+  statement(db, 'DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(
+    field.blockId,
+    field.propertyId,
   )
-  const setSource = db.prepare('UPDATE block_properties SET source = ?, updated_at = ? WHERE id = ?')
-  const hasValue = db.prepare('SELECT 1 FROM block_property_values WHERE property_id = ? LIMIT 1')
-  const drop = db.prepare('DELETE FROM block_properties WHERE id = ?')
+  return id
+}
 
-  const fieldsOfTag = new Map<string, string[]>()
-  const fieldsOf = (tag: string): string[] => {
-    let ids = fieldsOfTag.get(tag)
-    if (ids === undefined) {
-      ids = effectiveFieldIds(db, tag)
-      fieldsOfTag.set(tag, ids)
-    }
-    return ids
-  }
+/**
+ * The stored rows a tag of their block binds. An uncorrelated `IN` reads the
+ * recursive view once for the pass; a tag with no live tag block counts by
+ * its own bindings, as the read counts it.
+ */
+const BOUND_ROWS_SQL =
+  'SELECT bp.id FROM block_properties bp ' +
+  'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
+  'JOIN (SELECT tag, property_id FROM effective_tag_properties ' +
+  '      UNION SELECT tag, property_id FROM tag_properties) e ' +
+  '  ON e.tag = bt.tag AND e.property_id = bp.property_id'
 
-  for (const blockId of new Set(blockIds)) {
-    const bound: string[] = []
-    const boundSet = new Set<string>()
-    for (const tag of tagsOf.all(blockId) as string[]) {
-      for (const pid of fieldsOf(tag)) {
-        if (boundSet.has(pid)) continue
-        boundSet.add(pid)
-        bound.push(pid)
-      }
-    }
-    const rows = rowsOf.all(blockId) as Array<{ id: string; property_id: string; source: string }>
-    const rowOf = new Map(rows.map(r => [r.property_id, r]))
-    for (const pid of bound) {
-      const row = rowOf.get(pid)
-      if (row === undefined) {
-        insert.run(randomUUID(), blockId, (nameOf.get(pid) as string | undefined) ?? '', pid, now, now)
-      } else if (row.source === 'trashed') {
-        setSource.run('tag', now, row.id)
-      }
-    }
-    for (const row of rows) {
-      if (row.source !== 'tag' || boundSet.has(row.property_id)) continue
-      if (hasValue.get(row.id) === undefined) drop.run(row.id)
-      else setSource.run('trashed', now, row.id)
-    }
-  }
+/**
+ * Each stored row's source as a load of the file gives it: `tag` when a tag
+ * of the block binds its field, `adhoc` otherwise. The read decides a
+ * field's source while the session runs, and keeps a row a tag stopped
+ * binding as "No longer in tag schema" (`trashed`) by its stored `tag`; this
+ * settles that at the load, after the tags' Extends are in, and at the open
+ * that skips the load (`settleFieldSources`). Rows already right are left
+ * alone, so the writer's triggers see nothing.
+ */
+export function settleStoredSources(db: Database): void {
+  db.prepare(`UPDATE block_properties SET source = 'tag' WHERE source != 'tag' AND id IN (${BOUND_ROWS_SQL})`).run()
+  db.prepare(
+    `UPDATE block_properties SET source = 'adhoc' WHERE source != 'adhoc' AND id NOT IN (${BOUND_ROWS_SQL})`,
+  ).run()
 }

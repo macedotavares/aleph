@@ -45,6 +45,7 @@ import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { inheritedTagFields, loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
+import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 
 export interface LoadOptions {
@@ -113,6 +114,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'block_tags',
       'block_property_values',
       'block_properties',
+      'block_hidden_fields',
       'tag_properties',
       'property_definitions',
       'block_search_queries',
@@ -509,6 +511,10 @@ function loadBlockTree(
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   )
   const findProp = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
+  const hasFieldRow = db.prepare('SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
+  const insertHidden = db.prepare(
+    'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
+  )
   const insertValueBlock = db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   )
@@ -762,11 +768,17 @@ function loadBlockTree(
         return true
       })
 
+      // A key with no value is no field: a tag's empty field is read from the
+      // tag (P3), and the writer writes no line for an empty one.
+      if (parsedValues.length === 0) continue
+
       const legacyValue = parsedValues.map(([v, r]) => (r === null ? stripOrgLinks(v) : v)).join(', ')
       const displayKey =
         propertyId !== null ? (lookups.propDefNames.get(propertyId) ?? key) : key
 
-      const propId = randomUUID()
+      // A defined field's row takes the id its empty field reads under, so
+      // the id holds across a rebuild (../services/tag-fields.ts).
+      const propId = propertyId !== null ? fieldRowId(blockId, propertyId) : randomUUID()
       insertProp.run(propId, blockId, displayKey, legacyValue, source, propertyId, now, now)
       // The INSERT may have been ignored because a row already existed, so
       // read back the id that actually owns this (block, key).
@@ -790,6 +802,16 @@ function loadBlockTree(
         }
         insertValue.run(randomUUID(), actualPropId, label, actualRefId, pos, now, now)
       })
+    }
+
+    // The tag fields × took off this block (P3), by the keys their values
+    // would carry. A key that names no definition is dropped, and so is a
+    // mark on a field the block holds a value in: an edit outside Aleph
+    // that wrote both shows the value.
+    for (const key of block.hiddenKeys) {
+      const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
+      if (propertyId === null || hasFieldRow.get(blockId, propertyId) !== undefined) continue
+      insertHidden.run(blockId, propertyId, now)
     }
 
     parentStack.push([block.level, blockId])
@@ -1209,30 +1231,12 @@ function runRepairPasses(
 
   settleUnheadedBlocks(db, now, trashedSet)
 
-  // 8. Seed empty property slots for every tagged block, in bulk.
-  {
-    const missing = db
-      .prepare(
-        'SELECT bt.block_id AS block_id, tp.property_id AS property_id, b.content AS key_name ' +
-          'FROM block_tags bt ' +
-          // Effective bindings: a tag's own and those it inherits (T7). The
-          // table's own rows too, for a tag bound before its block exists.
-          'JOIN (SELECT tag, property_id FROM effective_tag_properties ' +
-          '      UNION SELECT tag, property_id FROM tag_properties) tp ON tp.tag = bt.tag ' +
-          'JOIN blocks b ON b.id = tp.property_id ' +
-          'WHERE NOT EXISTS (' +
-          '  SELECT 1 FROM block_properties bp ' +
-          '  WHERE bp.block_id = bt.block_id AND bp.property_id = tp.property_id)',
-      )
-      .all() as Array<{ block_id: string; property_id: string; key_name: string }>
-    const insert = db.prepare(
-      'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
-        "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
-    )
-    for (const m of missing) {
-      insert.run(randomUUID(), m.block_id, m.key_name, m.property_id, now, now)
-    }
-  }
+  // 8. Each field row's source: `tag` when a tag of its block binds it,
+  //    directly or through a tag it extends, `adhoc` otherwise. The tree
+  //    pass read the direct bindings alone. A tag's empty fields have no row
+  //    (P3, docs/plans/p3-tag-changes-without-a-row-per-block.md): they are
+  //    read from the tag, so nothing is seeded per block.
+  settleStoredSources(db)
 
   // 8b. A task a mapped field disagrees with, after an edit outside Aleph,
   //     takes the keyword's word (T9, Q7). The loader gives and takes no

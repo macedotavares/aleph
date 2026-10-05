@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
+import { fieldAddressOf } from '../../lib/property-keys.js'
 import { localDataService } from '../../services/local-data-service.js'
 import {
   historyStore,
@@ -811,8 +812,8 @@ export function useOutlinerDnD({
         for (let i = 0; i < state.valueIds.length; i++) {
           const oldId = state.valueIds[i]!
           const ref = state.valueRefBlockIds[i] ?? null
-          await recordRemovePropertyValue(oldId, sourceProp, '', ref)
-          const created = await localDataService.addPropertyValue(target.propertyId, '', ref)
+          await recordRemovePropertyValue(oldId, fieldAddressOf(sourceProp), '', ref)
+          const created = await localDataService.addPropertyValue(fieldAddressOf(target.propertyId), '', ref)
           newValueIds.push(created.id)
         }
         // Re-order in target field so the moved values land where the user
@@ -866,7 +867,7 @@ export function useOutlinerDnD({
           const refBlockId = state.valueRefBlockIds[i]
           if (!refBlockId) continue
           if (sourceProp) {
-            await recordRemovePropertyValue(valueId, sourceProp, '', refBlockId)
+            await recordRemovePropertyValue(valueId, fieldAddressOf(sourceProp), '', refBlockId)
           } else {
             await localDataService.removePropertyValue(valueId)
           }

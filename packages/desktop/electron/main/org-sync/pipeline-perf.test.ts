@@ -16,7 +16,15 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { parse } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
-import { getBlockProperties } from '../services/blocks.js'
+import { TEMPLATE_KIND } from '@aleph/org'
+import {
+  addTagProperty,
+  createBlock,
+  deleteTag,
+  ensureTagContainer,
+  getBlockProperties,
+} from '../services/blocks.js'
+import type { Ctx } from '../services/context.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
@@ -229,21 +237,6 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     })
   }, 600_000)
 
-  it('changing Extends grows linearly with the blocks it reaches', () => {
-    const extendMs = (n: number) =>
-      withDb((db) => {
-        loadWorkspace(db, taggedOrg(n))
-        const ctx = { db, requestOrgSync: () => {} }
-        return time(() => setTagExtends(ctx, tagId(1), ['t0'])).ms
-      })
-    const small = extendMs(SCALE)
-    const large = extendMs(2 * SCALE)
-    report(`Extends over ${0.3 * SCALE} blocks`, small)
-    report(`Extends over ${0.6 * SCALE} blocks`, large)
-    expect(large / small).toBeLessThan(3)
-    expect(small).toBeLessThan(SCALE * 0.5)
-  }, 600_000)
-
   // P1 (docs/plans/p1-index-outlives-launch.md): a launch that finds the file
   // as Aleph wrote it opens the index it kept, with no load. 59 ms at
   // 100,000 blocks on 2026-09-30, where the load took 11.5 s.
@@ -328,6 +321,80 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  }, 600_000)
+
+  // P3 (docs/plans/p3-tag-changes-without-a-row-per-block.md): a tag change
+  // costs what it touches. Each case is timed with the save after it, the
+  // writer's render, from a writer that has saved once. Until P3 a binding
+  // and an Extends change wrote an empty row to every block the tag reached
+  // (406 ms and 524 ms over 10,000 blocks, 2026-10-05), a Template row took
+  // 1.8 s and grew faster than the blocks, and deleting a tag with 3,000
+  // carriers took 2.5 s and grew with their square.
+  const tagChange = (n: number, setup: (ctx: Ctx) => void, op: (ctx: Ctx) => void) =>
+    withDb((db) => {
+      loadWorkspace(db, taggedOrg(n))
+      const ctx = { db, requestOrgSync: () => {} }
+      setup(ctx)
+      const writer = new OrgWriter(db)
+      writer.install()
+      writer.render()
+      updateBlock(ctx, uuid(1), 'Edited', null)
+      const edit = time(() => writer.render()).ms
+      const ms = time(() => op(ctx)).ms
+      const save = time(() => writer.render()).ms
+      writer.uninstall()
+      return { ms, save, edit }
+    })
+  const growth = (label: string, setup: (ctx: Ctx) => void, op: (ctx: Ctx) => void) => {
+    tagChange(1000, setup, op) // warm up
+    const small = tagChange(SCALE, setup, op)
+    const large = tagChange(2 * SCALE, setup, op)
+    report(`${label}, ${SCALE} blocks`, small.ms)
+    report(`${label}, ${2 * SCALE} blocks`, large.ms)
+    report(`  its save, ${SCALE} blocks (a one-row edit's: ${small.edit.toFixed(0)}ms)`, small.save)
+    return { small, large }
+  }
+  const defOf = (ctx: Ctx, name: string) =>
+    ctx.db
+      .prepare('SELECT pd.id FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE b.content = ?')
+      .pluck()
+      .get(name) as string
+  const templateOf = (ctx: Ctx, t: number) => ensureTagContainer(ctx, tagId(t), TEMPLATE_KIND, Date.now())
+
+  it('binding a field writes nothing per block', () => {
+    const { small, large } = growth(
+      'bind a field to t0',
+      () => {},
+      (ctx) => addTagProperty(ctx, 't0', defOf(ctx, 'repo')),
+    )
+    // The same at N and 2N, give or take a few milliseconds of noise.
+    expect(large.ms).toBeLessThan(Math.max(1.5 * small.ms, 5))
+    expect(small.save).toBeLessThan(3 * Math.max(small.edit, 5))
+  }, 600_000)
+
+  it('changing Extends writes nothing per block for its fields', () => {
+    const { small, large } = growth('t1 extends t0', () => {}, (ctx) => setTagExtends(ctx, tagId(1), ['t0']))
+    expect(large.ms).toBeLessThan(Math.max(1.5 * small.ms, 5))
+    expect(small.save).toBeLessThan(3 * Math.max(small.edit, 5))
+  }, 600_000)
+
+  it('a Template row reaches every tagged block in time that grows with them', () => {
+    const { small, large } = growth(
+      'a Template row on t0',
+      (ctx) => {
+        setTagExtends(ctx, tagId(1), ['t0'])
+        templateOf(ctx, 0)
+      },
+      (ctx) => createBlock(ctx, 'Agenda', null, templateOf(ctx, 0), 'a0'),
+    )
+    expect(large.ms / small.ms).toBeLessThan(3)
+    // 0.26 ms a block reached until P3; a tenth of that.
+    expect(small.ms).toBeLessThan(0.7 * SCALE * 0.026)
+  }, 600_000)
+
+  it('deleting a tag grows linearly with its carriers', () => {
+    const { small, large } = growth('delete t1', () => {}, (ctx) => deleteTag(ctx, 't1'))
+    expect(large.ms / small.ms).toBeLessThan(3)
   }, 600_000)
 
   it('serialize 1000 blocks', () => {

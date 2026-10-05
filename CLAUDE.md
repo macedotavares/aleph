@@ -116,7 +116,7 @@ The write path is (`docs/plans/org-sync-refactor.md`):
   opens the kept index with no load; a new build rebuilds the index from the file. A
   file changed outside Aleph is never loaded or written over without asking: at launch,
   at a save and at quit (`outside-edit.ts`). A state the session keeps that a load would not rebuild (a trashed
-  block's rows, a field's `trashed` source) is settled at the next open, and
+  block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and
   `org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
   adding such a state.
 
@@ -141,7 +141,10 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    blocks, calendar years, months and days, containers, definitions and
    anchors alike. The drawer then carries whatever else the block has, in a
    fixed key order: `:KIND:`, `:QUERY:`, the template marks, `:REQUIRED:`,
-   and one line per property value. A tag block's drawer carries its own
+   `:HIDDEN:` (the tag fields × took off this block, by their drawer keys,
+   `docs/plans/p3-tag-changes-without-a-row-per-block.md`), and one line per
+   property value. An empty field writes nothing: a block's fields are read
+   from its tags. A tag block's drawer carries its own
    keys after the times: `:COLOR:`, `:EXTENDS:` (the tags it extends, by
    name, `docs/plans/t7-tag-inheritance.md`), and its task setting,
    `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`

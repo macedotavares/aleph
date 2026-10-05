@@ -661,9 +661,9 @@ async function applyCommand(
       return
     }
     case 'removeTagProperty': {
-      // Inverse calls addTagProperty, which re-seeds block_properties
-      // rows on existing tagged blocks (flipping 'trashed' rows back
-      // to 'tag' — values survive). Symmetric with the remove path.
+      // Inverse calls addTagProperty: the tagged blocks read the field
+      // again, and a filled one reads 'tag' again, its values kept (P3).
+      // Symmetric with the remove path.
       if (dir === 'undo') await svc.addTagProperty(cmd.tag, cmd.propertyId)
       else await svc.removeTagProperty(cmd.tag, cmd.propertyId)
       return
@@ -704,14 +704,14 @@ async function applyCommand(
         // Fresh add — id minted server-side; we can't restore the original id.
         // Best-effort: re-add and update the captured id so subsequent undo
         // targets the new id.
-        const created = await svc.addPropertyValue(cmd.propertyId, cmd.value, cmd.refBlockId)
+        const created = await svc.addPropertyValue(cmd.field, cmd.value, cmd.refBlockId)
         cmd.valueId = created.id
       }
       return
     }
     case 'removePropertyValue': {
       if (dir === 'undo') {
-        const created = await svc.addPropertyValue(cmd.propertyId, cmd.value, cmd.refBlockId)
+        const created = await svc.addPropertyValue(cmd.field, cmd.value, cmd.refBlockId)
         cmd.valueId = created.id
       } else {
         await svc.removePropertyValue(cmd.valueId)

@@ -48,6 +48,12 @@ export interface SerializeData {
   referencePlacements: Set<string>
   /** blockId -> [serializedKey, renderedValue] pairs, one entry per VALUE. */
   blockProps: Map<string, Array<readonly [string, string]>>
+  /**
+   * blockId -> the drawer keys of the tag fields hidden on it, written as
+   * `:HIDDEN:` (docs/plans/p3-tag-changes-without-a-row-per-block.md).
+   * Blocks with none are absent.
+   */
+  hiddenFields: Map<string, string[]>
   /** Synthesised children of the Properties anchor. */
   propDefs: PropertyDef[]
   /** [tag, [propertyId, propertyName][]] ordered by tag ASC then position ASC. */
@@ -99,6 +105,7 @@ export function emptySerializeData(): SerializeData {
     clonedCanonical: new Map(),
     referencePlacements: new Set(),
     blockProps: new Map(),
+    hiddenFields: new Map(),
     propDefs: [],
     tagProps: [],
     requiredByContainer: new Map(),

@@ -120,7 +120,14 @@ export function PropertyField({
   }, [handleAddValue])
 
   return (
-    <div className="property-field-values" ref={valuesRef}>
+    <div
+      className="property-field-values"
+      ref={valuesRef}
+      // The field's address, for a value dropped onto it (useOutlinerDnD).
+      data-field-id={property.id}
+      data-field-block-id={property.blockId}
+      data-field-property-id={property.propertyId ?? undefined}
+    >
       {property.values.map((v, i) => (
         // Key includes refBlockId so the row remounts when the value is
         // retargeted (e.g. sole-link → clone conversion via

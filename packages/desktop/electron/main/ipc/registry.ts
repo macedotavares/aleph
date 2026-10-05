@@ -88,13 +88,12 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
   add_property_value: (c, x) =>
-    blocks.addPropertyValue(c, a(x, 'propertyId'), a(x, 'value'), a(x, 'refBlockId')),
+    blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId')),
   rebind_property_value_ref: (c, x) =>
     blocks.rebindPropertyValueRef(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label')),
   remove_property_value: (c, x) => blocks.removePropertyValue(c, a(x, 'valueId')),
-  remove_block_property: (c, x) =>
-    blocks.removeBlockProperty(c, a(x, 'blockId'), a(x, 'propertyId')),
-  add_block_property: (c, x) => blocks.addBlockProperty(c, a(x, 'blockId'), a(x, 'propertyId')),
+  hide_block_field: (c, x) => blocks.hideBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
+  show_block_field: (c, x) => blocks.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
   reorder_property_values: (c, x) =>
     blocks.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
   get_block_row: (c, x) => blocks.getBlockRow(c, a(x, 'blockId')),

@@ -14,10 +14,15 @@ import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
 import {
   addPropertyValue,
   addTag,
+  addTagProperty,
   createBlock,
+  createPropertyDefinition,
+  deletePropertyDefinition,
   deleteTag,
   getBlockProperties,
   getOrCreateDate,
+  hideBlockField,
+  removePropertyValue,
   removeTag,
   searchBlocks,
   setBlockNote,
@@ -92,6 +97,9 @@ function snapshot(db: Database) {
     'SELECT bp.block_id, v.value, v.ref_block_id FROM block_property_values v ' +
       'JOIN block_properties bp ON bp.id = v.property_id ORDER BY 1, v.position, 2',
   ).map(r => `${r.block_id} = ${r.value} ${r.ref_block_id ?? '-'}`)
+  const hidden = all<{ block_id: string; property_id: string }>(
+    'SELECT block_id, property_id FROM block_hidden_fields ORDER BY 1, 2',
+  ).map(r => `${r.block_id} hides ${r.property_id}`)
   const trash = all<{ block_id: string }>('SELECT block_id FROM trash ORDER BY 1').map(r => r.block_id)
   const settings = [
     ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
@@ -110,6 +118,7 @@ function snapshot(db: Database) {
     tags,
     properties,
     values,
+    hidden,
     trash,
     settings,
     search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
@@ -191,7 +200,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       createBlock(ctx, 'A new row', null, HOME, 'zz')
       addTag(ctx, PROJECT, 'task')
       const status = getBlockProperties(ctx, PROJECT).find(p => p.propertyId === STATUS)!
-      addPropertyValue(ctx, status.id, 'Done', DONE)
+      addPropertyValue(ctx, status, 'Done', DONE)
       setTaskState(ctx, WRITE, 'done')
     })
     expect(path).toBe('kept')
@@ -262,6 +271,33 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.search.detail).toEqual([DETAIL])
+  })
+
+  it('after a field emptied, and a tag field hidden on one block (P3)', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS)!
+      removePropertyValue(ctx, status.values[0]!.id)
+      addTag(ctx, PROJECT, 'task')
+      hideBlockField(ctx, PROJECT, STATUS)
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.properties).toEqual([])
+    expect(kept.hidden).toEqual([`${PROJECT} hides ${STATUS}`])
+  })
+
+  it('after a hidden field\'s definition goes to the trash, by a rebuild', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      // A field of its own: trashing `status`, which #task's checkbox maps
+      // onto, settles its task setting only at the second save (TASKS.md).
+      const rating = createPropertyDefinition(ctx, 'rating', 'text', false)
+      addTagProperty(ctx, 'task', rating.id)
+      hideBlockField(ctx, WRITE, rating.id)
+      deletePropertyDefinition(ctx, rating.id)
+    })
+    expect(path).toBe('rebuilt')
+    expectSame(kept, rebuilt)
+    expect(kept.hidden).toEqual([])
   })
 
   it('after a tag is deleted, by a rebuild', () => {

@@ -105,7 +105,7 @@ async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, source = SOURCE): Pr
   }
 }
 
-/** The field rows a block has, by definition id, with their source. */
+/** The fields a block reads, by definition id, with their source. */
 function fieldRows(ctx: Ctx, blockId: string): Record<string, string> {
   return Object.fromEntries(
     getBlockProperties(ctx, blockId)
@@ -202,7 +202,7 @@ describe('inherited fields', () => {
     })
   })
 
-  it('seed onto a child tag\'s blocks at load, as the tag\'s own rows', async () => {
+  it('reach a child tag\'s blocks, as the tag\'s own fields', async () => {
     await withCtx(async (ctx) => {
       expect(fieldRows(ctx, FIX)).toEqual({ [PRIORITY]: 'tag', [DUE]: 'tag', [REPO]: 'tag' })
       // Required through #task.
@@ -224,7 +224,7 @@ describe('inherited fields', () => {
   })
 })
 
-describe('field rows follow every change', () => {
+describe('a block\'s fields follow every change', () => {
   it('a field another tag of the block binds stays when one tag comes off', async () => {
     await withCtx(async (ctx) => {
       expect(fieldRows(ctx, AREAWORK)[DUE]).toBe('tag')
@@ -233,14 +233,14 @@ describe('field rows follow every change', () => {
     })
   })
 
-  it('taking a child tag off takes its inherited rows too', async () => {
+  it('taking a child tag off takes its inherited fields too', async () => {
     await withCtx(async (ctx) => {
       removeTag(ctx, FIX, 'engineering_task')
       expect(fieldRows(ctx, FIX)).toEqual({})
     })
   })
 
-  it('extending a tag in use seeds its blocks; dropping the link takes the empty rows back', async () => {
+  it('extending a tag in use reaches its blocks; dropping the link takes the empty fields back', async () => {
     await withCtx(async (ctx) => {
       const r = setTagExtends(ctx, AREA, ['task'])
       expect(r).toMatchObject({ before: [], after: ['task'] })
@@ -249,9 +249,9 @@ describe('field rows follow every change', () => {
       addTag(ctx, PLAIN, 'area')
       expect(fieldRows(ctx, PLAIN)).toEqual({ [OWNER]: 'tag', [DUE]: 'tag', [PRIORITY]: 'tag' })
       const priority = getBlockProperties(ctx, PLAIN).find(p => p.propertyId === PRIORITY)!
-      addPropertyValue(ctx, priority.id, 'high', null)
+      addPropertyValue(ctx, priority, 'high', null)
       setTagExtends(ctx, AREA, [])
-      // The filled row stays, marked as no longer in the schema.
+      // The filled field stays, marked as no longer in the schema.
       expect(fieldRows(ctx, PLAIN)).toEqual({ [OWNER]: 'tag', [DUE]: 'tag', [PRIORITY]: 'trashed' })
     })
   })

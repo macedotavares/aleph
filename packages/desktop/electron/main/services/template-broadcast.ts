@@ -1,0 +1,222 @@
+// A tag's Template reaching its blocks (P3,
+// docs/plans/p3-tag-changes-without-a-row-per-block.md).
+//
+// Templates are real copies: a row added to a tag's Template becomes a row
+// on every block carrying the tag or a tag below it (T7), so the file shows
+// what the outline shows. The broadcast walked those blocks one at a time,
+// a few queries each, each insert its own commit and its own full-text
+// entry: 1.8 s for a Template row over 7,000 blocks, growing faster than
+// they did. This does the same work in bulk: one read of the blocks'
+// children per level of the Template, the new rows in two statements, and
+// their index entries in one statement per index (./full-text.ts).
+
+import type { Database } from 'better-sqlite3'
+import { randomUUID } from 'node:crypto'
+import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org'
+import { generateNKeysBetween } from '@aleph/shared'
+import { statement } from '../db/statements.js'
+import { insertBlocksIndexedInBulk } from './full-text.js'
+
+/** A Template row, as copies are made of it, with the rows under it. */
+interface SourceRow {
+  id: string
+  content: string
+  position: string
+  children: SourceRow[]
+}
+
+/**
+ * The rows under `parentId` that seed, in order. A system container is
+ * structure, never content: `Fields`, `Template` and `Options` are not
+ * copied onto a tagged block, whatever parent is passed in. A row with no
+ * text is an abandoned draft (a + clicked in the Template and nothing
+ * typed), so it seeds nothing until it has some.
+ */
+function readSource(db: Database, parentId: string): SourceRow[] {
+  const rows = statement(
+    db,
+    'SELECT b.id AS id, b.content AS content, p.position AS position ' +
+      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'AND b.id NOT IN (SELECT id FROM property_definitions) ' +
+      'AND (b.kind IS NULL OR b.kind NOT IN (?, ?, ?)) ' +
+      "AND b.content != '' " +
+      'ORDER BY p.position ASC',
+  ).all(parentId, FIELDS_KIND, TEMPLATE_KIND, OPTIONS_KIND) as Array<Omit<SourceRow, 'children'>>
+  return rows.map(r => ({ ...r, children: readSource(db, r.id) }))
+}
+
+/** A live child of a block the broadcast reaches. */
+interface Child {
+  id: string
+  content: string
+  position: string
+  sourceId: string | null
+}
+
+/** The live children of every block in `parents`, in position order. */
+function readChildren(db: Database, parents: string[]): Map<string, Child[]> {
+  const out = new Map<string, Child[]>()
+  if (parents.length === 0) return out
+  const rows = statement(
+    db,
+    'SELECT p.parent_id AS parent, b.id AS id, b.content AS content, p.position AS position, ' +
+      'b.template_source_id AS sourceId ' +
+      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id IN (SELECT value FROM json_each(?)) ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
+  ).all(JSON.stringify(parents)) as Array<Child & { parent: string }>
+  for (const r of rows) {
+    const list = out.get(r.parent)
+    const child = { id: r.id, content: r.content, position: r.position, sourceId: r.sourceId }
+    if (list) list.push(child)
+    else out.set(r.parent, [child])
+  }
+  return out
+}
+
+/**
+ * Keys for `n` new rows right after the child at `after` (or first, when
+ * null) among `children`, before whatever follows it. Null when the keys
+ * around them are not ones the fractional index reads, or not in order.
+ */
+function keysAfter(children: Child[], after: string | null, n: number): string[] | null {
+  const next = after === null ? children[0]?.position ?? null : children.find(c => c.position > after)?.position ?? null
+  try {
+    return generateNKeysBetween(after, next, n)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Make every block in `targets` carry a copy of the Template rows under
+ * `sourceParent`, the copies marked with `tag`, the tag they came from.
+ * Copies a block has are kept (matched by `template_source_id` under the
+ * same parent), and only what is missing is added, at any depth. A copy an
+ * earlier build left empty takes its row's text.
+ *
+ * A new row under a block goes right after the copy of the Template row
+ * before it, or first when that has none: a row added at the end of the
+ * Template lands after the copies already there, one added at the top lands
+ * first. A new row under a copy takes its Template row's position. A block
+ * whose keys the fractional index can't read takes the copies at their
+ * Template positions and has its children put in order, copies first
+ * (`promoteTemplateChildrenToTop`), as the broadcast always did.
+ */
+export function broadcastTemplate(
+  db: Database,
+  tag: string,
+  sourceParent: string,
+  targets: string[],
+  now: number,
+): void {
+  const source = readSource(db, sourceParent)
+  if (source.length === 0 || targets.length === 0) return
+
+  const blocks: Array<[id: string, content: string, sourceId: string]> = []
+  const placements: Array<[id: string, blockId: string, parentId: string, position: string]> = []
+  const backfill: Array<[id: string, content: string]> = []
+  const renumber: string[] = []
+
+  /** A new copy of `row` and everything under it, under `parentId`. */
+  const copy = (row: SourceRow, parentId: string, position: string): void => {
+    const id = randomUUID()
+    blocks.push([id, row.content, row.id])
+    placements.push([randomUUID(), id, parentId, position])
+    for (const child of row.children) copy(child, id, child.position)
+  }
+
+  let level: Array<{ parent: string; rows: SourceRow[]; top: boolean }> = targets.map(t => ({
+    parent: t,
+    rows: source,
+    top: true,
+  }))
+  while (level.length > 0) {
+    const children = readChildren(
+      db,
+      level.map(l => l.parent),
+    )
+    const next: typeof level = []
+    for (const { parent, rows, top } of level) {
+      const kids = children.get(parent) ?? []
+      const copyOf = new Map<string, Child>()
+      for (const k of kids) if (k.sourceId !== null && !copyOf.has(k.sourceId)) copyOf.set(k.sourceId, k)
+      // The rows this block lacks, in runs between the copies it has.
+      let after: string | null = null
+      let run: SourceRow[] = []
+      let renumbered = false
+      const place = (): void => {
+        if (run.length === 0) return
+        const keys = top && !renumbered ? keysAfter(kids, after, run.length) : null
+        if (top && keys === null && !renumbered) {
+          renumbered = true
+          renumber.push(parent)
+        }
+        run.forEach((row, i) => copy(row, parent, keys?.[i] ?? row.position))
+        run = []
+      }
+      for (const row of rows) {
+        const existing = copyOf.get(row.id)
+        if (existing === undefined) {
+          run.push(row)
+          continue
+        }
+        place()
+        after = existing.position
+        if (existing.content === '') backfill.push([existing.id, row.content])
+        if (row.children.length > 0) next.push({ parent: existing.id, rows: row.children, top: false })
+      }
+      place()
+    }
+    level = next
+  }
+
+  if (blocks.length > 0) {
+    insertBlocksIndexedInBulk(db, () => {
+      statement(
+        db,
+        'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
+          "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), NULL, ?, " +
+          "json_extract(j.value, '$[2]'), ?, ? FROM json_each(?) j",
+      ).run(tag, now, now, JSON.stringify(blocks))
+      statement(
+        db,
+        'INSERT INTO placements (id, block_id, parent_id, position, created_at) ' +
+          "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), " +
+          "json_extract(j.value, '$[3]'), ? FROM json_each(?) j",
+      ).run(now, JSON.stringify(placements))
+    })
+  }
+  // Copies left empty by an earlier seeding pass (when the row was created
+  // empty and named afterwards) take its text. Bounded to "the copy is
+  // empty", so text the user wrote is never overwritten.
+  const fill = statement(db, "UPDATE blocks SET content = ?, updated_at = ? WHERE id = ? AND content = ''")
+  for (const [id, content] of backfill) fill.run(content, now, id)
+  for (const parent of renumber) promoteTemplateChildrenToTop(db, parent)
+}
+
+/**
+ * Resequence every direct child of `targetBlockId` so that all blocks
+ * carrying a `template_tag` come first (in their existing relative order),
+ * followed by everything else (also in existing relative order). Positions
+ * are reassigned with `indexToKey(0), indexToKey(1), …` so the resulting
+ * keys stay valid for the fractional-indexing library the renderer uses.
+ * Called after seeding a block's first copies, so they appear at the top
+ * whatever the block held already.
+ */
+export function promoteTemplateChildrenToTop(db: Database, targetBlockId: string): void {
+  const rows = statement(
+    db,
+    'SELECT p.id AS id, b.template_tag AS templateTag ' +
+      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? ' +
+      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
+      'ORDER BY p.position ASC',
+  ).all(targetBlockId) as Array<{ id: string; templateTag: string | null }>
+  const ordered = [...rows.filter(r => r.templateTag !== null), ...rows.filter(r => r.templateTag === null)]
+  const update = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
+  ordered.forEach((row, idx) => update.run(indexToKey(idx), row.id))
+}

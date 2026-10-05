@@ -19,6 +19,7 @@ import type {
   Block,
   BlockKind,
   BlockProperty,
+  FieldAddress,
   BlockReferences,
   BlockTag,
   BlockWithPlacement,
@@ -206,11 +207,14 @@ export interface LocalDataService {
   getReferenceCount(blockId: string): Promise<number>
   /** Whether a placement renders as a clone (docs/plans/library-home-clones.md, D4). */
   isClonePlacement(placementId: string): Promise<boolean>
-  addPropertyValue(propertyId: string, value: string, refBlockId: string | null): Promise<PropertyValue>
+  /** Add a value to a field; the first value of an empty tag field creates its row. */
+  addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null): Promise<PropertyValue>
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string): Promise<void>
   removePropertyValue(valueId: string): Promise<void>
-  removeBlockProperty(blockId: string, propertyId: string): Promise<void>
-  addBlockProperty(blockId: string, propertyId: string): Promise<void>
+  /** × on a field: its values go, and a tag field is hidden on this block. */
+  hideBlockField(blockId: string, propertyId: string): Promise<void>
+  /** "+ field" in the tray: a hidden tag field shows again. */
+  showBlockField(blockId: string, propertyId: string): Promise<void>
   reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void>
   getPropertyValueCounts(propertyId: string): Promise<PropertyValueCount[]>
   /** One block as a row, on its canonical placement; null when gone. */
@@ -412,15 +416,15 @@ class ElectronLocalDataService implements LocalDataService {
   getPlaceCount(blockId: string) { return ipc.getPlaceCount(blockId) }
   isClonePlacement(placementId: string) { return ipc.isClonePlacement(placementId) }
   getReferenceCount(blockId: string) { return ipc.getReferenceCount(blockId) }
-  addPropertyValue(propertyId: string, value: string, refBlockId: string | null) {
-    return ipc.addPropertyValue(propertyId, value, refBlockId)
+  addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null) {
+    return ipc.addPropertyValue(field, value, refBlockId)
   }
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string) {
     return ipc.rebindPropertyValueRef(valueId, newRefBlockId, label)
   }
   removePropertyValue(valueId: string) { return ipc.removePropertyValue(valueId) }
-  removeBlockProperty(blockId: string, propertyId: string) { return ipc.removeBlockProperty(blockId, propertyId) }
-  addBlockProperty(blockId: string, propertyId: string) { return ipc.addBlockProperty(blockId, propertyId) }
+  hideBlockField(blockId: string, propertyId: string) { return ipc.hideBlockField(blockId, propertyId) }
+  showBlockField(blockId: string, propertyId: string) { return ipc.showBlockField(blockId, propertyId) }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return ipc.reorderPropertyValues(propertyId, valueIds)
   }

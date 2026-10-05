@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { BlockProperty, PropertyValue } from '@aleph/shared'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { BlockProperty, FieldAddress, PropertyValue } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import {
   recordRemovePropertyValue,
@@ -16,17 +16,27 @@ export function useBlockProperties(blockId: string) {
     localDataService.getBlockProperties(blockId).then(setProperties)
   }, [blockId, version])
 
+  // A field is named by its address when a value is written: an empty tag
+  // field has no row yet, and its first value creates it (P3). The cells
+  // hold the field's id, so the address comes from the last read.
+  const latest = useRef(properties)
+  latest.current = properties
+  const addressOf = useCallback((id: string): FieldAddress => {
+    const p = latest.current.find(f => f.id === id)
+    return p ? { id: p.id, blockId: p.blockId, propertyId: p.propertyId } : { id, blockId, propertyId: null }
+  }, [blockId])
+
   const addValue = useCallback(async (
     propertyId: string,
     value: string,
     refBlockId: string | null,
   ): Promise<PropertyValue> => {
-    const newVal = await localDataService.addPropertyValue(propertyId, value, refBlockId)
+    const newVal = await localDataService.addPropertyValue(addressOf(propertyId), value, refBlockId)
     setProperties(prev => prev.map(p =>
       p.id === propertyId ? { ...p, values: [...p.values, newVal] } : p
     ))
     return newVal
-  }, [])
+  }, [addressOf])
 
   const removeValue = useCallback(async (valueId: string, propertyId: string) => {
     // Capture pre-state so undo can restore the value with its original
@@ -34,7 +44,7 @@ export function useBlockProperties(blockId: string) {
     const prop = properties.find(p => p.id === propertyId)
     const v = prop?.values.find(val => val.id === valueId)
     if (v) {
-      await recordRemovePropertyValue(valueId, propertyId, v.value, v.refBlockId ?? null)
+      await recordRemovePropertyValue(valueId, addressOf(propertyId), v.value, v.refBlockId ?? null)
     } else {
       await localDataService.removePropertyValue(valueId)
     }
@@ -46,7 +56,7 @@ export function useBlockProperties(blockId: string) {
     // A field a tag maps the box onto, left empty, unticks it (T9): the row
     // reads its box again.
     bridgeBump([`block:${blockId}`])
-  }, [properties, blockId])
+  }, [properties, blockId, addressOf])
 
   const reorderValues = useCallback(async (propertyId: string, valueIds: string[]) => {
     const prop = properties.find(p => p.id === propertyId)
@@ -64,25 +74,20 @@ export function useBlockProperties(blockId: string) {
     }))
   }, [properties])
 
-  // Delete a property entirely from this block — clears all values and
-  // the block_properties row. The property *definition* under the
-  // Properties anchor isn't touched; only this block's binding to it.
-  // For tag-bound properties, the inverse is `addProperty(definitionId)`
-  // which reseeds an empty row; the section's tray of removed-but-
-  // schema-defined properties drives that round-trip.
+  // × on a field: its values go, and a field a tag of the block binds is
+  // hidden on this block (P3), so it moves to the section's tray. The
+  // definition under the Properties anchor isn't touched, nor the tag's
+  // other blocks. Every rendering of the block reads it again.
   const removeProperty = useCallback(async (propertyDefId: string) => {
-    await localDataService.removeBlockProperty(blockId, propertyDefId)
+    await localDataService.hideBlockField(blockId, propertyDefId)
     setProperties(prev => prev.filter(p => p.propertyId !== propertyDefId))
+    bridgeBump([`properties:${blockId}`])
   }, [blockId])
 
-  // Re-attach a schema property to this block as an empty row. Refetches
-  // afterwards so the new row arrives populated with the right `key`,
-  // `propertyType`, etc. (the Rust insert produces just the row; the
-  // resolved view comes from the JOINing query).
+  // "+ field" in the tray: the hidden field shows again, empty.
   const addProperty = useCallback(async (propertyDefId: string) => {
-    await localDataService.addBlockProperty(blockId, propertyDefId)
-    const fresh = await localDataService.getBlockProperties(blockId)
-    setProperties(fresh)
+    await localDataService.showBlockField(blockId, propertyDefId)
+    bridgeBump([`properties:${blockId}`])
   }, [blockId])
 
   return { properties, addValue, removeValue, reorderValues, removeProperty, addProperty }

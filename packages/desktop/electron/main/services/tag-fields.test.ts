@@ -1,0 +1,342 @@
+// A block's fields are read from its tags (P3,
+// docs/plans/p3-tag-changes-without-a-row-per-block.md): a row is stored
+// only for a value, a tag field × took off one block is a hidden mark the
+// file records, and a tag's Template reaches its blocks in bulk.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { generateKeyBetween } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { markIndexDirty, recordOrgFile } from '../org-file-state.js'
+import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { serializeWorkspace, syncWorkspace } from '../org-sync/sync.js'
+import {
+  addPropertyValue,
+  addTag,
+  addTagProperty,
+  createBlock,
+  deletePropertyDefinition,
+  getBlockProperties,
+  hideBlockField,
+  removePropertyValue,
+  removeTag,
+  removeTagProperty,
+  reorderTagProperties,
+  showBlockField,
+  syncTagTemplate,
+  updateBlock,
+  updatePropertyDefinition,
+} from './blocks.js'
+import type { Ctx } from './context.js'
+import { fieldRowId } from './tag-fields.js'
+import { setTagExtends } from './tag-extends.js'
+
+const STAMP = '[2026-10-05 Mon 12:00]'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const BOOK_TAG = 'fa000000-0000-4000-a000-000000000001'
+const MEDIA_TAG = 'fa000000-0000-4000-a000-000000000002'
+const AUTHOR = 'fb000000-0000-4000-a000-000000000001'
+const RATING = 'fb000000-0000-4000-a000-000000000002'
+const YEAR = 'fb000000-0000-4000-a000-000000000003'
+const DUNE = 'fd000000-0000-4000-a000-000000000001'
+const EMMA = 'fd000000-0000-4000-a000-000000000002'
+const NOTE = 'fd000000-0000-4000-a000-000000000003'
+const TEMPLATE = 'fe000000-0000-4000-a000-000000000003'
+
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+
+// Two books, one with a note under it and a rating; #book binds author and
+// rating and has an empty Template; #media binds year.
+const SOURCE =
+  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  h(2, 'Home', HOME) +
+  h(3, 'Dune  :book:', DUNE, ':rating: 5\n') +
+  h(4, 'My note', NOTE) +
+  h(3, 'Emma  :book:', EMMA) +
+  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  h(3, 'book', BOOK_TAG) +
+  h(4, 'Fields', 'fe000000-0000-4000-a000-000000000001', ':KIND: fields\n') +
+  `***** [[ref:${AUTHOR}][author]]\n` +
+  `***** [[ref:${RATING}][rating]]\n` +
+  h(4, 'Template', TEMPLATE, ':KIND: template\n') +
+  h(3, 'media', MEDIA_TAG) +
+  h(4, 'Fields', 'fe000000-0000-4000-a000-000000000002', ':KIND: fields\n') +
+  `***** [[ref:${YEAR}][year]]\n` +
+  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  h(3, 'author', AUTHOR, ':TYPE: text\n:MULTI: false\n') +
+  h(3, 'rating', RATING, ':TYPE: text\n:MULTI: false\n') +
+  h(3, 'year', YEAR, ':TYPE: text\n:MULTI: false\n')
+
+function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-'))
+  const db = openDatabase(dir)
+  try {
+    loadWorkspace(db, source)
+    return fn({ db, requestOrgSync: () => {} })
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * `act` in a session, the file written as the flusher writes it, then the
+ * next open, which keeps the index; `check` reads that one.
+ */
+function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath) => T): T {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-open-'))
+  const org = join(root, 'w.org')
+  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
+  const open = () => {
+    const opened = openWorkspaceIndex(join(root, 'index'), org, opts)
+    if (!opened.ok) throw opened.error
+    return opened
+  }
+  try {
+    writeFileSync(org, SOURCE)
+    const first = open().db
+    act({ db: first, requestOrgSync: () => markIndexDirty(first) })
+    const { text, written } = syncWorkspace(first, org)
+    recordOrgFile(first, text, written, 'b')
+    first.close()
+    const again = open()
+    try {
+      return check({ db: again.db, requestOrgSync: () => {} }, again.path)
+    } finally {
+      again.db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+/** Each field a block reads: definition, source and values, hidden ones marked. */
+function fields(ctx: Ctx, blockId: string): string[] {
+  const name = new Map([[AUTHOR, 'author'], [RATING, 'rating'], [YEAR, 'year']])
+  return getBlockProperties(ctx, blockId).map(p => {
+    const values = p.values.map(v => v.value).join(',')
+    return `${name.get(p.propertyId ?? '') ?? p.key} ${p.source}${p.hidden === true ? ' hidden' : ''}${values !== '' ? ` = ${values}` : ''}`
+  })
+}
+
+const field = (ctx: Ctx, blockId: string, propertyId: string) =>
+  getBlockProperties(ctx, blockId).find(p => p.propertyId === propertyId)!
+
+const storedRows = (ctx: Ctx) =>
+  ctx.db.prepare('SELECT block_id, property_id FROM block_properties ORDER BY 1, 2').all()
+
+describe('a block reads its fields from its tags', () => {
+  it('with no row stored for an empty one', () => {
+    withCtx((ctx) => {
+      expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag'])
+      expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5'])
+      expect(storedRows(ctx)).toEqual([{ block_id: DUNE, property_id: RATING }])
+    })
+  })
+
+  it('so binding, unbinding and Extends write no row', () => {
+    withCtx((ctx) => {
+      const before = storedRows(ctx)
+      addTagProperty(ctx, 'book', YEAR)
+      expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag', 'year tag'])
+      removeTagProperty(ctx, 'book', YEAR)
+      expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag'])
+      setTagExtends(ctx, BOOK_TAG, ['media'])
+      // Inherited fields first.
+      expect(fields(ctx, EMMA)).toEqual(['year tag', 'author tag', 'rating tag'])
+      expect(storedRows(ctx)).toEqual(before)
+    })
+  })
+
+  it('and the first value stores the row under the id the read gave out', () => {
+    withCtx((ctx) => {
+      const author = field(ctx, EMMA, AUTHOR)
+      expect(author.id).toBe(fieldRowId(EMMA, AUTHOR))
+      addPropertyValue(ctx, author, 'Jane Austen', null)
+      expect(field(ctx, EMMA, AUTHOR)).toMatchObject({ id: author.id, source: 'tag' })
+      expect(fields(ctx, EMMA)).toEqual(['author tag = Jane Austen', 'rating tag'])
+      expect(serializeWorkspace(ctx.db)).toContain(':author: Jane Austen\n')
+    })
+  })
+
+  it('an emptied row stays for the session and is gone at the next open', () => {
+    nextOpen(
+      (ctx) => {
+        const rating = field(ctx, DUNE, RATING)
+        removePropertyValue(ctx, rating.values[0]!.id)
+        expect(storedRows(ctx)).toEqual([{ block_id: DUNE, property_id: RATING }])
+      },
+      (ctx, path) => {
+        expect(path).toBe('kept')
+        expect(storedRows(ctx)).toEqual([])
+        expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag'])
+      },
+    )
+  })
+
+  it('a field unbound with a value reads "no longer in tag schema", then ad hoc after the next open', () => {
+    nextOpen(
+      (ctx) => {
+        removeTagProperty(ctx, 'book', RATING)
+        expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating trashed = 5'])
+        expect(fields(ctx, EMMA)).toEqual(['author tag'])
+      },
+      (ctx) => expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating adhoc = 5']),
+    )
+  })
+
+  it('in the order of the tag\'s Fields, on every block', () => {
+    withCtx((ctx) => {
+      reorderTagProperties(ctx, 'book', [RATING, AUTHOR])
+      expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag'])
+      expect(fields(ctx, EMMA)).toEqual(['rating tag', 'author tag'])
+    })
+  })
+})
+
+describe('× hides a tag field on one block', () => {
+  it('takes its values, keeps it in the tray, and "+ field" shows it again', () => {
+    withCtx((ctx) => {
+      addPropertyValue(ctx, field(ctx, DUNE, AUTHOR), 'Frank Herbert', null)
+      hideBlockField(ctx, DUNE, AUTHOR)
+      expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])
+      expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag'])
+      expect(storedRows(ctx)).toEqual([{ block_id: DUNE, property_id: RATING }])
+      expect(serializeWorkspace(ctx.db)).toContain(`:ID: ${DUNE}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:HIDDEN: author\n:rating: `)
+      showBlockField(ctx, DUNE, AUTHOR)
+      expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5'])
+      expect(serializeWorkspace(ctx.db)).not.toContain(':HIDDEN:')
+    })
+  })
+
+  it('stays hidden through a load of the written file', () => {
+    const text = withCtx((ctx) => {
+      hideBlockField(ctx, DUNE, AUTHOR)
+      return serializeWorkspace(ctx.db)
+    })
+    withCtx((ctx) => {
+      expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])
+      expect(serializeWorkspace(ctx.db)).toBe(text)
+    }, text)
+  })
+
+  it('moves with a rename and with a slug collision', () => {
+    withCtx((ctx) => {
+      hideBlockField(ctx, DUNE, AUTHOR)
+      updatePropertyDefinition(ctx, AUTHOR, { name: 'writer' })
+      expect(serializeWorkspace(ctx.db)).toContain(':HIDDEN: writer\n')
+      updatePropertyDefinition(ctx, YEAR, { name: 'Writer' })
+      const text = serializeWorkspace(ctx.db)
+      // Two names that slug alike: each key carries its id's first block.
+      expect(text).toContain(`:HIDDEN: writer@${AUTHOR.slice(0, 8)}\n`)
+      withCtx((reloaded) => {
+        // The helper names fields by id: the key found the right definition.
+        expect(fields(reloaded, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])
+      }, text)
+    })
+  })
+
+  it('stays hidden when the tag comes off and goes back on', () => {
+    withCtx((ctx) => {
+      hideBlockField(ctx, DUNE, AUTHOR)
+      removeTag(ctx, DUNE, 'book')
+      expect(fields(ctx, DUNE)).toEqual(['rating trashed = 5'])
+      expect(serializeWorkspace(ctx.db)).toContain(':HIDDEN: author\n')
+      addTag(ctx, DUNE, 'book')
+      expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])
+    })
+  })
+
+  it('a field no tag binds just goes', () => {
+    withCtx((ctx) => {
+      removeTagProperty(ctx, 'book', RATING)
+      hideBlockField(ctx, DUNE, RATING)
+      expect(fields(ctx, DUNE)).toEqual(['author tag'])
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM block_hidden_fields').pluck().get()).toBe(0)
+    })
+  })
+
+  it('a value written to it shows it again', () => {
+    withCtx((ctx) => {
+      const author = field(ctx, DUNE, AUTHOR)
+      hideBlockField(ctx, DUNE, AUTHOR)
+      addPropertyValue(ctx, author, 'Frank Herbert', null)
+      expect(fields(ctx, DUNE)).toEqual(['author tag = Frank Herbert', 'rating tag = 5'])
+      expect(serializeWorkspace(ctx.db)).not.toContain(':HIDDEN:')
+    })
+  })
+
+  it('a mark on a definition in the trash is gone at the next open', () => {
+    nextOpen(
+      (ctx) => {
+        hideBlockField(ctx, DUNE, AUTHOR)
+        deletePropertyDefinition(ctx, AUTHOR)
+        expect(serializeWorkspace(ctx.db)).not.toContain(':HIDDEN:')
+      },
+      (ctx) => expect(ctx.db.prepare('SELECT COUNT(*) FROM block_hidden_fields').pluck().get()).toBe(0),
+    )
+  })
+})
+
+describe('a Template row reaches every tagged block', () => {
+  const children = (ctx: Ctx, parentId: string) =>
+    ctx.db
+      .prepare(
+        'SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+          'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+      )
+      .pluck()
+      .all(parentId) as string[]
+  const copyOf = (ctx: Ctx, parentId: string, sourceId: string) =>
+    ctx.db
+      .prepare('SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.template_source_id = ?')
+      .pluck()
+      .get(parentId, sourceId) as string
+
+  it('first among a block\'s rows, and in the Template\'s order after that', () => {
+    withCtx((ctx) => {
+      const agenda = createBlock(ctx, 'Agenda', null, TEMPLATE, 'a0')
+      expect(children(ctx, DUNE)).toEqual(['Agenda', 'My note'])
+      expect(children(ctx, EMMA)).toEqual(['Agenda'])
+      createBlock(ctx, 'Minutes', null, TEMPLATE, generateKeyBetween('a0', null))
+      expect(children(ctx, DUNE)).toEqual(['Agenda', 'Minutes', 'My note'])
+      createBlock(ctx, 'Intro', null, TEMPLATE, generateKeyBetween(null, 'a0'))
+      expect(children(ctx, DUNE)).toEqual(['Intro', 'Agenda', 'Minutes', 'My note'])
+      // A row under a Template row reaches the copies of it.
+      createBlock(ctx, 'Item', null, agenda.block.id, 'a0')
+      expect(children(ctx, copyOf(ctx, EMMA, agenda.block.id))).toEqual(['Item'])
+      const marks = ctx.db.prepare("SELECT DISTINCT template_tag FROM blocks WHERE template_source_id IS NOT NULL").pluck().all()
+      expect(marks).toEqual(['book'])
+    })
+  })
+
+  it('a copy left empty takes its row\'s text, and nothing is copied twice', () => {
+    withCtx((ctx) => {
+      const agenda = createBlock(ctx, 'Agenda', null, TEMPLATE, 'a0')
+      const copy = copyOf(ctx, DUNE, agenda.block.id)
+      ctx.db.prepare("UPDATE blocks SET content = '' WHERE id = ?").run(copy)
+      syncTagTemplate(ctx, 'book', Date.now())
+      expect(children(ctx, DUNE)).toEqual(['Agenda', 'My note'])
+    })
+  })
+
+  it('the new rows are in both full-text indexes', () => {
+    withCtx((ctx) => {
+      createBlock(ctx, 'Quarterly agenda', null, TEMPLATE, 'a0')
+      const found = (table: string) =>
+        ctx.db.prepare(`SELECT COUNT(*) FROM ${table} WHERE ${table} MATCH 'quarterly'`).pluck().get()
+      // The Template row and its two copies.
+      expect(found('blocks_fts')).toBe(3)
+      expect(found('search_fts')).toBe(3)
+      // And the indexes keep step after: an edit to a copy is found.
+      updateBlock(ctx, copyOf(ctx, EMMA, ctx.db.prepare("SELECT id FROM blocks WHERE content = 'Quarterly agenda' AND template_source_id IS NULL").pluck().get() as string), 'Yearly agenda', null)
+      expect(found('blocks_fts')).toBe(2)
+      expect(found('search_fts')).toBe(2)
+    })
+  })
+})

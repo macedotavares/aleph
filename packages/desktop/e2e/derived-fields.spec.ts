@@ -1,0 +1,102 @@
+// A block's fields come from its tags (P3,
+// docs/plans/p3-tag-changes-without-a-row-per-block.md): an empty field has
+// no row, × on a tag field hides it on that block and the file records it,
+// and the order is the tag's.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+
+const WHERE = 'a1000000-0000-4000-a000-0000000000c1'
+// #task binds status (filled on the one block) and where (empty: no row).
+const TWO_FIELDS =
+  ONE_PROPERTY_ONE_TAG.replace(
+    /(\*\*\*\*\* \[\[ref:[^\]]+\]\[status\]\]\n)/,
+    `$1***** [[ref:${WHERE}][where]]\n`,
+  ) +
+  `*** where\n:PROPERTIES:\n:ID: ${WHERE}\n:CREATED: [2026-09-23 Wed 09:03]\n:TYPE: text\n:MULTI: false\n:END:\n`
+
+const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+
+const keys = (page: Page) => page.locator('.property-table-key .clone-pill')
+const tray = (page: Page) => page.locator('.property-tray .dashed-add-button')
+
+function row(page: Page, text: string) {
+  return page
+    .locator('.outline-item-row')
+    .filter({ has: page.locator('.block-editor-input, .clone-pill', { hasText: new RegExp(`^${text}$`) }) })
+    .first()
+}
+
+/** The tagged block, opened so its Properties show. A relaunch keeps it open. */
+async function openTask(page: Page) {
+  await gotoSection(page, 'Library')
+  await page.waitForTimeout(500)
+  if ((await page.locator('.block-properties-item').count()) > 0) return
+  await row(page, 'Write the thing').locator('.outline-item-bullet').first().click()
+  await page.waitForTimeout(500)
+}
+
+test('a tagged block shows its fields, and × hides one into the tray and back', async () => {
+  const ws = await launchWith(TWO_FIELDS)
+  const { page } = ws
+  try {
+    await openTask(page)
+    await expect(keys(page)).toHaveText(['status', 'where'])
+    await expect(tray(page)).toHaveCount(0)
+
+    await keys(page).filter({ hasText: /^where$/ }).click()
+    await page.keyboard.press('Backspace')
+    await expect(keys(page)).toHaveText(['status'])
+    await expect(tray(page)).toHaveText(['+ Where'])
+    await expect.poll(() => org(ws)).toContain(':HIDDEN: where\n')
+
+    await tray(page).click()
+    await expect(keys(page)).toHaveText(['status', 'where'])
+    await expect.poll(() => org(ws)).not.toContain(':HIDDEN:')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a hidden field stays hidden after a relaunch', async () => {
+  const ws = await launchWith(TWO_FIELDS)
+  try {
+    await openTask(ws.page)
+    await keys(ws.page).filter({ hasText: /^where$/ }).click()
+    await ws.page.keyboard.press('Backspace')
+    await expect.poll(() => org(ws)).toContain(':HIDDEN: where\n')
+
+    const page = await ws.relaunch()
+    await openTask(page)
+    await expect(keys(page)).toHaveText(['status'])
+    await expect(tray(page)).toHaveText(['+ Where'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the fields follow a reorder of the tag\'s Fields', async () => {
+  const ws = await launchWith(TWO_FIELDS)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Tags')
+    await row(page, 'task').locator('.outline-item-bullet').first().click()
+    await page.waitForTimeout(400)
+    await row(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
+    await page.waitForTimeout(700)
+    await row(page, 'where').locator('.clone-pill').first().click()
+    await page.keyboard.press('Meta+Shift+ArrowUp')
+    await expect.poll(() => {
+      const text = org(ws)
+      return text.indexOf(`[[ref:${WHERE}]`) < text.indexOf('[status]]')
+    }).toBe(true)
+
+    await openTask(page)
+    await expect(keys(page)).toHaveText(['where', 'status'])
+  } finally {
+    await ws.close()
+  }
+})

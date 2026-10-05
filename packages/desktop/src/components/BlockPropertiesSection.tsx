@@ -7,7 +7,6 @@ import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useTags } from '../hooks/useTags.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
-import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -46,30 +45,20 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     [propertyDefBlocks],
   )
 
-  // Tray of schema-defined-but-not-currently-attached properties: when
-  // the user removes a tag-bound property from a tagged block, it
-  // re-surfaces here as a `+ Property` button. Click reseeds the row
-  // (empty) via add_block_property. The set is the union of the
-  // block's tags' schemas, minus the property defs already attached.
+  // The tray: the tag fields × took off this block (P3). The read hands
+  // them out marked `hidden`, inherited ones included, and "+ field" shows
+  // one again, empty.
   const { tags } = useTags(blockId)
   const { schemas: tagSchemas } = useTagSchemas(tags)
-  const { definitions } = usePropertyDefinitions()
-  const trayDefs = useMemo(() => {
-    const attached = new Set(properties.map((p) => p.propertyId))
-    const schemaIds = new Set<string>()
-    for (const ids of tagSchemas.values()) {
-      for (const id of ids) schemaIds.add(id)
-    }
-    return definitions
-      .filter((d) => schemaIds.has(d.id) && !attached.has(d.id))
-      .sort((a, b) => a.name.localeCompare(b.name))
-  }, [properties, tagSchemas, definitions])
+  const trayFields = useMemo(
+    () => properties.filter(p => p.hidden === true).sort((a, b) => a.key.localeCompare(b.key)),
+    [properties],
+  )
 
-  // Keep every attached row visible — even when its last value is cleared.
-  // The property only leaves the table when the user explicitly detaches
-  // its key pill (which calls `removeProperty`). Trashed (orphaned-from-
-  // schema) rows still vanish once empty since they have no def to drive.
-  const visible = properties.filter(p => p.source !== 'trashed' || p.values.length > 0)
+  // A tag's field stays in the table while it is empty; it leaves when the
+  // user detaches its key pill (`removeProperty`). A field no tag binds any
+  // more (`trashed`) leaves once empty, since no tag gives it.
+  const visible = properties.filter(p => p.hidden !== true && (p.source !== 'trashed' || p.values.length > 0))
 
   // From a field's name to its value, as → or Tab moves along a table row:
   // the caret lands at the start of the first value, or on the + row of an
@@ -90,20 +79,20 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
     nameCells.current.get(p.id)?.querySelector<HTMLDivElement>('[data-pill-widget]')?.focus()
   }, [])
 
-  if (visible.length === 0 && trayDefs.length === 0) return null
+  if (visible.length === 0 && trayFields.length === 0) return null
   return (
     <div className="outline-item block-properties-item">
       <DisclosureToggle expanded={!collapsed} onToggle={toggle} label="Properties" />
       <CollapsibleBody open={!collapsed} className="outline-item-children outline-item-children--fade">
-          {trayDefs.length > 0 && (
+          {trayFields.length > 0 && (
             <div className="property-tray dashed-add-row">
-              {trayDefs.map((def) => (
+              {trayFields.map((f) => (
                 <DashedAddButton
-                  key={def.id}
-                  onClick={() => { void addProperty(def.id) }}
-                  title={`Add ${formatPropertyName(def.name)} back to this block`}
+                  key={f.id}
+                  onClick={() => { if (f.propertyId !== null) void addProperty(f.propertyId) }}
+                  title={`Add ${formatPropertyName(f.key)} back to this block`}
                 >
-                  + {formatPropertyName(def.name)}
+                  + {formatPropertyName(f.key)}
                 </DashedAddButton>
               ))}
             </div>

@@ -27,6 +27,7 @@ import {
   addTagProperty,
   bindTypedFieldRow,
   createBlock,
+  getBlockProperties,
   getPropertyDefinitions,
   getTagContainer,
   updatePropertyDefinition,
@@ -140,11 +141,13 @@ function bindings(ctx: Ctx, tag = 'book'): string[] {
 }
 
 /** Does `blockId` carry a property row for `propertyId`, and from where? */
+/** The field's source as the block reads it, and whether it has a stored row (P3: an empty one has none). */
 function rowSource(ctx: Ctx, blockId: string, propertyId: string): string | undefined {
-  return ctx.db
-    .prepare('SELECT source FROM block_properties WHERE block_id = ? AND property_id = ?')
-    .pluck()
-    .get(blockId, propertyId) as string | undefined
+  const stored = ctx.db
+    .prepare('SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
+    .get(blockId, propertyId)
+  if (stored !== undefined) return 'stored'
+  return getBlockProperties(ctx, blockId).find(p => p.propertyId === propertyId)?.source
 }
 
 /** A row typed at the end of `parentId`, as the outliner's add row makes one. */
@@ -218,7 +221,7 @@ describe('new siblings get their own position', () => {
 })
 
 describe('a binding made in the outline reaches tagged blocks at once', () => {
-  it('seeds a row on every tagged block when a field is typed', () => {
+  it('every tagged block reads a field typed in Fields, and none stores a row', () => {
     const source = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       const row = typeRow(ctx, FIELDS, 'Rating')

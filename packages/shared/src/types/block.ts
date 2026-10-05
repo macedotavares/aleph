@@ -566,6 +566,21 @@ export interface MissingRequiredProp {
 
 export type PropertySource = 'tag' | 'adhoc' | 'trashed'
 
+/**
+ * Where a field lives on a block (docs/plans/p3-tag-changes-without-a-row-per-block.md).
+ * An empty field a tag gives has no stored row: its `id` is computed from
+ * the block and the definition, and the first value written creates the
+ * row under it. So a write names all three, and the id stays valid whether
+ * the row exists or not. A `BlockProperty` carries all three.
+ */
+export interface FieldAddress {
+  /** The field's row id, as the read gave it out. */
+  id: string
+  blockId: string
+  /** The definition, or null for an ad-hoc key, which always has its row. */
+  propertyId: string | null
+}
+
 export interface PropertyValue {
   id: string
   propertyId: string
@@ -577,6 +592,7 @@ export interface PropertyValue {
 }
 
 export interface BlockProperty {
+  /** The stored row's id; an empty tag field's is the one its first value creates (`FieldAddress`). */
   id: string
   blockId: string
   /**
@@ -603,6 +619,12 @@ export interface BlockProperty {
   // affordance to surface the constraint in-place.
   isRequired?: boolean
   source: PropertySource
+  /**
+   * A field a tag of the block binds that × took off this block (P3). It
+   * comes with no values, and the section lists it in its tray, where
+   * "+ field" shows it again.
+   */
+  hidden?: boolean
   values: PropertyValue[]
   createdAt: number
   updatedAt: number

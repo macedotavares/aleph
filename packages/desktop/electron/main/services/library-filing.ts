@@ -71,7 +71,8 @@ function hasLibraryPlacement(db: Database, blockId: string): boolean {
 
 /**
  * The links in every block's text, read once for a pass over the whole
- * workspace (`reconcileAllLibraryFiling`). Asked block by block, each
+ * workspace (`reconcileAllLibraryFiling`) or over many blocks
+ * (`reconcileLibraryFiling`). Asked block by block, each
  * question below scans every block's text, and the load asks it of every
  * candidate: N² (docs/plans/t7-tag-inheritance.md, Scale). The pass only
  * adds and removes Library placements, so the texts hold still while it runs.
@@ -272,17 +273,21 @@ function reconcileOne(db: Database, blockId: string, live: Set<string>, links?: 
 
 /**
  * After a change to where `blockIds` sit or what they carry: each one, and
- * the node each stands in for.
+ * the node each stands in for. Given more than one, the links are read once
+ * for them all (`readLinkIndex`): asked per block, each question read every
+ * block's text, so deleting a tag with many carriers cost the square of the
+ * workspace (docs/plans/p3-tag-changes-without-a-row-per-block.md).
  */
 export function reconcileLibraryFiling(ctx: Ctx, ...blockIds: string[]): void {
   const { db } = ctx
   const live = liveBlocks(db)
+  const links = blockIds.length > 1 ? readLinkIndex(db) : undefined
   const seen = new Set<string>()
   for (const id of blockIds) {
     for (const target of [id, standInTarget(db, id)]) {
       if (target === null || seen.has(target)) continue
       seen.add(target)
-      reconcileOne(db, target, live)
+      reconcileOne(db, target, live, links)
     }
   }
 }

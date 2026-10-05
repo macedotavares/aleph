@@ -743,9 +743,13 @@ identified by `:KIND:`:
   definitions with their type and "on N #tag blocks", greys out those already
   bound, offers a drawer key some blocks already use as "Create property from
   "key"", and ends with "+ Create property "…"". An @-mention of a definition,
-  or a definition pasted as a reference, binds too. Binding gives every block
-  carrying the tag an empty row for the field; unbinding drops empty rows and
-  keeps rows with values as ad-hoc keys.
+  or a definition pasted as a reference, binds too. A block's fields are read
+  from its tags (since 2026-10-05, `docs/plans/p3-tag-changes-without-a-row-per-block.md`):
+  binding gives every block carrying the tag the field at once, and stores
+  nothing per block; a field's row is stored with its first value.
+  Unbinding takes the empty fields away; a field holding a value shows "No
+  longer in tag schema" for the session and is an ad-hoc key from the next
+  launch.
 - **Template** (`:KIND: template`): rows copied onto every block the tag is
   applied to, first among its children, each copy marked with its tag and
   source and drawn with a tinted bullet. Templates are live: a row added to
@@ -770,8 +774,8 @@ property scoped to the parent), "Tagged with this", the Tags outline's count
 and the field picker's "on N #tag blocks". A block's chips and bullet show
 only the tags it carries.
 
-- **Fields.** A child's blocks get an empty row for every field up the
-  lineage. Definitions are one per name (§5.5), so a field two tags bind is
+- **Fields.** A child's blocks have every field up the lineage, in that
+  order: the farthest ancestor's first, the tag's own last. Definitions are one per name (§5.5), so a field two tags bind is
   one field: the nearest binding decides its Required flag, a child that binds
   it itself sets its own, and two parents at one distance make it required if
   either does. The child's `Fields` lists the inherited fields first,
@@ -783,9 +787,9 @@ only the tags it carries.
   came from, and each tag's rows once per block. A parent's Template row
   reaches the blocks of every tag below it.
 - **Changing the link** reaches every block carrying the tag or a tag below
-  it at once, as binding a field does: new fields and templates are seeded;
-  a parent taken off takes its empty field rows and leaves its template
-  copies. One undo takes the change and what it seeded. The picker lists a
+  it at once, as binding a field does: the new fields show and the new
+  Templates are copied; a parent taken off takes its empty fields and leaves
+  its template copies. One undo takes the change and what it seeded. The picker lists a
   tag below this one muted, "extends this", and refuses it; the loader drops
   a link that closes a cycle (only an edit outside Aleph writes one). A
   parent's References list its children under "Extended by"
@@ -904,8 +908,14 @@ no gesture to give a block a key none of its tags binds, and search nodes
 query definitions only; both are open questions.
 
 **In a block's Properties**, the section under a row expands with the row.
-Empty fields its tags bind show a `+` row, and a tray offers the tags'
-fields not yet on the block as "+ Name".
+Its fields come in its tags' order, in the order the block got them, each
+tag's inherited fields first, then the fields no tag binds. Empty fields its
+tags bind show a `+` row. × on a tag's field (Backspace on its name pill)
+takes its values and hides it on this block, whichever tag binds it, until
+"+ Name" in the tray above the table shows it again, empty; the tag's other
+blocks keep it. The block's drawer records it as `:HIDDEN:`, so it stays
+hidden across launches, and through the tag coming off and going back on. A
+value written to a hidden field shows it again.
 
 Not built: default values and system variables.
 
@@ -1186,8 +1196,8 @@ before any code:
   node is filed in the Library, its full heading written there with link
   lines where it sat (§7.2). The tree-as-AST layout below would not survive
   a save.
-- Applying a tag seeds its fields and Template rows, and asks for required
-  fields (§5.4, §5.5).
+- Applying a tag gives a block its fields and seeds its Template rows, and
+  asks for required fields (§5.4, §5.5).
 - Tasks are Org's `TODO`/`DONE` keyword (§5.6). A filter such as
   `filter(children(this), #task)` becomes the Task criterion, or a
   tag that makes tasks (§5.6).
@@ -2776,6 +2786,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :TEMPLATE_TAG: <tag>                    template copies
 :TEMPLATE_SOURCE: <uuid>                template copies
 :REQUIRED: <key> <key>                  Fields containers
+:HIDDEN: <key> <key>                    tag fields hidden on this block
 :<key>: <value>                         one line per value
 :END:
 ```
@@ -2783,7 +2794,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 `:TYPE:`, `:MULTI:`, and `:VALUES: fixed` and `:SUGGEST: false` only
 when they differ from the defaults. The reserved keys are `ID CREATED UPDATED
-SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED VALUES SUGGEST KIND QUERY
+SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED HIDDEN VALUES SUGGEST KIND QUERY
 TEMPLATE_TAG TEMPLATE_SOURCE`, case-sensitive. The two times read in four
 forms (with or without the time, RFC 3339, epoch milliseconds) and are
 written in the first, in local time. A `:CREATED:` written in UTC before
@@ -2863,12 +2874,13 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 | `blocks` | `id`, `content`, `note`, `kind`, `task_state`, `closed_at`, `planning`, `template_tag`, `template_source_id`, `created_at`, `updated_at` (and `type`, always empty) |
 | `placements` | `id`, `block_id`, `parent_id` (a block), `position` (TEXT), `is_reference`, `created_at`; one per block and parent |
 | `block_tags` | `block_id`, `tag` (the name) |
-| `block_properties` | one row per block and key: `key`, `property_id`, `source` (`tag`, `adhoc`, or `trashed` when its binding went) |
+| `block_properties` | one row per block and field holding a value (an empty field is read from the block's tags): `key`, `property_id`, `source` (`tag` when a tag of the block binds it at the last load or open, `adhoc` otherwise) |
+| `block_hidden_fields` | `block_id`, `property_id`: tag fields × hid on one block, written as `:HIDDEN:` |
 | `block_property_values` | the values of a block property, in order, each with its `ref_block_id` |
 | `property_definitions` | `id` (the definition's block), `type`, `multi`, `values_mode`, `suggest_saved` |
 | `tag_properties` | `tag`, `property_id`, `position`, `required`: derived from each tag's `Fields` |
 | `block_search_queries` | a search node's query JSON |
-| `blocks_fts` | FTS5 over block text, kept by triggers and rebuilt after each load |
+| `blocks_fts` | FTS5 over block text, kept by triggers (at rest through a load, which rebuilds it, and a template broadcast, which indexes its rows in bulk) |
 | `org_preamble` | the lines before the first heading |
 | `trash` | trashed block IDs and when; survives the rebuild |
 | `graph_node_positions` | graph layout; survives the rebuild |

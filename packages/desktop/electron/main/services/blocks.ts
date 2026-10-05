@@ -36,6 +36,7 @@ import type {
   TagUsage,
   DeletedTag,
   BoundFieldRow,
+  FieldAddress,
   FieldCandidates,
   TaskState,
   TaskBoxChange,
@@ -75,7 +76,8 @@ import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { routeUnderTag } from './tag-containers.js'
 import { ensureTagColors } from './tag-colors.js'
 import { blocksAtOrBelow, extendedBy, inheritedTagFields, lineageOf, requiredFieldIds, tagsAtOrBelow } from './tag-lineage.js'
-import { reconcileBlockFields } from './tag-fields.js'
+import { boundFieldIds, ensureFieldRow, fieldRowId, isBoundOn } from './tag-fields.js'
+import { broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
 import {
   applyBoxToFields,
   makesTaskNow,
@@ -250,12 +252,12 @@ export function resolveTagForTemplateBlock(
 }
 
 /**
- * Make every block tagged with `tag` carry a copy of the current
- * template subtree under the tag block. Existing copies are preserved
- * (matched by `template_source_id`); only missing pieces are added.
- * This is the broadcast counterpart to `cascadeTrashTemplateCopies`:
- * when the user authors new template content, every existing tagged
- * block picks it up automatically.
+ * Make every block tagged with `tag`, or with a tag below it, carry a copy
+ * of the current template subtree under the tag block. Existing copies are
+ * preserved (matched by `template_source_id`); only missing pieces are
+ * added, in bulk (./template-broadcast.ts). This is the broadcast
+ * counterpart to `cascadeTrashTemplateCopies`: when the user authors new
+ * template content, every existing tagged block picks it up automatically.
  */
 export function syncTagTemplate(ctx: Ctx, tag: string, now: number): void {
   const { db } = ctx
@@ -277,10 +279,7 @@ export function syncTagTemplate(ctx: Ctx, tag: string, now: number): void {
   if (sourceParent === null) return
   // A tag's Template reaches the blocks of every tag that extends it too
   // (T7): their copies are marked with this tag, the one they came from.
-  for (const tagged of blocksAtOrBelow(db, tag)) {
-    ensureTemplateSeeded(ctx, sourceParent, tagged, tag, now)
-    promoteTemplateChildrenToTop(ctx, tagged)
-  }
+  db.transaction(() => broadcastTemplate(db, tag, sourceParent, blocksAtOrBelow(db, tag), now))()
 }
 
 /** A tag block's `Fields` or `Template` container, if it has one yet. */
@@ -316,134 +315,6 @@ export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, n
 }
 
 /**
- * Recursive worker for `syncTagTemplate`. Walks the source subtree rooted at
- * `sourceParent` and ensures the structure is mirrored under `targetParent`.
- * For every source child, either reuses an existing copy (matched by
- * `template_source_id`) or creates a new copy at the matching position.
- * Recurses so nested template additions also seed.
- */
-function ensureTemplateSeeded(
-  ctx: Ctx,
-  sourceParent: string,
-  targetParent: string,
-  tag: string,
-  now: number,
-): void {
-  const { db } = ctx
-  // Skip empty-content sources: they're typically abandoned
-  // drafts (user clicked + in the template outliner, didn't
-  // follow through with typing). Cloning them onto every tagged
-  // block produces blank rows the user can't easily attribute
-  // back to the tag config. A genuinely-empty intentional
-  // template item is rare — when it appears, the user can use
-  // a single space or a placeholder character to re-enable
-  // seeding.
-  const sourceChildren = rawRows(
-    db,
-    'SELECT b.id, b.content, p.position ' +
-      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-      'WHERE p.parent_id = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
-      'AND b.id NOT IN (SELECT id FROM property_definitions) ' +
-      // A system container is structure, never content. This is the second
-      // lock on the same door as the caller's: whatever parent is passed in,
-      // `Fields`, `Template` and `Options` are not things to clone onto a
-      // tagged block.
-      'AND (b.kind IS NULL OR b.kind NOT IN (?, ?, ?)) ' +
-      "AND b.content != '' " +
-      'ORDER BY p.position ASC',
-    [sourceParent, FIELDS_KIND, TEMPLATE_KIND, OPTIONS_KIND],
-  )
-  for (const child of sourceChildren) {
-    const srcChildId = child[0] as string
-    const content = child[1] as string
-    const position = child[2] as string
-    // Existing copy under targetParent? Match by template_source_id.
-    const existingCopy = scalar<string>(
-      db,
-      'SELECT b.id FROM blocks b ' +
-        'JOIN placements p ON p.block_id = b.id ' +
-        'WHERE p.parent_id = ? AND b.template_source_id = ? ' +
-        'AND b.id NOT IN (SELECT block_id FROM trash) ' +
-        'LIMIT 1',
-      [targetParent, srcChildId],
-    )
-    let targetChildId: string
-    if (existingCopy !== undefined && existingCopy !== null) {
-      // Repair: copies left empty by an earlier seeding pass
-      // (when the source was created with empty content and
-      // the user typed the name afterwards) get backfilled
-      // here. Bounded to "copy is empty AND source is not"
-      // so user-authored content is never overwritten.
-      if (content !== '') {
-        statement(db, 'UPDATE blocks SET content = ?, updated_at = ? ' + "WHERE id = ? AND content = ''").run(
-          content,
-          now,
-          existingCopy,
-        )
-      }
-      targetChildId = existingCopy
-    } else {
-      const newId = randomUUID()
-      statement(
-        db,
-        'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
-          'VALUES (?, ?, NULL, ?, ?, ?, ?)',
-      ).run(newId, content, tag, srcChildId, now, now)
-      const newPlacementId = randomUUID()
-      statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) ' + 'VALUES (?, ?, ?, ?, ?)').run(
-        newPlacementId,
-        newId,
-        targetParent,
-        position,
-        now,
-      )
-      targetChildId = newId
-    }
-    ensureTemplateSeeded(ctx, srcChildId, targetChildId, tag, now)
-  }
-}
-
-/**
- * Resequence every direct child of `targetBlockId` so that all blocks
- * carrying a `template_tag` come first (in their existing relative order),
- * followed by everything else (also in existing relative order). Positions
- * are reassigned with `indexToKey(0), indexToKey(1), …` so the resulting
- * keys stay valid for the fractional-indexing library the renderer uses.
- * Called from `addTag` after seeding the template so the freshly-copied
- * children appear at the top regardless of the target's pre-existing
- * children.
- */
-function promoteTemplateChildrenToTop(ctx: Ctx, targetBlockId: string): void {
-  const { db } = ctx
-  const rows = rawRows(
-    db,
-    'SELECT p.id, p.position, b.template_tag ' +
-      'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-      'WHERE p.parent_id = ? ' +
-      'AND b.id NOT IN (SELECT block_id FROM trash) ' +
-      'ORDER BY p.position ASC',
-    [targetBlockId],
-  )
-  const templated: string[] = []
-  const normal: string[] = []
-  for (const row of rows) {
-    const placementId = row[0] as string
-    const templateTag = row[2] as string | null
-    if (templateTag !== null) {
-      templated.push(placementId)
-    } else {
-      normal.push(placementId)
-    }
-  }
-  const ordered = [...templated, ...normal]
-  const update = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
-  ordered.forEach((placementId, idx) => {
-    update.run(indexToKey(idx), placementId)
-  })
-}
-
-/**
  * Seed onto `blockId` the Templates along `tag`'s lineage (T7): the farthest
  * ancestor's first, then each nearer tag's, `tag`'s own last. Each source tag
  * seeds once per block: a block whose direct children already hold copies
@@ -476,7 +347,7 @@ export function seedLineageTemplates(ctx: Ctx, blockId: string, tag: string, now
     deepCopySubtree(ctx, template, blockId, now, source)
     seeded.push(...copiesOf(source))
   }
-  if (seeded.length > 0) promoteTemplateChildrenToTop(ctx, blockId)
+  if (seeded.length > 0) promoteTemplateChildrenToTop(db, blockId)
   return seeded
 }
 
@@ -508,8 +379,9 @@ export function getOrCreateTagBlock(ctx: Ctx, tag: string): string {
 }
 
 /**
- * Tag a block, seeding the tag's fields and Template onto it. The receipt
- * names what else the call made, so its undo can take that away too.
+ * Tag a block, seeding the tag's Template onto it. Its fields come with the
+ * tag as the block is read (./tag-fields.ts). The receipt names what else
+ * the call made, so its undo can take that away too.
  */
 export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   const { db } = ctx
@@ -518,8 +390,6 @@ export function addTag(ctx: Ctx, blockId: string, tag: string): AddedTag {
   db.prepare(
     'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)',
   ).run(blockId, tag, now)
-  // The tag's fields, its own and those it inherits (T7), as empty rows.
-  reconcileBlockFields(db, [blockId], now)
   // A tag that makes tasks gives the block its box (T9).
   reconcileBoxes(db, wasTask, now)
   // Ensure the tag block exists under the Tags anchor (lazy registry —
@@ -546,9 +416,9 @@ export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange
   const now = nowMs()
   const wasTask = makesTaskNow(db, [blockId])
   db.prepare('DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(blockId, tag)
-  // Its fields go, empty ones entirely, unless another tag of the block
-  // binds them too, directly or through a tag it extends.
-  reconcileBlockFields(db, [blockId], now)
+  // Its fields go with it, as the block is read: an empty one is not shown,
+  // and one holding a value reads "No longer in tag schema" unless another
+  // tag of the block binds it too.
   // The box it gave goes, unless another tag of the block makes it a task
   // (T9). Returned, so the undo gives it back as it was.
   const { boxes } = reconcileBoxes(db, wasTask, now)
@@ -685,10 +555,9 @@ export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
  * could delete a tag, watch it go, and find it again later.
  *
  * Property values survive. A property the user typed into is theirs, and it
- * stops claiming to come from a schema — the same `'trashed'` source
- * `removeTagProperty` uses for exactly this state, so there is one
- * vocabulary for "orphaned from schema" rather than two. A property with no
- * value is noise once its schema is gone, and goes.
+ * reads "No longer in tag schema" (`'trashed'`), as after `removeTagProperty`.
+ * A field with no value has no row (./tag-fields.ts), so nothing goes per
+ * block.
  *
  * Saved queries are NOT rewritten. A rename has somewhere to point; a delete
  * does not. Stripping the filter node would silently widen a two-clause
@@ -723,11 +592,10 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
       [TAGS_BLOCK_ID, tag],
     ) ?? null
   // Read before the tag goes: its carriers, and the blocks of every tag that
-  // extends it (T7), which lose what they inherited from it. The links stay
-  // in `tag_extends` while the tag is trashed, so an undo brings them back;
-  // the writer leaves a trashed parent out of the file.
-  const affected = blocksAtOrBelow(db, tag)
-  const wasTask = makesTaskNow(db, affected)
+  // extends it (T7), whose boxes may come from it. The links stay in
+  // `tag_extends` while the tag is trashed, so an undo brings them back; the
+  // writer leaves a trashed parent out of the file.
+  const wasTask = makesTaskNow(db, blocksAtOrBelow(db, tag))
 
   db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
   db.prepare('DELETE FROM block_tags WHERE tag = ?').run(tag)
@@ -759,10 +627,6 @@ export function deleteTag(ctx: Ctx, tag: string): DeletedTag {
     for (const id of seen) insertTrash.run(id, now)
   }
 
-  // Per-block rows the schema seeded. Valueless ones go; valued ones stay and
-  // stop claiming a schema. A block holding the same definition through
-  // ANOTHER tag keeps its row.
-  reconcileBlockFields(db, affected, now)
   // The boxes the tag gave go, unless another tag makes the block a task (T9).
   const tasks = { before: null, after: null, ...reconcileBoxes(db, wasTask, now) }
 
@@ -1633,7 +1497,7 @@ export function updateBlock(
   }
   if (resolvedTag !== null) {
     // Skip when the source is still empty — same rule as
-    // ensureTemplateSeeded — and when priorContent was already
+    // the broadcast (./template-broadcast.ts) — and when priorContent was already
     // non-empty (in which case the in-place propagation above
     // covered it; running sync would be redundant).
     if (content !== '' && (priorContent ?? '') === '') {
@@ -2111,8 +1975,8 @@ export function addTagProperty(
       'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
     ).run(placementId, propertyId, PROPERTIES_BLOCK_ID, pos, now)
   }
-  // Every block carrying the tag or a tag that extends it gets the field.
-  db.transaction(() => reconcileBlockFields(db, blocksAtOrBelow(db, tag), now))()
+  // Every block carrying the tag or a tag that extends it has the field as
+  // it is read (./tag-fields.ts): nothing is written per block.
   ctx.requestOrgSync()
   // Return updated schema
   return getTagSchemaInner(db, tag)
@@ -2141,7 +2005,6 @@ export function removeTagProperty(
       )
     }
   }
-  reconcileBlockFields(db, blocksAtOrBelow(db, tag), now)
   ctx.requestOrgSync()
   return getTagSchemaInner(db, tag)
 }
@@ -2356,105 +2219,181 @@ function loadPropertyValues(db: Database, propertyId: string): PropertyValue[] {
   }))
 }
 
+/**
+ * A block's fields (docs/plans/p3-tag-changes-without-a-row-per-block.md).
+ *
+ * For each tag of the block, in the order the block got them, the tag's
+ * effective fields, each once (`boundFieldIds`), each joined to its stored
+ * row when it has one. An empty field has none: it reads under the id its
+ * first value creates the row with (`fieldRowId`). The fields the block
+ * hides are left out of that run and come last, marked `hidden`, with no
+ * values, for the section's tray. Then the stored rows no tag of the block
+ * binds, in the order they were made: a hand-added key reads `adhoc`, and a
+ * row that came through a tag that has since stopped binding it reads
+ * `trashed` ("No longer in tag schema") until the next open.
+ *
+ * A definition in the trash is left out, so its field leaves every block
+ * when it is trashed and comes back, values and all, with it.
+ */
 export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
   const { db } = ctx
-
-  // Single query: properties + definition type/multi. The Required flag
-  // comes after, from the block's tags. Trashed property defs are excluded so the property
-  // row disappears from the block's table as soon as the user trashes the
-  // def under the Properties anchor (same effect as clicking the row's ×
-  // button — the binding goes away, the values stay on disk if the def is
-  // restored later).
-  const rows = rawRows(
+  const bound = boundFieldIds(db, blockId)
+  const stored = statement(
     db,
     `SELECT bp.id, bp.block_id, bp.key, bp.source, bp.property_id,
-                bp.created_at, bp.updated_at,
-                COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
-                COALESCE(pd.values_mode, 'freeform'), COALESCE(pd.suggest_saved, 1)
-         FROM block_properties bp
-         LEFT JOIN property_definitions pd ON pd.id = bp.property_id
-         WHERE bp.block_id = ?
-           AND (bp.property_id IS NULL
-                OR bp.property_id NOT IN (SELECT block_id FROM trash))
-         ORDER BY bp.created_at ASC`,
-    [blockId],
-  )
+            bp.created_at, bp.updated_at,
+            COALESCE(pd.type, 'text'), COALESCE(pd.multi, 1),
+            COALESCE(pd.values_mode, 'freeform'), COALESCE(pd.suggest_saved, 1)
+       FROM block_properties bp
+       LEFT JOIN property_definitions pd ON pd.id = bp.property_id
+      WHERE bp.block_id = ?
+        AND (bp.property_id IS NULL
+             OR bp.property_id NOT IN (SELECT block_id FROM trash))
+      ORDER BY bp.created_at ASC, bp.rowid ASC`,
+    { raw: true },
+  ).all(blockId) as unknown[][]
+  if (bound.length === 0 && stored.length === 0) return []
 
-  if (rows.length === 0) {
-    return []
+  const storedByDef = new Map<string, unknown[]>()
+  for (const row of stored) if (row[4] !== null) storedByDef.set(row[4] as string, row)
+  // The definitions of the bound fields with no row yet, for their name and
+  // declaration. The id list goes in as JSON, so the statement is one text.
+  const missing = bound.filter((pid) => !storedByDef.has(pid))
+  const defs = new Map<string, unknown[]>()
+  if (missing.length > 0) {
+    for (const row of statement(
+      db,
+      `SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, b.created_at, b.updated_at
+         FROM property_definitions pd JOIN blocks b ON b.id = pd.id
+        WHERE pd.id IN (SELECT value FROM json_each(?))
+          AND pd.id NOT IN (SELECT block_id FROM trash)`,
+      { raw: true },
+    ).all(JSON.stringify(missing)) as unknown[][]) {
+      defs.set(row[0] as string, row)
+    }
   }
+  const hidden =
+    missing.length > 0
+      ? new Set(
+          statement(db, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ?', { pluck: true }).all(
+            blockId,
+          ) as string[],
+        )
+      : new Set<string>()
   // Required when some tag of the block marks it so, by the nearest binding
   // up the tag's lineage (T7).
-  const required = requiredFieldIds(db, blockId)
+  const required = bound.length > 0 ? requiredFieldIds(db, blockId) : new Set<string>()
 
-  // Bulk-load all values for this block's properties in one query
+  // Every stored row's values, in one query.
   const valuesMap = new Map<string, PropertyValue[]>()
-  const valueRows = rawRows(
-    db,
-    `SELECT bpv.property_id, bpv.id, bpv.value, bpv.ref_block_id,
-                bpv.position, bpv.created_at, bpv.updated_at
+  if (stored.length > 0) {
+    for (const row of statement(
+      db,
+      `SELECT bpv.property_id, bpv.id, bpv.value, bpv.ref_block_id,
+              bpv.position, bpv.created_at, bpv.updated_at
          FROM block_property_values bpv
-         WHERE bpv.property_id IN (SELECT id FROM block_properties WHERE block_id = ?)
-         ORDER BY bpv.property_id, bpv.position ASC`,
-    [blockId],
-  )
-  for (const row of valueRows) {
-    const propId = row[0] as string
-    const pv: PropertyValue = {
-      id: row[1] as string,
-      propertyId: propId,
-      value: row[2] as string,
-      refBlockId: row[3] as string | null,
-      position: row[4] as number,
-      createdAt: row[5] as number,
-      updatedAt: row[6] as number,
-    }
-    const list = valuesMap.get(propId)
-    if (list === undefined) {
-      valuesMap.set(propId, [pv])
-    } else {
-      list.push(pv)
+        WHERE bpv.property_id IN (SELECT id FROM block_properties WHERE block_id = ?)
+        ORDER BY bpv.property_id, bpv.position ASC`,
+      { raw: true },
+    ).all(blockId) as unknown[][]) {
+      const propId = row[0] as string
+      const pv: PropertyValue = {
+        id: row[1] as string,
+        propertyId: propId,
+        value: row[2] as string,
+        refBlockId: row[3] as string | null,
+        position: row[4] as number,
+        createdAt: row[5] as number,
+        updatedAt: row[6] as number,
+      }
+      const list = valuesMap.get(propId)
+      if (list === undefined) valuesMap.set(propId, [pv])
+      else list.push(pv)
     }
   }
 
-  return rows.map((row) => {
+  const fromRow = (row: unknown[], source: PropertySource): BlockProperty => {
     const id = row[0] as string
+    const propertyId = row[4] as string | null
+    const type = row[7] as PrimitiveType
     // An ad-hoc property has no definition, so COALESCE supplies the
     // defaults: accept anything, offer what has been used before.
     const declaration = readDeclaration(row, 9)
-    const values = valuesMap.get(id) ?? []
-    valuesMap.delete(id)
     return {
       id,
       blockId: row[1] as string,
-      // PORT NOTE: `block_properties.property_id` is nullable in the schema
-      // and the Rust modelled it as `Option<String>`; the shared type
-      // declares it non-null. Ported unchanged — an adhoc property with no
-      // definition still surfaces a null here.
-      propertyId: row[4] as string,
+      propertyId,
       key: row[2] as string,
-      propertyType: row[7] as PrimitiveType,
+      propertyType: type,
       propertyMulti: (row[8] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      ...valueRowSource(ctx, row[4] as string | null, row[7] as PrimitiveType),
-      isRequired: required.has(row[4] as string),
-      source: row[3] as PropertySource,
-      values,
+      ...valueRowSource(ctx, propertyId, type),
+      isRequired: propertyId !== null && required.has(propertyId),
+      source,
+      values: valuesMap.get(id) ?? [],
       createdAt: row[5] as number,
       updatedAt: row[6] as number,
     }
-  })
+  }
+  const fromDef = (def: unknown[]): BlockProperty => {
+    const propertyId = def[0] as string
+    const type = def[2] as PrimitiveType
+    const declaration = readDeclaration(def, 4)
+    return {
+      id: fieldRowId(blockId, propertyId),
+      blockId,
+      propertyId,
+      key: def[1] as string,
+      propertyType: type,
+      propertyMulti: (def[3] as number) !== 0,
+      propertyValuesMode: declaration.valuesMode,
+      propertySuggestSaved: declaration.suggestSaved,
+      ...valueRowSource(ctx, propertyId, type),
+      isRequired: required.has(propertyId),
+      source: 'tag',
+      values: [],
+      createdAt: def[6] as number,
+      updatedAt: def[7] as number,
+    }
+  }
+
+  const shown: BlockProperty[] = []
+  const hiddenFields: BlockProperty[] = []
+  const used = new Set<string>()
+  for (const pid of bound) {
+    const row = storedByDef.get(pid)
+    if (row !== undefined) {
+      used.add(row[0] as string)
+      shown.push(fromRow(row, 'tag'))
+      continue
+    }
+    const def = defs.get(pid)
+    if (def === undefined) continue
+    if (hidden.has(pid)) hiddenFields.push({ ...fromDef(def), hidden: true })
+    else shown.push(fromDef(def))
+  }
+  for (const row of stored) {
+    if (used.has(row[0] as string)) continue
+    shown.push(fromRow(row, row[3] === 'adhoc' ? 'adhoc' : 'trashed'))
+  }
+  return [...shown, ...hiddenFields]
 }
 
+/**
+ * Add a value to a field. An empty tag field has no row yet, so the call
+ * names the field by its address, and the first value creates the row
+ * under the address's id (./tag-fields.ts).
+ */
 export function addPropertyValue(
   ctx: Ctx,
-  propertyId: string,
+  field: FieldAddress,
   value: string,
   refBlockId: string | null,
 ): PropertyValue {
   const { db } = ctx
   const now = nowMs()
+  const propertyId = ensureFieldRow(db, field, now)
   const maxPos =
     scalar<number>(
       db,
@@ -2574,66 +2513,40 @@ export function rebindPropertyValueRef(
 }
 
 /**
- * Re-attach a schema property to a block — the inverse of
- * `removeBlockProperty` for tag-bound properties. Inserts an empty
- * `block_properties` row with source='tag', mirroring what `addTag` does at
- * the schema-binding level. Used by the properties section's "tray" of
- * removed-but-schema-defined properties: when the user clicks
- * `+ <Property>`, this reseeds the row.
- *
- * Idempotent: if the row already exists for this (block, property) the call
- * is a no-op. The caller is responsible for ensuring the property is
- * genuinely schema-defined on this block (i.e. one of the block's tags binds
- * it). This doesn't enforce that — it'll happily attach any property to any
- * block, which is acceptable because adhoc properties are also allowed.
+ * Show a tag field × took off this block: its hidden mark goes, and the
+ * field reads again, empty. The section's tray offers it.
  */
-export function addBlockProperty(ctx: Ctx, blockId: string, propertyId: string): void {
-  const { db } = ctx
-  const now = nowMs()
-  const exists =
-    scalar<number>(
-      db,
-      'SELECT EXISTS(SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?)',
-      [blockId, propertyId],
-    ) ?? 0
-  if (exists > 0) {
-    return
-  }
-  const keyName = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [propertyId])
-  if (keyName === undefined) {
-    throw AppError.notFound(propertyId)
-  }
-  const bpId = randomUUID()
-  db.prepare(
-    'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
-      "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
-  ).run(bpId, blockId, keyName, propertyId, now, now)
+export function showBlockField(ctx: Ctx, blockId: string, propertyId: string): void {
+  ctx.db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(blockId, propertyId)
   ctx.requestOrgSync()
 }
 
 /**
- * Delete a property entirely from a block, regardless of source. Removes
- * every `block_property_values` row for the property on this block, then the
- * `block_properties` row itself. Used by the block's properties section "×"
- * affordance, so a user can clean up orphaned properties left behind by tag
- * changes (or just clear an adhoc property in one click rather than removing
- * values one at a time).
- *
- * Idempotent: if the property doesn't exist on the block the call is a no-op.
+ * × on a field of this block. Its values and its row go. A field a tag of
+ * the block binds is then hidden on this block (`block_hidden_fields`, the
+ * block's `:HIDDEN:` line), whichever tag binds it, until "+ field" in the
+ * tray shows it again; the tag's other blocks keep it. The mark stays while
+ * no tag binds the field, so a tag taken off and put back keeps it hidden.
+ * A field no tag binds just goes.
  */
-export function removeBlockProperty(ctx: Ctx, blockId: string, propertyId: string): void {
+export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): void {
   const { db } = ctx
-  // Collect bp.id for this (block, property_def) pair so we can
-  // cascade delete the value rows by FK.
-  const bpId = scalar<string>(
-    db,
-    'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?',
-    [blockId, propertyId],
-  )
-  if (bpId !== undefined && bpId !== null) {
-    db.prepare('DELETE FROM block_property_values WHERE property_id = ?').run(bpId)
-    db.prepare('DELETE FROM block_properties WHERE id = ?').run(bpId)
-  }
+  const now = nowMs()
+  db.transaction(() => {
+    const rowId = scalar<string>(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', [
+      blockId,
+      propertyId,
+    ])
+    if (rowId !== undefined && rowId !== null) {
+      db.prepare('DELETE FROM block_property_values WHERE property_id = ?').run(rowId)
+      db.prepare('DELETE FROM block_properties WHERE id = ?').run(rowId)
+    }
+    if (isBoundOn(db, blockId, propertyId)) {
+      db.prepare(
+        'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)',
+      ).run(blockId, propertyId, now)
+    }
+  })()
   ctx.requestOrgSync()
 }
 
@@ -2996,15 +2909,12 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   bound.forEach((propertyId, i) => {
     insert.run(tag, propertyId, i, wasRequired.has(propertyId) ? 1 : 0, now)
   })
-  // The blocks carrying the tag, or a tag that extends it, follow the
-  // schema at once. Without this a field added in the outline reached them
-  // only through the load pass — on the next launch.
+  // The blocks carrying the tag, or a tag that extends it, read the new
+  // schema (./tag-fields.ts). The tags below it list what they inherit in
+  // their own `Fields`, so one that inherits a field now gets a container.
   const isBound = new Set(bound)
   const changed = isBound.size !== wasBound.size || [...isBound].some(p => !wasBound.has(p))
-  if (changed) {
-    reconcileBlockFields(db, blocksAtOrBelow(db, tag), now)
-    ensureInheritedFieldsContainers(ctx, tag, now)
-  }
+  if (changed) ensureInheritedFieldsContainers(ctx, tag, now)
 }
 
 /**

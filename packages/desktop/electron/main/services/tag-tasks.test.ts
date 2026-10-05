@@ -140,7 +140,7 @@ describe('the box and the field, both ways', () => {
 
   it('picking Done ticks the box, and clearing the field unticks it', () => {
     withCtx((ctx) => {
-      const value = addPropertyValue(ctx, rowOf(ctx, DOCS, STATUS).id, 'Done', DONE)
+      const value = addPropertyValue(ctx, rowOf(ctx, DOCS, STATUS), 'Done', DONE)
       expect(stateOf(ctx, DOCS)).toBe('done')
       removePropertyValue(ctx, value.id)
       expect(stateOf(ctx, DOCS)).toBe('todo')

@@ -42,6 +42,8 @@ interface Cached {
   stamp: number
   graph: TagGraph
   inherited: Map<string, InheritedTagField[]>
+  /** Tag -> `effectiveFieldIds`, which every block's fields read asks of each of its tags. */
+  effective: Map<string, string[]>
 }
 const cache = new WeakMap<Database, Cached>()
 
@@ -49,7 +51,7 @@ function cached(db: Database): Cached {
   const stamp = statement(db, 'SELECT total_changes()', { pluck: true }).get() as number
   const hit = cache.get(db)
   if (hit !== undefined && hit.stamp === stamp) return hit
-  const fresh = { stamp, graph: buildGraph(db), inherited: new Map() }
+  const fresh = { stamp, graph: buildGraph(db), inherited: new Map(), effective: new Map() }
   cache.set(db, fresh)
   return fresh
 }
@@ -181,9 +183,9 @@ interface Binding {
 }
 
 function bindingsOf(db: Database, tag: string): Binding[] {
-  return db
-    .prepare('SELECT property_id, required FROM tag_properties WHERE tag = ? ORDER BY position ASC')
-    .all(tag) as Binding[]
+  return statement(db, 'SELECT property_id, required FROM tag_properties WHERE tag = ? ORDER BY position ASC').all(
+    tag,
+  ) as Binding[]
 }
 
 /**
@@ -257,13 +259,19 @@ export function requiredFieldIds(db: Database, blockId: string): Set<string> {
 
 /**
  * Every field a block carrying `tag` has: the inherited ones first, then the
- * tag's own, in `Fields` order. The order new rows are seeded in.
+ * tag's own, in `Fields` order. The order the block reads them in
+ * (`boundFieldIds`). Kept with the graph until the next write.
  */
 export function effectiveFieldIds(db: Database, tag: string): string[] {
-  return [
+  const memo = cached(db).effective
+  const known = memo.get(tag)
+  if (known !== undefined) return known
+  const ids = [
     ...inheritedTagFields(db, tag).map(f => f.propertyId),
     ...bindingsOf(db, tag).map(b => b.property_id),
   ]
+  memo.set(tag, ids)
+  return ids
 }
 
 /** A tag heading's `:EXTENDS:` as read, before any tag name is resolved. */
@@ -283,9 +291,6 @@ export interface PendingExtends {
  * - A cycle only an edit outside Aleph can write. Tags are walked in file
  *   order and a link that would close one is dropped; the next save writes
  *   the file without it.
- *
- * Then rows the tree pass read as ad hoc, because the tag carrying them
- * binds the field only through a parent, become the tag's rows.
  */
 export function loadTagExtends(db: Database, pending: PendingExtends[], now: number): void {
   if (pending.length === 0) return
@@ -331,26 +336,4 @@ export function loadTagExtends(db: Database, pending: PendingExtends[], now: num
     }
     kept.forEach((parentId, i) => insert.run(tagId, parentId, i))
   }
-  claimBoundFields(db)
-}
-
-/**
- * An ad-hoc field one of the block's tags binds, its own or inherited,
- * becomes that tag's field. The load reads a drawer value as the tag's only
- * when the block's own tag binds it directly, so this settles the rest; the
- * open that skips the load runs it too, since a session leaves a field it
- * typed by hand ad hoc when a tag binding it arrives later
- * (docs/plans/p1-index-outlives-launch.md).
- */
-export function claimBoundFields(db: Database): void {
-  // An uncorrelated `IN`, so the recursive view is read once for the pass;
-  // a correlated `EXISTS` read it once per row.
-  db.prepare(
-    "UPDATE block_properties SET source = 'tag' WHERE id IN (" +
-      'SELECT bp.id FROM block_properties bp ' +
-      'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
-      'JOIN (SELECT tag, property_id FROM effective_tag_properties) e ' +
-      '  ON e.tag = bt.tag AND e.property_id = bp.property_id ' +
-      "WHERE bp.source = 'adhoc')",
-  ).run()
 }

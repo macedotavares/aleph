@@ -1260,6 +1260,46 @@ Emacs or a `git pull` otherwise. It takes in `TASKS.md`'s "one SQLite index
 per workspace", lays the ground for live reload, and gives S2's vectors
 their store.
 
+## Phase 1, P3 — tag changes without a row per block (✅ shipped 2026-10-05)
+
+Moved from `docs/roadmap.md` when it shipped, with its queue rationale:
+
+- **P2 and P3 after the features**: saves that write what changed, and tag
+  changes that write no row per block. Nothing in phase 1 waits on them,
+  and phase 3's imports bring the workspaces that need them.
+
+What shipped (`docs/plans/p3-tag-changes-without-a-row-per-block.md`), on
+your three answers: a block's fields are derived from its tags as it is
+read, Templates stay real copies written in bulk, and × on a tag field in
+one block keeps its detach, now written to the file as the block's
+`:HIDDEN:` line. A field's row is stored with its first value, under an id
+computed from the block and the definition, so the id the renderer and the
+undo steps hold stays valid. Binding a field, unbinding one and changing
+Extends write nothing per block: under a millisecond at 25,000 blocks, where
+they took 986 ms and 1.3 s. A Template row over 17,500 blocks takes 217 ms,
+where it took 5.7 s; the profile found the cost the code didn't show, a
+commit and a full-text entry per inserted row (FTS5 pays about 25 µs for a
+row a trigger adds, well under one for a row added in bulk), so the
+broadcast inserts in two statements with both indexes' triggers at rest and
+indexes the new rows in one statement each (V35 gave `blocks_fts` the
+pause). Deleting a tag with 7,500 carriers takes 671 ms, where it took
+12.2 s and grew with their square: the Library's filing reads the link
+index once. A load of 25,000 tagged blocks stores 7,500 field rows where it
+stored 37,500, and takes 1.0 s. Found on the way: trashing the definition a
+tag's task setting maps the checkbox onto leaves the setting naming options
+that are gone, which the file settles only at the second save (filed in
+`TASKS.md`).
+
+#### P3 — Tag changes without a row per block (M)
+
+A tagged block's empty field rows are stored (`block_properties`), so a
+binding or an Extends change writes to every block the tag reaches.
+Deriving a block's fields from its tags as it is read, and storing rows
+only for values, makes those one write. It touches the properties table,
+search's "is empty" and the Required prompt. With it: set-based SQL for the
+per-block work that stays. (Statements prepared once shipped 2026-10-05,
+ahead of P3: `db/statements.ts`.)
+
 ## Phase 1, P2 — saves write what changed (✅ shipped 2026-10-05)
 
 Moved from `docs/roadmap.md` when it shipped, with its queue rationale:

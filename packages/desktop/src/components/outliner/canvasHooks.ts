@@ -6,6 +6,7 @@ import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
 import { chromeInset } from '../../lib/chrome.js'
+import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
 import { focusedRowKey, parentRow, rangeKeys, topMostSelected, visibleRows } from '../../lib/selection-rows.js'
 import {
@@ -438,7 +439,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             for (const valueId of valueIds) {
               const meta = readValuePreState(container, valueId)
               if (meta) {
-                await recordRemovePropertyValue(valueId, meta.propertyId, meta.value, meta.refBlockId)
+                await recordRemovePropertyValue(valueId, fieldAddressOf(meta.propertyId), meta.value, meta.refBlockId)
               } else {
                 await rawLocalDataService.removePropertyValue(valueId)
               }

@@ -35,6 +35,7 @@ const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') 
   ['block_tags', r => [[`${r}.block_id`, CHANGES]]],
   ['block_search_queries', r => [[`${r}.block_id`, CHANGES]]],
   ['block_properties', r => [[`${r}.block_id`, CHANGES]]],
+  ['block_hidden_fields', r => [[`${r}.block_id`, CHANGES]]],
   [
     'block_property_values',
     r => [

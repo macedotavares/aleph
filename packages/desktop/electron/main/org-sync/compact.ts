@@ -9,12 +9,14 @@
 // wipe would, and then settles the blocks something still points at through
 // the load's own passes 5 to 7: a link or a value makes one a stub again.
 //
-// A field's source outlives its session too. A field no tag of the block
-// binds any more is kept as `trashed` while undo can bring the tag back,
-// marked "No longer in tag schema"; the file holds its value as a plain one,
-// which a load reads back as ad hoc. And a field typed by hand stays ad hoc
-// when a tag binding it arrives later, where a load makes it the tag's
-// (`settleFieldSources`).
+// A field's row outlives its session too (P3,
+// docs/plans/p3-tag-changes-without-a-row-per-block.md). A row whose last
+// value went stays for the session, so an undo finds it; the file holds no
+// line for it. A row a tag stopped binding reads "No longer in tag schema"
+// while the session runs; the file holds its value as a plain one, which a
+// load reads back as ad hoc. A field typed by hand stays ad hoc when a tag
+// binding it arrives later, where a load makes it the tag's. And a hidden
+// mark on a definition in the trash is not written (`settleFieldSources`).
 //
 // Some blocks drive the rows of others: a property definition (every value
 // and binding naming it), a tag block (its colour, its Extends, its task
@@ -25,7 +27,7 @@
 import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
-import { claimBoundFields } from '../services/tag-lineage.js'
+import { settleStoredSources } from '../services/tag-fields.js'
 import { settleUnheadedBlocks } from './load.js'
 
 /** Whether dropping `ids` needs the load's other passes, so a rebuild. */
@@ -69,6 +71,7 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
       for (const sql of [
         `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
         `DELETE FROM block_properties WHERE block_id ${IN}`,
+        `DELETE FROM block_hidden_fields WHERE block_id ${IN}`,
         `DELETE FROM block_tags WHERE block_id ${IN}`,
         `DELETE FROM block_search_queries WHERE block_id ${IN}`,
         `DELETE FROM placements WHERE block_id ${IN} OR parent_id ${IN}`,
@@ -88,16 +91,19 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
 }
 
 /**
- * Each field's source as a load of the file would give it. A field a tag
- * stopped binding is `trashed` while the session can undo it; the file holds
- * its value as a plain drawer line, read back ad hoc, and one with no value
- * not at all. Then an ad-hoc field a tag of the block binds is the tag's.
+ * Each field's row as a load of the file would give it: a row with no value
+ * is not in the file, so it goes; a row's source is `tag` when a tag of its
+ * block binds it and `adhoc` otherwise; a hidden mark on a definition the
+ * file leaves out goes.
  */
 export function settleFieldSources(db: Database): void {
   db.prepare(
-    "DELETE FROM block_properties WHERE source = 'trashed' " +
-      'AND NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = block_properties.id)',
+    'DELETE FROM block_properties ' +
+      'WHERE NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = block_properties.id)',
   ).run()
-  db.prepare("UPDATE block_properties SET source = 'adhoc' WHERE source = 'trashed'").run()
-  claimBoundFields(db)
+  settleStoredSources(db)
+  db.prepare(
+    'DELETE FROM block_hidden_fields WHERE property_id IN (SELECT block_id FROM trash) ' +
+      'OR property_id NOT IN (SELECT id FROM property_definitions)',
+  ).run()
 }

@@ -108,6 +108,7 @@ export function holdsRows(db: Database): (id: string) => boolean {
       'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id OR parent_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_search_queries WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM property_definitions WHERE id = @id) ' +
         'OR EXISTS (SELECT 1 FROM tag_colors WHERE tag_id = @id) ' +

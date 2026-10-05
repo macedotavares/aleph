@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
-import { deleteTag, getTagUsage } from './blocks.js'
+import { deleteTag, getBlockProperties, getTagUsage } from './blocks.js'
 
 const TAGS_BLOCK_ID = '00000000-0000-0000-0000-000000000004'
 
@@ -44,8 +44,8 @@ function tag(blockId: string, name: string): void {
   )
 }
 
-/** Bind `propId` to `name`, and seed the per-block row the schema implies. */
-function bind(name: string, propId: string, carriers: string[]): void {
+/** Bind `propId` to `name`. Its blocks read the field; none stores a row (P3). */
+function bind(name: string, propId: string): void {
   // A definition is a block under the Properties anchor with a
   // `property_definitions` row; `tag_properties.property_id` has a foreign key
   // onto it, and that onto `blocks(id)`.
@@ -59,18 +59,23 @@ function bind(name: string, propId: string, carriers: string[]): void {
   db.prepare(
     'INSERT INTO tag_properties (tag, property_id, position, required, created_at) VALUES (?, ?, 0, 0, 0)',
   ).run(name, propId)
-  for (const c of carriers) {
-    db.prepare(
-      "INSERT INTO block_properties (id, block_id, key, property_id, source, created_at, updated_at) " +
-        "VALUES (?, ?, ?, ?, 'tag', 0, 0)",
-    ).run(`bp-${c}-${propId}`, c, propId, propId)
-  }
 }
 
-function value(blockPropId: string, text: string): void {
+/** A value in `propId`'s field on `blockId`, with the row its first value stores. */
+function value(blockId: string, propId: string, text: string): void {
+  const row = `bp-${blockId}-${propId}`
+  db.prepare(
+    "INSERT INTO block_properties (id, block_id, key, property_id, source, created_at, updated_at) " +
+      "VALUES (?, ?, ?, ?, 'tag', 0, 0)",
+  ).run(row, blockId, propId, propId)
   db.prepare(
     'INSERT INTO block_property_values (id, property_id, value, position, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)',
-  ).run(`v-${blockPropId}`, blockPropId, text, 'a0')
+  ).run(`v-${row}`, row, text, 'a0')
+}
+
+/** Each field `blockId` reads: its definition, source and values. */
+function fields(blockId: string): Array<[string | null, string, string[]]> {
+  return getBlockProperties(ctx, blockId).map(p => [p.propertyId, p.source, p.values.map(v => v.value)])
 }
 
 beforeEach(() => {
@@ -124,23 +129,23 @@ describe('deleteTag', () => {
     tagBlock('album')
     block('b1', 'Kind of Blue', null)
     tag('b1', 'album')
-    bind('album', 'prop-year', ['b1'])
-    bind('album', 'prop-label', ['b1'])
-    value('bp-b1-prop-year', '1959')
+    bind('album', 'prop-year')
+    bind('album', 'prop-label')
+    value('b1', 'prop-year', '1959')
+    expect(fields('b1')).toEqual([
+      ['prop-year', 'tag', ['1959']],
+      ['prop-label', 'tag', []],
+    ])
 
     deleteTag(ctx, 'album')
 
-    const rows = db
-      .prepare('SELECT id, source FROM block_properties WHERE block_id = ?')
-      .all('b1') as Array<{ id: string; source: string }>
-    // The filled one survives, no longer claiming a schema.
-    expect(rows).toEqual([{ id: 'bp-b1-prop-year', source: 'trashed' }])
-    // And its value is untouched.
-    const kept = db
-      .prepare('SELECT value FROM block_property_values WHERE property_id = ?')
-      .pluck()
-      .all('bp-b1-prop-year')
-    expect(kept).toEqual(['1959'])
+    // The filled one survives, no longer claiming a schema, its value
+    // untouched; the empty one goes with the tag.
+    expect(fields('b1')).toEqual([['prop-year', 'trashed', ['1959']]])
+    // Nothing was written per block: the stored row is as it was.
+    expect(db.prepare('SELECT id, source FROM block_properties').all()).toEqual([
+      { id: 'bp-b1-prop-year', source: 'tag' },
+    ])
   })
 
   it('leaves the property definitions alone', () => {
@@ -148,7 +153,7 @@ describe('deleteTag', () => {
     tagBlock('album')
     block('b1', 'Kind of Blue', null)
     tag('b1', 'album')
-    bind('album', 'prop-year', ['b1'])
+    bind('album', 'prop-year')
 
     const removed = deleteTag(ctx, 'album')
 
@@ -165,8 +170,8 @@ describe('deleteTag', () => {
     block('b2', 'Blue Train', null)
     tag('b1', 'album')
     tag('b2', 'record')
-    bind('album', 'prop-year', ['b1'])
-    bind('record', 'prop-year', ['b2'])
+    bind('album', 'prop-year')
+    bind('record', 'prop-year')
 
     deleteTag(ctx, 'album')
 
@@ -175,19 +180,16 @@ describe('deleteTag', () => {
       .pluck()
       .all('prop-year')
     expect(stillBound).toEqual(['record'])
-    // b2's row still claims its schema, because b2 still has its tag.
-    const b2 = db
-      .prepare('SELECT source FROM block_properties WHERE block_id = ?')
-      .pluck()
-      .all('b2')
-    expect(b2).toEqual(['tag'])
+    // b2's field still comes from its schema, because b2 still has its tag.
+    expect(fields('b2')).toEqual([['prop-year', 'tag', []]])
+    expect(fields('b1')).toEqual([])
   })
 
   it('returns what it removed, read before the delete', () => {
     tagBlock('album')
     block('b1', 'one', null)
     tag('b1', 'album')
-    bind('album', 'prop-year', ['b1'])
+    bind('album', 'prop-year')
 
     const removed = deleteTag(ctx, 'album')
 

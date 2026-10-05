@@ -48,10 +48,13 @@ export function promoteAdhocKey(ctx: Ctx, rawKey: string): PromotedAdhocKey {
     .pluck()
   const moveValue = db.prepare('UPDATE block_property_values SET property_id = ?, position = ? WHERE id = ?')
   const relink = db.prepare('UPDATE block_properties SET property_id = ?, updated_at = ? WHERE id = ?')
+  // A field that holds a value is shown (P3): a mark that hid it goes.
+  const unhide = db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?')
   for (const row of rows) {
     const existing = rowFor.get(row.block_id, definitionId) as string | undefined
     if (existing === undefined) {
       relink.run(definitionId, now, row.id)
+      unhide.run(row.block_id, definitionId)
       relinkedRowIds.push(row.id)
     } else {
       // The block already has a row for this definition: one row per

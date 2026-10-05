@@ -53,6 +53,13 @@ export interface OrgBlock {
    * written before 2026-09-28 hold them. The loader resolves both.
    */
   requiredIds: string[]
+  /**
+   * `:HIDDEN:`, whitespace-separated: the drawer keys of the tag fields ×
+   * took off this block (`status`, or `status@<id>` when two names share a
+   * slug), docs/plans/p3-tag-changes-without-a-row-per-block.md. The loader
+   * resolves them as it resolves a value's key.
+   */
+  hiddenKeys: string[]
   /** `:KIND:`. Empty string coerced to null. */
   kind: string | null
   /** `:QUERY:`. Raw JSON string, never parsed here. */
@@ -125,6 +132,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'TYPE',
   'MULTI',
   'REQUIRED',
+  'HIDDEN',
   'VALUES',
   'SUGGEST',
   'KIND',

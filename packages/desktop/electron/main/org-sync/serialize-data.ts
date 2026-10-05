@@ -184,6 +184,8 @@ export class SerializeModel {
   /** Every block's placements under a parent, trashed blocks included. */
   private readonly placementsOf = new Map<string, PlacementFact[]>()
   private readonly propRowsOf = new Map<string, PropRowFact[]>()
+  /** Block -> the definitions of the tag fields hidden on it (P3), in the order hidden. */
+  private readonly hiddenOf = new Map<string, string[]>()
 
   // Links out, per block, and the counts they add up to. A live block's text
   // links; every saved query and every value links, trashed or not, as the
@@ -198,7 +200,7 @@ export class SerializeModel {
   private readonly sourceCount = new Map<string, number>()
   /** target -> holder -> values: whose drawer lines read the target. */
   private readonly refHolders = new Map<string, Map<string, number>>()
-  /** property id -> holder -> rows: whose drawer keys read the definition. */
+  /** property id -> holder -> rows and hidden marks: whose drawer keys read the definition. */
   private readonly defHolders = new Map<string, Map<string, number>>()
 
   private globals: Globals | null = null
@@ -237,7 +239,7 @@ export class SerializeModel {
     for (const id of this.placementsOf.keys()) this.setCanonical(id, reachable)
     for (const id of this.defIds) this.setCanonical(id, reachable)
 
-    for (const holder of this.propRowsOf.keys()) this.setDrawer(holder)
+    for (const holder of new Set([...this.propRowsOf.keys(), ...this.hiddenOf.keys()])) this.setDrawer(holder)
   }
 
   /**
@@ -317,14 +319,19 @@ export class SerializeModel {
     // Drawer lines read other blocks: a value written as its target's text
     // (`ownLine`) changes with the target.
     const drawers = new Set<string>()
-    for (const id of scope) if (this.propRowsOf.has(id) || this.data.blockProps.has(id)) drawers.add(id)
+    for (const id of scope) {
+      const d = this.data
+      if (this.propRowsOf.has(id) || d.blockProps.has(id) || this.hiddenOf.has(id) || d.hiddenFields.has(id)) {
+        drawers.add(id)
+      }
+    }
     for (const target of touched) for (const holder of this.refHolders.get(target)?.keys() ?? []) drawers.add(holder)
     for (const holder of this.keyHolders) drawers.add(holder)
     this.keyHolders.clear()
     for (const holder of drawers) {
-      const before = this.data.blockProps.get(holder)
+      const before = [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder)]
       this.setDrawer(holder)
-      if (!sameJson(before, this.data.blockProps.get(holder))) dirty.add(holder)
+      if (!sameJson(before, [this.data.blockProps.get(holder), this.data.hiddenFields.get(holder)])) dirty.add(holder)
     }
 
     return { dirty, read: scope.size }
@@ -403,6 +410,20 @@ export class SerializeModel {
       .all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>
     for (const v of values) byRow.get(v.property_id)?.values.push([v.value, v.ref_block_id])
     for (const r of rows) this.addPropRow(r.block_id, byRow.get(r.id)!, touched)
+
+    // The tag fields hidden on each block (P3). Their keys are the
+    // definitions' drawer keys, so a rename moves them as it moves a value's.
+    for (const r of db
+      .prepare(
+        `SELECT block_id, property_id FROM block_hidden_fields WHERE 1${where('block_id')} ` +
+          'ORDER BY block_id, created_at ASC, rowid ASC',
+      )
+      .all() as Array<{ block_id: string; property_id: string }>) {
+      const list = this.hiddenOf.get(r.block_id)
+      if (list) list.push(r.property_id)
+      else this.hiddenOf.set(r.block_id, [r.property_id])
+      bumpPair(this.defHolders, r.property_id, r.block_id, 1)
+    }
   }
 
   /**
@@ -555,6 +576,9 @@ export class SerializeModel {
     }
     this.propRowsOf.delete(id)
 
+    for (const propertyId of this.hiddenOf.get(id) ?? []) bumpPair(this.defHolders, propertyId, id, -1)
+    this.hiddenOf.delete(id)
+
     this.trashed.delete(id)
     this.ids.delete(id)
   }
@@ -657,7 +681,8 @@ export class SerializeModel {
 
   /**
    * One drawer entry per VALUE. A property row with no values contributes
-   * nothing at all — not even an empty key line.
+   * nothing at all — not even an empty key line. And the block's hidden
+   * marks, as `:HIDDEN:`.
    */
   private setDrawer(holder: string): void {
     const g = this.globals!
@@ -683,6 +708,16 @@ export class SerializeModel {
     }
     if (entries.length > 0) this.data.blockProps.set(holder, entries)
     else this.data.blockProps.delete(holder)
+
+    // `:HIDDEN:`. A mark on a definition the file leaves out (one in the
+    // trash) is not written, since its key would name nothing.
+    const hidden: string[] = []
+    for (const propertyId of this.hiddenOf.get(holder) ?? []) {
+      const name = g.propDefNames.get(propertyId)
+      if (name !== undefined) hidden.push(propertyDrawerKey(propertyId, name, g.slugIndex))
+    }
+    if (hidden.length > 0) this.data.hiddenFields.set(holder, hidden)
+    else this.data.hiddenFields.delete(holder)
   }
 
   // --- globals --------------------------------------------------------------

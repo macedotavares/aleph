@@ -12,6 +12,7 @@ import type {
   TagContainerKind,
   BlockKind,
   BlockProperty,
+  FieldAddress,
   BlockReferences,
   BlockTag,
   BlockWithPlacement,
@@ -148,9 +149,9 @@ export class RecordedLocalDataService implements LocalDataService {
     return result
   }
   async removeTagProperty(tag: string, propertyId: string) {
-    // Pair-symmetric with addTagProperty: undo re-attaches the property
-    // to the tag (which revives 'trashed' block_properties rows so
-    // values survive). See history-store.ts removeTagProperty case.
+    // Pair-symmetric with addTagProperty: undo binds the property to the
+    // tag again, and a block's filled field reads as the tag's again (P3:
+    // fields are read from the tags). See history-store.ts removeTagProperty.
     const result = await this.raw.removeTagProperty(tag, propertyId)
     push({ kind: 'removeTagProperty', tag, propertyId })
     return result
@@ -228,16 +229,14 @@ export class RecordedLocalDataService implements LocalDataService {
   removePropertyValue(valueId: string) {
     return this.raw.removePropertyValue(valueId)
   }
-  // Same hands-off treatment as removePropertyValue: not yet routed
-  // through the undo machinery. The user can re-add the property by
-  // re-tagging (for tag-bound props) or via the schema panel; explicit
-  // undo support folds in alongside the broader recorded-data-service
-  // expansion (see audit follow-up).
-  removeBlockProperty(blockId: string, propertyId: string) {
-    return this.raw.removeBlockProperty(blockId, propertyId)
+  // Not undo steps yet: the field's values need a snapshot to come back
+  // (TASKS.md, undo coverage). A hidden tag field comes back, empty, from
+  // the section's tray.
+  hideBlockField(blockId: string, propertyId: string) {
+    return this.raw.hideBlockField(blockId, propertyId)
   }
-  addBlockProperty(blockId: string, propertyId: string) {
-    return this.raw.addBlockProperty(blockId, propertyId)
+  showBlockField(blockId: string, propertyId: string) {
+    return this.raw.showBlockField(blockId, propertyId)
   }
   reorderPropertyValues(propertyId: string, valueIds: string[]) {
     return this.raw.reorderPropertyValues(propertyId, valueIds)
@@ -430,15 +429,15 @@ export class RecordedLocalDataService implements LocalDataService {
   }
 
   async addPropertyValue(
-    propertyId: string,
+    field: FieldAddress,
     value: string,
     refBlockId: string | null,
   ): Promise<PropertyValue> {
-    const result = await this.raw.addPropertyValue(propertyId, value, refBlockId)
+    const result = await this.raw.addPropertyValue(field, value, refBlockId)
     push({
       kind: 'addPropertyValue',
       valueId: result.id,
-      propertyId,
+      field,
       value,
       refBlockId,
     })

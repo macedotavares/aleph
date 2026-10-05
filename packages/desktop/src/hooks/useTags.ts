@@ -54,8 +54,8 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
       // `children:` covers Stage 2's template-seeding side-effect (the
       // tag's default-content tree gets deep-copied onto this block
       // when the target was empty); without it, the new children only
-      // appear after a full reload. `properties:` covers schema-seeded
-      // property rows.
+      // appear after a full reload. `properties:` covers the fields the
+      // tag gives the block, read from its schema.
       bump([
         `children:${blockId}`,
         `properties:${blockId}`,

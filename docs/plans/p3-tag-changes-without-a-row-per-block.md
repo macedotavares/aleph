@@ -8,7 +8,31 @@ set-based SQL for the per-block work that stays. `TASKS.md` adds deleting a
 tag, which scans every block's text once per carrier. The phase's goal: "a
 read or a write costs what it touches." Planned 2026-10-05.
 
-**Status: planned.** Builds on your go.
+**Status: shipped 2026-10-05.** As planned, with what the build found:
+
+- The template broadcast's growth was the full-text index. Each inserted
+  row was a commit of its own and an FTS5 entry through a trigger, about
+  25 µs each, against well under one for rows indexed in bulk. The
+  broadcast (`services/template-broadcast.ts`) runs in one transaction,
+  inserts in two statements with both indexes' triggers at rest, and
+  indexes the new rows in one statement per index (`services/full-text.ts`);
+  V35 gave `blocks_fts`'s triggers the pause V31 gave Cmd+F's, and fires its
+  update trigger on `content` alone. A new copy goes right after the copy
+  of the Template row before it, or first: the same place as before for a
+  row added at the top, the middle or the end.
+- An Extends change and a deletion asked each block for its box even when
+  no tag sets tasks; with no `tag_tasks` row they ask nothing, and an
+  Extends change seeds Templates only when some tag up the lineages has one.
+- Trashing the definition a task setting maps onto leaves the setting naming
+  options that are gone, settled only at the second save. It predates P3
+  (filed in `TASKS.md`); `kept-index.test.ts`'s trashed-definition case uses
+  a field of its own.
+
+At 25,000 blocks (`pnpm test:perf`, 2026-10-05): binding a field and an
+Extends change under a millisecond at N and 2N, their saves as cheap as a
+one-row edit's; a Template row over 17,500 blocks 217 ms (5.7 s before);
+deleting a tag with 7,500 carriers 671 ms (12.2 s), linear; a load 0.96 s; a
+block's properties read 26 µs.
 
 ## Answered (Miguel, 2026-10-05)
 

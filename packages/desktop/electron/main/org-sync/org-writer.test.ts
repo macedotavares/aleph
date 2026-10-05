@@ -13,16 +13,20 @@ import { openDatabase } from '../db/index.js'
 import {
   addPropertyValue,
   addTag,
+  addTagProperty,
   createBlock,
   createPropertyDefinition,
   deleteTag,
   getBlockProperties,
   getOrCreateDate,
+  hideBlockField,
   removePropertyValue,
   removeTag,
+  removeTagProperty,
   renameTag,
   setBlockNote,
   setTaskState,
+  showBlockField,
   updateBlock,
   updatePropertyDefinition,
   updateTagPropertyRequired,
@@ -255,7 +259,7 @@ describe('a save that reads what changed writes what a full render writes', () =
   it('after values, and a value written as its own line', () => {
     return withWorkspace((ctx, check) => {
       const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS)!
-      addPropertyValue(ctx, status.id, 'Done', DONE)
+      addPropertyValue(ctx, status, 'Done', DONE)
       check('a ref value')
       removePropertyValue(ctx, status.values[0]!.id)
       check('a value removed')
@@ -284,6 +288,22 @@ describe('a save that reads what changed writes what a full render writes', () =
     })
   })
 
+  it('after a field hidden, renamed while hidden, made to collide, and shown (P3)', () => {
+    return withWorkspace((ctx, check) => {
+      hideBlockField(ctx, WRITE, STATUS)
+      check('hidden')
+      updatePropertyDefinition(ctx, STATUS, { name: 'state' })
+      check('renamed while hidden')
+      updatePropertyDefinition(ctx, DIRECTOR, { name: 'State' })
+      check('a slug collision while hidden')
+      removeTag(ctx, WRITE, 'task')
+      check('the tag off, the mark kept')
+      addTag(ctx, WRITE, 'task')
+      showBlockField(ctx, WRITE, STATUS)
+      check('shown')
+    })
+  })
+
   it('after a search node made and its query changed', () => {
     return withWorkspace((ctx, check) => {
       setSearchQuery(ctx, SEARCH, { filter: { kind: 'relation', target: PERSON } } as never)
@@ -292,6 +312,33 @@ describe('a save that reads what changed writes what a full render writes', () =
       setBlockKind(ctx, row.block.id, 'search')
       check('kind')
     })
+  })
+})
+
+describe('a tag change writes what it touches (P3)', () => {
+  it('a binding renders the tag\'s own headings alone, however many blocks carry it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      for (const id of [PROJECT, STEP, DETAIL, PERSON, MENTION, FILM]) addTag(ctx, id, 'task')
+      const writer = new OrgWriter(db)
+      writer.install()
+      writer.render()
+      addTagProperty(ctx, 'task', DIRECTOR)
+      const saved = writer.render()
+      expect(saved.text).toBe(serializeWorkspace(db))
+      // The definition's heading and its new line in Fields. Before P3 each
+      // of the seven blocks carrying #task took an empty row and rendered.
+      expect(saved.rendered).toBeLessThanOrEqual(3)
+      removeTagProperty(ctx, 'task', DIRECTOR)
+      expect(writer.render().rendered).toBeLessThanOrEqual(3)
+      writer.uninstall()
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -348,10 +395,13 @@ describe('a random walk over the same operations', () => {
         },
         () => {
           const rows = getBlockProperties(ctx, pick(live())).filter(p => p.propertyId === STATUS)
-          if (rows.length > 0) addPropertyValue(ctx, rows[0]!.id, pick(['Todo', 'Done']), pick([TODO, DONE]))
+          if (rows.length > 0) addPropertyValue(ctx, rows[0]!, pick(['Todo', 'Done']), pick([TODO, DONE]))
         },
         () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'status']) }),
         () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
+        () => hideBlockField(ctx, pick(live()), STATUS),
+        () => showBlockField(ctx, pick(live()), STATUS),
+        () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'note', DIRECTOR),
       ]
       for (n = 0; n < 2000; n++) {
         // A statement's native memory goes back when the process yields, as

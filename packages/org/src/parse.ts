@@ -126,6 +126,7 @@ interface Accum {
   propValuesMode: string | null
   propSuggest: boolean | null
   requiredIds: string[]
+  hiddenKeys: string[]
   kind: string | null
   queryJson: string | null
   templateTag: string | null
@@ -159,6 +160,7 @@ function emptyAccum(): Accum {
     propValuesMode: null,
     propSuggest: null,
     requiredIds: [],
+    hiddenKeys: [],
     kind: null,
     queryJson: null,
     templateTag: null,
@@ -203,6 +205,7 @@ export function parse(content: string): OrgBlock[] {
       propValuesMode: cur.propValuesMode,
       propSuggest: cur.propSuggest,
       requiredIds: cur.requiredIds,
+      hiddenKeys: cur.hiddenKeys,
       kind: cur.kind,
       queryJson: cur.queryJson,
       templateTag: cur.templateTag,
@@ -315,6 +318,14 @@ export function parse(content: string): OrgBlock[] {
         // container is its natural scope.
         cur.requiredIds = t
           .slice(':REQUIRED:'.length)
+          .trim()
+          .split(/\s+/u)
+          .filter(x => x.length > 0)
+      } else if (t.startsWith(':HIDDEN:')) {
+        // The tag fields taken off this block, by their drawer keys
+        // (docs/plans/p3-tag-changes-without-a-row-per-block.md).
+        cur.hiddenKeys = t
+          .slice(':HIDDEN:'.length)
           .trim()
           .split(/\s+/u)
           .filter(x => x.length > 0)

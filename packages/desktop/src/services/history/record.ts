@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, PromotedAdhocKey, TagTaskSetting, TaskState } from '@aleph/shared'
+import type { BlockWithPlacement, FieldAddress, PromotedAdhocKey, TagTaskSetting, TaskState } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { bridgeBump } from '../data-version-bridge.js'
@@ -101,16 +101,15 @@ export async function recordDissolveLibraryNode(blockId: string): Promise<void> 
  * uses. No new `Command` kind is needed — the store already inverts every
  * piece of a tag delete:
  *
- *   removeTagProperty → addTagProperty   (re-seeds the per-block rows,
- *                                         flipping 'trashed' back to 'tag')
+ *   removeTagProperty → addTagProperty   (the binding back: the carriers
+ *                                         read the field again, P3)
  *   removeTag         → addTag
  *   trashBlock        → restoreBlock
  *
  * The ORDER is load-bearing. Undo replays inverses in reverse, so pushing
  * bindings → carriers → tag block means undo runs restore → re-tag → re-bind.
- * `addTagProperty` seeds rows on blocks that CURRENTLY carry the tag, so the
- * tags have to be back before the bindings are; the other order silently
- * restores a schema onto nothing.
+ * `addTagProperty` binds under the tag block's `Fields`, so the block has to
+ * be back before the bindings are; the other order makes a second tag block.
  */
 export async function recordDeleteTag(tag: string): Promise<void> {
   const removed = await svc().deleteTag(tag)
@@ -155,7 +154,7 @@ export async function recordSetTagTask(tagId: string, setting: TagTaskSetting | 
 
 export async function recordRemovePropertyValue(
   valueId: string,
-  propertyId: string,
+  field: FieldAddress,
   value: string,
   refBlockId: string | null,
 ): Promise<void> {
@@ -163,7 +162,7 @@ export async function recordRemovePropertyValue(
   historyStore.run({
     kind: 'removePropertyValue',
     valueId,
-    propertyId,
+    field,
     value,
     refBlockId,
   })

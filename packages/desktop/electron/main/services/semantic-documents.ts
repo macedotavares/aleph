@@ -138,7 +138,6 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
          FROM block_properties bp
          JOIN block_property_values v ON v.property_id = bp.id
          LEFT JOIN blocks r ON r.id = v.ref_block_id
-        WHERE bp.source != 'trashed'
         ORDER BY bp.block_id, bp.key, v.position`,
     )
     .all() as Array<{ block_id: string; key: string; value: string; ref_content: string | null }>

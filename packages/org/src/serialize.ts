@@ -54,6 +54,7 @@ function isEmptyCalendarSubtree(
   if (data.clonedCanonical.has(blockId)) return false
   if ((data.tags.get(blockId)?.length ?? 0) > 0) return false
   if ((data.blockProps.get(blockId)?.length ?? 0) > 0) return false
+  if (data.hiddenFields.has(blockId)) return false
 
   const kids = data.children.get(blockId)
   if (kids === undefined) return true
@@ -155,6 +156,10 @@ function renderBlock(blockId: string, data: SerializeData): string {
   if (required !== undefined && required.length > 0) {
     out.push(`:REQUIRED: ${required.join(' ')}\n`)
   }
+  // The tag fields × took off this block, by their drawer keys, before the
+  // values (docs/plans/p3-tag-changes-without-a-row-per-block.md).
+  const hidden = data.hiddenFields.get(blockId)
+  if (hidden !== undefined && hidden.length > 0) out.push(`:HIDDEN: ${hidden.join(' ')}\n`)
   // One line per VALUE: a multi-value property repeats its key. Joining
   // them onto one line is lossy for free text containing whitespace.
   for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)

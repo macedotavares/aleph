@@ -1,4 +1,4 @@
-import type { AddedTag, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -142,17 +142,20 @@ export type Command =
       before: SearchQuery | null
       after: SearchQuery | null
     }
+  // A value added to a field, or taken off it. The field is named by its
+  // address, so a redo or an undo that adds the value again finds the field
+  // whether its row still exists or not (P3).
   | {
       kind: 'addPropertyValue'
       valueId: string
-      propertyId: string
+      field: FieldAddress
       value: string
       refBlockId: string | null
     }
   | {
       kind: 'removePropertyValue'
       valueId: string
-      propertyId: string
+      field: FieldAddress
       value: string
       refBlockId: string | null
     }

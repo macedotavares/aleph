@@ -26,6 +26,7 @@ import type {
   Block,
   BlockKind,
   BlockProperty,
+  FieldAddress,
   BlockReferences,
   BlockTag,
   BlockWithPlacement,
@@ -568,11 +569,11 @@ export async function getBlockProperties(blockId: string): Promise<BlockProperty
 }
 
 export async function addPropertyValue(
-  propertyId: string,
+  field: FieldAddress,
   value: string,
   refBlockId: string | null,
 ): Promise<PropertyValue> {
-  return invoke<PropertyValue>('add_property_value', { propertyId, value, refBlockId })
+  return invoke<PropertyValue>('add_property_value', { field, value, refBlockId })
 }
 
 export async function rebindPropertyValueRef(
@@ -587,12 +588,12 @@ export async function removePropertyValue(valueId: string): Promise<void> {
   return invoke<void>('remove_property_value', { valueId })
 }
 
-export async function removeBlockProperty(blockId: string, propertyId: string): Promise<void> {
-  return invoke<void>('remove_block_property', { blockId, propertyId })
+export async function hideBlockField(blockId: string, propertyId: string): Promise<void> {
+  return invoke<void>('hide_block_field', { blockId, propertyId })
 }
 
-export async function addBlockProperty(blockId: string, propertyId: string): Promise<void> {
-  return invoke<void>('add_block_property', { blockId, propertyId })
+export async function showBlockField(blockId: string, propertyId: string): Promise<void> {
+  return invoke<void>('show_block_field', { blockId, propertyId })
 }
 
 export async function reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void> {

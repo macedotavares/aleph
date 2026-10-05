@@ -32,6 +32,7 @@ import { statement } from '../db/statements.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './tag-lineage.js'
+import { ensureFieldRow, fieldRowId } from './tag-fields.js'
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -208,17 +209,13 @@ export function snapshotField(db: Database, blockId: string, defId: string): Tas
   }
 }
 
-/** The field's row on the block, made if the block has none yet. */
-function ensureFieldRow(db: Database, blockId: string, defId: string, now: number): string {
-  const existing = fieldRowOf(db, blockId, defId)
-  if (existing !== null) return existing
-  const id = randomUUID()
-  const key = contentOf(db, defId) ?? ''
-  db.prepare(
-    'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
-      "VALUES (?, ?, ?, '', 'tag', ?, ?, ?)",
-  ).run(id, blockId, key, defId, now, now)
-  return fieldRowOf(db, blockId, defId) ?? id
+/**
+ * The field's row on the block, made if the block has none yet, by the rule
+ * every first value follows (./tag-fields.ts): under the id the empty field
+ * reads with.
+ */
+function fieldRowFor(db: Database, blockId: string, defId: string, now: number): string {
+  return ensureFieldRow(db, { id: fieldRowId(blockId, defId), blockId, propertyId: defId }, now)
 }
 
 /** Take a field's values off, trashing the value blocks only they used. */
@@ -249,7 +246,7 @@ function newValueBlock(db: Database, content: string, now: number): string {
 /** Set the mapped field to Done or Not done. A no-op when it already reads so. */
 function setField(db: Database, blockId: string, m: Mapping, done: boolean, now: number): void {
   if (fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, m.todo!.id))) return
-  const rowId = ensureFieldRow(db, blockId, m.fieldId, now)
+  const rowId = fieldRowFor(db, blockId, m.fieldId, now)
   if (m.boolean) {
     const text = done ? 'true' : 'false'
     const values = valuesOf(db, rowId)
@@ -278,7 +275,7 @@ function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string)
 
 /** Put a field back as a snapshot found it: the undo of a tick or an untick. */
 export function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): void {
-  const rowId = ensureFieldRow(db, snap.blockId, snap.propertyId, now)
+  const rowId = fieldRowFor(db, snap.blockId, snap.propertyId, now)
   clearValues(db, rowId, now)
   snap.values.forEach((v, i) => {
     if (v.refBlockId !== null) {
@@ -383,6 +380,9 @@ export function reconcileBoxes(
 ): { boxes: TaskBoxChange[]; fields: TaskFieldSnapshot[] } {
   const boxes: TaskBoxChange[] = []
   const fields: TaskFieldSnapshot[] = []
+  // No block was a task by its tags, and no tag makes one: nothing to give
+  // or take, and nothing to ask of each block.
+  if (!anyTagTask(db) && [...before.values()].every(was => !was)) return { boxes, fields }
   for (const [blockId, wasTask] of before) {
     const rule = blockTaskRule(db, blockId)
     const state = taskStateOf(db, blockId)
@@ -409,8 +409,16 @@ export function reconcileBoxes(
 /** Each block's makes-task answer now, for `reconcileBoxes` after a change. */
 export function makesTaskNow(db: Database, blockIds: Iterable<string>): Map<string, boolean> {
   const out = new Map<string, boolean>()
-  for (const id of new Set(blockIds)) out.set(id, blockTaskRule(db, id).makesTask)
+  // With no tag setting tasks, no block is one by its tags, and a change
+  // reaching many blocks asks nothing of each (P3).
+  const any = anyTagTask(db)
+  for (const id of new Set(blockIds)) out.set(id, any && blockTaskRule(db, id).makesTask)
   return out
+}
+
+/** Whether any tag has a task setting at all. Without one, no block is a task by its tags. */
+export function anyTagTask(db: Database): boolean {
+  return statement(db, 'SELECT 1 FROM tag_tasks LIMIT 1').get() !== undefined
 }
 
 /**
