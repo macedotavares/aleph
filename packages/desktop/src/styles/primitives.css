@@ -1436,35 +1436,21 @@
 }
 
 /* --- Schema section chrome -----------------------------------------------
-   Sticks below the frosted titlebar band so it stays legible at every depth
-   of the section — including a hoisted tag, where the breadcrumb below it
-   changes but the answer to "which half of Schema is this?" should not have
-   to be re-derived. */
-.schema-switcher {
-  position: sticky;
-  /* Zero. `.app-main` carries the chrome clearance as padding, and a sticky
-     child is offset from its scroll container's CONTENT box — which already
-     starts below the band. Setting `--chrome-band` here pushed the switcher a
-     further 52px down, over the first two rows. */
-  top: 0;
-  z-index: 5;
-  padding-block: var(--space-3);
-  /* Matches `.app-layout`, so rows pass under an opaque strip the same
-     colour as the page. */
-  background: var(--color-bg);
+   The section's title and, on its line, aligned right, the switcher that
+   names the half (2026-10-05). At the section's top level only: a tag's or a
+   property's page names Schema › Tags or Schema › Properties in its
+   breadcrumbs. It scrolls with the title. */
+.schema-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  /* The title's own 8px below it, kept for the pair. */
+  margin-bottom: var(--space-4);
 }
 
-/* The 8px between the frosted band and where content starts. The band is
-   translucent and the switcher sticks below that gap, so without this a
-   scrolled row shows through the sliver between them. */
-.schema-switcher::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: calc(var(--chrome-inset) - var(--chrome-band));
-  background: var(--color-bg);
+.schema-header .section-title {
+  margin-bottom: 0;
 }
 
 /* --- Library filter (O7) -------------------------------------------------

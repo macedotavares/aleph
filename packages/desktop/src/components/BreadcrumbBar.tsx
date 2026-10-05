@@ -3,10 +3,12 @@ import { ANCHOR_LABELS,
   DAYS_BLOCK_ID,
   NON_NAVIGABLE_ANCHOR_IDS,
   PROPERTIES_BLOCK_ID,
+  SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
   displayTagName,
 } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
 import { formatPropertyName } from '../lib/property-display.js'
@@ -87,10 +89,16 @@ interface BreadcrumbBarProps {
 }
 
 export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext }: BreadcrumbBarProps) {
-  // ROOT and SCHEMA are internal anchors, never user-visible. Filter them out
-  // defensively in case one leaks through the navigation stack — but
-  // preserve the original index so onNavigate still pops the correct
-  // ancestor from `hoistStack`.
+  const { navigateToSection } = useNavigationContext()
+  // ROOT and SCHEMA are left out of every path (the outliner roots at Tags or
+  // Properties). Filter them out defensively in case one leaks through the
+  // navigation stack — but preserve the original index so onNavigate still
+  // pops the correct ancestor from `hoistStack`.
+  //
+  // A tag's or a property's page names its section first, Schema › Tags,
+  // where the Schema switcher used to say it (2026-10-05). The crumb opens
+  // the section where it lands, on Tags.
+  const inSchema = rootId === TAGS_BLOCK_ID || rootId === PROPERTIES_BLOCK_ID
   const visible = hoistStack
     .map((blockId, index) => ({ blockId, index }))
     .filter((c) => !NON_NAVIGABLE_ANCHOR_IDS.has(c.blockId))
@@ -108,6 +116,18 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext 
 
   return (
     <nav className="breadcrumb-bar">
+      {inSchema && visible.length > 0 && (
+        <span className="breadcrumb-segment">
+          <button
+            className="breadcrumb-crumb"
+            onClick={() => navigateToSection('schema', { resetToRoot: true })}
+            title={ROOT_LABELS[SCHEMA_BLOCK_ID]}
+          >
+            {ROOT_LABELS[SCHEMA_BLOCK_ID]}
+          </button>
+          <span className="breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
+        </span>
+      )}
       {visible.map((c) => {
         // Calendar day node lives at hoistStack[3]: Days > year > month > day.
         const isDayCrumb = isCalendar && c.index === 3

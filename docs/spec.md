@@ -1107,10 +1107,12 @@ capture into.
 ### 6.5 Schema
 
 The workspace's configuration home, and the parent of Tags and Properties.
-The app shows it as one section, titled "Schema" above a segmented control,
-Tags | Properties, that stays at every depth inside it. It lands on Tags, and
-a change of segment is a step in Back and Forward. Schema itself is never a
-breadcrumb or a row.
+The app shows it as one section, titled "Schema", with a segmented control,
+Tags | Properties, on the title's line, aligned right. It lands on Tags, and
+a change of segment is a step in Back and Forward. A tag's or a property's
+page has no switcher; its breadcrumbs start Schema › Tags or Schema ›
+Properties, and the Schema crumb opens the section (since 2026-10-05). Schema
+is never a row, and never the root of an outline.
 
 Definitions are written from the index, and containers are known by
 `:KIND:` (§18.1). Schema blocks stay out
@@ -2030,8 +2032,9 @@ press deletes the row.
 
 Cmd+Z undoes; Cmd+Shift+Z and Cmd+Y redo (§11.6).
 
-Not built: Cmd+D to duplicate (the menu's "Duplicate" is disabled),
-Cmd+Home and Cmd+End, and a second Cmd+A that selects every row.
+Not built: Cmd+D to duplicate (planned with the clipboard's rows; the row
+menu takes a Duplicate entry when it is built), Cmd+Home and Cmd+End, and a
+second Cmd+A that selects every row.
 
 ### 11.5 Split and Merge Semantics
 
@@ -2299,8 +2302,8 @@ allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
 Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
 block · Turn into Fields / Turn into Template · Show in graph · Delete block
-/ Delete N blocks / Remove from search. "Complete" and "Duplicate" show,
-disabled. The browser's own context menu never appears.
+/ Delete N blocks / Remove from search. The browser's own context menu
+never appears.
 
 ### 11.14 References
 

@@ -273,16 +273,6 @@ export function BlockContextMenu({
           <span className="block-context-menu-label">Show in graph</span>
         </button>
       )}
-      {(['Complete', 'Duplicate'] as const).map((label) => (
-        <button
-          key={label}
-          className="block-context-menu-item"
-          disabled
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          <span className="block-context-menu-label">{label}</span>
-        </button>
-      ))}
       <div className="block-context-menu-divider" />
       <button
         className="block-context-menu-item destructive"

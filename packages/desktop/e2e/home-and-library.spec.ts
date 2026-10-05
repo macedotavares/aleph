@@ -78,7 +78,7 @@ test('the sidebar keeps Home, Calendar and Graph; the Library and Schema open fr
     await gotoSection(page, 'Library')
     await expect(page.locator('.section-title')).toHaveText('Library')
     await expect(page.locator('.sidebar-item--active')).toHaveCount(0)
-    // Schema has a title of its own now, above the switcher.
+    // Schema has a title of its own, with the switcher on its line.
     await gotoSection(page, 'Schema')
     await expect(page.locator('.section-title')).toHaveText('Schema')
     await expect(page.locator('.schema-switcher')).toBeVisible()

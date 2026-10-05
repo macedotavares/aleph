@@ -310,7 +310,7 @@ function CalendarSection() {
 // is held still for the other half of it). Its one prop is a ref, which
 // never changes; what it shows comes from contexts.
 const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
-  const { view, activeSection, navigateToSection } = useNavigationContext()
+  const { view, navigateToSection } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)
   const { bump } = useDataVersion()
@@ -488,15 +488,17 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
 
   return (
     <>
-      {/* The section's name, as Home and the Library show theirs: at its top
-          level only, where a section view is what is open. It names the
-          section; the switcher below names the half, so neither repeats. */}
+      {/* The section's name, as Home and the Library show theirs, and on the
+          same line the switcher that names the half: at the section's top
+          level only. A tag's or a property's page says where it is in its
+          breadcrumbs, which start Schema › Tags or Schema › Properties
+          (2026-10-05, overruling the Schema plan's D2 and D3). */}
       {view.type === 'section' && view.section === 'schema' && (
-        <div className="section-title">{SECTION_LABELS.schema}</div>
+        <div className="schema-header">
+          <div className="section-title">{SECTION_LABELS.schema}</div>
+          <SchemaSwitcher />
+        </div>
       )}
-      {/* Fixed chrome: present at every depth inside Schema, so drilling into
-          a tag still shows which half of the configuration it belongs to. */}
-      {activeSection === 'schema' && <SchemaSwitcher />}
       {body}
       {(graphShowing || graphKept) && (
         <div className="graph-keeper" data-showing={graphShowing ? 'true' : 'false'}>
