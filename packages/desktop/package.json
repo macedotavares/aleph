@@ -7,8 +7,8 @@
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
-    "build": "tsc && vite build",
-    "dev": "vite",
+    "build": "tsc && electron-vite build",
+    "dev": "electron-vite dev",
     "dist": "electron-vite build && electron-builder --mac",
     "electron:build": "electron-vite build",
     "electron:dev": "electron-vite dev",

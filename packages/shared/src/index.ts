@@ -1,5 +1,4 @@
 export * from './types/block.js'
-export * from './types/commands.js'
 export * from './types/graph.js'
 export * from './types/property-capabilities.js'
 export * from './types/search.js'
