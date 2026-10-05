@@ -582,6 +582,12 @@ export function createPlacement(
     parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId as string)
   if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
   assertNotIntoLibrary(null, parentId)
+  // A clone dropped into its own subtree would place the block inside
+  // itself, as a move or a mention there would (both refuse it): cut off
+  // from every root, and a cycle every walk down the tree has to survive.
+  if (parentId !== null && isInsideItself(ctx.db, blockId, parentId)) {
+    throw AppError.invalidInput('a block cannot be placed inside itself')
+  }
   const now = nowMs()
   const placementId = randomUUID()
   const reference = isReference ?? false

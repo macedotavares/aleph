@@ -51,9 +51,16 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
   // in the template). For each source node, look up copies in the data
   // and cascade-trash the safe ones.
   const frontier: string[] = [sourceId]
+  // A block placed inside its own subtree (a clone, or a placement line an
+  // edit outside Aleph wrote there) makes the subtree a cycle. Without this,
+  // the walk went round it for ever and its frontier grew until the process
+  // ran out of memory.
+  const seen = new Set<string>()
   for (;;) {
     const src = frontier.pop()
     if (src === undefined) break
+    if (seen.has(src)) continue
+    seen.add(src)
 
     // Collect source children so we can recurse into them next.
     const srcChildren = db
