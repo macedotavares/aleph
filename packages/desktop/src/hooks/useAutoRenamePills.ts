@@ -2,6 +2,7 @@ import { useContext, useEffect } from 'react'
 import { DataVersionContext } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
+import { contentToPlainText } from '../lib/render-links.js'
 
 // Keep inline-link pills in `el` in sync with their target blocks' current
 // content. A pill is considered "default-labeled" when its text matches the
@@ -62,7 +63,10 @@ export function useAutoRenamePills(
       }).catch(() => {})
       localDataService.getBlock(id).then(block => {
         if (cancelled) return
-        const newContent = block?.content ?? ''
+        // A pill's label is its target's text as plain text, the way the
+        // main process writes it (`flattenOrgLabel`): links as their labels,
+        // inline code as its text (C2).
+        const newContent = contentToPlainText(block?.content ?? '')
         if (!newContent) return
         const pills = el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)
         const prev = lastSeen.get(id)

@@ -210,3 +210,14 @@ it('trims whitespace around a sole-link heading, and only there', () => {
   expect(sole!.content).toBe('[[id:aa000000-0000-4000-a000-000000000001][Alpha]]')
   expect(mixed!.content).toBe('mentions [[id:aa000000-0000-4000-a000-000000000001][Alpha]]')
 })
+
+// Inline code (C2, docs/plans/code-and-type.md) is heading text: the markers
+// and the writer's zero-width escapes come back as written, before the tags.
+describe('inline code in a heading', () => {
+  it('reads the text as written', () => {
+    const text = 'run ~npm install~ and foo​~bar~​s, =v=, ~a​~ b~'
+    const [block] = parse(`* TODO ${text}  :tag:\n`)
+    expect(block!.content).toBe(text)
+    expect(block!.tags).toEqual(['tag'])
+  })
+})

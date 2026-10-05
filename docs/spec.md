@@ -678,7 +678,15 @@ A block's text is Org heading text: plain text, with links inside it.
   browser on Cmd+click, which its tooltip says. A typed address becomes a
   link once its word ends (a space, Enter, or leaving the row); a pasted
   one at once. It stays plain text in the file.
-- **Inline markup** (`*bold*`, `/italic/`, `=code=`) is not built.
+- **Inline code** is `~code~`, Org's own markup, drawn in the code face on a
+  faint ground. Text typed between two backticks becomes code as the closing
+  backtick is typed; Cmd+E toggles it on a selection. `=verbatim=` from
+  Emacs reads as code and keeps its marker. Where Org's rule would read the
+  text otherwise (code beside a letter, `~x~` typed as text), a zero-width
+  space goes in, Org's escape. Inside code, typing stays text: no link, no
+  menu. Plain-text surfaces (a pill's label, breadcrumbs, search) read code
+  as its text (C2, `docs/plans/code-and-type.md`).
+- **Other inline markup** (`*bold*`, `/italic/`) is not built.
 
 Heading text never holds a line break; a paste of several lines becomes
 several rows.

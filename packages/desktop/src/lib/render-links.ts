@@ -12,7 +12,16 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-import { UNTITLED_SEARCH_LABEL, isImageFileName, unescapeOrgLabel } from '@aleph/shared'
+import {
+  UNTITLED_SEARCH_LABEL,
+  findBacktickSpans,
+  isImageFileName,
+  readInline,
+  unescapeOrgLabel,
+  writeInline,
+  type InlinePiece,
+  type OrgCodeMark,
+} from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { IS_MAC } from './keys.js'
 
@@ -114,6 +123,8 @@ interface LinkToken {
   type: 'link'
   id: string
   label: string
+  /** The link as written, for a writer that puts it back. */
+  raw: string
 }
 
 /** `[[file:assets/…][label]]` — an attachment (docs/plans/attachments.md). */
@@ -121,6 +132,7 @@ interface FileToken {
   type: 'file'
   path: string
   label: string
+  raw: string
 }
 
 interface TextToken {
@@ -128,15 +140,29 @@ interface TextToken {
   value: string
 }
 
-type Token = LinkToken | FileToken | TextToken
+/** Inline code (C2, docs/plans/code-and-type.md): `~code~` in the file. */
+interface CodeToken {
+  type: 'code'
+  value: string
+  mark: OrgCodeMark
+}
+
+type Token = LinkToken | FileToken | TextToken | CodeToken
 
 // Walk content and split into a flat list of top-level tokens. A link's
 // label is recursively flattened to plain text — nested inner links lose
 // their styling, since the outer link already represents the reference.
+// The text between links is read for inline code, with the links' brackets
+// as its neighbours, as Org reads it (`readInline`).
 function tokenize(content: string): Token[] {
   const out: Token[] = []
   let i = 0
   let textStart = 0
+  const pushText = (from: number, to: number) => {
+    for (const piece of readInline(content, from, to)) {
+      out.push(piece.kind === 'code' ? { type: 'code', value: piece.text, mark: piece.mark } : { type: 'text', value: piece.text })
+    }
+  }
 
   while (i < content.length) {
     const isId = content.startsWith('[[id:', i)
@@ -175,21 +201,64 @@ function tokenize(content: string): Token[] {
       i++
       continue
     }
-    if (textStart < i) out.push({ type: 'text', value: content.slice(textStart, i) })
+    if (textStart < i) pushText(textStart, i)
     const target = content.slice(i + headLen, idEnd)
     const rawLabel = content.slice(labelStart, j)
     const label = unescapeOrgLabel(flattenLabel(rawLabel))
-    out.push(isId ? { type: 'link', id: target, label } : { type: 'file', path: target, label })
+    const raw = content.slice(i, j + 2)
+    out.push(isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw })
     i = j + 2
     textStart = i
   }
 
-  if (textStart < content.length) out.push({ type: 'text', value: content.slice(textStart) })
+  if (textStart < content.length) pushText(textStart, content.length)
   return out
 }
 
 function flattenLabel(content: string): string {
-  return tokenize(content).map((t) => (t.type === 'text' ? t.value : t.label)).join('')
+  return tokenize(content).map((t) => (t.type === 'text' || t.type === 'code' ? t.value : t.label)).join('')
+}
+
+/** The pieces a writer needs: text, code, and each link as written. */
+export function contentPieces(content: string): InlinePiece[] {
+  return tokenize(content).map((t): InlinePiece =>
+    t.type === 'text'
+      ? { kind: 'text', text: t.value }
+      : t.type === 'code'
+        ? { kind: 'code', text: t.value, mark: t.mark }
+        : { kind: 'raw', text: t.raw },
+  )
+}
+
+/**
+ * Two rows' text as one, for a merge or a paste. Plain concatenation can
+ * undo a code span at the seam: `~a~` followed by `b` is text in Org, so the
+ * pieces are written again together (`writeInline`).
+ */
+export function joinContent(...contents: string[]): string {
+  return writeInline(contents.flatMap(contentPieces))
+}
+
+/**
+ * Typed or pasted text as a row's content: backticks around a word make it
+ * code, as they do as you type (C2); anything that reads as Org's code
+ * markup stays text.
+ */
+export function textToContent(text: string): string {
+  return writeInline(backtickPieces(text))
+}
+
+/** `text` with its backtick pairs as code: the editor's rule for what is typed. */
+export function backtickPieces(text: string): InlinePiece[] {
+  const out: InlinePiece[] = []
+  let at = 0
+  for (const span of findBacktickSpans(text)) {
+    if (span.start > at) out.push({ kind: 'text', text: text.slice(at, span.start) })
+    out.push({ kind: 'code', text: text.slice(span.start + 1, span.end - 1), mark: '~' })
+    at = span.end
+  }
+  if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })
+  return out
 }
 
 /** The `[[file:…]]` attachments named in `content`, in order. */
@@ -240,6 +309,17 @@ export function contentToPlainText(content: string): string {
 }
 
 /**
+ * The text the editor shows for `content`, character for character: what
+ * caret offsets count. Inline code keeps its two hidden backticks
+ * (`inlineCodeHtml`), which `contentToPlainText` leaves out.
+ */
+export function contentToVisibleText(content: string): string {
+  return tokenize(content)
+    .map((t) => (t.type === 'text' ? t.value : t.type === 'code' ? `\`${t.value}\`` : t.label))
+    .join('')
+}
+
+/**
  * A block's title as plain text, for surfaces that name a block (crumbs,
  * link labels). A search node with no title of its own is named
  * `UNTITLED_SEARCH_LABEL`; every other block reads as its content.
@@ -265,10 +345,23 @@ export function renderLinksHTML(content: string): string {
   return tokenize(content)
     .map((t) => {
       if (t.type === 'text') return linkifyTextToHtml(t.value)
+      if (t.type === 'code') return inlineCodeHtml(t.value, t.mark)
       if (t.type === 'file') return fileChipHtml(t.path, t.label)
       return `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(t.id)}">${escapeHtml(t.label)}</span>`
     })
     .join('')
+}
+
+/**
+ * Inline code drawn in text (C2, docs/plans/code-and-type.md): the code
+ * between two backticks, hidden. The backticks are real characters, drawn
+ * transparent and narrowed to the code's side padding (`.code-mark`), so a
+ * caret stops inside and outside each edge, and a copy holds them.
+ * `data-mark` keeps Org's `=verbatim=` for the writer.
+ */
+export function inlineCodeHtml(text: string, mark: OrgCodeMark): string {
+  const attr = mark === '=' ? ' data-mark="="' : ''
+  return `<code class="inline-code"${attr}><span class="code-mark">\`</span>${escapeHtml(text)}<span class="code-mark">\`</span></code>`
 }
 
 /** The URL an attachment's bytes are served at (electron/main/index.ts:

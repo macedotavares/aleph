@@ -43,9 +43,10 @@ import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
-import { deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, syncAutoLinks } from '../lib/editor-dom.js'
+import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { isModKey } from '../lib/keys.js'
+import { ringRowBell } from '../lib/row-bell.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { useTags } from '../hooks/useTags.js'
 import { useTagWave } from '../hooks/useTagWave.js'
@@ -201,6 +202,9 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
     const el = ref.current
     if (!el) return
+    // Code spans back in shape, and backticks just closed made code, as in
+    // a row (C2).
+    repairInlineCode(el, { event: e.nativeEvent })
     // Detect # query at the caret. Visible text is what the user sees and
     // typed (pills resolve to their labels); offsets line up with the
     // editor-dom helpers used to strip the trigger text on apply.
@@ -219,7 +223,9 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     // A paste is text, whatever it holds; the menu opens on typing alone,
     // and only where a word starts (`findTriggerQuery`).
     const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
-    const trigger = pasted ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el))
+    let trigger = pasted ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el))
+    // Inside code, typing stays text: no menu (C2).
+    if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursor))) trigger = null
     if (trigger?.kind === 'tag') {
       setTagQuery(trigger.query)
       tagAnchorRef.current = trigger.index
@@ -238,6 +244,24 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       saveContent(serialized)
     }, 300)
   }, [blockId, saveContent, closeTag])
+
+  // A composition beside a code span's hidden mark starts on an anchor of
+  // its own, so it shows; the repair waits for its end (C2).
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const onCompositionStart = () => anchorComposition(el)
+    const onCompositionEnd = () => {
+      releaseCompositionAnchors()
+      if (repairInlineCode(el)) linkifyAfterInput(el)
+    }
+    el.addEventListener('compositionstart', onCompositionStart)
+    el.addEventListener('compositionend', onCompositionEnd)
+    return () => {
+      el.removeEventListener('compositionstart', onCompositionStart)
+      el.removeEventListener('compositionend', onCompositionEnd)
+    }
+  }, [])
 
   const handleFocus = useCallback(() => {
     const el = ref.current
@@ -321,6 +345,34 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         return
       }
     }
+    // Cmd+E: inline code, as on the row (C2), a step of its own. A tag's
+    // name is a word, never code.
+    if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') {
+      e.preventDefault()
+      const el = ref.current
+      if (!el) return
+      if (isTagTitle) {
+        ringRowBell(el)
+        return
+      }
+      // The typing before it is a step of its own.
+      settleTextEdit(blockId, serializeEditorDOM(el))
+      if (toggleInlineCode(el) === 'refused') {
+        ringRowBell(el)
+        return
+      }
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      settleTextEdit(blockId, content)
+      void saveContent(content)
+      return
+    }
+    // Beside a code span's hidden mark, Backspace and Delete step across it
+    // first (C2).
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !isModKey(e) && !e.altKey && ref.current) {
+      stepOverCodeMark(ref.current, e.key)
+    }
     // Cmd+Enter → the checkbox, as on the row (O8).
     if (e.key === 'Enter' && isModKey(e)) {
       e.preventDefault()
@@ -373,7 +425,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
     // Cmd+Z / Cmd+Shift+Z are owned by the global handler in App.tsx —
     // contentEditable native undo is suppressed there via preventDefault in
     // the capture phase.
-  }, [tagQuery, tagResults, selectedTagIndex, enterTag, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote, addFirstChild, block?.kind, isTagTitle, isTagBlock, role.role])
+  }, [tagQuery, tagResults, selectedTagIndex, enterTag, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote, addFirstChild, block?.kind, isTagTitle, isTagBlock, role.role, blockId, saveContent])
 
   const handleMouseDown = useLinkClickHoist(
     useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),

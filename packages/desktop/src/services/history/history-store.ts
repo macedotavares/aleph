@@ -2,7 +2,7 @@ import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
 import { getCursorOffset, setCursorAt, setEditorContent } from '../../lib/editor-dom.js'
-import { contentToPlainText } from '../../lib/render-links.js'
+import { contentToVisibleText } from '../../lib/render-links.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { touchedBy } from './touched.js'
 
@@ -416,8 +416,8 @@ function replayedText(cmd: Command, dir: 'undo' | 'redo'): { blockId: string; fr
 
 /** Where the changed stretch ends in `to`'s visible text: after what came back. */
 function changeEnd(from: string, to: string): number {
-  const a = contentToPlainText(from)
-  const b = contentToPlainText(to)
+  const a = contentToVisibleText(from)
+  const b = contentToVisibleText(to)
   let prefix = 0
   while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++
   let suffix = 0

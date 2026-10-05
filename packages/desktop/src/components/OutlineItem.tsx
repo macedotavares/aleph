@@ -58,7 +58,7 @@ import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolv
 import { getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToPlainText, hasLinks, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeFileLink } from '../lib/render-links.js'
+import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeFileLink, textToContent } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
@@ -827,7 +827,9 @@ export function OutlineItem({
         // told where the caret stood: where the paste went in, after the head.
         await historyStore.batch('paste-multi-line', async () => {
           // Save the new content for the current block.
-          const newCurrentContent = head + (lines[0] ?? '')
+          // Joined as pieces, and the pasted lines read as typed text: a
+          // code span at a seam stays code, backticks make code (C2).
+          const newCurrentContent = joinContent(head, textToContent(lines[0] ?? ''))
           if (newCurrentContent !== item.block.content) {
             await localDataService.updateBlock(item.block.id, newCurrentContent, null)
             bump([`block:${item.block.id}`])
@@ -835,9 +837,9 @@ export function OutlineItem({
 
           // Build the list of sibling contents for lines[1..N-1], with tail
           // appended to the last entry.
-          const siblingContents = lines.slice(1)
+          const siblingContents = lines.slice(1).map(textToContent)
           const lastIdx = siblingContents.length - 1
-          siblingContents[lastIdx] = (siblingContents[lastIdx] ?? '') + tail
+          siblingContents[lastIdx] = joinContent(siblingContents[lastIdx] ?? '', tail)
 
           // Walk monotonically through the position space — start between the
           // current block and its next sibling, and after each insert pin the
@@ -861,7 +863,7 @@ export function OutlineItem({
 
           if (lastNewItemId) ctx.requestFocus(lastNewItemId)
           bump([`children:${parentBlockId}`])
-        }, item.block.id, contentToPlainText(head).length)
+        }, item.block.id, contentToVisibleText(head).length)
       } finally {
         isProcessing.current = false
       }
@@ -1039,10 +1041,10 @@ export function OutlineItem({
         // pointed at anywhere else.
         if (!(await canMergeAway(item.block.id))) { ringRowBell(divRef.current); return }
         const prevContent = serializeEditorDOM(prevInfo.el)
-        const mergedContent = prevContent + currentContent
+        const mergedContent = joinContent(prevContent, currentContent)
         // Cursor lands at the join in visible-text space, where prev's
         // visible content ends.
-        const joinOffset = contentToPlainText(prevContent).length
+        const joinOffset = contentToVisibleText(prevContent).length
 
         // Update prev block DOM immediately for instant feedback, and hide
         // this row until the commit that removes it.
@@ -1119,8 +1121,8 @@ export function OutlineItem({
       const nextChildren = await localDataService.getChildren(nextInfo.blockId)
       const currentContent = divRef.current ? serializeEditorDOM(divRef.current) : ''
       const nextContent = serializeEditorDOM(nextInfo.el)
-      const mergedContent = currentContent + nextContent
-      const cursorOffset = contentToPlainText(currentContent).length
+      const mergedContent = joinContent(currentContent, nextContent)
+      const cursorOffset = contentToVisibleText(currentContent).length
 
       // The next row hides until the commit that removes it.
       const showAgain = hideLeavingRow(nextInfo.el)

@@ -9,7 +9,7 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
-import { escapeOrgLabel, unescapeOrgLabel } from '@aleph/shared'
+import { escapeOrgLabel, plainInline, unescapeOrgLabel } from '@aleph/shared'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -114,15 +114,27 @@ function walkFileLink(bytes: Uint8Array, start: number): [number, number, number
 /**
  * Collapse every `[[id:UUID][LABEL]]` — and every `[[file:PATH][LABEL]]`
  * attachment link — recursively, to its plain-text label. Nested links are
- * flattened so the org file emits a single clean label.
+ * flattened so the org file emits a single clean label. Inline code reads as
+ * its text, with no markers (C2, docs/plans/code-and-type.md), found in the
+ * text between links with the links' brackets around it, as the editor
+ * finds it.
  */
 export function flattenOrgLabel(s: string): string {
   const bytes = toBytes(s)
-  const out: number[] = []
+  const parts: string[] = []
+
+  // A stretch between links is ASCII-bounded, so it decodes whole.
+  function pushText(stretch: Uint8Array, afterLink: boolean, beforeLink: boolean): void {
+    const text = fromBytes(stretch)
+    if (text === '') return
+    const from = afterLink ? 1 : 0
+    parts.push(plainInline(`${afterLink ? ']' : ''}${text}${beforeLink ? '[' : ''}`, from, from + text.length))
+  }
 
   function walk(b: Uint8Array): void {
     let i = 0
     let textStart = 0
+    let afterLink = false
     while (i < b.length) {
       const hit = startsWithAt(b, i, ID_PREFIX)
         ? walkLink(b, i)
@@ -131,23 +143,23 @@ export function flattenOrgLabel(s: string): string {
           : null
       if (hit) {
         const [, labelStart, labelEnd] = hit
-        for (let k = textStart; k < i; k++) out.push(b[k]!)
+        pushText(b.subarray(textStart, i), afterLink, true)
         walk(b.subarray(labelStart, labelEnd))
         i = labelEnd + 2
         textStart = i
+        afterLink = true
         continue
       }
       i += 1
     }
-    if (textStart < b.length) {
-      for (let k = textStart; k < b.length; k++) out.push(b[k]!)
-    }
+    pushText(b.subarray(textStart), afterLink, false)
   }
 
   walk(bytes)
   // Inner labels come out whole: a caller that writes the result as a label
-  // escapes it again.
-  return unescapeOrgLabel(fromBytes(new Uint8Array(out)))
+  // escapes it again. (The text pieces have dropped every zero-width space,
+  // a label's escapes with them.)
+  return unescapeOrgLabel(parts.join(''))
 }
 
 /**

@@ -4,6 +4,9 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
+  anchorComposition,
+  caretInInlineCode,
+  charInInlineCode,
   deleteTagQuery,
   deleteVisibleRange,
   insertFileChipAtCursor,
@@ -14,14 +17,19 @@ import {
   insertPillAtCursor,
   linkifyAfterInput,
   elementEndOffsets,
+  releaseCompositionAnchors,
+  repairInlineCode,
   serializeEditorDOM,
   setCursorAt,
   setCursorAtEnd,
   serializeSelection,
   setEditorContent,
   splitAtCursor,
+  stepOverCodeMark,
   syncAutoLinks,
+  toggleInlineCode,
 } from '../lib/editor-dom.js'
+import { joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
@@ -392,6 +400,27 @@ export function useBlockEditor({
     }
   }, [divRef, blockId, saveContent])
 
+  // A composition (an accent's dead key, an input method) beside a code
+  // span's hidden mark starts on an anchor of its own, so what is being
+  // composed shows, and the repair waits for it to end (C2,
+  // `anchorComposition`, `repairInlineCode`). The content was read right
+  // already; only the DOM moves.
+  useEffect(() => {
+    const el = divRef.current
+    if (!el) return
+    const onCompositionStart = () => anchorComposition(el)
+    const onCompositionEnd = () => {
+      releaseCompositionAnchors()
+      if (repairInlineCode(el)) linkifyAfterInput(el)
+    }
+    el.addEventListener('compositionstart', onCompositionStart)
+    el.addEventListener('compositionend', onCompositionEnd)
+    return () => {
+      el.removeEventListener('compositionstart', onCompositionStart)
+      el.removeEventListener('compositionend', onCompositionEnd)
+    }
+  }, [divRef])
+
   const closeSelectionMention = useCallback(() => {
     isSelectionMentionOpenRef.current = false
     setSelectionMention(null)
@@ -500,6 +529,28 @@ export function useBlockEditor({
           setSelectionMention({ start: range.start, end: range.end, label: range.label })
           return
         }
+      }
+
+      // Cmd+E: inline code on the selection, or off the code the caret is
+      // in (C2). A step of its own, after the typing before it.
+      if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault()
+        closeTypingRun()
+        if (toggleInlineCode(el) === 'refused') {
+          ringRowBell(el)
+          return
+        }
+        const content = serializeEditorDOM(el)
+        updateTextEdit(blockId, content, null)
+        settleTextEdit(blockId, content)
+        void saveContent(content)
+        return
+      }
+
+      // Beside a code span's hidden mark, Backspace and Delete step across
+      // it first, and act on the character beyond (C2).
+      if ((e.key === 'Backspace' || e.key === 'Delete') && !isModKey(e) && !e.altKey) {
+        stepOverCodeMark(el, e.key)
       }
 
       if (e.key === 'Enter') {
@@ -688,7 +739,7 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, divRef, closeMention, closeTag, closeTypingRun, selectRowFrom],
+    [ctx, divRef, blockId, closeMention, closeTag, closeTypingRun, saveContent, selectRowFrom],
   )
 
   const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
@@ -704,6 +755,9 @@ export function useBlockEditor({
     // the fact here. ZWSPs are stripped by serializeEditorDOM, so the
     // canonical content stays clean.
     ensureTrailingTextNode(el)
+    // Code spans back in shape, and backticks just closed around text made
+    // code (C2), before anything reads the text.
+    repairInlineCode(el, { event: e.nativeEvent })
     // Mention/tag trigger detection runs against visible text (what the user
     // sees and typed), not the canonical form with `[[id:uuid][...]]`.
     const visible = el.textContent ?? ''
@@ -742,7 +796,9 @@ export function useBlockEditor({
     // menus open on typing alone, and only where a word starts
     // (`findTriggerQuery`).
     const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
-    const trigger = prefix > 0 || pasted ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el))
+    let trigger = prefix > 0 || pasted ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el))
+    // Inside code, typing stays text: no menu (C2).
+    if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursorOffset))) trigger = null
     if (trigger?.kind === 'tag') {
       setTagQuery(trigger.query)
       tagAnchorRef.current = trigger.index
@@ -856,8 +912,10 @@ export function useBlockEditor({
         // A single row takes several lines as one, joined by spaces.
         const text = (lines.length === 1 ? lines[0] : lines.filter((l) => l.trim() !== '').join(' ')) ?? ''
         // Canonical link syntax — what a copy of a pill or a chip holds —
-        // lands live (A3), persisted the way a picked mention is.
-        if (text.includes('[[id:') || text.includes('[[file:')) {
+        // lands live (A3), persisted the way a picked mention is. Inside
+        // code it is text, as everything typed there is (C2).
+        const inCode = caretInInlineCode(el, getCursorOffset(el))
+        if (!inCode && (text.includes('[[id:') || text.includes('[[file:'))) {
           insertContentAtCursor(el, text)
           if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
           const content = serializeEditorDOM(el)
@@ -892,7 +950,8 @@ export function useBlockEditor({
       }
       const { head, tail } = splitAtCursor(el)
       const firstLine = lines[0] ?? ''
-      setEditorContent(el, head + firstLine)
+      // Joined as pieces: a code span at the seam stays code (C2).
+      setEditorContent(el, joinContent(head, textToContent(firstLine)))
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
     },
     [divRef, closeTypingRun, handleFilePaste, blockId, saveContent],

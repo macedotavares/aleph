@@ -5,7 +5,7 @@ highlighting; a block has a copy button. In IBM Plex Mono." Your answers the
 same day: code blocks allow line breaks; IBM Plex Mono, yes, "just remember
 to tokenize typography as well. I want it flexible, scalable and efficient."
 
-**Status: C1 shipped 2026-10-05; C2 and C3 planned.** Three stages, one PR each: C1 the type
+**Status: C1 and C2 shipped 2026-10-05; C3 planned.** Three stages, one PR each: C1 the type
 tokens and the code face, C2 inline code, C3 code blocks. The four
 questions at the end were answered the same day: C1 now, then U3c, then C2
 and C3; the type roles as proposed; backticks for inline code; and a code
@@ -88,6 +88,78 @@ backlog's typography entry closes.
   shows it as code too. The parser reads `~…~` and `=…=` back as inline code.
 - **Elsewhere.** Search matches the text inside; copy gives the text with its
   backticks; a link inside inline code stays text.
+
+### C2 design (2026-10-05)
+
+Measured in the packaged app before any code (a scratch probe on a row's
+editor): how the caret moves, where typed text lands, where a click puts the
+caret, and what a copy holds.
+
+**In the editor, a code span keeps its backticks, hidden.** The DOM is
+`<code class="inline-code">` holding a `.code-mark` backtick, the code, and a
+second `.code-mark` backtick. The marks are real characters, drawn
+transparent and narrowed to about 3px (`--tracking-code-mark`), so they are
+the code's side padding. Every caret position then draws where it means:
+before the code, inside its start, inside its end, after it (measured: x =
+445, 448, 473 and 476 around a three-letter span). An arrow steps across each
+mark, so the caret can sit inside or outside each edge, with a visible 3px
+step between. A click on the left or right half of a mark lands on that side.
+A native copy gives `` `npm` `` with no copy handler. The alternative, marks
+at zero font size with CSS padding, broke the drawn caret (U3c) at every mark
+position.
+
+**The structure is the truth; the text order fixes what the browser
+scrambles.** The browser puts a character typed beside a mark inside the
+mark's text node (measured, both edges). After every input outside a
+composition, the editor reads its pieces (text, code, link) from the DOM in
+text order: a character before the opening mark's backtick is before the
+code, one after it is the code's first, and so on. Where the DOM isn't the
+canonical form, it rebuilds it from the pieces and puts the caret back at its
+piece and offset. The same read serializes, so a save mid-composition loses
+nothing. A deletion across an edge keeps the rest of the code as code (the
+missing mark comes back); a code emptied of text goes.
+
+**The keys.** Backspace right after the code deletes its last character,
+and Delete right before it its first: the marks are never deleted alone.
+Backspace at the code's inside start and Delete at its inside end act on the
+text beside the code (a merge of rows at the row's edge, as anywhere else).
+Cmd+E on a selection makes it code, or makes it text again when every
+selected character is code; with the caret inside a code span and no
+selection, it makes that span text. A selection holding a pill or a chip
+can't become code: the row rings its bell. Enter inside code splits it, and
+both rows keep their half as code. Inside code, `@` and `#` open no menu, a
+URL stays text, and a paste lands as text, links included.
+
+**Reading.** One scanner (`packages/shared/src/org-code.ts`), used by the
+editor, the static renderers and `flattenOrgLabel`: Org's own rule for
+`~code~` and `=verbatim=` (a marker after whitespace, the start or `-('"{`,
+no whitespace just inside, a closing marker before whitespace, the end or
+`-.,:!?;'")}[`, the first one that fits), with a zero-width space counted as
+whitespace, as Emacs counts it. `uniorg-parse`, the dev oracle the org
+package already crosschecks against, agrees on every case in the test. A
+pair of backticks in a heading also reads as code: a row typed before C2
+holds them literally (`showoff.org` has one). Links are found first, so code
+never spans a link.
+
+**Writing.** A code span writes as `~code~`, or `=code=` when it was read
+as verbatim, so a file edited in Emacs keeps its markers. Where Org's rule
+would read the text otherwise, a zero-width space goes in, the escape Org's
+manual gives: between a code span and a letter beside it (`foo​~bar~​s`),
+before a marker inside the code that would end it early, between a `[[`
+inside the code (so no scanner reads a link there), and after the first
+marker of text that would read as code where none was meant (`~5~` typed as
+text stays text, in Aleph and in Emacs). The reader drops those spaces, so
+the editor never holds them. Spaces at a code span's edges can't be written
+in Org (`~ x~` isn't code), so they move outside the span when it is saved.
+The writer checks its own output with the reader and escapes until they
+agree; a property test over random runs holds that.
+
+**Plain text.** A pill's label, a breadcrumb, global search and the
+semantic index read code as its text, with no markers (`flattenOrgLabel`,
+`contentToPlainText`). The caret arithmetic that measures the editor's text
+(`contentToVisibleText`) counts the two marks.
+
+**Not in C2.** Notes are a plain text field (O6) and keep no inline code.
 
 ## C3 — Code blocks (L)
 
@@ -191,3 +263,37 @@ tracking or face outside `tokens.css`, every type and icon token used is
 defined, each role is whole, and every size derives from the base and the
 scale. `row-metrics.test.ts` names the new tokens; `search-tag-clause.spec.ts`
 reads a chip's label without the "×".
+
+**C2, inline code** (2026-10-05). As designed above, with what the packaged
+app showed on the way:
+
+- **A composition beside a mark.** Chrome composes into the text node it
+  picks for the caret, and from the code's inside start, from just after
+  the code, and before a code with no text in front, that is a hidden mark,
+  whatever DOM position the caret is given (measured with CDP's
+  composition): an accent's dead key, or a whole input-method composition,
+  would be drawn transparent until committed. At `compositionstart` the
+  caret moves onto a zero-width anchor on its side of the mark (measured:
+  the composition then lands there and shows), and at `compositionend` the
+  anchor's space goes and the repair runs.
+- **The line's height.** At the code role's line height (1.5) a row with
+  code stood 0.2px taller than a plain one (26.70 against 26.50); inline
+  code takes `--leading-none`, and the rows match (26.5).
+- **The weight.** A title's semibold drew code in a synthesized bold, since
+  only the regular and medium faces are bundled; `font-synthesis-weight:
+  none` takes the medium.
+- **Merges and pastes** join content as pieces (`joinContent`), since
+  `~a~` and `b` concatenated read as text; pasted lines read as typed text
+  (`textToContent`), so backticks make code there too.
+- **Pill labels** follow their target's plain text (`useAutoRenamePills`
+  compared the raw content, so a target holding code or a link never
+  matched).
+
+Tests: `org-code.test.ts` (the reader, the writer's escapes, and a
+4,000-case round trip), `inline-code-crosscheck.test.ts` (against
+`uniorg-parse`, with the one quirk of uniorg's that Emacs doesn't share
+left out), `inline-code.test.ts` (the editor: drawing, the repairs, Enter,
+Cmd+E, the marks' Backspace and Delete, the composition anchor), and
+`e2e/inline-code.spec.ts` (typing, the caret at each edge, the keys,
+Cmd+E and its undo, Enter, copy, the menus, a composition, and the file
+read back).

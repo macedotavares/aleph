@@ -18,7 +18,8 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 
 1. **C1** ✅ shipped 2026-10-05, typography as one set of role tokens, and IBM Plex Mono as the code face ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)). The Styling entry "Typography fully tokenized" below.
 2. **U3c** ✅ shipped 2026-10-05, the drawn caret: 3 px, rounded ends, the accent, one caret drawn by text and pills alike ([`docs/plans/u3c-drawn-caret.md`](docs/plans/u3c-drawn-caret.md)). The Styling item "Style the caret" below.
-3. **C2–C3**, inline code, then code blocks. The Outliner entry "Inline code and code blocks" below.
+3. **C2** ✅ shipped 2026-10-05, inline code: backticks or Cmd+E, `~code~` in the file ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)).
+4. **C3**, code blocks. The Outliner entry "Inline code and code blocks" below.
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.
 
@@ -86,6 +87,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
   Your answers, 2026-10-05: code blocks allow line breaks; IBM Plex Mono, yes, "just remember to tokenize typography as well. I want it flexible, scalable and efficient." Typography is the entry under Styling.
   Planned 2026-10-05 ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)): C1 the type tokens and the code face, C2 inline code, C3 code blocks. Four questions before code: where the stages go in the queue, the type roles, backticks for inline code, and a code block as a row of its own.
   Your answers, 2026-10-05: C1 now, then U3c, then C2 and C3; the roles; backticks; a row of its own with no caption, "users can use parents and children for that."
+  Status: C2, inline code, shipped 2026-10-05: text closed in backticks becomes code, Cmd+E toggles it, `~code~` in the file. Code blocks are C3.
+- [ ] [CHORE] One reader of a row's links in the renderer. The editor finds them with its own regex (`LINK_RE`, `lib/editor-dom.ts`), the static renderers and plain text with `tokenize` (`lib/render-links.ts`), and the two differ on a label that holds a link: the regex draws the inner link as a pill inside text, `tokenize` one link with the label flattened. Aleph writes no such label (`flattenOrgLabel`), so only a file edited by hand shows it. Found 2026-10-05 during C2, which made both read inline code alike.
 - [ ] [BUG] Enter at the end of a hoisted title makes the first row, but a key typed before that row takes the caret goes into the title: Enter then "zero" fast can leave "Projetoz" and a row reading "ero". Found 2026-10-05 by `e2e/title-enter.spec.ts` during U3c.
   Claude, 2026-10-05: the new row takes focus after two IPC round trips, a render batched into the next animation frame, and a `setTimeout(0)` after it mounts (`useAddFirstChild` → `requestFocus` → `registerBlock`): 8 to 26 ms after Enter, measured in the packaged app. Rows don't have the gap since U3a: a split keeps its tail until the new row is on screen, and text typed in the wait goes to the new row. The title's Enter has no such hand-off. The drawn caret moved the timing (its repaint after Cmd+→ puts the new row's render one frame later, about 9 ms), which made the spec lose the race every time; the spec now waits for the new row's focus before typing, so this entry covers the gap itself. At human speed the window is shorter than the time between two keys, so it shows only on very fast typing.
 

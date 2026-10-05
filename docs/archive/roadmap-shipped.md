@@ -1149,6 +1149,25 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, C2 — inline code (✅ shipped 2026-10-05)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **C2 and C3 last.** Inline code, then code blocks (rows of kind `code`,
+  with line breaks, highlighting and a copy button), on C1's code face. The
+  phase ends on them; its exit is a judgement of feel, as the polish's is.
+
+What shipped ([`plans/code-and-type.md`](../plans/code-and-type.md), C2):
+text closed in backticks becomes code as the closing backtick is typed, and
+Cmd+E toggles it; the file holds Org's `~code~`, and `=verbatim=` from Emacs
+keeps its marker. One scanner reads code by Org's own rule, checked against
+`uniorg-parse`, and the writer escapes with zero-width spaces where Org
+would read the text otherwise. In the editor the code keeps its two
+backticks, hidden and narrowed to its side padding, so the caret stops
+inside and outside each edge; the DOM is read in text order and repaired
+after each input, and a composition beside a mark starts on an anchor of its
+own so it shows.
+
 ## Phase 1, U3c — the drawn caret (✅ shipped 2026-10-05)
 
 Moved from `docs/roadmap.md`'s queue rationale when it shipped:

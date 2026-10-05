@@ -9,10 +9,25 @@
 // `<span class="auto-link">`. Unlike pills, auto-link spans are NOT atomic
 // (no contenteditable=false) — they're plain styled text users can edit.
 // `serializeEditorDOM` recurses into them so they round-trip as their text.
+//
+// Inline code (C2, docs/plans/code-and-type.md) is `<code class="inline-code">`
+// holding a hidden backtick, the code, and a second hidden backtick
+// (`inlineCodeHtml`). Unlike a pill, it is edited in place. The browser
+// scrambles its structure when a key lands beside a mark, so the DOM is read
+// in text order (`readEditor`), which a save and the repair after an input
+// (`repairInlineCode`) share.
 // ---------------------------------------------------------------------------
 
-import { formatOrgFileLink, formatOrgLink, unescapeOrgLabel } from '@aleph/shared'
-import { AUTO_LINK_HINT, fileChipHtml, linkifyTextToHtml, splitUrlSegments } from './render-links.js'
+import {
+  formatOrgFileLink,
+  formatOrgLink,
+  readInline,
+  unescapeOrgLabel,
+  writeInline,
+  type InlinePiece,
+  type OrgCodeMark,
+} from '@aleph/shared'
+import { AUTO_LINK_HINT, backtickPieces, fileChipHtml, inlineCodeHtml, linkifyTextToHtml, splitUrlSegments } from './render-links.js'
 
 // A label may hold a `]` that Org's escape follows with a zero-width space
 // (`escapeOrgLabel`); an unescaped `]]` still ends it. `id:` links draw as
@@ -23,32 +38,47 @@ const LINK_RE = /\[\[(id|file):([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]/g
 // text node to anchor the caret against — without it, moving the cursor
 // past the last pill renders the caret at the container edge. Stripped
 // out of canonical content by serializeEditorDOM.
-const ZWSP = '​'
-const ZWSP_RE = /​/g
+const ZWSP = '\u200B'
+const ZWSP_RE = /\u200B/g
+
+/** What a row's content holds, in order, as the editor draws it. */
+type ContentPiece =
+  | { kind: 'text'; text: string }
+  | { kind: 'code'; text: string; mark: OrgCodeMark }
+  | { kind: 'link'; id: string; label: string }
+  | { kind: 'file'; path: string; label: string }
+
+/** `content` as pieces: its links, and the text between them read for inline code. */
+function drawnPieces(content: string): ContentPiece[] {
+  const out: ContentPiece[] = []
+  LINK_RE.lastIndex = 0
+  let last = 0
+  let m: RegExpExecArray | null
+  while ((m = LINK_RE.exec(content)) !== null) {
+    if (m.index > last) out.push(...readInline(content, last, m.index))
+    const label = unescapeOrgLabel(m[3]!)
+    out.push(m[1] === 'file' ? { kind: 'file', path: m[2]!, label } : { kind: 'link', id: m[2]!, label })
+    last = m.index + m[0].length
+  }
+  if (last < content.length) out.push(...readInline(content, last, content.length))
+  return out
+}
+
+/** Append `pieces` to `parent` as the editor's nodes: text (URLs linked), code, pills and chips. */
+function appendPieces(parent: Node, pieces: readonly ContentPiece[]): void {
+  for (const p of pieces) {
+    if (p.kind === 'text') appendLinkifiedText(parent, p.text)
+    else if (p.kind === 'code') parent.appendChild(buildInlineCode(p.text, p.mark))
+    else if (p.kind === 'file') parent.appendChild(buildFileChip(p.path, p.label))
+    else parent.appendChild(buildPill(p.id, p.label))
+  }
+}
 
 /** Walk a Node tree and emit the canonical content string. Pills
- * (span.inline-link) round-trip to `[[id:uuid][label]]`. */
+ * (span.inline-link) round-trip to `[[id:uuid][label]]`, inline code to
+ * `~code~` (`writeInline`). */
 export function serializeEditorDOM(root: Node): string {
-  let out = ''
-  root.childNodes.forEach(node => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      out += (node.textContent ?? '').replace(ZWSP_RE, '')
-      return
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return
-    const el = node as HTMLElement
-    if (el.classList.contains('inline-link') && el.dataset.linkId) {
-      out += formatOrgLink(el.dataset.linkId, el.textContent ?? '')
-      return
-    }
-    if (el.classList.contains('file-chip') && el.dataset.filePath) {
-      out += formatOrgFileLink(el.dataset.filePath, el.textContent ?? '')
-      return
-    }
-    // Unknown wrapper (e.g. <br> inserted by the browser) — recurse.
-    out += serializeEditorDOM(el)
-  })
-  return out
+  return writeInline(readEditor(root).pieces.map(toInlinePiece))
 }
 
 /** Build the HTML string that `setEditorContent` would write to the DOM.
@@ -60,25 +90,13 @@ export function serializeEditorDOM(root: Node): string {
  * `setEditorContent` exactly so serialize/round-trip stays identical. */
 export function renderEditorHtml(content: string): string {
   let html = ''
-  LINK_RE.lastIndex = 0
-  let lastIndex = 0
-  let m: RegExpExecArray | null
   let lastWasPill = false
-  while ((m = LINK_RE.exec(content)) !== null) {
-    if (m.index > lastIndex) {
-      html += linkifyTextToHtml(content.slice(lastIndex, m.index))
-      lastWasPill = false
-    }
-    html +=
-      m[1] === 'file'
-        ? fileChipHtml(m[2]!, unescapeOrgLabel(m[3]!))
-        : `<span class="inline-link" data-link-id="${escapeAttr(m[2]!)}" contenteditable="false">${escapeText(unescapeOrgLabel(m[3]!))}</span>`
-    lastIndex = m.index + m[0].length
-    lastWasPill = true
-  }
-  if (lastIndex < content.length) {
-    html += linkifyTextToHtml(content.slice(lastIndex))
-    lastWasPill = false
+  for (const p of drawnPieces(content)) {
+    if (p.kind === 'text') html += linkifyTextToHtml(p.text)
+    else if (p.kind === 'code') html += inlineCodeHtml(p.text, p.mark)
+    else if (p.kind === 'file') html += fileChipHtml(p.path, p.label)
+    else html += `<span class="inline-link" data-link-id="${escapeAttr(p.id)}" contenteditable="false">${escapeText(p.label)}</span>`
+    lastWasPill = p.kind === 'link' || p.kind === 'file'
   }
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
   // pill, never when the editor is empty.
@@ -97,24 +115,10 @@ function escapeAttr(s: string): string {
   return escapeText(s).replace(/"/g, '&quot;')
 }
 
-/** Replace `el`'s children with text nodes and pill spans parsed from `content`. */
+/** Replace `el`'s children with the nodes `content` draws as: text, code, pills, chips. */
 export function setEditorContent(el: HTMLElement, content: string): void {
   while (el.firstChild) el.removeChild(el.firstChild)
-  LINK_RE.lastIndex = 0
-  let lastIndex = 0
-  let m: RegExpExecArray | null
-  while ((m = LINK_RE.exec(content)) !== null) {
-    if (m.index > lastIndex) {
-      appendLinkifiedText(el, content.slice(lastIndex, m.index))
-    }
-    el.appendChild(
-      m[1] === 'file' ? buildFileChip(m[2]!, unescapeOrgLabel(m[3]!)) : buildPill(m[2]!, unescapeOrgLabel(m[3]!)),
-    )
-    lastIndex = m.index + m[0].length
-  }
-  if (lastIndex < content.length) {
-    appendLinkifiedText(el, content.slice(lastIndex))
-  }
+  appendPieces(el, drawnPieces(content))
   ensureTrailingTextNode(el)
 }
 
@@ -521,17 +525,7 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
   const sel = window.getSelection()
   if (!sel) return
   const fragment = document.createDocumentFragment()
-  LINK_RE.lastIndex = 0
-  let lastIndex = 0
-  let m: RegExpExecArray | null
-  while ((m = LINK_RE.exec(content)) !== null) {
-    if (m.index > lastIndex) appendLinkifiedText(fragment, content.slice(lastIndex, m.index))
-    fragment.appendChild(
-      m[1] === 'file' ? buildFileChip(m[2]!, unescapeOrgLabel(m[3]!)) : buildPill(m[2]!, unescapeOrgLabel(m[3]!)),
-    )
-    lastIndex = m.index + m[0].length
-  }
-  if (lastIndex < content.length) appendLinkifiedText(fragment, content.slice(lastIndex))
+  appendPieces(fragment, drawnPieces(content))
   const last = fragment.lastChild
   if (sel.rangeCount === 0) {
     el.appendChild(fragment)
@@ -660,6 +654,542 @@ function atomicIslandAround(node: Node, root: HTMLElement): HTMLElement | null {
   const start = node instanceof HTMLElement ? node : node.parentElement
   const island = start?.closest<HTMLElement>('.inline-link, .file-chip') ?? null
   return island !== null && island !== root && root.contains(island) ? island : null
+}
+
+// ---------------------------------------------------------------------------
+// Inline code (C2, docs/plans/code-and-type.md)
+// ---------------------------------------------------------------------------
+
+function isInlineCode(node: Node): boolean {
+  return node instanceof HTMLElement && node.tagName === 'CODE' && node.classList.contains('inline-code')
+}
+
+function isCodeMark(node: Node): boolean {
+  return node instanceof HTMLElement && node.classList.contains('code-mark')
+}
+
+function buildCodeMark(): HTMLSpanElement {
+  const mark = document.createElement('span')
+  mark.className = 'code-mark'
+  mark.textContent = '`'
+  return mark
+}
+
+/** Inline code, built as `inlineCodeHtml` writes it. */
+function buildInlineCode(text: string, mark: OrgCodeMark): HTMLElement {
+  const code = document.createElement('code')
+  code.className = 'inline-code'
+  if (mark === '=') code.dataset['mark'] = '='
+  code.append(buildCodeMark(), document.createTextNode(text), buildCodeMark())
+  return code
+}
+
+/** What the editor holds, in text order. Links and chips keep their node. */
+type ReadPiece =
+  | { kind: 'text'; text: string }
+  | { kind: 'code'; text: string; mark: OrgCodeMark }
+  | { kind: 'link'; id: string; label: string; node: HTMLElement }
+  | { kind: 'file'; path: string; label: string; node: HTMLElement }
+
+function toInlinePiece(p: ReadPiece): InlinePiece {
+  if (p.kind === 'link') return { kind: 'raw', text: formatOrgLink(p.id, p.label) }
+  if (p.kind === 'file') return { kind: 'raw', text: formatOrgFileLink(p.path, p.label) }
+  return p.kind === 'code' ? { kind: 'code', text: p.text, mark: p.mark } : { kind: 'text', text: p.text }
+}
+
+interface DomPoint {
+  node: Node
+  offset: number
+}
+
+interface EditorRead {
+  pieces: ReadPiece[]
+  /**
+   * Each point asked for, as an offset in the text the pieces draw as
+   * (`contentToVisibleText`: a code span counts its two marks), or -1 when
+   * the point isn't in the editor.
+   */
+  offsets: number[]
+  /** The DOM already is what the pieces build: nothing to repair. */
+  canonical: boolean
+}
+
+/** Text gathered in order, with the points that fall inside it. */
+interface Sink {
+  text: string
+  points: Array<{ i: number; at: number }>
+}
+
+const newSink = (): Sink => ({ text: '', points: [] })
+
+/**
+ * Read the editor in text order, the way a save and a repair see it.
+ *
+ * Inside a code span, a character typed beside a mark lands in the mark's
+ * text node (measured in the packaged app), so a mark is read by where its
+ * backtick sits: in the opening mark, what comes before the backtick is
+ * before the code and what comes after is the code's start; in the closing
+ * mark, before is the code's end and after is after the code. A mark the
+ * browser deleted is put back; a code span left empty goes. Pills and chips
+ * inside a code span read as their labels: a link inside inline code is text.
+ */
+function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
+  const pieces: ReadPiece[] = []
+  const offsets = points.map(() => -1)
+  let canonical = true
+  let length = 0
+  let out = newSink()
+  // Each point is placed once, where the walk first reaches it.
+  const placed = new Set<number>()
+  const place = (i: number, sink: Sink, at: number) => {
+    placed.add(i)
+    sink.points.push({ i, at })
+  }
+
+  /** Points at (`node`, `offset`) go into `sink` at its current end. */
+  const pointsAt = (node: Node, offset: number, sink: Sink) => {
+    points.forEach((p, i) => {
+      if (!placed.has(i) && p.node === node && p.offset === offset) place(i, sink, sink.text.length)
+    })
+  }
+  /** A text node's characters into `sink`, zero-width spaces dropped. */
+  const addText = (node: Node, sink: Sink, from = 0, to?: number) => {
+    const raw = node.textContent ?? ''
+    const end = to ?? raw.length
+    points.forEach((p, i) => {
+      if (placed.has(i) || p.node !== node || p.offset < from || p.offset > end) return
+      place(i, sink, sink.text.length + raw.slice(from, p.offset).replace(ZWSP_RE, '').length)
+    })
+    sink.text += raw.slice(from, end).replace(ZWSP_RE, '')
+  }
+  /** Every text node under `node` into `sink`, element points included. */
+  const addAllText = (node: Node, sink: Sink) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      addText(node, sink)
+      return
+    }
+    node.childNodes.forEach((child, ci) => {
+      pointsAt(node, ci, sink)
+      addAllText(child, sink)
+    })
+    pointsAt(node, node.childNodes.length, sink)
+  }
+  const resolve = (sink: Sink, base: number) => {
+    for (const q of sink.points) offsets[q.i] = base + q.at
+  }
+  // The text gathered since the last piece starts at `length`, whichever
+  // piece it joins.
+  const flush = () => {
+    resolve(out, length)
+    if (out.text !== '') {
+      const last = pieces[pieces.length - 1]
+      if (last?.kind === 'text') last.text += out.text
+      else pieces.push({ kind: 'text', text: out.text })
+      length += out.text.length
+    }
+    out = newSink()
+  }
+  /** A link or a chip: whole, its points before or after it. */
+  const island = (el: HTMLElement, piece: ReadPiece, label: string) => {
+    flush()
+    points.forEach((p, i) => {
+      if (placed.has(i) || !el.contains(p.node)) return
+      placed.add(i)
+      offsets[i] = p.offset === 0 && (p.node === el || p.node === el.firstChild) ? length : length + label.length
+    })
+    pieces.push(piece)
+    length += label.length
+  }
+
+  const readCode = (code: HTMLElement, nested: boolean) => {
+    const zones = { before: newSink(), body: newSink(), after: newSink() }
+    let zone: keyof typeof zones = 'before'
+    const kids = Array.from(code.childNodes)
+    const shaped =
+      !nested &&
+      kids.length >= 3 &&
+      isCodeMark(kids[0]!) && kids[0]!.textContent === '`' &&
+      isCodeMark(kids[kids.length - 1]!) && kids[kids.length - 1]!.textContent === '`' &&
+      kids.slice(1, -1).every((n) => n.nodeType === Node.TEXT_NODE && !(n.textContent ?? '').includes(ZWSP))
+    if (!shaped) canonical = false
+    kids.forEach((child, ci) => {
+      pointsAt(code, ci, zones[zone])
+      if (isCodeMark(child)) {
+        const text = child.firstChild ?? child
+        const t = child.textContent ?? ''
+        const tick = t.indexOf('`')
+        // A point on the mark element itself, as one on its text.
+        pointsAt(child, 0, zones[zone])
+        if (zone === 'after') {
+          // A third mark: its text without the backtick, after the code.
+          addText(text, zones.after, 0, tick < 0 ? t.length : tick)
+          if (tick >= 0) addText(text, zones.after, tick + 1)
+        } else {
+          const [outer, inner] = (zone === 'before' ? ['before', 'body'] : ['body', 'after']) as [keyof typeof zones, keyof typeof zones]
+          if (tick < 0) {
+            // The backtick was typed over: what replaced it is outside the code.
+            addText(text, zones[zone === 'before' ? 'before' : 'after'])
+          } else {
+            addText(text, zones[outer], 0, tick)
+            addText(text, zones[inner], tick + 1)
+          }
+          zone = inner
+        }
+        pointsAt(child, child.childNodes.length, zones[zone])
+        return
+      }
+      // Code with its opening mark gone starts at its first text.
+      if (zone === 'before') zone = 'body'
+      if (child.nodeType !== Node.TEXT_NODE) canonical = false
+      addAllText(child, zones[zone])
+    })
+    pointsAt(code, kids.length, zones[zone])
+
+    // Before the code: more of the text outside.
+    for (const q of zones.before.points) out.points.push({ i: q.i, at: out.text.length + q.at })
+    out.text += zones.before.text
+    flush()
+    const body = zones.body
+    if (body.text === '') {
+      canonical = false
+      resolve(body, length)
+    } else {
+      resolve(body, length + 1)
+      pieces.push({ kind: 'code', text: body.text, mark: code.dataset['mark'] === '=' ? '=' : '~' })
+      length += body.text.length + 2
+    }
+    out = zones.after
+  }
+
+  const walk = (parent: Node, nested: boolean) => {
+    parent.childNodes.forEach((child, ci) => {
+      pointsAt(parent, ci, out)
+      if (child.nodeType === Node.TEXT_NODE) {
+        addText(child, out)
+        return
+      }
+      if (!(child instanceof HTMLElement)) return
+      if (child.classList.contains('inline-link') && child.dataset['linkId']) {
+        const label = child.textContent ?? ''
+        island(child, { kind: 'link', id: child.dataset['linkId'], label, node: child }, label)
+      } else if (child.classList.contains('file-chip') && child.dataset['filePath']) {
+        const label = child.textContent ?? ''
+        island(child, { kind: 'file', path: child.dataset['filePath'], label, node: child }, label)
+      } else if (isInlineCode(child)) {
+        readCode(child, nested)
+      } else if (isCodeMark(child)) {
+        // A mark outside any code: its backtick goes, any other text stays.
+        canonical = false
+        const t = child.textContent ?? ''
+        const tick = t.indexOf('`')
+        const text = child.firstChild ?? child
+        if (tick < 0) addText(text, out)
+        else {
+          addText(text, out, 0, tick)
+          addText(text, out, tick + 1)
+        }
+      } else if (isAutoLink(child)) {
+        if (nested) canonical = false
+        addAllText(child, out)
+      } else {
+        // A <br>, or a wrapper the browser made: its text stays, it goes.
+        canonical = false
+        walk(child, true)
+      }
+    })
+    pointsAt(parent, parent.childNodes.length, out)
+  }
+
+  walk(root, false)
+  flush()
+  // Backticks typed around text: code, from the next repair.
+  if (pieces.some((p) => p.kind === 'text' && backtickPieces(p.text).some((q) => q.kind === 'code'))) canonical = false
+  return { pieces, offsets, canonical }
+}
+
+/** Rebuild `el` from what `readEditor` read: typed backtick pairs as code, links and chips the same nodes. */
+function rebuildEditor(el: HTMLElement, pieces: readonly ReadPiece[]): void {
+  const fragment = document.createDocumentFragment()
+  for (const p of pieces) {
+    if (p.kind === 'text') {
+      for (const q of backtickPieces(p.text)) {
+        fragment.appendChild(q.kind === 'code' ? buildInlineCode(q.text, '~') : document.createTextNode(q.text))
+      }
+    } else if (p.kind === 'code') {
+      fragment.appendChild(buildInlineCode(p.text, p.mark))
+    } else {
+      fragment.appendChild(p.node)
+    }
+  }
+  el.replaceChildren(fragment)
+  ensureTrailingTextNode(el)
+}
+
+/** Select from `start` to `end`, offsets in the editor's text. */
+function selectOffsets(el: HTMLElement, start: number, end: number): void {
+  const sel = window.getSelection()
+  if (!sel) return
+  const a = locateVisibleOffset(el, start)
+  const b = end === start ? a : locateVisibleOffset(el, end)
+  const range = document.createRange()
+  range.setStart(a.node, a.offset)
+  range.setEnd(b.node, b.offset)
+  sel.removeAllRanges()
+  sel.addRange(range)
+}
+
+/** The selection in `el` as points, or none. */
+function selectionPoints(el: HTMLElement): DomPoint[] {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) return []
+  const range = sel.getRangeAt(0)
+  return [
+    { node: range.startContainer, offset: range.startOffset },
+    { node: range.endContainer, offset: range.endOffset },
+  ]
+}
+
+/**
+ * After an input, put the code spans back in shape: a character typed into
+ * a hidden mark moves to its side of it, a deleted mark comes back, a span
+ * left empty goes, and text the user has just closed in backticks becomes
+ * code. The caret keeps its place in the text. Skipped mid-composition,
+ * where the input method owns the text node; run again at its end. Returns
+ * whether the DOM changed: the content does not (`serializeEditorDOM` reads
+ * the same pieces either way), except that new code is code.
+ */
+export function repairInlineCode(el: HTMLElement, opts: { event?: Event } = {}): boolean {
+  if ((opts.event as InputEvent | undefined)?.isComposing) return false
+  const points = selectionPoints(el)
+  const read = readEditor(el, points)
+  if (read.canonical) return false
+  rebuildEditor(el, read.pieces)
+  const [start, end] = read.offsets
+  if (start !== undefined && start >= 0) selectOffsets(el, start, end !== undefined && end >= 0 ? end : start)
+  return true
+}
+
+
+// A composition (an accent's dead key, an input method) writes into the text
+// node Chrome picks for the caret, and from just inside a code span's start,
+// just after it, or before one with no text in front, that is a hidden mark:
+// the text being composed would be drawn transparent until it is committed
+// (measured with CDP's composition, 2026-10-05). So at its start the caret
+// moves onto a zero-width anchor on its side of the mark, and at its end the
+// anchor's space goes.
+const compositionAnchors = new Set<Text>()
+
+/** At a composition's start: move a caret beside a mark onto an anchor. */
+export function anchorComposition(el: HTMLElement): void {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !el.contains(sel.anchorNode)) return
+  const caret = getCursorOffset(el)
+  let offset = 0
+  for (const node of Array.from(el.childNodes)) {
+    const len = node.textContent?.length ?? 0
+    if (isInlineCode(node)) {
+      const code = node as HTMLElement
+      const prev = code.previousSibling
+      const textBefore = prev?.nodeType === Node.TEXT_NODE && (prev.textContent ?? '').replace(ZWSP_RE, '') !== ''
+      let parent: Node | null = null
+      let before: Node | null = null
+      if (caret === offset + 1) [parent, before] = [code, code.childNodes[1] ?? null]
+      else if (caret === offset + len) [parent, before] = [el, code.nextSibling]
+      else if (caret === offset && !textBefore) [parent, before] = [el, code]
+      if (parent) {
+        const anchor = document.createTextNode(ZWSP)
+        parent.insertBefore(anchor, before)
+        compositionAnchors.add(anchor)
+        const range = document.createRange()
+        range.setStart(anchor, 1)
+        range.collapse(true)
+        sel.removeAllRanges()
+        sel.addRange(range)
+        return
+      }
+    }
+    offset += len
+  }
+}
+
+/** At a composition's end: the anchors' spaces go, the caret staying by what was typed. */
+export function releaseCompositionAnchors(): void {
+  for (const anchor of compositionAnchors) {
+    compositionAnchors.delete(anchor)
+    if (!anchor.isConnected) continue
+    const sel = window.getSelection()
+    const focus = sel && sel.rangeCount > 0 && sel.focusNode === anchor ? sel.focusOffset : null
+    const text = anchor.textContent ?? ''
+    anchor.textContent = text.replace(ZWSP_RE, '')
+    if (focus !== null && sel) {
+      const range = document.createRange()
+      range.setStart(anchor, text.slice(0, focus).replace(ZWSP_RE, '').length)
+      range.collapse(true)
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+  }
+}
+
+/**
+ * Where each code span's text sits in `el`'s visible text: from just after
+ * its opening mark to just before its closing one. A caret at either end
+ * is inside the code.
+ */
+export function inlineCodeRanges(el: HTMLElement): Array<{ start: number; end: number }> {
+  const out: Array<{ start: number; end: number }> = []
+  let offset = 0
+  for (const node of el.childNodes) {
+    const len = node.textContent?.length ?? 0
+    if (isInlineCode(node)) out.push({ start: offset + 1, end: offset + len - 1 })
+    offset += len
+  }
+  return out
+}
+
+/** Whether a caret at `offset` would type into code. */
+export function caretInInlineCode(el: HTMLElement, offset: number): boolean {
+  return inlineCodeRanges(el).some((r) => offset >= r.start && offset <= r.end)
+}
+
+/** Whether the character at `index` of `el`'s visible text is code. */
+export function charInInlineCode(el: HTMLElement, index: number): boolean {
+  return inlineCodeRanges(el).some((r) => index >= r.start && index < r.end)
+}
+
+/**
+ * Backspace or Delete beside a code span's hidden mark: the caret steps
+ * across the mark, and the key goes on to delete the character beyond it,
+ * natively. From just after the code, Backspace deletes its last
+ * character; from its inside start, the character before it (or merges the
+ * rows, at the row's start). The marks are never deleted alone. Returns
+ * whether the caret moved; the caller's own handling of the key follows.
+ */
+export function stepOverCodeMark(el: HTMLElement, key: 'Backspace' | 'Delete'): boolean {
+  const sel = window.getSelection()
+  if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !el.contains(sel.anchorNode)) return false
+  const caret = getCursorOffset(el)
+  for (const r of inlineCodeRanges(el)) {
+    const before = r.start - 1
+    const after = r.end + 1
+    const to =
+      key === 'Backspace'
+        ? caret === after ? r.end : caret === r.start ? before : null
+        : caret === before ? r.start : caret === r.end ? after : null
+    if (to !== null) {
+      setCursorAt(el, to)
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Cmd+E. On a selection: its characters become code, one span with any code
+ * they touch, or text again when every one of them already is code. The
+ * spaces at the selection's ends stay text. With the caret inside a code
+ * span and nothing selected, that span becomes text. Refused (the caller
+ * rings the bell) with the caret outside code, or a selection holding a
+ * link or a chip: a link can't be code.
+ */
+export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0) return 'refused'
+
+  // The text as units: each character with its offset, links and chips whole.
+  type Unit =
+    | { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number }
+    | { kind: 'island'; piece: ReadPiece; at: number; len: number }
+  const units: Unit[] = []
+  let at = 0
+  for (const p of read.pieces) {
+    if (p.kind === 'link' || p.kind === 'file') {
+      units.push({ kind: 'island', piece: p, at, len: p.label.length })
+      at += p.label.length
+    } else if (p.kind === 'code') {
+      at += 1
+      for (const ch of p.text) units.push({ kind: 'char', ch, code: true, mark: p.mark, at: at++ })
+      at += 1
+    } else {
+      for (const ch of p.text) units.push({ kind: 'char', ch, code: false, mark: '~', at: at++ })
+    }
+  }
+  const chars = units.filter((u): u is Extract<Unit, { kind: 'char' }> => u.kind === 'char')
+
+  let picked: Array<Extract<Unit, { kind: 'char' }>>
+  if (s === e) {
+    // The caret: the code span it is inside, whole.
+    let first = -1
+    let last = -1
+    let base = 0
+    for (const p of read.pieces) {
+      const len = p.kind === 'code' ? p.text.length + 2 : p.kind === 'text' ? p.text.length : p.label.length
+      if (p.kind === 'code' && s >= base + 1 && s <= base + len - 1) {
+        first = base + 1
+        last = base + len - 2
+        break
+      }
+      base += len
+    }
+    if (first < 0) return 'refused'
+    picked = chars.filter((c) => c.at >= first && c.at <= last)
+  } else {
+    if (units.some((u) => u.kind === 'island' && u.at < e && u.at + u.len > s)) return 'refused'
+    picked = chars.filter((c) => c.at >= s && c.at < e)
+    while (picked.length > 0 && /\s/u.test(picked[0]!.ch)) picked.shift()
+    while (picked.length > 0 && /\s/u.test(picked[picked.length - 1]!.ch)) picked.pop()
+    if (picked.length === 0) return 'refused'
+  }
+  const makeCode = !picked.every((c) => c.code)
+  const chosen = new Set(picked)
+  for (const c of picked) c.code = makeCode
+
+  // Back to pieces: neighbouring code characters make one span.
+  const pieces: ReadPiece[] = []
+  const newAt = new Map<Unit, number>()
+  let o = 0
+  let run: { text: string; marks: Set<OrgCodeMark> } | null = null
+  const endRun = () => {
+    if (!run) return
+    pieces.push({ kind: 'code', text: run.text, mark: run.marks.size === 1 && run.marks.has('=') ? '=' : '~' })
+    o += 1
+    run = null
+  }
+  for (const u of units) {
+    if (u.kind === 'island') {
+      endRun()
+      pieces.push(u.piece)
+      newAt.set(u, o)
+      o += u.len
+      continue
+    }
+    if (u.code) {
+      if (!run) {
+        run = { text: '', marks: new Set() }
+        o += 1
+      }
+      run.text += u.ch
+      run.marks.add(chosen.has(u) && makeCode ? '~' : u.mark)
+    } else {
+      endRun()
+      const last = pieces[pieces.length - 1]
+      if (last?.kind === 'text') last.text += u.ch
+      else pieces.push({ kind: 'text', text: u.ch })
+    }
+    newAt.set(u, o)
+    o += 1
+  }
+  endRun()
+
+  rebuildEditor(el, pieces)
+  syncAutoLinks(el, null)
+  if (s === e) {
+    selectOffsets(el, s - 1, s - 1)
+  } else {
+    selectOffsets(el, newAt.get(picked[0]!)!, newAt.get(picked[picked.length - 1]!)! + 1)
+  }
+  return 'changed'
 }
 
 // ---------------------------------------------------------------------------

@@ -46,3 +46,15 @@ describe('file links stay content', () => {
     ).not.toBeNull()
   })
 })
+
+// Inline code (C2, docs/plans/code-and-type.md): a label, a breadcrumb and
+// search read code as its text, with no markers.
+describe('inline code in a label', () => {
+  it('flattens to its text', () => {
+    expect(flattenOrgLabel('Run ~npm install~ then =x=.')).toBe('Run npm install then x.')
+    expect(flattenOrgLabel('foo​~bar~​s')).toBe('foobars')
+    // After a link's `]` a marker opens nothing, as in Org and in the editor.
+    expect(flattenOrgLabel('[[id:00000000-0000-0000-0000-000000000001][a]]~b~')).toBe('a~b~')
+    expect(flattenOrgLabel('[[id:00000000-0000-0000-0000-000000000001][~a~]] ~b~')).toBe('a b')
+  })
+})

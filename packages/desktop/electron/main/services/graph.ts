@@ -13,7 +13,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { FIELDS_KIND, UNTITLED_SEARCH_LABEL, displayTagName, formatDayLabel } from '@aleph/shared'
+import { FIELDS_KIND, UNTITLED_SEARCH_LABEL, displayTagName, formatDayLabel, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 
 const NODE_LABEL_MAX_CHARS = 80
@@ -399,7 +399,8 @@ export function getGraphData(ctx: Ctx): GraphData {
       continue
     }
     const raw = blockContent.get(id) ?? ''
-    const rendered = renderInlineLinks(raw)
+    // Links as their labels, inline code as its text (C2).
+    const rendered = plainInline(renderInlineLinks(raw))
     const trimmed = rendered.trim()
     const empty = searchBlockIds.has(id) ? UNTITLED_SEARCH_LABEL : '(empty)'
     const label = trimmed.length === 0 ? empty : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)

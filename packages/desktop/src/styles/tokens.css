@@ -88,6 +88,10 @@
      it; mixed from `ink` so it darkens a light panel and lightens a dark one
      without a second declaration. */
   --surface-selected: color-mix(in srgb, var(--ink) 10%, transparent);
+  /* Inline code's ground (C2, D46): a faint wash of ink, so it reads on any
+     ground, a selected row's included, and in both themes from one
+     declaration. */
+  --code-ground: color-mix(in srgb, var(--ink) 7%, transparent);
   /* The wash behind a modal. It dims the page so the dialog is clearly the
      thing in hand, and stays translucent so the page is still THERE — a
      search with no visible context behind it is a different screen, not a
@@ -282,6 +286,10 @@
   --leading-label: 1.2;
   /* Small capitals labels ("PINNED", "LINKED FROM") open up to stay legible. */
   --tracking-caps: 0.04em;
+  /* Inline code's two hidden backticks (C2) are its side padding: a mono
+     glyph is 0.6em wide, and this takes it to about 0.22em, 3px at the
+     body's code size. Relative, so the padding follows the text size. */
+  --tracking-code-mark: -0.38em;
 
   /* ── Radii ─────────────────────────────────────────────────────────────
      Rationalised from five ad-hoc values. Bigger surfaces get bigger radii,

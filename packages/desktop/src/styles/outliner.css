@@ -1156,6 +1156,34 @@ body.outliner-dnd-active * {
   text-decoration-thickness: 1px;
 }
 
+/* Inline code (C2, docs/plans/code-and-type.md, design-system D46): the code
+   face on a faint ground, between two hidden backticks. The backticks are
+   real characters, transparent and narrowed to the ground's side padding,
+   so the caret stops inside and outside each edge, and a copy holds them.
+   The line keeps its height: the code's own line is its glyphs' (at the
+   code role's 1.5 it stood 0.2px out of a row's, measured). Its weight is
+   the line's, from the two faces bundled: a title's semibold takes the
+   medium, never a synthesized bold. */
+code.inline-code {
+  font-family: var(--font-code);
+  font-size: var(--type-code-size);
+  line-height: var(--leading-none);
+  font-synthesis-weight: none;
+  background: var(--code-ground);
+  border-radius: var(--radius-xs);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.code-mark {
+  color: transparent;
+  letter-spacing: var(--tracking-code-mark);
+}
+
+.code-mark::selection {
+  color: transparent;
+}
+
 /* Attachment chips (A1, docs/plans/attachments.md) — a `[[file:…]]` link
    drawn in the text: type thumbnail (images) + file name, atomic in the
    editor the way a pill is. Click behaviour (open, expand) is A2. */
