@@ -118,6 +118,22 @@ export function emptySerializeData(): SerializeData {
 }
 
 /**
+ * Own lines by placement (P2, docs/plans/p2-saves-write-what-changed.md):
+ * the text the writer rendered for a placement, everything after its stars.
+ * The heading with its drawer and note, or the one link line of a placement
+ * that isn't the block's home. Keyed by the block and the parent it sits
+ * under, so the cache can drop every placement of a block that changed.
+ *
+ * A writer that keeps one across saves renders again only the placements it
+ * dropped, the ones whose blocks changed. Own lines carry no stars and no
+ * children, so a subtree that moves takes its new depth at the walk.
+ */
+export interface OwnLinesCache {
+  get(blockId: string, parentId: string): string | undefined
+  set(blockId: string, parentId: string, text: string): void
+}
+
+/**
  * Key for `referencePlacements`. The Rust uses a `HashSet<(String, String)>`;
  * a JS `Set` of objects would compare by identity, so the pair is flattened
  * with a separator that cannot occur inside a UUID.

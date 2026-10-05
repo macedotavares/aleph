@@ -1260,6 +1260,35 @@ Emacs or a `git pull` otherwise. It takes in `TASKS.md`'s "one SQLite index
 per workspace", lays the ground for live reload, and gives S2's vectors
 their store.
 
+## Phase 1, P2 — saves write what changed (✅ shipped 2026-10-05)
+
+Moved from `docs/roadmap.md` when it shipped, with its queue rationale:
+
+- **P2 and P3 after the features**: saves that write what changed, and tag
+  changes that write no row per block. Nothing in phase 1 waits on them,
+  and phase 3's imports bring the workspaces that need them.
+
+What shipped (`docs/plans/p2-saves-write-what-changed.md`): one `.org` file,
+your answer to the stage's question. A save renders the headings that
+changed: temporary triggers on the index record the ids each write touches,
+the writer keeps the serializer's input and every placement's own lines for
+the session, and the serializer's walk renders only what its cache lacks.
+A one-row edit saves in 45 ms at 50,000 blocks (100,000 headings), where a
+full render took 0.5–0.7 s; the rest is the walk, the write and the hash,
+which still cover the whole file. Every save equals a full render, held by
+`org-writer.test.ts` (a script through each write service and a random walk
+of 2,000 steps), checked on every save in e2e, and once at quit and after
+30 quiet seconds in the app. An edit made outside Aleph is never loaded or
+written over without asking: at launch, at a save and at quit, with the
+version not kept in a recovery file. Found on the way: trashing a block
+inside its own subtree ran the main process out of memory (fixed the same
+day, 7180932).
+
+#### P2 — Saves write what changed (M–L)
+
+The flusher serializes the whole index into the whole file. A writer that
+rewrites the headings that changed, or a file split by subtree.
+
 ## Phase 1, T9 — tag-driven tasks (✅ shipped 2026-09-30)
 
 Moved from `docs/roadmap.md` when it shipped, with its queue rationale:

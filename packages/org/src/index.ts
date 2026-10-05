@@ -3,6 +3,7 @@ export { serialize } from './serialize.js'
 export {
   emptySerializeData,
   placementKey,
+  type OwnLinesCache,
   type PropertyDef,
   type SerializeData,
 } from './serialize-types.js'

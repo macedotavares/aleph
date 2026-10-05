@@ -26,7 +26,9 @@ export function renderWorkspace(db: Database): WrittenOrg {
 }
 
 /**
- * Write the current database state to `path`, and return what was written.
+ * Render the whole index and write it to `path`, and return what was written.
+ * The open's writes go this way; a session's go through `OrgWriter`, which
+ * renders only what changed (P2).
  *
  * Temp file then rename, so a crash mid-write cannot destroy the user's only
  * source of truth. The temp name REPLACES the final extension rather than
@@ -36,11 +38,16 @@ export function renderWorkspace(db: Database): WrittenOrg {
  */
 export function syncWorkspace(db: Database, path: string): WrittenOrg {
   const out = renderWorkspace(db)
+  writeOrgText(path, out.text)
+  return out
+}
+
+/** Write `text` to `path` through the temp file, as every save does. */
+export function writeOrgText(path: string, text: string): void {
   const lastDot = path.lastIndexOf('.')
   const lastSep = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   const stem = lastDot > lastSep ? path.slice(0, lastDot) : path
   const tmp = `${stem}.org.tmp`
-  writeFileSync(tmp, out.text, 'utf8')
+  writeFileSync(tmp, text, 'utf8')
   renameSync(tmp, path)
-  return out
 }

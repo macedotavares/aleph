@@ -1,0 +1,370 @@
+// P2's guarantee (docs/plans/p2-saves-write-what-changed.md): a save that
+// reads only what changed writes the text a full render writes. Each case
+// drives the services, then renders through the writer and in full, and
+// holds the two equal; a seeded random walk then mixes the same operations.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import {
+  addPropertyValue,
+  addTag,
+  createBlock,
+  createPropertyDefinition,
+  deleteTag,
+  getBlockProperties,
+  getOrCreateDate,
+  removePropertyValue,
+  removeTag,
+  renameTag,
+  setBlockNote,
+  setTaskState,
+  updateBlock,
+  updatePropertyDefinition,
+  updateTagPropertyRequired,
+} from '../services/blocks.js'
+import type { Ctx } from '../services/context.js'
+import { deleteRendering } from '../services/delete-rendering.js'
+import { createPlacement, movePlacement, pinBlock, unpinBlock } from '../services/placements.js'
+import { setBlockKind, setSearchQuery } from '../services/search.js'
+import { setTagColor } from '../services/tag-colors.js'
+import { setTagExtends } from '../services/tag-extends.js'
+import { restoreBlock } from '../services/trash.js'
+import { loadWorkspace } from './load.js'
+import { OrgWriter } from './org-writer.js'
+import { serializeWorkspace } from './sync.js'
+
+const STAMP = '[2026-09-30 Wed 12:00]'
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const TAGS = '00000000-0000-0000-0000-000000000004'
+const PROPS = '00000000-0000-0000-0000-000000000005'
+const TASK = 'fa000000-0000-4000-a000-000000000001'
+const NOTE_TAG = 'fa000000-0000-4000-a000-000000000002'
+const STATUS = 'fb000000-0000-4000-a000-000000000001'
+const DIRECTOR = 'fb000000-0000-4000-a000-000000000002'
+const TODO = 'fc000000-0000-4000-a000-000000000001'
+const DONE = 'fc000000-0000-4000-a000-000000000003'
+const PROJECT = 'fd000000-0000-4000-a000-000000000001'
+const STEP = 'fd000000-0000-4000-a000-000000000002'
+const DETAIL = 'fd000000-0000-4000-a000-000000000003'
+const PERSON = 'fd000000-0000-4000-a000-000000000004'
+const MENTION = 'fd000000-0000-4000-a000-000000000005'
+const WRITE = 'fd000000-0000-4000-a000-000000000006'
+const FILM = 'fd000000-0000-4000-a000-000000000007'
+const SHARED = 'fd000000-0000-4000-a000-000000000008'
+const SEARCH = 'fd000000-0000-4000-a000-000000000009'
+const YEAR = 'fe100000-0000-4000-a000-000000000001'
+const MONTH = 'fe100000-0000-4000-a000-000000000002'
+const DAY = 'fe100000-0000-4000-a000-000000000003'
+const DAY_ROW = 'fe100000-0000-4000-a000-000000000004'
+const FIELDS = 'fe000000-0000-4000-a000-000000000001'
+const OPTIONS = 'fe000000-0000-4000-a000-000000000002'
+
+const h = (lvl: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+
+// A project with a step and a detail under it, the detail also placed under
+// Home with no Library entry (a clone whose home is the earliest place); a
+// person mentioned from another row; a node filed in the Library and placed
+// under Home; a film whose director is a value written as its own line
+// (`ownLine`); a #task with a status field, a #note extending it; a search
+// node naming a relation target; a day with a row in it; a pin.
+const SOURCE =
+  h(1, 'Root', ROOT) +
+  h(2, 'Library', LIBRARY_BLOCK_ID) +
+  h(3, 'A shared node', SHARED) +
+  h(2, 'Home', HOME) +
+  h(3, 'Project', PROJECT) +
+  h(4, 'A step', STEP) +
+  h(5, 'A detail', DETAIL) +
+  `*** [[id:${DETAIL}][A detail]]\n` +
+  `*** [[id:${SHARED}][A shared node]]\n` +
+  h(3, 'Ana', PERSON) +
+  h(3, `Lunch with [[id:${PERSON}][Ana]]`, MENTION) +
+  h(3, 'TODO Write the thing  :task:', WRITE, `:status: [[id:${TODO}][Todo]]\n`) +
+  h(3, 'In the Mood for Love', FILM, `:director: Directed by [[id:${PERSON}][Ana]]\n`) +
+  h(3, 'Open tasks', SEARCH, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","target":"${PROJECT}"}}\n`) +
+  h(2, 'Calendar', DAYS_BLOCK_ID) +
+  h(3, '2026', YEAR) +
+  h(4, 'September', MONTH) +
+  h(5, '30', DAY) +
+  h(6, 'Something happened', DAY_ROW) +
+  h(2, 'Favorites', FAVORITES_BLOCK_ID) +
+  `*** [[id:${PROJECT}][Project]]\n` +
+  h(2, 'Tags', TAGS) +
+  h(3, 'task', TASK, ':COLOR: teal\n') +
+  h(4, 'Fields', FIELDS, ':KIND: fields\n') +
+  `***** [[ref:${STATUS}][status]]\n` +
+  h(3, 'note', NOTE_TAG, ':EXTENDS: task\n') +
+  h(2, 'Properties', PROPS) +
+  h(3, 'status', STATUS, ':TYPE: text\n:MULTI: false\n:VALUES: fixed\n') +
+  h(4, 'Options', OPTIONS, ':KIND: options\n') +
+  h(5, 'Todo', TODO) +
+  h(5, 'Done', DONE) +
+  h(3, 'director', DIRECTOR, ':TYPE: text\n:MULTI: false\n')
+
+async function withWorkspace(fn: (ctx: Ctx, check: (label: string) => void) => void | Promise<void>): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-org-writer-'))
+  const db = openDatabase(dir)
+  try {
+    loadWorkspace(db, SOURCE)
+    const writer = new OrgWriter(db)
+    writer.install()
+    expect(writer.render().full).not.toBeNull()
+    const check = (label: string) => {
+      const saved = writer.render()
+      const full = serializeWorkspace(db)
+      if (saved.text !== full) {
+        const a = saved.text.split('\n')
+        const b = full.split('\n')
+        const at = a.findIndex((line, i) => line !== b[i])
+        expect.fail(
+          `${label}: the save differs from a full render at line ${at + 1}\n` +
+            `  saved: ${a.slice(Math.max(0, at - 2), at + 3).join('\n         ')}\n` +
+            `  full:  ${b.slice(Math.max(0, at - 2), at + 3).join('\n         ')}`,
+        )
+      }
+    }
+    await fn({ db, requestOrgSync: () => {} }, check)
+    writer.uninstall()
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const placementOf = (db: Database, blockId: string, parentId: string) =>
+  db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
+
+const valueBlockOf = (db: Database, holder: string) =>
+  db
+    .prepare(
+      'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+        'WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL',
+    )
+    .pluck()
+    .get(holder) as string
+
+describe('a save that reads what changed writes what a full render writes', () => {
+  it('reads nothing and writes the same text when nothing changed', () => {
+    return withWorkspace((_ctx, check) => check('nothing'))
+  })
+
+  it('after text, a note, a task state', () => {
+    return withWorkspace((ctx, check) => {
+      updateBlock(ctx, STEP, 'A first step', null)
+      check('text')
+      setBlockNote(ctx, PROJECT, 'Why this matters.')
+      check('note')
+      setTaskState(ctx, WRITE, 'done')
+      check('task')
+    })
+  })
+
+  it('after the text of a block shown in several places', () => {
+    return withWorkspace((ctx, check) => {
+      updateBlock(ctx, DETAIL, 'A renamed detail', null)
+      check('clone text')
+      updateBlock(ctx, SHARED, 'A renamed shared node', null)
+      check('Library node text')
+    })
+  })
+
+  it('after rows added, moved, indented and reordered', () => {
+    return withWorkspace((ctx, check) => {
+      const row = createBlock(ctx, 'A new row', null, HOME, 'zz')
+      check('new row')
+      movePlacement(ctx, row.placement.id, PROJECT, 'zz')
+      check('moved under another row')
+      movePlacement(ctx, placementOf(ctx.db, STEP, PROJECT), HOME, 'a0')
+      check('moved up a level with its subtree')
+      movePlacement(ctx, placementOf(ctx.db, PERSON, HOME), HOME, 'a00')
+      check('reordered')
+    })
+  })
+
+  it('after clones made and removed, pins, and a block filed in the Library', () => {
+    return withWorkspace((ctx, check) => {
+      createPlacement(ctx, PERSON, PROJECT, 'zz')
+      check('clone')
+      pinBlock(ctx, STEP)
+      check('pin')
+      unpinBlock(ctx, STEP)
+      check('unpin')
+      deleteRendering(ctx, placementOf(ctx.db, PERSON, PROJECT))
+      check('clone removed')
+      addTag(ctx, STEP, 'task')
+      check('tagged, so filed')
+    })
+  })
+
+  it('after a subtree holding a clone goes to the trash and comes back', () => {
+    return withWorkspace((ctx, check) => {
+      deleteRendering(ctx, placementOf(ctx.db, STEP, PROJECT))
+      check('trashed')
+      restoreBlock(ctx, STEP)
+      check('restored')
+      deleteRendering(ctx, placementOf(ctx.db, PROJECT, HOME))
+      check('a pinned block trashed')
+    })
+  })
+
+  it('after days visited, written in and linked to', () => {
+    return withWorkspace((ctx, check) => {
+      getOrCreateDate(ctx, 2026, 10, 1)
+      check('an empty day')
+      const { dayId } = getOrCreateDate(ctx, 2026, 10, 2)
+      const row = createBlock(ctx, 'A row on a day', null, dayId, 'a0')
+      check('a row on a new day')
+      const { dayId: linked } = getOrCreateDate(ctx, 2026, 10, 3)
+      updateBlock(ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]] on [[id:${linked}][Saturday]]`, null)
+      check('a day linked to')
+      updateBlock(ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]]`, null)
+      check('the link gone')
+      deleteRendering(ctx, row.placement.id)
+      check('the day emptied')
+      deleteRendering(ctx, placementOf(ctx.db, DAY_ROW, DAY))
+      check('the old day emptied')
+    })
+  })
+
+  it('after tags added, removed, renamed, coloured, extended and deleted', () => {
+    return withWorkspace((ctx, check) => {
+      addTag(ctx, PROJECT, 'task')
+      check('add')
+      removeTag(ctx, WRITE, 'task')
+      check('remove')
+      setTagColor(ctx, TASK, 'red')
+      check('colour')
+      setTagExtends(ctx, NOTE_TAG, [])
+      check('extends cleared')
+      setTagExtends(ctx, NOTE_TAG, ['task'])
+      check('extends again')
+      renameTag(ctx, 'task', 'todo')
+      check('rename')
+      deleteTag(ctx, 'note')
+      check('delete')
+    })
+  })
+
+  it('after values, and a value written as its own line', () => {
+    return withWorkspace((ctx, check) => {
+      const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS)!
+      addPropertyValue(ctx, status.id, 'Done', DONE)
+      check('a ref value')
+      removePropertyValue(ctx, status.values[0]!.id)
+      check('a value removed')
+      const director = valueBlockOf(ctx.db, FILM)
+      updateBlock(ctx, director, `Shot by [[id:${PERSON}][Ana]]`, null)
+      check('the own-line value edited')
+      updateBlock(ctx, STEP, `See [[id:${director}][the director]]`, null)
+      check('the own-line value linked to')
+      updateBlock(ctx, STEP, 'A step', null)
+      check('the link gone again')
+      createPlacement(ctx, director, HOME, 'zz')
+      check('the own-line value placed')
+    })
+  })
+
+  it('after definitions renamed, retyped, made to collide, and Required', () => {
+    return withWorkspace((ctx, check) => {
+      updatePropertyDefinition(ctx, DIRECTOR, { name: 'directed by' })
+      check('rename')
+      updatePropertyDefinition(ctx, STATUS, { valuesMode: 'freeform' })
+      check('values mode')
+      createPropertyDefinition(ctx, 'Directed By!', 'text', false)
+      check('a slug collision')
+      updateTagPropertyRequired(ctx, 'task', STATUS, true)
+      check('required')
+    })
+  })
+
+  it('after a search node made and its query changed', () => {
+    return withWorkspace((ctx, check) => {
+      setSearchQuery(ctx, SEARCH, { filter: { kind: 'relation', target: PERSON } } as never)
+      check('query')
+      const row = createBlock(ctx, 'People', null, HOME, 'zz')
+      setBlockKind(ctx, row.block.id, 'search')
+      check('kind')
+    })
+  })
+})
+
+describe('a random walk over the same operations', () => {
+  it('2,000 steps, each save equal to a full render', async () => {
+    await withWorkspace(async (ctx, check) => {
+      // Mulberry32: the same walk on every run.
+      let seed = 0x5eed
+      const random = () => {
+        seed = (seed + 0x6d2b79f5) | 0
+        let t = seed
+        t = Math.imul(t ^ (t >>> 15), t | 1)
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+      }
+      const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!
+      const live = () =>
+        ctx.db
+          .prepare(
+            'SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+              "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.kind IS NULL AND p.parent_id IN (SELECT id FROM blocks WHERE kind IS NULL) " +
+              'AND b.id NOT IN (SELECT id FROM property_definitions) AND b.id NOT IN (SELECT block_id FROM placements WHERE parent_id = ?) ' +
+              'AND b.id NOT LIKE ? ORDER BY b.id',
+          )
+          .pluck()
+          .all(TAGS, '00000000-%') as string[]
+      const placements = () =>
+        ctx.db
+          .prepare(
+            'SELECT p.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+              "WHERE b.id NOT IN (SELECT block_id FROM trash) AND b.id NOT LIKE '00000000-%' AND p.parent_id != ? " +
+              'AND b.id NOT IN (SELECT id FROM property_definitions) ORDER BY p.id',
+          )
+          .pluck()
+          .all(TAGS) as string[]
+      const trashed = () => ctx.db.prepare('SELECT block_id FROM trash ORDER BY 1').pluck().all() as string[]
+      let n = 0
+      const ops: Array<() => void> = [
+        () => updateBlock(ctx, pick(live()), `Text ${n}`, null),
+        () => updateBlock(ctx, pick(live()), `Link to [[id:${pick(live())}][x]] ${n}`, null),
+        () => createBlock(ctx, `Row ${n}`, null, pick([HOME, ...live()]), `n${String(n).padStart(5, '0')}`),
+        () => movePlacement(ctx, pick(placements()), pick([HOME, ...live()]), `m${String(n).padStart(5, '0')}`),
+        () => createPlacement(ctx, pick(live()), pick([HOME, ...live()]), `c${String(n).padStart(5, '0')}`),
+        () => deleteRendering(ctx, pick(placements())),
+        () => restoreBlock(ctx, pick(trashed())),
+        () => addTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
+        () => removeTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
+        () => setBlockNote(ctx, pick(live()), random() < 0.5 ? '' : `Note ${n}`),
+        () => setTaskState(ctx, pick(live()), pick(['todo', 'done', null] as const)),
+        () => pinBlock(ctx, pick(live())),
+        () => {
+          const { dayId } = getOrCreateDate(ctx, 2026, 10, 1 + Math.floor(random() * 5))
+          if (random() < 0.5) createBlock(ctx, `Day row ${n}`, null, dayId, `d${String(n).padStart(5, '0')}`)
+        },
+        () => {
+          const rows = getBlockProperties(ctx, pick(live())).filter(p => p.propertyId === STATUS)
+          if (rows.length > 0) addPropertyValue(ctx, rows[0]!.id, pick(['Todo', 'Done']), pick([TODO, DONE]))
+        },
+        () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'status']) }),
+        () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
+      ]
+      for (n = 0; n < 2000; n++) {
+        // A statement's native memory goes back when the process yields, as
+        // the app does between requests; a loop that never yields keeps it.
+        if (n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation (a move into its own subtree, a name taken)
+          // changes nothing, or rolls back what it began.
+        }
+        check(`step ${n}`)
+      }
+    })
+  }, 120_000)
+})

@@ -11,6 +11,12 @@
 // is the newline of the final line.
 // Blank lines appear only inside a block's note (O6), written as body lines
 // after its drawer.
+//
+// Two jobs, kept apart (P2, docs/plans/p2-saves-write-what-changed.md): the
+// renderers below write one placement's own lines, everything after its
+// stars, and `writeBlock` walks the tree, prefixing the stars. A writer that
+// keeps an `OwnLinesCache` across saves runs the same walk and renders only
+// the placements it dropped, so the two can't disagree on a byte.
 
 import { formatOrgLink } from '@aleph/shared'
 import { flattenOrgLabel } from './links.js'
@@ -24,7 +30,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from './types.js'
-import { placementKey, type PropertyDef, type SerializeData } from './serialize-types.js'
+import { placementKey, type OwnLinesCache, type PropertyDef, type SerializeData } from './serialize-types.js'
 
 const ANCHORS = new Set(ANCHOR_IDS)
 
@@ -55,20 +61,33 @@ function isEmptyCalendarSubtree(
   return kids.every(c => isEmptyCalendarSubtree(c, depth + 1, data))
 }
 
-function writeBlock(
-  blockId: string,
-  level: number,
-  out: string[],
-  data: SerializeData,
-  parentId: string,
-  calendarDepth: number | null,
-  written: Set<string>,
-): void {
-  if (calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3) {
-    if (isEmptyCalendarSubtree(blockId, calendarDepth, data)) return
-  }
+/** Keep a placement's freshly rendered own lines in the cache. */
+function remember(cache: OwnLinesCache | undefined, blockId: string, parentId: string, text: string): string {
+  cache?.set(blockId, parentId, text)
+  return text
+}
 
-  const isAnchor = ANCHORS.has(blockId)
+/** Stars by depth, made once: the walk asks for them at every heading. */
+const STARS: string[] = []
+function starsFor(level: number): string {
+  return (STARS[level] ??= '*'.repeat(level))
+}
+
+/**
+ * The one line of a placement that isn't the block's home. Rendering full
+ * content at every placement is the bloat regression this exists to
+ * prevent: each save duplicated the subtree, and the next load turned the
+ * copies into independent blocks.
+ */
+function renderLinkLine(blockId: string, parentId: string, data: SerializeData): string {
+  const content = data.blocks.get(blockId)?.[0] ?? ''
+  const scheme = data.referencePlacements.has(placementKey(blockId, parentId)) ? 'ref' : 'id'
+  return ` ${formatOrgLink(blockId, flattenOrgLabel(content), scheme)}\n`
+}
+
+/** A block's heading, planning line, drawer and note, after the stars. */
+function renderBlock(blockId: string, data: SerializeData): string {
+  const out: string[] = []
   // A missing block degrades to empty content and epoch 0 rather than
   // throwing. The Rust does the same, and a save that fails outright is worse
   // than a save that writes one odd line.
@@ -76,18 +95,6 @@ function writeBlock(
   const content = entry?.[0] ?? ''
   const createdAt = entry?.[1] ?? 0
   const updatedAt = entry?.[2] ?? createdAt
-
-  // A non-canonical placement of a multi-placed block emits ONE link line and
-  // stops. Rendering full content at every placement is the bloat regression
-  // this logic exists to prevent: each save duplicates the subtree, and the
-  // next load turns the copies into independent blocks.
-  const canonical = data.clonedCanonical.get(blockId)
-  if (canonical !== undefined && canonical !== parentId && !isAnchor) {
-    const scheme = data.referencePlacements.has(placementKey(blockId, parentId)) ? 'ref' : 'id'
-    out.push(`${'*'.repeat(level)} ${formatOrgLink(blockId, flattenOrgLabel(content), scheme)}\n`)
-    written.add(blockId)
-    return
-  }
 
   const tags = data.tags.get(blockId)
   // EXACTLY two spaces. The reader locates the tag run with a two-space
@@ -98,8 +105,7 @@ function writeBlock(
   // creates empty blocks routinely (a fresh bullet has empty content).
   // A task's keyword goes between the stars and the text (O8).
   const task = data.taskStates.get(blockId)
-  out.push(`${'*'.repeat(level)} ${taskKeywordPrefix(task)}${content}${tagSuffix}\n`)
-  written.add(blockId)
+  out.push(` ${taskKeywordPrefix(task)}${content}${tagSuffix}\n`)
   // When it was done (O8b), and when it is scheduled or due: Org's planning
   // line, directly under the heading and before the drawer, as Emacs writes
   // it.
@@ -115,13 +121,12 @@ function writeBlock(
   const templateTag = data.templateTags.get(blockId)
   const templateSource = data.templateSources.get(blockId)
   const props = data.blockProps.get(blockId)
-  const kids = data.children.get(blockId)
   const note = data.notes.get(blockId) ?? ''
 
   // Every block heading carries a drawer: its :ID:, and when it was made
   // and last edited (docs/plans/row-ids-and-times.md). The placement lines
-  // above stay bare, because a bare heading that is only a link is how the
-  // file marks a placement.
+  // stay bare, because a bare heading that is only a link is how the file
+  // marks a placement.
   // Fixed key order. Alphabetising is invisible to the parser but fails
   // byte comparison on every drawer in the file.
   out.push(':PROPERTIES:\n')
@@ -156,42 +161,125 @@ function writeBlock(
   out.push(':END:\n')
   // The note: body lines after the drawer, before the children.
   for (const line of noteBodyLines(note)) out.push(`${line}\n`)
+  return out.join('')
+}
+
+/**
+ * A definition's heading and drawer, synthesised from property_definitions:
+ * walking the block alone loses :TYPE: and :MULTI: on every save.
+ */
+function renderDefinition(def: PropertyDef, data: SerializeData): string {
+  const out: string[] = []
+  out.push(` ${def.name}\n`)
+  out.push(':PROPERTIES:\n')
+  out.push(`:ID: ${def.id}\n`)
+  out.push(`:CREATED: ${formatOrgTimestamp(def.createdAt)}\n`)
+  out.push(`:UPDATED: ${formatOrgTimestamp(def.updatedAt ?? def.createdAt)}\n`)
+  out.push(`:TYPE: ${def.type}\n`)
+  out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
+  // Unlike :TYPE: and :MULTI:, these two are written only when they
+  // differ from the default the reader applies. Writing them always
+  // would add two lines to every definition in the file for no gain,
+  // and CLAUDE.md's serialization rules are explicit that the org file
+  // stays free of drawer noise nobody needs.
+  if (def.valuesMode === 'fixed') out.push(`:VALUES: fixed\n`)
+  if (!def.suggestSaved) out.push(':SUGGEST: false\n')
+  out.push(':END:\n')
+  for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)
+  return out.join('')
+}
+
+/** A tag block's heading and drawer. A tag's identity is its name. */
+function renderTag(tagBlockId: string, data: SerializeData): string {
+  const entry = data.blocks.get(tagBlockId)
+  const tagName = entry?.[0] ?? ''
+  const out: string[] = []
+  // Its drawer, like every row's, keeps a link to the tag alive across a
+  // reload, and its times.
+  const tagCreated = entry?.[1] ?? 0
+  out.push(` ${tagName}\n`)
+  out.push(':PROPERTIES:\n')
+  out.push(`:ID: ${tagBlockId}\n`)
+  out.push(`:CREATED: ${formatOrgTimestamp(tagCreated)}\n`)
+  out.push(`:UPDATED: ${formatOrgTimestamp(entry?.[2] ?? tagCreated)}\n`)
+  // The tag's colour, after its times (docs/plans/tag-colours.md). Only
+  // a tag block carries one: a `:COLOR:` read on any other heading is
+  // never written back.
+  const color = data.tagColors.get(tagBlockId)
+  if (color !== undefined && color !== '') out.push(`:COLOR: ${color}\n`)
+  // The tags it extends, after its colour, by their names at this save
+  // (docs/plans/t7-tag-inheritance.md).
+  const parents = data.tagExtends.get(tagBlockId) ?? []
+  if (parents.length > 0) out.push(`:EXTENDS: ${parents.join(' ')}\n`)
+  // Its task setting, after the tags it extends
+  // (docs/plans/t9-tag-driven-tasks.md).
+  const task = data.tagTasks.get(tagBlockId)
+  if (task !== undefined) {
+    out.push(`:TASK: ${task.mode}\n`)
+    if (task.field !== null) out.push(`:TASK_FIELD: ${task.field}\n`)
+    if (task.done !== null) out.push(`:TASK_DONE: ${task.done}\n`)
+    if (task.todo !== null) out.push(`:TASK_TODO: ${task.todo}\n`)
+  }
+  out.push(':END:\n')
+  for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
+  return out.join('')
+}
+
+function writeBlock(
+  blockId: string,
+  level: number,
+  out: string[],
+  data: SerializeData,
+  parentId: string,
+  calendarDepth: number | null,
+  written: Set<string>,
+  cache: OwnLinesCache | undefined,
+): void {
+  if (calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3) {
+    if (isEmptyCalendarSubtree(blockId, calendarDepth, data)) return
+  }
+
+  const isAnchor = ANCHORS.has(blockId)
+  const stars = starsFor(level)
+
+  // A non-canonical placement of a multi-placed block emits ONE link line and
+  // stops.
+  const canonical = data.clonedCanonical.get(blockId)
+  if (canonical !== undefined && canonical !== parentId && !isAnchor) {
+    out.push(stars)
+    out.push(cache?.get(blockId, parentId) ?? remember(cache, blockId, parentId, renderLinkLine(blockId, parentId, data)))
+    written.add(blockId)
+    return
+  }
+
+  out.push(stars)
+  out.push(cache?.get(blockId, parentId) ?? remember(cache, blockId, parentId, renderBlock(blockId, data)))
+  written.add(blockId)
+  const kids = data.children.get(blockId)
 
   if (blockId === PROPERTIES_BLOCK_ID) {
     // A definition's heading and drawer are synthesised from
-    // property_definitions: walking the block alone loses :TYPE: and :MULTI:
-    // on every save. The ORDER, and the rows with no definition behind them,
-    // come from the anchor's real placements. Synthesising from the table
-    // alone dropped every row that had no definition yet, which is how a
-    // property added with + vanished on the next save.
-    const childStars = '*'.repeat(level + 1)
+    // property_definitions (`renderDefinition`). The ORDER, and the rows
+    // with no definition behind them, come from the anchor's real
+    // placements. Synthesising from the table alone dropped every row that
+    // had no definition yet, which is how a property added with + vanished
+    // on the next save.
+    const childStars = starsFor(level + 1)
     const defsById = new Map(data.propDefs.map(d => [d.id, d]))
     const defsWritten = new Set<string>()
     const writeDef = (def: PropertyDef): void => {
       defsWritten.add(def.id)
       written.add(def.id)
-      const kids = data.children.get(def.id) ?? []
-      out.push(`${childStars} ${def.name}\n`)
-      out.push(':PROPERTIES:\n')
-      out.push(`:ID: ${def.id}\n`)
-      out.push(`:CREATED: ${formatOrgTimestamp(def.createdAt)}\n`)
-      out.push(`:UPDATED: ${formatOrgTimestamp(def.updatedAt ?? def.createdAt)}\n`)
-      out.push(`:TYPE: ${def.type}\n`)
-      out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
-      // Unlike :TYPE: and :MULTI:, these two are written only when they
-      // differ from the default the reader applies. Writing them always
-      // would add two lines to every definition in the file for no gain,
-      // and CLAUDE.md's serialization rules are explicit that the org file
-      // stays free of drawer noise nobody needs.
-      if (def.valuesMode === 'fixed') out.push(`:VALUES: fixed\n`)
-      if (!def.suggestSaved) out.push(':SUGGEST: false\n')
-      out.push(':END:\n')
-      for (const line of noteBodyLines(data.notes.get(def.id) ?? '')) out.push(`${line}\n`)
+      out.push(childStars)
+      out.push(
+        cache?.get(def.id, PROPERTIES_BLOCK_ID) ??
+          remember(cache, def.id, PROPERTIES_BLOCK_ID, renderDefinition(def, data)),
+      )
       // The subtree below a definition is ordinary user content — its
       // `Options` container, and anything else the user nested there. Only
       // the heading and the drawer are synthesised.
-      for (const child of kids) {
-        writeBlock(child, level + 2, out, data, def.id, null, written)
+      for (const child of data.children.get(def.id) ?? []) {
+        writeBlock(child, level + 2, out, data, def.id, null, written, cache)
       }
     }
     for (const childId of data.children.get(PROPERTIES_BLOCK_ID) ?? []) {
@@ -208,7 +296,7 @@ function writeBlock(
       // data layer leaves those out of `propDefs` for the same reason.
       const blank = (data.blocks.get(childId)?.[0] ?? '').trim() === ''
       if (blank && (data.children.get(childId)?.length ?? 0) === 0) continue
-      writeBlock(childId, level + 1, out, data, PROPERTIES_BLOCK_ID, null, written)
+      writeBlock(childId, level + 1, out, data, PROPERTIES_BLOCK_ID, null, written, cache)
     }
     // A definition whose Properties placement is gone (its row was removed
     // while a tag still bound it) is still a definition, and this is the
@@ -220,48 +308,20 @@ function writeBlock(
   }
 
   if (blockId === TAGS_BLOCK_ID) {
-    const childStars = '*'.repeat(level + 1)
+    const childStars = starsFor(level + 1)
     for (const tagBlockId of data.children.get(TAGS_BLOCK_ID) ?? []) {
-      const entry = data.blocks.get(tagBlockId)
-      const tagName = entry?.[0] ?? ''
       // An unnamed tag block drops itself AND its entire subtree.
-      if (tagName === '') continue
-      // A tag's identity is its name. Its drawer, like every row's, keeps a
-      // link to the tag alive across a reload, and its times.
-      const tagCreated = entry?.[1] ?? 0
-      out.push(`${childStars} ${tagName}\n`)
+      if ((data.blocks.get(tagBlockId)?.[0] ?? '') === '') continue
       written.add(tagBlockId)
-      out.push(':PROPERTIES:\n')
-      out.push(`:ID: ${tagBlockId}\n`)
-      out.push(`:CREATED: ${formatOrgTimestamp(tagCreated)}\n`)
-      out.push(`:UPDATED: ${formatOrgTimestamp(entry?.[2] ?? tagCreated)}\n`)
-      // The tag's colour, after its times (docs/plans/tag-colours.md). Only
-      // a tag block carries one: a `:COLOR:` read on any other heading is
-      // never written back.
-      const color = data.tagColors.get(tagBlockId)
-      if (color !== undefined && color !== '') out.push(`:COLOR: ${color}\n`)
-      // The tags it extends, after its colour, by their names at this save
-      // (docs/plans/t7-tag-inheritance.md).
-      const parents = data.tagExtends.get(tagBlockId) ?? []
-      if (parents.length > 0) out.push(`:EXTENDS: ${parents.join(' ')}\n`)
-      // Its task setting, after the tags it extends
-      // (docs/plans/t9-tag-driven-tasks.md).
-      const task = data.tagTasks.get(tagBlockId)
-      if (task !== undefined) {
-        out.push(`:TASK: ${task.mode}\n`)
-        if (task.field !== null) out.push(`:TASK_FIELD: ${task.field}\n`)
-        if (task.done !== null) out.push(`:TASK_DONE: ${task.done}\n`)
-        if (task.todo !== null) out.push(`:TASK_TODO: ${task.todo}\n`)
-      }
-      out.push(':END:\n')
-      for (const line of noteBodyLines(data.notes.get(tagBlockId) ?? '')) out.push(`${line}\n`)
+      out.push(childStars)
+      out.push(cache?.get(tagBlockId, TAGS_BLOCK_ID) ?? remember(cache, tagBlockId, TAGS_BLOCK_ID, renderTag(tagBlockId, data)))
       // A tag's children are its `Fields` and `Template` containers, which
       // are ordinary blocks and recurse like any other. The `:SCHEMA:` drawer
       // this replaced held a bare uuid list: invisible to a human reading the
       // file, unverifiable by the parser, and silent when it lost entries —
       // which is how every tag lost its bindings, twice.
       for (const child of data.children.get(tagBlockId) ?? []) {
-        writeBlock(child, level + 2, out, data, tagBlockId, null, written)
+        writeBlock(child, level + 2, out, data, tagBlockId, null, written, cache)
       }
     }
     return
@@ -275,7 +335,7 @@ function writeBlock(
   else childDepth = null
 
   for (const child of kids ?? []) {
-    writeBlock(child, level + 1, out, data, blockId, childDepth, written)
+    writeBlock(child, level + 1, out, data, blockId, childDepth, written, cache)
   }
 }
 
@@ -288,10 +348,17 @@ function writeBlock(
  * whatever hung only under it, an empty calendar day, an unnamed tag) is
  * what the next load of this text will not have, which is how an index kept
  * across launches knows what to drop (docs/plans/p1-index-outlives-launch.md).
+ *
+ * `cache`, when given, supplies the own lines of every placement it holds
+ * and keeps the ones rendered now (`OwnLinesCache`).
  */
-export function serialize(data: SerializeData, written: Set<string> = new Set()): string {
+export function serialize(
+  data: SerializeData,
+  written: Set<string> = new Set(),
+  cache?: OwnLinesCache,
+): string {
   const out: string[] = []
   if (data.preamble !== '') out.push(data.preamble)
-  writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null, written)
+  writeBlock(ROOT_BLOCK_ID, 1, out, data, '', null, written, cache)
   return out.join('')
 }

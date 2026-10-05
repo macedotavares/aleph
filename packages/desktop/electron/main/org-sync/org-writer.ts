@@ -1,0 +1,221 @@
+// The writer between the index and the org file, kept for the session (P2,
+// docs/plans/p2-saves-write-what-changed.md).
+//
+// A save used to read the whole index and build the whole text: 0.5–1 s on
+// the main process at 100,000 blocks. The writer keeps the serializer's input
+// (`SerializeModel`) and every placement's own lines (`OwnLinesCache`)
+// between saves. Temporary triggers record the ids each write touches; a
+// save reads those blocks again, drops their placements from the cache, and
+// runs the serializer's walk, which renders only what the cache lacks.
+//
+// The triggers and their table are temporary: they live in the connection
+// that writes the index, need no migration, and go when it closes. A
+// rollback takes their rows with it.
+
+import type { Database } from 'better-sqlite3'
+import { serialize, type OwnLinesCache } from '@aleph/org'
+import { holdsRows, isAnchor } from '../org-file-state.js'
+import { SerializeModel } from './serialize-data.js'
+
+const CHANGES = 'temp.org_changes'
+/** Parents whose child lists changed: only these lists are read again. */
+const PARENTS = 'temp.org_changed_parents'
+
+/**
+ * The tables the writer reads per block, and the ids a row names: the block
+ * it belongs to, a value's holder and target, and for a placement its block
+ * and, as a parent whose child list changed, its parent. The small global
+ * tables (tag settings, bindings, the preamble) are read in full every save.
+ */
+type Named = readonly [expr: string, into: typeof CHANGES | typeof PARENTS]
+const WATCHED: ReadonlyArray<readonly [table: string, ids: (row: 'new' | 'old') => Named[]]> = [
+  ['blocks', r => [[`${r}.id`, CHANGES]]],
+  ['trash', r => [[`${r}.block_id`, CHANGES]]],
+  ['placements', r => [[`${r}.block_id`, CHANGES], [`${r}.parent_id`, PARENTS]]],
+  ['block_tags', r => [[`${r}.block_id`, CHANGES]]],
+  ['block_search_queries', r => [[`${r}.block_id`, CHANGES]]],
+  ['block_properties', r => [[`${r}.block_id`, CHANGES]]],
+  [
+    'block_property_values',
+    r => [
+      [`(SELECT block_id FROM main.block_properties WHERE id = ${r}.property_id)`, CHANGES],
+      [`${r}.ref_block_id`, CHANGES],
+    ],
+  ],
+  ['property_definitions', r => [[`${r}.id`, CHANGES]]],
+  // Read in full every save, but a tag's settings also say whether a tag
+  // block the file leaves out holds rows (`recordOrgFile`).
+  ['tag_colors', r => [[`${r}.tag_id`, CHANGES]]],
+  ['tag_extends', r => [[`${r}.tag_id`, CHANGES], [`${r}.parent_id`, CHANGES]]],
+  ['tag_tasks', r => [[`${r}.tag_id`, CHANGES]]],
+]
+
+/** Above this share of the index changed, a full read costs less than limited ones. */
+const FULL_READ_SHARE = 0.25
+
+/** Own lines by placement, dropped block by block. */
+class OwnLines implements OwnLinesCache {
+  private readonly byBlock = new Map<string, Map<string, string>>()
+  /** Placements rendered since the counter was last read. */
+  rendered = 0
+
+  get(blockId: string, parentId: string): string | undefined {
+    return this.byBlock.get(blockId)?.get(parentId)
+  }
+
+  set(blockId: string, parentId: string, text: string): void {
+    let lines = this.byBlock.get(blockId)
+    if (lines === undefined) {
+      lines = new Map()
+      this.byBlock.set(blockId, lines)
+    }
+    lines.set(parentId, text)
+    this.rendered++
+  }
+
+  drop(blockId: string): void {
+    this.byBlock.delete(blockId)
+  }
+
+  clear(): void {
+    this.byBlock.clear()
+  }
+}
+
+/** What a render produced, and how. */
+export interface RenderedOrg {
+  text: string
+  /** Every block the text carries (`serialize`'s `written`). */
+  written: Set<string>
+  /** The blocks the text leaves out that still hold rows, for `recordOrgFile`. */
+  unwritten: string[]
+  /** Why everything was read, or null for a save that read what changed. */
+  full: string | null
+  /** Blocks read again. */
+  read: number
+  /** Child lists read again. */
+  lists: number
+  /** Placements rendered. */
+  rendered: number
+}
+
+export class OrgWriter {
+  private model: SerializeModel | null = null
+  private readonly cache = new OwnLines()
+  /**
+   * For each block the file leaves out, whether it holds rows (P1's record of
+   * what the next open drops). Most are values written on drawer lines, and
+   * asking SQLite about each at every save cost more than the rest of it.
+   * An answer changes only with the block's own rows or a child list under
+   * it, so a save asks again only for those.
+   */
+  private readonly holds = new Map<string, boolean>()
+  private coldReason = 'the first save of the session'
+
+  constructor(private readonly db: Database) {}
+
+  /** Start recording what each write touches. Call once the open is done. */
+  install(): void {
+    const db = this.db
+    db.exec(`CREATE TABLE IF NOT EXISTS ${CHANGES} (id TEXT PRIMARY KEY)`)
+    db.exec(`CREATE TABLE IF NOT EXISTS ${PARENTS} (id TEXT PRIMARY KEY)`)
+    for (const [table, ids] of WATCHED) {
+      for (const [event, rows] of [
+        ['INSERT', ['new']],
+        ['UPDATE', ['new', 'old']],
+        ['DELETE', ['old']],
+      ] as const) {
+        const inserts = rows
+          .flatMap(r => ids(r))
+          // No conflict clause: an upsert's own ON CONFLICT overrides the
+          // trigger's, so the trigger checks for the id itself.
+          .map(
+            ([expr, into]) =>
+              `INSERT INTO ${into} (id) SELECT ${expr} WHERE ${expr} IS NOT NULL ` +
+              `AND NOT EXISTS (SELECT 1 FROM ${into} WHERE id = ${expr});`,
+          )
+          .join(' ')
+        db.exec(
+          `CREATE TEMP TRIGGER IF NOT EXISTS org_changes_${table}_${event.toLowerCase()} ` +
+            `AFTER ${event} ON main.${table} BEGIN ${inserts} END`,
+        )
+      }
+    }
+  }
+
+  /** Stop recording; the connection may close after. */
+  uninstall(): void {
+    for (const [table] of WATCHED) {
+      for (const event of ['insert', 'update', 'delete']) {
+        this.db.exec(`DROP TRIGGER IF EXISTS temp.org_changes_${table}_${event}`)
+      }
+    }
+    this.db.exec(`DROP TABLE IF EXISTS ${CHANGES}`)
+    this.db.exec(`DROP TABLE IF EXISTS ${PARENTS}`)
+    this.reset('the writer stopped')
+  }
+
+  /**
+   * Forget the model and the cache: the next render reads everything. After
+   * a write that failed, or a check that found the file and the index apart.
+   */
+  reset(reason: string): void {
+    this.model = null
+    this.cache.clear()
+    this.holds.clear()
+    this.coldReason = reason
+  }
+
+  /** The text the file should hold now. */
+  render(): RenderedOrg {
+    const db = this.db
+    const changed = db.prepare(`SELECT id FROM ${CHANGES}`).pluck().all() as string[]
+    const parents = db.prepare(`SELECT id FROM ${PARENTS}`).pluck().all() as string[]
+    db.prepare(`DELETE FROM ${CHANGES}`).run()
+    db.prepare(`DELETE FROM ${PARENTS}`).run()
+
+    let full: string | null = null
+    let read = changed.length
+    if (this.model !== null && changed.length > this.model.blockIds.size * FULL_READ_SHARE) {
+      this.reset(`${changed.length} blocks changed`)
+    }
+    if (this.model === null) {
+      full = this.coldReason
+      this.model = SerializeModel.load(db)
+      this.cache.clear()
+      read = this.model.blockIds.size
+    } else {
+      const { dirty } = this.model.patch(db, changed, parents)
+      for (const id of dirty) this.cache.drop(id)
+      for (const id of changed) this.holds.delete(id)
+      for (const id of parents) this.holds.delete(id)
+    }
+
+    this.cache.rendered = 0
+    const written = new Set<string>()
+    const text = serialize(this.model.data, written, this.cache)
+
+    const unwritten: string[] = []
+    let ask: ((id: string) => boolean) | null = null
+    for (const id of this.model.blockIds) {
+      if (written.has(id) || isAnchor(id)) continue
+      let held = this.holds.get(id)
+      if (held === undefined) {
+        ask ??= holdsRows(db)
+        held = ask(id)
+        this.holds.set(id, held)
+      }
+      if (held) unwritten.push(id)
+    }
+
+    return {
+      text,
+      written,
+      unwritten,
+      full,
+      read,
+      lists: full === null ? parents.length : 0,
+      rendered: this.cache.rendered,
+    }
+  }
+}

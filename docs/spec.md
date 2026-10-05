@@ -245,11 +245,19 @@ whose text is one link marks a placement of another block (§7.1, §18.1).
    preload bridge to the main process.
 2. A main-process service writes SQLite synchronously and asks for an org
    sync.
-3. After 1 s without further writes, the whole index is serialized on a
-   second, read-only connection and written to a temporary file that
-   replaces the org file.
+3. After 1 s without further writes, the writer checks that the file still
+   holds what Aleph last wrote, reads again only the blocks the writes
+   touched (temporary triggers on the index record them), renders their
+   headings, takes every other heading's text from the last save, and
+   writes the whole text to a temporary file that replaces the org file
+   (since 2026-10-05, P2, `docs/plans/p2-saves-write-what-changed.md`: a
+   one-row edit saves in 45 ms at 50,000 blocks, where a full render took
+   half a second). The text is byte for byte what a full render writes.
 4. On quit, and before a workspace switch, a final write runs
-   synchronously, and only when the index and the file differ.
+   synchronously; then a full render is compared with the file, and
+   written when the two differ. The same check runs once 30 s after a save
+   with no write since. A difference is logged as a bug in
+   `org-write-divergence.log` in the workspace's index folder.
 
 The index is written first, and the file follows within about a second. That
 keeps file I/O off the keystroke path (`docs/plans/org-sync-refactor.md`). A
@@ -267,19 +275,28 @@ At launch Aleph hashes the file:
   it or an empty calendar day, is dropped the way a load would drop it, and
   each field takes the source a load would give it. When the index had
   changed after its last write (a crash), the open writes it to the file.
-- **Changed outside Aleph**, or from another build, or with no record: the
-  index is rebuilt from the file into a fresh one, which then takes the old
-  one's place, and the file is written back. If the index also held an edit
-  the file lacks, the file wins and the index's version is kept as
-  `unsaved-<time>.org` in the workspace's index folder.
+- **Changed outside Aleph**: Aleph asks, in a native alert, before the
+  window opens (since 2026-10-05, P2). **Load the File** rebuilds the index
+  from it, and Aleph's version is kept as `aleph-<time>.org` in the
+  workspace's index folder; **Keep Aleph's Version** writes the index over
+  the file, and the file's version is kept as `outside-<time>.org`. The
+  alert says when Aleph also holds edits the file lacks. In background mode
+  nothing is shown, and `ALEPH_OUTSIDE_EDIT` (`load` by default) answers.
+- **From another build, or with no record**: the index is rebuilt from the
+  file into a fresh one, which then takes the old one's place, and the file
+  is written back.
 - **File → Rebuild Index** rebuilds it on request.
 
 Since the load's repair passes run on a rebuild alone, a new build rebuilds
 every workspace once, so a new or fixed pass reaches each of them.
 
 **One writer.** Aleph reads the file at launch, and nothing watches it.
-An edit made outside Aleph while it runs is overwritten by the next write
-(live reload is an open item). The phone never writes the file (phase 2), and
+An edit made outside Aleph while it runs is found at the next save, or at
+quit, by the file's size and time and then its hash, and Aleph asks the same
+question before writing (a sheet on the window; the save waits for the
+answer). Load the File reopens the workspace from the file. Live reload, which
+would notice the edit when it happens and apply it heading by heading, is an
+open item. The phone never writes the file (phase 2), and
 multiplayer has to settle what the file means for shared blocks (phase 4).
 
 **What lives only in SQLite.** The trash list, the graph's node positions and
@@ -660,7 +677,8 @@ in `docs/plans/emacs-org-file.md`:
 - Every workspace shares the eight anchor IDs, so Emacs's `org-id` reports
   duplicates across workspaces.
 - An `:ID:` Emacs adds to a plain heading is dropped at Aleph's next save.
-- Edits made in Emacs while Aleph runs are overwritten (§3.2).
+- Edits made in Emacs while Aleph runs are found at the next save, and Aleph
+  asks before writing over them (§3.2).
 - What Emacs writes and Aleph used to lose now survives a save: the lines
   before the first heading, `:LOGBOOK:` and other drawers (kept as note
   text), `SCHEDULED:` and `DEADLINE:`, and an indented drawer.
@@ -2936,7 +2954,7 @@ FTS5 table with its three triggers.
 | Desktop framework | Electron (2026-09-11) |
 | Block ID format | UUID v4, on every block heading (2026-09-29) |
 | Canonical store | One org file per workspace |
-| Local index | SQLite through better-sqlite3, one per workspace, rebuilt when the file changed outside Aleph (2026-09-30) |
+| Local index | SQLite through better-sqlite3, one per workspace, rebuilt when the file changed outside Aleph and you load it (2026-10-05) |
 | Org parser and serializer | Hand-written, in `packages/org` |
 | Block editor | A plain contenteditable per row |
 | Location model | Blocks and placements, with reference placements |

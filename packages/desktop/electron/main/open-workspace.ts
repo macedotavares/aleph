@@ -13,17 +13,20 @@
 // was, too.
 
 import type { Database } from 'better-sqlite3'
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { DB_FILENAME, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import { compactUnwritten, needsRebuild, settleFieldSources } from './org-sync/compact.js'
 import { serializeWorkspace, syncWorkspace } from './org-sync/sync.js'
 import { hashText, readOrgFileState, recordOrgFile, unwrittenBlocks } from './org-file-state.js'
+import { keepVersion, recoveryFiles, type AskOutsideEdit } from './outside-edit.js'
 
 /**
- * How the open went. `kept`: the index as it was. `recovered`: the index
- * held an edit the file lacked (Aleph stopped before its last write), and
- * the open wrote it. `rebuilt`: the index was built again from the file.
+ * How the open went. `kept`: the index as it was. `recovered`: the open
+ * wrote the index to the file, because it held an edit the file lacked
+ * (Aleph stopped before its last write), or because the file changed outside
+ * Aleph and the answer was to keep Aleph's version. `rebuilt`: the index was
+ * built again from the file.
  */
 export type LaunchPath = 'kept' | 'recovered' | 'rebuilt'
 
@@ -37,6 +40,11 @@ export interface OpenOptions {
   build: string
   /** Rebuild whatever the record says: the Rebuild Index command. */
   rebuild?: boolean
+  /**
+   * The file changed outside Aleph since Aleph last wrote it: load it, or
+   * keep the index and write it over the file (P2). Loading, when absent.
+   */
+  askOutsideEdit?: AskOutsideEdit
   now?: () => number
 }
 
@@ -71,11 +79,27 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
   if (kept !== null && opts.rebuild !== true) {
     try {
       const state = readOrgFileState(kept)
-      if (state !== null && state.sha256 === hashText(content)) {
-        let path: LaunchPath = 'kept'
+      let matches = state !== null && state.sha256 === hashText(content)
+      let path: LaunchPath = 'kept'
+      if (state !== null && !matches) {
+        // The file changed outside Aleph since Aleph last wrote it. Nothing
+        // is loaded or written over it without asking; the version not kept
+        // goes where it can be found.
+        const keptAs = recoveryFiles(dir, now())
+        const answer = opts.askOutsideEdit?.({ orgPath, unsaved: state.dirty, keptAs }) ?? 'load'
+        if (answer === 'keep') {
+          keepVersion(keptAs.file, content, 'the version of the file changed outside Aleph')
+          content = writeAndRecord(kept, orgPath, opts.build, now())
+          matches = true
+          path = 'recovered'
+        } else {
+          keepVersion(keptAs.aleph, serializeWorkspace(kept), 'Aleph’s version, replaced by the file’s')
+        }
+      }
+      if (state !== null && matches) {
         // The index holds an edit the file lacks, and nothing else has
         // written the file since Aleph did: writing the index loses nothing.
-        if (state.dirty) {
+        if (state.dirty && path === 'kept') {
           content = writeAndRecord(kept, orgPath, opts.build, now())
           path = 'recovered'
         }
@@ -91,11 +115,6 @@ export function openWorkspaceIndex(dir: string, orgPath: string, opts: OpenOptio
             return done(kept, path)
           }
         }
-      } else if (state?.dirty === true) {
-        // The file changed outside Aleph, and the index holds an edit Aleph
-        // never wrote. The file wins; the index's version is kept where it
-        // can be found.
-        keepUnsaved(kept, dir, now())
       }
     } catch (err) {
       console.error('[startup] the index failed to catch up with the file; building it again:', err)
@@ -129,13 +148,6 @@ function writeAndRecord(db: Database, orgPath: string, build: string, now: numbe
   const { text, written } = syncWorkspace(db, orgPath)
   recordOrgFile(db, text, written, build, now)
   return text
-}
-
-function keepUnsaved(db: Database, dir: string, now: number): void {
-  const stamp = new Date(now).toISOString().replace(/[:.]/g, '-')
-  const file = join(dir, `unsaved-${stamp}.org`)
-  writeFileSync(file, serializeWorkspace(db), 'utf8')
-  console.error(`[startup] the org file changed outside Aleph after edits it never wrote; they are in ${file}`)
 }
 
 /** What lives only in the index: the trash list, the graph's node

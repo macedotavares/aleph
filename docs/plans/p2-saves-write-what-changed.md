@@ -7,12 +7,21 @@ changed. Today it rewrites the whole file one second after the last write."
 The phase's goal: at 100,000 blocks, "a read or a write costs what it
 touches." Planned 2026-10-05.
 
-**Status: planned.** Two questions under Decide first come before the code.
+**Status: shipped 2026-10-05.** Where the build differs from the text below
+is under As built, at the end.
 
 ## Answered (Miguel, 2026-10-05)
 
 1. **One `.org` file.** The roadmap's other shape, a file split by subtree,
    is out.
+2. **Shape A**: a save renders what changed (below). Shape B, the full
+   render in a worker, is out.
+3. **Catch-up per heading for an edit made outside Aleph goes with live
+   reload.** Until then, "make sure we warn the user of what happened and
+   let them decide": Aleph never loads or overwrites an outside edit without
+   asking (An edit made outside Aleph, below). This replaces P1's answer 2,
+   where the file won and the index's version went to a recovery file
+   without a word.
 
 ## Measured
 
@@ -20,7 +29,7 @@ touches." Planned 2026-10-05.
 2026-10-05, in Node on the author's Mac, three runs:
 
 | A save, step by step | Time |
-|---|---|
+| --- | --- |
 | Read the index (`loadSerializeData`, twelve bulk queries) | 420–600 ms |
 | Build the text (`serialize`) | 250–310 ms |
 | Write the temp file and rename it | 13–15 ms |
@@ -35,34 +44,48 @@ about 35 ms, is the floor of any save in this shape.
 
 ## What it is
 
-A save renders the headings that changed, takes every other heading's text
-from the last save, and writes the file. The target: a one-row edit saves in
-under 100 ms at 100,000 blocks, from 0.5–1 s today. The file is byte for
-byte what today's writer would write; the tests hold the two equal.
+A save reads the rows that changed, renders the headings they touch, takes
+every other heading's text from the last save, and writes the file. The
+target: a one-row edit saves in under 100 ms at 100,000 blocks, from
+0.5–1 s today. The file is byte for byte what today's writer would write;
+the tests hold the two equal.
 
-## Two shapes
+## The shapes compared
 
-| | A: render what changed (recommended) | B: the full render in a worker |
-|---|---|---|
+| | A: render what changed (chosen) | B: the full render in a worker |
+| --- | --- | --- |
 | Main process, one-row edit at 100,000 | under 100 ms | 20–40 ms (handing the text back) |
 | CPU per save at 100,000 | under 100 ms | 0.5–1 s, as today |
 | Byte identity | held by one renderer and the checks below | unchanged code |
 | Live reload gets | the text of every heading as last written | nothing |
 | Size | L | S |
 
-B keeps today's writer and runs it in a worker thread on its own read-only
-connection. It needs the render inside one read transaction, so it sees one
-state of the index, and a generation count, so a write that lands during the
-render keeps the index marked and schedules another save. It frees the main
-process. The CPU stays: about a second per save at 100,000 blocks, on a
-laptop's battery, after every pause in typing.
+## The model
 
-The rest of this plan is shape A.
+The writer keeps the serializer's input, `SerializeData`, in memory for the
+session, with the per-block facts its derived parts are built from: each
+block's links out (from its text, its saved query, its values), its parents
+in insertion order, and its field rows. A save patches the model:
 
-## One renderer, two walks
+1. It takes the ids the triggers recorded (below).
+2. It drops what those blocks gave the model, and reads their rows again
+   through the same queries the full read runs, limited to those ids.
+3. It adds what they give now, and updates the derived parts: the link
+   counts, the child lists, the home placements, the value lines.
+4. It reads the small global parts in full every save (the definitions and
+   their drawer keys, the tags' colours, Extends and task settings, the
+   Required marks, the preamble), and compares them with the last save's.
 
-`serialize.ts`'s `writeBlock` does two jobs: it renders a heading's own
-lines, and it walks the tree. They split:
+`loadSerializeData` becomes the model's full read, so there is one
+derivation, and it keeps its signature for its callers.
+
+About 150 MB at 100,000 blocks, most of it the text. The full read holds as
+much for the length of every save today.
+
+## One renderer, one walk
+
+`serialize.ts`'s `writeBlock` renders a heading's own lines and walks the
+tree. The two split:
 
 - **The renderer**: a placement's own lines, without the stars. The heading
   with its task keyword and tags, the planning line, the drawer, the note.
@@ -70,110 +93,91 @@ lines, and it walks the tree. They split:
   definition's heading under Properties and a tag's heading under Tags are
   renderers of their own, as they are today inside `writeBlock`.
 - **The walk**: from Root, in child order, prefixing each placement's stars
-  by its depth. It skips a pruned calendar subtree, an unnamed tag and a
-  blank definition, and it collects `written`, as today.
+  by its depth. It prunes empty calendar subtrees, skips an unnamed tag and a
+  blank definition, and collects `written`, as today.
 
-`serialize()` keeps its signature: the walk with every placement rendered
-fresh. The incremental save is the same walk with a cache. Both run the same
-functions, so they cannot disagree on a byte, and there is no second
-serializer to keep in step.
+`serialize()` keeps its signature: the walk with every placement rendered.
+The writer runs the same walk over its model, every save, with a cache of
+own lines by placement: a placement whose block didn't change takes its text
+from the cache. Both run the same functions, so they can't disagree on a
+byte.
 
-## What the cache holds
-
-Per open workspace, in the main process, for the life of the session:
-
-- per placement (block, parent): its own lines, without the stars;
-- per block: its children, in order;
-- per calendar node: whether the writer prunes it;
-- per block: the number of links to it, from text, saved queries and values,
-  which is what calendar pruning and value lines ask;
-- the last write's text and `written`.
-
-About 60 MB at 100,000 blocks, mostly the text. The cache describes the file
-as last written. A write that fails leaves it unchanged and marks it stale,
-and the next save renders in full.
+Own lines carry no stars and no children. A subtree that moves takes new
+stars at the walk, and a block whose home moves (filing into the Library
+moves it there) renders only its own placements again: its full heading at
+the new home, a link line at the old one. Its subtree follows at the walk.
 
 ## What tells it what changed
 
-Temporary triggers on the main connection, one set per table the writer
-reads (`blocks`, `trash`, `placements`, `block_tags`, `block_properties`,
-`block_property_values`, `block_search_queries`, `property_definitions`,
-`tag_properties`, `tag_colors`, `tag_extends`, `tag_tasks`,
-`org_preamble`), write the ids they touch into a temporary table,
-`org_changes`. The search index already keeps itself current this way
-(`v31.ts`).
+Temporary triggers on the main connection write the ids of the rows they
+touch into a temporary table, `org_changes`, on the tables the writer reads
+per block: `blocks`, `trash`, `placements` (the block and both parents),
+`block_tags`, `block_properties`, `block_property_values` (the holder and
+the target), `block_search_queries` and `property_definitions`. The search
+index already keeps itself current with triggers (`v31.ts`).
 
-- They are installed after the open, so a load's 100,000 rows write
-  nothing there, and dropped at close.
-- A rollback takes their rows with it.
+- They're installed after the open, so a load's 100,000 rows write nothing
+  there, and dropped at close.
+- A rollback takes their rows with it (checked 2026-10-05).
 - Temporary objects live in the connection, so there is no migration.
 - Only the main connection writes the index (the semantic worker opens it
   read-only), so the triggers see every write.
 
 The services keep calling `requestOrgSync` as they do now. The triggers say
 what to render, so a write path that forgets to signal is still in the file
-by the next save.
+by the next save. A save that finds nothing changed writes nothing.
 
 ## What renders again
 
 | What changed | What renders again |
-|---|---|
-| A block's text, note, task state, planning | its own lines at its home; its link line at every other placement; a value line that is this block's text (`ownLine`); a tag's task line that names it |
-| The links in a block's text | the link counts; a calendar node whose count reaches or leaves zero is pruned again; the holders of a value whose target's linked state flips |
+| --- | --- |
+| A block's text, note, task state, planning | its own lines at every placement (the link lines carry its text); a value line that is this block's text (`ownLine`) |
+| The links in a block's text, query or values | the link counts. A calendar node's pruning reads them at the walk. A value whose target's linked state flips renders its holder again. |
 | A block's tags, a search node's query | its own lines |
 | A value, a field row | the holder's own lines; the holders of the target, if its `ownLine` state flips |
-| A row added, deleted, moved, reordered, indented | the parents' child lists; the prune flags of its calendar ancestors. The moved subtree's stars follow at the walk. |
-| A placement elsewhere added or removed (a clone, a pin) | that placement's link line; the block's home, picked again |
-| A definition's type, multi, values or suggest setting | its heading under Properties |
-| A tag's colour, Extends or task setting | its heading under Tags |
+| A row added, deleted, moved, reordered, indented | the parents' child lists, read again; the moved subtree's stars follow at the walk |
+| A placement added or removed (a clone, a pin, a Library entry) | the block's home, picked again; if it moved, every placement of the block |
+| A block that goes to the trash or comes back | its parents' child lists; the home of every block placed under it and elsewhere, picked again |
+| A definition's name, type or settings | its heading under Properties; if its drawer key changed (a rename, a slug collision), every block holding a value of it |
+| A tag's colour, Extends or task setting, a Required mark | that tag's heading, or that Fields heading |
 
 ## What renders everything
 
-Some changes reach headings no lookup finds cheaply. These render the whole
-file, as every save does today:
+- The first save of a session (below).
+- A save after a write that failed, or after a check found a difference
+  (below).
+- More than a quarter of the blocks changed in one save. Reading the model
+  in full costs less than the limited reads. A binding that reaches every
+  tagged block does this until P3.
 
-- a block's home placement moves (its whole subtree moves in the file);
-- a subtree that holds a block placed elsewhere goes to the trash or comes
-  back (a home can move);
-- a definition's name (drawer keys in every block that holds a value, and
-  the slug collisions between names);
-- a tag's name (`:EXTENDS:` lines, saved queries, Fields and Required);
-- a Fields binding or a Required mark;
-- the preamble;
-- more than 2,000 blocks changed in one save (a large paste, a binding that
-  reaches every tagged block), where one full render costs less than the
-  lookups.
-
-They are rare by nature. Each one costs what every save costs today. The
-save's log line says which one fired, so the build can tell how often.
+Each costs what every save costs today. The save's log line says which one
+fired, so the build can tell how often.
 
 ## The save
 
-1. Read `org_changes` and empty it.
-2. Update the child lists of the parents it names.
-3. Pick the home again for each block whose placements changed. The cache's
-   tree says which parents the walk reaches.
-4. Read the changed blocks' data: `loadSerializeData` gains a scope, the
-   same queries limited to those ids. The small global parts (definitions,
-   the slug index, the tags' settings) are read every save.
-5. Render their own lines into the cache.
-6. Walk and join.
-7. Write the temp file and rename it, hash, record. The cache becomes
-   the file's description only after the rename succeeds.
+1. Check that the file is as Aleph last wrote it (An edit made outside
+   Aleph).
+2. Patch the model with the changed ids.
+3. Walk and join, taking unchanged own lines from the cache.
+4. Write the temp file and rename it, hash, record. The model and the cache
+   become the file's description only after the rename succeeds.
 
-A line per save in the main process's log: the time, the placements
-rendered, and whether everything rendered and why.
+`recordOrgFile` gets every block's id from the model, so it no longer scans
+the table.
+
+A line per save in the main process's log: the time, the blocks read, the
+placements rendered, and whether everything rendered and why.
 
 ## Checking itself
 
 A heading the cache misses leaves the file without an edit the index has.
 Three checks find it:
 
-- **In development and e2e** (a flag the e2e harness sets): every save also
-  renders in full and compares. A difference goes in
-  `org-write-divergence.log` in the workspace's index folder, with the first
-  heading that differs, and the e2e harness fails a spec that leaves one. So
-  every e2e spec exercises the writer.
+- **In development and e2e** (`ALEPH_VERIFY_ORG_WRITES=1`, which the e2e
+  harness sets): every save also renders in full and compares. A difference
+  goes in `org-write-divergence.log` in the workspace's index folder, with
+  the first line that differs, and the full render is written. So every e2e
+  spec exercises the writer.
 - **At quit**: `flush` already renders in full and compares when nothing is
   marked. It compares after an incremental save too.
 - **After 30 s with no write**: one full render compares, once per quiet
@@ -188,73 +192,155 @@ The cost: one full render per quiet stretch, and one at quit.
 
 ## The first save of a session
 
-The cache starts empty, so a session's first save renders in full: 0.5–1 s
-at 100,000 blocks, once. Seeding the cache at the open would move that cost
-to the launch, which P1 brought to 59 ms. Left at the first save.
+The model starts empty, so a session's first save renders in full: 0.5–1 s
+at 100,000 blocks, once. Seeding it at the open would move that cost to the
+launch, which P1 brought to 59 ms. Left at the first save.
 
-## Decide first
+## An edit made outside Aleph
 
-1. **Shape A or B.** Recommended: A. It meets the stage's goal, a save that
-   costs what it touches. B frees the main process and keeps a second of CPU
-   per save at 100,000 blocks, and it needs its own snapshot handling. A's
-   risk is a heading the cache misses. The checks catch that on every save
-   in development and e2e, and at quit and when idle in the shipped app.
-   A is L, B is S.
-2. **Catch-up per heading for an edit made outside Aleph.** P1's answer put
-   it "with live reload and P2". Recommended: with live reload. P2's cache is
-   the half catch-up needs: the text of every heading as Aleph last wrote it,
-   to compare a parse of the file against. Applying the headings that
-   changed through the load's rules, with its own test held equal to a
-   rebuild, is the read side. Live reload needs it together with the watcher
-   and a load in a worker. Until then an edit made outside Aleph rebuilds the
-   index (11.5 s at 100,000 blocks).
+The index records the hash of the text Aleph last wrote (P1). A file that no
+longer hashes to it was changed by something else: another editor, a sync
+service, `git`. Today a launch rebuilds from it without a word, and a save
+during a session overwrites it without a word. From P2, Aleph asks:
+
+> **"showoff.org" changed outside Aleph**
+> It was changed after Aleph last saved it, by another app, a sync service
+> or git. *[When Aleph holds edits the file lacks:]* Aleph also has edits it
+> hasn't saved to it. The version you don't keep is saved in
+> `…/unsaved-<time>.org` (or `outside-<time>.org`).
+> **[Load the File]** **[Keep Aleph's Version]**
+
+- **Load the File** (the default) builds the index again from the file, as
+  a launch does today. Aleph's version goes to `unsaved-<time>.org` in the
+  workspace's index folder, P1's recovery file.
+- **Keep Aleph's Version** writes the index over the file. The file's
+  version goes to `outside-<time>.org` beside it.
+
+When it's asked:
+
+- **At launch**, before the window opens: the file doesn't hash to the
+  record.
+- **At a save**, as a sheet on the window: the file's size or modification
+  time moved since Aleph's last write, and its hash confirms the change.
+  The save waits for the answer; edits keep landing in the index. Load the
+  File then reopens the workspace and reloads the window, the way Rebuild
+  Index does.
+- **At quit**, when a write is pending: the same check, before Aleph quits.
+
+The question is a native alert: it appears before the window exists and
+while Aleph quits, and it's how macOS apps ask this question (TextEdit,
+Xcode). In background mode and in tests nothing is shown, and the answer
+comes from `ALEPH_OUTSIDE_EDIT` (`load` or `keep`), `load` by default:
+today's behaviour.
+
+A new build, or Rebuild Index, still rebuilds without asking: the file is as
+Aleph wrote it.
 
 ## Left out
 
 - P3: a Fields binding or an Extends change still writes a row per block it
-  reaches, and in P2 it renders everything. P3 removes the rows.
+  reaches, and in P2 such a save may render everything. P3 removes the rows.
+- Catch-up per heading, and noticing an outside edit when it happens: live
+  reload.
 - Writing and hashing the whole file, about 35 ms: the floor of one file
   written by temp-and-rename.
-- Shape B on top of A, if the 100 ms target is missed.
 
 ## Files
 
-- `packages/org/src/serialize.ts`: the renderer and the walk, split;
-  `serialize()` unchanged for its callers.
+- `packages/org/src/serialize.ts`: the renderer and the walk, split; the
+  walk takes an optional cache of own lines. `serialize()` unchanged for its
+  callers.
 - `packages/org/src/serialize-types.ts`: the cache's shape, beside
   `SerializeData` (the format contract's package, rule §3).
-- `packages/desktop/electron/main/org-sync/serialize-data.ts`: a scope for
-  the bulk queries.
-- `packages/desktop/electron/main/org-sync/incremental.ts`, new: the cache,
-  the triggers, the table of what renders again, what renders everything.
+- `packages/desktop/electron/main/org-sync/serialize-data.ts`: the model,
+  its full read and its patch; `loadSerializeData` is the full read.
+- `packages/desktop/electron/main/org-sync/org-writer.ts`, new: the
+  triggers, the cache, the save, the checks.
 - `packages/desktop/electron/main/org-sync/sync.ts`: the save through the
   writer.
 - `packages/desktop/electron/main/workspace-session.ts`: one writer per open
   workspace; triggers installed after the open and dropped at close; the
-  idle and quit checks.
-- `packages/desktop/electron/main/org-file-state.ts`: `leftOut` from the
-  blocks that joined or left the file, if the 30 ms scan breaks the budget.
-- The e2e harness: the check flag, and a spec fails on a divergence log.
+  outside-edit check before each write; the idle and quit checks.
+- `packages/desktop/electron/main/open-workspace.ts`: the launch question,
+  through an option the session fills.
+- `packages/desktop/electron/main/outside-edit.ts`, new: the question, its
+  answer in background mode, the recovery files.
+- `packages/desktop/electron/main/org-file-state.ts`: `recordOrgFile` takes
+  the ids from the model.
+- The e2e harness: `ALEPH_VERIFY_ORG_WRITES=1`.
 
 ## Tests
 
-- `org-sync/incremental-write.test.ts`, new: after every step of a script
-  through each write service, the incremental text equals a full render. One
-  case per row of the two tables above. Then a seeded random walk of 2,000
-  steps over the same operations, on a workspace with clones, calendar days,
-  values that point at blocks, definitions and tags.
+- `org-sync/org-writer.test.ts`, new: after every step of a script through
+  each write service, the model equals a full read and the text equals a
+  full render. One case per row of the table above. Then a seeded random
+  walk of 2,000 steps over the same operations, on a workspace with clones,
+  calendar days, values that point at blocks, definitions and tags.
+- `outside-edit.test.ts`, new: a launch with a changed file asks; Load
+  rebuilds and keeps Aleph's version, Keep writes and keeps the file's. A
+  save after an outside change asks and writes nothing before the answer.
 - `pipeline-perf.test.ts`: a one-row edit saves in under 100 ms at
   `ALEPH_PERF_BLOCKS`, and a workspace twice the size takes under 1.5 times
   as long.
-- `kept-index.test.ts`, unchanged: the kept index still equals a rebuild.
+- `kept-index.test.ts` and `open-workspace.test.ts`: unchanged, still pass.
 - The e2e suite, with the check on.
 
 ## Verification in the packaged app
 
 - On a copy of a 100,000-block workspace: type in today's node. The log
   shows saves under 100 ms.
-- Rename a definition; trash a subtree that holds a clone. Both render
-  everything, and the file equals a full render.
+- Rename a definition; trash a subtree that holds a clone; file a node into
+  the Library. The file equals a full render.
+- Edit the file in another editor while Aleph runs, then type: the question
+  appears, and each answer does what it says.
 - Quit: no divergence log.
 - `showoff.org`, after a session of ordinary edits: the file equals a full
   render.
+
+## As built (2026-10-05)
+
+- **Measured.** A one-row edit saves in 45 ms at 50,000 tagged blocks
+  (100,000 headings), the render, the write, the hash and the record
+  together, where a save that renders everything took 0.5–0.7 s; 32 ms at
+  25,000. The 100,000-block run could not be held under the test's memory
+  guard (the load alone peaks at 3.3 GB, below), so 100,000 is extrapolated:
+  about 90 ms. The patch for one block takes under a millisecond; the rest
+  is the walk over every heading (about 30 ms at 50,000), the hash inside
+  the record (about 10 ms) and the write.
+- **Fewer full renders.** Own lines carry no stars and no children, so a
+  home that moves, a trash or a restore, a definition's rename and a tag's
+  rename all render only the blocks they touch. A full render runs for the
+  first save of a session, after a failed write or a check that found a
+  difference, and when more than a quarter of the blocks changed.
+- **Child lists.** A placement's trigger records its parent in a table of
+  its own (`org_changed_parents`), and only those lists, with the parents of
+  a block that entered or left the trash, are read again. The first build
+  read every parent of every changed block, so a text edit under Home read
+  Home's 50,000 children: 22 ms of a save.
+- **The record of what the file leaves out.** `recordOrgFile` asked SQLite
+  about every block the file doesn't carry as a heading, mostly values
+  written on drawer lines: 15,000 queries, 35 ms at 50,000 blocks, in every
+  save before P2 too. The writer keeps each answer between saves and asks
+  again only for the blocks a save touched (their own rows, or a child list
+  under them); the tag-setting tables are watched for this.
+- **The read-only connection is gone.** The writer reads the main
+  connection, where its temporary triggers live; the second connection
+  existed only for the old flusher.
+- **The open waits for the app to be ready**, so the launch question can
+  show: Electron's alerts don't work before `ready`. No launch time is
+  lost, since the bootstrap ran synchronously before `ready` anyway.
+- **Recovery files** are `aleph-<time>.org` (Aleph's version, when the file
+  is loaded) and `outside-<time>.org` (the file's, when Aleph's is kept),
+  in the workspace's index folder. P1's `unsaved-<time>.org` became
+  `aleph-<time>.org`.
+- **At quit, Load the File** leaves the file as it is and deletes the record
+  of it, so the next open rebuilds from the file without asking again.
+- **Found on the way.** P2's random walk took the machine down: trashing a
+  block inside its own subtree sent the template cascade round the cycle
+  for ever, its frontier growing until memory ran out. Fixed the same day in
+  its own commit (7180932): the walk keeps a visited set, and
+  `createPlacement` refuses a block inside itself, as moves and mentions
+  did. And a load holds about 33 KB of native memory per block, 3.3 GB at
+  100,000, most likely the statements it prepares per block inside one
+  synchronous run; filed under P3, whose "statements prepared once" takes
+  it in.

@@ -11,7 +11,7 @@ import { _electron as electron } from 'playwright'
 import { gotoSection } from './workspace.js'
 
 const APP = resolve(import.meta.dirname, '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph')
-const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1' } as Record<string, string>
+const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_VERIFY_ORG_WRITES: '1' } as Record<string, string>
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`

@@ -106,11 +106,16 @@ only local conveniences (the trash list, graph positions) live in SQLite alone.
 
 The write path is (`docs/plans/org-sync-refactor.md`):
   User edits in the UI → local data service → a main-process service writes SQLite →
-  a debounced flusher serializes the whole index to the org file (1 s after the last
-  write, and on quit). Each write records the file's hash in the index. At launch
-  (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash opens the
-  kept index with no load; one changed outside Aleph, or a new build, rebuilds the index
-  from the file. A state the session keeps that a load would not rebuild (a trashed
+  a debounced writer saves the org file (1 s after the last write, and on quit). It
+  renders only the headings the writes touched, which temporary triggers record, and
+  takes every other heading's text from the last save
+  (`docs/plans/p2-saves-write-what-changed.md`); `org-sync/org-writer.test.ts` holds
+  each save equal to a full render: extend it, and the triggers in `org-writer.ts`,
+  when the writer reads a new table. Each write records the file's hash in the index.
+  At launch (`docs/plans/p1-index-outlives-launch.md`), a file that still has that hash
+  opens the kept index with no load; a new build rebuilds the index from the file. A
+  file changed outside Aleph is never loaded or written over without asking: at launch,
+  at a save and at quit (`outside-edit.ts`). A state the session keeps that a load would not rebuild (a trashed
   block's rows, a field's `trashed` source) is settled at the next open, and
   `org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
   adding such a state.

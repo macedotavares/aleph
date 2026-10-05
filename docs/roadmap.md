@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. Next: P2–P3, saves that write what changed; X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, shipped 2026-10-05. Next: P3, tag changes without a row per block; X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 → P3 → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 → U3b
 ```
 
 Rationale:
@@ -204,8 +204,8 @@ linear:
 
 | At 100,000 tagged blocks | Today |
 |---|---|
-| Open | 59 ms when the file is as Aleph wrote it (P1); 11.5 s after an edit outside Aleph or a new build, rebuilt into a fresh index |
-| A save | the whole file, one second after the last write |
+| Open | 59 ms when the file is as Aleph wrote it (P1); 11.5 s after a new build, or after an edit outside Aleph that you load (P2 asks), rebuilt into a fresh index |
+| A save | the headings that changed, the whole file written and hashed: about 90 ms (P2; 45 ms at 50,000), where a full render takes 0.5–1 s |
 | A properties read | 64 µs, the same at any size |
 | Binding a field, changing Extends | a row per block reached: 2.5 s over 30,000 |
 | A Template row added | a heading on every tagged block |
@@ -218,9 +218,11 @@ costs what it touches.
    index per workspace, opened with no load when the file is as Aleph wrote
    it. The write-up is archived; the plan is
    [`plans/p1-index-outlives-launch.md`](./plans/p1-index-outlives-launch.md).
-2. **P2 — Saves write what changed** (M–L). The flusher serializes the
-   whole index into the whole file. A writer that rewrites the headings
-   that changed, or a file split by subtree.
+2. **P2 — Saves write what changed** (✅ shipped 2026-10-05). One file; a
+   save renders the headings that changed, and an edit made outside Aleph
+   is never loaded or written over without asking. The write-up is
+   archived; the plan is
+   [`plans/p2-saves-write-what-changed.md`](./plans/p2-saves-write-what-changed.md).
 3. **P3 — Tag changes without a row per block** (M). A tagged block's empty
    field rows are stored (`block_properties`), so a binding or an Extends
    change writes to every block the tag reaches. Deriving a block's fields

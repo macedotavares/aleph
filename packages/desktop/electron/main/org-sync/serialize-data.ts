@@ -1,9 +1,17 @@
-// SQLite -> SerializeData.
+// SQLite -> SerializeData, kept between saves.
 //
-// Port of the Rust `load_serialize_data`. Eight bulk queries assemble
-// everything the writer needs, so the recursive walk in `packages/org` runs
-// entirely in memory. An earlier per-block version issued roughly three
-// queries per block, which is what made saving a large workspace slow.
+// Port of the Rust `load_serialize_data`. Bulk queries assemble everything
+// the writer needs, so the recursive walk in `packages/org` runs entirely in
+// memory. An earlier per-block version issued roughly three queries per
+// block, which is what made saving a large workspace slow.
+//
+// P2 (docs/plans/p2-saves-write-what-changed.md) keeps it between saves. A
+// `SerializeModel` holds the writer's input with the per-block facts its
+// derived parts come from: each block's links out, its placements in
+// insertion order, its field rows. `patch` drops what the changed blocks
+// gave, reads them again through the same queries limited to them, and
+// updates the derived parts. `loadSerializeData` is the model's full read,
+// so a save and a full render come from one derivation.
 //
 // See docs/plans/a1-org-spec/write-path.md.
 
@@ -16,11 +24,13 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   buildPropertySlugIndex,
+  emptySerializeData,
   escapeOrgLabel,
   flattenOrgLabel,
   parsePropertyValues,
   placementKey,
   propertyDrawerKey,
+  slugifyPropertyName,
   type PropertyDef,
   type SerializeData,
 } from '@aleph/org'
@@ -71,120 +81,695 @@ function collectQueryTargets(json: string, into: Set<string>): void {
   walk((query as { filter?: unknown } | null)?.filter)
 }
 
-export function loadSerializeData(db: Database): SerializeData {
-  // 1. Non-trashed blocks, plus the system-level discriminators.
-  const blocks = new Map<string, readonly [string, number, number?]>()
-  const blockKinds = new Map<string, string>()
-  const templateTags = new Map<string, string>()
-  const templateSources = new Map<string, string>()
-  const isTemplateSource = new Set<string>()
-  const notes = new Map<string, string>()
-  const taskStates = new Map<string, TaskState>()
-  const closedAt = new Map<string, number>()
-  const planning = new Map<string, string>()
+/** A live block's row, as the writer reads it. */
+interface RowFacts {
+  content: string
+  createdAt: number
+  updatedAt: number
+  kind: string | null
+  templateTag: string | null
+  templateSource: string | null
+  note: string
+  taskState: string | null
+  closedAt: number | null
+  planning: string | null
+}
 
-  for (const r of db
-    .prepare(
-      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning FROM blocks ' +
-        'WHERE id NOT IN (SELECT block_id FROM trash)',
-    )
-    .all() as Array<{
-    id: string
-    content: string
-    created_at: number
-    updated_at: number
-    kind: string | null
-    template_tag: string | null
-    template_source_id: string | null
-    note: string
-    task_state: string | null
-    closed_at: number | null
-    planning: string | null
-  }>) {
-    if (r.kind !== null && r.kind !== '') blockKinds.set(r.id, r.kind)
-    if (r.note !== '') notes.set(r.id, r.note)
-    if (r.task_state === 'todo' || r.task_state === 'done') taskStates.set(r.id, r.task_state)
-    if (r.task_state === 'done' && r.closed_at !== null) closedAt.set(r.id, r.closed_at)
-    if (r.planning !== null && r.planning !== '') planning.set(r.id, r.planning)
-    if (r.template_tag !== null && r.template_tag !== '') templateTags.set(r.id, r.template_tag)
+interface RowRecord {
+  id: string
+  content: string
+  created_at: number
+  updated_at: number
+  kind: string | null
+  template_tag: string | null
+  template_source_id: string | null
+  note: string
+  task_state: string | null
+  closed_at: number | null
+  planning: string | null
+}
+
+/** A placement under a parent, in insertion order (rowid). */
+interface PlacementFact {
+  parent: string
+  rowid: number
+  isReference: boolean
+}
+
+/** A field row on a block, with its values in position order. */
+interface PropRowFact {
+  id: string
+  key: string
+  propertyId: string | null
+  values: Array<[string, string | null]>
+}
+
+/** The parts read in full every save: small tables, compared each time. */
+interface Globals {
+  propDefs: PropertyDef[]
+  propDefNames: Map<string, string>
+  slugIndex: Map<string, string[]>
+  tagProps: SerializeData['tagProps']
+  requiredByContainer: Map<string, string[]>
+  tagColors: Map<string, string>
+  tagExtends: Map<string, string[]>
+  tagTasks: SerializeData['tagTasks']
+  preamble: string
+}
+
+/** What a patch changed: the blocks whose placements render again. */
+export interface PatchResult {
+  dirty: Set<string>
+  /** Blocks read again. */
+  read: number
+}
+
+// The temporary tables a limited read joins on. Temporary, so they live in
+// the connection and need no migration.
+const SCOPE = 'temp.org_scope'
+const SCOPE_PARENTS = 'temp.org_scope_parents'
+
+/** Add `delta` to a count, dropping it at zero. True when it crossed zero. */
+function bump(counts: Map<string, number>, key: string, delta: number): boolean {
+  const before = counts.get(key) ?? 0
+  const after = before + delta
+  if (after === 0) counts.delete(key)
+  else counts.set(key, after)
+  return (before === 0) !== (after === 0)
+}
+
+function bumpPair(pairs: Map<string, Map<string, number>>, key: string, member: string, delta: number): void {
+  let inner = pairs.get(key)
+  if (inner === undefined) {
+    if (delta < 0) return
+    inner = new Map()
+    pairs.set(key, inner)
+  }
+  bump(inner, member, delta)
+  if (inner.size === 0) pairs.delete(key)
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+export class SerializeModel {
+  readonly data: SerializeData = emptySerializeData()
+
+  /** Every block id the index holds, trashed ones included. */
+  private readonly ids = new Set<string>()
+  private readonly trashed = new Set<string>()
+  /** Live blocks only: a trashed block has no row in the writer's input. */
+  private readonly rows = new Map<string, RowFacts>()
+  /** Every block's placements under a parent, trashed blocks included. */
+  private readonly placementsOf = new Map<string, PlacementFact[]>()
+  private readonly propRowsOf = new Map<string, PropRowFact[]>()
+
+  // Links out, per block, and the counts they add up to. A live block's text
+  // links; every saved query and every value links, trashed or not, as the
+  // full read always counted them.
+  private readonly outContent = new Map<string, string[]>()
+  private readonly outQuery = new Map<string, string[]>()
+  private readonly contentCount = new Map<string, number>()
+  private readonly queryCount = new Map<string, number>()
+  /** Per VALUE: `ownLine` asks for exactly one. */
+  private readonly valueCount = new Map<string, number>()
+  /** Template sources named by a live block. */
+  private readonly sourceCount = new Map<string, number>()
+  /** target -> holder -> values: whose drawer lines read the target. */
+  private readonly refHolders = new Map<string, Map<string, number>>()
+  /** property id -> holder -> rows: whose drawer keys read the definition. */
+  private readonly defHolders = new Map<string, Map<string, number>>()
+
+  private globals: Globals | null = null
+  private defIds = new Set<string>()
+
+  /** Every block id the index holds, for the record of what a write left out. */
+  get blockIds(): ReadonlySet<string> {
+    return this.ids
+  }
+
+  /** The whole index, read in full. */
+  static load(db: Database): SerializeModel {
+    const model = new SerializeModel()
+    model.readAll(db)
+    return model
+  }
+
+  private readAll(db: Database): void {
+    for (const id of db.prepare('SELECT id FROM blocks').pluck().all() as string[]) this.ids.add(id)
+    for (const id of db.prepare('SELECT block_id FROM trash').pluck().all() as string[]) this.trashed.add(id)
+    const touched = new Set<string>()
+    this.readBlocks(db, false, touched)
+    this.readChildren(db, null)
+
+    this.setGlobals(readGlobals(db))
+
+    // Canonical placement, from one walk of what the writer reaches.
+    const reachable = new Set<string>()
+    const stack = [ROOT_BLOCK_ID]
+    while (stack.length > 0) {
+      const id = stack.pop()!
+      if (reachable.has(id)) continue
+      reachable.add(id)
+      for (const child of this.data.children.get(id) ?? []) stack.push(child)
+    }
+    for (const id of this.placementsOf.keys()) this.setCanonical(id, reachable)
+    for (const id of this.defIds) this.setCanonical(id, reachable)
+
+    for (const holder of this.propRowsOf.keys()) this.setDrawer(holder)
+  }
+
+  /**
+   * Bring the model up to the index for the blocks in `changed`: their rows,
+   * placements, tags, queries and values; the child lists of the parents in
+   * `changedParents` and of every parent a block left or entered the trash
+   * under; the homes that moves change; and the global parts.
+   */
+  patch(db: Database, changed: Iterable<string>, changedParents: Iterable<string> = []): PatchResult {
+    const scope = new Set(changed)
+    const dirty = new Set<string>(scope)
+    /** Blocks whose `ownLine` facts may have changed: their holders render again. */
+    const touched = new Set<string>(scope)
+
+    const reachBefore = new Map<string, boolean>()
+    const trashedBefore = new Set<string>()
+    const parents = new Set<string>(changedParents)
+    for (const id of scope) {
+      reachBefore.set(id, this.reachable(id))
+      if (this.trashed.has(id)) trashedBefore.add(id)
+    }
+
+    for (const id of scope) this.dropBlock(id, touched)
+
+    if (scope.size > 0) {
+      fillScope(db, SCOPE, scope)
+      for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+        this.ids.add(id)
+      }
+      for (const id of db
+        .prepare(`SELECT block_id FROM trash WHERE block_id IN (SELECT id FROM ${SCOPE})`)
+        .pluck()
+        .all() as string[]) {
+        this.trashed.add(id)
+      }
+      this.readBlocks(db, true, touched)
+      // A block that left the trash or entered it leaves or joins the child
+      // list of every parent it sits under.
+      for (const id of scope) {
+        if (trashedBefore.has(id) === this.trashed.has(id)) continue
+        for (const p of this.placementsOf.get(id) ?? []) parents.add(p.parent)
+      }
+    }
+    if (parents.size > 0) {
+      fillScope(db, SCOPE_PARENTS, parents)
+      this.readChildren(db, parents, touched)
+    }
+
+    // The globals before the homes: a definition is always written under
+    // Properties, whatever its placements say.
+    const homes = new Set<string>(scope)
+    this.patchGlobals(db, dirty, homes)
+
+    for (const id of scope) {
+      if (reachBefore.get(id) === this.reachable(id)) continue
+      // Everything under a block that came into reach or left it may have a
+      // different home now.
+      const stack = [id]
+      while (stack.length > 0) {
+        const x = stack.pop()!
+        for (const child of this.data.children.get(x) ?? []) {
+          if (homes.has(child)) continue
+          homes.add(child)
+          stack.push(child)
+        }
+      }
+    }
+    for (const id of homes) {
+      const before = this.data.clonedCanonical.get(id)
+      this.setCanonical(id, null)
+      if (this.data.clonedCanonical.get(id) !== before) {
+        dirty.add(id)
+        touched.add(id)
+      }
+    }
+
+    // Drawer lines read other blocks: a value written as its target's text
+    // (`ownLine`) changes with the target.
+    const drawers = new Set<string>()
+    for (const id of scope) if (this.propRowsOf.has(id) || this.data.blockProps.has(id)) drawers.add(id)
+    for (const target of touched) for (const holder of this.refHolders.get(target)?.keys() ?? []) drawers.add(holder)
+    for (const holder of this.keyHolders) drawers.add(holder)
+    this.keyHolders.clear()
+    for (const holder of drawers) {
+      const before = this.data.blockProps.get(holder)
+      this.setDrawer(holder)
+      if (!sameJson(before, this.data.blockProps.get(holder))) dirty.add(holder)
+    }
+
+    return { dirty, read: scope.size }
+  }
+
+  // --- reads ----------------------------------------------------------------
+
+  /** Rows, queries, tags, placements and field rows: all, or the scope's. */
+  private readBlocks(db: Database, scoped: boolean, touched: Set<string>): void {
+    const where = (col: string) => (scoped ? ` AND ${col} IN (SELECT id FROM ${SCOPE})` : '')
+
+    for (const r of db
+      .prepare(
+        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning FROM blocks ' +
+          `WHERE id NOT IN (SELECT block_id FROM trash)${where('id')}`,
+      )
+      .all() as RowRecord[]) {
+      this.addRow(r, touched)
+    }
+
+    for (const r of db
+      .prepare(`SELECT block_id, query_json FROM block_search_queries WHERE 1${where('block_id')}`)
+      .all() as Array<{ block_id: string; query_json: string }>) {
+      this.addQuery(r.block_id, r.query_json, touched)
+    }
+
+    // Tags, already ascending so the writer's suffix order is fixed.
+    for (const r of db
+      .prepare(`SELECT block_id, tag FROM block_tags WHERE 1${where('block_id')} ORDER BY block_id, tag ASC`)
+      .all() as Array<{ block_id: string; tag: string }>) {
+      const list = this.data.tags.get(r.block_id)
+      if (list) list.push(r.tag)
+      else this.data.tags.set(r.block_id, [r.tag])
+    }
+
+    for (const r of db
+      .prepare(
+        'SELECT block_id, parent_id, rowid AS rowid, is_reference FROM placements ' +
+          `WHERE parent_id IS NOT NULL${where('block_id')} ORDER BY rowid ASC`,
+      )
+      .all() as Array<{ block_id: string; parent_id: string; rowid: number; is_reference: number | null }>) {
+      const fact: PlacementFact = { parent: r.parent_id, rowid: r.rowid, isReference: r.is_reference === 1 }
+      const list = this.placementsOf.get(r.block_id)
+      if (list) list.push(fact)
+      else this.placementsOf.set(r.block_id, [fact])
+      // Which placements are references, so a non-canonical one picks `ref:`
+      // rather than `id:`. Losing this collapses the
+      // categorization-vs-reference distinction on the next load.
+      if (fact.isReference && !this.trashed.has(r.block_id)) {
+        this.data.referencePlacements.add(placementKey(r.block_id, r.parent_id))
+      }
+    }
+
+    // Field rows and their values. A row's order is its creation, then its
+    // insertion: a load stamps every row with one time.
+    const rows = db
+      .prepare(
+        `SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp WHERE 1${where('bp.block_id')} ` +
+          'ORDER BY bp.block_id, bp.created_at ASC, bp.rowid ASC',
+      )
+      .all() as Array<{ block_id: string; id: string; key: string; property_id: string | null }>
+    const byRow = new Map<string, PropRowFact>()
+    for (const r of rows) {
+      const fact: PropRowFact = { id: r.id, key: r.key, propertyId: r.property_id, values: [] }
+      byRow.set(r.id, fact)
+      const list = this.propRowsOf.get(r.block_id)
+      if (list) list.push(fact)
+      else this.propRowsOf.set(r.block_id, [fact])
+    }
+    const values = db
+      .prepare(
+        'SELECT v.property_id, v.value, v.ref_block_id FROM block_property_values v ' +
+          (scoped ? `JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id IN (SELECT id FROM ${SCOPE}) ` : '') +
+          'ORDER BY v.property_id, v.position ASC, v.rowid ASC',
+      )
+      .all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>
+    for (const v of values) byRow.get(v.property_id)?.values.push([v.value, v.ref_block_id])
+    for (const r of rows) this.addPropRow(r.block_id, byRow.get(r.id)!, touched)
+  }
+
+  /**
+   * Child lists in position order: all, or the given parents'. `position` is
+   * a fractional-index TEXT key compared BYTE-wise by SQLite, which is what
+   * makes a9 sort before b00.
+   */
+  private readChildren(db: Database, parents: Set<string> | null, touched?: Set<string>): void {
+    const lists = new Map<string, string[]>()
+    for (const r of db
+      .prepare(
+        'SELECT p.parent_id, p.block_id FROM placements p ' +
+          'WHERE p.block_id NOT IN (SELECT block_id FROM trash) AND p.parent_id IS NOT NULL' +
+          (parents === null ? '' : ` AND p.parent_id IN (SELECT id FROM ${SCOPE_PARENTS})`) +
+          ' ORDER BY p.parent_id, p.position ASC, p.rowid ASC',
+      )
+      .all() as Array<{ parent_id: string; block_id: string }>) {
+      const list = lists.get(r.parent_id)
+      if (list) list.push(r.block_id)
+      else lists.set(r.parent_id, [r.block_id])
+    }
+    if (parents === null) {
+      for (const [parent, list] of lists) this.data.children.set(parent, list)
+      return
+    }
+    for (const parent of parents) {
+      const list = lists.get(parent)
+      // A block that gains its first child or loses its last one changes
+      // what `ownLine` says about it.
+      if ((list !== undefined) !== this.data.children.has(parent)) touched?.add(parent)
+      if (list === undefined) this.data.children.delete(parent)
+      else this.data.children.set(parent, list)
+    }
+  }
+
+  // --- contributions --------------------------------------------------------
+
+  private addRow(r: RowRecord, touched: Set<string>): void {
+    const d = this.data
+    this.rows.set(r.id, {
+      content: r.content,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      kind: r.kind,
+      templateTag: r.template_tag,
+      templateSource: r.template_source_id,
+      note: r.note,
+      taskState: r.task_state,
+      closedAt: r.closed_at,
+      planning: r.planning,
+    })
+    d.blocks.set(r.id, [r.content, r.created_at, r.updated_at] as const)
+    if (r.kind !== null && r.kind !== '') d.blockKinds.set(r.id, r.kind)
+    if (r.note !== '') d.notes.set(r.id, r.note)
+    if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
+    if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)
+    if (r.planning !== null && r.planning !== '') d.planning.set(r.id, r.planning)
+    if (r.template_tag !== null && r.template_tag !== '') d.templateTags.set(r.id, r.template_tag)
     if (r.template_source_id !== null && r.template_source_id !== '') {
-      templateSources.set(r.id, r.template_source_id)
+      d.templateSources.set(r.id, r.template_source_id)
       // A source is a heading of its own, never a value's line (`ownLine`).
-      isTemplateSource.add(r.template_source_id)
+      if (bump(this.sourceCount, r.template_source_id, 1)) touched.add(r.template_source_id)
     }
-    blocks.set(r.id, [r.content, r.created_at, r.updated_at] as const)
-  }
-
-  const blockSearchQueries = new Map<string, string>(
-    (
-      db.prepare('SELECT block_id, query_json FROM block_search_queries').all() as Array<{
-        block_id: string
-        query_json: string
-      }>
-    ).map(r => [r.block_id, r.query_json]),
-  )
-
-  // 2. Tags, already ascending so the writer's suffix order is fixed.
-  const tags = new Map<string, string[]>()
-  for (const r of db
-    .prepare('SELECT block_id, tag FROM block_tags ORDER BY block_id, tag ASC')
-    .all() as Array<{ block_id: string; tag: string }>) {
-    const list = tags.get(r.block_id)
-    if (list) list.push(r.tag)
-    else tags.set(r.block_id, [r.tag])
-  }
-
-  // 3. Children in position order. `position` is a fractional-index TEXT key
-  //    compared BYTE-wise by SQLite, which is what makes a9 sort before b00.
-  const children = new Map<string, string[]>()
-  for (const r of db
-    .prepare(
-      'SELECT p.parent_id, p.block_id FROM placements p ' +
-        'WHERE p.block_id NOT IN (SELECT block_id FROM trash) ' +
-        'ORDER BY p.parent_id, p.position ASC',
-    )
-    .all() as Array<{ parent_id: string | null; block_id: string }>) {
-    if (r.parent_id === null) continue
-    const list = children.get(r.parent_id)
-    if (list) list.push(r.block_id)
-    else children.set(r.parent_id, [r.block_id])
-  }
-
-  // 4. Linked ids, scanned from content in memory — no extra query.
-  const linkedIds = new Set<string>()
-  for (const [content] of blocks.values()) collectLinkedIds(content, linkedIds)
-  // Before step 5 adds the value refs: which blocks another block's content
-  // points at. A value block in this set has to keep its id.
-  const contentLinked = new Set(linkedIds)
-
-  // 4b. A saved search's targets are links too: a relation's target and a
-  //     clause value that names a block. Without a drawer such a block came
-  //     back under a fresh id and the clause found nothing.
-  for (const json of blockSearchQueries.values()) collectQueryTargets(json, linkedIds)
-
-  // 5. Property values, bulk. Every ref target also counts as linked, with no
-  //    trash filter: a value on a trashed block still keeps its target alive.
-  const propValues = new Map<string, Array<[string, string | null]>>()
-  const valueRefCount = new Map<string, number>()
-  for (const r of db
-    .prepare(
-      'SELECT property_id, value, ref_block_id FROM block_property_values ORDER BY property_id, position ASC',
-    )
-    .all() as Array<{ property_id: string; value: string; ref_block_id: string | null }>) {
-    if (r.ref_block_id !== null) {
-      linkedIds.add(r.ref_block_id)
-      valueRefCount.set(r.ref_block_id, (valueRefCount.get(r.ref_block_id) ?? 0) + 1)
+    // Linked ids, scanned from content in memory, no extra query.
+    const targets = new Set<string>()
+    collectLinkedIds(r.content, targets)
+    if (targets.size > 0) {
+      this.outContent.set(r.id, [...targets])
+      for (const t of targets) {
+        if (bump(this.contentCount, t, 1)) touched.add(t)
+        this.syncLinked(t)
+      }
     }
-    const list = propValues.get(r.property_id)
-    const entry: [string, string | null] = [r.value, r.ref_block_id]
-    if (list) list.push(entry)
-    else propValues.set(r.property_id, [entry])
   }
 
-  // 6a. Property definitions, trashed ones excluded: the loader un-trashes
-  //     any block present in the file, so writing one resurrects it. The
-  //     order here is only the fallback for a definition with no Properties
-  //     placement; the anchor's placements order the rest.
+  // A saved search's targets are links too: a relation's target and a clause
+  // value that names a block. Without a drawer such a block came back under
+  // a fresh id and the clause found nothing.
+  private addQuery(blockId: string, json: string, touched: Set<string>): void {
+    this.data.blockSearchQueries.set(blockId, json)
+    const targets = new Set<string>()
+    collectQueryTargets(json, targets)
+    if (targets.size === 0) return
+    this.outQuery.set(blockId, [...targets])
+    for (const t of targets) {
+      if (bump(this.queryCount, t, 1)) touched.add(t)
+      this.syncLinked(t)
+    }
+  }
+
+  // Every ref target also counts as linked, with no trash filter: a value on
+  // a trashed block still keeps its target alive.
+  private addPropRow(holder: string, row: PropRowFact, touched: Set<string>): void {
+    if (row.propertyId !== null) bumpPair(this.defHolders, row.propertyId, holder, 1)
+    for (const [, ref] of row.values) {
+      if (ref === null) continue
+      bump(this.valueCount, ref, 1)
+      touched.add(ref)
+      bumpPair(this.refHolders, ref, holder, 1)
+      this.syncLinked(ref)
+    }
+  }
+
+  /** Take back everything `id` gave the model. */
+  private dropBlock(id: string, touched: Set<string>): void {
+    const d = this.data
+    const row = this.rows.get(id)
+    if (row !== undefined) {
+      this.rows.delete(id)
+      d.blocks.delete(id)
+      d.blockKinds.delete(id)
+      d.notes.delete(id)
+      d.taskStates.delete(id)
+      d.closedAt.delete(id)
+      d.planning.delete(id)
+      d.templateTags.delete(id)
+      d.templateSources.delete(id)
+      if (row.templateSource !== null && row.templateSource !== '') {
+        if (bump(this.sourceCount, row.templateSource, -1)) touched.add(row.templateSource)
+      }
+    }
+    for (const t of this.outContent.get(id) ?? []) {
+      if (bump(this.contentCount, t, -1)) touched.add(t)
+      this.syncLinked(t)
+    }
+    this.outContent.delete(id)
+
+    if (d.blockSearchQueries.delete(id)) {
+      for (const t of this.outQuery.get(id) ?? []) {
+        if (bump(this.queryCount, t, -1)) touched.add(t)
+        this.syncLinked(t)
+      }
+      this.outQuery.delete(id)
+    }
+
+    d.tags.delete(id)
+
+    for (const p of this.placementsOf.get(id) ?? []) d.referencePlacements.delete(placementKey(id, p.parent))
+    this.placementsOf.delete(id)
+
+    for (const row of this.propRowsOf.get(id) ?? []) {
+      if (row.propertyId !== null) bumpPair(this.defHolders, row.propertyId, id, -1)
+      for (const [, ref] of row.values) {
+        if (ref === null) continue
+        bump(this.valueCount, ref, -1)
+        touched.add(ref)
+        bumpPair(this.refHolders, ref, id, -1)
+        this.syncLinked(ref)
+      }
+    }
+    this.propRowsOf.delete(id)
+
+    this.trashed.delete(id)
+    this.ids.delete(id)
+  }
+
+  /** Every id reachable from an inline `[[id:` link, a query or a ref value. */
+  private syncLinked(id: string): void {
+    if (this.contentCount.has(id) || this.queryCount.has(id) || this.valueCount.has(id)) this.data.linkedIds.add(id)
+    else this.data.linkedIds.delete(id)
+  }
+
+  // --- derived --------------------------------------------------------------
+
+  /**
+   * Whether the writer's walk reaches `id`: it is Root, or a live block
+   * placed under a block the walk reaches.
+   */
+  private reachable(id: string): boolean {
+    const seen = new Set<string>()
+    const stack = [id]
+    while (stack.length > 0) {
+      const x = stack.pop()!
+      if (x === ROOT_BLOCK_ID) return true
+      if (seen.has(x) || this.trashed.has(x)) continue
+      seen.add(x)
+      for (const p of this.placementsOf.get(x) ?? []) stack.push(p.parent)
+    }
+    return false
+  }
+
+  /**
+   * Canonical placement: for a block with more than one placement, one
+   * renders full content and the rest emit a one-line link. Only placements
+   * the writer will reach count: under a parent reachable from Root (a
+   * trashed block is never a child, so its subtree is not reached). Counting
+   * a placement under a trashed parent, and picking it, wrote the heading
+   * nowhere: the clone came back from the next load as a bare label with no
+   * children.
+   *
+   * Among the reachable ones, a node's Library entry wins: the Library is
+   * its home, and every other placement is a clone
+   * (docs/plans/library-home-clones.md, D1, 2026-09-27; this reverses O7's
+   * "keeps its full heading where the user put it"). With no Library entry,
+   * the EARLIEST-inserted (lowest rowid) wins, which is the one that came
+   * first in the file. The Library rule also keeps a save stable: the
+   * earliest-inserted rule alone moved a heading on the next load when
+   * filing added the Library entry after the node's own placement, since
+   * the Library comes earlier in the file.
+   *
+   * A definition is written in full under Properties whatever its
+   * placements say, so every other placement of it has to be a link. Left to
+   * the earliest-rowid rule, a definition whose Properties row was removed
+   * would be written in full twice, with the same :ID:.
+   */
+  private setCanonical(id: string, reachable: Set<string> | null): void {
+    const map = this.data.clonedCanonical
+    if (this.defIds.has(id)) {
+      map.set(id, PROPERTIES_BLOCK_ID)
+      return
+    }
+    const parents: string[] = []
+    if (!this.trashed.has(id)) {
+      for (const p of this.placementsOf.get(id) ?? []) {
+        if (reachable !== null ? reachable.has(p.parent) : this.reachable(p.parent)) parents.push(p.parent)
+      }
+    }
+    // Only multi-placed blocks are clones; a single-placement block renders
+    // in full where it sits.
+    if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]!)
+    else map.delete(id)
+  }
+
+  /**
+   * A value whose block holds text beside a pill is written on its line,
+   * whole: `:director: Directed by [[id:X][Chen Ka-wing]]` (O5). The block
+   * has no heading to carry that content, and a Library placement would
+   * count as a second rendering and turn the cell into a pill. So only when
+   * the line says everything the block holds: no placement, children, tags,
+   * properties or kind, one value pointing at it, nothing linking to it, and
+   * content the parser reads back as one whole value. Anything else keeps
+   * its id link, whose label resurrects it at the next load — except that a
+   * label flattens links, so a draft holding a `[[file:…]]` attachment
+   * (docs/plans/attachments.md, decided 2026-10-02: an image value stays a
+   * literal) must write its own line too, or the link dies with the label.
+   */
+  private ownLine(refId: string): string | null {
+    const d = this.data
+    const content = this.rows.get(refId)?.content
+    if (content === undefined || content.includes('\n')) return null
+    if (!content.includes('[[id:') && !content.includes('[[file:')) return null
+    const placed = (this.placementsOf.get(refId)?.length ?? 0) > 0
+    const holds = this.propRowsOf.get(refId)?.some(r => r.values.length > 0) ?? false
+    if (placed || d.children.has(refId) || d.tags.has(refId) || holds) return null
+    if (d.blockKinds.has(refId) || d.templateTags.has(refId) || d.templateSources.has(refId)) return null
+    if (this.sourceCount.has(refId) || this.contentCount.has(refId) || d.notes.has(refId)) return null
+    if ((this.valueCount.get(refId) ?? 0) !== 1) return null
+    const line = content.trim()
+    const read = parsePropertyValues(line)
+    return read.length === 1 && read[0]![1] === null && read[0]![0] === line ? line : null
+  }
+
+  /**
+   * One drawer entry per VALUE. A property row with no values contributes
+   * nothing at all — not even an empty key line.
+   */
+  private setDrawer(holder: string): void {
+    const g = this.globals!
+    const entries: Array<readonly [string, string]> = []
+    for (const r of this.propRowsOf.get(holder) ?? []) {
+      if (r.values.length === 0) continue
+      // A null property_id means an ad-hoc key, written back VERBATIM — not
+      // slugified, not validated.
+      const serializedKey =
+        r.propertyId !== null
+          ? propertyDrawerKey(r.propertyId, g.propDefNames.get(r.propertyId) ?? r.key, g.slugIndex)
+          : r.key
+      for (const [value, refId] of r.values) {
+        const line = refId !== null ? this.ownLine(refId) : null
+        entries.push(
+          line !== null
+            ? ([serializedKey, line] as const)
+            : refId !== null
+              ? ([serializedKey, `[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`] as const)
+              : ([serializedKey, value] as const),
+        )
+      }
+    }
+    if (entries.length > 0) this.data.blockProps.set(holder, entries)
+    else this.data.blockProps.delete(holder)
+  }
+
+  // --- globals --------------------------------------------------------------
+
+  /** Holders whose drawer keys a definition change moved, for the patch. */
+  private readonly keyHolders = new Set<string>()
+
+  private setGlobals(g: Globals): void {
+    this.globals = g
+    this.defIds = new Set(g.propDefs.map(d => d.id))
+    const d = this.data
+    d.propDefs = g.propDefs
+    d.tagProps = g.tagProps
+    d.requiredByContainer = g.requiredByContainer
+    d.tagColors = g.tagColors
+    d.tagExtends = g.tagExtends
+    d.tagTasks = g.tagTasks
+    d.preamble = g.preamble
+  }
+
+  /**
+   * Read the global parts again and mark what moved: a definition's heading,
+   * a Fields container's Required line, a tag's heading, and the holders
+   * whose drawer keys a rename or a slug collision changed.
+   */
+  private patchGlobals(db: Database, dirty: Set<string>, homes: Set<string>): void {
+    const before = this.globals!
+    const after = readGlobals(db)
+
+    const defsBefore = new Map(before.propDefs.map(d => [d.id, d]))
+    const defsAfter = new Map(after.propDefs.map(d => [d.id, d]))
+    const renamed = new Set<string>()
+    for (const id of new Set([...defsBefore.keys(), ...defsAfter.keys()])) {
+      const a = defsBefore.get(id)
+      const b = defsAfter.get(id)
+      if (sameJson(a, b)) continue
+      dirty.add(id)
+      if (a?.name !== b?.name) renamed.add(id)
+      // In or out of the definitions: its home is Properties, or its own.
+      if ((a === undefined) !== (b === undefined)) homes.add(id)
+    }
+
+    // A drawer key is the definition's slug, or `slug@id` when two names
+    // share it. A collision that starts or ends moves every key of that slug.
+    const collided = new Set<string>()
+    for (const slug of new Set([...before.slugIndex.keys(), ...after.slugIndex.keys()])) {
+      if (((before.slugIndex.get(slug)?.length ?? 0) > 1) !== ((after.slugIndex.get(slug)?.length ?? 0) > 1)) {
+        collided.add(slug)
+      }
+    }
+    if (renamed.size > 0 || collided.size > 0) {
+      for (const [propertyId, holders] of this.defHolders) {
+        const name = after.propDefNames.get(propertyId)
+        // A row whose definition isn't written keys itself by its own name.
+        const moved =
+          renamed.has(propertyId) ||
+          name === undefined ||
+          collided.has(slugifyPropertyName(name) ?? '')
+        if (moved) for (const holder of holders.keys()) this.keyHolders.add(holder)
+      }
+    }
+
+    const diff = <V>(a: Map<string, V>, b: Map<string, V>) => {
+      for (const id of new Set([...a.keys(), ...b.keys()])) if (!sameJson(a.get(id), b.get(id))) dirty.add(id)
+    }
+    diff(before.requiredByContainer, after.requiredByContainer)
+    diff(before.tagColors, after.tagColors)
+    diff(before.tagExtends, after.tagExtends)
+    diff(before.tagTasks, after.tagTasks)
+
+    this.setGlobals(after)
+  }
+}
+
+function fillScope(db: Database, table: string, ids: Iterable<string>): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`)
+  db.exec(`DELETE FROM ${table}`)
+  const insert = db.prepare(`INSERT OR IGNORE INTO ${table} (id) VALUES (?)`)
+  for (const id of ids) insert.run(id)
+}
+
+/** Definitions, tag bindings and settings, Required marks and the preamble. */
+function readGlobals(db: Database): Globals {
+  // Property definitions, trashed ones excluded: the loader un-trashes any
+  // block present in the file, so writing one resurrects it. The order here
+  // is only the fallback for a definition with no Properties placement; the
+  // anchor's placements order the rest.
   const propDefs: PropertyDef[] = (
     db
       .prepare(
@@ -227,140 +812,8 @@ export function loadSerializeData(db: Database): SerializeData {
   const propDefNames = new Map(propDefs.map(d => [d.id, d.name]))
   const slugIndex = buildPropertySlugIndex(propDefs.map(d => ({ id: d.id, name: d.name })))
 
-  // 6b. One drawer entry per VALUE. A property row with no values contributes
-  //     nothing at all — not even an empty key line.
-  const propRows = db
-    .prepare(
-      'SELECT bp.block_id, bp.id, bp.key, bp.property_id FROM block_properties bp ' +
-        'ORDER BY bp.block_id, bp.created_at ASC',
-    )
-    .all() as Array<{ block_id: string; id: string; key: string; property_id: string | null }>
-  const holders = new Set(
-    propRows.filter(r => (propValues.get(r.id)?.length ?? 0) > 0).map(r => r.block_id),
-  )
-  const placed = new Set([...children.values()].flat())
-
-  // A value whose block holds text beside a pill is written on its line,
-  // whole: `:director: Directed by [[id:X][Chen Ka-wing]]` (O5). The block has
-  // no heading to carry that content, and a Library placement would count as
-  // a second rendering and turn the cell into a pill. So only when the line
-  // says everything the block holds: no placement, children, tags, properties
-  // or kind, one value pointing at it, nothing linking to it, and content the
-  // parser reads back as one whole value. Anything else keeps its id link,
-  // whose label resurrects it at the next load — except that a label
-  // flattens links, so a draft holding a `[[file:…]]` attachment
-  // (docs/plans/attachments.md, decided 2026-10-02: an image value stays a
-  // literal) must write its own line too, or the link dies with the label.
-  const ownLine = (refId: string): string | null => {
-    const content = blocks.get(refId)?.[0]
-    if (content === undefined || content.includes('\n')) return null
-    if (!content.includes('[[id:') && !content.includes('[[file:')) return null
-    if (placed.has(refId) || children.has(refId) || tags.has(refId) || holders.has(refId)) return null
-    if (blockKinds.has(refId) || templateTags.has(refId) || templateSources.has(refId)) return null
-    if (isTemplateSource.has(refId) || contentLinked.has(refId) || notes.has(refId)) return null
-    if ((valueRefCount.get(refId) ?? 0) !== 1) return null
-    const line = content.trim()
-    const read = parsePropertyValues(line)
-    return read.length === 1 && read[0]![1] === null && read[0]![0] === line ? line : null
-  }
-
-  const blockProps = new Map<string, Array<readonly [string, string]>>()
-  for (const r of propRows) {
-    const vals = propValues.get(r.id)
-    if (vals === undefined || vals.length === 0) continue
-
-    // A null property_id means an ad-hoc key, written back VERBATIM — not
-    // slugified, not validated.
-    const serializedKey =
-      r.property_id !== null
-        ? propertyDrawerKey(r.property_id, propDefNames.get(r.property_id) ?? r.key, slugIndex)
-        : r.key
-
-    const entries = blockProps.get(r.block_id) ?? []
-    for (const [value, refId] of vals) {
-      const line = refId !== null ? ownLine(refId) : null
-      entries.push(
-        line !== null
-          ? ([serializedKey, line] as const)
-          : refId !== null
-            ? ([serializedKey, `[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`] as const)
-            : ([serializedKey, value] as const),
-      )
-    }
-    blockProps.set(r.block_id, entries)
-  }
-
-  // 7. Canonical placement: for a block with more than one placement, one
-  //    renders full content and the rest emit a one-line link. Only
-  //    placements the writer will reach count: under a parent reachable from
-  //    Root (a trashed block is never a child in `children`, so its subtree
-  //    is not reached). Counting a placement under a trashed parent, and
-  //    picking it, wrote the heading nowhere: the clone came back from the
-  //    next load as a bare label with no children.
-  //
-  //    Among the reachable ones, a node's Library entry wins: the Library is
-  //    its home, and every other placement is a clone
-  //    (docs/plans/library-home-clones.md, D1, 2026-09-27; this reverses
-  //    O7's "keeps its full heading where the user put it"). With no
-  //    Library entry, the EARLIEST-inserted (lowest rowid) wins, which is the
-  //    one that came first in the file. The Library rule also keeps a save
-  //    stable: the earliest-inserted rule alone moved a heading on the next
-  //    load when filing added the Library entry after the node's own
-  //    placement, since the Library comes earlier in the file.
-  const clonedCanonical = new Map<string, string>()
-  {
-    const reachable = new Set<string>()
-    const stack = [ROOT_BLOCK_ID]
-    while (stack.length > 0) {
-      const id = stack.pop()!
-      if (reachable.has(id)) continue
-      reachable.add(id)
-      for (const child of children.get(id) ?? []) stack.push(child)
-    }
-    const byBlock = new Map<string, string[]>()
-    for (const r of db
-      .prepare(
-        'SELECT block_id, parent_id FROM placements ' +
-          'WHERE block_id NOT IN (SELECT block_id FROM trash) AND parent_id IS NOT NULL ' +
-          'ORDER BY rowid ASC',
-      )
-      .all() as Array<{ block_id: string; parent_id: string }>) {
-      if (!reachable.has(r.parent_id)) continue
-      const list = byBlock.get(r.block_id)
-      if (list) list.push(r.parent_id)
-      else byBlock.set(r.block_id, [r.parent_id])
-    }
-    for (const [blockId, parents] of byBlock) {
-      // Only multi-placed blocks are clones; a single-placement block renders
-      // in full where it sits.
-      if (parents.length > 1) {
-        clonedCanonical.set(blockId, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : parents[0]!)
-      }
-    }
-    // A definition is written in full under Properties whatever its
-    // placements say, so every other placement of it has to be a link.
-    // Left to the earliest-rowid rule, a definition whose Properties row
-    // was removed would be written in full twice, with the same :ID:.
-    for (const def of propDefs) clonedCanonical.set(def.id, PROPERTIES_BLOCK_ID)
-  }
-
-  // 7b. Which placements are references, so a non-canonical one picks `ref:`
-  //     rather than `id:`. Losing this collapses the
-  //     categorization-vs-reference distinction on the next load.
-  const referencePlacements = new Set(
-    (
-      db
-        .prepare(
-          'SELECT block_id, parent_id FROM placements ' +
-            'WHERE is_reference = 1 AND parent_id IS NOT NULL ' +
-            'AND block_id NOT IN (SELECT block_id FROM trash)',
-        )
-        .all() as Array<{ block_id: string; parent_id: string }>
-    ).map(r => placementKey(r.block_id, r.parent_id)),
-  )
-
-  // 8. Tag bindings, grouped into runs by change-of-tag. `position ASC` is the
-  //    schema's column order as the user arranged it.
+  // Tag bindings, grouped into runs by change-of-tag. `position ASC` is the
+  // schema's column order as the user arranged it.
   const tagProps: Array<readonly [string, Array<readonly [string, string]>]> = []
   let currentTag: string | null = null
   for (const r of db
@@ -378,11 +831,11 @@ export function loadSerializeData(db: Database): SerializeData {
     }
   }
 
-  // 8b. `required` per Fields container. Resolved from the tag NAME the
-  //     table keys on to the container block that now holds the bindings,
-  //     because the writer emits the drawer key on the container. Each field
-  //     is named by the key its values carry in a drawer (`rating`), so the
-  //     line reads in Emacs; a definition the index doesn't know keeps its id.
+  // `required` per Fields container. Resolved from the tag NAME the table
+  // keys on to the container block that now holds the bindings, because the
+  // writer emits the drawer key on the container. Each field is named by the
+  // key its values carry in a drawer (`rating`), so the line reads in Emacs;
+  // a definition the index doesn't know keeps its id.
   const requiredByContainer = new Map<string, string[]>()
   for (const r of db
     .prepare(
@@ -402,9 +855,9 @@ export function loadSerializeData(db: Database): SerializeData {
     else requiredByContainer.set(r.container_id, [key])
   }
 
-  // 9. Tag colours (docs/plans/tag-colours.md), on the live tag blocks: a
-  //    trashed tag keeps its row for undo and is not written; a blank row
-  //    has no heading to carry one.
+  // Tag colours (docs/plans/tag-colours.md), on the live tag blocks: a
+  // trashed tag keeps its row for undo and is not written; a blank row has no
+  // heading to carry one.
   const tagColors = new Map<string, string>()
   for (const r of db
     .prepare(
@@ -418,10 +871,10 @@ export function loadSerializeData(db: Database): SerializeData {
     if (isTagColorName(r.color)) tagColors.set(r.tag_id, r.color)
   }
 
-  // 10. The tags each tag extends (docs/plans/t7-tag-inheritance.md), by
-  //     their names at this save, in the tag's order. A trashed or blank
-  //     parent is left out, so deleting a tag takes it out of every
-  //     `:EXTENDS:` that named it; the link stays in the index for undo.
+  // The tags each tag extends (docs/plans/t7-tag-inheritance.md), by their
+  // names at this save, in the tag's order. A trashed or blank parent is left
+  // out, so deleting a tag takes it out of every `:EXTENDS:` that named it;
+  // the link stays in the index for undo.
   const tagExtends = new Map<string, string[]>()
   for (const r of db
     .prepare(
@@ -438,9 +891,9 @@ export function loadSerializeData(db: Database): SerializeData {
     else tagExtends.set(r.tag_id, [r.name])
   }
 
-  // 11. Each tag's task setting (docs/plans/t9-tag-driven-tasks.md), its
-  //     field and options as links with their names at this save. A link to
-  //     a block that is gone is left out.
+  // Each tag's task setting (docs/plans/t9-tag-driven-tasks.md), its field
+  // and options as links with their names at this save. A link to a block
+  // that is gone is left out.
   const tagTasks = new Map<string, { mode: string; field: string | null; done: string | null; todo: string | null }>()
   const liveContent = db.prepare('SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').pluck()
   const link = (id: string | null): string | null => {
@@ -459,28 +912,19 @@ export function loadSerializeData(db: Database): SerializeData {
   }
 
   return {
-    blocks,
-    tags,
-    children,
-    linkedIds,
-    clonedCanonical,
-    referencePlacements,
-    blockProps,
     propDefs,
+    propDefNames,
+    slugIndex,
     tagProps,
     requiredByContainer,
-    blockKinds,
-    blockSearchQueries,
-    templateTags,
-    templateSources,
-    notes,
-    taskStates,
-    closedAt,
-    planning,
     tagColors,
     tagExtends,
     tagTasks,
     preamble:
       (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
   }
+}
+
+export function loadSerializeData(db: Database): SerializeData {
+  return SerializeModel.load(db).data
 }

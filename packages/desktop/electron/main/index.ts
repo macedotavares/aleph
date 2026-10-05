@@ -4,7 +4,7 @@
 // open its index caught up with its org file, with the debounced writer
 // behind it (./workspace-session.ts), register IPC, and open the window.
 
-import { app, BrowserWindow, net, protocol, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, net, protocol, screen, shell, type MessageBoxOptions } from 'electron'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -14,7 +14,13 @@ import { buildStamp } from './org-file-state.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
 import { resolveAssetPath } from './services/assets.js'
 import { pathToFileURL } from 'node:url'
-import { createWorkspaceSession, type StartSemanticIndex, type WorkspaceSession } from './workspace-session.js'
+import {
+  createWorkspaceSession,
+  type OutsideEditPrompts,
+  type StartSemanticIndex,
+  type WorkspaceSession,
+} from './workspace-session.js'
+import { answerWithoutAsking, outsideEditAlert, type OutsideEditQuestion } from './outside-edit.js'
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
@@ -176,6 +182,34 @@ function createWindow(): BrowserWindow {
   return win
 }
 
+/**
+ * The question about an edit made outside Aleph, as a native alert: it can
+ * show before the window exists and while Aleph quits, and it is how macOS
+ * apps ask it. In background mode nothing is shown (`ALEPH_OUTSIDE_EDIT`).
+ */
+function outsideEditOptions(question: OutsideEditQuestion): MessageBoxOptions {
+  const alert = outsideEditAlert(question)
+  return { type: 'warning', message: alert.message, detail: alert.detail, buttons: alert.buttons, defaultId: 0, cancelId: 0 }
+}
+
+const outsideEditPrompts: OutsideEditPrompts = {
+  ask: question => {
+    if (BACKGROUND) return answerWithoutAsking()
+    const win = BrowserWindow.getAllWindows()[0]
+    const options = outsideEditOptions(question)
+    const response = win === undefined ? dialog.showMessageBoxSync(options) : dialog.showMessageBoxSync(win, options)
+    return response === 1 ? 'keep' : 'load'
+  },
+  askLater: async question => {
+    if (BACKGROUND) return answerWithoutAsking()
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    const options = outsideEditOptions(question)
+    const { response } = win === undefined ? await dialog.showMessageBox(options) : await dialog.showMessageBox(win, options)
+    return response === 1 ? 'keep' : 'load'
+  },
+  reload: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
+}
+
 function bootstrap(): void {
   const appDataDir = app.getPath('userData')
 
@@ -212,11 +246,8 @@ function bootstrap(): void {
       ...files,
     })
   }
-  const current = createWorkspaceSession(appDataDir, buildStamp(), startSemantic)
+  const current = createWorkspaceSession(appDataDir, buildStamp(), startSemantic, outsideEditPrompts)
   session = current
-  // The first launch after P1 hands the index every workspace shared to the
-  // configured one (./workspace-index.ts).
-  current.open(resolveWorkspace(appDataDir), { adoptLegacy: true })
 
   registerIpc({
     getCtx: () => current.getCtx(),
@@ -278,6 +309,21 @@ void app.whenReady().then(() => {
       win?.webContents.send('aleph:open-settings')
     },
   })
+  // The workspace opens once the app is ready, so an edit made outside Aleph
+  // can be asked about before the window shows (P2). The first launch after
+  // P1 hands the index every workspace shared to the configured one
+  // (./workspace-index.ts).
+  try {
+    session?.open(resolveWorkspace(app.getPath('userData')), { adoptLegacy: true })
+  } catch (err) {
+    const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
+    console.error('[bootstrap] the workspace failed to open:', detail)
+    try {
+      writeFileSync(path.join(app.getPath('userData'), 'startup-error.log'), `${detail}\n`)
+    } catch {
+      // Nothing further to try.
+    }
+  }
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

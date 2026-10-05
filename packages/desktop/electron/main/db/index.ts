@@ -58,17 +58,6 @@ export function openDatabase(dir: string, name: string = DB_FILENAME): Db {
   return db
 }
 
-/**
- * A second, read-only connection to the same database. WAL lets this read
- * concurrently while the main connection writes, so the background org sync
- * never blocks an IPC call.
- */
-export function openReadonlyConnection(dir: string): Db {
-  const db = new Database(join(dir, DB_FILENAME), { readonly: true })
-  db.pragma('journal_mode = WAL')
-  return db
-}
-
 export { runMigrations } from './migrations/index.js'
 export {
   seedIfNeeded,

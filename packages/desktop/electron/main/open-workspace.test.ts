@@ -9,7 +9,8 @@ import type { Database } from 'better-sqlite3'
 import { DB_FILENAME, openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { syncWorkspace } from './org-sync/sync.js'
-import { markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
+import { hashText, markIndexDirty, readOrgFileState, recordOrgFile } from './org-file-state.js'
+import type { OutsideEditQuestion } from './outside-edit.js'
 import { openWorkspaceIndex, type OpenOptions } from './open-workspace.js'
 import type { Ctx } from './services/context.js'
 import { updateBlock } from './services/blocks.js'
@@ -134,9 +135,58 @@ describe('opening a workspace', () => {
       const { db, path } = open(dir, org, options())
       expect(path).toBe('rebuilt')
       expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
-      const unsaved = readdirSync(dir).filter(f => f.startsWith('unsaved-'))
+      const unsaved = readdirSync(dir).filter(f => f.startsWith('aleph-'))
       expect(unsaved).toHaveLength(1)
       expect(readFileSync(join(dir, unsaved[0]!), 'utf8')).toContain('Typed a second before the crash')
+      db.close()
+    })
+  })
+
+  it('asks before loading a file changed outside Aleph, saying whether Aleph holds edits', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
+      first.close()
+      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+      const asked: OutsideEditQuestion[] = []
+      const { db, path } = open(dir, org, options({ askOutsideEdit: q => (asked.push(q), 'load') }))
+      expect(asked).toHaveLength(1)
+      expect(asked[0]).toMatchObject({ orgPath: org, unsaved: true })
+      expect(path).toBe('rebuilt')
+      expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
+      expect(existsSync(asked[0]!.keptAs.aleph)).toBe(true)
+      db.close()
+    })
+  })
+
+  it('keeps Aleph’s version over a file changed outside Aleph when asked to, and keeps the file’s aside', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+      const asked: OutsideEditQuestion[] = []
+      const opts = options({ askOutsideEdit: q => (asked.push(q), 'keep') })
+      const { db, path } = open(dir, org, opts)
+      expect(asked[0]).toMatchObject({ unsaved: false })
+      expect(path).toBe('recovered')
+      expect(opts.loads()).toBe(0)
+      expect(contentOf(db, NOTE)).toBe('A note worth keeping')
+      expect(readFileSync(org, 'utf8')).toContain('A note worth keeping')
+      expect(readFileSync(asked[0]!.keptAs.file, 'utf8')).toContain('Edited in Emacs')
+      expect(readOrgFileState(db)?.sha256).toBe(hashText(readFileSync(org, 'utf8')))
+      db.close()
+    })
+  })
+
+  it('asks nothing when the file is as Aleph wrote it, or when asked to rebuild', () => {
+    withDirs((dir, org) => {
+      const ask = () => {
+        throw new Error('asked')
+      }
+      open(dir, org, options()).db.close()
+      open(dir, org, options({ askOutsideEdit: ask })).db.close()
+      writeFileSync(org, readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs'))
+      const { db, path } = open(dir, org, options({ askOutsideEdit: ask, rebuild: true }))
+      expect(path).toBe('rebuilt')
       db.close()
     })
   })

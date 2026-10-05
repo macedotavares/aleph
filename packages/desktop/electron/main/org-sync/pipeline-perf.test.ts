@@ -20,7 +20,10 @@ import { getBlockProperties } from '../services/blocks.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
-import { serializeWorkspace } from './sync.js'
+import { serializeWorkspace, writeOrgText } from './sync.js'
+import { OrgWriter } from './org-writer.js'
+import { recordOrgFile } from '../org-file-state.js'
+import { updateBlock } from '../services/blocks.js'
 import { listSemanticDocuments } from '../services/semantic-documents.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
@@ -283,6 +286,48 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     report(`semantic documents, ${2 * SCALE} tagged blocks`, large)
     expect(large / small).toBeLessThan(3)
     expect(small).toBeLessThan(SCALE * 0.05) // 0.05 ms a block; about 0.006 today
+  }, 600_000)
+
+  // P2 (docs/plans/p2-saves-write-what-changed.md): a save renders only what
+  // changed. Measured whole, as the session runs it: the render, the write
+  // through the temp file, the hash and the record. The walk, the join, the
+  // write and the hash still cover the whole file, so a save grows with it;
+  // what it no longer does is read the index and render every heading. At
+  // 50,000 tagged blocks (100,000 headings), 2026-10-05: 45 ms, where a save
+  // that renders everything took 500–700 ms.
+  it(`a save after a one-row edit costs a small share of a full one: ${SCALE} tagged blocks`, () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-perf-save-'))
+    try {
+      const org = join(root, 'w.org')
+      const result = withDb((db) => {
+        loadWorkspace(db, taggedOrg(SCALE))
+        const writer = new OrgWriter(db)
+        writer.install()
+        const save = () => {
+          const out = writer.render()
+          writeOrgText(org, out.text)
+          recordOrgFile(db, out.text, out.written, 'perf', Date.now(), out.unwritten)
+          return out
+        }
+        const cold = time(save)
+        const ctx = { db, requestOrgSync: () => {} }
+        const saves: number[] = []
+        for (let i = 0; i < 7; i++) {
+          updateBlock(ctx, uuid(i * 997), `Edited ${i}`, null)
+          const one = time(save)
+          expect(one.value.full).toBeNull()
+          saves.push(one.ms)
+        }
+        writer.uninstall()
+        saves.sort((a, b) => a - b)
+        return { cold: cold.ms, save: saves[3]! }
+      })
+      report(`save ${SCALE} tagged blocks, everything rendered`, result.cold)
+      report(`save ${SCALE} tagged blocks, after a one-row edit (median of 7)`, result.save)
+      expect(result.save).toBeLessThan(result.cold / 4)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   }, 600_000)
 
   it('serialize 1000 blocks', () => {

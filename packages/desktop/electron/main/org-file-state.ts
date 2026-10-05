@@ -50,8 +50,10 @@ export function recordOrgFile(
   written: ReadonlySet<string>,
   build: string,
   now: number = Date.now(),
+  /** What the text leaves out, when the caller worked it out (P2's writer). */
+  unwritten?: readonly string[],
 ): void {
-  const unwritten = leftOut(db, written)
+  unwritten ??= leftOut(db, written)
   db.transaction(() => {
     db.prepare(
       'INSERT INTO org_file_state (id, sha256, size, written_at, dirty, build) VALUES (1, ?, ?, ?, 0, ?) ' +
@@ -81,10 +83,26 @@ export function unwrittenBlocks(db: Database): string[] {
  * only links to, and needs nothing done.
  */
 function leftOut(db: Database, written: ReadonlySet<string>): string[] {
-  const anchors = new Set<string>(ANCHOR_IDS)
   const ids = db.prepare('SELECT id FROM blocks').pluck().all() as string[]
-  const candidates = ids.filter(id => !written.has(id) && !anchors.has(id))
+  const candidates = ids.filter(id => !written.has(id) && !ANCHORS.has(id))
   if (candidates.length === 0) return []
+  const holds = holdsRows(db)
+  return candidates.filter(holds)
+}
+
+const ANCHORS = new Set<string>(ANCHOR_IDS)
+
+/** Whether a block the text leaves out matters to a load: an anchor never does. */
+export function isAnchor(id: string): boolean {
+  return ANCHORS.has(id)
+}
+
+/**
+ * Whether a block holds anything a load would build from the file. A block
+ * the text leaves out holds nothing only when it is a stub, the shape a load
+ * gives a block the file only links to.
+ */
+export function holdsRows(db: Database): (id: string) => boolean {
   const holds = db
     .prepare(
       'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id OR parent_id = @id) ' +
@@ -97,7 +115,7 @@ function leftOut(db: Database, written: ReadonlySet<string>): string[] {
         'OR EXISTS (SELECT 1 FROM tag_tasks WHERE tag_id = @id)',
     )
     .pluck()
-  return candidates.filter(id => holds.get({ id }) === 1)
+  return id => holds.get({ id }) === 1
 }
 
 let stamp: string | null = null
