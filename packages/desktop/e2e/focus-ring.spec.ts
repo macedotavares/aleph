@@ -4,8 +4,8 @@
 // it with. A row says it with a caret, and a box drawn around the line being
 // typed reads as an error state. `global.css` excused `[contenteditable]`
 // when that landed, which missed the one row that has a caret without being
-// editable: a clone-only row renders as `PillWidget`, a focusable div that
-// paints its own caret. Arrowing onto one boxed it.
+// editable: a clone-only row renders as `PillWidget`, a focusable div with a
+// caret drawn at its slot. Arrowing onto one boxed it.
 //
 // Pointer focus never sets `:focus-visible`, so the ring only ever appeared
 // on arrival by keyboard — which is why this test navigates with one.
@@ -46,7 +46,7 @@ test.describe('a clone-only row', () => {
       expect(focused?.focusVisible).toBe(true)
       expect(focused?.boxShadow).toBe('none')
       // The caret is what says where focus is.
-      await expect(pill.locator('.pill-caret')).toBeVisible()
+      await expect(page.locator('.pill-widget:focus ~ .drawn-caret')).toBeVisible()
     } finally {
       await ws.close()
     }

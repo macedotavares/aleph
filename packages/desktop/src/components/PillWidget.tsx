@@ -341,7 +341,7 @@ export function PillWidget({
       onDoubleClick={onEditCanonical}
       data-readonly={readOnly ? 'true' : undefined}
     >
-      {slot === 'caretLeft' && <span className="pill-caret" aria-hidden />}
+      {slot === 'caretLeft' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}
       <span
         ref={pillRef}
         className="clone-pill"
@@ -349,7 +349,7 @@ export function PillWidget({
         data-selected={slot === 'selected' ? 'true' : undefined}
         dangerouslySetInnerHTML={{ __html: renderLinksHTML(content) }}
       />
-      {slot === 'caretRight' && <span className="pill-caret" aria-hidden />}
+      {slot === 'caretRight' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}
     </div>
   )
 }

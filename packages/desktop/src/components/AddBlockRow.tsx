@@ -189,7 +189,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
         {label !== undefined && <span className="outline-item-add-label">{label}</span>}
         {typable && (
           <span className="outline-item-add-caret-slot" aria-hidden="true">
-            <span className="pill-caret" />
+            <span className="caret-slot" data-caret-slot="" />
           </span>
         )}
         {placeholder !== undefined && (

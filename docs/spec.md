@@ -1777,8 +1777,8 @@ operations on that row, followed by service calls.
 
 Four surfaces use something else, each for a reason:
 
-- **A resting clone** is a pill widget: focusable, with its own drawn caret,
-  its text read-only until a double-click (§7.4).
+- **A resting clone** is a pill widget: focusable, with the caret on either
+  side of its text, its text read-only until a double-click (§7.4).
 - **A note** is a `<textarea>` (§5.7).
 - **A typed value cell** (a date, a checkbox) shows its control in place of
   the editor.
@@ -1869,7 +1869,7 @@ One row, in order:
 |---|---|
 | Default | — |
 | Hover | nothing on the row; what it reveals (the reference count, a chip's cross) switches instantly |
-| Focused | the caret, in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move), and the bullet one ink step up; no background |
+| Focused | the caret, drawn 3px wide with rounded ends in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move), and the bullet one ink step up; no background. Every caret in the app is the same drawn one, in rows, titles, pills, notes and text fields |
 | Selected | the accent at 12% behind the row |
 | Collapsed | a faint disc behind the bullet |
 | Hoisted | the block becomes the page's title, under its breadcrumbs |

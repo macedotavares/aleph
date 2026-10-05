@@ -1203,14 +1203,6 @@ body.outliner-dnd-active * {
   color: var(--surface);
 }
 
-/* The filled chip is the selection, so the caret hides, as beside a
-   selected link pill. The breathing loop animates `caret-color`, and an
-   animation beats a declaration, so it stops here too. */
-.block-editor-input:has(.file-chip[data-selected='true']) {
-  caret-color: transparent;
-  animation: none;
-}
-
 /* The tag wave (design-system D41, `lib/tag-wave.ts`): while it runs, the
    text's fill is a gradient clipped to the glyphs, ink with one band of the
    tag's colour, sized to three text-widths and slid across by the
@@ -1488,12 +1480,9 @@ body.outliner-dnd-active * {
 }
 
 /* Read-only pill (e.g. property-table key cell): no typable slot, so the
-   text cursor and the drawn blinking caret would both be misleading. */
+   text cursor would be misleading, and no caret is drawn. */
 .pill-widget[data-readonly="true"] {
   cursor: default;
-}
-.pill-widget[data-readonly="true"] .pill-caret {
-  display: none;
 }
 
 /* Accent outline when the widget itself is focused, mirroring the
@@ -1502,36 +1491,17 @@ body.outliner-dnd-active * {
   border-color: var(--color-accent-strong);
 }
 
-/* The drawn caret. A blinking bar at the active slot; only visible while the
-   widget is focused. Matches the native macOS caret: ~2px wide and a smooth
-   ease-in-out fade rather than a hard on/off step. The visual gap between
-   caret and pill is the slot margins below — no real space character exists
-   until the user types. */
-.pill-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  vertical-align: text-bottom;
-  /* Drawn, so it breathes on opacity; the native caret breathes on
-     `caret-color` (global.css). Same colour, period and floor. */
-  background: var(--caret-color);
-  animation: pill-caret-breathe var(--caret-breath) ease-in-out infinite;
+/* Where the caret stands: an empty inline box the caret's width, at the
+   active slot, only while the widget is focused. `useDrawnCaret` draws the
+   one caret over it (global.css), so a pill's caret and a text caret are
+   the same element. Inline and empty, its box is the line's glyph box, as
+   tall as a caret beside a letter. The visual gap between caret and pill
+   is the slot margins below — no real space character exists until the
+   user types. */
+.caret-slot {
+  padding-left: var(--caret-width);
 }
-@keyframes pill-caret-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: var(--caret-floor); }
-}
-/* Under reduced motion, the system's blink, as the native caret beside it. */
-@keyframes pill-caret-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pill-caret {
-    animation: pill-caret-blink 1.06s step-end infinite;
-  }
-}
-.pill-widget:not(:focus) .pill-caret {
+.pill-widget:not(:focus) .caret-slot {
   display: none;
 }
 
@@ -1596,15 +1566,6 @@ body.outliner-dnd-active * {
 .outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-selected="true"] {
   background: var(--color-accent);
   color: var(--surface);
-}
-
-/* Hide the native caret while the virtual pill is selected: the filled
-   pill is the selection. The breathing loop animates `caret-color`, and an
-   animation beats a declaration, so it stops here too. */
-.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:has(.inline-link[data-selected="true"]),
-.outline-item-row.is-virtual-pill > .block-editor-input:has(.inline-link[data-selected="true"]) {
-  caret-color: transparent;
-  animation: none;
 }
 
 /* Auto-detected http(s) URLs in block content. Unlike .inline-link pills,
@@ -2323,9 +2284,10 @@ body.outliner-dnd-active * {
 }
 
 /* A + row that can take the caret (an empty value field's) shows focus the
-   way every row does: with a caret where its text would start, the drawn one
-   `PillWidget` uses. The slot carries the editor's top padding and line box
-   so the caret sits on the text line. The + brightens as it does on hover. */
+   way every row does: with a caret where its text would start, drawn over
+   its slot as over a pill's. The slot carries the editor's top padding and
+   line box so the caret sits on the text line. The + brightens as it does
+   on hover. */
 .outline-item-add-row:focus {
   outline: none;
 }

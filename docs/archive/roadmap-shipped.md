@@ -1149,6 +1149,26 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, U3c — the drawn caret (✅ shipped 2026-10-05)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **U3c next.** The drawn caret (3 px, rounded ends, the accent), one
+  component for the caret in text and in pills. Split from U3b on
+  2026-10-05: it changes text editing (IME, the end of a wrapped line, a
+  selection), where U3b changed rows and views, and each is verified on its
+  own.
+
+What shipped ([`plans/u3c-drawn-caret.md`](../plans/u3c-drawn-caret.md),
+design-system D47): one drawn caret for every text caret in the app, rows,
+titles, pills, the + row, notes and text fields, placed from the selection
+(fields from a hidden mirror) by one controller that replaced
+`useCaretHold`. It lives beside the focused element, so it rides springs,
+the hoist morph and scrolls. At a soft wrap it takes the line the native
+caret takes, a rule measured gesture by gesture; the parity spec holds it
+within a pixel and a half of the native caret painted red. Number fields
+keep the native caret.
+
 ## Phase 1, C1 — type tokens and the code face (✅ shipped 2026-10-05)
 
 Moved from `docs/roadmap.md`'s queue rationale when it shipped:

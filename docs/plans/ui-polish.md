@@ -205,6 +205,7 @@ and none takes a width. That caret has to be drawn, which is B. B would
 also draw the pill caret, so the two stop differing. If B is chosen, it
 comes out of the quick wins and becomes its own U3 item (M–L), and A
 ships first as the interim: accent and breath on the native caret.
+*B shipped as U3c on 2026-10-05: [`u3c-drawn-caret.md`](./u3c-drawn-caret.md).*
 
 ---
 

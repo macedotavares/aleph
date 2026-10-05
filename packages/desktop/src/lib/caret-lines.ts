@@ -13,41 +13,39 @@ const ZWSP = '​'
 
 interface Bounds { top: number; bottom: number }
 
-/** A zero-width box at the caret position (`node`, `offset`), or null. */
-function pointRect(node: Node, offset: number): DOMRect | null {
+/**
+ * A zero-width box at the caret position (`node`, `offset`), measured by the
+ * character (or pill) on one `side` of it, or null when there is none. A
+ * pill's box is its text's: its border and padding are left out, so a caret
+ * beside it is as tall as one beside a letter.
+ */
+export function sideRect(node: Node, offset: number, side: 'before' | 'after'): DOMRect | null {
   const r = document.createRange()
-  const edge = (side: 'left' | 'right'): DOMRect | null => {
+  const edge = (): DOMRect | null => {
     const rects = Array.from(r.getClientRects()).filter((b) => b.height > 0)
-    const b = side === 'left' ? rects[0] : rects[rects.length - 1]
-    return b ? new DOMRect(side === 'left' ? b.left : b.right, b.top, 0, b.height) : null
+    const b = side === 'after' ? rects[0] : rects[rects.length - 1]
+    return b ? new DOMRect(side === 'after' ? b.left : b.right, b.top, 0, b.height) : null
   }
   if (node.nodeType === Node.TEXT_NODE) {
-    const length = (node as Text).length
-    if (offset < length) {
-      r.setStart(node, offset)
-      r.setEnd(node, offset + 1)
-      const b = edge('left')
-      if (b) return b
-    }
-    if (offset > 0) {
-      r.setStart(node, offset - 1)
-      r.setEnd(node, offset)
-      return edge('right')
-    }
-    return null
+    if (side === 'after' ? offset >= (node as Text).length : offset <= 0) return null
+    r.setStart(node, side === 'after' ? offset : offset - 1)
+    r.setEnd(node, side === 'after' ? offset + 1 : offset)
+    return edge()
   }
-  const after = node.childNodes[offset]
-  if (after) {
-    r.selectNode(after)
-    const b = edge('left')
-    if (b) return b
-  }
-  const before = node.childNodes[offset - 1]
-  if (before) {
-    r.selectNode(before)
-    return edge('right')
-  }
-  return null
+  const child = node.childNodes[side === 'after' ? offset : offset - 1]
+  if (!child) return null
+  r.selectNode(child)
+  const b = edge()
+  if (!b || !(child instanceof Element)) return b
+  const cs = getComputedStyle(child)
+  const top = parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop)
+  const bottom = parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom)
+  return new DOMRect(b.x, b.y + top, 0, Math.max(0, b.height - top - bottom))
+}
+
+/** A zero-width box at the caret position (`node`, `offset`), or null. */
+function pointRect(node: Node, offset: number): DOMRect | null {
+  return sideRect(node, offset, 'after') ?? sideRect(node, offset, 'before')
 }
 
 /** The top of the editor's first line and the bottom of its last. */

@@ -563,13 +563,13 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     // figure opens, and the row never splits.
     await page.keyboard.press('ArrowLeft')
     await expect(workshop).toHaveAttribute('data-selected', 'true')
-    // The filled chip is the selection: no caret, the breathing loop
-    // stopped too (it animates caret-color, which beats a declaration).
+    // The filled chip is the selection: no caret, native or drawn.
     const caret = await page.evaluate(() => {
-      const style = getComputedStyle(document.activeElement as HTMLElement)
-      return { color: style.caretColor, animation: style.animationName }
+      const el = document.activeElement as HTMLElement
+      const drawn = el.parentElement?.querySelector(':scope > .drawn-caret')
+      return { native: getComputedStyle(el).caretColor, drawn: drawn ? getComputedStyle(drawn).display : 'none' }
     })
-    expect(caret).toEqual({ color: 'rgba(0, 0, 0, 0)', animation: 'none' })
+    expect(caret).toEqual({ native: 'rgba(0, 0, 0, 0)', drawn: 'none' })
     await page.keyboard.press('Enter')
     await expect(workshop).toHaveAttribute('data-open', 'true')
     await expect(page.locator('.attachment-image')).toHaveCount(1)

@@ -29,17 +29,17 @@ describe('drag ghost label', () => {
   it('reads a pill row, which has no editor at all', () => {
     // The reported bug: dragging a clone showed an empty ghost.
     const pill = row(
-      '<div class="pill-widget"><span class="pill-caret"></span>' +
+      '<div class="pill-widget"><span class="caret-slot" data-caret-slot=""></span>' +
         '<span class="clone-pill">isto vai ser um clone</span></div>',
     )
     expect(rowLabel(pill)).toBe('isto vai ser um clone')
   })
 
-  it('ignores the pill carets, which carry no text', () => {
+  it('ignores the caret slots, which carry no text', () => {
     const pill = row(
-      '<div class="pill-widget"><span class="pill-caret"></span>' +
+      '<div class="pill-widget"><span class="caret-slot" data-caret-slot=""></span>' +
         '<span class="clone-pill">Varatojo</span>' +
-        '<span class="pill-caret"></span></div>',
+        '<span class="caret-slot" data-caret-slot=""></span></div>',
     )
     expect(rowLabel(pill)).toBe('Varatojo')
   })

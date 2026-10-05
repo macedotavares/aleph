@@ -86,9 +86,9 @@ input[type='number'],
   box-shadow: none;
 }
 
-/* And where the caret is drawn rather than native. A clone-only row renders
-   as `PillWidget`, which is not contentEditable at all — it is a focusable
-   div that paints its own `.pill-caret` and fills the pill when it is
+/* And where the caret stands in a slot. A clone-only row renders as
+   `PillWidget`, which is not contentEditable at all — it is a focusable div
+   that marks the slot the caret stands in and fills the pill when it is
    selected. The attribute rule above therefore misses it, and arrowing onto
    such a row boxed it in the accent ring while the caret blinked inside.
    Same row, same caret, same exception. */
@@ -108,26 +108,83 @@ input[type='number'],
   box-shadow: none;
 }
 
-/* The caret breathes (docs/plans/ui-polish.md §3). `caret-animation: manual`
-   stops the system blink, so the keyframe can fade `caret-color` down to
-   `--caret-floor` and back. Only the focused editor runs it: `caret-color`
-   animates on the main thread, and a loop on every row would restyle the
-   whole outline each frame. Typing or moving the caret holds it solid:
-   `useCaretHold` sets `data-caret-hold` on the focused editor for a moment
-   after each change, and the loop starts again from full strength when it
-   lifts. Zero specificity, so a rule that hides the caret (a selected pill)
-   only has to say `animation: none` beside its `caret-color`. */
+/* The caret is drawn (docs/plans/u3c-drawn-caret.md, design-system D47):
+   3px, rounded, in the accent. `useDrawnCaret` marks the focused text
+   `data-caret-drawn`, which hides its native caret, and places one
+   `.drawn-caret` where the native caret would be, as the last child of the
+   focused element's parent. `:focus ~` shows it only beside the focused
+   element, so a copy of a row or an overlay taken as it leaves never shows
+   one. It breathes on opacity: it fades to `--caret-floor` and back.
+   Typing or moving the caret holds it solid: `data-caret-hold` sits on the
+   focused element for a moment after each change, and the loop starts
+   again from full strength when it lifts. */
+[data-caret-drawn] {
+  caret-color: transparent;
+}
+.drawn-caret {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--caret-width);
+  border-radius: calc(var(--caret-width) / 2);
+  background: var(--caret-color);
+  pointer-events: none;
+  animation: aleph-caret-breathe var(--caret-breath) ease-in-out infinite;
+}
+:focus ~ .drawn-caret:not([data-off]) {
+  display: block;
+}
+[data-caret-hold] ~ .drawn-caret {
+  animation: none;
+}
+/* A selected pill or chip is the selection, so no caret shows beside it,
+   as none shows beside selected text. */
+:focus:has([data-selected='true']) ~ .drawn-caret {
+  display: none;
+}
+@keyframes aleph-caret-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: var(--caret-floor);
+  }
+}
+/* Under reduced motion, the system's blink. */
+@keyframes aleph-caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawn-caret {
+    animation: aleph-caret-blink 1.06s step-end infinite;
+  }
+}
+
+/* A field the drawn caret can't measure (a number field: Chromium gives no
+   caret offset there) keeps the native caret, in the accent and breathing
+   the same way: `caret-animation: manual` stops the system blink, so the
+   keyframe can fade `caret-color`. On the focused field only, since a
+   `caret-color` loop runs on the main thread. Zero specificity, so a
+   field's own rules win. */
 :where([contenteditable='true'], textarea, input) {
   caret-color: var(--caret-color);
 }
-:where([contenteditable='true'], textarea, input):focus {
+:where(input:focus:not([data-caret-drawn])) {
   caret-animation: manual;
-  animation: aleph-caret-breathe var(--caret-breath) ease-in-out infinite;
+  animation: aleph-native-caret-breathe var(--caret-breath) ease-in-out infinite;
 }
-[data-caret-hold]:focus {
+:where(input[data-caret-hold]:focus) {
   animation: none;
 }
-@keyframes aleph-caret-breathe {
+@keyframes aleph-native-caret-breathe {
   0%,
   100% {
     caret-color: var(--caret-color);
@@ -137,7 +194,7 @@ input[type='number'],
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :where([contenteditable='true'], textarea, input):focus {
+  :where(input:focus:not([data-caret-drawn])) {
     caret-animation: auto;
     animation: none;
   }

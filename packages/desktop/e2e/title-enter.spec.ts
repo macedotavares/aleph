@@ -52,6 +52,9 @@ test('Enter at the end of the title adds a first row and takes the caret there',
     await page.keyboard.press('Meta+ArrowRight')
     await page.keyboard.press('Enter')
     await expect.poll(() => rows(page)).toEqual(['', 'first', 'second'])
+    // The new row takes the caret a frame or so after it is on screen; a key
+    // typed before that goes to the title (TASKS.md, filed with U3c).
+    await expect(page.locator('.outline-item-row .block-editor-input').first()).toBeFocused()
     await page.keyboard.type('zero', { delay: 30 })
     await expect.poll(() => rows(page)).toEqual(['zero', 'first', 'second'])
     await expect(page.locator('.hoist-title')).toHaveText('Projeto')

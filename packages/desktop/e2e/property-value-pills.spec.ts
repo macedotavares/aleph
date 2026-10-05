@@ -133,7 +133,14 @@ test.describe('a field left empty', () => {
     await withDraft(async (page) => {
       await emptyStage(page)
       await expect(addRowOf(page)).toBeFocused()
-      await expect(addRowOf(page).locator('.pill-caret')).toBeVisible()
+      await expect(page.locator('.outline-item-add-row:focus ~ .drawn-caret')).toBeVisible()
+      // Drawn over the row's slot, where its text would start.
+      const offSlot = await page.evaluate(() => {
+        const slot = document.querySelector('.outline-item-add-row:focus [data-caret-slot]')!.getBoundingClientRect()
+        const caret = document.querySelector('.drawn-caret')!.getBoundingClientRect()
+        return Math.max(Math.abs(caret.left + caret.width / 2 - (slot.left + slot.width / 2)), Math.abs(caret.top - slot.top))
+      })
+      expect(offSlot).toBeLessThanOrEqual(1)
       // The row above is the key pill, where Backspace would take the
       // property off the block. Here it does nothing.
       await page.keyboard.press('Backspace')
