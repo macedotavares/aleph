@@ -370,6 +370,15 @@ describe('historyStore', () => {
     })
   })
 
+  describe('a tag colour', () => {
+    it('undo puts the colour it had, redo the one chosen', async () => {
+      historyStore.run({ kind: 'setTagColor', tagId: 't1', before: 'purple', after: 'teal' })
+      await historyStore.undo()
+      await historyStore.redo()
+      expect(recorder.calls.map(c => `${c.method}:${c.args.join(',')}`)).toEqual(['setTagColor:t1,purple', 'setTagColor:t1,teal'])
+    })
+  })
+
   describe('a field added to Fields is one step', () => {
     const bound = (row: string, def: string) =>
       ({

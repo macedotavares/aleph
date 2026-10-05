@@ -36,6 +36,7 @@ import { historyStore } from './history-store.js'
 import { rebaseTextEdit } from './text-edit-coalesce.js'
 import type { Command } from './types.js'
 import { bridgeBump } from '../data-version-bridge.js'
+import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 
 /**
  * Decorates a raw LocalDataService and pushes typed history commands for each
@@ -203,8 +204,26 @@ export class RecordedLocalDataService implements LocalDataService {
   dissolveLibraryNode(blockId: string) { return this.raw.dissolveLibraryNode(blockId) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return this.raw.undissolveLibraryNode(receipt) }
   libraryNodeUsage(blockId: string) { return this.raw.libraryNodeUsage(blockId) }
-  pinBlock(blockId: string) { return this.raw.pinBlock(blockId) }
-  unpinBlock(blockId: string) { return this.raw.unpinBlock(blockId) }
+  // A pin is a placement under Favorites: undo takes it off, or puts it
+  // back where it was in the list.
+  async pinBlock(blockId: string) {
+    const placement = await this.raw.pinBlock(blockId)
+    historyStore.run(
+      { kind: 'createPlacement', placementId: placement.id, blockId, parentId: FAVORITES_BLOCK_ID, position: placement.position },
+      blockId,
+    )
+    return placement
+  }
+  async unpinBlock(blockId: string) {
+    const pin = (await this.raw.getPinnedBlocks()).find(p => p.block.id === blockId)?.placement
+    await this.raw.unpinBlock(blockId)
+    if (pin) {
+      historyStore.run(
+        { kind: 'removePlacement', placementId: pin.id, blockId, parentId: FAVORITES_BLOCK_ID, position: pin.position },
+        blockId,
+      )
+    }
+  }
   getPinnedBlocks() { return this.raw.getPinnedBlocks() }
   removePropertyValue(valueId: string) {
     return this.raw.removePropertyValue(valueId)
@@ -366,7 +385,13 @@ export class RecordedLocalDataService implements LocalDataService {
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
   listTagColors() { return this.raw.listTagColors() }
   // Choosing a colour is outside undo (docs/plans/tag-colours.md), like a pin.
-  setTagColor(tagId: string, color: string) { return this.raw.setTagColor(tagId, color) }
+  async setTagColor(tagId: string, color: string) {
+    const before = (await this.raw.listTagColors()).find(c => c.tagId === tagId)?.color
+    await this.raw.setTagColor(tagId, color)
+    if (before !== undefined && before !== color) {
+      historyStore.run({ kind: 'setTagColor', tagId, before, after: color })
+    }
+  }
   getTagExtends(tagId: string) { return this.raw.getTagExtends(tagId) }
   // Recorded by `recordSetTagExtends`, which has the receipt.
   setTagExtends(tagId: string, parents: string[]) { return this.raw.setTagExtends(tagId, parents) }

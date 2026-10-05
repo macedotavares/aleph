@@ -444,6 +444,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'updatePropertyDefinition':
       // The definition IS a block, so focus can land on it.
       return cmd.id
+    case 'setTagColor':
+      return null
     case 'bindTypedFieldRow':
       return cmd.bound.placeholderId
     case 'promoteAdhocKey':
@@ -604,6 +606,10 @@ async function applyCommand(
     }
     case 'restoreTaskBoxes': {
       if (dir === 'undo') await svc.undoTagTask(null, cmd.receipt)
+      return
+    }
+    case 'setTagColor': {
+      await svc.setTagColor(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'bindTypedFieldRow': {

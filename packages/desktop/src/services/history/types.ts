@@ -94,6 +94,8 @@ export type Command =
   // would reverse placements that no longer exist. Same hazard the
   // `reifyPlacementToWrapper` comment describes.
   | { kind: 'bindTypedFieldRow'; bound: BoundFieldRow }
+  // A tag's colour chosen (docs/plans/tag-colours.md): undo puts the one it had.
+  | { kind: 'setTagColor'; tagId: string; before: string; after: string }
   // A plain row on a tag page that became a container, or went into
   // Template. `unsettleTagChild` reverses the receipt by its ids; redo runs
   // the operation again and keeps the fresh receipt, like the bind above.

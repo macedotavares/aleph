@@ -147,6 +147,56 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
   }
 })
 
+test('a colour chosen is one undo step, and redo chooses it again', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const page = ws.page
+    await gotoSection(page, 'Home')
+    await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
+    await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
+    const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/purple/i)
+    await colourRow.locator('.settings-row-value').click()
+    await page.locator('.settings-popover').getByText('Teal', { exact: true }).click()
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
+
+    await page.keyboard.press('Meta+z')
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/purple/i)
+    await expect.poll(() => org(ws)).toContain(':COLOR: purple\n')
+    await page.keyboard.press('Meta+Shift+z')
+    await expect(colourRow.locator('.settings-row-value')).toHaveText(/teal/i)
+    await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('pinning and unpinning are undo steps', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const page = ws.page
+    await gotoSection(page, 'Home')
+    const pinned = page.locator('.sidebar-pinned-title')
+    await expect(pinned).toHaveCount(0)
+    await row(page, PLAIN_ROW).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()
+    await expect(pinned).toHaveCount(1)
+
+    await page.keyboard.press('Meta+z')
+    await expect(pinned).toHaveCount(0)
+    await page.keyboard.press('Meta+Shift+z')
+    await expect(pinned).toHaveCount(1)
+
+    await row(page, PLAIN_ROW).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Unpin' }).click()
+    await expect(pinned).toHaveCount(0)
+    await page.keyboard.press('Meta+z')
+    await expect(pinned).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradient', async () => {
   const ws = await launchWith(ORG)
   try {

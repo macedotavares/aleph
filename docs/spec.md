@@ -2080,9 +2080,9 @@ been fetched again.
 
 Covered by `e2e/undo-gestures.spec.ts` (49 gestures, each undone, redone and
 undone again, then read back from the file after a reload) and
-`e2e/undo-coverage.spec.ts`. Not recorded yet: pinning and unpinning, graph
-positions, removing a key from a block's Properties, and a pill's automatic
-rename.
+`e2e/undo-coverage.spec.ts`. Pinning, unpinning and a tag's colour are steps
+since 2026-10-05. Not recorded yet: graph positions, removing a key from a
+block's Properties, and a pill's automatic rename.
 
 ### 11.7 Paste Handling
 

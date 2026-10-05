@@ -9,7 +9,7 @@ import { TAG_COLORS_TOPIC, bridgeBump } from '../services/data-version-bridge.js
  * `TagColorsProvider`: `byName` for a chip or a tagged row's bullet, `byId`
  * for a tag block's own row and the Colour settings row. `setColor` is the
  * picker's write; it bumps the map's own topic so the change shows at once.
- * Choosing a colour is outside undo, like a pin.
+ * Choosing a colour is one undo step (since 2026-10-05).
  */
 export function useTagColors(): {
   byName: ReadonlyMap<string, TagColorName>
