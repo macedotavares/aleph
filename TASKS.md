@@ -31,7 +31,8 @@ Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) 
 2. **U3b**, the polish plan's deeper items left: row entrances and exits, undo showing what it changed, view transitions, collapse without the wait.
    - [x] [QUESTION] The polish plan's question 2, before U3b: collapse on the first click at once, or keep the 250 ms wait. Question 5, the caret's shape, is the Styling item "Style the caret".
      Status: answered 2026-10-05: a click collapses at once, and a second click hoists and puts the row back as it was. The drawn caret is its own stage, U3c, after U3b.
-   - [ ] [QUESTION] U3b's plan, three questions before code ([`docs/plans/u3b-rows-undo-views.md`](docs/plans/u3b-rows-undo-views.md)): how a removed row leaves (its space closes and pushes the rows below, recommended, or its picture fades while they rise over it); View Transitions for section switches and Back and Forward (recommended); the undo mark's look (the accent wash over 600 ms, recommended).
+   - [x] [QUESTION] U3b's plan, three questions before code ([`docs/plans/u3b-rows-undo-views.md`](docs/plans/u3b-rows-undo-views.md)): how a removed row leaves (its space closes and pushes the rows below, recommended, or its picture fades while they rise over it); View Transitions for section switches and Back and Forward (recommended); the undo mark's look (the accent wash over 600 ms, recommended).
+     Status: answered 2026-10-05, each as recommended.
 3. **U3c**, the drawn caret: 3 px, rounded ends, the accent, one caret component drawn by text and pills alike. The Styling item "Style the caret" below; planned after U3b ships.
 
 Alongside, at any point: the ledgers ([`architecture-audit.md`](docs/architecture-audit.md): R3, R4, R5, R6, R9, R12; [`design-system.md`](docs/design-system.md): D8, D10), A8 from the Electron port, and the open items below. Bugs and improvements below belong to phase 1; a `[FEATURE]` joins when you pick it.

@@ -400,6 +400,9 @@ Measured with Playwright probes against the packaged app.
    on every frame.
 7. **Collapse without the wait** (S once decided). Question 2 below.
 
+   **Done 2026-10-05** (U3b, `plans/u3b-rows-undo-views.md`, item 1): a
+   click collapses at once; a double click hoists and puts the row back.
+
 ---
 
 ## 6. The rules
@@ -482,7 +485,7 @@ drag with the virtualization foundation when that comes back.
 
 1. **Where Part 5 goes.** The recommendation is in §8: U2 now, two U3
    items, the rest after Part 2 starts.
-2. **Collapse without the wait.** Both gestures stay on the bullet. A
+2. **Collapse without the wait.** *Answered 2026-10-05: (b).* Both gestures stay on the bullet. A
    single click waits 250 ms to rule out a double-click, so collapse
    answers ~350 ms late. Two ways:
    - (a) keep the wait;

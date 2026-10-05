@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { DataVersionContext, useTopicVersion } from '../contexts/DataVersion.js'
+import { useHoldReveal } from '../contexts/RevealGate.js'
 
 interface CachedChildren {
   parentId: string | null
@@ -50,8 +51,10 @@ export function useChildren(parentId: string | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, parentId, version, keptChildren, isRefreshing])
 
+  const isCurrent = stashed !== undefined || cached.parentId === parentId
+  // A row opening around this list grows once its rows are here.
+  useHoldReveal(!isCurrent)
   if (stashed !== undefined) return { items: stashed, loading: false }
-  const isCurrent = cached.parentId === parentId
   return {
     items: isCurrent ? cached.items : [],
     loading: !isCurrent,

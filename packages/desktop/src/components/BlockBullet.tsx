@@ -9,7 +9,9 @@ interface BlockBulletProps {
   // What the block is, as a shape: see `bulletGlyphFor`.
   glyph: BulletGlyph
   onToggleCollapse: () => void
-  onHoist: () => void
+  // May return the navigation's promise: the bullet waits for it before it
+  // puts back a collapse the double click's first click made.
+  onHoist: () => void | Promise<void>
   // When true, the bullet takes on the tag colour so tagged rows are
   // scannable at a glance.
   tinted?: boolean | undefined
@@ -37,7 +39,10 @@ export function BlockBullet({
   tint,
   passive = false,
 }: BlockBulletProps) {
+  // Open for 250ms after a click: a second press inside it is a double click.
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Whether that click collapsed or expanded the row.
+  const toggledRef = useRef(false)
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -45,12 +50,18 @@ export function BlockBullet({
       e.preventDefault()
       e.stopPropagation()
 
-      // Double-click → hoist. The first click set a 250ms timer; if a second
-      // mousedown lands while the timer is still pending, treat it as a hoist.
+      // Double-click → hoist. The first click already toggled the row, and
+      // the hoist puts it back once the new view has replaced it, so the
+      // row is as you left it when you come back and nothing animates
+      // (docs/plans/u3b-rows-undo-views.md, item 1).
       if (clickTimerRef.current) {
         clearTimeout(clickTimerRef.current)
         clickTimerRef.current = null
-        onHoist()
+        const toggled = toggledRef.current
+        toggledRef.current = false
+        void Promise.resolve(onHoist()).finally(() => {
+          if (toggled) onToggleCollapse()
+        })
         return
       }
 
@@ -73,11 +84,13 @@ export function BlockBullet({
         window.removeEventListener('mousemove', handleMove, true)
         window.removeEventListener('mouseup', handleUp, true)
         if (dragged) return
-        // Schedule the toggle so a quick second click can preempt it as a
-        // double-click → hoist. Cleared by the double-click branch above.
+        // The click answers at once. A second press within 250ms makes it
+        // a double click, which hoists (the branch above).
+        toggledRef.current = hasHiddenContent
+        if (hasHiddenContent) onToggleCollapse()
         clickTimerRef.current = setTimeout(() => {
           clickTimerRef.current = null
-          if (hasHiddenContent) onToggleCollapse()
+          toggledRef.current = false
         }, 250)
       }
       window.addEventListener('mousemove', handleMove, true)

@@ -14,7 +14,11 @@ answered the same day:
   own stage, **U3c**, after U3b. It touches text editing (IME, the end of a
   wrapped line, a selection) and gets its own plan and verification.
 
-The questions at the end come before code.
+The three questions at the end were answered the same day, each as
+recommended: a removed row's space closes and pushes the rows below (1a),
+views cross-fade through View Transitions (2), and the undo mark is the
+accent wash (3). What was built, where it differs from the approach, is
+under "As built".
 
 ## What the app does today
 
@@ -271,3 +275,32 @@ Each item has an e2e spec that records the outline frame by frame, as
 3. **The undo mark**: the accent wash over 600 ms, as above, or something
    quieter (the row's text in the accent for the same time)? Recommended:
    the wash, tuned once you see it.
+
+## As built
+
+**Item 1, collapse at once** (2026-10-05). As planned. `BlockBullet`
+toggles on mouse-up and keeps a 250 ms window open; a press inside it
+hoists, and once the hoist's promise settles the bullet toggles the row
+back, so the revert lands on a view that no longer shows the row. A pinned
+node's bullet in the sidebar takes the same path; its children show and
+hide without animation, so its revert is instant.
+
+The late arrival U1 measured was still there: a row whose child was open
+grew to 55 px, its children alone, and snapped to 110 px at the end, when
+the grandchildren landed a frame later. A child's properties table did the
+same. Priming lists would have left the properties out, so the grow waits
+instead: an opening `CollapsibleBody` holds at zero height until what it
+reveals has loaded (`contexts/RevealGate.tsx`). `useChildren` and
+`useBlockProperties` hold the nearest opening body while their first read
+is out, a body mounted open inside it passes its holds up, and the grow
+starts in the commit after the last one lets go, or after 200 ms at most.
+One frame per level of nesting: measured, the same row now holds one frame
+at zero and grows to 182 px, the property table included, with no step at
+the end.
+Every disclosure gets it (References, Properties, the search panel, a
+row's attachments).
+
+`e2e/bullet-click.spec.ts`: the children mount within 50 ms of mouse-up;
+a row with an open child grows in steps that only rise and end below 10 px;
+a double click hoists and Back finds the row as it was, closed or open,
+with one height on every frame.

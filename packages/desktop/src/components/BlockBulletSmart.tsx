@@ -7,7 +7,7 @@ interface BlockBulletSmartProps {
   ancestorIds: string[]
   hasHiddenContent: boolean
   glyph: BulletGlyph
-  onHoist: (blockId: string, ancestorIds: string[]) => void
+  onHoist: (blockId: string, ancestorIds: string[]) => void | Promise<void>
   tinted?: boolean
   // True when the block was seeded by a tag template — bullet is rendered
   // in the template's tag colour so the user can spot template content at

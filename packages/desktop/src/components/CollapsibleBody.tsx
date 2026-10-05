@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { tween } from '../lib/motion.js'
+import { RevealGateProvider, useRevealGate } from '../contexts/RevealGate.js'
 
 interface CollapsibleBodyProps {
   open: boolean
@@ -23,7 +24,8 @@ interface CollapsibleBodyProps {
 // heading moved 124 px in one frame, its rows over 230 ms).
 //
 // Mounted with its host, it appears at full size (`initial={false}`): only
-// `open` animates.
+// `open` animates. Opening, it grows once what it reveals has loaded
+// (`RevealGate`), so the grow measures the whole of it.
 export function CollapsibleBody({ open, className, children, clipAlways = false }: CollapsibleBodyProps) {
   // A body that mounts after this has rendered once is opening, and starts
   // clipped at zero height; one mounted with its host starts at rest.
@@ -59,18 +61,19 @@ function Body({ className, clipAlways, opening, children }: {
   children: ReactNode
 }) {
   const [moving, setMoving] = useState(opening)
+  const { ready, gate } = useRevealGate(opening)
   return (
     <motion.div
       className={className}
       initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1 }}
+      animate={ready ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
       exit={{ height: 0, opacity: 0 }}
       transition={tween()}
       style={clipAlways || moving ? CLIP : {}}
       onAnimationStart={() => setMoving(true)}
       onAnimationComplete={() => setMoving(false)}
     >
-      {children}
+      <RevealGateProvider value={gate}>{children}</RevealGateProvider>
     </motion.div>
   )
 }

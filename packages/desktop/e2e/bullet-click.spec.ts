@@ -1,0 +1,165 @@
+// A click on a bullet collapses or expands its row at once
+// (docs/plans/u3b-rows-undo-views.md, item 1). It used to wait 250 ms for a
+// possible second click, so the row answered about 350 ms late. A double
+// click still hoists: its first click toggled the row, and the hoist puts
+// the row back, so Back finds it as it was, with nothing animating.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-10-05 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const BRAVO = 'bc000000-0000-4000-a000-000000000001'
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+*** Bravo one
+${drawer(BRAVO)}**** b1
+**** b2
+*** Charlie
+`
+
+const B1 = 'bc000000-0000-4000-a000-000000000002'
+
+// b1 has children and a property of its own, which load a frame after b1.
+const NESTED = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Bravo one
+${drawer(BRAVO)}**** b1
+:PROPERTIES:
+:ID: ${B1}
+:CREATED: ${STAMP}
+:STATUS: open
+:END:
+***** g1
+***** g2
+**** b2
+*** Charlie
+`
+
+const bulletOf = (page: Page, id: string) =>
+  page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first().locator('.outline-item-bullet')
+const bullet = (page: Page) => bulletOf(page, BRAVO)
+
+/** Runs in the page: on every frame for `ms`, whether b1 shows and how tall Bravo's children are. */
+function recordChildren(page: Page, ms: number) {
+  return page.evaluate((ms) => new Promise<Array<{ t: number; b1: boolean; height: number | null }>>((resolve) => {
+    const frames: Array<{ t: number; b1: boolean; height: number | null }> = []
+    let mouseUp: number | null = null
+    window.addEventListener('mouseup', () => { mouseUp = performance.now() }, { capture: true, once: true })
+    const start = performance.now()
+    const tick = () => {
+      const now = performance.now()
+      const row = [...document.querySelectorAll('.outline-item-row[data-placement-id]')]
+        .find((r) => r.textContent?.includes('Bravo one'))
+      const body = row?.parentElement?.querySelector(':scope > .outline-item-children') as HTMLElement | null
+      // In Home: the hoisted view shows b1 as a row of its own.
+      const b1 = document.querySelector('.hoist-title') === null
+        && [...document.querySelectorAll('.block-editor-input')].some((e) => e.textContent === 'b1')
+      frames.push({ t: mouseUp === null ? -1 : Math.round(now - mouseUp), b1, height: body ? Math.round(body.getBoundingClientRect().height) : null })
+      if (now - start < ms) requestAnimationFrame(tick)
+      else resolve(frames)
+    }
+    requestAnimationFrame(tick)
+  }), ms)
+}
+
+test.describe('a click on a bullet', () => {
+  test('expands the row at once, and collapses it at once', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await expect(bullet(page)).toBeVisible()
+
+      const opening = recordChildren(page, 500)
+      await page.waitForTimeout(30)
+      await bullet(page).click()
+      const open = await opening
+      // The children mount in the frame after the mouse-up, or the one after.
+      const first = open.find((f) => f.t >= 0 && f.b1)
+      expect(first, JSON.stringify(open)).toBeDefined()
+      expect(first!.t).toBeLessThan(50)
+
+      await page.waitForTimeout(300)
+      const closing = recordChildren(page, 500)
+      await page.waitForTimeout(30)
+      await bullet(page).click()
+      const closed = await closing
+      // The body starts shrinking at once and is gone by the end.
+      const shrinking = closed.find((f) => f.t >= 0 && f.height !== null && f.height < 50)
+      expect(shrinking, JSON.stringify(closed)).toBeDefined()
+      expect(shrinking!.t).toBeLessThan(50)
+      expect(closed[closed.length - 1]!.b1).toBe(false)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('grows to the height of everything it reveals, with no jump at the end', async () => {
+    const ws = await launchWith(NESTED)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      // Open b1 inside Bravo, then close Bravo: b1 stays open inside it.
+      await bullet(page).click()
+      await page.waitForTimeout(400)
+      await bulletOf(page, B1).click()
+      await page.waitForTimeout(400)
+      await bullet(page).click()
+      await page.waitForTimeout(600)
+
+      const opening = recordChildren(page, 600)
+      await page.waitForTimeout(30)
+      await bullet(page).click()
+      const frames = await opening
+      const heights = frames.map((f) => f.height).filter((h): h is number => h !== null)
+      // Measured before the fix: 55 px for b1 and b2, then a snap to 110 px
+      // when g1 and g2 landed. Now the last steps are the grow settling.
+      const steps = heights.slice(1).map((h, i) => h - heights[i]!).filter((d) => d !== 0)
+      expect(steps.length, JSON.stringify(frames)).toBeGreaterThan(3)
+      expect(Math.abs(steps[steps.length - 1]!), JSON.stringify(frames)).toBeLessThan(10)
+      expect(steps.every((d) => d > 0), JSON.stringify(frames)).toBe(true)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  for (const startOpen of [false, true]) {
+    test(`twice hoists, and Back finds the row ${startOpen ? 'open' : 'closed'} as it was`, async () => {
+      const ws = await launchWith(SOURCE)
+      try {
+        const { page } = ws
+        await gotoSection(page, 'Home')
+        if (startOpen) {
+          await bullet(page).click()
+          await page.waitForTimeout(400)
+        }
+        await expect(page.locator('.block-editor-input', { hasText: /^b1$/ })).toHaveCount(startOpen ? 1 : 0)
+
+        await bullet(page).dblclick()
+        await expect(page.locator('.hoist-title')).toHaveText('Bravo one')
+        await page.waitForTimeout(300)
+
+        const returning = recordChildren(page, 500)
+        await page.waitForTimeout(30)
+        await page.keyboard.press('Meta+[')
+        const frames = await returning
+        await expect(page.locator('.hoist-title')).toHaveCount(0)
+        // Bravo comes back as it was, with nothing animating: closed, its
+        // children never show; open, they show at one height throughout.
+        for (const f of frames.slice(-10)) expect(f.b1, JSON.stringify(frames)).toBe(startOpen)
+        if (startOpen) {
+          const heights = new Set(frames.filter((f) => f.height !== null).map((f) => f.height))
+          expect([...heights], JSON.stringify(frames)).toHaveLength(1)
+        } else {
+          expect(frames.some((f) => f.b1), JSON.stringify(frames)).toBe(false)
+        }
+      } finally {
+        await ws.close()
+      }
+    })
+  }
+})

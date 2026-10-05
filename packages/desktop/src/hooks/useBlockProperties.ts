@@ -6,15 +6,23 @@ import {
   recordReorderPropertyValues,
 } from '../services/history/index.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
+import { useHoldReveal } from '../contexts/RevealGate.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 
 export function useBlockProperties(blockId: string) {
   const version = useTopicVersion(`properties:${blockId}`)
   const [properties, setProperties] = useState<BlockProperty[]>([])
+  // The block whose properties have been read at least once.
+  const [readFor, setReadFor] = useState<string | null>(null)
 
   useEffect(() => {
-    localDataService.getBlockProperties(blockId).then(setProperties)
+    localDataService.getBlockProperties(blockId).then((read) => {
+      setProperties(read)
+      setReadFor(blockId)
+    })
   }, [blockId, version])
+  // A row opening around this one grows once its properties are here.
+  useHoldReveal(readFor !== blockId)
 
   // A field is named by its address when a value is written: an empty tag
   // field has no row yet, and its first value creates it (P3). The cells
