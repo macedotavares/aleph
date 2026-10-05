@@ -240,9 +240,13 @@ a Library of that size.
   top-level node or per year. Emacs, git and sync services all feel it.
   **Answered 2026-10-05: one file.** P2's plan is
   [`plans/p2-saves-write-what-changed.md`](./plans/p2-saves-write-what-changed.md).
-- P3's derived field rows, or stored rows written set-based.
+- P3's derived field rows, or stored rows written set-based. **Answered
+  2026-10-05: derived.** A tag field hidden on one block is written
+  (`:HIDDEN:`). P3's plan is
+  [`plans/p3-tag-changes-without-a-row-per-block.md`](./plans/p3-tag-changes-without-a-row-per-block.md).
 - Templates at that size: a Template row is a real heading on every tagged
-  block, by design (live templates). Keep, or copy a row onto a block when
+  block, by design (live templates). **Answered 2026-10-05: keep, written
+  set-based.** Keep, or copy a row onto a block when
   it is first edited there.
 
 ### Verification template (T and X stages)
