@@ -123,7 +123,10 @@ test.describe('settings appearance', () => {
       await page.mouse.click(40, 400)
       await expect(pane).toBeVisible()
 
-      // The header drags it.
+      // The header drags it. Measured once the pane has finished opening: it
+      // grows from 0.97 over `base`, and these checks can all pass within a
+      // frame of it mounting, so a box read mid-growth is off by up to 11px.
+      await pane.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
       const before = (await pane.boundingBox())!
       const header = page.locator('.settings-pane-header')
       const hb = (await header.boundingBox())!

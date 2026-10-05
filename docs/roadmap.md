@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05. Next: U3b; X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day. Next: U3c, the drawn caret; X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b → U3c
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → U3c
 ```
 
 Rationale:
@@ -137,16 +137,13 @@ Rationale:
   `showoff.org`.
 - **P2 and P3 after the features** (✅ shipped 2026-10-05; the rationale is
   archived).
-- **U3b and U3c last.** Row entrances and exits, undo showing what it changed, view
-  transitions and collapse without the wait animate structure and views.
-  After the features, one pass covers every new surface (hybrid search). The phase ends on it because its exit is a judgement of
-  feel. Planned 2026-10-05 in
-  [`plans/u3b-rows-undo-views.md`](./plans/u3b-rows-undo-views.md).
-- **U3c after U3b.** The drawn caret (3 px, rounded ends, the accent), one
+- **U3b** (✅ shipped 2026-10-05; its rationale is archived).
+- **U3c last.** The drawn caret (3 px, rounded ends, the accent), one
   component for the caret in text and in pills. Split from U3b on
   2026-10-05: it changes text editing (IME, the end of a wrapped line, a
-  selection), where U3b changes rows and views, and each is verified on its
-  own.
+  selection), where U3b changed rows and views, and each is verified on its
+  own. The phase ends on the polish because its exit is a judgement of
+  feel.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -176,7 +173,7 @@ anything moves.
 | U1 | The plan | S | ✅ written 2026-09-28 |
 | U2 | The quick wins left: hygiene (literal durations onto the tokens, the row-hover fades instant), springs for row travel, overlay exits and their origin, the task tick | S–M | ✅ shipped 2026-09-29 |
 | U3a | One-commit structural edits (the plan's deeper item 2) | M | ✅ shipped 2026-09-29 |
-| U3b | Row entrances and exits, undo shows what it changed, view-level transitions, collapse without the wait (deeper items 3, 5, 6, 7) | M–L | planned 2026-10-05 |
+| U3b | Row entrances and exits, undo shows what it changed, view-level transitions, collapse without the wait (deeper items 3, 5, 6, 7) | M–L | ✅ shipped 2026-10-05 |
 | U3c | The drawn caret: 3 px, rounded ends, one component for text and pills (the polish plan's question 5, option B) | M | open, after U3b |
 | — | Live drag and drop (deeper item 4) | L | with virtualization (Parked) |
 

@@ -4,7 +4,7 @@ Phase 1's last stage (`docs/roadmap.md`, U — Interaction polish): the
 polish plan's deeper items 3, 5, 6 and 7 (`plans/ui-polish.md` §5). Size
 M–L. No schema change, no IPC change.
 
-**Status: planned 2026-10-05.** Two questions came before it and were
+**Status: shipped 2026-10-05.** Two questions came before it and were
 answered the same day:
 
 - **Collapse without the wait** (the polish plan's question 2): **(b)**, a

@@ -1149,6 +1149,32 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, U3b — rows that arrive and leave, undo that shows, views that cross-fade (✅ shipped 2026-10-05)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **U3b last.** Row entrances and exits, undo showing what it changed, view
+  transitions and collapse without the wait animate structure and views.
+  After the features, one pass covers every new surface (hybrid search). The
+  phase ends on it because its exit is a judgement of feel. Planned
+  2026-10-05 in [`plans/u3b-rows-undo-views.md`](../plans/u3b-rows-undo-views.md).
+
+What shipped, on your five answers (collapse at once; the drawn caret as its
+own stage, U3c; a removed row's space closes; View Transitions; the accent
+wash): a click on a bullet collapses at once, a double click hoists and
+puts the row back, and an opening row grows once what it reveals has loaded
+(`RevealGate`), so it no longer snaps taller at the end. A row an edit
+brings fades in; a row it takes away leaves a stand-in that closes on the
+row spring while a picture of the row fades in a closed shadow root, so
+focus, blur cleanup and undo didn't change (D43). After an undo or a redo
+the rows the step touched take the accent wash for 600 ms, and an undo puts
+the caret where it stood when the step began (D44). Section switches, Back
+and Forward, and the Calendar's days cross-fade into a view that has loaded,
+clipped at the titlebar band; a hoist's rows fade in under the morph (D45).
+Found on the way: a sidebar toggle held its first frame 130–170 ms with
+2,000 rows open, from the navigation context's value changing on every
+`App` render; it is held still now, and `AppContent` memoised.
+
 ## Phase 1, S4 — semantic search: meaning in search nodes (✅ shipped 2026-10-04)
 
 Moved from `docs/roadmap.md` when it shipped.

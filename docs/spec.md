@@ -1812,9 +1812,12 @@ cells; the hoisted title and notes don't take them yet.
 There is no chevron. Collapse and hoist both live on the bullet:
 
 - **One click** folds or unfolds a row that has something to hide (children,
-  properties, a search node's setup, a definition's settings). It waits
-  250 ms to rule out a double-click; answering at once is an open question.
-- **A double-click** hoists the row.
+  properties, a search node's setup, a definition's settings), at once
+  (since 2026-10-05). Opening, the row grows once what it reveals has
+  loaded, its open rows' children and properties included, so it never
+  snaps taller at the end.
+- **A double-click** hoists the row. Its first click folded or unfolded the
+  row; the hoist puts that back, so the row is as it was when you return.
 - **A press and drag** moves it (§11.9).
 
 The bullet shows the state: its glyph alone for a row with nothing hidden,
@@ -1876,6 +1879,9 @@ One row, in order:
 | Orphan | an "Orphan" chip (§7.3) |
 | Link to a trashed node | struck through, subdued, inert |
 | Refused gesture | the row shakes (the visual bell); a brief tint under reduced motion |
+| Row an edit adds | fades in while the rows below make room |
+| Row an edit removes | its space closes and pushes the rows below up, while it fades; at once under reduced motion |
+| Undone or redone | the rows the step touched take the accent wash and lose it over 600 ms |
 | Being dragged | the source rows dim to 40% |
 
 ### 11.3 Focus and Cursor Management
@@ -1896,7 +1902,8 @@ The caret goes where the gesture points:
 | Typing beside a clone | after the typed character; keys typed meanwhile are held and replayed |
 | `[] ` | the start of the text |
 | Cmd+. / Cmd+Shift+. | the title / back on the row |
-| Undo or redo | where the text changed, or the end of the row the step touched, if it is on screen |
+| Undo | where the caret stood when the step began (an undone Tab at the same offset, a split at the split, a paste where it went in); for typing, where the text changed; else the end of the row the step touched, if it is on screen |
+| Redo | where the text changed, or the end of the row the step touched, if it is on screen |
 | A row selection | nowhere: the caret leaves while rows are selected |
 
 **↑ and ↓ keep the x position.** Inside a wrapped row they move a visual line
@@ -2520,8 +2527,11 @@ and never enters the org file
 (`docs/plans/appearance-settings.md`). Motion follows
 `prefers-reduced-motion`: travel and
 scale stop, and fades stay, short. Menus, pickers and dialogs grow from where
-they were opened and fade back towards it as they close. Tokens, primitives
-and the motion language are in `docs/design-system.md`.
+they were opened and fade back towards it as they close. A switch of section,
+Back and Forward, and the Calendar's days cross-fade the main column into
+the new view once it has loaded, so it arrives whole; a hoist's rows fade in
+under the title's morph. Tokens, primitives and the motion language are in
+`docs/design-system.md`.
 
 ### 13.5 Global Search
 
