@@ -5,9 +5,12 @@ highlighting; a block has a copy button. In IBM Plex Mono." Your answers the
 same day: code blocks allow line breaks; IBM Plex Mono, yes, "just remember
 to tokenize typography as well. I want it flexible, scalable and efficient."
 
-**Status: planned 2026-10-05.** Three stages, one PR each, in this order:
-C1 the type tokens and the code face, C2 inline code, C3 code blocks. The
-questions at the end come before code.
+**Status: planned 2026-10-05.** Three stages, one PR each: C1 the type
+tokens and the code face, C2 inline code, C3 code blocks. The four
+questions at the end were answered the same day: C1 now, then U3c, then C2
+and C3; the type roles as proposed; backticks for inline code; and a code
+block as a row of its own, with no caption, since a parent or a child row
+gives it context.
 
 ## What the app has today
 
@@ -120,8 +123,9 @@ backlog's typography entry closes.
   #+end_src
   ```
 
-  The heading's own text is the block's caption, empty unless you write one.
-  Emacs reads the block as code. Lines that would read as structure get
+  The heading's own text stays empty: a code block has no caption (your
+  answer, 2026-10-05); its parent and its children give it context. Emacs
+  reads the block as code. Lines that would read as structure get
   Org's comma escape, as a note's do.
 - **Tests.** The parser and serializer round trip (`packages/org`), the
   writer equal to a full render (`org-writer.test.ts`), the kept index equal
@@ -141,14 +145,15 @@ backlog's typography entry closes.
 
 1. **Where they go.** Recommended: C1 now, before U3c, since the drawn
    caret's height and thickness read the type tokens; then U3c, which ends
-   phase 1's queue; then C2 and C3.
+   phase 1's queue; then C2 and C3. *Answered 2026-10-05: yes.*
 2. **Type roles.** Five roles (caption, body, heading, title, code) on one
    base and ratio, with a scale multiplier for a future text-size setting,
    and the seven odd sizes snapped to the nearest role with before-and-after
    screenshots for you. Or keep today's sizes and only rename and dedupe.
-   Recommended: the roles.
+   Recommended: the roles. *Answered 2026-10-05: yes.*
 3. **Inline code.** Backticks to type it, `~code~` in the file.
-   Recommended: yes.
+   Recommended: yes. *Answered 2026-10-05: yes.*
 4. **Code blocks.** A row of its own, kind `code`, written as an Org source
    block under its heading, with the heading's text as an optional caption.
-   Recommended: yes.
+   Recommended: yes. *Answered 2026-10-05: a row of its own, with no
+   caption; users use parents and children for that.*
