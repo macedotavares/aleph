@@ -842,7 +842,7 @@ export async function executeSearchQuery(
          JOIN placements p ON p.id = (
              SELECT id FROM placements
              WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, created_at ASC
+             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )
          WHERE b.id NOT IN (${exclusionPlaceholders})

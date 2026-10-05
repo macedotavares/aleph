@@ -1201,7 +1201,12 @@ export function stripOrgLinks(content: string): string {
  * oldest, then the first inserted. One fragment, so `canonicalParents`
  * can't drift from `pickCanonicalPlacement`.
  */
-const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, created_at ASC, rowid ASC`
+// A pin is a bookmark, never a home (as for Library filing): a node shown in
+// Favorites takes its path from where it lives. A loaded workspace stamps
+// every placement with one time, so without this the file's order decided,
+// and a pinned day read "25" in the sidebar, its path running through
+// Favorites in place of its month.
+const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
 
 /**
  * Every placed block's canonical parent, in one query: what
@@ -1602,7 +1607,7 @@ export function getBlockReferences(
          JOIN placements p ON p.id = (
              SELECT id FROM placements
              WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, created_at ASC
+             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
              LIMIT 1
          )
          WHERE (bpv.ref_block_id = ? OR bpv.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL}))
@@ -1976,7 +1981,7 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
         ctx,
         `SELECT parent_id FROM placements
                  WHERE block_id = ?
-                 ORDER BY (parent_id = ?) DESC, created_at ASC
+                 ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
                  LIMIT 1`,
         currentId,
         LIBRARY_BLOCK_ID,
@@ -2008,7 +2013,7 @@ function walkAncestors(ctx: Ctx, startId: string): string[] {
         ctx,
         `SELECT parent_id FROM placements
                      WHERE block_id = ?
-                     ORDER BY (parent_id = ?) DESC, created_at ASC
+                     ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
                      LIMIT 1`,
         current,
         LIBRARY_BLOCK_ID,
