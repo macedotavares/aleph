@@ -154,7 +154,14 @@ export async function gotoSection(page: Page, label: string): Promise<void> {
   }
   await page.waitForTimeout(400)
   if (segment) {
-    await page.locator('.segmented-option', { hasText: label }).first().click()
+    // Schema returns to the last page inside it. A tag's or a property's page
+    // has no switcher (2026-10-05): its "Schema" crumb opens the section's top
+    // level, where the switcher is.
+    if (await page.locator('.schema-switcher').count() === 0) {
+      await page.locator('.breadcrumb-bar .breadcrumb-crumb', { hasText: /^Schema$/ }).first().click()
+      await page.waitForTimeout(400)
+    }
+    await page.locator('.schema-switcher .segmented-option', { hasText: label }).first().click()
     await page.waitForTimeout(400)
   }
 }
