@@ -91,3 +91,69 @@ export function useHoldReveal(loading: boolean): void {
     return gate.hold()
   }, [loading, gate])
 }
+
+/** The longest a view switch waits for the view it opens. */
+const VIEW_WAIT_MS = 300
+
+/**
+ * The gate a view switch waits on (docs/plans/u3b-rows-undo-views.md,
+ * item 4). A view transition shows a picture of the old view while it waits,
+ * then fades into the new one; waiting until the new view's lists and
+ * properties have loaded makes it arrive whole, in one step, where it used to
+ * show a frame with no rows, or with nothing at all. The same holds as an
+ * opening row's: whatever fetches on mount holds the nearest gate, and a
+ * body mounted open inside the view passes its holds up to this one.
+ */
+export function createViewGate(): {
+  gate: Gate
+  /** Starts a wait; the promise settles once nothing holds, or at the cap. */
+  arm: () => Promise<void>
+  /** After the switch's commit: settles the wait if nothing held. */
+  settle: () => void
+} {
+  let holds = 0
+  // Which wait a hold belongs to: one let go after its switch was overtaken
+  // counts for nothing.
+  let wait = 0
+  let waiting: (() => void) | null = null
+  let timer: number | null = null
+  const finish = () => {
+    if (timer !== null) window.clearTimeout(timer)
+    timer = null
+    const done = waiting
+    waiting = null
+    done?.()
+  }
+  const settle = () => {
+    queueMicrotask(() => {
+      if (waiting !== null && holds === 0) finish()
+    })
+  }
+  return {
+    gate: {
+      hold: () => {
+        if (waiting === null) return () => {}
+        const of = wait
+        holds++
+        let released = false
+        return () => {
+          if (released || of !== wait) return
+          released = true
+          holds--
+          settle()
+        }
+      },
+    },
+    arm: () => {
+      // A switch that overtakes another stops the older one's wait.
+      finish()
+      wait++
+      holds = 0
+      return new Promise<void>((resolve) => {
+        waiting = resolve
+        timer = window.setTimeout(finish, VIEW_WAIT_MS)
+      })
+    },
+    settle,
+  }
+}

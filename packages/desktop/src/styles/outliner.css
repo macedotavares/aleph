@@ -2360,6 +2360,11 @@ body.outliner-dnd-active * {
      translucent sidebar cannot have behind it. */
   /* Default; App.tsx overrides via inline style after mount + drag. */
   --sidebar-width: 220px;
+}
+
+/* The chrome's measures, on the root: the view transitions' pseudo-elements
+   hang from it, and a fading view is clipped below the band (D45). */
+:root {
   --titlebar-height: 40px;
   /* The gap above the button row. The band repeats it below, so the row sits
      on the band's centre line — 26px down, where macOS centres the traffic
@@ -2828,6 +2833,27 @@ body.outliner-dnd-active * {
      Any of them makes this element the containing block for fixed
      descendants, which would drop the graph view into the 720px content
      column and trap the marquee and the ⌘F overlay beneath the chrome. */
+}
+
+/* Views cross-fade (D45; `crossFade` in contexts/NavigationContext.tsx).
+   Only the main column takes part, named while a fade runs: the sidebar and
+   the titlebar switch at once, as ambient state does. The page under the
+   fade takes clicks. The root takes no part, so nothing else is pictured. */
+:root {
+  view-transition-name: none;
+}
+.view-fading .app-main {
+  view-transition-name: main-view;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(main-view) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--ease-out);
+  /* The pictures draw above the whole window, the frosted band included:
+     cut at the band, so a scrolled view's rows don't show over it, crisp. */
+  clip-path: inset(var(--chrome-band) 0 0 0);
 }
 
 /* Keep the scrollbar out of the chrome. The scroll box now runs to the top of

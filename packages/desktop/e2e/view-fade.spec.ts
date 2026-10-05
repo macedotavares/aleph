@@ -1,0 +1,140 @@
+// Views cross-fade, and arrive whole (docs/plans/u3b-rows-undo-views.md,
+// item 4; design-system D45). A section switch, Back and Forward, and the
+// Calendar's days fade a picture of the old view into the new one, which
+// has loaded by then: no frame shows a view with no rows, or nothing at all,
+// where one did. A hoist keeps its morph and fades its rows in instead; the
+// graph keeps its own fade.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith } from './workspace.js'
+
+const STAMP = '[2026-10-05 Mon 09:00]'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const BRAVO = 'vf000000-0000-4000-a000-000000000001'
+const now = new Date()
+const MONTH = now.toLocaleString('en-US', { month: 'long' })
+
+const SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+*** Bravo one
+${drawer(BRAVO)}**** b1
+**** b2
+*** Charlie
+** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** ${now.getFullYear()}
+**** ${MONTH}
+***** ${now.getDate()}
+****** Today's note
+`
+
+interface Frame {
+  title: string
+  rows: Array<{ text: string; opacity: number }>
+  fading: boolean
+}
+
+/** Records the main view on every frame for `ms` while `gesture` runs. */
+async function record(page: Page, ms: number, gesture: () => Promise<void>): Promise<Frame[]> {
+  const frames = page.evaluate((ms) => new Promise<Frame[]>((resolve) => {
+    const out: Frame[] = []
+    const start = performance.now()
+    const tick = () => {
+      const title = (document.querySelector('.app-main .section-title, .app-main .hoist-title, .app-main .calendar-title')?.textContent ?? '').trim()
+      const rows = [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-placement-id]')].map((row) => ({
+        text: (row.querySelector('.block-editor-input')?.textContent ?? '').trim(),
+        opacity: Math.round(parseFloat(getComputedStyle(row.closest('.outline-item')!).opacity) * 100) / 100,
+      }))
+      const fading = document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true)
+      out.push({ title, rows, fading })
+      if (performance.now() - start < ms) requestAnimationFrame(tick)
+      else resolve(out)
+    }
+    requestAnimationFrame(tick)
+  }), ms)
+  await page.waitForTimeout(30)
+  await gesture()
+  return frames
+}
+
+/** Every frame shows a view with a title and rows, and a fade ran. */
+function arrivesWhole(frames: Frame[], titles: [string, string]) {
+  for (const f of frames) {
+    expect(f.title, JSON.stringify(frames.map((x) => [x.title, x.rows.length]))).not.toBe('')
+    expect(f.rows.length, `${f.title}: ${JSON.stringify(frames.map((x) => [x.title, x.rows.length]))}`).toBeGreaterThan(0)
+  }
+  expect(frames[0]!.title).toContain(titles[0])
+  expect(frames[frames.length - 1]!.title).toContain(titles[1])
+  expect(frames.some((f) => f.fading)).toBe(true)
+  expect(frames[frames.length - 1]!.fading).toBe(false)
+}
+
+const sidebar = (page: Page, label: string) => page.locator('.sidebar-item-label', { hasText: label }).first()
+
+test.describe('views cross-fade', () => {
+  test('section switches, Back and Forward arrive whole under a fade', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      arrivesWhole(await record(page, 500, () => sidebar(page, 'Calendar').click()), ['Home', 'Today'])
+      await page.waitForTimeout(200)
+      arrivesWhole(await record(page, 500, () => sidebar(page, 'Home').click()), ['Today', 'Home'])
+      await page.waitForTimeout(200)
+      arrivesWhole(await record(page, 500, () => page.keyboard.press('Meta+[')), ['Home', 'Today'])
+      await page.waitForTimeout(200)
+      arrivesWhole(await record(page, 500, () => page.keyboard.press('Meta+]')), ['Today', 'Home'])
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test("the Calendar's next day fades in whole", async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Calendar')
+      await expect(page.locator('.block-editor-input', { hasText: "Today's note" })).toBeVisible()
+      const frames = await record(page, 500, () => page.locator('button', { hasText: 'Next day' }).click())
+      // The next day is empty: its title changes, and no frame is blank.
+      for (const f of frames) expect(f.title).not.toBe('')
+      expect(frames.some((f) => f.fading)).toBe(true)
+      expect(frames[frames.length - 1]!.title).not.toContain('Today')
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test("a hoist runs no fade of the view, and its rows fade in under the title's morph", async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      const frames = await record(page, 500, () =>
+        page.locator(`.outline-item-row[data-row-block-id="${BRAVO}"] .outline-item-bullet`).first().dblclick())
+      expect(frames.some((f) => f.fading)).toBe(false)
+      const first = frames.find((f) => f.title === 'Bravo one')!
+      expect(first.rows.map((r) => r.text)).toEqual(['b1', 'b2'])
+      expect(first.rows[0]!.opacity).toBeLessThan(0.6)
+      expect(frames[frames.length - 1]!.rows.every((r) => r.opacity === 1)).toBe(true)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('a switch into the graph and out of it runs no fade of the view', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      const into = await record(page, 500, () => sidebar(page, 'Graph').click())
+      expect(into.some((f) => f.fading)).toBe(false)
+      await expect(page.locator('.graph-view')).toBeVisible()
+      const out = await record(page, 500, () => sidebar(page, 'Home').click())
+      expect(out.some((f) => f.fading)).toBe(false)
+    } finally {
+      await ws.close()
+    }
+  })
+})

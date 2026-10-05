@@ -42,9 +42,11 @@ interface DataVersionContextValue {
    * Fill a children list before it mounts, so it renders full on its first
    * frame: the hoist and unhoist hand the new view its rows this way. Read
    * by the next `useChildren` of that parent, while no bump has touched the
-   * list since, and soon after or never.
+   * list since, and soon after or never. `arrive`: its rows fade in as
+   * they mount, as an edit's new rows do (the hoist's, under the title's
+   * morph).
    */
-  primeChildren: (parentKey: string, items: BlockWithPlacement[]) => void
+  primeChildren: (parentKey: string, items: BlockWithPlacement[], options?: { arrive?: boolean }) => void
   /**
    * The list a bump or a prime left for this parent at this version, if any.
    * Read during render, so every `useChildren` a bump notifies shows its rows
@@ -146,6 +148,8 @@ export function DataVersionProvider({
   // and takes away.
   const shown = useRef(new Map<string, readonly string[]>())
   const presence = useRef<(RowPresence & { at: number }) | null>(null)
+  // Rows a prime brings, fading in when the primed list mounts them.
+  const primedArrivals = useRef(new Set<string>())
   const bumpCount = useRef(0)
   const fetchRef = useRef(fetchLists)
   fetchRef.current = fetchLists
@@ -278,7 +282,13 @@ export function DataVersionProvider({
     setBumpBridge(bump)
   }, [bump])
 
-  const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[]) => {
+  const primeChildren = useCallback((parentKey: string, items: BlockWithPlacement[], options?: { arrive?: boolean }) => {
+    if (options?.arrive === true) {
+      const ids = items.map((row) => row.placement.id)
+      for (const id of ids) primedArrivals.current.add(id)
+      // Read by the rows as they mount; gone with the prime if never read.
+      setTimeout(() => { for (const id of ids) primedArrivals.current.delete(id) }, PRIME_TTL_MS)
+    }
     stashes.current.set(parentKey, {
       items,
       version: getVersion(CHILDREN_PREFIX + parentKey),
@@ -295,7 +305,11 @@ export function DataVersionProvider({
   }, [])
 
   const keptChildren = useCallback((parentKey: string) => {
-    if (stashes.current.get(parentKey)?.kind === 'prime') stashes.current.delete(parentKey)
+    const s = stashes.current.get(parentKey)
+    if (s?.kind !== 'prime') return
+    stashes.current.delete(parentKey)
+    // Its rows have mounted, and read whether they arrive.
+    for (const row of s.items) primedArrivals.current.delete(row.placement.id)
   }, [])
 
   const registerChildrenList = useCallback((parentKey: string) => {
@@ -314,7 +328,10 @@ export function DataVersionProvider({
     shown.current.set(parentKey, placementIds)
   }, [])
 
-  const isArriving = useCallback((placementId: string) => presence.current?.arriving.has(placementId) === true, [])
+  const isArriving = useCallback(
+    (placementId: string) => presence.current?.arriving.has(placementId) === true || primedArrivals.current.has(placementId),
+    [],
+  )
   const isLeaving = useCallback((placementId: string) => presence.current?.leaving.has(placementId) === true, [])
 
   const isRefreshing = useCallback((parentKey: string) => refreshing.current.has(parentKey), [])

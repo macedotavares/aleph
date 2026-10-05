@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import {
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
@@ -8,6 +9,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
 export type Section = 'home' | 'calendar' | 'library' | 'schema' | 'graph'
 
@@ -57,6 +59,12 @@ interface NavigationContextValue {
   navigateForward: () => void
   canGoBack: boolean
   canGoForward: boolean
+  /**
+   * Runs `update`, which switches the view, as a cross-fade from the old
+   * view to the new one once the new one has loaded. For a switch made
+   * outside this context, the Calendar's day navigation.
+   */
+  crossFade: (update: () => void) => void
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
@@ -85,6 +93,11 @@ function sectionRoot(section: Section): AppView {
     : { type: 'section', section }
 }
 
+const isGraph = (v: AppView) => v.type === 'section' && v.section === 'graph'
+
+/** The browser's view transitions, where it has them (not jsdom). */
+type StartViewTransition = (update: () => Promise<void>) => { finished: Promise<void>; skipTransition: () => void }
+
 function isSameView(a: AppView, b: AppView): boolean {
   if (a.type !== b.type) return false
   if (a.type === 'section' && b.type === 'section') {
@@ -105,6 +118,45 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const [forward, setForward] = useState<AppView[]>([])
   const [view, setView] = useState<AppView>({ type: 'section', section: 'calendar' })
   const [lastMove, setLastMove] = useState<NavigationMove>('push')
+  // The view on screen, for an update that runs a frame after its call,
+  // inside a view transition.
+  const viewRef = useRef(view)
+  viewRef.current = view
+
+  // Section switches, Back and Forward, and the Calendar's days cross-fade
+  // over `base` (docs/plans/u3b-rows-undo-views.md, item 4; design-system
+  // D45). A view transition shows a picture of the old view, applies the
+  // switch, waits for the new view's lists through the view gate, then
+  // fades the picture into it: the new view arrives whole, in one step.
+  // Only the main column takes part (`.app-main`, named while a fade runs;
+  // primitives.css), and the page under the fade takes clicks. A hoist and
+  // an unhoist keep their morph and don't fade; the graph keeps its own
+  // fade, so a switch into or out of it doesn't either.
+  const viewGate = useMemo(() => createViewGate(), [])
+  const fading = useRef<{ skipTransition: () => void } | null>(null)
+  const crossFade = useCallback((update: () => void) => {
+    const start = (document as { startViewTransition?: StartViewTransition }).startViewTransition
+    if (typeof start !== 'function') {
+      update()
+      return
+    }
+    fading.current?.skipTransition()
+    const root = document.documentElement
+    root.classList.add('view-fading')
+    const transition = start.call(document, async () => {
+      const ready = viewGate.arm()
+      flushSync(update)
+      viewGate.settle()
+      await ready
+    })
+    fading.current = transition
+    const done = () => {
+      if (fading.current !== transition) return
+      fading.current = null
+      root.classList.remove('view-fading')
+    }
+    transition.finished.then(done, done)
+  }, [viewGate])
 
   const activeSection: Section =
     view.type === 'section' ? view.section
@@ -137,13 +189,20 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   // Any forward navigation pushes current onto back and clears the forward
   // stack — matches browser/Finder semantics. No-op if the target is the
   // same view (prevents duplicate history entries from re-clicking).
-  const pushView = useCallback((next: AppView) => {
-    if (isSameView(view, next)) return
-    setBack(b => [...b, view])
-    setForward([])
-    setLastMove('push')
-    setView(next)
-  }, [view])
+  const pushView = useCallback((next: AppView, opts?: { fade?: boolean }) => {
+    if (isSameView(viewRef.current, next)) return
+    const apply = () => {
+      const current = viewRef.current
+      if (isSameView(current, next)) return
+      setBack(b => [...b, current])
+      setForward([])
+      setLastMove('push')
+      setView(next)
+      viewRef.current = next
+    }
+    if (opts?.fade === true && !isGraph(viewRef.current) && !isGraph(next)) crossFade(apply)
+    else apply()
+  }, [crossFade])
 
   const navigateToSection = useCallback((section: Section, opts?: { resetToRoot?: boolean }) => {
     // Restore the last view we had inside this section, if any. Falls back
@@ -151,17 +210,17 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     // view — used by breadcrumb clicks where the user explicitly wants the
     // section index, not their previous spot inside it.
     if (opts?.resetToRoot) {
-      pushView(sectionRoot(section))
+      pushView(sectionRoot(section), { fade: true })
       return
     }
     const remembered = sectionViewsRef.current[section]
-    pushView(remembered ?? sectionRoot(section))
+    pushView(remembered ?? sectionRoot(section), { fade: true })
   }, [pushView])
 
   // Switching segments keeps the user inside the Schema section but changes
   // the outliner root, so it is a navigation like any other.
   const navigateToSchemaSegment = useCallback((segment: SchemaSegment) => {
-    pushView({ type: 'section', section: 'schema', segment })
+    pushView({ type: 'section', section: 'schema', segment }, { fade: true })
   }, [pushView])
 
   const navigateToGraphFocused = useCallback((blockId: string) => {
@@ -212,45 +271,81 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     pushView({ type: 'block', rootId, blockId, hoistStack: fullPath, propertyContext: propertyContext ?? null })
   }, [pushView])
 
+  // The stacks as of the last render, to choose whether a step fades.
+  const backRef = useRef(back)
+  backRef.current = back
+  const forwardRef = useRef(forward)
+  forwardRef.current = forward
+
   const navigateBack = useCallback(() => {
-    setBack(b => {
-      const prev = b[b.length - 1]
-      if (!prev) return b
-      setForward(f => [view, ...f])
-      setLastMove('back')
-      setView(prev)
-      return b.slice(0, -1)
-    })
-  }, [view])
+    const target = backRef.current[backRef.current.length - 1]
+    if (!target) return
+    const apply = () => {
+      const current = viewRef.current
+      setBack(b => {
+        const prev = b[b.length - 1]
+        if (!prev) return b
+        setForward(f => [current, ...f])
+        setLastMove('back')
+        setView(prev)
+        viewRef.current = prev
+        return b.slice(0, -1)
+      })
+    }
+    if (!isGraph(viewRef.current) && !isGraph(target)) crossFade(apply)
+    else apply()
+  }, [crossFade])
 
   const navigateForward = useCallback(() => {
-    setForward(f => {
-      const next = f[0]
-      if (!next) return f
-      setBack(b => [...b, view])
-      setLastMove('forward')
-      setView(next)
-      return f.slice(1)
-    })
-  }, [view])
+    const target = forwardRef.current[0]
+    if (!target) return
+    const apply = () => {
+      const current = viewRef.current
+      setForward(f => {
+        const next = f[0]
+        if (!next) return f
+        setBack(b => [...b, current])
+        setLastMove('forward')
+        setView(next)
+        viewRef.current = next
+        return f.slice(1)
+      })
+    }
+    if (!isGraph(viewRef.current) && !isGraph(target)) crossFade(apply)
+    else apply()
+  }, [crossFade])
+
+  const canGoBack = back.length > 0
+  const canGoForward = forward.length > 0
+  // One value while nothing in it changes. `App` renders this provider and
+  // re-renders for the window's own state (the sidebar, the titlebar's
+  // frosting); a new value each time re-rendered every row that reads it,
+  // 120–130 ms with 2,000 rows open (measured 2026-10-05; `AppContent` is
+  // memoised for the other half of it).
+  const value = useMemo<NavigationContextValue>(() => ({
+    view,
+    lastMove,
+    activeSection,
+    activeSegment,
+    navigateToSection,
+    navigateToSchemaSegment,
+    navigateToGraphFocused,
+    navigateToTag,
+    navigateToBlock,
+    navigateBack,
+    navigateForward,
+    canGoBack,
+    canGoForward,
+    crossFade,
+  }), [
+    view, lastMove, activeSection, activeSegment, navigateToSection, navigateToSchemaSegment,
+    navigateToGraphFocused, navigateToTag, navigateToBlock, navigateBack, navigateForward,
+    canGoBack, canGoForward, crossFade,
+  ])
 
   return (
-    <NavigationContext.Provider value={{
-      view,
-      lastMove,
-      activeSection,
-      activeSegment,
-      navigateToSection,
-      navigateToSchemaSegment,
-      navigateToGraphFocused,
-      navigateToTag,
-      navigateToBlock,
-      navigateBack,
-      navigateForward,
-      canGoBack: back.length > 0,
-      canGoForward: forward.length > 0,
-    }}>
-      {children}
+    <NavigationContext.Provider value={value}>
+      <RevealGateProvider value={viewGate.gate}>{children}</RevealGateProvider>
     </NavigationContext.Provider>
   )
 }

@@ -998,7 +998,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 // now live in `components/outliner/canvasHooks.ts`. They're invoked by
 // `OutlinerShell` so every top-level outline view gets them by default.
 export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
-  const { view, navigateToBlock } = useNavigationContext()
+  const { view, navigateToBlock, crossFade } = useNavigationContext()
   const { primeChildren } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
@@ -1082,9 +1082,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
         // Trashed or unknown block — fall back to the supplied stack.
       }
       // Prefetch the hoisted block's children, so its list has them the
-      // moment the view flips and the title lands over a filled list.
+      // moment the view flips and the title lands over a filled list. They
+      // fade in over `base` while the title flies (D45).
       try {
-        primeChildren(blockId, await localDataService.getChildren(blockId))
+        primeChildren(blockId, await localDataService.getChildren(blockId), { arrive: true })
       } catch {
         // Best-effort: without it the list fills in a moment later.
       }
@@ -1133,13 +1134,17 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
     navigateToBlock(ancestor, newStack, null)
   }, [navigateToBlock, primeChildren])
 
+  // A day to the next, or Today: the view cross-fades, as a section
+  // switch does (`crossFade`), and the new day arrives whole.
   const navigateToDate = useCallback((path: { dayId: string; monthId: string; yearId: string }) => {
     const newStack = [rootId, path.yearId, path.monthId]
-    setHoistStack(newStack)
-    setHoistedBlockId(path.dayId)
-    setPropertyContext(null)
-    navigateToBlock(path.dayId, newStack, null)
-  }, [rootId, navigateToBlock])
+    crossFade(() => {
+      setHoistStack(newStack)
+      setHoistedBlockId(path.dayId)
+      setPropertyContext(null)
+      navigateToBlock(path.dayId, newStack, null)
+    })
+  }, [rootId, navigateToBlock, crossFade])
 
   const navigateAbsolute = useCallback(async (blockId: string, fullPath: string[]) => {
     // Route everything through the app-level navigation so the stack stays

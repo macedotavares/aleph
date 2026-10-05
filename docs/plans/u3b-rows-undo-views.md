@@ -287,9 +287,10 @@ hide without animation, so its revert is instant.
 
 The late arrival U1 measured was still there: a row whose child was open
 grew to 55 px, its children alone, and snapped to 110 px at the end, when
-the grandchildren landed a frame later. A child's properties table did the
-same. Priming lists would have left the properties out, so the grow waits
-instead: an opening `CollapsibleBody` holds at zero height until what it
+the grandchildren landed a frame later. A child's properties table loads
+the same way, a frame after its row (`useBlockProperties` reads them in an
+effect), and priming lists would have left it out. So the grow waits:
+an opening `CollapsibleBody` holds at zero height until what it
 reveals has loaded (`contexts/RevealGate.tsx`). `useChildren` and
 `useBlockProperties` hold the nearest opening body while their first read
 is out, a body mounted open inside it passes its holds up, and the grow
@@ -354,3 +355,37 @@ paste; the mark on the row a Tab moved and on no other, on a row an undo
 brought back, and on nothing for a redo that took the row away.
 `undo-gestures`, `undo-coverage`, `undo-wrapper-placement`, `paste-lines`,
 `one-commit-edits` and `fields-typing` pass unchanged.
+
+**Item 4, views cross-fade** (2026-10-05). As planned, except how the new
+view arrives whole. Priming each destination's list would have left out
+its open rows' lists, its rows' properties and the Calendar's path. So the
+transition waits for the new view, through a view-level gate fed
+by the same holds as an opening row (`createViewGate`). Measured: no frame
+of an animation runs while a transition's update is pending, so the wait
+is on IPC and timers; Back and Forward's scroll restore takes its frame
+before the new picture is taken. Home → Calendar now lands in one frame
+with the day's title and its row, under a 180 ms fade, where it showed a
+frame with nothing in the view; Calendar → Home, Back and Forward lost
+their frame with a title and no rows. A hoist runs no fade and its rows
+fade in under the morph.
+
+Two things the plan didn't foresee. The pictures draw above the whole
+window, so a scrolled view's rows showed crisp over the frosted band for
+the fade's length (screenshot, frozen mid-fade): the group is clipped at
+the band, with `--chrome-band` and the titlebar's measures moved from
+`.app-layout` to `:root` so the pseudo-elements can read them. And the
+sidebar: its slide holds 60 fps with 2,000 rows open, every frame 16–17 ms
+(the reflow is cheap; setting the class by hand showed no long frame), so
+it stays on `left` and `padding-left`. The frame a toggle starts on took
+130–170 ms, though, from React: `App` holds the sidebar's state and renders
+the navigation provider, whose value was a new object on every render, and
+`AppContent` under it. Either alone kept the stall. With the value held by
+`useMemo` and `AppContent` memoised, every frame of a toggle is 16–17 ms.
+
+`e2e/view-fade.spec.ts`: every frame of a switch, Back and Forward shows a
+title and rows, and a fade ran; the next day fades in with no blank frame;
+a hoist runs no fade and its rows fade in; the graph runs none.
+`history-scroll`, `section-shortcuts`, `home-and-library`, `hoist-return`,
+`pinned-day`, `typing-survives-switch`, the graph's four specs,
+`global-search`, `library-home`, `search-result-gestures`, `mention-pinned`,
+`tag-chip` and `chrome-selection` pass unchanged.

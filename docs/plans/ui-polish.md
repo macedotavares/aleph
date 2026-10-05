@@ -407,6 +407,11 @@ Measured with Playwright probes against the packaged app.
    The Calendar's three-step arrival becomes one. The sidebar
    slides on `transform`, so opening it no longer reflows `left` and `width`
    on every frame.
+
+   **Done 2026-10-05** (U3b, `plans/u3b-rows-undo-views.md`, item 4;
+   design-system D45), through View Transitions. The sidebar's reflow
+   measured cheap at 2,000 rows and stays; the stall at a toggle's start was
+   React, and is gone.
 7. **Collapse without the wait** (S once decided). Question 2 below.
 
    **Done 2026-10-05** (U3b, `plans/u3b-rows-undo-views.md`, item 1): a

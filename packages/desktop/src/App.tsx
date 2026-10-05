@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Outliner } from './components/Outliner.js'
+import { useHoldReveal } from './contexts/RevealGate.js'
 import { GraphView } from './components/GraphView.js'
 import { BlockBullet } from './components/BlockBullet.js'
 import { GlobalSearch } from './components/GlobalSearch.js'
@@ -285,6 +286,9 @@ function CalendarSection() {
   useEffect(() => {
     localDataService.getOrCreateToday().then(setCalendarPath)
   }, [])
+  // A switch to the Calendar waits for today's page (`crossFade`), where it
+  // used to show a frame with nothing in the view.
+  useHoldReveal(calendarPath === null)
 
   if (!calendarPath) return null
 
@@ -298,7 +302,14 @@ function CalendarSection() {
   )
 }
 
-function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
+// Memoised: the window's own state (the sidebar open or shut, the
+// titlebar frosting as the column scrolls, a drag of the sidebar's edge)
+// lives in `App`, and re-rendering every row for it held the frame a toggle
+// starts on for 130–170 ms with 2,000 rows open (measured 2026-10-05,
+// docs/plans/u3b-rows-undo-views.md, item 4; the navigation context's value
+// is held still for the other half of it). Its one prop is a ref, which
+// never changes; what it shows comes from contexts.
+const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
   const { view, activeSection, navigateToSection } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)
@@ -499,7 +510,7 @@ function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> })
       <TooltipLayer />
     </>
   )
-}
+})
 
 const SIDEBAR_WIDTH_KEY = 'aleph.sidebarWidth'
 const SIDEBAR_MIN_WIDTH = 180
