@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { formatOrgFileLink, isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -21,6 +21,7 @@ import { useSearchBlocks } from '../hooks/useSearchBlocks.js'
 import { useIsCalendarBlock } from '../hooks/useIsCalendarBlock.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
+import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
@@ -54,7 +55,7 @@ import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
-import { appendFileChip, getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
 import { contentToPlainText, hasLinks, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeFileLink } from '../lib/render-links.js'
@@ -1899,23 +1900,11 @@ export function OutlineItem({
     [onChipRenamed, clearChipSelection, settleChipClick],
   )
 
-  // The row menu's "Attach file…": each pick is copied into assets/ and its
-  // chip appended to the row — through the editor's DOM, the row's
-  // authority while mounted, whose input path makes it one ordinary edit.
-  const attachFiles = useCallback(async () => {
-    const saved = await localDataService.pickAttachments()
-    if (saved.length === 0) return
-    const el = divRef.current
-    if (el) {
-      for (const f of saved) appendFileChip(el, f.relPath, f.fileName)
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))
-      return
-    }
-    const links = saved.map(f => formatOrgFileLink(f.relPath, f.fileName)).join(' ')
-    const base = liveBlockContent.trim()
-    await localDataService.updateBlock(item.block.id, base === '' ? links : `${base} ${links}`, null)
-    bump([`block:${item.block.id}`, `children:${parentBlockId}`])
-  }, [divRef, liveBlockContent, item.block.id, parentBlockId, bump])
+  // The row menu's "Attach file…" (`useAttachFiles`, shared with the title).
+  const attachFiles = useAttachFiles(divRef, item.block.id, liveBlockContent, [
+    `block:${item.block.id}`,
+    `children:${parentBlockId}`,
+  ])
 
   // The figure's Delete: the link goes from the text, the bytes stay. A
   // row that holds nothing else — the image its whole text, no children,

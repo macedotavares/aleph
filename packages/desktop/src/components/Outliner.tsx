@@ -37,6 +37,7 @@ import { findTriggerQuery } from '../lib/trigger-query.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { useNoteSlot } from '../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
+import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { ReferencesSection } from './ReferencesSection.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -127,6 +128,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const noteSlot = useNoteSlot(note, true)
   const openNote = noteSlot.openNote
   const addFirstChild = useAddFirstChild(blockId)
+  // "Attach file…" in the title's menu, as in the row's (`useAttachFiles`).
+  const attachFiles = useAttachFiles(ref, blockId, block?.content ?? '', [`block:${blockId}`])
   // Cmd+Enter on the title (O8), set once the row under the parent is known.
   const taskCmdEnterRef = useRef<() => void>(() => {})
   // "[] " or "TODO " typed first in the title makes a task, as on a row;
@@ -582,6 +585,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           onAddTag={() => setTagInputOpen(true)}
           onEditNote={openNote}
           hasNote={note !== ''}
+          onAttachFile={decoration.editors && decoration.contentCell === null ? () => void attachFiles() : undefined}
           onToggleCheckbox={taskable ? taskActions.toggleCheckbox : undefined}
           hasCheckbox={taskState !== null}
           canDelete={row !== null}

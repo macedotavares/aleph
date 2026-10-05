@@ -2,7 +2,7 @@
 // arrow keys, and its right-click menu is the row's menu — the same
 // component, acting on the block's row in the parent view.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
@@ -230,6 +230,27 @@ test("the title's menu is the row's menu", async () => {
     await hoist(page, 'Reading list')
     await title(page).click({ button: 'right' })
     expect(await menuEntries(page)).toEqual(rowEntries)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Attach file… from the title appends the file to the title, as from the row', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    const file = join(ws.dir, 'cover.txt')
+    writeFileSync(file, 'a cover')
+    // The native picker can't be driven; its answer can.
+    await ws.app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+    }, file)
+    await gotoSection(page, 'Home')
+    await hoist(page, 'Reading list')
+    await title(page).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Attach file…' }).click()
+    await expect(title(page).locator('.file-chip-label')).toHaveText('cover.txt')
+    await expect.poll(() => org(ws.dir)).toContain('Reading list [[file:assets/cover.txt][cover.txt]]')
   } finally {
     await ws.close()
   }
