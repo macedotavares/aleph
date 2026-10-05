@@ -103,6 +103,15 @@ The workspace is a single `.org` file. This is the canonical store for the priva
 SQLite is a derived index, one per workspace, kept between launches: it must always be
 what a load of the org file would build. Anything the user makes must reach the file;
 only local conveniences (the trash list, graph positions) live in SQLite alone.
+A view the user configures (a search node's query, a sort, filter or group, a trail)
+is something they make: it is a block in the file. Transient view state (collapse,
+scroll, window) stays out of it.
+
+Version history is git, kept out of sight: one repo per workspace in app data
+(`workspaces/<key>/history.git`), with the workspace folder as its work tree. Never
+put a `.git`, a lock file or a live database in the workspace folder, which syncs
+(`docs/plans/workspace-vault.md`; the design is `docs/roadmap.md`, Versioning and
+history).
 
 The write path is (`docs/plans/org-sync-refactor.md`):
   User edits in the UI → local data service → a main-process service writes SQLite →
@@ -161,6 +170,12 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    home placement, and link lines everywhere else. A second heading with an
    `:ID:` already loaded, which only an edit outside Aleph makes, loads as a
    copy with a fresh ID.
+
+4. **The file outlives the app.** Read the file in plain Emacs with Aleph
+   gone. A feature that leaves it unreadable or unnavigable there, or loses
+   what the user made, needs a written reason in its plan. `ref:` links,
+   which need a small elisp companion, are the standing example. New drawer
+   keys are written only when they differ from the default.
 
 ---
 
@@ -265,6 +280,14 @@ Practical rules:
 This applies just as strongly to references sections, value fields,
 embeds, and any surface that displays blocks. They are
 outline-everything candidates by default.
+
+### 11. Outside writes wait for approval
+Content written by anyone or anything other than the user (an AI provider,
+another author's change to a block the user embeds or copied) reaches the
+graph only as a change the user approves. Aleph's upkeep of the user's own
+edits stays automatic: Library filing, template copies following their
+source, labels following renames, the desktop filing the phone's captures.
+This extends the AI sandbox (spec §2, §16) to every outside source.
 
 ---
 

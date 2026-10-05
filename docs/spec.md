@@ -160,6 +160,10 @@ old MVP's thin publishing lands.
   in another place; the file writes the node once, in full, at its home
   (§7).
 - Knowledge is relational. References are first-class.
+- A view you configure is a block. A search node's query, and later a sort,
+  filter or group, or a trail, live in the file, so the workspace rebuilds
+  from its text. Transient view state (collapse, scroll, the graph's layout)
+  stays local (§15.1). *(2026-10-05)*
 
 **On openness:**
 
@@ -167,6 +171,10 @@ old MVP's thin publishing lands.
   `.org` file, readable by any text editor or Emacs without Aleph installed,
   with its attachments beside it. Emacs needs a small companion for one link
   type (§18.1).
+- The file outlives the app. A feature that leaves the file unreadable in
+  plain Emacs, or loses what the user made there, needs a written reason in
+  its plan; `ref:` links and their companion are the standing example.
+  *(2026-10-05)*
 - The block format is open. Anyone could implement it; its written
   specification is phase 5 work.
 - Self-hosting is a first-class deployment model (phase 3).
@@ -181,6 +189,11 @@ old MVP's thin publishing lands.
   unilaterally destroyed (phase 3 onward).
 - From the outside world's perspective, a published block is either alive or
   orphaned. The trash is the author's alone.
+- Nothing another author or a program writes commits without you. AI output,
+  and another author's change to a block you embed or copied, arrive as a
+  change you approve. Aleph's upkeep of your own edits (Library filing,
+  template copies following their source, labels following renames, filing
+  the phone's captures) is yours, and stays automatic. *(2026-10-05)*
 
 **On AI** (undecided, §16): if AI comes, it writes to a sandbox the user
 approves before anything commits, and it is a collaborator. The graph
@@ -1623,9 +1636,15 @@ an ancestor is an open bug.
 
 Designed, and in no phase yet.
 
-- **Versioning.** A new version saved on blur, a cap per block (about
-  50–100), the oldest silently pruned. History is scoped to the block's
-  public life; its earlier history stays private to the author.
+- **Versioning.** History is git, under the hood (decided 2026-10-05).
+  Aleph owns one repo per workspace, kept in app data with the workspace
+  folder as its work tree, and commits to it on its own; the folder gains
+  no `.git`, and the user never sees git. A block's versions are the
+  commits that touched its `:ID:`, kept with no cap. The outline, and a
+  search node's results, can be read as of a past date (time travel). Once
+  a block is published, its public history starts there; the earlier
+  history stays private to the author. The design and its open questions
+  are in the roadmap, Unscheduled, Versioning and history.
 - **Detached embeds.** When a published block is permanently deleted, its
   content survives where others embed it, marked as detached. The author's
   identity is stripped. Each embedder chooses which version to keep.
@@ -2981,6 +3000,9 @@ FTS5 table with its three triggers.
 | Mobile | A native SwiftUI iPhone app that reads the graph and captures into today (phase 2) |
 | Semantic search | Local embeddings, hybrid with keywords, no vector database at first (phase 1) |
 | Licence | GPL-3.0-or-later |
+| History (versioning) | Git, one repo per workspace in app data, never shown to the user (2026-10-05) |
+| Embed modes and clones | A clone stays the node; pinned and watched apply to remote embeds and to copies that remember their source (2026-10-05) |
+| Typed links | Fields of type Search result (2026-10-05) |
 
 **Open:**
 
@@ -2995,7 +3017,8 @@ FTS5 table with its three triggers.
 | The federation protocol, JSON-LD, the open format spec | Phase 5 |
 | AI | Undecided (§16) |
 | Virtualisation library | When virtualisation comes back from Parked |
-| Tabs and split view, command palette, versioning and its cap, functions, archival export | Unscheduled |
+| Tabs and split view, command palette, versioning, functions, archival export | Unscheduled |
+| Which git, when it commits, what it tracks | With versioning (roadmap, Versioning and history) |
 | Live reload of outside edits; a single-instance lock | `TASKS.md` |
 | Block-level types; ad-hoc keys on any block and in search | `TASKS.md` |
 | Aleph-managed sync | In no phase |

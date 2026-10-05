@@ -724,6 +724,21 @@ release, and whether import (`TASKS.md`) is part of onboarding.
 - File storage for images and files (instance-local vs S3-compatible).
 - Migration tool (`node-pg-migrate` or `kysely` recommended).
 - Recovery for a lost passphrase: later, per spec §14.
+- **Embed modes** (F1, 2026-10-05, [Beyond the other tools](#beyond-the-other-tools-2026-10-05)):
+  a remote embed is live, as N5 plans, or pinned to a signed version, or
+  watched: pinned, with a mark when the source changes and its diff to
+  accept or ignore. In N5, or a stage after it. A pinned version is a signed
+  block, verifiable after its instance is gone, and §8.5's detached embeds
+  need the embedder to hold a copy anyway.
+- **Copies that remember their source** (F3, 2026-10-05): §9.4's deep,
+  detached copy records where it came from (`pubkey:uuid` and the version),
+  so it can pull the author's later changes or part ways for good. Its local
+  half is a `TASKS.md` entry (Outliner), and a pinned remote embed is the
+  same copy, so the three get one design. The merge model: accept or refuse
+  a diff per block, or a three-way merge. And what a copy shows when its
+  source is unpublished.
+- **Provenance on the wire** (F6): whether a published block carries its
+  `:ORIGIN:`, or N2's canonical JSON leaves it out.
 
 ### Effort estimate (Claude-Code-paced)
 
@@ -792,6 +807,15 @@ and search across workspaces (§9.5).
   block format spec.
 - **What `aleph.so` hosts**, beside instances anyone runs with
   `packages/api` under Docker Compose (§17.1).
+- **Backlinks across the network** (F2, 2026-10-05, Xanadu's idea): an
+  author sees who embeds or links their published blocks. A private
+  workspace has no server (§9.1), so a reference registers when the block
+  holding it is published. Webmention (W3C) is the standard for this, and
+  whether Aleph speaks it goes with the protocol above. Consent and abuse:
+  whether an author can hide or refuse an inbound reference, and the spam
+  model. Within one instance, backlinks could come with phase 3. §8.5's
+  restore "notifies embedders", so the detached-embed flow needs this
+  first.
 
 ---
 
@@ -800,12 +824,84 @@ and search across workspaces (§9.5).
 In the spec, in no phase yet (2026-09-29):
 - Tabs (§13.1) and split view.
 - A command palette and slash commands.
-- Versioning and the orphan flow (§8.5).
+- Versioning and the detached-embed flow (§8.5), on git since 2026-10-05
+  ([below](#versioning-and-history)), with time travel (F7).
 - Functions (§6.8), designed in full in Draft 18.
 - Archival export (§15.3).
 - **AI (§16): undecided, parked 2026-09-29.** No phase plans generative
   features. Whether Part 4's "no generative models" holds for all of Aleph
   is part of the same question.
+
+### Versioning and history
+
+**Decided 2026-10-05: git, under the hood.** Aleph owns one repo per
+workspace and commits to it on its own; the user never sees git. The repo
+lives in app data, `workspaces/<key>/history.git`, with the workspace folder
+as its work tree. The folder gains no `.git`: a live database in a synced
+folder corrupts when two machines write
+([`plans/workspace-vault.md`](./plans/workspace-vault.md), the boundary),
+and a repo the user keeps in the folder stays theirs. History stays on the
+Mac, where Time Machine backs app data up.
+
+What it gives:
+- **A block's versions**: the commits that touched its `:ID:`. P2's writer
+  knows which headings each save touched (the triggers in `org-writer.ts`),
+  so a commit lists those IDs in its message, and a block's history is a
+  search over messages. No walk through every version.
+- **Time travel** (F7): a past file, loaded into a scratch index, answers
+  the outline and search nodes as of that date. A load of 25,000 blocks
+  takes about a second.
+- **Blame by writer**: there is one author, so a version records which
+  writer made it: Aleph, an edit outside it (Aleph commits the file's
+  version before it loads it), or the phone's captures (phase 2).
+- **No cap.** Git keeps every version and stores each against the one
+  before, so §8.5's cap of 50 to 100 versions per block goes.
+- **A Trash past the session** (the Trash question in `TASKS.md`) can read
+  a trashed block back from history.
+- **Pinned copies keep their text in the file** (the Emacs test, CLAUDE.md),
+  so a pin outlives a lost history.
+
+**Decide first:**
+- **Which git.** The system's git needs Xcode's command line tools, which a
+  direct download can't assume (phase 3). A bundled git (dugite, MIT, the
+  build GitHub Desktop ships), or a JavaScript one (isomorphic-git, MIT),
+  whose writes on a 25 MB file need measuring.
+- **When it commits.** A save follows each burst of edits by a second, and
+  each commit adds an object for the whole file until git packs them.
+  Recommended: at the check P2 already runs after 30 quiet seconds, at quit,
+  before a workspace switch, and before an outside edit is loaded.
+- **What it tracks**: the org file alone, or the attachments too (binary,
+  and a past version's chips point at them).
+- **Leaving the recents** deletes a workspace's index folder today
+  (`plans/workspace-vault.md`). History has to survive that, or the user is
+  asked.
+- **Upkeep**: `git gc` off the main process, and the repo's size at 100,000
+  blocks.
+- What §8.5's "history scoped to the block's public life" means once a
+  block is published (phase 3).
+
+### Beyond the other tools (2026-10-05)
+
+From a brainstorm on what Aleph can do that Notion, Tana, Logseq and
+Obsidian don't, each idea following from a bet Aleph has already made: the
+org file, clones that are the node, addressable blocks, the open network.
+None joins a phase's queue; the local ones are `[FEATURE]` entries a phase
+takes when the author picks them. Where each one went:
+
+| ID | Idea | Where it lives |
+|---|---|---|
+| F1 | Embed modes: live, pinned, watched | Remote embeds: phase 3, Open decisions. Locally, a copy that remembers its source: `TASKS.md`, Outliner. A clone stays the node (spec §2). |
+| F2 | Backlinks across the network | Phase 5, Decide first |
+| F3 | Forks that follow their source | Phase 3, Open decisions |
+| F4 | Typed links | Relations are fields: `TASKS.md`, Properties & tags (a mention into a value) and Graph (edges by field). Ad-hoc keys and T5 were already filed. |
+| F5 | Trails | `TASKS.md`, Outliner |
+| F6 | Where a block came from | `TASKS.md`, Org file & data integrity; on the wire, phase 3 |
+| F7 | Time travel and a block's history | `TASKS.md`, Org file & data integrity, on [Versioning and history](#versioning-and-history) |
+
+Its three principles, narrowed, went into spec §2 and `CLAUDE.md` the same
+day: a view the user configures is a block in the file; content written by
+anyone or anything besides the user waits for their approval; a feature that
+degrades in Emacs needs a written reason.
 
 ---
 
@@ -862,6 +958,19 @@ Settled questions, kept here so they aren't relitigated:
   Miguel's "I'll let you decide", after measuring
   ([`plans/t7-tag-inheritance.md`](./plans/t7-tag-inheritance.md), Scale).
   *(2026-09-30)*
+- **A clone stays the node** → embed modes (pinned, watched) apply to
+  remote embeds, in phase 3, and locally to a copy that remembers its
+  source, as template copies do. See
+  [Beyond the other tools](#beyond-the-other-tools-2026-10-05). *(2026-10-05)*
+- **Typed links are fields** → a relation is a field of type Search result,
+  and `[[id:…]]` gains no relation slot. *(2026-10-05)*
+- **History is git, in app data** → one repo per workspace at
+  `workspaces/<key>/history.git`, the workspace folder its work tree, never
+  shown to the user; §8.5's per-block cap goes. See
+  [Versioning and history](#versioning-and-history). *(2026-10-05)*
+- **Three principles adopted** → a configured view is a block in the file;
+  outside writes wait for approval; the Emacs test. In spec §2 and
+  `CLAUDE.md`. *(2026-10-05)*
 
 ---
 
