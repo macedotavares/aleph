@@ -307,6 +307,11 @@
   --motion-travel: 400ms;
   --ease-spring: linear(0, 0.2531, 0.5773, 0.7868, 0.8991, 0.9541, 0.9797, 0.9912, 0.9963, 0.9984, 0.9993, 1, 1);
 
+  /* The mark undo and redo leave on what they changed (D44): the accent
+     wash, gone over this. A colour fade, so reduced motion keeps it whole:
+     at `quick` it would be gone before the eye found it. */
+  --motion-mark: 600ms;
+
   /* ── Caret ─────────────────────────────────────────────────────────────
      The caret breathes: it fades to `--caret-floor` and back over
      `--caret-breath`, in the accent. Typing or moving it holds it solid

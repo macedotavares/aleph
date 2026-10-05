@@ -20,6 +20,7 @@
 // stand-in, which sits where the row sat.
 
 import { pageSheet } from './page-sheet.js'
+import { token, tokenMs } from './css-tokens.js'
 
 // The longest leave is the row spring's run to rest. The stand-in goes when
 // its animation ends, or after this at the latest, should it never run (a
@@ -38,18 +39,6 @@ function chainRules(): CSSStyleSheet {
     `)
   }
   return chainSheet
-}
-
-/** A token's duration in milliseconds, as the page computes it now. */
-function tokenMs(name: string): number {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  const n = parseFloat(raw)
-  if (!Number.isFinite(n)) return 0
-  return raw.endsWith('ms') ? n : n * 1000
-}
-
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 }
 
 /**

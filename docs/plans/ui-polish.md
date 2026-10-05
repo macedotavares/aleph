@@ -397,6 +397,9 @@ Measured with Playwright probes against the packaged app.
    together. Pinned nodes follow once R4 makes them `OutlineItem`s.
 5. **Undo shows what it changed** (M). Undo restores the caret to where it
    was before the operation, and the rows it touched carry a brief tint.
+
+   **Done 2026-10-05** (U3b, `plans/u3b-rows-undo-views.md`, item 3;
+   design-system D44).
 6. **View-level transitions** (M). Section switches and back/forward
    cross-fade over `base`, through View Transitions or motion. `.app-main`
    must not take a `transform`, `filter` or `will-change`: the graph and

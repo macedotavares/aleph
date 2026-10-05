@@ -219,4 +219,11 @@ export interface Batch {
   commands: Command[]
   /** Block id that should be focused after replaying this batch. */
   primaryBlockId: string | null
+  /**
+   * Where the caret stood in that block when the step began, if it was
+   * there: an undo puts it back (docs/plans/u3b-rows-undo-views.md, item 3).
+   * Set by `batch`, which opens before the step runs; a step recorded after
+   * the fact (typing, a lone command) has none.
+   */
+  caretBefore?: number
 }

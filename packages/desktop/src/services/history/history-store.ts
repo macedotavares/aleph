@@ -1,8 +1,10 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
-import { setCursorAt, setEditorContent } from '../../lib/editor-dom.js'
+import { getCursorOffset, setCursorAt, setEditorContent } from '../../lib/editor-dom.js'
 import { contentToPlainText } from '../../lib/render-links.js'
+import { markTouched } from '../../lib/undo-mark.js'
+import { touchedBy } from './touched.js'
 
 const CAPACITY = 500
 
@@ -185,17 +187,24 @@ class HistoryStore {
    * Group commands into one batch. Nested batches join the outer batch.
    * `primaryBlockId` is the block that should receive focus after a future
    * undo/redo replay (typically the active editor at the time of the action).
+   * `caretBefore` is where the caret stood in it, for a caller that changed
+   * the row's text before opening the step; others leave it to be read.
    */
   async batch<T>(
     label: string,
     fn: () => T | Promise<T>,
     primaryBlockId: string | null = null,
+    caretBefore?: number,
   ): Promise<T> {
     if (this.active) {
       // Nested — join outer batch.
       return await fn()
     }
     this.active = { label, commands: [], primaryBlockId }
+    // Where the caret stands now, unless the caller rewrote the row before
+    // the step and says where it stood.
+    const caret = caretBefore ?? caretIn(primaryBlockId)
+    if (caret !== null) this.active.caretBefore = caret
     try {
       const result = await fn()
       const batch = this.active
@@ -226,7 +235,7 @@ class HistoryStore {
     try {
       const writes = await this.replayHoldingText(batch.commands, 'undo')
       this.future.push(batch)
-      await this.land(batch, writes)
+      await this.land(batch, writes, 'undo')
     } finally {
       this.busy = false
     }
@@ -241,7 +250,7 @@ class HistoryStore {
     try {
       const writes = await this.replayHoldingText(batch.commands, 'redo')
       this.past.push(batch)
-      await this.land(batch, writes)
+      await this.land(batch, writes, 'redo')
     } finally {
       this.busy = false
     }
@@ -274,9 +283,9 @@ class HistoryStore {
   /**
    * Refresh everything on screen, and once the lists are notified, write the
    * held text into its editors and put the caret back, before the frame
-   * paints.
+   * paints. Then mark what the step changed.
    */
-  private land(batch: Batch, writes: (() => void)[]): Promise<void> {
+  private land(batch: Batch, writes: (() => void)[], dir: 'undo' | 'redo'): Promise<void> {
     return new Promise((resolve) => {
       this.bumpFn(undefined, () => {
         try {
@@ -288,7 +297,10 @@ class HistoryStore {
           } finally {
             this.coalescerResume?.()
           }
-          this.focusBatch(batch)
+          this.focusBatch(batch, dir)
+          // The rows a step brings back mount in the commit after this.
+          const touched = touchedBy(batch.commands)
+          requestAnimationFrame(() => markTouched(touched))
         } finally {
           resolve()
         }
@@ -337,12 +349,17 @@ class HistoryStore {
     this.coalescerResume = resume
   }
 
-  // The caret goes where the text changed, as in any Mac text field: after
-  // what an undo put back. Other steps leave it at the end of the row.
-  private focusBatch(batch: Batch) {
+  // An undo puts the caret where it stood when the step began, so undoing
+  // a Tab or an Enter leaves it at the offset you pressed the key at
+  // (docs/plans/u3b-rows-undo-views.md, item 3). A step with no such place
+  // (typing, recorded after the fact) and a redo put it where the text
+  // changed, as in any Mac text field: after what was put back. Other steps
+  // leave it at the end of the row.
+  private focusBatch(batch: Batch, dir: 'undo' | 'redo') {
     const id = batch.primaryBlockId
     if (!id) return
-    const caret = this.replayCaret?.blockId === id ? this.replayCaret.offset : null
+    const caret = (dir === 'undo' ? batch.caretBefore : undefined)
+      ?? (this.replayCaret?.blockId === id ? this.replayCaret.offset : null)
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-block-id="${cssEscape(id)}"]`)
       if (!el) return
@@ -407,6 +424,14 @@ function changeEnd(from: string, to: string): number {
   const room = Math.min(a.length, b.length) - prefix
   while (suffix < room && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++
   return b.length - suffix
+}
+
+/** The caret's offset in `blockId`'s editor, when the caret is there. */
+function caretIn(blockId: string | null): number | null {
+  if (blockId === null || typeof document === 'undefined') return null
+  const el = document.activeElement
+  if (!(el instanceof HTMLElement) || el.dataset.blockId !== blockId) return null
+  return getCursorOffset(el)
 }
 
 function cssEscape(s: string): string {

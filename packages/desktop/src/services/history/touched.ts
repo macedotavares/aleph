@@ -1,0 +1,96 @@
+import type { Command } from './types.js'
+
+// What a step touched, for the mark undo and redo leave on its rows
+// (docs/plans/u3b-rows-undo-views.md, item 3; design-system D44).
+//
+// Blocks mark every row on screen that shows them, clones included;
+// placements mark one row. A step that changed a tag's settings marks the
+// tag's rows, and leaves alone the blocks that carry the tag: marking every
+// carrier would light up the page for a change made in one place.
+
+export interface Touched {
+  blocks: string[]
+  placements: string[]
+}
+
+export function touchedBy(commands: readonly Command[]): Touched {
+  const blocks = new Set<string>()
+  const placements = new Set<string>()
+  for (const c of commands) {
+    switch (c.kind) {
+      case 'updateBlock':
+      case 'createBlock':
+      case 'trashBlock':
+      case 'addTag':
+      case 'removeTag':
+      case 'setBlockKind':
+      case 'setBlockNote':
+      case 'setTaskState':
+      case 'setSearchQuery':
+      case 'linkUnlinkedMention':
+      case 'renameTag':
+        blocks.add(c.blockId)
+        break
+      case 'createPlacement':
+      case 'removePlacement':
+        // A placement put back gets a new id, so its block names the row.
+        placements.add(c.placementId)
+        blocks.add(c.blockId)
+        break
+      case 'movePlacement':
+        placements.add(c.placementId)
+        break
+      case 'updatePropertyDefinition':
+        blocks.add(c.id)
+        break
+      case 'setTagPropertyRequired':
+      case 'addTagProperty':
+      case 'removeTagProperty':
+        blocks.add(c.propertyId)
+        break
+      case 'setTagColor':
+      case 'setTagExtends':
+      case 'setTagTask':
+        blocks.add(c.tagId)
+        break
+      case 'bindTypedFieldRow':
+        blocks.add(c.bound.defId)
+        break
+      case 'settleTagChild':
+        blocks.add(c.receipt.blockId)
+        placements.add(c.receipt.placementId)
+        break
+      case 'dissolveLibraryNode':
+        blocks.add(c.receipt.blockId)
+        for (const copy of c.receipt.copies) placements.add(copy.placementId)
+        break
+      case 'promoteAdhocKey':
+        blocks.add(c.receipt.definitionId)
+        break
+      case 'addPropertyValue':
+      case 'removePropertyValue':
+        blocks.add(c.field.blockId)
+        break
+      case 'convertToClone':
+        placements.add(c.containerPlacementId)
+        placements.add(c.newPlacementId)
+        break
+      case 'reifyPlacementToWrapper':
+        placements.add(c.placementId)
+        blocks.add(c.wrapperBlockId)
+        break
+      // Order and wiring with no row of their own to point at.
+      case 'reorderTagProperties':
+      case 'reorderPropertyValues':
+      case 'rebindPropertyValueRef':
+      case 'restoreTaskBoxes':
+        break
+      default: {
+        // A new command kind says what it touches here.
+        const unhandled: never = c
+        void unhandled
+      }
+    }
+  }
+  return { blocks: [...blocks], placements: [...placements] }
+}

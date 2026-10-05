@@ -823,6 +823,8 @@ export function OutlineItem({
       if (lines.length < 2) return
       isProcessing.current = true
       try {
+        // The editor rewrote the row before this step opened, so the step is
+        // told where the caret stood: where the paste went in, after the head.
         await historyStore.batch('paste-multi-line', async () => {
           // Save the new content for the current block.
           const newCurrentContent = head + (lines[0] ?? '')
@@ -859,7 +861,7 @@ export function OutlineItem({
 
           if (lastNewItemId) ctx.requestFocus(lastNewItemId)
           bump([`children:${parentBlockId}`])
-        }, item.block.id)
+        }, item.block.id, contentToPlainText(head).length)
       } finally {
         isProcessing.current = false
       }

@@ -334,3 +334,23 @@ settle.
 `e2e/row-presence.spec.ts`; `one-commit-edits`, `delete-caret`,
 `selection`, `blur-cleanup`, `paste-lines`, `undo-gestures`, `move-to`,
 `focus-ring`, `caret-continuity` and `title-enter` pass unchanged.
+
+**Item 3, undo shows what it changed** (2026-10-05). As planned, with one
+change to the caret's rule: an undo puts the caret where it stood when the
+step began, and the text rule (after what was put back) applies to steps
+with no such place, typing above all. Planned the other way round, an
+undone split put the caret at the end of the tail it put back, where a
+Mac text field puts it at the split. `historyStore.batch` reads the caret
+as it opens; a multi-line paste rewrites its row before its step opens, so
+it passes the paste point. Before this, undoing a paste put the caret at
+the end of the row; undoing a Tab, at the end too. The mark is
+`lib/undo-mark.ts` over `services/history/touched.ts`, a Web Animation on
+each row a step touched, played in the frame after the step lands, when
+rows it brought back have mounted. Screenshots in both themes show the
+wash on the row's line, as a selection draws it, fading.
+
+`e2e/undo-shows.spec.ts`: the caret after undoing a Tab, a split and a
+paste; the mark on the row a Tab moved and on no other, on a row an undo
+brought back, and on nothing for a redo that took the row away.
+`undo-gestures`, `undo-coverage`, `undo-wrapper-placement`, `paste-lines`,
+`one-commit-edits` and `fields-typing` pass unchanged.
