@@ -39,8 +39,12 @@ export type AppView =
       propertyContext?: string | null
     }
 
+/** How the current view was reached: Back and Forward give back its scroll. */
+export type NavigationMove = 'push' | 'back' | 'forward'
+
 interface NavigationContextValue {
   view: AppView
+  lastMove: NavigationMove
   activeSection: Section
   /** Which half of the Schema section the current view belongs to. */
   activeSegment: SchemaSegment
@@ -100,6 +104,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const [back, setBack] = useState<AppView[]>([])
   const [forward, setForward] = useState<AppView[]>([])
   const [view, setView] = useState<AppView>({ type: 'section', section: 'calendar' })
+  const [lastMove, setLastMove] = useState<NavigationMove>('push')
 
   const activeSection: Section =
     view.type === 'section' ? view.section
@@ -136,6 +141,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (isSameView(view, next)) return
     setBack(b => [...b, view])
     setForward([])
+    setLastMove('push')
     setView(next)
   }, [view])
 
@@ -211,6 +217,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       const prev = b[b.length - 1]
       if (!prev) return b
       setForward(f => [view, ...f])
+      setLastMove('back')
       setView(prev)
       return b.slice(0, -1)
     })
@@ -221,6 +228,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       const next = f[0]
       if (!next) return f
       setBack(b => [...b, view])
+      setLastMove('forward')
       setView(next)
       return f.slice(1)
     })
@@ -229,6 +237,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   return (
     <NavigationContext.Provider value={{
       view,
+      lastMove,
       activeSection,
       activeSegment,
       navigateToSection,

@@ -2246,8 +2246,9 @@ and a paste stays on one line. It is its own renderer today (audit R12).
 
 **Back and Forward** (Cmd+[ and Cmd+], and the titlebar's buttons) step
 through the views visited this session: sections, Schema segments, graph
-focus, hoisted blocks. A new visit clears Forward. Clicking a section in the
-sidebar returns to the last view you had there.
+focus, hoisted blocks. A new visit clears Forward. Each step back or forward
+returns the page to where it was scrolled (since 2026-10-05). Clicking a
+section in the sidebar returns to the last view you had there.
 
 **The Calendar** titles its levels (§6.4). A day adds Previous day, Today,
 Next day and the date picker.

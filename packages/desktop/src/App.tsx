@@ -26,6 +26,7 @@ import { workspaceService } from './services/workspace-service.js'
 import { WorkspaceMenu } from './components/WorkspaceMenu.js'
 import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
+import { useHistoryScroll } from './hooks/useHistoryScroll.js'
 import { useCaretHold } from './hooks/useCaretHold.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
 import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
@@ -297,8 +298,10 @@ function CalendarSection() {
   )
 }
 
-function AppContent() {
+function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
   const { view, activeSection, navigateToSection } = useNavigationContext()
+  // Back and Forward give a view back its scroll (`useHistoryScroll`).
+  useHistoryScroll(mainEl)
   const { bump } = useDataVersion()
   const [searchOpen, setSearchOpen] = useState(false)
   // The row being edited when Cmd+F opened, for its "insert a link" (S3).
@@ -570,6 +573,15 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   // The titlebar's frosted band is driven by the main column's scroll
   // position. The two are siblings here, so this is a prop, not a context.
   const { ref: mainRef, scrolled, onScroll: onMainScroll } = useScrolledUnderChrome()
+  // The same element, as an object ref, for the scroll history.
+  const mainEl = useRef<HTMLElement | null>(null)
+  const mainRefs = useCallback(
+    (el: HTMLElement | null) => {
+      mainEl.current = el
+      mainRef(el)
+    },
+    [mainRef],
+  )
 
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
@@ -644,9 +656,9 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {settingsOpen && <SettingsPane onClose={() => setSettingsOpen(false)} />}
-        <main className="app-main" ref={mainRef} onScroll={onMainScroll}>
+        <main className="app-main" ref={mainRefs} onScroll={onMainScroll}>
           <div className="app-main-inner">
-            <AppContent />
+            <AppContent mainEl={mainEl} />
           </div>
         </main>
       </div>
