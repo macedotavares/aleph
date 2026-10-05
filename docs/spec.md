@@ -2470,7 +2470,7 @@ Cmd+A. Every `title` in the app shows in its own tooltip.
 
 ### 13.4 Appearance
 
-Light and dark, following the system by default, with the choice in
+Light and dark, following the system by default (Auto), with the choice in
 Settings → Appearance, applied before the first paint and passed to the
 system so native controls match. The same section holds the chrome tint and
 the accent, each one 2D pad (hue across, saturation up, Aleph fixing every

@@ -7,7 +7,7 @@ export { type ThemePreference } from '@aleph/shared'
 const STORAGE_KEY = 'aleph.theme'
 
 export const THEME_LABELS: Record<ThemePreference, string> = {
-  system: 'Match system',
+  system: 'Auto',
   light: 'Light',
   dark: 'Dark',
 }

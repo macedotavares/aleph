@@ -112,9 +112,12 @@ test.describe('settings appearance', () => {
       await expect(pane).toBeVisible()
 
       // The theme moved here: three states, system included.
-      await expect(page.getByRole('radio', { name: 'Match system' })).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Auto' })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Light' })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Dark' })).toBeVisible()
+      // The pads' labels are their names alone: no angle, no percentage.
+      await expect(page.locator('.settings-field-label').filter({ hasText: 'Chrome tint' })).toHaveText('Chrome tint')
+      await expect(page.locator('.settings-field-label').filter({ hasText: 'Accent' })).toHaveText('Accent')
 
       // A click on the outline behind leaves the window where it is.
       await page.mouse.click(40, 400)

@@ -207,12 +207,7 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="settings-field">
-            <div className="settings-field-label">
-              Chrome tint
-              <span className="settings-field-value">
-                {Math.round(appearance.chromeHue)}° · {Math.round(appearance.chromeSat * 100)}%
-              </span>
-            </div>
+            <div className="settings-field-label">Chrome tint</div>
             <ColorPad
               hue={appearance.chromeHue}
               sat={appearance.chromeSat}
@@ -223,12 +218,7 @@ export function SettingsPane({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="settings-field">
-            <div className="settings-field-label">
-              Accent
-              <span className="settings-field-value">
-                {Math.round(appearance.accentHue)}° · {Math.round(appearance.accentSat * 100)}%
-              </span>
-            </div>
+            <div className="settings-field-label">Accent</div>
             <ColorPad
               hue={appearance.accentHue}
               sat={appearance.accentSat}

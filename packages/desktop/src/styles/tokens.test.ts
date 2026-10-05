@@ -7,7 +7,7 @@
 //
 // Nothing about editing one of them makes you edit the other, and the result of
 // getting it wrong is invisible in the theme you happen to be testing in: pick
-// Dark from the menu and the app is right, leave it on Match system and one
+// Dark from the menu and the app is right, leave it on Auto and one
 // colour is stale. That is the kind of defect that survives review, so it fails
 // here instead.
 //

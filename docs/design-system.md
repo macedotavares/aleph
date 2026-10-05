@@ -153,7 +153,7 @@ D30); the tag chip and the graph's tooltip draw the tag bullet's glyph
 the scale below. Fluent draws each icon per size, 12, 16, 20 and 24px, and
 `size` picks the drawing nearest the pixels it gets: 16 for `--icon-sm` and
 `--icon-md`, 20 for `--icon-lg`, 12 in a chip or a disclosure. Where Fluent
-has no drawing at that size (the half-filled circle for Match system), the
+has no drawing at that size (the half-filled circle for Auto), the
 next one up.
 
 **Disclosure and selects.** A disclosure is a chevron pointing right that
@@ -497,7 +497,7 @@ during inventory:
 | **D3**. `<Button>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Default / primary / ghost / danger / icon. Every control presses half a pixel and darkens when held. |
 | **D4**. `<TextInput>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Sunken at rest, raised on focus, with an accent ring. contentEditable stays the editor primitive. |
 | **D5**. `<Select>` primitive | ✅ shipped 2026-09-11 (CSS layer) | Native `<select>` with a hand-drawn arrow in `currentColor`, since the platform one cannot be themed. |
-| **D6**. Dark mode | ✅ shipped 2026-09-11, **toggle added 2026-09-14** | `docs/archive/fixes-and-improvements.md:100`. Follows the OS, overridable per `[data-theme]`. The override is now reachable: Appearance in the profile menu, with three states rather than two so "Match system" stays selectable — a binary switch silently opts the user out of their machine's own light/dark schedule the first time they touch it, with no way back. `useTheme` owns the preference; `main.tsx` applies the stored one before React mounts so the window never paints light for a frame on a dark desktop. |
+| **D6**. Dark mode | ✅ shipped 2026-09-11, **toggle added 2026-09-14** | `docs/archive/fixes-and-improvements.md:100`. Follows the OS, overridable per `[data-theme]`. The override is now reachable: Appearance in the profile menu, with three states rather than two so "Auto" (named "Match system" until 2026-10-05) stays selectable — a binary switch silently opts the user out of their machine's own light/dark schedule the first time they touch it, with no way back. `useTheme` owns the preference; `main.tsx` applies the stored one before React mounts so the window never paints light for a frame on a dark desktop. |
 | **D7**. Typeface | ✅ revised 2026-09-25 | The platform UI face (SF on macOS), named once in `--font-ui`. Instrument Sans was set on `body` on 2026-09-11 but never rendered in the app: `.app-layout` still set `system-ui`, which won everywhere under it. Only portaled popovers sit outside `.app-layout`, and their buttons took Chromium's own button font (also SF) until 97485cd made controls inherit, at which point the `#` popup showed Instrument Sans alone. The override and the self-hosted font files are gone; SF is what the app has always looked like. |
 | **D8**. Component extraction | open | The CSS layer above establishes the system; the React primitives can now be extracted one at a time with no visual delta. |
 | **D9**. Menu surface (`.app-menu`) | ✅ shipped 2026-09-14 | The profile menu joins the shared "surfaces that appear" rule for border, background, shadow and the pop, and declares only what genuinely differs: its width, padding, right-hand transform origin and stacking. `ContextMenu` owns behaviour and not looks — it *replaces* its class rather than composing one — so a caller's class is the whole surface, and restating the treatment there is exactly the drift this ledger exists to catch. |

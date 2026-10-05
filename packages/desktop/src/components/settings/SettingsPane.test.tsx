@@ -39,8 +39,8 @@ describe('SettingsPane', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(localStorage.getItem('aleph.theme')).toBe('dark')
-    // Three states, not a switch: "Match system" stays reachable.
-    fireEvent.click(screen.getByRole('radio', { name: 'Match system' }))
+    // Three states, not a switch: "Auto" stays reachable.
+    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }))
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
     expect(localStorage.getItem('aleph.theme')).toBe('system')
   })
