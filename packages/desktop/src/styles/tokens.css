@@ -227,35 +227,61 @@
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);
 
   /* ── Type ──────────────────────────────────────────────────────────────
-     One face everywhere: the platform's own UI font (SF on macOS). This token
-     is the only place a text face is named; everything else inherits it,
-     portaled popovers included, since they hang off <body>. */
+     One set of tokens by role (design-system D46, docs/plans/code-and-type.md,
+     C1). Every size derives from one base and one ratio, rounded to whole
+     pixels so text stays crisp: change `--type-base-size` or `--type-ratio`
+     and every size follows, in proportion. `--type-scale` multiplies the
+     base, the icons and nothing else needs touching, for a text-size
+     setting later. Nothing in the CSS writes a size, weight, line height or
+     tracking of its own (`type-tokens.test.ts`).
+
+     Two faces: the platform's own UI font (SF on macOS) for everything, and
+     IBM Plex Mono for code, bundled with the app (`@fontsource`, loaded in
+     main.tsx; no network). They are the only places a face is named;
+     everything else inherits, portaled popovers included, since they hang
+     off <body>. */
   --font-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+  --font-code: 'IBM Plex Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
 
-  /* 12px is the floor: secondary UI (breadcrumbs, calendar navigation,
-     metadata) may sit there, nothing goes below. Node text is 15px. */
-  --text-micro: 12px;   /* counts, badges */
-  --text-small: 12px;   /* metadata, chips */
-  --text-base: 15px;    /* outline rows, all UI */
-  --text-read: 15px;    /* emphasis */
-  --text-section: 19px; /* section headings */
-  --text-title: 26px;   /* the one page title */
+  --type-scale: 1;
+  --type-base-size: 15px;
+  --type-ratio: 1.25;
+  --type-base: calc(var(--type-base-size) * var(--type-scale));
 
-  --leading-tight: 1.3;
-  --leading-base: 1.5;
-  --leading-relaxed: 1.65;
-
-  --weight-normal: 400;
+  --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
 
-  /* Optical tracking. Large type needs negative tracking to stop looking
-     loose; small type needs a little positive to stay legible. */
-  --tracking-title: -0.021em;
-  --tracking-section: -0.013em;
-  --tracking-base: -0.004em;
-  --tracking-micro: 0.006em;
+  /* Caption: counts, chips, metadata, breadcrumbs. The floor: nothing is
+     set smaller. 15 / 1.25 = 12px. */
+  --type-caption-size: round(nearest, calc(var(--type-base) / var(--type-ratio)), 1px);
+  --type-caption-leading: 1.4;
+  --type-caption-tracking: 0.006em;
+  /* Body: rows, controls, all UI. 15px. */
+  --type-body-size: round(nearest, var(--type-base), 1px);
+  --type-body-leading: 1.5;
+  --type-body-tracking: -0.004em;
+  /* Heading: section headings, the search box. 15 × 1.25 = 19px. */
+  --type-heading-size: round(nearest, calc(var(--type-base) * var(--type-ratio)), 1px);
+  --type-heading-leading: 1.3;
+  --type-heading-tracking: -0.013em;
+  /* Title: the one page title. 15 × 1.25^2.5 = 26px. Its line is 36px,
+     which the hoist title and its task box are set to. */
+  --type-title-size: round(nearest, calc(var(--type-base) * pow(var(--type-ratio), 2.5)), 1px);
+  --type-title-leading: 1.385;
+  --type-title-tracking: -0.021em;
+  /* Code: a little smaller than the line it sits in, since a monospace
+     face reads larger at the same size; relative, so code in a title
+     scales with the title. */
+  --type-code-size: 0.92em;
+  --type-code-leading: 1.5;
+
+  /* Two line heights with no role: a box sized to its glyph (a chip, a
+     button, a tick), and a one-line label in a row of fixed height. */
+  --leading-none: 1;
+  --leading-label: 1.2;
+  /* Small capitals labels ("PINNED", "LINKED FROM") open up to stay legible. */
+  --tracking-caps: 0.04em;
 
   /* ── Radii ─────────────────────────────────────────────────────────────
      Rationalised from five ad-hoc values. Bigger surfaces get bigger radii,
@@ -284,6 +310,9 @@
   --space-7: 24px;
   --space-8: 32px;
   --space-gutter: 28px;
+  /* The height of a one-line control (a select, a clause's label), which
+     text beside it lines up with. */
+  --control-height: 28px;
 
   /* ── Motion ────────────────────────────────────────────────────────────
      Motion here answers an action and shows what changed. Nothing animates
@@ -356,11 +385,6 @@
   --color-warning-bg: var(--warn-wash);
   --color-warning-text: var(--warn);
 
-  --text-xs: var(--text-micro);
-  --text-sm: var(--text-small);
-  --text-md: var(--text-read);
-  --text-xl: var(--text-section);
-  --text-2xl: var(--text-title);
 
   /* Icons.
      Icons are square and sized by `font-size` (they draw at 1em), which used
@@ -368,10 +392,13 @@
      a 17px literal that no text ever used, only icons. That is how the
      titlebar ended up smaller than the sidebar: the ramp moved underneath it.
      Icons get their own scale, and it is not an alias of the text scale.
-     Sizes go UP with the surface's importance, not with its text. */
-  --icon-sm: 15px;  /* sits on a line of text — the workspace chevron */
-  --icon-md: 17px;  /* sidebar rows, menu steppers, panel headers */
-  --icon-lg: 20px;  /* window chrome, where the glyph IS the control */
+     Sizes go UP with the surface's importance, and stay apart from the text's.
+     Icons follow `--type-scale`, so a larger text size takes them along. */
+  --icon-xs: calc(12px * var(--type-scale)); /* inside a chip or beside a caption: a chevron, a dismiss */
+  --icon-sm: calc(15px * var(--type-scale)); /* sits on a line of text — the workspace chevron */
+  --icon-md: calc(17px * var(--type-scale)); /* sidebar rows, menu steppers, panel headers */
+  --icon-lg: calc(20px * var(--type-scale)); /* window chrome, where the glyph IS the control */
+  --icon-xl: calc(24px * var(--type-scale)); /* a button whose icon carries it, on the setup screen */
 
   /* `--radius-pill` was 12px and is used on PANELS as well as chips, so it
      maps to the panel radius. Mapping it to the full round turned the
@@ -379,7 +406,6 @@
   --radius-pill: var(--radius-lg);
   --radius-round: var(--radius-full);
 
-  --weight-bold: var(--weight-semibold);
 
   --motion-flow: var(--motion-slow);
   --motion-ease: var(--ease-out);

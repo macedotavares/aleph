@@ -1023,9 +1023,10 @@ function DateClauseValue({
           {triggerLabel}
           <button
             className="search-clause-chip-remove"
+            aria-label="Remove"
             onClick={() => onChange(null)}
           >
-            ×
+            <Icon name="dismiss" size={12} />
           </button>
         </span>
       ) : value?.raw ? (

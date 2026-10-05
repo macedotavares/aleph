@@ -38,7 +38,7 @@
      supposed to sit beside. A derived value cannot fall out of step. */
   --row-text-pad: 2px;
   --row-first-line-center: calc(
-    var(--row-text-pad) + var(--text-base) * var(--leading-base) / 2
+    var(--row-text-pad) + var(--type-body-size) * var(--type-body-leading) / 2
   );
 }
 
@@ -175,7 +175,7 @@ body.outliner-dnd-active * {
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
@@ -199,8 +199,8 @@ body.outliner-dnd-active * {
 .outliner-dnd-ghost-count {
   background: var(--color-accent);
   color: var(--color-bg);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
   padding: 1px 6px;
   border-radius: var(--radius-round);
 }
@@ -348,7 +348,7 @@ body.outliner-dnd-active * {
   padding: 6px 8px;
   cursor: pointer;
   color: var(--color-text);
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   border-radius: var(--radius-md);
   text-align: left;
 }
@@ -378,14 +378,14 @@ body.outliner-dnd-active * {
 
 .block-context-menu-shortcut {
   color: var(--ink-muted);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   flex-shrink: 0;
 }
 
 .block-editor-input {
   flex: 1;
   outline: none;
-  line-height: var(--leading-base);
+  line-height: var(--type-body-leading);
   padding: var(--row-text-pad) 0;
   min-height: 1.5em;
   white-space: pre-wrap;
@@ -444,8 +444,8 @@ body.outliner-dnd-active * {
   resize: none;
   overflow: hidden;
   font: inherit;
-  font-size: var(--text-small);
-  line-height: var(--leading-base);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-body-leading);
   color: var(--ink-muted);
   white-space: pre-wrap;
   word-break: break-word;
@@ -460,7 +460,7 @@ body.outliner-dnd-active * {
   flex: none;
   width: 100%;
   margin: -6px 0 12px 0;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
 }
 
 .block-editor-input.calendar-label {
@@ -525,7 +525,7 @@ body.outliner-dnd-active * {
   /* The crumbs' hover background is padding, invisible at rest. Pull the
      bar left by that padding so the first LABEL sits on the title's edge. */
   margin-left: -4px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-faint);
 }
 
@@ -540,7 +540,7 @@ body.outliner-dnd-active * {
   border: none;
   padding: 2px 4px;
   cursor: pointer;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-muted);
   border-radius: var(--radius-sm);
 }
@@ -565,12 +565,12 @@ body.outliner-dnd-active * {
 
 .breadcrumb-sep {
   display: inline-flex;
-  font-size: 12px;
+  font-size: var(--icon-xs);
   color: var(--ink-faint);
 }
 
 .breadcrumb-current {
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--color-text);
   padding: 2px 4px;
 }
@@ -581,10 +581,10 @@ body.outliner-dnd-active * {
 
 .hoist-title,
 .section-title {
-  font-size: var(--text-title);
-  letter-spacing: var(--tracking-title);
-  line-height: var(--leading-tight);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-title-size);
+  letter-spacing: var(--type-title-tracking);
+  line-height: var(--type-title-leading);
+  font-weight: var(--weight-semibold);
   color: var(--color-text-strong);
   outline: none;
 }
@@ -595,15 +595,15 @@ body.outliner-dnd-active * {
 .hoist-title {
   margin: 0 0 12px 0;
   padding-left: 0;
-  line-height: 36px;
+  line-height: var(--type-title-leading);
 }
 
 .tag-view-rename-error,
 .tag-schema-rename-error {
-  font-size: var(--text-base);
-  font-weight: var(--weight-normal);
+  font-size: var(--type-body-size);
+  font-weight: var(--weight-regular);
   color: var(--color-error-text);
-  line-height: 1.4;
+  line-height: var(--type-caption-leading);
   margin-top: 4px;
 }
 
@@ -674,7 +674,7 @@ body.outliner-dnd-active * {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font: inherit;
-  font-size: var(--text-micro);
+  font-size: var(--type-caption-size);
   font-variant-numeric: tabular-nums;
   transition: border-color var(--motion-quick) var(--ease-out),
               background var(--motion-quick) var(--ease-out),
@@ -727,9 +727,9 @@ body.outliner-dnd-active * {
   height: 20px;
   box-sizing: border-box;
   padding: 0 6px;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
-  line-height: 1;
+  line-height: var(--leading-none);
   user-select: none;
 }
 
@@ -740,8 +740,8 @@ body.outliner-dnd-active * {
 .block-tag-remove {
   width: 13px;
   height: 13px;
-  font-size: 13px;
-  line-height: 1;
+  font-size: var(--icon-xs);
+  line-height: var(--leading-none);
   color: inherit;
   display: inline-flex;
   align-items: center;
@@ -793,7 +793,7 @@ body.outliner-dnd-active * {
 .block-tag.block-tag--readonly .block-tag-icon {
   width: 11px;
   height: 11px;
-  font-size: 11px;
+  font-size: var(--icon-xs);
 }
 
 .block-tag.block-tag--readonly .block-tag-name {
@@ -853,9 +853,9 @@ body.outliner-dnd-active * {
 .block-tag-input-wrapper--inline {
   margin: 0;
   align-items: baseline;
-  line-height: var(--leading-base);
+  line-height: var(--type-body-leading);
   padding: var(--row-text-pad) 0;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--ink);
 }
 .block-tag-input-hash {
@@ -875,7 +875,7 @@ body.outliner-dnd-active * {
   background: transparent;
   box-shadow: none;
   font: inherit;
-  letter-spacing: var(--tracking-base);
+  letter-spacing: var(--type-body-tracking);
   line-height: inherit;
   color: inherit;
 }
@@ -887,8 +887,8 @@ body.outliner-dnd-active * {
   border: 1px solid var(--color-accent-border-focus);
   border-radius: var(--radius-md);
   padding: 0 6px;
-  font-size: var(--text-xs);
-  line-height: 1.6;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-body-leading);
   outline: none;
   background: var(--color-bg);
   color: var(--ink);
@@ -906,8 +906,8 @@ body.outliner-dnd-active * {
   position: absolute;
   left: 56px;
   top: -22px;
-  font-size: var(--text-xs);
-  line-height: 1;
+  font-size: var(--type-caption-size);
+  line-height: var(--leading-none);
   color: var(--color-text-muted);
   background: var(--overlay-glass);
   backdrop-filter: var(--overlay-blur);
@@ -982,7 +982,7 @@ body.outliner-dnd-active * {
   border: none;
   padding: 6px 8px;
   text-align: left;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--color-text);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -1013,7 +1013,7 @@ body.outliner-dnd-active * {
   padding: 6px 8px;
   margin-bottom: 4px;
   text-align: left;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--color-accent);
   border-radius: var(--radius-md) 4px 0 0;
   cursor: pointer;
@@ -1032,7 +1032,7 @@ body.outliner-dnd-active * {
 
 .mention-autocomplete-empty {
   padding: 8px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--color-text-faint);
   text-align: center;
 }
@@ -1059,7 +1059,7 @@ body.outliner-dnd-active * {
   flex-shrink: 0;
   /* A word, in the settings rows' muted ink — never a chip. */
   color: var(--ink-faint);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
 }
 
 /* The Fields picker (docs/plans/fields-property-picker.md). A definition
@@ -1112,7 +1112,7 @@ body.outliner-dnd-active * {
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   padding: 6px 8px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--color-text);
   margin-bottom: 6px;
   outline: none;
@@ -1482,7 +1482,7 @@ body.outliner-dnd-active * {
   flex: 1;
   outline: none;
   cursor: text;
-  line-height: var(--leading-base);
+  line-height: var(--type-body-leading);
   padding: var(--row-text-pad) 0;
   min-height: 1.5em;
 }
@@ -1644,21 +1644,21 @@ body.outliner-dnd-active * {
 
 .workspace-setup-title {
   margin: 0 0 8px;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-heading-size);
+  font-weight: var(--weight-semibold);
   color: var(--ink);
 }
 
 .workspace-setup-sub {
   margin: 0 0 24px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--ink-muted);
-  line-height: 1.5;
+  line-height: var(--type-body-leading);
 }
 
 .workspace-setup-sub code {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-family: var(--font-code);
+  font-size: var(--type-caption-size);
   background: var(--surface-hover);
   padding: 2px 5px;
   border-radius: var(--radius-sm);
@@ -1710,20 +1710,20 @@ body.outliner-dnd-active * {
 }
 
 .workspace-setup-btn .icon {
-  font-size: 24px;
+  font-size: var(--icon-xl);
   flex-shrink: 0;
 }
 
 .workspace-setup-btn-title {
   display: block;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   font-weight: var(--weight-medium);
   margin-bottom: 2px;
 }
 
 .workspace-setup-btn-sub {
   display: block;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   opacity: 0.7;
 }
 
@@ -1740,13 +1740,13 @@ body.outliner-dnd-active * {
   background: var(--danger-wash);
   border: 1px solid var(--danger);
   border-radius: var(--radius-lg);
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--danger);
 }
 
 .workspace-setup-busy {
   margin-top: 16px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--ink-faint);
   text-align: center;
 }
@@ -1789,7 +1789,7 @@ body.outliner-dnd-active * {
 .sidebar-workspace-trigger-name {
   flex: 1;
   min-width: 0;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
   color: var(--ink);
   white-space: nowrap;
@@ -1872,7 +1872,7 @@ body.outliner-dnd-active * {
 
 .global-search-icon {
   color: var(--ink-faint);
-  font-size: 22px;
+  font-size: var(--icon-lg);
 }
 
 .global-search-input {
@@ -1884,8 +1884,8 @@ body.outliner-dnd-active * {
   outline: none;
   background: transparent;
   font-family: inherit;
-  font-size: 18px;
-  letter-spacing: var(--tracking-base);
+  font-size: var(--type-heading-size);
+  letter-spacing: var(--type-body-tracking);
   color: var(--ink);
 }
 
@@ -1915,7 +1915,7 @@ body.outliner-dnd-active * {
   border: none;
   padding: 8px 10px;
   text-align: left;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--color-text);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -1930,7 +1930,7 @@ body.outliner-dnd-active * {
 
 .global-search-empty {
   padding: 12px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--color-text-faint);
   text-align: center;
 }
@@ -1943,9 +1943,9 @@ body.outliner-dnd-active * {
    "Pinned" title does, sentence case, small and faint. */
 .global-search-group-label {
   padding: 10px 10px 4px;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.04em;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
   color: var(--ink-faint);
 }
 
@@ -1955,7 +1955,7 @@ body.outliner-dnd-active * {
 
 .global-search-group-note {
   padding: 0 10px 6px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-faint);
 }
 
@@ -1965,7 +1965,7 @@ body.outliner-dnd-active * {
   gap: 16px;
   padding: 8px 16px;
   border-top: 1px solid var(--rule);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-faint);
 }
 
@@ -2016,7 +2016,7 @@ body.outliner-dnd-active * {
 }
 
 .suggestion-row-crumbs {
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   color: var(--color-text-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -2040,7 +2040,7 @@ body.outliner-dnd-active * {
 }
 
 .outliner-property-key {
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-ghost);
   min-width: 72px;
   flex-shrink: 0;
@@ -2051,7 +2051,7 @@ body.outliner-dnd-active * {
   flex: 1;
   border: none;
   padding: 1px 4px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--ink-muted);
   background: transparent;
   outline: none;
@@ -2079,9 +2079,9 @@ body.outliner-dnd-active * {
 }
 
 .tag-view-section-header {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-base);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--type-body-tracking);
   color: var(--ink-faint);
   padding: 0 0 8px 48px;
   margin-top: 16px;
@@ -2093,7 +2093,7 @@ body.outliner-dnd-active * {
 
 .tag-schema-key {
   flex: 1;
-  font-size: var(--text-md);
+  font-size: var(--type-body-size);
   color: var(--color-text);
   padding: 2px 0;
 }
@@ -2106,7 +2106,7 @@ body.outliner-dnd-active * {
   padding: 2px 4px;
   cursor: pointer;
   color: var(--color-text-faint);
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   border-radius: var(--radius-sm);
 }
 
@@ -2138,11 +2138,11 @@ body.outliner-dnd-active * {
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 1px 8px;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   cursor: pointer;
   text-transform: lowercase;
   font-family: inherit;
-  line-height: 1.4;
+  line-height: var(--type-caption-leading);
 }
 
 .property-decoration-chip:hover,
@@ -2155,7 +2155,7 @@ body.outliner-dnd-active * {
   width: 22px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }
 
 .property-decoration-multi.is-multi {
@@ -2181,7 +2181,7 @@ body.outliner-dnd-active * {
   width: 22px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
   color: var(--color-text-muted);
 }
 
@@ -2191,9 +2191,9 @@ body.outliner-dnd-active * {
 }
 
 .tag-view-divider {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-base);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--type-body-tracking);
   color: var(--ink-faint);
   padding: 8px 0 8px 20px;
   margin: 8px 0;
@@ -2213,7 +2213,7 @@ body.outliner-dnd-active * {
 }
 
 .tag-property-key {
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-faint);
   min-width: 80px;
   flex-shrink: 0;
@@ -2224,7 +2224,7 @@ body.outliner-dnd-active * {
   border: none;
   border-bottom: 1px solid transparent;
   padding: 1px 4px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--color-text);
   background: transparent;
   outline: none;
@@ -2271,7 +2271,7 @@ body.outliner-dnd-active * {
 }
 
 .property-field-key {
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-ghost);
   min-width: 72px;
   user-select: none;
@@ -2304,7 +2304,7 @@ body.outliner-dnd-active * {
 .outline-item-add-label {
   /* The editor's top padding; the row supplies the bottom one. */
   padding-top: var(--row-text-pad);
-  line-height: var(--leading-base);
+  line-height: var(--type-body-leading);
   color: var(--ink-faint);
 }
 
@@ -2334,7 +2334,7 @@ body.outliner-dnd-active * {
 }
 .outline-item-add-caret-slot {
   padding-top: var(--row-text-pad);
-  line-height: var(--leading-base);
+  line-height: var(--type-body-leading);
 }
 .outline-item-add-row:not(:focus) .outline-item-add-caret-slot {
   display: none;
@@ -2620,9 +2620,9 @@ body.outliner-dnd-active * {
 }
 
 .sidebar-section-label {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.04em;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
   color: var(--ink-faint);
   padding: 8px 10px 6px;
 }
@@ -2637,7 +2637,7 @@ body.outliner-dnd-active * {
   border: none;
   text-align: left;
   cursor: pointer;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   font-weight: var(--weight-medium);
   color: var(--ink);
   /* A rounded rectangle, not a pill. The row stands ~31px, so the panel
@@ -2674,7 +2674,7 @@ body.outliner-dnd-active * {
 }
 
 .sidebar-item-label {
-  line-height: 1.2;
+  line-height: var(--leading-label);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2722,7 +2722,7 @@ body.outliner-dnd-active * {
   color: var(--ink-faint);
   cursor: pointer;
   font-size: var(--icon-md);
-  line-height: 1;
+  line-height: var(--leading-none);
   opacity: 0;
   transition: opacity var(--motion-quick) var(--ease-out), background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
 }
@@ -2753,9 +2753,9 @@ body.outliner-dnd-active * {
 
 .sidebar-pinned-section-title {
   padding: 0 8px 4px 8px;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.04em;
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
   color: color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
@@ -2764,7 +2764,7 @@ body.outliner-dnd-active * {
   align-items: center;
   gap: 4px;
   height: 24px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: color-mix(in srgb, var(--ink) 78%, transparent);
   padding-right: 8px;
   /* Sidebar rows are nav affordances, not editable surfaces — right-click
@@ -2908,7 +2908,7 @@ body.outliner-dnd-active * {
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   padding: 2px 10px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--ink-muted);
   cursor: pointer;
 }
@@ -2943,7 +2943,7 @@ body.outliner-dnd-active * {
 }
 
 .calendar-nav-pick .icon {
-  font-size: var(--text-md);
+  font-size: var(--type-body-size);
 }
 
 .calendar-date-picker {
@@ -2954,7 +2954,7 @@ body.outliner-dnd-active * {
   border-radius: 8px;
   padding: 10px;
   z-index: 1000;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   user-select: none;
 }
 
@@ -3006,9 +3006,9 @@ body.outliner-dnd-active * {
 
 .calendar-date-picker-weekday {
   text-align: center;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   color: var(--ink-faint);
-  line-height: 20px;
+  line-height: var(--type-caption-leading);
 }
 
 .calendar-date-picker-grid {
@@ -3023,7 +3023,7 @@ body.outliner-dnd-active * {
   padding: 0;
   height: 28px;
   border-radius: var(--radius-md);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--color-text);
   cursor: pointer;
   display: inline-flex;
@@ -3035,7 +3035,7 @@ body.outliner-dnd-active * {
 }
 
 .calendar-date-picker-cell-num {
-  line-height: 1;
+  line-height: var(--leading-none);
 }
 
 .calendar-date-picker-cell-dot {
@@ -3127,7 +3127,7 @@ body.outliner-dnd-active * {
 }
 
 .remove-button .icon {
-  font-size: 16px;
+  font-size: var(--icon-sm);
 }
 
 /* The chips of fields removed from this block, above the table. A flow row:
@@ -3150,10 +3150,10 @@ body.outliner-dnd-active * {
   color: var(--color-text-muted);
   border-radius: var(--radius-pill);
   padding: 2px 10px;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   font-family: inherit;
   cursor: pointer;
-  line-height: 1.4;
+  line-height: var(--type-caption-leading);
 }
 
 .dashed-add-button:hover:not(:disabled) {
@@ -3231,8 +3231,8 @@ body.outliner-dnd-active * {
 }
 
 .property-table-key-trashed {
-  font-size: var(--text-base);
-  line-height: 1;
+  font-size: var(--type-body-size);
+  line-height: var(--leading-none);
   color: var(--color-error-text);
   margin-top: 1px;
 }
@@ -3255,7 +3255,7 @@ body.outliner-dnd-active * {
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   padding: 2px 6px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   font-family: inherit;
   outline: none;
   background: var(--color-bg);
@@ -3306,8 +3306,8 @@ body.outliner-dnd-active * {
   padding: 0 2px;
   cursor: pointer;
   color: var(--color-text-faint);
-  font-size: var(--text-md);
-  line-height: 1;
+  font-size: var(--type-body-size);
+  line-height: var(--leading-none);
   border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
@@ -3319,7 +3319,7 @@ body.outliner-dnd-active * {
 }
 
 .date-property-trigger .icon {
-  font-size: var(--text-md);
+  font-size: var(--type-body-size);
 }
 
 /* A date value's cell stands where a value's editor would, so it takes the
@@ -3327,7 +3327,7 @@ body.outliner-dnd-active * {
    same minimum height. The words or the pill then sit on the bullet's
    midline, and the row is as tall as every other value's. */
 .date-property-cell {
-  line-height: var(--leading-base);
+  line-height: var(--type-body-leading);
   padding: var(--row-text-pad) 0;
   min-height: 1.5em;
 }
@@ -3376,12 +3376,12 @@ body.outliner-dnd-active * {
 }
 
 .references-heading {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
   /* All caps, and caps at 11px need air: the tracking the subsection labels
      used to carry lives here now. */
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps);
   color: var(--ink-faint);
   padding: 0 0 12px 20px;
 }
@@ -3410,7 +3410,7 @@ body.outliner-dnd-active * {
 }
 
 .disclosure-toggle-icon {
-  font-size: 12px;
+  font-size: var(--icon-xs);
   color: var(--color-text-faint);
   /* Points right when closed and down when open, turning as it opens. */
   transition: transform var(--motion-quick) var(--ease-out);
@@ -3427,17 +3427,17 @@ body.outliner-dnd-active * {
 }
 
 .disclosure-toggle-label {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
   /* Mixed case ("Mentioned in"), so the font's own spacing. */
   letter-spacing: normal;
   color: var(--ink-faint);
 }
 
 .disclosure-toggle-count {
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   color: var(--rule-strong);
-  font-weight: var(--weight-normal);
+  font-weight: var(--weight-regular);
 }
 
 .disclosure-toggle:hover .disclosure-toggle-icon {
@@ -3469,7 +3469,7 @@ body.outliner-dnd-active * {
      crumb's own 3px padding is its hover background, invisible at rest,
      so the bar starts 3px short of the text column. */
   padding: 2px 0 0 21px;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   color: var(--ink-ghost);
 }
 
@@ -3478,7 +3478,7 @@ body.outliner-dnd-active * {
   border: none;
   padding: 1px 3px;
   cursor: pointer;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   color: var(--ink-faint);
   border-radius: 2px;
   max-width: 120px;
@@ -3494,7 +3494,7 @@ body.outliner-dnd-active * {
 
 .references-entry-breadcrumb-sep {
   display: inline-flex;
-  font-size: 12px;
+  font-size: var(--icon-xs);
   color: var(--ink-faint);
 }
 
@@ -3504,7 +3504,7 @@ body.outliner-dnd-active * {
   padding: 4px 8px;
   margin-left: 40px;
   cursor: pointer;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--color-accent);
   border-radius: var(--radius-sm);
 }
@@ -3523,7 +3523,7 @@ body.outliner-dnd-active * {
   padding: 2px 8px;
   margin-left: 6px;
   cursor: pointer;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   color: var(--color-accent);
   border-radius: var(--radius-sm);
   /* Match the row's other inline extras (reference badge, tag pills) so
@@ -3549,7 +3549,7 @@ body.outliner-dnd-active * {
   background: var(--color-surface-3);
   border-radius: var(--radius-lg);
   margin-top: 4px;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--ink);
 }
 
@@ -3562,7 +3562,7 @@ body.outliner-dnd-active * {
 
 .search-setup-label {
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
 }
 
 .search-setup-combinator {
@@ -3571,7 +3571,7 @@ body.outliner-dnd-active * {
   border-radius: var(--radius-md);
   padding: 2px 8px;
   cursor: pointer;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   color: var(--color-text-muted);
 }
 
@@ -3584,7 +3584,7 @@ body.outliner-dnd-active * {
 
 .search-setup-empty {
   color: var(--color-text-subdued);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   font-style: italic;
 }
 
@@ -3650,7 +3650,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .search-clause-drag-handle .icon {
-  font-size: var(--text-md);
+  font-size: var(--type-body-size);
 }
 
 /* While dragging, the source row goes opacity:0 — fully invisible
@@ -3667,7 +3667,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .search-clause-subject {
   color: var(--ink);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
   min-width: 36px;
 }
@@ -3677,7 +3677,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 1px 6px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   cursor: pointer;
   color: var(--color-text-muted);
 }
@@ -3695,7 +3695,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .search-clause-prefix {
   color: var(--color-text-subdued);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
 }
 
 .search-clause-input {
@@ -3703,7 +3703,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 2px 6px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   outline: none;
   min-width: 100px;
 }
@@ -3727,7 +3727,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 /* Labels and selects keep the 28px control line; values below may wrap. */
 .search-clause-body > .search-clause-subject,
 .search-clause-tag > .search-clause-subject {
-  line-height: 28px;
+  line-height: var(--control-height);
 }
 
 /* The node clause's value: a small outline holding the picked node as a
@@ -3739,9 +3739,9 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .search-clause-missing {
   display: block;
-  line-height: 28px;
+  line-height: var(--control-height);
   color: var(--ink-faint);
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
 }
 
 .search-clause-property-select,
@@ -3750,7 +3750,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 2px 6px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   cursor: pointer;
 }
 
@@ -3778,7 +3778,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--color-text-muted);
   border-radius: var(--radius-pill);
   padding: 1px 8px;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   cursor: pointer;
   text-transform: lowercase;
 }
@@ -3823,7 +3823,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   min-height: 19px;
   max-width: 100%;
   padding-block: 2px;
-  line-height: 1.35;
+  line-height: var(--type-caption-leading);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -3836,7 +3836,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--color-accent-deep);
   border-radius: var(--radius-pill);
   padding: 1px 8px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
 }
 
 .search-clause-chip-remove {
@@ -3844,8 +3844,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   border: none;
   color: var(--color-accent-deep);
   cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
+  font-size: var(--icon-xs);
+  line-height: var(--leading-none);
   padding: 0;
 }
 
@@ -3855,7 +3855,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   color: var(--color-text-muted);
   border-radius: var(--radius-pill);
   padding: 1px 8px;
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   cursor: pointer;
 }
 
@@ -3901,7 +3901,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   border: none;
   text-align: left;
   padding: 4px 8px;
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   cursor: pointer;
   border-radius: var(--radius-sm);
   color: var(--ink);
@@ -3947,7 +3947,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 /* A date threshold in a clause is drawn as a date pill, at the control
    row's size. */
 .search-clause-single-value .inline-link {
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
 }
 
 /* A count or other note on the right of an entry, in words, never a chip. */
@@ -3979,7 +3979,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 
 .picker-empty {
   color: var(--color-text-subdued);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   padding: 4px 8px;
 }
 
@@ -3988,7 +3988,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .search-setup-error,
 .search-clause-error {
   color: var(--color-error);
-  font-size: var(--text-xs);
+  font-size: var(--type-caption-size);
   background: var(--danger-wash);
   border: 1px solid var(--danger-wash);
   border-radius: var(--radius-md);
@@ -4059,10 +4059,10 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   /* The row ends at the hint, and the dashed outline sits only 2px outside
      it: the same room the + gets on the left keeps the word off the edge. */
   padding-right: var(--space-4);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
   color: var(--color-warning, var(--warn));
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps);
 }
 
 /* --------------------------------------------------------------------
@@ -4091,13 +4091,13 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   align-items: center;
   margin-left: 8px;
   padding: 2px 8px;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-semibold);
   color: var(--color-warning, var(--warn));
   background: var(--color-warning-bg, color-mix(in srgb, var(--warn) 12%, transparent));
   border: 1px solid var(--color-warning-border, color-mix(in srgb, var(--warn) 32%, transparent));
   border-radius: var(--radius-md);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps);
   user-select: none;
 }
 
@@ -4191,9 +4191,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .task-checkbox-check {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
+  font-size: var(--icon-xs);
+  line-height: var(--leading-none);
   /* The tick draws in, left to right, the way a check is written: over
      `base`, once the fill is in (D23). Unticking takes it at once. */
   clip-path: inset(0 100% 0 0);
@@ -4246,7 +4245,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .hoist-title-morph.has-task > .task-checkbox .task-checkbox-check {
-  font-size: 15px;
+  font-size: var(--icon-sm);
 }
 
 /* "2/5": how many of the tasks directly under the row are done, right after
@@ -4271,7 +4270,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .hoist-title[data-task-count]::after {
   display: inline-block;
   margin-left: var(--space-3);
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-regular, 400);
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;

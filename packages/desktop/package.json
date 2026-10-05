@@ -29,6 +29,7 @@
     "@aleph/org": "workspace:*",
     "@aleph/shared": "workspace:*",
     "@floating-ui/dom": "^1.8.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
     "@huggingface/tokenizers": "0.2.0",
     "better-sqlite3": "13.0.3",
     "d3-drag": "^3.0.0",

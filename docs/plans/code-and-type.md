@@ -5,7 +5,7 @@ highlighting; a block has a copy button. In IBM Plex Mono." Your answers the
 same day: code blocks allow line breaks; IBM Plex Mono, yes, "just remember
 to tokenize typography as well. I want it flexible, scalable and efficient."
 
-**Status: planned 2026-10-05.** Three stages, one PR each: C1 the type
+**Status: C1 shipped 2026-10-05; C2 and C3 planned.** Three stages, one PR each: C1 the type
 tokens and the code face, C2 inline code, C3 code blocks. The four
 questions at the end were answered the same day: C1 now, then U3c, then C2
 and C3; the type roles as proposed; backticks for inline code; and a code
@@ -157,3 +157,37 @@ backlog's typography entry closes.
    block under its heading, with the heading's text as an optional caption.
    Recommended: yes. *Answered 2026-10-05: a row of its own, with no
    caption; users use parents and children for that.*
+
+## As built
+
+**C1, type tokens and the code face** (2026-10-05). As planned, with three
+details the inventory found. Twelve of the thirteen literal font sizes were
+icons, which draw at the surrounding font size: they went to the icon scale,
+which gained `--icon-xs` (12px) and `--icon-xl` (24px) and follows
+`--type-scale` too, so a larger text size takes the icons along. The title's
+line is one height for both titles, 36px: the hoisted title had 36px, a
+section's title 33.8px, so a section's content now sits 2px lower. And the
+search chips' typed "×" became Fluent's dismiss icon, as the tag chip's is.
+
+The steps round to whole pixels (`round()`), and the title is base × ratio
+to the 2.5 (`pow()`), so today's sizes come out exactly: 12, 15, 19 and
+26px (measured in the packaged app). At `--type-scale: 1.2` they are 14,
+18, 23 and 31px, the icons 18px at `--icon-sm`, and a row renders at 18px.
+
+The face is `@fontsource/ibm-plex-mono` (OFL), regular and medium, imported
+in `main.tsx`; the browser fetched the Latin subsets of both from the app's
+own files and nothing else (measured).
+
+What moved, by a pixel diff of nine screens taken before and after on the
+packaged app (two runs of the same build differ by nothing, so every pixel
+the diff found is a change): the section title's line (content 2px lower),
+the search box (text 19px from 18, magnifier 20px from 22), the date
+picker's weekday row (3px shorter), the References heading's and the graph
+controls' title's tracking (0.04em), and the tag input (1.5px shorter).
+Elsewhere nothing moved by more than a screen pixel.
+
+`type-tokens.test.ts` holds it: no literal size, weight, line height,
+tracking or face outside `tokens.css`, every type and icon token used is
+defined, each role is whole, and every size derives from the base and the
+scale. `row-metrics.test.ts` names the new tokens; `search-tag-clause.spec.ts`
+reads a chip's label without the "×".

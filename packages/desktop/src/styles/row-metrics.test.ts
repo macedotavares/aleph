@@ -32,8 +32,8 @@ describe('outline row metrics', () => {
     const row = rule('.outline-item-row')
     expect(row).toContain('--row-first-line-center')
     // Both halves must come from tokens. A literal here is the original bug.
-    expect(row).toContain('var(--text-base)')
-    expect(row).toContain('var(--leading-base)')
+    expect(row).toContain('var(--type-body-size)')
+    expect(row).toContain('var(--type-body-leading)')
   })
 
   it('offsets the reference badge from that value, not a constant', () => {
@@ -53,7 +53,7 @@ describe('outline row metrics', () => {
     for (const selector of ['.block-editor-input', '.pill-widget']) {
       const body = rule(selector)
       expect(body, `${selector} names the shared leading`).toContain(
-        'line-height: var(--leading-base)',
+        'line-height: var(--type-body-leading)',
       )
       expect(body, `${selector} names the shared padding`).toContain(
         'padding: var(--row-text-pad) 0',

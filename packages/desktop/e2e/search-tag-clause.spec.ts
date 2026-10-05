@@ -62,7 +62,7 @@ test('a legacy tag clause opens as "is one of" and widens with the picker', asyn
     await openShelf(page)
     const clause = page.locator('.search-clause-tag')
     await expect(clause.locator('.search-clause-op-select')).toHaveValue('one-of')
-    await expect(clause.locator('.search-clause-chip')).toHaveText(['album×'])
+    await expect(clause.locator('.search-clause-chip')).toHaveText(['album'])
 
     // + tag opens the shared picker, listing every tag, album marked.
     await clause.locator('.search-clause-add-value').click()
@@ -73,7 +73,7 @@ test('a legacy tag clause opens as "is one of" and widens with the picker', asyn
     // Keyboard: down to book, Enter picks it.
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
-    await expect(clause.locator('.search-clause-chip')).toHaveText(['album×', 'book×'])
+    await expect(clause.locator('.search-clause-chip')).toHaveText(['album', 'book'])
     await page.keyboard.press('Escape')
     await expect(popover).toHaveCount(0)
 

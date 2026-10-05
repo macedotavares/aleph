@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day. Next: C1, the type tokens, then U3c, the drawn caret, then C2 and C3, inline code and code blocks; X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, and C1, typography as one set of role tokens with IBM Plex Mono for code, after it. Next: U3c, the drawn caret, then C2 and C3, inline code and code blocks; X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 → U3c → C2 → C3
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c → C2 → C3
 ```
 
 Rationale:
@@ -138,10 +138,7 @@ Rationale:
 - **P2 and P3 after the features** (✅ shipped 2026-10-05; the rationale is
   archived).
 - **U3b** (✅ shipped 2026-10-05; its rationale is archived).
-- **C1 before U3c.** Typography as one set of role tokens, and IBM Plex
-  Mono as the code face ([`plans/code-and-type.md`](./plans/code-and-type.md)).
-  The drawn caret's height and thickness read the type tokens, so they
-  settle first. Added 2026-10-05, when Miguel picked the code feature.
+- **C1** (✅ shipped 2026-10-05; its rationale is archived).
 - **U3c next.** The drawn caret (3 px, rounded ends, the accent), one
   component for the caret in text and in pills. Split from U3b on
   2026-10-05: it changes text editing (IME, the end of a wrapped line, a

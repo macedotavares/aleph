@@ -839,7 +839,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // scales with its font size, and the font size is all the zoom changes.
     const measureCtx = document.createElement('canvas').getContext('2d')
     const labelFamily = getComputedStyle(nodesGroup).fontFamily
-    const boldWeight = getComputedStyle(document.documentElement).getPropertyValue('--weight-bold').trim() || '600'
+    const boldWeight = getComputedStyle(document.documentElement).getPropertyValue('--weight-semibold').trim() || '600'
     function measurer(bold: boolean): (s: string) => number {
       if (!measureCtx) return s => s.length * AVG_LABEL_CHAR_PX
       const font = `${bold ? boldWeight : 'normal'} ${LABEL_REF_PX}px ${labelFamily}`

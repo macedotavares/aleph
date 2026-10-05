@@ -1149,6 +1149,23 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, C1 — type tokens and the code face (✅ shipped 2026-10-05)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **C1 before U3c.** Typography as one set of role tokens, and IBM Plex
+  Mono as the code face ([`plans/code-and-type.md`](../plans/code-and-type.md)).
+  The drawn caret's height and thickness read the type tokens, so they
+  settle first. Added 2026-10-05, when Miguel picked the code feature.
+
+What shipped: five roles (caption, body, heading, title, code) on one base,
+one ratio and one scale, three weights, and IBM Plex Mono bundled as the code
+face (design-system D46). The old names and the 47 literal values went; the
+icon sizes among them moved to the icon scale, which follows the type scale.
+Today's sizes come out exactly; a section's content sits 2px lower, the
+title's line now one height everywhere; a pixel diff of nine screens lists
+every other change, all within 3px.
+
 ## Phase 1, U3b — rows that arrive and leave, undo that shows, views that cross-fade (✅ shipped 2026-10-05)
 
 Moved from `docs/roadmap.md`'s queue rationale when it shipped:

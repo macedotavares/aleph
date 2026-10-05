@@ -26,9 +26,9 @@ body {
   margin: 0;
   padding: 0;
   font-family: var(--font-ui);
-  font-size: var(--text-base);
-  line-height: var(--leading-base);
-  letter-spacing: var(--tracking-base);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  letter-spacing: var(--type-body-tracking);
   color: var(--ink);
   /* Transparent, so the window's native material reaches the sidebar. Every
      region that must be opaque paints itself: `.app-layout::before` for the

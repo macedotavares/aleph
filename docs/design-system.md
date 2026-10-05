@@ -105,36 +105,55 @@ In use today: `paddingLeft: 'var(--space-gutter)'` for the
 | `--radius-pill` | → `--radius-lg` | Panels that were "pills" before the rebuild |
 | `--radius-round` | → `--radius-full` (999px) | Circular avatars / dots |
 
-### Typography ✅
+### Typography ✅ (rebuilt 2026-10-05, D46)
 
-| Token | Value |
-|---|---|
-| `--text-xs` | 12px |
-| `--text-sm` | 12px |
-| `--text-base` | 15px |
-| `--text-md` | 15px |
-| `--text-xl` | 19px |
-| `--text-2xl` | 26px |
-| `--weight-normal` | 400 |
-| `--weight-medium` | 500 |
-| `--weight-bold` | 600 |
+One set of tokens by role, in `tokens.css`, and nothing in the CSS writes a
+size, weight, line height, tracking or face of its own
+(`type-tokens.test.ts` fails when one comes back). Rebuilt in C1
+(`docs/plans/code-and-type.md`): before it, every size had two names, 47
+values bypassed the tokens, and one weight in use was never defined.
+
+**Three numbers drive every size.** `--type-base-size` (15px) and
+`--type-ratio` (1.25) give the steps, each rounded to a whole pixel so text
+stays crisp; `--type-scale` (1) multiplies the base, and the icon scale with
+it, for a text-size setting later. Change one and everything follows in
+proportion: at a scale of 1.2 the body is 18px and the title 31px
+(measured).
+
+| Role | Size | Line height | Tracking | For |
+|---|---|---|---|---|
+| `--type-caption-*` | base ÷ ratio = 12px | 1.4 | 0.006em | Counts, chips, metadata, breadcrumbs. The floor: nothing is smaller. |
+| `--type-body-*` | base = 15px | 1.5 | −0.004em | Rows, controls, all UI |
+| `--type-heading-*` | base × ratio = 19px | 1.3 | −0.013em | Section headings, the search box |
+| `--type-title-*` | base × ratio^2.5 = 26px | 1.385 (a 36px line) | −0.021em | The one page title, hoisted or a section's |
+| `--type-code-*` | 0.92em of its line | 1.5 | — | Code, inline and in blocks |
+
+Weights: `--weight-regular` (400), `--weight-medium` (500),
+`--weight-semibold` (600), chosen per use, with any role. Two line heights
+have no role: `--leading-none` (1) for a box sized to its glyph (a chip, a
+button, a tick) and `--leading-label` (1.2) for a one-line label in a row of
+fixed height. `--tracking-caps` (0.04em) opens up small-capitals labels.
+
+**Faces.** `--font-ui`, the platform's own UI font (SF on macOS), for
+everything; `--font-code`, IBM Plex Mono, for code, bundled with the app
+(`@fontsource/ibm-plex-mono`, regular and medium, loaded in `main.tsx`; the
+browser loads only the character ranges a page uses, the Latin regular being
+15KB, and makes no network request). These two tokens are the only places a
+face is named.
 
 Floors, set 2026-09-25: node text is 15px; secondary UI (breadcrumbs,
 calendar navigation, controls, metadata) may go to 12px and nothing goes
-below. Buttons and selects (`primitives.css`) sit at `--text-small`, beside
-the outline, never at its size. Form controls inherit the page font
+below. Buttons and selects (`primitives.css`) sit at the caption size,
+beside the outline, never at its size. Form controls inherit the page font
 (`global.css`); Chromium's default for them is 13.33px Arial.
 
 **Note text** (added 2026-09-26, O6): a block's note is user content set
-below its row at `--text-small` in `--ink-muted`, the one place user content
-sits at 12px. It reads as a caption to the row above it, and it stays
-legible: `--ink-muted` measures 7.1:1 on light and 6.6:1 on dark, where
-`--ink-faint` is 3.3:1 on light, below the 4.5:1 12px text needs. Under a hoisted or calendar title it takes `--text-base`. `.block-note`
-in `outliner.css`.
-
-Both tables above were stale from 2026-09-11 to 2026-09-15: they carried the
-pre-rebuild numbers, so anyone sizing something from this file got a value the
-app does not have. Corrected against `tokens.css`; see the hygiene rule below.
+below its row at the caption size in `--ink-muted`, the one place user
+content sits at 12px. It reads as a caption to the row above it, and it
+stays legible: `--ink-muted` measures 7.1:1 on light and 6.6:1 on dark,
+where `--ink-faint` is 3.3:1 on light, below the 4.5:1 12px text needs.
+Under a hoisted or calendar title it takes the body size. `.block-note` in
+`outliner.css`.
 
 ### Icons ✅ (added 2026-09-15, Fluent since 2026-09-29)
 
@@ -178,9 +197,14 @@ sizes step up with the **surface's** importance, not with its text.
 
 | Token | Value | Where |
 |---|---|---|
+| `--icon-xs` | 12px | Inside a chip or beside a caption: a chevron, a dismiss, a task's tick (2026-10-05) |
 | `--icon-sm` | 15px | Sits on a line of text — the workspace chevron |
 | `--icon-md` | 17px | Sidebar rows, menu steppers, panel headers |
-| `--icon-lg` | 20px | Window chrome, where the glyph *is* the control |
+| `--icon-lg` | 20px | Window chrome, where the glyph *is* the control; the search box's magnifier |
+| `--icon-xl` | 24px | A button its icon carries, on the setup screen (2026-10-05) |
+
+Each is multiplied by `--type-scale` (2026-10-05), so a larger text size
+takes the icons along; the values above are at a scale of 1.
 
 `--text-lg` is gone; nothing referenced it but icons.
 
@@ -541,6 +565,7 @@ during inventory:
 | **D43**. Rows arrive and leave | ✅ shipped 2026-10-05 | `docs/plans/u3b-rows-undo-views.md`, item 2 (the polish plan's deeper item 3). **Which rows** is decided where an edit lands: `DataVersion` compares the lists an edit fetched with what they showed (`lib/row-presence.ts`). A row now in a list that was on screen, and on screen nowhere before, arrives; a row that was in a refetched list and is in none after leaves. A row an edit moved keeps its placement and its `layoutId` morph; the rows of a list that wasn't on screen (a host Tab opened) appear silent (rule 3); a view, a collapse and typing's autosave produce neither. **Arriving**: `BlockRowShell`'s `motion.div` fades from 0 over `base` while the rows below spring aside, as they did. A split's new row shows the tail its row held, so the split names it `still` and it arrives at full opacity. **Leaving**: the live row goes from React at once, and `lib/row-leave.ts` puts a stand-in in its place in the list, in flow, at its height: nothing moves in that commit, then the stand-in closes on the row spring (`--motion-travel`, `--ease-spring`) and pushes the rows below up, the way a collapse pushes them, while a picture of the row fades over `quick` inside it (Miguel's pick, 2026-10-05; the option he left was the picture fading while the rows rise across it). The picture plays in a closed shadow root carrying the page's rules (`lib/page-sheet.ts`, shared with D29), wrapped in `display: contents` boxes that repeat the classes of the row's ancestors so ancestor selectors match; inherited values come through the stand-in. No lookup finds it, so the focus keeper, the marquee and Playwright see the row gone at once, and nothing about focus, blur cleanup or undo changed. A row inside a leaving row goes with its picture. A merge's leaving row, hidden at the key (U3a), closes its line's space with no picture, since its children moved into the surviving row in the same commit. Under reduced motion a removed row goes at once (travel is 0, and a picture over the rows that moved up would cover them); an arrival keeps its fade at `quick`. Lists that don't come from `useChildren` (search results, References, a field's values) refresh as before. Deleting a row's only child takes its children container with it in the same commit, and the stand-in with it: that row goes as before, with the rows below springing up. `row-presence.test.ts`, `e2e/row-presence.spec.ts`. |
 | **D44**. Undo marks what it changed | ✅ shipped 2026-10-05 | `docs/plans/u3b-rows-undo-views.md`, item 3 (the polish plan's deeper item 5). After an undo or a redo lands, every row on screen that shows a block the step touched, the row of each placement it touched, and the hoisted title when the step touched its block take the accent wash (`--accent-wash`, the selection's) at once and lose it over `--motion-mark`, 600 ms, on `--ease-out` (`lib/undo-mark.ts`; Miguel's pick, 2026-10-05; the option he left was the row's text turning accent). What a step touched is one function over the command kinds, exhaustive so a new kind has to say (`services/history/touched.ts`): a tag's settings mark the tag's rows and none of its carriers; a placement put back gets a new id, so its block names it. A Web Animation with one keyframe, where it starts: it ends on whatever background the element has, a selected row's included, and leaves the CSS animations on the same element alone (the breathing caret on a focused title, the bell). A colour fade with no travel, so reduced motion keeps it whole: at `quick` it would be gone before the eye found it. `data-undo-mark` is set while it plays, for the specs. With it, an undo puts the caret where it stood when the step began (an undone Tab at the offset you tabbed from, an undone split at the split, an undone paste where it went in), and a redo where the text changed, as before. `touched.test.ts`, `e2e/undo-shows.spec.ts`. |
 | **D45**. Views cross-fade, and arrive whole | ✅ shipped 2026-10-05 | `docs/plans/u3b-rows-undo-views.md`, item 4 (the polish plan's deeper item 6). A section switch (the sidebar, Cmd+1–3, Library and Schema from the profile menu, Schema's segments), Back and Forward, and the Calendar's days (Previous, Next, Today, the picker) fade a picture of the old view into the new one over `base` (`crossFade` in `NavigationContext.tsx`, through View Transitions: Miguel's pick, 2026-10-05; the option he left was a DOM copy of the old view). The new view waits for its lists, its rows' properties and, for the Calendar, today's page, through a view-level gate fed by the same holds as an opening row (`createViewGate`, `contexts/RevealGate.tsx`), so it arrives whole: the frame with no rows, or with nothing at all, is gone. The wait is IPC and timers; no frames run during it, and it gives up at 300 ms. Only `.app-main` takes part, named `main-view` while a fade runs (`.view-fading`); the root is unnamed, so the sidebar's highlight and the titlebar switch at once, as ambient state does. The pictures draw above the whole window, so the group is clipped at `--chrome-band` (moved to `:root` for it): a scrolled view's rows never show crisp over the frosted band, which blurs nothing for those 180 ms. `::view-transition` takes no clicks. Naming `.app-main` leaves its fixed children (the graph, the ⌘F overlay) anchored to the window, scrolled or not (measured). A hoist and an unhoist keep the title's morph and run no fade. A hoist's rows fade in over `base` under the morph, by its prime (`primeChildren(…, { arrive: true })`). The graph keeps its own fade, so a switch into or out of it runs none. Under reduced motion the fade is at `quick`. `e2e/view-fade.spec.ts`. |
+| **D46**. Typography is one set of role tokens; code has its own face | ✅ shipped 2026-10-05 | `docs/plans/code-and-type.md`, C1, from Miguel's answer: "tokenize typography as well. I want it flexible, scalable and efficient." Five roles (caption, body, heading, title, code), each a size, line height and tracking, on one base, one ratio and one scale (the Typography section above); three weights; `--leading-none`, `--leading-label`, `--tracking-caps`; IBM Plex Mono as `--font-code`, bundled. The old names went (`--text-xs`, `--text-small`, `--text-md`, `--weight-bold` and the rest; 172 uses renamed), and so did the 47 literal values: 13 font sizes, 12 of them sizing icons, now on the icon scale (which gained `--icon-xs` and `--icon-xl` and follows `--type-scale`); 3 weights; 24 line heights; 7 trackings. `--weight-regular`, used once and never defined, now is. The search chips' typed "×" became Fluent's dismiss icon, as the tag chip's is. `--control-height` (28px) names the one-line control's height that a clause's label lines up with. What moved, by a pixel diff of nine screens before and after: a section title's line is 36px, the hoisted title's, where it was 33.8, so a section's content sits 2px lower; the search box's text is 19px (was 18) and its magnifier 20px (22); the date picker's weekday row is 3px shorter; the References heading's tracking is 0.04em (0.06), the graph controls' title's too (0.02); the tag input is 1.5px shorter. Elsewhere nothing moved by more than a screen pixel (the search setup panel's contents grew by about half a CSS pixel). `type-tokens.test.ts`. |
 | **D10**. Collapse the duplicated dark palette | open | The dark tokens are written twice: once under `[data-theme='dark']` and once under the `prefers-color-scheme` block, because a media condition cannot join a selector list. They are identical today and `src/styles/tokens.test.ts` fails if they drift. The real fix is the CSS `light-dark()` function, which states both values in the light block and collapses the other two, leaving one place to edit. Chromium has supported it since 123, so Electron can take it whenever this is worth the churn. |
 
 ### The direction

@@ -7,6 +7,10 @@ import { tween } from './lib/motion.js'
 import { applyStoredThemeEarly } from './hooks/useTheme.js'
 import { applyStoredAppearanceEarly } from './hooks/useAppearance.js'
 import { listenForGraphChanges } from './services/local-data-service.js'
+// The code face, bundled (design-system D46): regular and medium, each in
+// subsets the browser loads only for the characters a page uses.
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/500.css'
 import './styles/tokens.css'
 import './styles/global.css'
 

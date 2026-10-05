@@ -39,10 +39,10 @@
   font-family: inherit;
   /* Controls are secondary to the outline they sit beside: 12px, the floor,
      so node text (15px) stays the largest thing in a row. */
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-base);
-  line-height: 1;
+  letter-spacing: var(--type-body-tracking);
+  line-height: var(--leading-none);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -166,8 +166,8 @@
   background: var(--surface-sunken);
   color: var(--ink);
   font-family: inherit;
-  font-size: var(--text-base);
-  letter-spacing: var(--tracking-base);
+  font-size: var(--type-body-size);
+  letter-spacing: var(--type-body-tracking);
   transition:
     border-color var(--motion-quick) var(--ease-out),
     background var(--motion-quick) var(--ease-out),
@@ -178,7 +178,7 @@
    --text-small; a field there matches them. */
 .search-clause-input,
 .search-clause-input-number {
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
 }
 
 .input::placeholder,
@@ -216,7 +216,7 @@
   background: var(--surface);
   color: var(--ink);
   font-family: inherit;
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   cursor: pointer;
   /* The platform arrow cannot be recoloured, so it is hidden, and `Select`
      draws Fluent's chevron over the right padding. */
@@ -254,7 +254,7 @@
   top: 50%;
   right: 8px;
   transform: translateY(-50%);
-  font-size: 12px;
+  font-size: var(--icon-xs);
   color: var(--ink-muted);
   pointer-events: none;
 }
@@ -276,10 +276,10 @@
   border-radius: var(--radius-xs);
   background: var(--accent-wash);
   color: var(--accent);
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-base);
-  line-height: 1;
+  letter-spacing: var(--type-body-tracking);
+  line-height: var(--leading-none);
   white-space: nowrap;
   transition:
     background var(--motion-quick) var(--ease-out),
@@ -365,7 +365,7 @@
   gap: var(--space-3);
   padding: var(--space-6) 0;
   color: var(--ink-faint);
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   /* Never italic. It was used once for a placeholder here and reads as an
      apology rather than an invitation. */
   font-style: normal;
@@ -511,7 +511,7 @@
   background: var(--ink);
   color: var(--color-surface-3);
   border-radius: var(--radius-lg);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption-size);
   max-width: 280px;
   pointer-events: none;
   box-shadow: var(--shadow-md);
@@ -645,9 +645,9 @@
   height: 19px;
   display: inline-flex;
   align-items: center;
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
-  line-height: 1;
+  line-height: var(--leading-none);
   transition:
     background var(--motion-quick) var(--ease-out),
     color var(--motion-quick) var(--ease-out),
@@ -755,7 +755,7 @@
 .app-menu-label {
   padding: var(--space-2) var(--space-4) var(--space-3);
   color: var(--ink-faint);
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
 }
 
 .app-menu-item {
@@ -770,7 +770,7 @@
   background: transparent;
   color: var(--ink);
   font-family: inherit;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   text-align: left;
   cursor: pointer;
 }
@@ -784,7 +784,7 @@
 }
 
 .app-menu-icon {
-  font-size: var(--text-read);
+  font-size: var(--type-body-size);
   color: var(--ink-faint);
 }
 
@@ -796,7 +796,7 @@
    not a row is the selected one. */
 .app-menu-check {
   margin-left: auto;
-  font-size: var(--text-read);
+  font-size: var(--type-body-size);
   color: var(--accent);
 }
 
@@ -852,7 +852,7 @@
 
 .recent-workspace-dir {
   color: var(--ink-faint);
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
 }
 
 .recent-workspace.is-current .recent-workspace-main {
@@ -929,7 +929,7 @@
 .workspace-menu-error {
   padding: var(--space-2) var(--space-4);
   color: var(--danger);
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
 }
 
 .titlebar-profile.is-open {
@@ -957,8 +957,8 @@
      their text starts. A 12px left padding put both one step to the right
      (measured 2026-09-30 on a tag page, against its Fields row). */
   padding: 2px 0;
-  font-size: var(--text-base);
-  line-height: var(--leading-base);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
   color: var(--ink-muted);
 }
 
@@ -1025,7 +1025,7 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-xs);
   font: inherit;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -1068,7 +1068,7 @@
   align-self: center;
   border-radius: var(--radius-xs);
   font: inherit;
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   color: var(--ink-ghost);
   cursor: pointer;
   /* The row's hover darkens the word, so its colour switches instantly
@@ -1111,7 +1111,7 @@
   gap: var(--space-2);
   margin-left: var(--space-2);
   align-self: center;
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   color: var(--ink-ghost);
 }
 
@@ -1181,21 +1181,21 @@
 }
 
 .confirm-title {
-  font-size: var(--text-base);
-  font-weight: 600;
+  font-size: var(--type-body-size);
+  font-weight: var(--weight-semibold);
   color: var(--ink);
   margin-bottom: var(--space-2);
 }
 
 .confirm-body {
-  font-size: var(--text-small);
-  line-height: 1.5;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-body-leading);
   color: var(--ink-muted);
 }
 
 .confirm-body strong {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .confirm-actions {
@@ -1255,9 +1255,9 @@
 }
 
 .settings-pane-title {
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-micro);
+  letter-spacing: var(--type-caption-tracking);
   color: var(--ink-muted);
 }
 
@@ -1288,9 +1288,9 @@
 }
 
 .settings-pane-section-title {
-  font-size: var(--text-section);
+  font-size: var(--type-heading-size);
   font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-section);
+  letter-spacing: var(--type-heading-tracking);
   color: var(--ink);
 }
 
@@ -1316,24 +1316,24 @@
 
 .settings-storage-note {
   color: var(--ink-faint);
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
 }
 
 .settings-field-label {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: var(--text-small);
+  font-size: var(--type-caption-size);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-micro);
+  letter-spacing: var(--type-caption-tracking);
   color: var(--ink-muted);
 }
 
 /* The current pick, as a quiet readout beside the label: degrees and
    percent, a word the pad's thumb cannot say precisely. */
 .settings-field-value {
-  font-size: var(--text-small);
-  font-weight: var(--weight-normal);
+  font-size: var(--type-caption-size);
+  font-weight: var(--weight-regular);
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -1414,9 +1414,9 @@
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
-  font-size: var(--text-base);
+  font-size: var(--type-body-size);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-base);
+  letter-spacing: var(--type-body-tracking);
   cursor: pointer;
   transition: background var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
 }
