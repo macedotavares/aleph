@@ -40,6 +40,14 @@ export function CollapsibleBody({ open, className, children, clipAlways = false 
   )
 }
 
+// The clip that can't scroll. A body clipped with `overflow: hidden` is a
+// scroll container: a right-click that focused a row inside it while it grew
+// scrolled the body to show the row (28.5 px, measured 2026-10-05), the rows
+// jumped, and the scroll closed the menu the right-click had just opened.
+// `clip` cuts the same edge and never scrolls; `flow-root` keeps the block
+// formatting context `hidden` gave, so margins inside don't collapse through.
+const CLIP = { overflow: 'clip', display: 'flow-root' } as const
+
 // Its own component, so the clip is state of the body: AnimatePresence keeps
 // a leaving body mounted and still renders its state, where a prop from the
 // parent no longer reaches it. motion's `transitionEnd` never lifted the clip
@@ -58,7 +66,7 @@ function Body({ className, clipAlways, opening, children }: {
       animate={{ height: 'auto', opacity: 1 }}
       exit={{ height: 0, opacity: 0 }}
       transition={tween()}
-      style={clipAlways || moving ? { overflow: 'hidden' } : {}}
+      style={clipAlways || moving ? CLIP : {}}
       onAnimationStart={() => setMoving(true)}
       onAnimationComplete={() => setMoving(false)}
     >
