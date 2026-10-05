@@ -133,6 +133,55 @@ class HistoryStore {
   }
 
   /**
+   * Fold into the step on top the earlier steps that only made and filled
+   * `blockId`: its typing, and the `createBlock` that made it, taken out of
+   * the step it sits in (the blank row the last Fields pick opened). For a
+   * step that is one act to the user: a field added to a tag's Fields is the
+   * row, its name and the bind, so one undo takes all three (the user's
+   * answer, 2026-10-05). Steps that never touched the row are passed over,
+   * as `cleanUpCreation` passes them; a step that touched it any other way
+   * stops the walk, and what lies below it stays as it was.
+   */
+  absorbRow(blockId: string, placementId: string | null): void {
+    if (this.active || this.busy || this.future.length > 0) return
+    const top = this.past[this.past.length - 1]
+    if (!top) return
+    const names = (c: unknown) => {
+      const text = JSON.stringify(c)
+      return text.includes(blockId) || (placementId !== null && text.includes(placementId))
+    }
+    // Newest first; applied only once the walk ends.
+    const taken: Command[][] = []
+    const drop: number[] = []
+    let creation: { at: number; rest: Command[] } | null = null
+    for (let i = this.past.length - 2; i >= 0; i--) {
+      const b = this.past[i]!
+      if (!names(b.commands)) continue
+      if (b.label === 'typing' && b.commands.every((c) => c.kind === 'updateBlock' && c.blockId === blockId)) {
+        taken.push(b.commands)
+        drop.push(i)
+        continue
+      }
+      const k = b.commands.findIndex((c) => c.kind === 'createBlock' && c.blockId === blockId)
+      if (k !== -1) {
+        const rest = b.commands.filter((_, j) => j !== k)
+        if (!names(rest)) {
+          taken.push([b.commands[k]!])
+          creation = { at: i, rest }
+        }
+      }
+      break
+    }
+    if (taken.length === 0) return
+    top.commands = [...taken.reverse().flat(), ...top.commands]
+    if (creation !== null) {
+      if (creation.rest.length === 0) drop.push(creation.at)
+      else this.past[creation.at]!.commands = creation.rest
+    }
+    for (const i of drop.sort((a, b) => b - a)) this.past.splice(i, 1)
+  }
+
+  /**
    * Group commands into one batch. Nested batches join the outer batch.
    * `primaryBlockId` is the block that should receive focus after a future
    * undo/redo replay (typically the active editor at the time of the action).

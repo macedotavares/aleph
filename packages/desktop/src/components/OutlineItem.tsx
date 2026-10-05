@@ -472,6 +472,9 @@ export function OutlineItem({
         )
         newRowId = created.block.id
       }, item.block.id)
+      // What is undone is adding a field: the row, its name and the pick go
+      // in one press (the user's answer, 2026-10-05).
+      if (bound !== null) historyStore.absorbRow(item.block.id, placement.id)
       const done = bound as BoundFieldRow | null
       const replaced = done?.replacements[0]
       // A new property's first question is its type: open its settings once.
@@ -2184,6 +2187,8 @@ export function OutlineItem({
         // the typed row was trashed. `unbindTypedFieldRow` reverses exactly
         // those, by their original ids.
         historyStore.run({ kind: 'bindTypedFieldRow', bound }, bound.placeholderId)
+        // One undo takes the row, its name and the bind, as for a pick.
+        historyStore.absorbRow(item.block.id, placement.id)
         // Global: this created a definition, bound it to a tag and replaced
         // a row — the Properties anchor, the tag's fields and this outline
         // all moved.

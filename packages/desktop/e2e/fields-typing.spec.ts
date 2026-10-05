@@ -187,7 +187,9 @@ test.describe('typing in Fields (characterisation)', () => {
     }
   })
 
-  test('8. undo after a bind puts the typed row back, redo binds again', async () => {
+  // Undo takes what was added, the field and its row, in one press (the
+  // user's answer, 2026-10-05); it used to give back the typed row.
+  test('8. undo after a bind takes the field and its row, redo binds again', async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
@@ -199,8 +201,7 @@ test.describe('typing in Fields (characterisation)', () => {
       await page.mouse.click(1200, 900)
       await page.keyboard.press('Meta+z')
       await page.waitForTimeout(900)
-      await expect(row(page, 'publisher').locator('.binding-required-word')).toHaveCount(0)
-      await expect(row(page, 'publisher')).toBeVisible()
+      await expect(row(page, 'publisher')).toHaveCount(0)
       await page.keyboard.press('Meta+Shift+z')
       await page.waitForTimeout(900)
       await expect(row(page, 'publisher').locator('.binding-required-word')).toBeVisible()

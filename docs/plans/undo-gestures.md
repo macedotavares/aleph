@@ -74,6 +74,11 @@ half. A test covers it now.
   (`historyStore.cleanUpCreation`). Enter left empty and blurred leaves no
   history; the blank a Fields pick opens goes with the pick. It reaches back
   past later steps that never touched the row, and stops at one that did.
+- **A field added to a tag's Fields is one step**: the row, the name typed
+  into it and the bind, whether picked or typed and left
+  (`historyStore.absorbRow`, the user's answer of 2026-10-05). The row's
+  creation comes out of the step that made it, as when the last pick opened
+  it.
 - **A row an undo took away does not clean itself up on its way out**: its
   block is in the trash already (`handleBlur`).
 - **Tagging returns a receipt** (`AddedTag`, from the main process): the
@@ -99,6 +104,7 @@ visit before the key does that for every key.
   the row reading what was typed ("not"), and a field made by typing a name
   and leaving it undoes to the typed row: faithful, and three presses to
   clear. Leaving that row again binds it again, as it would have before.
+  Answered 2026-10-05: one press takes the row (the contract above).
 - **A heading can't start with a space in Org.** Enter before a space
   leaves the second half reading " for May" on screen and "for May" after a
   reload. Not an undo bug; filed. Fixed 2026-09-28: the second half drops

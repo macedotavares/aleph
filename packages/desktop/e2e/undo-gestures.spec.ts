@@ -1100,7 +1100,7 @@ const fieldRows = (page: Page) =>
   )
 
 test.describe("a tag's fields", () => {
-  test('a field picked into Fields comes off, back to what was typed', async () => {
+  test('a field picked into Fields comes off in one press, row and all', async () => {
     await withHome(async (page, ws) => {
       await openPessoaFields(page)
       await expect.poll(() => fieldRows(page)).toEqual(['role'])
@@ -1116,15 +1116,12 @@ test.describe("a tag's fields", () => {
       await blur(page)
       await expect.poll(() => fieldRows(page)).toEqual(['role', 'notes'])
 
-      // Back to the moment before the pick: the row reads what was typed.
+      // What is undone is adding a field: the row, its name and the pick
+      // go in one press (the user's answer, 2026-10-05).
       await undo(page)
-      await expect.poll(() => fieldRows(page)).toEqual(['role', 'not'])
+      await expect.poll(() => fieldRows(page)).toEqual(['role'])
       await redo(page)
       await expect.poll(() => fieldRows(page)).toEqual(['role', 'notes'])
-      await undo(page)
-      await expect.poll(() => fieldRows(page)).toEqual(['role', 'not'])
-      await undo(page)
-      await expect.poll(() => fieldRows(page)).toEqual(['role', ''])
       await undo(page)
       await expect.poll(() => fieldRows(page)).toEqual(['role'])
 
@@ -1133,7 +1130,7 @@ test.describe("a tag's fields", () => {
     })
   })
 
-  test('a new field typed into Fields comes off, definition and all', async () => {
+  test('a new field typed into Fields comes off in one press, definition and all', async () => {
     await withHome(async (page, ws) => {
       await openPessoaFields(page)
       await page.locator('.outline-item-add-row').first().click()
@@ -1148,13 +1145,13 @@ test.describe("a tag's fields", () => {
       await page.waitForTimeout(1500)
       expect(fileDefinitions(ws)).toContain('age')
 
-      // Back to the typed row before it was left: not a field yet.
+      // One press takes the field, its row and its definition.
       await undo(page)
+      await expect.poll(() => fieldRows(page)).toEqual(['role'])
       await page.waitForTimeout(1500)
       expect(fileDefinitions(ws)).not.toContain('age')
+      await redo(page)
       await expect.poll(() => fieldRows(page)).toEqual(['role', 'age'])
-      await undo(page)
-      await expect.poll(() => fieldRows(page)).toEqual(['role', ''])
       await undo(page)
       await expect.poll(() => fieldRows(page)).toEqual(['role'])
 

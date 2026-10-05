@@ -370,6 +370,68 @@ describe('historyStore', () => {
     })
   })
 
+  describe('a field added to Fields is one step', () => {
+    const bound = (row: string, def: string) =>
+      ({
+        defId: def,
+        placeholderId: row,
+        defWasCreated: false,
+        replacements: [{ fieldsId: 'fields', position: 'a1', placeholderPlacementId: `pl-${row}`, createdPlacementId: `pl-${def}` }],
+        placeholderTrashed: true,
+      }) as never
+    const methods = (r: Recorder) => r.calls.map(c => `${c.method}:${String((c.args[0] as { placeholderId?: string })?.placeholderId ?? c.args[0])}`)
+
+    it('takes the row, what was typed into it, and the bind in one undo', async () => {
+      historyStore.record('add', [{ kind: 'createBlock', blockId: 'row', placementId: 'pl-row', parentId: 'fields' }], 'row')
+      historyStore.record('typing', [updateCommand('row', '', 'not')], 'row')
+      await historyStore.batch('pick-field', async () => {
+        historyStore.run({ kind: 'bindTypedFieldRow', bound: bound('row', 'notes') })
+        historyStore.run({ kind: 'createBlock', blockId: 'blank', placementId: 'pl-blank', parentId: 'fields' })
+      }, 'row')
+      historyStore.absorbRow('row', 'pl-row')
+
+      await historyStore.undo()
+      expect(methods(recorder)).toEqual(['trashBlock:blank', 'unbindTypedFieldRow:row', 'updateBlock:row', 'trashBlock:row'])
+      recorder.calls.length = 0
+      await historyStore.undo()
+      expect(recorder.calls).toEqual([])
+
+      await historyStore.redo()
+      expect(methods(recorder)).toEqual(['restoreBlock:row', 'updateBlock:row', 'bindTypedFieldRow:row', 'restoreBlock:blank'])
+    })
+
+    it('takes the blank the last pick opened out of that pick', async () => {
+      await historyStore.batch('pick-field', async () => {
+        historyStore.run({ kind: 'bindTypedFieldRow', bound: bound('first', 'role') })
+        historyStore.run({ kind: 'createBlock', blockId: 'second', placementId: 'pl-second', parentId: 'fields' })
+      }, 'first')
+      historyStore.record('typing', [updateCommand('second', '', 'age')], 'second')
+      historyStore.run({ kind: 'bindTypedFieldRow', bound: bound('second', 'age') }, 'second')
+      historyStore.absorbRow('second', 'pl-second')
+
+      await historyStore.undo()
+      expect(methods(recorder)).toEqual(['unbindTypedFieldRow:second', 'updateBlock:second', 'trashBlock:second'])
+      recorder.calls.length = 0
+      await historyStore.undo()
+      expect(methods(recorder)).toEqual(['unbindTypedFieldRow:first'])
+    })
+
+    it('passes over steps that never touched the row, and stops at one that did', async () => {
+      historyStore.record('add', [{ kind: 'createBlock', blockId: 'row', placementId: 'pl-row', parentId: 'fields' }], 'row')
+      historyStore.run({ kind: 'setBlockNote', blockId: 'row', before: '', after: 'why' })
+      historyStore.record('typing', [updateCommand('row', '', 'age')], 'row')
+      historyStore.record('typing', [updateCommand('other', 'a', 'b')], 'other')
+      historyStore.run({ kind: 'bindTypedFieldRow', bound: bound('row', 'age') }, 'row')
+      historyStore.absorbRow('row', 'pl-row')
+
+      await historyStore.undo()
+      expect(methods(recorder)).toEqual(['unbindTypedFieldRow:row', 'updateBlock:row'])
+      recorder.calls.length = 0
+      await historyStore.undo()
+      expect(methods(recorder)).toEqual(['updateBlock:other'])
+    })
+  })
+
   describe('a blank row the latest step made', () => {
     const past = () => (historyStore as any).past as { label: string; commands: Command[] }[]
 
