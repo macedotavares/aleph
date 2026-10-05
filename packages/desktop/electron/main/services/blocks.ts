@@ -12,6 +12,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
+import { statement } from '../db/statements.js'
 import type {
   AddedTag,
   AncestorEntry,
@@ -93,7 +94,7 @@ import { setSourceTag, sourceOf } from './search-result-sources.js'
 
 /** First column of the first row, or `undefined` when there is no row. */
 function scalar<T>(db: Database, sql: string, params: unknown[]): T | undefined {
-  return db.prepare<unknown[], T>(sql).pluck().get(...params)
+  return statement(db, sql, { pluck: true }).get(...params) as T | undefined
 }
 
 /**
@@ -102,7 +103,7 @@ function scalar<T>(db: Database, sql: string, params: unknown[]): T | undefined 
  * collapse the duplicate and lose one of them.
  */
 function rawRows(db: Database, sql: string, params: unknown[]): unknown[][] {
-  return db.prepare<unknown[], unknown[]>(sql).raw().all(...params)
+  return statement(db, sql, { raw: true }).all(...params) as unknown[][]
 }
 
 
@@ -198,12 +199,14 @@ export function deepCopySubtree(
     const content = child[1] as string
     const position = child[2] as string
     const newBlockId = randomUUID()
-    db.prepare(
+    statement(
+      db,
       'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
         'VALUES (?, ?, NULL, ?, ?, ?, ?)',
     ).run(newBlockId, content, templateTag, srcChildId, now, now)
     const newPlacementId = randomUUID()
-    db.prepare(
+    statement(
+      db,
       'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
     ).run(newPlacementId, newBlockId, targetBlockId, position, now)
     deepCopySubtree(ctx, srcChildId, newBlockId, now, templateTag)
@@ -373,23 +376,28 @@ function ensureTemplateSeeded(
       // here. Bounded to "copy is empty AND source is not"
       // so user-authored content is never overwritten.
       if (content !== '') {
-        db.prepare(
-          'UPDATE blocks SET content = ?, updated_at = ? ' +
-            "WHERE id = ? AND content = ''",
-        ).run(content, now, existingCopy)
+        statement(db, 'UPDATE blocks SET content = ?, updated_at = ? ' + "WHERE id = ? AND content = ''").run(
+          content,
+          now,
+          existingCopy,
+        )
       }
       targetChildId = existingCopy
     } else {
       const newId = randomUUID()
-      db.prepare(
+      statement(
+        db,
         'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
           'VALUES (?, ?, NULL, ?, ?, ?, ?)',
       ).run(newId, content, tag, srcChildId, now, now)
       const newPlacementId = randomUUID()
-      db.prepare(
-        'INSERT INTO placements (id, block_id, parent_id, position, created_at) ' +
-          'VALUES (?, ?, ?, ?, ?)',
-      ).run(newPlacementId, newId, targetParent, position, now)
+      statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) ' + 'VALUES (?, ?, ?, ?, ?)').run(
+        newPlacementId,
+        newId,
+        targetParent,
+        position,
+        now,
+      )
       targetChildId = newId
     }
     ensureTemplateSeeded(ctx, srcChildId, targetChildId, tag, now)
@@ -429,7 +437,7 @@ function promoteTemplateChildrenToTop(ctx: Ctx, targetBlockId: string): void {
     }
   }
   const ordered = [...templated, ...normal]
-  const update = db.prepare('UPDATE placements SET position = ? WHERE id = ?')
+  const update = statement(db, 'UPDATE placements SET position = ? WHERE id = ?')
   ordered.forEach((placementId, idx) => {
     update.run(indexToKey(idx), placementId)
   })

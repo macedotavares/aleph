@@ -17,6 +17,7 @@
 import type { Database } from 'better-sqlite3'
 import { MONTH_NAMES, generateKeyBetween } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
+import { statement } from '../db/statements.js'
 
 /** Years, months and days: the first three levels under Calendar. */
 const CALENDAR_BLOCKS_CTE =
@@ -36,7 +37,9 @@ const CALENDAR_BLOCKS_CTE =
  * filing pass and the search filter ask it once per block: N² at load.
  */
 export function isCalendarBlock(db: Database, blockId: string): boolean {
-  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
+  const parentsOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', {
+    pluck: true,
+  })
   let level = new Set([blockId])
   for (let depth = 1; depth <= 3; depth++) {
     const up = new Set<string>()

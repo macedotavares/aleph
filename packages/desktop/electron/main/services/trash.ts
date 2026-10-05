@@ -56,6 +56,23 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
   // the walk went round it for ever and its frontier grew until the process
   // ran out of memory.
   const seen = new Set<string>()
+  // Prepared once: the walk asks them of every block in the subtree.
+  const childrenOf = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
+  const copiesOf = db
+    .prepare('SELECT id FROM blocks WHERE template_source_id = ? AND id NOT IN (SELECT block_id FROM trash)')
+    .pluck()
+  const placementCountOf = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck()
+  const valueRefsOf = db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck()
+  const userChildrenOf = db
+    .prepare(
+      'SELECT COUNT(*) FROM placements p ' +
+        'JOIN blocks b ON b.id = p.block_id ' +
+        'WHERE p.parent_id = ? ' +
+        'AND b.template_source_id IS NULL ' +
+        'AND b.id NOT IN (SELECT block_id FROM trash)',
+    )
+    .pluck()
+  const trash = db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
   for (;;) {
     const src = frontier.pop()
     if (src === undefined) break
@@ -63,60 +80,20 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
     seen.add(src)
 
     // Collect source children so we can recurse into them next.
-    const srcChildren = db
-      .prepare('SELECT block_id FROM placements WHERE parent_id = ?')
-      .pluck()
-      .all(src) as string[]
-    frontier.push(...srcChildren)
+    frontier.push(...(childrenOf.all(src) as string[]))
 
     // Copies of `src` that aren't already trashed.
-    const copies = db
-      .prepare(
-        'SELECT id FROM blocks ' +
-          'WHERE template_source_id = ? ' +
-          'AND id NOT IN (SELECT block_id FROM trash)',
-      )
-      .pluck()
-      .all(src) as string[]
-
-    for (const copy of copies) {
+    for (const copy of copiesOf.all(src) as string[]) {
       // Multi-placement: the copy is referenced from another spot
       // (clone or @-mention reify target). Don't cascade.
-      const placementCount =
-        (db
-          .prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?')
-          .pluck()
-          .get(copy) as number | undefined) ?? 0
-      if (placementCount > 1) {
-        continue
-      }
+      if (((placementCountOf.get(copy) as number | undefined) ?? 0) > 1) continue
       // Property-value ref: the copy is the value of some property.
-      const propRefs =
-        (db
-          .prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?')
-          .pluck()
-          .get(copy) as number | undefined) ?? 0
-      if (propRefs > 0) {
-        continue
-      }
+      if (((valueRefsOf.get(copy) as number | undefined) ?? 0) > 0) continue
       // User-added child: a non-trashed direct child without a
       // `template_source_id` is something the user added after
       // templating — preserve the copy so their work isn't lost.
-      const userChildren =
-        (db
-          .prepare(
-            'SELECT COUNT(*) FROM placements p ' +
-              'JOIN blocks b ON b.id = p.block_id ' +
-              'WHERE p.parent_id = ? ' +
-              'AND b.template_source_id IS NULL ' +
-              'AND b.id NOT IN (SELECT block_id FROM trash)',
-          )
-          .pluck()
-          .get(copy) as number | undefined) ?? 0
-      if (userChildren > 0) {
-        continue
-      }
-      db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(copy, now)
+      if (((userChildrenOf.get(copy) as number | undefined) ?? 0) > 0) continue
+      trash.run(copy, now)
     }
   }
 }

@@ -18,6 +18,7 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unescapeOrgLabel } from '@aleph/org'
 import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 import { liveBlocks, reconcileLibraryFiling, standIns } from './library-filing.js'
 import { stripOrgLinks } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
@@ -148,13 +149,13 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string): DissolvedLibrary
 
     const stand = standIns(db, blockId)
     for (const id of stand) {
-      const before = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+      const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, id)
       receipt.standIns.push({ blockId: id, before })
     }
 
     for (const id of mentioning(db, blockId, live, new Set(stand))) {
-      const before = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+      const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(unlink(before, blockId), now, id)
       receipt.mentions.push({ blockId: id, before })
     }

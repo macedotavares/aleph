@@ -19,6 +19,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
+import { statement } from '../db/statements.js'
 
 /**
  * True for a tag block, a property definition, or a tag's `Fields` /
@@ -30,13 +31,12 @@ import { FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@al
  * `:KIND:` that survives a rename in Emacs.
  */
 export function isSchemaBlock(db: Database, blockId: string): boolean {
-  const row = db
-    .prepare(
-      'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?) ' +
-        '     + EXISTS(SELECT 1 FROM property_definitions WHERE id = ?) ' +
-        '     + EXISTS(SELECT 1 FROM blocks WHERE id = ? AND kind IN (?, ?)) AS n',
-    )
-    .get(blockId, TAGS_BLOCK_ID, blockId, blockId, FIELDS_KIND, TEMPLATE_KIND) as { n: number }
+  const row = statement(
+    db,
+    'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?) ' +
+      '     + EXISTS(SELECT 1 FROM property_definitions WHERE id = ?) ' +
+      '     + EXISTS(SELECT 1 FROM blocks WHERE id = ? AND kind IN (?, ?)) AS n',
+  ).get(blockId, TAGS_BLOCK_ID, blockId, blockId, FIELDS_KIND, TEMPLATE_KIND) as { n: number }
   return row.n > 0
 }
 

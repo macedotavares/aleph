@@ -229,8 +229,8 @@ costs what it touches.
    from its tags as it is read, and storing rows only for values, makes
    those one write. It touches the properties table, search's "is empty"
    and the Required prompt. With it: set-based SQL for the per-block work
-   that stays, and statements prepared once (preparing was a sixth of a
-   load).
+   that stays. (Statements prepared once shipped 2026-10-05, ahead of P3:
+   `db/statements.ts`.)
 
 Virtualizing the outline (Parked in `TASKS.md`) is the renderer's half, for
 a Library of that size.

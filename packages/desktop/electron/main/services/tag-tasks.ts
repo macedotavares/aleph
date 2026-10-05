@@ -28,6 +28,7 @@ import {
   type TaskState,
 } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './tag-lineage.js'
@@ -37,9 +38,7 @@ import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './ta
 // ---------------------------------------------------------------------------
 
 function ownSetting(db: Database, tagId: string): TagTaskSetting | null {
-  const row = db
-    .prepare('SELECT mode, field_id, done_id, todo_id FROM tag_tasks WHERE tag_id = ?')
-    .get(tagId) as { mode: 'on' | 'off'; field_id: string | null; done_id: string | null; todo_id: string | null } | undefined
+  const row = statement(db, 'SELECT mode, field_id, done_id, todo_id FROM tag_tasks WHERE tag_id = ?').get(tagId) as { mode: 'on' | 'off'; field_id: string | null; done_id: string | null; todo_id: string | null } | undefined
   if (row === undefined) return null
   return { mode: row.mode, fieldId: row.field_id, doneId: row.done_id, todoId: row.todo_id }
 }
@@ -135,7 +134,9 @@ interface BlockRule {
 }
 
 export function blockTaskRule(db: Database, blockId: string): BlockRule {
-  const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, rowid').pluck().all(blockId) as string[]
+  const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(
+    blockId,
+  ) as string[]
   let makesTask = false
   const mappings: Mapping[] = []
   for (const tag of tags) {
@@ -170,7 +171,7 @@ function valuesOf(db: Database, rowId: string): ValueRow[] {
 
 function contentOf(db: Database, id: string | null): string | null {
   if (id === null) return null
-  return (db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined) ?? null
+  return (statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | undefined) ?? null
 }
 
 /** Whether the field holds its Done value on the block. */
@@ -298,11 +299,11 @@ export function canBeTask(db: Database, id: string): boolean {
   const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined
   if (kind === undefined || (kind !== null && kind !== '')) return false
   if (ANCHOR_BLOCK_IDS.has(id) || isCalendarBlock(db, id) || isSchemaBlock(db, id)) return false
-  return db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT NULL LIMIT 1').get(id) !== undefined
+  return statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT NULL LIMIT 1').get(id) !== undefined
 }
 
 export function taskStateOf(db: Database, id: string): TaskState | null {
-  return (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null | undefined) ?? null
+  return (statement(db, 'SELECT task_state FROM blocks WHERE id = ?', { pluck: true }).get(id) as TaskState | null | undefined) ?? null
 }
 
 /**

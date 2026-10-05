@@ -9,17 +9,17 @@
 import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
 import { generateKeyBetween } from '@aleph/shared'
+import { statement } from '../db/statements.js'
 
 function siblingCount(db: Database, parentId: string): number {
-  return db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(parentId) as number
+  return statement(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', { pluck: true }).get(parentId) as number
 }
 
 /** A key after every sibling under `parentId`. */
 export function positionAfterLast(db: Database, parentId: string): string {
-  const last = db
-    .prepare('SELECT MAX(position) FROM placements WHERE parent_id = ?')
-    .pluck()
-    .get(parentId) as string | null
+  const last = statement(db, 'SELECT MAX(position) FROM placements WHERE parent_id = ?', { pluck: true }).get(
+    parentId,
+  ) as string | null
   try {
     return generateKeyBetween(last, null)
   } catch {

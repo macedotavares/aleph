@@ -342,5 +342,7 @@ Aleph wrote it.
   `createPlacement` refuses a block inside itself, as moves and mentions
   did. And a load holds about 33 KB of native memory per block, 3.3 GB at
   100,000, most likely the statements it prepares per block inside one
-  synchronous run; filed under P3, whose "statements prepared once" takes
-  it in.
+  synchronous run. Measured and fixed the same day in a commit of its own:
+  the load and six operations that reach many blocks in one call prepared
+  statements per block; they prepare through a cache now (`db/statements.ts`),
+  and a load of 50,000 blocks went from 1,119 MB to 253 MB.

@@ -12,6 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { statement } from '../db/statements.js'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { InheritedTagField } from '@aleph/shared'
 import { positionAfterLast } from './positions.js'
@@ -45,7 +46,7 @@ interface Cached {
 const cache = new WeakMap<Database, Cached>()
 
 function cached(db: Database): Cached {
-  const stamp = db.prepare('SELECT total_changes()').pluck().get() as number
+  const stamp = statement(db, 'SELECT total_changes()', { pluck: true }).get() as number
   const hit = cache.get(db)
   if (hit !== undefined && hit.stamp === stamp) return hit
   const fresh = { stamp, graph: buildGraph(db), inherited: new Map() }

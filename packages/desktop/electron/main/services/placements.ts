@@ -29,6 +29,7 @@ import type {
 } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
@@ -84,20 +85,22 @@ function isAnchorId(id: string): boolean {
 // one key, so every multi-column read runs in better-sqlite3's raw mode and
 // is indexed positionally, exactly as the original `row.get(n)` calls were.
 
+// Through the statement cache (`db/statements.ts`): several of these run once
+// per block inside one call.
 function rawAll(ctx: Ctx, sql: string, ...params: unknown[]): unknown[][] {
-  return ctx.db.prepare(sql).raw().all(...params) as unknown[][]
+  return statement(ctx.db, sql, { raw: true }).all(...params) as unknown[][]
 }
 
 function rawGet(ctx: Ctx, sql: string, ...params: unknown[]): unknown[] | undefined {
-  return ctx.db.prepare(sql).raw().get(...params) as unknown[] | undefined
+  return statement(ctx.db, sql, { raw: true }).get(...params) as unknown[] | undefined
 }
 
 function pluckGet<T>(ctx: Ctx, sql: string, ...params: unknown[]): T | undefined {
-  return ctx.db.prepare(sql).pluck().get(...params) as T | undefined
+  return statement(ctx.db, sql, { pluck: true }).get(...params) as T | undefined
 }
 
 function pluckAll<T>(ctx: Ctx, sql: string, ...params: unknown[]): T[] {
-  return ctx.db.prepare(sql).pluck().all(...params) as T[]
+  return statement(ctx.db, sql, { pluck: true }).all(...params) as T[]
 }
 
 /** A count query that swallows failures, standing in for `.unwrap_or(0)`. */
@@ -1226,7 +1229,7 @@ export function canonicalParents(ctx: Ctx): Map<string, string | null> {
  * rowid — the first one inserted.
  *
  * Not the copy the org file writes in full: that one is chosen by
- * `serialize-data.ts` (step 7), the earliest placement the writer reaches.
+ * `SerializeModel.setCanonical` (`serialize-data.ts`), the earliest placement the writer reaches.
  *
  * Returns null if the block has no placements.
  */

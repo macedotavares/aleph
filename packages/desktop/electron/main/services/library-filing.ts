@@ -28,6 +28,9 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
+import { statement } from '../db/statements.js'
+
+const PLUCK = { pluck: true }
 
 /** Every block reachable from Root through blocks that are not in the trash. */
 export function liveBlocks(db: Database): Set<string> {
@@ -50,19 +53,19 @@ function filedApart(db: Database, blockId: string): boolean {
 }
 
 function isTrashed(db: Database, blockId: string): boolean {
-  return (db.prepare('SELECT COUNT(*) FROM trash WHERE block_id = ?').pluck().get(blockId) as number) > 0
+  return (statement(db, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', PLUCK).get(blockId) as number) > 0
 }
 
 function isTagged(db: Database, blockId: string): boolean {
-  return (db.prepare('SELECT COUNT(*) FROM block_tags WHERE block_id = ?').pluck().get(blockId) as number) > 0
+  return (statement(db, 'SELECT COUNT(*) FROM block_tags WHERE block_id = ?', PLUCK).get(blockId) as number) > 0
 }
 
 function hasLibraryPlacement(db: Database, blockId: string): boolean {
   return (
-    (db
-      .prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?')
-      .pluck()
-      .get(blockId, LIBRARY_BLOCK_ID) as number) > 0
+    (statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?', PLUCK).get(
+      blockId,
+      LIBRARY_BLOCK_ID,
+    ) as number) > 0
   )
 }
 
@@ -113,12 +116,11 @@ function readLinkIndex(db: Database): LinkIndex {
  */
 export function standIns(db: Database, blockId: string, links?: LinkIndex): string[] {
   if (links !== undefined) return links.standIns.get(blockId) ?? []
-  const rows = db
-    .prepare(
-      "SELECT id, content FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 " +
-        'AND id != ? AND id NOT IN (SELECT block_id FROM trash)',
-    )
-    .all(blockId, blockId) as Array<{ id: string; content: string }>
+  const rows = statement(
+    db,
+    "SELECT id, content FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 " +
+      'AND id != ? AND id NOT IN (SELECT block_id FROM trash)',
+  ).all(blockId, blockId) as Array<{ id: string; content: string }>
   return rows.filter(r => parseOrgLink(r.content.trim())?.uuid === blockId).map(r => r.id)
 }
 
@@ -136,7 +138,7 @@ export function placesOutsideLibrary(
   withStandIns = true,
   links?: LinkIndex,
 ): number {
-  const parentsOf = db.prepare('SELECT id, parent_id FROM placements WHERE block_id = ?')
+  const parentsOf = statement(db, 'SELECT id, parent_id FROM placements WHERE block_id = ?')
   let count = 0
   for (const id of withStandIns ? [blockId, ...standIns(db, blockId, links)] : [blockId]) {
     for (const p of parentsOf.all(id) as Array<{ id: string; parent_id: string | null }>) {
@@ -150,10 +152,11 @@ export function placesOutsideLibrary(
 
 /** One of its placements outside the Library is a reference: an @-mention's clone. */
 function hasReferencePlaceOutside(db: Database, blockId: string, live: Set<string>): boolean {
-  const parents = db
-    .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL')
-    .pluck()
-    .all(blockId) as string[]
+  const parents = statement(
+    db,
+    'SELECT parent_id FROM placements WHERE block_id = ? AND is_reference = 1 AND parent_id IS NOT NULL',
+    PLUCK,
+  ).all(blockId) as string[]
   return parents.some(pid => pid !== LIBRARY_BLOCK_ID && pid !== FAVORITES_BLOCK_ID && live.has(pid))
 }
 
@@ -193,15 +196,13 @@ function mentionedFromOutside(db: Database, blockId: string, live: Set<string>):
 /** Content links, property values, and saved searches that name it. */
 function isReferenced(db: Database, blockId: string, live: Set<string>): boolean {
   if (linkedFromContent(db, blockId, live)) return true
-  const values = db
-    .prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?')
-    .pluck()
-    .get(blockId) as number
+  const values = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', PLUCK).get(
+    blockId,
+  ) as number
   if (values > 0) return true
-  const searches = db
-    .prepare('SELECT block_id FROM block_search_queries WHERE instr(query_json, ?) > 0')
-    .pluck()
-    .all(blockId) as string[]
+  const searches = statement(db, 'SELECT block_id FROM block_search_queries WHERE instr(query_json, ?) > 0', PLUCK).all(
+    blockId,
+  ) as string[]
   return searches.some(id => live.has(id))
 }
 
@@ -215,7 +216,8 @@ export function fileInLibrary(db: Database, blockId: string): Placement {
     createdAt: nowMs(),
     isReference: false,
   }
-  db.prepare(
+  statement(
+    db,
     'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 0)',
   ).run(placement.id, blockId, LIBRARY_BLOCK_ID, placement.position, placement.createdAt)
   return placement
@@ -226,7 +228,7 @@ function addLibraryPlacement(db: Database, blockId: string): void {
 }
 
 function removeLibraryPlacement(db: Database, blockId: string): void {
-  db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, LIBRARY_BLOCK_ID)
+  statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, LIBRARY_BLOCK_ID)
 }
 
 /**
@@ -287,7 +289,7 @@ export function reconcileLibraryFiling(ctx: Ctx, ...blockIds: string[]): void {
 
 /** The node a stand-in row stands for, or null. */
 function standInTarget(db: Database, blockId: string): string | null {
-  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId) as string | undefined
+  const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(blockId) as string | undefined
   if (content === undefined) return null
   return parseOrgLink(content.trim())?.uuid ?? null
 }
