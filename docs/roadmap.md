@@ -122,7 +122,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b → U3c
 ```
 
 Rationale:
@@ -137,10 +137,16 @@ Rationale:
   `showoff.org`.
 - **P2 and P3 after the features** (✅ shipped 2026-10-05; the rationale is
   archived).
-- **U3b last.** Row entrances and exits, undo showing what it changed, view
+- **U3b and U3c last.** Row entrances and exits, undo showing what it changed, view
   transitions and collapse without the wait animate structure and views.
   After the features, one pass covers every new surface (hybrid search). The phase ends on it because its exit is a judgement of
-  feel.
+  feel. Planned 2026-10-05 in
+  [`plans/u3b-rows-undo-views.md`](./plans/u3b-rows-undo-views.md).
+- **U3c after U3b.** The drawn caret (3 px, rounded ends, the accent), one
+  component for the caret in text and in pills. Split from U3b on
+  2026-10-05: it changes text editing (IME, the end of a wrapped line, a
+  selection), where U3b changes rows and views, and each is verified on its
+  own.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -170,19 +176,22 @@ anything moves.
 | U1 | The plan | S | ✅ written 2026-09-28 |
 | U2 | The quick wins left: hygiene (literal durations onto the tokens, the row-hover fades instant), springs for row travel, overlay exits and their origin, the task tick | S–M | ✅ shipped 2026-09-29 |
 | U3a | One-commit structural edits (the plan's deeper item 2) | M | ✅ shipped 2026-09-29 |
-| U3b | Row entrances and exits, undo shows what it changed, view-level transitions, collapse without the wait (deeper items 3, 5, 6, 7), and the drawn caret if its shape still matters | M–L | open |
+| U3b | Row entrances and exits, undo shows what it changed, view-level transitions, collapse without the wait (deeper items 3, 5, 6, 7) | M–L | planned 2026-10-05 |
+| U3c | The drawn caret: 3 px, rounded ends, one component for text and pills (the polish plan's question 5, option B) | M | open, after U3b |
 | — | Live drag and drop (deeper item 4) | L | with virtualization (Parked) |
 
-U1's questions, as of 2026-09-29:
+U1's questions, as of 2026-10-05:
 1. Where the pass goes: **answered**, phase 1.
-2. Collapse without the wait: open, before U3b.
+2. Collapse without the wait: **answered** 2026-10-05, (b): a click collapses
+   at once, and a second click hoists and puts the row back as it was.
 3. Springs: **answered** 2026-09-29, zero bounce in the outline and on the
    hoist title.
 4. Reduced motion keeps fades: **answered** 2026-09-29, yes, at `quick`;
    travel goes to 0.
 5. The caret's shape (3 px, rounded ends): the accent and the breath shipped.
    The shape needs a drawn caret, discussed under Styling in `TASKS.md`.
-   Open, before U3b.
+   **Answered** 2026-10-05: the shape matters (B), as its own stage, U3c,
+   after U3b.
 6. The hoist morph's fallback: **moot**, the morph landed.
 
 **Settled** *(2026-09-27)*: what an outline row's hover changes stays
