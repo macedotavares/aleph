@@ -14,10 +14,6 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Next up
 
-- [x] [BUG] [CRITICAL] After linking a batch of unlinked mentions in "marta" (#pessoa), its References section disappeared, though its reference count reads 22, and clicking the 22 does nothing. "ximena" (#pessoa) seems to have the same problem. Filed 2026-10-06, from the Inbox.
-  Claude, 2026-10-06, filing: linking an unlinked mention moves it into "Mentioned in" and refreshes the panel; the panel's refresh was last reworked on 2026-09-30 (`00cc2e2`, a refresh keeps the panel and its open rows), the first place to look.
-  Status: fixed 2026-10-06. The panel's fetch failed, and a References panel that never loads draws nothing. A block that mentions the node from two places is listed once per place, and the count of each listed block's places took its id once but asked for a value per row, so SQLite refused the statement (`batchPlaceCounts`, since 2026-09-27). Linking the mentions gave Marta such a block; Ximena shares rows with her. On a copy of `showoff.org` both pages list theirs again (22 and 45 mentions). `library-home.test.ts` holds a two-place mention.
-
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
 1. **C1** ✅ shipped 2026-10-05, typography as one set of role tokens, and IBM Plex Mono as the code face ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)). Its entry, "Typography fully tokenized", is in [`docs/archive/done.md`](docs/archive/done.md).
@@ -36,6 +32,12 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [x] [FEATURE] A node's other names. Renaming "marta" to "Marta Pereira" rewrote every mention of her, mid-sentence in personal entries included, where the full name reads wrong. A node now goes by more than one name, and a mention keeps the name it was written with. Filed 2026-10-06, from the session.
   Your answers, 2026-10-06: other names only, with no prompt on a rename; kept as a drawer key, `:ALIASES:`; "Also" on screen; none on tags, fields or days.
   Status: shipped 2026-10-06 ([`docs/plans/other-names.md`](docs/plans/other-names.md)). "Other names…" in the row menu, the "Also" line under a page's title, or "Add as another name" in Edit label opens the names editor; Make main swaps a name with the text and changes no mention. The @ menu, unlinked mentions and Cmd+F find a node by any of its names. A rename typed in a row or a title now relabels once, when the edit ends, so it no longer sweeps up a label of your own that the typing passed through ("Marta" on the way to "Marta Pereira"). Her mentions already say "Marta Pereira": rename her back to "marta", which brings them back, then add "Marta Pereira" as another name and make it main.
+- [ ] [BUG] Scrolling the language list of a code block closes it. Filed 2026-10-06, from the Inbox.
+  Claude, 2026-10-06, filing: the list is a `ContextMenu` (`CodeBlockTools.tsx`), and `ContextMenu` closes on any scroll in the window, heard in the capture phase (`ContextMenu.tsx:87–95`), its own list's scroll included. A scroll inside the menu should leave it open; every menu long enough to scroll has the same trap.
+- [ ] [IMPROVEMENT] The Edit label popover's padding: too small and uneven between the surface's edge and the field, and far too big on the right. Filed 2026-10-06, from the Inbox.
+  Claude, 2026-10-06, filing: `.link-label-editor` pads 4px around a field that keeps its own width inside a popover at least 220px wide, which is probably the gap on the right. Other names (2026-10-06) added "Add as another name" under the field; the fix covers it too.
+- [ ] [IMPROVEMENT] A reset icon in the Edit label popover that puts the label back to the linked node's text. Split from the entry above, filed 2026-10-06.
+  Claude, 2026-10-06, filing: clearing the field does it today ("empty means the target's text"), with nothing on screen saying so; the icon makes it visible. With other names, the text it goes back to is the node's main name.
 
 - [ ] [IMPROVEMENT] A bullet's click opens its row at once, so a second click that hoists catches the row halfway through opening, and the hoist's animation starts from there. It's noticeable. Make the row wait again, for a shorter time than before: a quick double-click hoists straight away; a slower one that still counts as a double-click gets the interrupted opening, hopefully rarely. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: this revisits U3b's "a click on a bullet collapses at once" (2026-10-05, `docs/plans/u3b-rows-undo-views.md`). The bullet used to wait 250 ms for a second press, and a row answered about 350 ms late; now it toggles on mouse-up, and a second press within 250 ms hoists. Any wait comes back on every single click, at its new length, and the double-clicks slower than the wait still see the interrupted opening. The number to pick is the wait. Another way to weigh first: keep the instant opening, and let the second press put the row back closed at once, with no animation, before the hoist starts; whether that jump reads worse than the interruption needs a look in the app.
@@ -107,6 +109,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Search
 
+- [ ] [IMPROVEMENT] Search is broken or half-baked at best. Filed 2026-10-06, from the Inbox.
+  Claude, 2026-10-06, filing: which search, and what does it get wrong? There are four: Cmd+F (Matches and By meaning), the @ menu and the other pickers (a prefix match on words, newest edit first), search nodes (clauses), and unlinked mentions. A query that fails, with what you expected it to find, makes this a bug to fix. Other names (2026-10-06) made Cmd+F, the pickers and unlinked mentions find a node by any of its names.
+- [ ] [FEATURE] A search clause for code blocks, so a search node can list them. Filed 2026-10-06, from the Inbox.
+  Claude, 2026-10-06, filing: a code block is a row of kind `code` (C3), so this is a clause on a block's kind, the first one: search has none. Its kin is the "Types on blocks" question under Properties & tags. To decide in the plan: whether the clause also takes a language (the first word of `code_header`).
 - [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
 - [ ] [IMPROVEMENT] An option to show breadcrumbs on a search node's results. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing: References already draws one, each entry's path above it (`ListedBlockEntry`, `showBreadcrumb`), so this is that decoration on the result rows (rule §10). A result's path says where the node lives, so it doesn't clash with the view's trail, which your answer under Outliner makes the way you came. Two things for the plan. Which path for a node with several places: the canonical rule puts the Library first, and hiding the Library pulls the other way. And where the option lives: a setting on a search node rides its `:QUERY:` line or a drawer key, to reach the file.
@@ -149,6 +155,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Styling
 
+- [ ] [IMPROVEMENT] The outline around node pills is too strong: tone it down. Filed 2026-10-06, from the Inbox.
+  Claude, 2026-10-06, filing: the one outline a pill draws is a focused clone pill's, 1.5px in `--color-accent-strong` (`.pill-widget:focus .clone-pill`); a mention link has an underline. If that's the one, a lighter accent step or a 1px line are the two dials.
 - [ ] [BUG] The workspace picker popover has no glass blur. Filed 2026-10-02, from the Inbox.
   Claude, 2026-10-02, filing: the switcher renders through `ContextMenu`, whose `.overlay-surface` floor carries D38's glass, and `.workspace-menu` overrides no background — so by the code it should be frosted. Needs DevTools ground truth: which popover (the sidebar switcher, or the setup screen's recents?), and the computed `backdrop-filter` on it. One suspect: an ancestor with its own `backdrop-filter` (the sidebar's `--glass-thin` veil) becomes the backdrop root, the trap the Cmd+F fix (4521632) hit.
 
