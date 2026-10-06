@@ -7,11 +7,9 @@ import react from '@vitejs/plugin-react'
 // `electron/` rather than electron-vite's default `src/main` + `src/preload`
 // (`src/` is the React renderer and stays that way).
 //
-// NOTE: this file is excluded from `tsconfig.node.json`. electron-vite 5.0.0
-// imports Vite's `BuildEnvironmentOptions`, a Vite 6+ type that Vite 5.4 does
-// not export, so every `build.*` option here types as unknown. The fix is the
-// Vite 6/7 upgrade scheduled for A4/A5, which also has to move Vitest. The
-// build itself validates this config, so the gap is contained.
+// Typechecked with the main process (`tsconfig.node.json`) since Vite 7
+// (2026-10-06): electron-vite 5 types its `build.*` options with Vite 6+'s
+// `BuildEnvironmentOptions`, which Vite 5.4 did not export.
 export default defineConfig({
   main: {
     // Node built-ins and real runtime deps (better-sqlite3) stay external —

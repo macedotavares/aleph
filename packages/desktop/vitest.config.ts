@@ -1,12 +1,28 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
+// Two environments live in this package: the React renderer (jsdom) and the
+// Electron main process (node). They need different globals and different
+// setup, so they are separate projects rather than one glob.
 export default defineConfig({
-  plugins: [react()],
   test: {
-    name: 'renderer',
-    environment: 'jsdom',
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
-    setupFiles: ['./src/test-setup.ts'],
+    projects: [
+      {
+        plugins: [react()],
+        test: {
+          name: 'renderer',
+          environment: 'jsdom',
+          include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+          setupFiles: ['./src/test-setup.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'main',
+          environment: 'node',
+          include: ['electron/**/*.test.ts'],
+        },
+      },
+    ],
   },
 })
