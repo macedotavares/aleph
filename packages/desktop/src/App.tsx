@@ -125,6 +125,9 @@ function CalendarTodayButton() {
   // (clicking it will create the node, which is the desired behavior).
   const [todayDayId, setTodayDayId] = useState<string | null>(null)
   const { version } = useDataVersion()
+  // Read again on each navigation too: today's day comes to exist when the
+  // Calendar first opens it, which bumps no data version, and a read made
+  // before that kept the button on today's page.
   useEffect(() => {
     let cancelled = false
     void (async () => {
@@ -132,7 +135,7 @@ function CalendarTodayButton() {
       if (!cancelled) setTodayDayId(path?.dayId ?? null)
     })()
     return () => { cancelled = true }
-  }, [version])
+  }, [version, view])
   // Two ways the user can be "on today":
   //   1. Default calendar landing → view.type === 'section', section === 'calendar'.
   //      The Outliner inside CalendarSection hoists to today's day node on mount.

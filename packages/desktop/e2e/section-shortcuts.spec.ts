@@ -59,6 +59,9 @@ test('Cmd+Shift+2 opens Today, where Cmd+2 returns to the day left', async () =>
     await page.keyboard.press('Meta+Shift+Digit2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect(day).toHaveText(/^Today, /)
+    // On today, the sidebar's "Go to Today" goes, though today's day was
+    // made after the app opened (this workspace had none).
+    await expect(page.locator('[aria-label="Go to Today"]')).toHaveCount(0)
   } finally {
     await ws.close()
   }
