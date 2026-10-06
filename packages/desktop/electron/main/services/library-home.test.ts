@@ -155,6 +155,19 @@ describe('the Library entry in counts and lists', () => {
       expect(refs.mentionedIn.map(e => [e.block.id, e.placement.parentId])).toEqual([[BOB, HOME]])
     })
   })
+
+  it('lists a block that mentions the node from two places, each place once', () => {
+    // Bob is cloned into the meeting too. Counting his places once for both
+    // rows bound a statement short of values, and the whole panel failed.
+    const source = SOURCE.replace(`**** [[ref:${DORA}][Dora]]\n`, `**** [[ref:${DORA}][Dora]]\n**** [[ref:${BOB}][Bob]]\n`)
+    withCtx(ctx => {
+      const refs = getBlockReferences(ctx, ALICE, 50, 0, 50, 0, 50, 0, null)
+      expect(refs.mentionedIn.map(e => [e.block.id, e.placement.parentId])).toEqual(
+        expect.arrayContaining([[BOB, HOME], [BOB, idOf(ctx, 'Meeting')]]),
+      )
+      expect(refs.mentionedInTotal).toBe(2)
+    }, source)
+  })
 })
 
 describe('the clone rule', () => {

@@ -14,8 +14,9 @@ up, and each stage's design notes, live in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Next up
 
-- [ ] [BUG] [CRITICAL] After linking a batch of unlinked mentions in "marta" (#pessoa), its References section disappeared, though its reference count reads 22, and clicking the 22 does nothing. "ximena" (#pessoa) seems to have the same problem. Filed 2026-10-06, from the Inbox.
+- [x] [BUG] [CRITICAL] After linking a batch of unlinked mentions in "marta" (#pessoa), its References section disappeared, though its reference count reads 22, and clicking the 22 does nothing. "ximena" (#pessoa) seems to have the same problem. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: linking an unlinked mention moves it into "Mentioned in" and refreshes the panel; the panel's refresh was last reworked on 2026-09-30 (`00cc2e2`, a refresh keeps the panel and its open rows), the first place to look.
+  Status: fixed 2026-10-06. The panel's fetch failed, and a References panel that never loads draws nothing. A block that mentions the node from two places is listed once per place, and the count of each listed block's places took its id once but asked for a value per row, so SQLite refused the statement (`batchPlaceCounts`, since 2026-09-27). Linking the mentions gave Marta such a block; Ximena shares rows with her. On a copy of `showoff.org` both pages list theirs again (22 and 45 mentions). `library-home.test.ts` holds a two-place mention.
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 

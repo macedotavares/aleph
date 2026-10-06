@@ -284,7 +284,10 @@ function cloneRule(parentId: string | null, isReference: boolean, places: number
 function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
   const out = new Map<string, { places: number; filed: boolean }>()
   if (blockIds.length === 0) return out
-  const marks = blockIds.map(() => '?').join(',')
+  // A block listed twice (a mention with two placements) is counted once:
+  // one mark per id bound, or the statement is short of values.
+  const ids = [...new Set(blockIds)]
+  const marks = ids.map(() => '?').join(',')
   const rows = rawAll(
     ctx,
     `SELECT block_id,
@@ -295,13 +298,13 @@ function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: n
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
     LIBRARY_BLOCK_ID,
-    ...new Set(blockIds),
+    ...ids,
   ) as unknown[][]
   for (const [id, places, filed] of rows) {
     out.set(id as string, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })
   }
   // Block ids are uuids, so no FTS escaping beyond the quotes is needed.
-  const idTerms = [...new Set(blockIds)].map((id) => `"${id}"`).join(' OR ')
+  const idTerms = ids.map((id) => `"${id}"`).join(' OR ')
   let standIns: unknown[][] = []
   try {
     standIns = rawAll(
