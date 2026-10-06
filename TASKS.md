@@ -151,9 +151,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Styling
 
-- [ ] [IMPROVEMENT] The outline around node pills is too strong: tone it down. Filed 2026-10-06, from the Inbox.
+- [x] [IMPROVEMENT] The outline around node pills is too strong: tone it down. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: the one outline a pill draws is a focused clone pill's, 1.5px in `--color-accent-strong` (`.pill-widget:focus .clone-pill`); a mention link has an underline. If that's the one, a lighter accent step or a 1px line are the two dials.
   Your answer, 2026-10-06: the ring on a focused clone pill. Picked up in [`docs/plans/clones-pills-links.md`](docs/plans/clones-pills-links.md): 1px, in the accent's edge step.
+  Status: done 2026-10-06. A focused pill's ring is a 1px hairline in the accent's edge step, the colour a mention's underline uses, where it was 1.5px in the strong accent; the virtual pill's too. A selected pill's ring goes, so its fill reaches the edge. The text doesn't move. Checked in the packaged app in both themes (design-system D50).
 - [ ] [BUG] The workspace picker popover has no glass blur. Filed 2026-10-02, from the Inbox.
   Claude, 2026-10-02, filing: the switcher renders through `ContextMenu`, whose `.overlay-surface` floor carries D38's glass, and `.workspace-menu` overrides no background — so by the code it should be frosted. Needs DevTools ground truth: which popover (the sidebar switcher, or the setup screen's recents?), and the computed `backdrop-filter` on it. One suspect: an ancestor with its own `backdrop-filter` (the sidebar's `--glass-thin` veil) becomes the backdrop root, the trap the Cmd+F fix (4521632) hit.
 

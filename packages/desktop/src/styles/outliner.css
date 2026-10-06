@@ -1658,9 +1658,9 @@ code.inline-code {
    clone is visually indistinguishable from any other row (per design).
    The bullet shape is the only persistent clone indicator.
 
-   The 1.5px transparent border is always present so the pill's box
-   never resizes when the focus outline appears (avoiding a layout
-   shift on focus).
+   The transparent border (`--pill-edge`) is always present so the
+   pill's box never resizes when the focus outline appears (avoiding a
+   layout shift on focus).
 
    The outline keeps some room around the text (`--pill-pad`), and the
    margins give that room back, so the text sits exactly where a plain
@@ -1671,11 +1671,12 @@ code.inline-code {
    gap is a trade-off chosen with the user. */
 .clone-pill {
   --pill-pad: 3px;
-  border: 1.5px solid transparent;
+  --pill-edge: 1px;
+  border: var(--pill-edge) solid transparent;
   /* The inline-pill radius; 2px read as a hard box around the name. */
   border-radius: var(--radius-xs);
   padding: 1px var(--pill-pad);
-  margin: 0 calc(4px - var(--pill-pad)) 0 calc(-1.5px - var(--pill-pad));
+  margin: 0 calc(4px - var(--pill-pad)) 0 calc(0px - var(--pill-edge) - var(--pill-pad));
   /* The pill is a selectable atomic unit, not a text region — show the
      default arrow so it reads as a discrete object. The widget's
      surrounding gaps keep `cursor: text` because those ARE caret
@@ -1690,6 +1691,10 @@ code.inline-code {
 .clone-pill[data-selected="true"] {
   background: var(--color-accent);
   color: var(--surface);
+}
+/* The fill reaches the edge: a ring around it would read as a halo. */
+.pill-widget:focus .clone-pill[data-selected="true"] {
+  border-color: transparent;
 }
 
 /* ── Discrete pill widget ──────────────────────────────────────────────
@@ -1719,10 +1724,12 @@ code.inline-code {
   cursor: default;
 }
 
-/* Accent outline when the widget itself is focused, mirroring the
-   editor-focused clone rule so a focused widget reads the same. */
+/* A hairline in the accent's edge step when the widget itself is
+   focused, mirroring the virtual pill's rule so a focused widget reads
+   the same. 1.5px in the strong accent read too loud (2026-10-06,
+   design-system D50). */
 .pill-widget:focus .clone-pill {
-  border-color: var(--color-accent-strong);
+  border-color: var(--accent-edge);
 }
 
 /* Where the caret stands: an empty inline box the caret's width, at the
@@ -1776,17 +1783,17 @@ code.inline-code {
      `default !important` so it reads consistently with the widget's pill. */
   cursor: default !important;
   user-select: none;
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius-xs);
   /* Matches `.clone-pill`: the same room around the text, given back by
      the margins so the text aligns with plain rows. */
   padding: 1px 3px;
-  margin: 0 1px 0 -4.5px;
+  margin: 0 1px 0 -4px;
 }
 
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link,
 .outline-item-row.is-virtual-pill > .block-editor-input:focus > .inline-link {
-  border-color: var(--color-accent-strong);
+  border-color: var(--accent-edge);
 }
 
 /* Pill-selected state for virtual pills — same accent fill as the
@@ -1800,6 +1807,7 @@ code.inline-code {
 .outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-selected="true"] {
   background: var(--color-accent);
   color: var(--surface);
+  border-color: transparent;
 }
 
 /* Auto-detected http(s) URLs in block content. Unlike .inline-link pills,
