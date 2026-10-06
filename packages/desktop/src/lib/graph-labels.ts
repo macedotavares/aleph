@@ -124,6 +124,11 @@ export function labelOpacity(k: number, zoom: number, floor = LABEL_MIN_ZOOM): n
   return Math.min(1, Math.max(0, (k / from - 1) / (LABEL_FADE - 1)))
 }
 
+/** The zoom from which a label is fully in (`labelOpacity` reaches 1). */
+export function labelFullZoom(zoom: number, floor = LABEL_MIN_ZOOM): number {
+  return Math.max(zoom, floor) * LABEL_FADE
+}
+
 /** A node and its label, as `labelZooms` places them. */
 export interface LabelSite {
   /** World position. */

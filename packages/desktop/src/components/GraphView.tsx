@@ -30,6 +30,7 @@ import {
   LABEL_GAP_EM,
   LABEL_LINE_EM,
   LABEL_REF_PX,
+  labelFullZoom,
   labelOpacity,
   labelScreenPx,
   labelZooms,
@@ -1112,6 +1113,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, zoomSheet]
     const [bodyRule, labelRule, edgeRule, edgeHighlightRule, dashRule] = Array.from(zoomSheet.cssRules) as CSSStyleRule[]
     let zoomScale = 1
+    // The node "Show in graph" keeps in the middle while the layout settles
+    // (`centerOn`); a pan or a zoom of the user's lets go of it.
+    let followId: string | null = null
     function setZoom(k: number) {
       // A world length the camera brings to the node curve's size on
       // screen, with the tuning sliders' size multipliers on top.
@@ -1196,6 +1200,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         return !event.ctrlKey && !event.button
       })
       .on('zoom', event => {
+        // A pan or a zoom of the user's ends a "Show in graph" follow.
+        if (event.sourceEvent) followId = null
         groupSel.attr('transform', event.transform.toString())
         // A moving camera under an active dim takes the veils with it.
         if (zoomGroup.classList.contains('graph-zoom-group--dimmed')) coverGraph()
@@ -1381,11 +1387,29 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       setZoom(zoomScale)
     }
 
-    // "Show in graph": center on a node + its 1-hop neighbours, mark it as
-    // focused, and clear the highlight after a few seconds (or on next user
-    // pan/zoom). We tolerate the focus id not matching any visible node —
-    // it just means the block isn't currently in the graph.
+    // "Show in graph": the node in the middle of the view, zoomed in until
+    // its label is fully in (or closer, if the view already is), selected
+    // as a click selects it, so its connections light up; and its focus
+    // ring for a few seconds. We tolerate the focus id not matching any
+    // visible node — it just means the block isn't currently in the graph.
     let focusClearTimer: number | null = null
+    function centerOn(id: string) {
+      const target = simNodesById.get(id)
+      if (!target) return
+      // Where the label is fully in: its own room, or the floor while the
+      // labels are still being placed.
+      const own = labelZoom[simNodes.indexOf(target)] ?? Infinity
+      const floor = tuningRef.current.fadeZoom
+      const kLabel = labelFullZoom(Number.isFinite(own) ? own : floor, floor)
+      const k = Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, zoomScale, kLabel))
+      const insets = getViewportInsets()
+      const cx = (insets.left + w - insets.right) / 2
+      const cy = (insets.top + h - insets.bottom) / 2
+      const t = zoomIdentity.translate(cx - k * (target.x ?? 0), cy - k * (target.y ?? 0)).scale(k)
+      svgSel.call(zoomBehavior.transform, t)
+      zoomScale = t.k
+      setZoom(zoomScale)
+    }
     function clearFocusHighlight() {
       if (focusClearTimer != null) {
         clearTimeout(focusClearTimer)
@@ -1396,17 +1420,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     applyFocusRef.current = (id) => {
       clearFocusHighlight()
       if (!id) return
-      const target = simNodesById.get(id)
-      if (!target) return
-      const subset: SimNode[] = [target]
-      for (const nid of adjacency.get(id) ?? []) {
-        const sn = simNodesById.get(nid)
-        if (sn) subset.push(sn)
-      }
-      const t = computeFitTransformFor(subset, 2.5)
-      svgSel.call(zoomBehavior.transform, t)
-      zoomScale = t.k
-      setZoom(zoomScale)
+      if (!simNodesById.has(id)) return
+      centerOn(id)
+      // The layout may still be moving the node: the camera follows it until
+      // the simulation ends, or until a pan or a zoom of the user's.
+      followId = sim.alpha() >= sim.alphaMin() ? id : null
+      clearPendingClick()
+      selectedId = id
+      applyHover(id)
       const g = nodeEls.get(id)
       if (g) g.classList.add('graph-node--focused')
       focusClearTimer = window.setTimeout(clearFocusHighlight, 4000)
@@ -1510,6 +1531,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       if (performance.now() - lastPlaced > 400) placeLabels()
       for (let i = 0; i < simEdges.length; i++) paintEdge(i)
       for (const n of simNodes) paintNode(n)
+      if (followId !== null) centerOn(followId)
     }
     paint()
     sim.on('tick', () => {
@@ -1544,6 +1566,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         }
       }
       placeLabels()
+      // The labels have their places: the followed node gets its last
+      // centring at the zoom its label needs.
+      if (followId !== null) {
+        centerOn(followId)
+        followId = null
+      }
       if (positions.size > 0) {
         void localDataService.saveGraphPositions(
           Array.from(positions, ([nodeId, pos]) => ({ nodeId, x: pos.x, y: pos.y })),
