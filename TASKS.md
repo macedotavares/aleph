@@ -87,6 +87,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
+- [x] [IMPROVEMENT] Tint the links to tagged items with the tag color as well, not just pills. Filed 2026-10-06, from the session (clones, pills and links).
+  Status: done 2026-10-06. A link to a tagged node reads in its tag's colour, the blend for several, as its bullet does; its line is the soft step and fills on hover. An untagged node's link keeps the accent. Tagging or untagging a node recolours its links within half a second. A sole link being typed (the virtual pill) now fills with the tag colour when selected too. Checked in the packaged app in both themes (design-system D52; \`link-tints.test.ts\`).
 - [x] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
   Claude, 2026-09-30, autopilot: which fill? A clone pill has none at rest, by design (`outliner.css`, `.clone-pill`: an unfocused clone reads as any row, and the diamond bullet is its only mark); its one fill is the accent it takes while selected. That selected fill in the tag's colour (the blend, for several tags) is small. A fill at rest, the chip's wash, reverses the design. Which one?
   Your answer, 2026-10-06: the selected fill, in the tag's colour (the blend for several tags); nothing at rest. Picked up in [`docs/plans/clones-pills-links.md`](docs/plans/clones-pills-links.md).

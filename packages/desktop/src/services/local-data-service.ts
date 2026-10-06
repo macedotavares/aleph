@@ -1,5 +1,6 @@
 import type {
   RelabelReceipt,
+  TaggedBlock,
   AssetStorageStats,
   SetTagTaskResult,
   TagTaskInfo,
@@ -168,6 +169,8 @@ export interface LocalDataService {
   renameTag(oldName: string, newName: string): Promise<void>
   /** Every live tag's colour (docs/plans/tag-colours.md). */
   listTagColors(): Promise<TagColor[]>
+  /** Every live block that carries a tag, with its tags: what tints a link to it. */
+  listTaggedBlocks(): Promise<TaggedBlock[]>
   setTagColor(tagId: string, color: string): Promise<void>
   /** The tags a tag extends and the tags below it (T7). */
   getTagExtends(tagId: string): Promise<TagExtends>
@@ -366,6 +369,7 @@ class ElectronLocalDataService implements LocalDataService {
   removeTag(blockId: string, tag: string) { return touchesTags(touchesLibrary(ipc.removeTag(blockId, tag), blockId), blockId) }
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   listTagColors() { return ipc.listTagColors() }
+  listTaggedBlocks() { return ipc.listTaggedBlocks() }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }

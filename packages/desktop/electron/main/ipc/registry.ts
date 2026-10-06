@@ -73,6 +73,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
+  list_tagged_blocks: c => tagColors.listTaggedBlocks(c),
   set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),

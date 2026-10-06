@@ -385,6 +385,7 @@ export class RecordedLocalDataService implements LocalDataService {
   // renamed the tag's row and the rename one step.
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
   listTagColors() { return this.raw.listTagColors() }
+  listTaggedBlocks() { return this.raw.listTaggedBlocks() }
   // Choosing a colour is outside undo (docs/plans/tag-colours.md), like a pin.
   async setTagColor(tagId: string, color: string) {
     const before = (await this.raw.listTagColors()).find(c => c.tagId === tagId)?.color

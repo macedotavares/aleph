@@ -9,7 +9,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID } from '@aleph/org'
-import { TAG_COLOR_NAMES, isTagColorName, type TagColor, type TagColorName } from '@aleph/shared'
+import { TAG_COLOR_NAMES, isTagColorName, type TagColor, type TagColorName, type TaggedBlock } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 
 /**
@@ -89,6 +89,27 @@ export function listTagColors(ctx: Ctx): TagColor[] {
   const out: TagColor[] = []
   for (const t of liveTags(ctx.db)) {
     if (t.color !== null) out.push({ tagId: t.id, tag: t.name, color: t.color })
+  }
+  return out
+}
+
+/**
+ * Every live block that carries a tag, with its tags: a link to one takes
+ * their colour, as its bullet does (docs/plans/clones-pills-links.md).
+ */
+export function listTaggedBlocks(ctx: Ctx): TaggedBlock[] {
+  const rows = ctx.db
+    .prepare(
+      `SELECT block_id, tag FROM block_tags
+        WHERE block_id NOT IN (SELECT block_id FROM trash)
+        ORDER BY block_id, created_at, rowid`,
+    )
+    .all() as Array<{ block_id: string; tag: string }>
+  const out: TaggedBlock[] = []
+  for (const { block_id, tag } of rows) {
+    const last = out[out.length - 1]
+    if (last !== undefined && last.blockId === block_id) last.tags.push(tag)
+    else out.push({ blockId: block_id, tags: [tag] })
   }
   return out
 }

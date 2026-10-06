@@ -2337,7 +2337,8 @@ without leaving the page:
   another link swaps it. It works inside References too.
 
 An inline link is accent text on a hairline underline that fills in on
-hover.
+hover. A link to a tagged node takes the tag's colour instead, the blend for
+several, as the node's bullet does, and follows its tags as they change.
 
 ### 11.12 Hoisting & Breadcrumbs
 

@@ -1225,21 +1225,31 @@ body.outliner-dnd-active * {
    user reading content sees a single consistent "link" treatment for
    both. Plain accent-color text with a thin underline; the rounded
    chip background is gone. The atomic contenteditable=false behavior
-   stays (typing around them is unchanged). */
+   stays (typing around them is unchanged).
+
+   A link to a tagged node takes the tag's colour, the blend for several,
+   as its bullet does (design-system D52): the link-tints stylesheet sets
+   `--link-tint` on it (lib/link-tints.ts). Its ink and line derive from the
+   tint the way a tinted bullet's do; with no tint, the derived values are
+   invalid and the accent pair stands. `--link-on` is the label on a filled
+   link, white or near-black by the tint's lightness, as a pill's (D51). */
 .inline-link {
-  color: var(--color-accent-strong);
+  --link-ink: color-mix(in oklab, var(--link-tint) calc(100% - var(--tint-press)), var(--ink));
+  --link-edge: color-mix(in oklab, var(--link-tint) var(--tint-soft), var(--surface));
+  --link-on: oklch(from var(--link-tint) clamp(0.2, (0.6 - l) * 100, 1) 0 0);
+  color: var(--link-ink, var(--color-accent-strong));
   text-decoration: none;
-  border-bottom: 1px solid var(--accent-edge);
+  border-bottom: 1px solid var(--link-edge, var(--accent-edge));
   padding-bottom: 1px;
   text-decoration-thickness: 1px;
-  text-decoration-color: var(--color-accent-strong);
+  text-decoration-color: var(--link-ink, var(--color-accent-strong));
   cursor: pointer !important;
   user-select: none;
 }
 
 .inline-link:hover {
   /* The hairline fills in on hover — the same signal, one step louder. */
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--link-tint, var(--accent));
 }
 
 .inline-link[data-trashed="true"] {
@@ -1801,11 +1811,12 @@ code.inline-code {
 
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link,
 .outline-item-row.is-virtual-pill > .block-editor-input:focus > .inline-link {
-  border-color: var(--accent-edge);
+  border-color: var(--link-edge, var(--accent-edge));
 }
 
-/* Pill-selected state for virtual pills — same accent fill as the
-   real `.clone-pill[data-selected]` rule above. Saturated to read as
+/* Pill-selected state for virtual pills — the fill of the
+   real `.clone-pill[data-selected]` rule above: the node's tag colour, or
+   the accent. Saturated to read as
    a proper "this is selected" cue, mirroring native text-selection
    backgrounds. The selector mirrors the base dressing rule's structure
    (+ the attribute) so its specificity (0-5-1) beats the dressing
@@ -1813,8 +1824,8 @@ code.inline-code {
    black instead of going white. */
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link[data-selected="true"],
 .outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-selected="true"] {
-  background: var(--color-accent);
-  color: var(--surface);
+  background: var(--link-tint, var(--color-accent));
+  color: var(--link-on, var(--surface));
   border-color: transparent;
 }
 

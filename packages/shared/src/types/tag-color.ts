@@ -66,6 +66,16 @@ export function normalizeTagColorName(value: unknown): TagColorName | null {
   return null
 }
 
+/**
+ * A live block's tags, as `list_tagged_blocks` returns them: what a link to
+ * the block is tinted by (docs/plans/clones-pills-links.md).
+ */
+export interface TaggedBlock {
+  blockId: string
+  /** Tag names in Org form, in the order the block carries them. */
+  tags: string[]
+}
+
 /** One live tag's colour, as `list_tag_colors` returns it. */
 export interface TagColor {
   /** The tag block's id, what the colour is keyed by: a rename moves nothing. */

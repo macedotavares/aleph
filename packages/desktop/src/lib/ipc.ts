@@ -1,5 +1,6 @@
 import type {
   RelabelReceipt,
+  TaggedBlock,
   AssetStorageStats,
   SavedAsset,
   AddedTag,
@@ -480,6 +481,11 @@ export async function removeTag(blockId: string, tag: string): Promise<TaskBoxCh
 /** Every live tag's colour (docs/plans/tag-colours.md). */
 export async function listTagColors(): Promise<TagColor[]> {
   return invoke<TagColor[]>('list_tag_colors')
+}
+
+/** Every live block that carries a tag, with its tags (docs/plans/clones-pills-links.md). */
+export async function listTaggedBlocks(): Promise<TaggedBlock[]> {
+  return invoke<TaggedBlock[]>('list_tagged_blocks')
 }
 
 export async function setTagColor(tagId: string, color: string): Promise<void> {
