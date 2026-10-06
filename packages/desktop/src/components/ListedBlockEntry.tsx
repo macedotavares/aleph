@@ -1,14 +1,9 @@
 import { useCallback } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
-import { ANCHOR_LABELS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
-import { contentToPlainText } from '../lib/render-links.js'
-import { dayContextFromAncestors, formatDayNodeLabel } from '../lib/calendar.js'
+import { dayContextFromAncestors } from '../lib/calendar.js'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
-import { Icon } from './Icon.js'
-
-// The anchors' names, one map for the app (`@aleph/shared`).
-const ROOT_LABELS = ANCHOR_LABELS
+import { EntryPath } from './Crumbs.js'
 
 interface ListedBlockEntryProps {
   entry: ReferenceEntry
@@ -77,32 +72,7 @@ export function ListedBlockEntry({
 
   return (
     <div className="references-entry">
-      {showBreadcrumb && entry.ancestors.length > 0 && (
-        <nav className="references-entry-breadcrumb">
-          {entry.ancestors.map((ancestor, i) => {
-            const dayLabel = formatDayNodeLabel(
-              ancestor.content,
-              entry.ancestors.slice(0, i),
-            )
-            const label = ROOT_LABELS[ancestor.blockId]
-              ?? dayLabel
-              ?? contentToPlainText(ancestor.content || '…')
-            const truncated = label.length > 30 ? label.slice(0, 30) + '…' : label
-            return (
-              <span key={ancestor.blockId} className="breadcrumb-segment">
-                <button
-                  className="references-entry-breadcrumb-crumb"
-                  onClick={() => handleBreadcrumbClick(i)}
-                  title={label}
-                >
-                  {truncated}
-                </button>
-                <span className="references-entry-breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
-              </span>
-            )
-          })}
-        </nav>
-      )}
+      {showBreadcrumb && <EntryPath ancestors={entry.ancestors} onNavigate={handleBreadcrumbClick} />}
       <div className="references-entry-row">
         <OutlineItem
           item={entry}

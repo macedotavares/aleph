@@ -17,7 +17,7 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
-import { useNavigationContext } from '../contexts/NavigationContext.js'
+import { jumpTrailFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
@@ -90,7 +90,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // The title's block was deleted from its menu: leave for the parent view.
   onDeleted: () => void
   // The title's block was moved from its menu: its breadcrumbs changed.
-  onRelocated: () => void
+  onRelocated: (destinationId: string) => void
 }, forwardedRef: React.ForwardedRef<HTMLDivElement>) {
   const { block } = useBlock(blockId)
   const ref = useRef<HTMLDivElement>(null)
@@ -441,7 +441,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   }, [tagQuery, tagResults, selectedTagIndex, enterTag, createTagFromQuery, applyTagAndAdd, closeTag, ctx, openNote, addFirstChild, block?.kind, isTagTitle, isTagBlock, role.role, blockId, saveContent])
 
   const handleMouseDown = useLinkClickHoist(
-    useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
+    useCallback((id: string) => onHoist(id, []), [onHoist]),
   )
 
   // The right-click menu: the row's menu, through the same component. The
@@ -683,7 +683,8 @@ interface OutlinerProps {
   rootId: string
   initialHoistId?: string | undefined
   initialHoistStack?: string[] | undefined
-  initialPropertyContext?: string | null | undefined
+  /** Where the trail starts in `initialHoistStack` (`AppView`'s `trailFrom`). */
+  initialTrailFrom?: number | undefined
   title?: string | undefined
 }
 
@@ -1073,19 +1074,16 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 // Marquee selection, selection actions, and outliner keyboard shortcuts
 // now live in `components/outliner/canvasHooks.ts`. They're invoked by
 // `OutlinerShell` so every top-level outline view gets them by default.
-export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPropertyContext, title }: OutlinerProps) {
-  const { view, navigateToBlock, crossFade } = useNavigationContext()
+export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTrailFrom, title }: OutlinerProps) {
+  const { view, navigateToBlock, navigateBack, crossFade } = useNavigationContext()
   const { primeChildren } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
   )
-  // Property-field suffix shown after the breadcrumbs when the hoisted
-  // block has no placement of its own. Cleared whenever a regular hoist
-  // happens or the user clicks a breadcrumb.
-  const [propertyContext, setPropertyContext] = useState<string | null>(
-    initialPropertyContext ?? null,
-  )
+  // Where the way you came starts in the stack: the breadcrumbs draw from
+  // here (docs/plans/library-out-of-paths.md, §1).
+  const [trailFrom, setTrailFrom] = useState<number>(initialTrailFrom ?? 0)
 
   const isCalendar = rootId === DAYS_BLOCK_ID
   const calendarMeta = useCalendarContext(rootId, hoistStack, hoistedBlockId)
@@ -1100,35 +1098,47 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
   hoistedRef.current = hoistedBlockId
   const hoistStackRef = useRef(hoistStack)
   hoistStackRef.current = hoistStack
+  const trailFromRef = useRef(trailFrom)
+  trailFromRef.current = trailFrom
 
   // Sync internal hoist state from the navigation view so browser-style
   // back/forward updates the outliner. The outliner key is stable per rootId,
-  // so it isn't remounted on in-section hoist changes.
+  // so it isn't remounted on in-section hoist changes. The same block can
+  // come back with another trail: walked to, then jumped to by a link.
   useEffect(() => {
     if (view.type === 'block' && view.rootId === rootId) {
-      if (view.blockId !== hoistedRef.current) {
+      if (
+        view.blockId !== hoistedRef.current
+        || view.trailFrom !== trailFromRef.current
+        || view.hoistStack.join('/') !== hoistStackRef.current.join('/')
+      ) {
         setHoistedBlockId(view.blockId)
         setHoistStack(view.hoistStack)
-        setPropertyContext(view.propertyContext ?? null)
+        setTrailFrom(view.trailFrom)
       }
     } else if (view.type === 'section') {
       const resetId = initialHoistId ?? rootId
       if (resetId !== hoistedRef.current) {
         setHoistedBlockId(resetId)
         setHoistStack(initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : []))
-        setPropertyContext(initialPropertyContext ?? null)
+        setTrailFrom(initialTrailFrom ?? 0)
       }
     }
-  }, [view, rootId, initialHoistId, initialHoistStack, initialPropertyContext])
+  }, [view, rootId, initialHoistId, initialHoistStack, initialTrailFrom])
 
   const hoist = useCallback(
     async (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
       if (blockId === hoistedRef.current) return
-      // The path the hoist came from: the path an entry names, or a row's own
-      // ancestors, which run from the view's root. Unhoisting walks back
-      // along it, so a node hoisted from today's page returns to today even
-      // when its home is the Library.
-      const cameFrom = fullPath ?? (ancestorIds.length > 0 ? ancestorIds : null)
+      // Three ways in (docs/plans/library-out-of-paths.md, §1). A walk, from a
+      // row on this page: its ancestors run from the view's root, through the
+      // stack, and the trail goes on from where it started. A path you can
+      // see, a References entry's: the trail is that path. A jump, from a
+      // link, a value, or Cmd+. with no row: the node where it lives, with
+      // no trail. A path that runs through the block itself (a clone inside
+      // its own subtree) can't be a trail, so it jumps too.
+      const seen = fullPath !== undefined && fullPath.length > 0 ? fullPath : null
+      const walked = seen === null && ancestorIds.length > 0 ? ancestorIds : null
+      const cameFrom = seen ?? walked
       // The first rendering of the block in the current view, for a hoist
       // that no bullet started (Cmd+.): its row's BlockRowShell stamps the
       // placement onto `data-placement-id`. The morph's origin is read from
@@ -1139,23 +1149,18 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
         const el = document.querySelector<HTMLElement>(sel)
         return el?.dataset.placementId ?? null
       })()
-      // The block's home path, for a hoist that came from no row (Cmd+.,
-      // the properties table), for one whose path runs through the block
-      // itself (a clone inside its own subtree), and for a property value
-      // with no place of its own: its breadcrumbs walk via the property's
-      // owner, and the property key shows as a suffix that isn't a link.
-      // Until 2026-09-28 every hoist took the home path, which since the
-      // Library became a filed node's home sent an unhoist from today's
-      // page to the Library.
-      let newStack = cameFrom ?? hoistStackRef.current
-      let newCtx: string | null = null
-      try {
-        const breadcrumbs = await localDataService.getBlockBreadcrumbs(blockId)
-        newCtx = breadcrumbs.propertyContext
-        const keepsPath = cameFrom !== null && !cameFrom.includes(blockId) && newCtx === null
-        if (!keepsPath && breadcrumbs.ancestors.length > 0) newStack = breadcrumbs.ancestors
-      } catch {
-        // Trashed or unknown block — fall back to the supplied stack.
+      let newStack: string[]
+      let newTrailFrom: number
+      if (cameFrom !== null && !cameFrom.includes(blockId)) {
+        newStack = cameFrom
+        newTrailFrom = seen !== null ? 0 : Math.min(trailFromRef.current, cameFrom.length)
+      } else {
+        try {
+          newStack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
+        } catch {
+          return // Trashed meanwhile: nowhere to open it.
+        }
+        newTrailFrom = jumpTrailFrom(newStack)
       }
       // Prefetch the hoisted block's children, so its list has them the
       // moment the view flips and the title lands over a filled list. They
@@ -1175,10 +1180,15 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
           document.querySelector(`.outline-item-row[data-placement-id="${CSS.escape(sourcePlacement)}"] .block-title-cell`),
         )
       }
+      // A section anchor (a link to Home) opens the section.
+      if (newStack.length === 0) {
+        navigateToBlock(blockId, [])
+        return
+      }
       setHoistStack(newStack)
+      setTrailFrom(newTrailFrom)
       setHoistedBlockId(blockId)
-      setPropertyContext(newCtx)
-      navigateToBlock(blockId, newStack, newCtx)
+      navigateToBlock(blockId, newStack, newTrailFrom)
     },
     [navigateToBlock, primeChildren],
   )
@@ -1202,12 +1212,12 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
     const previousHoistedId = hoistedRef.current
     const destRow = destChildren?.find((c) => c.block.id === previousHoistedId)
     if (destRow) recordMorphOrigin(`row:${destRow.placement.id}`, document.querySelector('.hoist-title-morph'))
+    // The trail starts where it did: a crumb is one of the walk's own.
+    const newTrailFrom = Math.min(trailFromRef.current, newStack.length)
     setHoistStack(newStack)
+    setTrailFrom(newTrailFrom)
     setHoistedBlockId(ancestor)
-    // Clicking any breadcrumb returns to a real placement, so the orphan
-    // property-field suffix no longer applies.
-    setPropertyContext(null)
-    navigateToBlock(ancestor, newStack, null)
+    navigateToBlock(ancestor, newStack, newTrailFrom)
   }, [navigateToBlock, primeChildren])
 
   // A day to the next, or Today: the view cross-fades, as a section
@@ -1216,25 +1226,16 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
     const newStack = [rootId, path.yearId, path.monthId]
     crossFade(() => {
       setHoistStack(newStack)
+      setTrailFrom(0)
       setHoistedBlockId(path.dayId)
-      setPropertyContext(null)
-      navigateToBlock(path.dayId, newStack, null)
+      navigateToBlock(path.dayId, newStack)
     })
   }, [rootId, navigateToBlock, crossFade])
 
-  const navigateAbsolute = useCallback(async (blockId: string, fullPath: string[]) => {
-    // Route everything through the app-level navigation so the stack stays
-    // consistent across in-section hoists and cross-section jumps. Same
-    // canonical-redirect rule as `hoist`: clones route to Library; orphan
-    // values are presented under their property owner's path.
-    let stack = fullPath
-    let ctx: string | null = null
-    try {
-      const breadcrumbs = await localDataService.getBlockBreadcrumbs(blockId)
-      if (breadcrumbs.ancestors.length > 0) stack = breadcrumbs.ancestors
-      ctx = breadcrumbs.propertyContext
-    } catch { /* fall back */ }
-    navigateToBlock(blockId, stack, ctx)
+  // A crumb on a References entry's path: the path the entry showed, up to
+  // the crumb, is the way you came (docs/plans/library-out-of-paths.md, §1).
+  const navigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
+    navigateToBlock(blockId, fullPath)
   }, [navigateToBlock])
 
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
@@ -1256,25 +1257,27 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
     },
     [hoist],
   )
+  // Up the stack while the trail has a step; a page with no trail (a jump)
+  // goes Back to where you were (docs/plans/library-out-of-paths.md, §1).
   const unhoistOneLevel = useCallback(
     () => {
       const stack = hoistStackRef.current
       if (stack.length === 0) return
-      void navigateTo(stack.length - 1)
+      if (stack.length <= trailFromRef.current) navigateBack()
+      else void navigateTo(stack.length - 1)
     },
-    [navigateTo],
+    [navigateTo, navigateBack],
   )
 
-  // The hoisted block moved (its title's Move to…): the view stays on it and
-  // the breadcrumbs follow it to where it now lives.
-  const refreshHoistPath = useCallback(async () => {
+  // The hoisted block moved (its title's Move to…): the view stays on it,
+  // and the trail is the path to where it went.
+  const refreshHoistPath = useCallback(async (destinationId: string) => {
     const blockId = hoistedRef.current
     try {
-      const breadcrumbs = await localDataService.getBlockBreadcrumbs(blockId)
-      if (breadcrumbs.ancestors.length === 0) return
-      setHoistStack(breadcrumbs.ancestors)
-      setPropertyContext(breadcrumbs.propertyContext)
-      navigateToBlock(blockId, breadcrumbs.ancestors, breadcrumbs.propertyContext)
+      const stack = [...(await localDataService.getBlockBreadcrumbs(destinationId)).ancestors, destinationId]
+      setHoistStack(stack)
+      setTrailFrom(0)
+      navigateToBlock(blockId, stack)
     } catch {
       // Gone meanwhile; nothing to follow.
     }
@@ -1294,7 +1297,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
       onHoistFocused={hoistFocusedBlock}
       onUnhoist={unhoistOneLevel}
     >
-      <BreadcrumbBar hoistStack={hoistStack} rootId={rootId} propertyContext={propertyContext} onNavigate={navigateTo} />
+      <BreadcrumbBar hoistStack={hoistStack} trailFrom={trailFrom} rootId={rootId} onNavigate={navigateTo} />
       {title && hoistedBlockId === rootId ? (
         <div className="section-title">{title}</div>
       ) : title && hoistedBlockId !== rootId ? (
@@ -1332,7 +1335,9 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPro
         <ReferencesSection
           key={`refs-${hoistedBlockId}`}
           blockId={hoistedBlockId}
-          currentParentId={hoistStack[hoistStack.length - 1] ?? null}
+          // The place you came through, which the page already shows; a jump
+          // came through none, so References lists every place.
+          currentParentId={hoistStack.length > trailFrom ? hoistStack[hoistStack.length - 1] ?? null : null}
           onHoist={hoist}
           onNavigateAbsolute={navigateAbsolute}
         />

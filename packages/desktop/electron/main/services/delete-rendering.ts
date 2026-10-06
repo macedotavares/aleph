@@ -6,10 +6,15 @@
 // no placement at all is filed in the Library; otherwise it was the node's
 // last place outside the Library and the node goes to the trash. A top-level
 // Library row is not deleted here: see ./library-dissolve.ts.
+//
+// A pin goes with the node's last place (docs/plans/library-out-of-paths.md,
+// §5): a node kept in the Library alone is no longer pinned, and one the pin
+// alone placed is filed in the Library.
 
 import type { DeletedRendering } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { deleteDecision, fileIfUnplaced } from './library-filing.js'
+import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-filing.js'
 import { removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
 
@@ -21,9 +26,21 @@ export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering
       .pluck()
       .get(placementId) === 1
     removePlacement(ctx, placementId)
+    const unpinned = decision.parentId === FAVORITES_BLOCK_ID ? null : unpinIfPlaceless(ctx, decision.blockId)
     fileIfUnplaced(ctx.db, decision.blockId)
-    return { kind: 'detached', isReference }
+    return { kind: 'detached', isReference, unpinned }
   }
   trashBlock(ctx, decision.blockId)
   return { kind: 'trashed' }
+}
+
+/** Takes the node's pin off when it has no place outside the Library left. */
+function unpinIfPlaceless(ctx: Ctx, blockId: string): { placementId: string; position: string } | null {
+  if (placesOutsideLibrary(ctx.db, blockId) > 0) return null
+  const pin = ctx.db
+    .prepare('SELECT id, position FROM placements WHERE block_id = ? AND parent_id = ?')
+    .get(blockId, FAVORITES_BLOCK_ID) as { id: string; position: string } | undefined
+  if (pin === undefined) return null
+  removePlacement(ctx, pin.id)
+  return { placementId: pin.id, position: pin.position }
 }

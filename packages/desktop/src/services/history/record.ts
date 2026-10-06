@@ -1,4 +1,5 @@
 import type { BlockWithPlacement, FieldAddress, PromotedAdhocKey, TagTaskSetting, TaskState } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import { bridgeBump } from '../data-version-bridge.js'
@@ -70,7 +71,23 @@ export async function recordDeleteRendering(
   position: string,
 ): Promise<void> {
   const done = await svc().deleteRendering(placementId)
-  if (done.kind === 'detached') {
+  if (done.kind === 'detached' && done.unpinned !== null) {
+    // The node's last place went, and its pin with it
+    // (docs/plans/library-out-of-paths.md, §5): one step, so Undo puts both
+    // back.
+    const pin = done.unpinned
+    await historyStore.batch('delete-block', () => {
+      historyStore.run(
+        { kind: 'removePlacement', placementId, blockId, parentId, position, isReference: done.isReference },
+        blockId,
+      )
+      historyStore.run(
+        { kind: 'removePlacement', placementId: pin.placementId, blockId, parentId: FAVORITES_BLOCK_ID, position: pin.position },
+        blockId,
+      )
+    }, blockId)
+    bridgeBump([`children:${FAVORITES_BLOCK_ID}`])
+  } else if (done.kind === 'detached') {
     historyStore.run(
       { kind: 'removePlacement', placementId, blockId, parentId, position, isReference: done.isReference },
       blockId,

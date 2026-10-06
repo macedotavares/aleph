@@ -44,7 +44,7 @@ test('the count goes from a field name in the properties table and in Fields, an
     await expect(keyCell.locator('.block-reference-count')).toHaveCount(0)
 
     await gotoSection(page, 'Tags')
-    const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
+    const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Tags' }).first()
     if (await crumb.count() > 0) {
       await crumb.click()
       await page.waitForTimeout(500)

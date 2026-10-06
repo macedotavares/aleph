@@ -2324,7 +2324,7 @@ export function OutlineItem({
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
   // alt-click opens, a repeat alt-click on the same pill dismisses.
   const handleLinkHoist = useLinkClickHoist(
-    useCallback((id: string, path: string[]) => onHoist(id, [], path), [onHoist]),
+    useCallback((id: string) => onHoist(id, []), [onHoist]),
     useCallback(
       (linkBlockId: string) => togglePortal(rowKey, linkBlockId),
       [togglePortal, rowKey],

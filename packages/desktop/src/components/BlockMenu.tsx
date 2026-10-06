@@ -28,7 +28,8 @@ interface BlockMenuProps {
    */
   movablePlacement: Placement | null
   /** After Move to… has moved it. */
-  onMoved?: (() => void) | undefined
+  /** After Move to…, with where the block went. */
+  onMoved?: ((destinationId: string) => void) | undefined
   protectedBlock: boolean
   /** The block's kind is not the user's to change here (a calendar day). */
   kindFixed?: boolean | undefined
@@ -177,7 +178,7 @@ export function BlockMenu({
           parentId={movablePlacement.parentId}
           onClose={() => setMoveToAnchor(null)}
           onMove={(destinationId) => {
-            moveTo(movablePlacement, destinationId).then(() => onMoved?.(), (err: unknown) => {
+            moveTo(movablePlacement, destinationId).then(() => onMoved?.(destinationId), (err: unknown) => {
               // The main process refuses a destination inside the block
               // itself, reachable through a clone the picker's ancestor
               // check can't see. Nothing moved.

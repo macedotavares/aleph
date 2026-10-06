@@ -158,7 +158,7 @@ export async function gotoSection(page: Page, label: string): Promise<void> {
     // has no switcher (2026-10-05): its "Schema" crumb opens the section's top
     // level, where the switcher is.
     if (await page.locator('.schema-switcher').count() === 0) {
-      await page.locator('.breadcrumb-bar .breadcrumb-crumb', { hasText: /^Schema$/ }).first().click()
+      await page.locator('.breadcrumb-bar .crumb', { hasText: /^Schema$/ }).first().click()
       await page.waitForTimeout(400)
     }
     await page.locator('.schema-switcher .segmented-option', { hasText: label }).first().click()

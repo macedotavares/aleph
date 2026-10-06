@@ -3,7 +3,9 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import { localDataService } from '../services/local-data-service.js'
 
 // Returns a mouseDown handler that, when the event target is inside an
-// `.inline-link` span, navigates to the linked block by its absolute path.
+// `.inline-link` span, opens the linked block. A link is a jump: the page
+// opens with no trail, and Back returns here
+// (docs/plans/library-out-of-paths.md, §1).
 //
 // The handler must run on mouseDown (not click) so it can preventDefault
 // before onFocus fires and the editor restores raw text — that would destroy
@@ -13,7 +15,7 @@ import { localDataService } from '../services/local-data-service.js'
 // invoked with the link block id instead of `onNavigate`. Used to open an
 // in-place portal view rather than hoist into the linked node.
 export function useLinkClickHoist(
-  onNavigate: (blockId: string, fullPath: string[]) => void,
+  onNavigate: (blockId: string) => void,
   onAltClick?: (linkBlockId: string) => void,
 ) {
   return useCallback(
@@ -32,16 +34,15 @@ export function useLinkClickHoist(
       // Trashed-pill check applies to both routes — verify the target is
       // reachable before doing anything.
       try {
-        // Alt-click: open portal. We don't need the full ancestor path for
-        // the portal (it works against the canonical block id) but we still
-        // resolve ancestors to inherit the same dangling-pill detection.
+        // Asking for the target's ancestors is the dangling-pill check: it
+        // throws for a block in the trash.
+        await localDataService.getBlockAncestors(linkId)
+        // Alt-click: open portal.
         if (onAltClick && e.altKey) {
-          await localDataService.getBlockAncestors(linkId)
           onAltClick(linkId)
           return
         }
-        const fullPath = await localDataService.getBlockAncestors(linkId)
-        onNavigate(linkId, fullPath)
+        onNavigate(linkId)
       } catch {
         // Target block was trashed (or otherwise unreachable). Mark the
         // pill so the styling reflects its dangling state, and bail out.

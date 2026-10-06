@@ -495,8 +495,8 @@ re-implemented.
 Beyond the primitive duplications above, miscellaneous drift caught
 during inventory:
 
-- **Two breadcrumb components** — `BreadcrumbBar` and the inline
-  `references-entry-breadcrumb` in `ListedBlockEntry`. Audit V5.
+- ~~**Two breadcrumb components**~~ — ✅ one since 2026-10-06:
+  `Crumbs.tsx`, with a compact form for References entries. Audit V5/R5.
 - **Border-radius bias** — pills use 12px, inputs use 4px, chips use
   3px. Inconsistent visual language.
 - **Inline `style={{...}}`** — scattered throughout (e.g.

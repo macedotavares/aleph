@@ -10,7 +10,7 @@ test('the tag row counts its carriers, and the count opens them', async () => {
   try {
     const { page } = ws
     await gotoSection(page, 'Tags')
-    const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
+    const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Tags' }).first()
     if (await crumb.count() > 0) {
       await crumb.click()
       await page.waitForTimeout(500)

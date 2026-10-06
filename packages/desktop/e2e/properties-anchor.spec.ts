@@ -97,7 +97,7 @@ test.describe('a row typed in Fields', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Tags')
-      const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
+      const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Tags' }).first()
       if (await crumb.count() > 0) {
         await crumb.click()
         await page.waitForTimeout(500)

@@ -259,7 +259,7 @@ describe('deleteRendering', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', true)
-      expect(deleteRendering(ctx, second.id)).toEqual({ kind: 'detached', isReference: true })
+      expect(deleteRendering(ctx, second.id)).toEqual({ kind: 'detached', isReference: true, unpinned: null })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(false)
     })
@@ -277,7 +277,7 @@ describe('deleteRendering', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       addTag(ctx, alpha, 'person')
-      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false })
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false, unpinned: null })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(true)
     })
@@ -287,7 +287,7 @@ describe('deleteRendering', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`, null)
-      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false })
+      expect(deleteRendering(ctx, placementUnder(ctx, alpha, HOME))).toEqual({ kind: 'detached', isReference: false, unpinned: null })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(true)
       expect(libraryOrphans(ctx.db)).not.toContain(alpha)
@@ -310,7 +310,7 @@ describe('deleteRendering', () => {
       `*** Gamma\n${drawer(GAMMA)}Gamma's note\n**** gamma child\n*** Task\n`,
     ).replace(`:status: [[id:${VALUE}][Value]]`, `:status: [[id:${GAMMA}][Gamma]]`)
     const text = withCtx(ctx => {
-      expect(deleteRendering(ctx, placementUnder(ctx, GAMMA, HOME))).toEqual({ kind: 'detached', isReference: false })
+      expect(deleteRendering(ctx, placementUnder(ctx, GAMMA, HOME))).toEqual({ kind: 'detached', isReference: false, unpinned: null })
       expect(inLibrary(ctx, GAMMA)).toBe(true)
       return serializeWorkspace(ctx.db)
     }, source)

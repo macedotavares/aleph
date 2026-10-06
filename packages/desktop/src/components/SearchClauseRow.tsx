@@ -373,7 +373,7 @@ function RelationClauseEditor({
   clause: Extract<ClauseDraft, { kind: 'relation' }>
   onChange: (patch: Partial<ClauseDraft>) => void
 }) {
-  const { navigateToBlock } = useNavigationContext()
+  const { jumpToBlock } = useNavigationContext()
   // The target as a row; null once it is known to be gone.
   const [row, setRow] = useState<BlockWithPlacement | null | undefined>(undefined)
   const [picking, setPicking] = useState(false)
@@ -398,13 +398,10 @@ function RelationClauseEditor({
     [removeTarget],
   )
 
-  // The row's ancestors are absolute, so whatever path OutlineItem hands
-  // back is one too.
-  const hoist = useCallback(
-    (blockId: string, ancestorIds: string[], fullPath?: string[]) =>
-      navigateToBlock(blockId, fullPath ?? ancestorIds),
-    [navigateToBlock],
-  )
+  // The picked node shows no path, so opening it, or anything under it, is
+  // a jump: where it lives, with no trail, and Back returns to the search
+  // node (docs/plans/library-out-of-paths.md, §1).
+  const hoist = useCallback((blockId: string) => { void jumpToBlock(blockId) }, [jumpToBlock])
 
   return (
     <div className="search-clause-body">

@@ -513,7 +513,14 @@ export interface SetTagExtendsResult {
  * undo puts back an @-mention clone as a clone and the node's own row as the
  * node (docs/plans/library-home-clones.md, D2).
  */
-export type DeletedRendering = { kind: 'detached'; isReference: boolean } | { kind: 'trashed' }
+/**
+ * What deleting one rendering did. A detach that left the node with no place
+ * outside the Library took its pin too (`unpinned`, the pin's placement, for
+ * the undo to put back).
+ */
+export type DeletedRendering =
+  | { kind: 'detached'; isReference: boolean; unpinned: { placementId: string; position: string } | null }
+  | { kind: 'trashed' }
 
 /** What deleting a Library row would touch: the counts its warning gives. */
 export interface LibraryNodeUsage {

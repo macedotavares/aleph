@@ -24,7 +24,7 @@ function collapseKey(blockId: string) {
 
 function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth: number; isRoot: boolean }) {
   const { isCollapsed, toggleCollapsed } = useCollapseContext()
-  const { navigateToBlock } = useNavigationContext()
+  const { jumpToBlock } = useNavigationContext()
   const { bump } = useDataVersion()
   const key = collapseKey(block.block.id)
   const collapsed = isCollapsed(key)
@@ -96,14 +96,11 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   }, [block.block.id, blockVersion])
   const label = formatBlockLabel(content, ancestors)
 
-  const navigate = useCallback(async () => {
-    try {
-      const crumbs = await localDataService.getBlockBreadcrumbs(block.block.id)
-      navigateToBlock(block.block.id, crumbs.ancestors, crumbs.propertyContext)
-    } catch {
-      // Trashed/missing — silently no-op.
-    }
-  }, [block.block.id, navigateToBlock])
+  // A pin opens its node as a jump: where it lives, with no trail, so
+  // Pinned is never a breadcrumb (docs/plans/library-out-of-paths.md, §1).
+  const navigate = useCallback(() => {
+    void jumpToBlock(block.block.id)
+  }, [block.block.id, jumpToBlock])
 
   // Unpin is only meaningful at the top level of the sidebar tree —
   // descendant rows are rendered through their parent's pin and don't

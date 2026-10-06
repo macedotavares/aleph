@@ -544,8 +544,9 @@ body.outliner-dnd-active * {
 }
 
 
-/* Breadcrumb bar — shown when a block is hoisted */
-.breadcrumb-bar {
+/* A path's crumbs (`Crumbs.tsx`): the trail above a hoisted page
+   (`.breadcrumb-bar`), and in compact form a References entry's path. */
+.crumbs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -558,13 +559,13 @@ body.outliner-dnd-active * {
   color: var(--ink-faint);
 }
 
-.breadcrumb-segment {
+.crumb-segment {
   display: flex;
   align-items: center;
   gap: 2px;
 }
 
-.breadcrumb-crumb {
+.crumb {
   background: none;
   border: none;
   padding: 2px 4px;
@@ -574,34 +575,45 @@ body.outliner-dnd-active * {
   border-radius: var(--radius-sm);
 }
 
-.breadcrumb-crumb:hover {
+.crumb:hover {
   background: var(--color-surface-2);
   color: var(--color-text);
 }
 
-/* Non-clickable variant for the property-key suffix shown when an orphan
-   value block is hoisted. Matches the regular crumb's typography but is
-   muted and offers no hover affordance. */
-.breadcrumb-crumb--static {
+/* A path above a listed entry (References): smaller and fainter than the
+   page's trail, each crumb capped so a long path wraps early. */
+.crumbs--compact {
+  padding: 0;
+  margin-left: 0;
+  color: var(--ink-ghost);
+}
+
+.crumbs--compact .crumb {
+  padding: 1px 3px;
+  color: var(--ink-faint);
+  border-radius: 2px;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A crumb that names a place it can't open. Matches the regular crumb's
+   typography but is muted and offers no hover affordance. */
+.crumb--static {
   cursor: default;
   color: var(--ink-faint);
 }
 
-.breadcrumb-crumb--static:hover {
+.crumb--static:hover {
   background: none;
   color: var(--ink-faint);
 }
 
-.breadcrumb-sep {
+.crumb-sep {
   display: inline-flex;
   font-size: var(--icon-xs);
   color: var(--ink-faint);
-}
-
-.breadcrumb-current {
-  font-size: var(--type-caption-size);
-  color: var(--color-text);
-  padding: 2px 4px;
 }
 
 .hoist-title-wrapper {
@@ -3613,43 +3625,12 @@ code.inline-code {
   margin-bottom: 2px;
 }
 
-.references-entry-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
+.references-entry .crumbs--compact {
   /* Left padding lines the crumb LABELS up with the row's content text.
      The row's text begins 24px into the entry (toggle 20 + gap 4); the
      crumb's own 3px padding is its hover background, invisible at rest,
      so the bar starts 3px short of the text column. */
   padding: 2px 0 0 21px;
-  font-size: var(--type-caption-size);
-  color: var(--ink-ghost);
-}
-
-.references-entry-breadcrumb-crumb {
-  background: none;
-  border: none;
-  padding: 1px 3px;
-  cursor: pointer;
-  font-size: var(--type-caption-size);
-  color: var(--ink-faint);
-  border-radius: 2px;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.references-entry-breadcrumb-crumb:hover {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
-
-.references-entry-breadcrumb-sep {
-  display: inline-flex;
-  font-size: var(--icon-xs);
-  color: var(--ink-faint);
 }
 
 .references-load-more {

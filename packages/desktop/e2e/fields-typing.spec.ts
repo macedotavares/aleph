@@ -29,7 +29,7 @@ function focusedRow(page: Page) {
 /** The `task` tag's Fields, hoisted: one bound `status`, and the + row. */
 async function openFields(page: Page) {
   await gotoSection(page, 'Tags')
-  const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
+  const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Tags' }).first()
   if (await crumb.count() > 0) {
     await crumb.click()
     await page.waitForTimeout(500)

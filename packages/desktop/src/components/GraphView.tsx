@@ -318,7 +318,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       setBuildTick(t => t + 1)
     }
   }, [shown])
-  const { navigateToBlock, navigateToTag } = useNavigationContext()
+  const { jumpToBlock, navigateToTag } = useNavigationContext()
   const { bump } = useDataVersion()
   const containerRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -370,24 +370,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     el.style.left = `${x + 14}px`
     el.style.top = `${y + 14}px`
   }, [])
-  // Use getBlockBreadcrumbs (not getBlockAncestors) so property-value
-  // orphans — date cells, name cells, anything created inline in a
-  // property field — route via the property owner and surface the
-  // property key as the breadcrumb suffix. getBlockAncestors returns
-  // an empty path for these, which lands the user on a "Home"-only
-  // empty page.
-  const openBlock = useCallback(async (id: string) => {
-    try {
-      const crumbs = await localDataService.getBlockBreadcrumbs(id)
-      if (crumbs.ancestors.length > 0) {
-        navigateToBlock(id, crumbs.ancestors, crumbs.propertyContext)
-      } else {
-        navigateToBlock(id, [id])
-      }
-    } catch {
-      // Trashed or unreachable — silently no-op.
-    }
-  }, [navigateToBlock])
+  // Opening a node from the graph is a jump: the node where it lives, with
+  // no trail (docs/plans/library-out-of-paths.md, §1). A value with no place
+  // of its own opens under the block that holds it.
+  const openBlock = useCallback((id: string) => {
+    void jumpToBlock(id)
+  }, [jumpToBlock])
   // Alt+hover preview of a block node's first level (GraphNodePreview). It
   // stays up while the pointer is on the node or on the preview itself, so
   // the user can let go of Alt and move into it.

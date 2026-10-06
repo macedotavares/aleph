@@ -200,7 +200,15 @@ the consolidation work below exists.
 
 ### V5 — Two breadcrumb primitives *(moderate)*
 
-**Status:** open.
+**Status:** ✅ resolved 2026-10-06 (R5), with the Library out of paths
+(`plans/library-out-of-paths.md`). `components/Crumbs.tsx` is the one
+primitive: `CrumbTrail` (full above a page, where it carries
+`.breadcrumb-bar`; compact above a References entry) and `CrumbItem`.
+`BreadcrumbBar` and both entry renderers draw through it, and
+`EntryPath` is the entry path. What a path names is one rule in
+`lib/paths.ts`, which `SuggestionRow`'s one-line path reads too. One CSS
+set (`.crumbs`, `.crumb`, `.crumbs--compact`); the
+`references-entry-breadcrumb` rules went.
 
 **Locations:**
 - `packages/desktop/src/components/BreadcrumbBar.tsx` — full breadcrumb
@@ -557,7 +565,7 @@ evidence.
 | **R2**. Fix V2: unify `DatePropertyValue` + `DateClauseValue` | critical | ✅ visual unified 2026-05-08 | Both render `.inline-link` pill + calendar-icon trigger. Day-block clone semantics in property cells (click pill = navigate); read-only pill in search clauses. Further consolidation into one component → D1. |
 | **R3**. Fix V3: `formatBlockLabel(block, ancestors)` everywhere | cross-cutting | not started | One helper, replace `contentToPlainText` calls in autocomplete, global search, sidebar. May need a server-side label-resolved query for surfaces that don't have ancestors locally. |
 | **R4**. Fix V4: `SidebarPinnedTree.PinnedNode` is a parallel row renderer | moderate | not started — sharpened 2026-09-24 | A sweep of every surface that can render a property definition confirmed it builds its own row (`BlockBullet` + `button.sidebar-pinned-title`) and never touches `getBlockRole`, `useBlockDecoration`, `listingRow` or `OutlineItem`. So a pinned property definition shows none of its affordances, and — unlike the six other paths the sweep found — this one cannot be fixed by threading a flag, because the surface never asks the primitive anything. Same shape as `TagsSection`, `TagView` and `.hoist-title`, all since deleted. |
-| **R5**. Fix V5: extract single breadcrumb primitive | moderate | not started | `BreadcrumbBar` with compact mode; folds in `references-entry-breadcrumb`. |
+| **R5**. Fix V5: extract single breadcrumb primitive | moderate | ✅ shipped 2026-10-06 | `components/Crumbs.tsx` (`CrumbTrail` with a compact form, `CrumbItem`, `EntryPath`) draws the page's trail and every References entry's path; `lib/paths.ts` is the one rule for what a path names. Shipped with `plans/library-out-of-paths.md`. |
 | **R6**. Fix V6: shared `<Chip>` primitive | minor | not started | Use in `block-tag`, `search-clause-chip`, date constant chip. |
 | **R7**. Fix V7: `UsedByTagsSubsection` mirrors row DOM | conditional | ✅ shipped 2026-09-23 | Its premise ("tags are not blocks") stopped being true when tags became blocks under the Tags anchor. `BlockReferences.usedByTags` returns `ReferenceEntry[]` and the panel renders it through `ReferenceSubsection` like every other group. |
 | **R8**. Fix V8: extract `<OutlinerShell>` so top-level views share the provider stack + canvas hooks | critical | ✅ shipped 2026-05-09 | New `components/outliner/OutlinerShell.tsx` owns Collapse/Portal/References/Selection/Outliner providers, marquee + selection-actions + outliner-shortcuts hooks, and (opt-in via `hoistedBlockId`) the row-drag DnD hook + overlay. Canvas hooks moved to sibling `canvasHooks.ts`. `Outliner` and `TagView` both wrap with it; TagView gains marquee, selection actions, references, portal, and keyboard shortcuts that were previously missing. DnD opt-out for TagView until tag-scoped drop semantics are designed. |

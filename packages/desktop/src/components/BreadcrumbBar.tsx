@@ -1,7 +1,5 @@
 import { ANCHOR_LABELS,
-  LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
-  NON_NAVIGABLE_ANCHOR_IDS,
   PROPERTIES_BLOCK_ID,
   SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
@@ -11,8 +9,8 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
-import { formatPropertyName } from '../lib/property-display.js'
-import { Icon } from './Icon.js'
+import { isLeftOutOfPaths } from '../lib/paths.js'
+import { CrumbItem, CrumbTrail } from './Crumbs.js'
 
 // The anchors' names, one map for the app (`@aleph/shared`).
 const ROOT_LABELS = ANCHOR_LABELS
@@ -68,40 +66,36 @@ function Crumb({ blockId, rootId, yearLabel, monthLabel, isTag = false, onClick 
     }
   }
 
-  return (
-    <button className="breadcrumb-crumb" onClick={onClick} title={label}>
-      {label.length > 30 ? label.slice(0, 30) + '…' : label}
-    </button>
-  )
+  return <CrumbItem label={label} onClick={onClick} />
 }
 
 interface BreadcrumbBarProps {
   // Stack of ancestor blockIds (bottom → top of hoist history).
   hoistStack: string[]
+  // Where the way you came starts in the stack: crumbs are drawn from here
+  // (docs/plans/library-out-of-paths.md, §1).
+  trailFrom: number
   // Root block id — label derived from ROOT_LABELS.
   rootId: string
   // Pops back to the ancestor at the given stack index.
   onNavigate: (index: number) => void
-  // When the hoisted block is an orphan property value, this is the
-  // property key (human-readable). Rendered as a non-clickable suffix so
-  // the user sees *where* the value lives.
-  propertyContext?: string | null
 }
 
-export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext }: BreadcrumbBarProps) {
+/**
+ * The trail above a page: the way you came through the outline, the Library
+ * and Pinned left out (`lib/paths.ts`). A jump (a link, Cmd+F, the graph, a
+ * pin) shows none.
+ */
+export function BreadcrumbBar({ hoistStack, trailFrom, rootId, onNavigate }: BreadcrumbBarProps) {
   const { navigateToSection } = useNavigationContext()
-  // ROOT and SCHEMA are left out of every path (the outliner roots at Tags or
-  // Properties). Filter them out defensively in case one leaks through the
-  // navigation stack — but preserve the original index so onNavigate still
-  // pops the correct ancestor from `hoistStack`.
-  //
   // A tag's or a property's page names its section first, Schema › Tags,
   // where the Schema switcher used to say it (2026-10-05). The crumb opens
-  // the section where it lands, on Tags.
+  // the section where it lands, on Tags. Each crumb keeps its index in the
+  // stack, so onNavigate pops the right ancestor.
   const inSchema = rootId === TAGS_BLOCK_ID || rootId === PROPERTIES_BLOCK_ID
   const visible = hoistStack
     .map((blockId, index) => ({ blockId, index }))
-    .filter((c) => !NON_NAVIGABLE_ANCHOR_IDS.has(c.blockId))
+    .filter((c) => c.index >= trailFrom && !isLeftOutOfPaths(c.blockId))
 
   // When the breadcrumb walks the calendar tree, fetch the year and month
   // blocks once here so the day-node crumb (index 3 in stack) can render as
@@ -112,53 +106,31 @@ export function BreadcrumbBar({ hoistStack, rootId, onNavigate, propertyContext 
   const { block: yearBlock } = useBlock(yearBlockId ?? '')
   const { block: monthBlock } = useBlock(monthBlockId ?? '')
 
-  if (visible.length === 0 && !propertyContext) return null
+  if (visible.length === 0) return null
 
   return (
-    <nav className="breadcrumb-bar">
-      {inSchema && visible.length > 0 && (
-        <span className="breadcrumb-segment">
-          <button
-            className="breadcrumb-crumb"
-            onClick={() => navigateToSection('schema', { resetToRoot: true })}
-            title={ROOT_LABELS[SCHEMA_BLOCK_ID]}
-          >
-            {ROOT_LABELS[SCHEMA_BLOCK_ID]}
-          </button>
-          <span className="breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
-        </span>
+    <CrumbTrail>
+      {inSchema && (
+        <CrumbItem
+          label={ROOT_LABELS[SCHEMA_BLOCK_ID] ?? 'Schema'}
+          onClick={() => navigateToSection('schema', { resetToRoot: true })}
+        />
       )}
       {visible.map((c) => {
         // Calendar day node lives at hoistStack[3]: Days > year > month > day.
         const isDayCrumb = isCalendar && c.index === 3
         return (
-          <span key={c.index} className="breadcrumb-segment">
-            <Crumb
-              blockId={c.blockId}
-              rootId={rootId}
-              yearLabel={isDayCrumb ? yearBlock?.content ?? null : null}
-              monthLabel={isDayCrumb ? monthBlock?.content ?? null : null}
-              isTag={hoistStack[c.index - 1] === TAGS_BLOCK_ID}
-              onClick={() => onNavigate(c.index)}
-            />
-            <span className="breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
-          </span>
+          <Crumb
+            key={c.index}
+            blockId={c.blockId}
+            rootId={rootId}
+            yearLabel={isDayCrumb ? yearBlock?.content ?? null : null}
+            monthLabel={isDayCrumb ? monthBlock?.content ?? null : null}
+            isTag={hoistStack[c.index - 1] === TAGS_BLOCK_ID}
+            onClick={() => onNavigate(c.index)}
+          />
         )
       })}
-      {propertyContext && (
-        <span className="breadcrumb-segment">
-          {(() => {
-            const label = formatPropertyName(propertyContext)
-            const truncated = label.length > 30 ? label.slice(0, 30) + '…' : label
-            return (
-              <span className="breadcrumb-crumb breadcrumb-crumb--static" title={label}>
-                {truncated}
-              </span>
-            )
-          })()}
-          <span className="breadcrumb-sep"><Icon name="chevron_right" size={12} /></span>
-        </span>
-      )}
-    </nav>
+    </CrumbTrail>
   )
 }

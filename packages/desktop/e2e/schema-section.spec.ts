@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 
-const crumbs = (page: Page) => page.locator('.breadcrumb-bar .breadcrumb-crumb')
+const crumbs = (page: Page) => page.locator('.breadcrumb-bar .crumb')
 
 async function hoist(page: Page, rowText: RegExp) {
   await page

@@ -65,6 +65,7 @@ import {
   batchTaggedCounts,
   batchUnlistedPlacements,
   buildAncestorPaths,
+  pathParentId,
   countBlockMentions,
   stripOrgLinks,
 } from './placements.js'
@@ -1026,7 +1027,9 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
 
   // Batch-walk ancestor chains for breadcrumb display. Reuses the same
   // helper that powers the references panel breadcrumbs.
-  const parentIds = items.map((i) => i.placement.parentId)
+  // Where each node lives, past its Library entry or pin
+  // (docs/plans/library-out-of-paths.md, §3).
+  const parentIds = items.map((i) => pathParentId(ctx, i.block.id, i.placement.parentId))
   const ancestorMap = buildAncestorPaths(ctx, parentIds)
 
   for (const item of items) {
@@ -1040,7 +1043,7 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
       item.tags = tags
       tagMap.delete(item.block.id)
     }
-    const pid = item.placement.parentId
+    const pid = pathParentId(ctx, item.block.id, item.placement.parentId)
     if (pid !== null && pid !== undefined) {
       const entries = ancestorMap.get(pid)
       if (entries !== undefined) {
@@ -1916,13 +1919,13 @@ export function getBlocksByTag(ctx: Ctx, tag: string): ReferenceEntry[] {
     }
   })
 
-  const parentIds = rows.map((r) => r.placement.parentId)
+  const parentIds = rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId))
   const ancestorMap = buildAncestorPaths(ctx, parentIds)
 
   const unlisted = batchUnlistedPlacements(ctx, rows.map((r) => r.block.id))
   return rows.map(({ block, placement, placementCount, referenceCount }) => {
     const total = referenceCount + countBlockMentions(ctx, block.id) - (unlisted.get(block.id) ?? 0)
-    const pid = placement.parentId
+    const pid = pathParentId(ctx, block.id, placement.parentId)
     const ancestors: AncestorEntry[] =
       pid !== null && pid !== undefined ? [...(ancestorMap.get(pid) ?? [])] : []
     return {

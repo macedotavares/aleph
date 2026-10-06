@@ -1,4 +1,4 @@
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
+import { HOME_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { SuggestionRow } from '../SuggestionRow.js'
 import { PickerPopover, type PickerItem } from './PickerPopover.js'
@@ -17,8 +17,8 @@ const DEFAULTS: PickerItem[] = [
 /**
  * The `move to…` picker: the shared `PickerPopover` over every block, with
  * Today and Home offered first, then the blocks edited most recently. A block can't go under itself, a
- * descendant, the parent it is already in, an anchor other than Home, the
- * Library (it files itself, O7), or a search node, whose children are its
+ * descendant, the parent it is already in, an anchor other than Home (the
+ * Library files itself, O7, and `searchBlockItems` never offers it), or a search node, whose children are its
  * results. With several
  * blocks (a selection, O3) none of them nor anything under them is offered.
  */
@@ -40,7 +40,6 @@ export function MoveToPicker({
   const allowed = (h: BlockWithPlacement): boolean => {
     const id = h.block.id
     if (moving.has(id) || id === parentId) return false
-    if (id === LIBRARY_BLOCK_ID) return false
     if (h.block.kind === 'search') return false
     return !(h.ancestors ?? []).some((a) => moving.has(a.blockId))
   }

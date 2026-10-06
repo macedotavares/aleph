@@ -51,14 +51,12 @@ import {
 } from './properties-anchor.js'
 
 /**
- * Path used to render the breadcrumb bar above a hoisted block.
+ * The place a page opens a block through when it was reached with no "from"
+ * (docs/plans/library-out-of-paths.md, §1).
  *
  * `ancestors` is the same list `getBlockAncestors` returns (root → parent,
- * ROOT trimmed). `propertyContext` is set when the block has no placement
- * of its own and is reached via a property value: in that case the
- * breadcrumbs walk to the *owner* of the property field, and the property
- * key is shown as a non-clickable suffix so the user can see where the
- * value lives.
+ * ROOT trimmed). A block with no placement of its own, reached through a
+ * property value, opens under the *owner* of the property field.
  *
  * Not in `@aleph/shared` — the renderer declares its own copy in
  * `src/lib/tauri.ts`. Field names match it exactly.
@@ -72,7 +70,6 @@ export interface BlockBreadcrumbs {
    * instead of doing N+1 follow-up fetches.
    */
   ancestorEntries: AncestorEntry[]
-  propertyContext: string | null
 }
 
 function isAnchorId(id: string): boolean {
@@ -1218,6 +1215,14 @@ export function stripOrgLinks(content: string): string {
 const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
 
 /**
+ * The order a path shown beside a node walks (docs/plans/library-out-of-paths.md,
+ * §3): where the user put it, the oldest such place first, then the Library,
+ * and Favorites last of all. Display only: the canonical order above still
+ * decides the home placement, links and a jump's stack.
+ */
+const LOCATION_ORDER = `(parent_id = '${FAVORITES_BLOCK_ID}') ASC, (parent_id = '${LIBRARY_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
+
+/**
  * Every placed block's canonical parent, in one query: what
  * `pickCanonicalPlacement` answers for one block, for all of them. A root
  * placement's parent is null.
@@ -1313,6 +1318,23 @@ export function isWholeWordMatch(haystack: string, needle: string): boolean {
 }
 
 /**
+ * Where the path above a listed node starts: its placement's parent, unless
+ * that is the node's Library entry or its pin, which are no place
+ * (docs/plans/library-out-of-paths.md, §3). Then where the node lives, if it
+ * lives anywhere else.
+ */
+export function pathParentId(ctx: Ctx, blockId: string, parentId: string | null): string | null {
+  if (parentId !== LIBRARY_BLOCK_ID && parentId !== FAVORITES_BLOCK_ID) return parentId
+  const lives = statement(
+    ctx.db,
+    `SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL
+       AND parent_id NOT IN (SELECT block_id FROM trash) ORDER BY ${LOCATION_ORDER} LIMIT 1`,
+    { pluck: true },
+  ).get(blockId) as string | undefined
+  return lives ?? parentId
+}
+
+/**
  * Build ancestor breadcrumb paths for a set of placement parent ids.
  * Returns a map from parent_id → AncestorEntry[] (root → parent order).
  */
@@ -1320,12 +1342,17 @@ export function buildAncestorPaths(
   ctx: Ctx,
   parentIds: (string | null)[],
 ): Map<string, AncestorEntry[]> {
-  // Each ancestor's canonical parent, so the breadcrumb walks the same trail
-  // whichever clone the entry points to. Looked up as the walk climbs, one
-  // indexed query per ancestor: loading every placement to draw twenty
-  // breadcrumbs took 100 ms at 100,000 blocks (S3, docs/plans/s3-search-box.md).
+  // Each ancestor's parent where it lives, so the breadcrumb walks the same
+  // trail whichever clone the entry points to, and names a node's place
+  // outside the Library when it has one (LOCATION_ORDER). A trashed parent is
+  // no place. Looked up as the walk climbs, one indexed query per ancestor:
+  // loading every placement to draw twenty breadcrumbs took 100 ms at 100,000
+  // blocks (S3, docs/plans/s3-search-box.md).
   const parentStmt = ctx.db
-    .prepare(`SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY ${CANONICAL_ORDER} LIMIT 1`)
+    .prepare(
+      `SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL
+         AND parent_id NOT IN (SELECT block_id FROM trash) ORDER BY ${LOCATION_ORDER} LIMIT 1`,
+    )
     .pluck()
   const parentMap = new Map<string, string | undefined>()
   const parentOf = (id: string): string | undefined => {
@@ -1690,12 +1717,13 @@ export function getBlockReferences(
   // Mentions and property entries breadcrumb to their placement.parentId.
   // Cloned-in entries breadcrumb to the *grandparent* — the parent's own
   // canonical placement parent — since the parent itself is rendered as
-  // an OutlineItem below the breadcrumb.
+  // an OutlineItem below the breadcrumb. A Library entry or a pin there
+  // starts the path where the node lives instead (`pathParentId`).
   const allParentIds: (string | null)[] = [
-    ...mentionsPage.map((r) => r.placement.parentId),
-    ...parentsPage.map((p) => p.grandparentId),
+    ...mentionsPage.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
+    ...parentsPage.map((p) => pathParentId(ctx, p.parentBlock.id, p.grandparentId)),
     ...propGroups.flatMap(([, , rows]) =>
-      paginate(rows, propertyOffset, propertyLimit).map((r) => r.placement.parentId),
+      paginate(rows, propertyOffset, propertyLimit).map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
     ),
   ]
 
@@ -1703,7 +1731,7 @@ export function getBlockReferences(
 
   // --- 6. Assemble result ---
   const toRefEntry = (fts: FtsRow, ancestors: Map<string, AncestorEntry[]>): ReferenceEntry => {
-    const pid = fts.placement.parentId
+    const pid = pathParentId(ctx, fts.block.id, fts.placement.parentId)
     const anc = (pid !== null ? ancestors.get(pid) : undefined) ?? []
     return {
       block: fts.block,
@@ -1717,7 +1745,7 @@ export function getBlockReferences(
   const mentionedIn: ReferenceEntry[] = mentionsPage.map((r) => toRefEntry(r, ancestorMap))
 
   const clonedIn: ClonedInEntry[] = parentsPage.map((p) => {
-    const gid = p.grandparentId
+    const gid = pathParentId(ctx, p.parentBlock.id, p.grandparentId)
     const anc = (gid !== null ? ancestorMap.get(gid) : undefined) ?? []
     return {
       parentBlock: p.parentBlock,
@@ -1732,7 +1760,7 @@ export function getBlockReferences(
   const appearsAsProperty: PropertyReferenceGroup[] = propGroups.map(([name, pid, rows]) => {
     const total = rows.length
     const entries: ReferenceEntry[] = paginate(rows, propertyOffset, propertyLimit).map((pr) => {
-      const parentId = pr.placement.parentId
+      const parentId = pathParentId(ctx, pr.block.id, pr.placement.parentId)
       const anc = (parentId !== null ? ancestorMap.get(parentId) : undefined) ?? []
       return {
         block: pr.block,
@@ -1938,7 +1966,7 @@ export function getUnlinkedMentions(
   // 5. Build ancestor paths
   const ancestorMap = buildAncestorPaths(
     ctx,
-    page.map((r) => r.placement.parentId),
+    page.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
   )
 
   // One FTS query for the whole page instead of one per entry.
@@ -1953,7 +1981,7 @@ export function getUnlinkedMentions(
       candidate.referenceCount +
       (pageMentionCounts.get(candidate.block.id) ?? 0) -
       (pageUnlisted.get(candidate.block.id) ?? 0)
-    const pid = candidate.placement.parentId
+    const pid = pathParentId(ctx, candidate.block.id, candidate.placement.parentId)
     const anc = (pid !== null ? ancestorMap.get(pid) : undefined) ?? []
     return {
       block: candidate.block,
@@ -2060,7 +2088,6 @@ export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs
     return {
       ancestors,
       ancestorEntries: fetchAncestorEntries(ctx, ancestors),
-      propertyContext: null,
     }
   }
 
@@ -2069,17 +2096,16 @@ export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs
   // that was created inline in a property field (no Library placement).
   const ownerRow = rawGet(
     ctx,
-    `SELECT bp.block_id, bp.key
+    `SELECT bp.block_id
              FROM block_property_values bpv
              JOIN block_properties bp ON bp.id = bpv.property_id
              WHERE bpv.ref_block_id = ?
              LIMIT 1`,
     blockId,
-  ) as [string, string] | undefined
+  ) as [string] | undefined
 
   if (ownerRow !== undefined) {
     const ownerId = ownerRow[0]
-    const propertyKey = ownerRow[1]
     const ownerTrashed =
       (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', ownerId) ??
         0) !== 0
@@ -2089,12 +2115,11 @@ export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs
       return {
         ancestors: breadcrumbs,
         ancestorEntries: fetchAncestorEntries(ctx, breadcrumbs),
-        propertyContext: propertyKey,
       }
     }
   }
 
-  return { ancestors: [], ancestorEntries: [], propertyContext: null }
+  return { ancestors: [], ancestorEntries: [] }
 }
 
 // --- pinned (Favorites) — sidebar quick-access -----------------------------

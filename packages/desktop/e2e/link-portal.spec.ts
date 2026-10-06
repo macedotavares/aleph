@@ -58,3 +58,24 @@ test('a link in a References entry opens its portal there', async () => {
     await ws.close()
   }
 })
+
+test('a row hoisted from inside a portal opens with no trail, and Back returns', async () => {
+  // A portal shows a link's target, so opening anything in it is a jump, as
+  // the link's click is (docs/plans/library-out-of-paths.md, §1).
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const host = page.locator('.outline-item-row', { hasText: /^Host/ }).first()
+    await host.locator('.inline-link', { hasText: 'Alpha' }).click({ modifiers: ['Alt'] })
+    const child = page.locator('.portal-view .outline-item-row', { hasText: 'alpha child' }).first()
+    await child.locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('alpha child')
+    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+    await page.keyboard.press('Meta+BracketLeft')
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await expect(page.locator('.section-title', { hasText: 'Home' })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})

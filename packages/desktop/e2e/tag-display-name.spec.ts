@@ -24,7 +24,7 @@ const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8
 
 async function gotoTagsRoot(page: Page) {
   await gotoSection(page, 'Tags')
-  const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
+  const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Tags' }).first()
   if ((await crumb.count()) > 0) {
     await crumb.click()
     await page.waitForTimeout(500)

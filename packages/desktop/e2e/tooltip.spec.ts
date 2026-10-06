@@ -59,14 +59,14 @@ test('a title that repeats text shown in full stays off', async () => {
     }
 
     const tip = page.locator('.app-tooltip')
-    const short = page.locator('.breadcrumb-crumb', { hasText: 'Alpha' })
+    const short = page.locator('.breadcrumb-bar .crumb', { hasText: 'Alpha' })
     await expect(short).toHaveAttribute('title', 'Alpha')
     await short.hover()
     await page.waitForTimeout(900)
     await expect(tip).toHaveCount(0)
 
     await page.mouse.move(600, 400)
-    const cut = page.locator('.breadcrumb-crumb', { hasText: 'A heading' })
+    const cut = page.locator('.breadcrumb-bar .crumb', { hasText: 'A heading' })
     await cut.hover()
     await expect(tip).toHaveText(LONG)
   } finally {

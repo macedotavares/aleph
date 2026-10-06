@@ -13,10 +13,10 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { createBlock, createLinkTarget, getPlaceCount, getReferenceCount } from './blocks.js'
+import { createBlock, createLinkTarget, getPlaceCount, getReferenceCount, searchBlocks } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
-import { convertToClone, getBlockReferences, getChildren, isClonePlacement, pinBlock, reifyPlacementToWrapper } from './placements.js'
+import { buildAncestorPaths, convertToClone, getBlockReferences, getChildren, isClonePlacement, pinBlock, reifyPlacementToWrapper } from './placements.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
@@ -247,6 +247,87 @@ describe('a clone made by an @-mention', () => {
       expect(deleteRendering(ctx, placementUnder(ctx, DORA, HOME))).toMatchObject({ kind: 'detached' })
       expect(inLibrary(ctx, DORA)).toBe(true)
       expect(isClonePlacement(ctx, placementUnder(ctx, DORA, meeting))).toBe(true)
+    })
+  })
+})
+
+// docs/plans/library-out-of-paths.md, §5.
+describe('a pin goes with the node\'s last place', () => {
+  const FAVORITES = '00000000-0000-0000-0000-000000000006'
+  const pinned = (ctx: Ctx, blockId: string) => placementUnder(ctx, blockId, FAVORITES) !== undefined
+
+  it('takes the pin off a tagged node left in the Library alone, and says so for the undo', () => {
+    withCtx(ctx => {
+      const pin = pinBlock(ctx, CAROL)
+      const done = deleteRendering(ctx, placementUnder(ctx, CAROL, HOME))
+      expect(done).toEqual({ kind: 'detached', isReference: false, unpinned: { placementId: pin.id, position: pin.position } })
+      expect(pinned(ctx, CAROL)).toBe(false)
+      expect(placementUnder(ctx, CAROL, LIBRARY)).toBeDefined()
+    })
+  })
+
+  it('keeps the pin while another place remains', () => {
+    withCtx(ctx => {
+      pinBlock(ctx, ALICE)
+      expect(deleteRendering(ctx, placementUnder(ctx, ALICE, HOME))).toMatchObject({ kind: 'detached', unpinned: null })
+      expect(pinned(ctx, ALICE)).toBe(true)
+    })
+  })
+
+  it('files an untagged link target in the Library once the pin is off', () => {
+    withCtx(ctx => {
+      const meeting = idOf(ctx, 'Meeting')
+      createBlock(ctx, `ask [[id:${DORA}][Dora]]`, null, HOME, 'zz')
+      pinBlock(ctx, DORA)
+      deleteRendering(ctx, placementUnder(ctx, DORA, HOME))
+      expect(pinned(ctx, DORA)).toBe(true)
+      const done = deleteRendering(ctx, placementUnder(ctx, DORA, meeting))
+      expect(done).toMatchObject({ kind: 'detached', unpinned: { position: expect.any(String) } })
+      expect(pinned(ctx, DORA)).toBe(false)
+      expect(placementUnder(ctx, DORA, LIBRARY)).toBeDefined()
+    })
+  })
+
+  it('leaves the pin of a node the delete trashes to the trash, as before', () => {
+    withCtx(ctx => {
+      const plain = createBlock(ctx, 'a passing thought', null, HOME, 'zz').block.id
+      pinBlock(ctx, plain)
+      expect(deleteRendering(ctx, placementUnder(ctx, plain, HOME))).toEqual({ kind: 'trashed' })
+    })
+  })
+})
+
+// docs/plans/library-out-of-paths.md, §3.
+describe('a path shown beside a node', () => {
+  const path = (ctx: Ctx, parentId: string) => buildAncestorPaths(ctx, [parentId]).get(parentId)?.map(a => a.blockId)
+
+  it('walks through the place outside the Library, where the user put the node', () => {
+    withCtx(ctx => {
+      // Alice is in Home and has her Library entry: her child reads Home › Alice.
+      expect(path(ctx, ALICE)).toEqual([HOME, ALICE])
+    })
+  })
+
+  it('walks through the Library when that is the only place', () => {
+    withCtx(ctx => {
+      const made = createLinkTarget(ctx, 'Zeferino')
+      expect(path(ctx, made.block.id)).toEqual([LIBRARY, made.block.id])
+    })
+  })
+
+  it("starts a search hit's path where the node lives, past its Library entry", () => {
+    withCtx(ctx => {
+      const hit = searchBlocks(ctx, 'Carol').find(h => h.block.id === CAROL)
+      // The hit is still her canonical row, the Library entry; its path is Home.
+      expect(hit?.placement.parentId).toBe(LIBRARY)
+      expect(hit?.ancestors?.map(a => a.blockId)).toEqual([HOME])
+    })
+  })
+
+  it('never walks through a pin', () => {
+    withCtx(ctx => {
+      pinBlock(ctx, CAROL)
+      expect(path(ctx, CAROL)).toEqual([HOME, CAROL])
     })
   })
 })

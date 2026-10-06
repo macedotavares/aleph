@@ -740,10 +740,6 @@ export interface BlockBreadcrumbs {
   // as "Friday, 8 May" from its Calendar > year > month chain via
   // `formatBlockLabel`) read this instead of doing N+1 follow-up fetches.
   ancestorEntries: AncestorEntry[]
-  // Set only when the block has no placement of its own and is reached via
-  // a property value. The property key is shown as a non-clickable suffix
-  // in the breadcrumb bar so the user can see *where* the orphan value lives.
-  propertyContext: string | null
 }
 
 export async function getBlockBreadcrumbs(blockId: string): Promise<BlockBreadcrumbs> {

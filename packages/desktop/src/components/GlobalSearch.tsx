@@ -5,7 +5,6 @@ import { useSearchMatches } from '../hooks/useSearchMatches.js'
 import { MIN_MEANING_CHARS, useSemanticSearch, useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { localDataService } from '../services/local-data-service.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { isModKey } from '../lib/keys.js'
@@ -34,7 +33,7 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
   // The scrim, and the field on it, fade out together.
   const backdropRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(backdropRef)
-  const { navigateToBlock, navigateToTag } = useNavigationContext()
+  const { jumpToBlock, navigateToTag } = useNavigationContext()
 
   const matches = useSearchMatches(query)
   const matchIds = useMemo(() => matches.map((r) => r.block.id), [matches])
@@ -76,16 +75,12 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
           return
         }
       }
-      // Single call covers both real placements and orphan property-value
-      // blocks: the latter come back with ancestors walked through the
-      // property's owner plus a propertyContext suffix the breadcrumb bar
-      // surfaces.
-      const breadcrumbs = await localDataService.getBlockBreadcrumbs(id)
-      if (breadcrumbs.ancestors.length === 0) return
-      navigateToBlock(id, breadcrumbs.ancestors, breadcrumbs.propertyContext)
+      // A result is a jump: the node where it lives, with no trail
+      // (docs/plans/library-out-of-paths.md, §1).
+      await jumpToBlock(id)
       onClose()
     },
-    [navigateToBlock, navigateToTag, onClose],
+    [jumpToBlock, navigateToTag, onClose],
   )
 
   // Cmd+Enter: a link to the result, at the caret of the row being edited.

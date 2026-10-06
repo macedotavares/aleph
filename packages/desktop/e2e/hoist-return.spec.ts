@@ -36,10 +36,10 @@ async function hoistAndReturn(page: Page, id: string, name: string, by: 'bullet'
     await page.keyboard.press('Meta+Period')
   }
   await expect(page.locator('.hoist-title')).toHaveText(name)
-  await expect(page.locator('.breadcrumb-crumb', { hasText: 'Library' })).toHaveCount(0)
+  await expect(page.locator('.breadcrumb-bar .crumb', { hasText: 'Library' })).toHaveCount(0)
 
   // One level up: the page the hoist came from.
-  await page.locator('.breadcrumb-crumb').last().click()
+  await page.locator('.breadcrumb-bar .crumb').last().click()
   await expect(page.locator('.hoist-title')).toHaveCount(0)
   await expect(row(page, id)).toBeVisible()
   await expect(page.locator('.library-filter')).toHaveCount(0)

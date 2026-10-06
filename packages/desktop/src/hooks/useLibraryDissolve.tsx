@@ -50,7 +50,7 @@ export function useLibraryDissolve(): {
       title={
         pending.labels.length === 1
           ? `Delete “${pending.labels[0] || 'Untitled'}”?`
-          : `Delete ${pending.labels.length} Library nodes?`
+          : `Delete ${pending.labels.length} nodes?`
       }
       body={<LibraryDeleteWarning count={pending.labels.length} usage={pending.usage} />}
       confirmLabel="Delete"

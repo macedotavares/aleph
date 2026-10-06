@@ -39,7 +39,7 @@ async function expand(page: Page, text: string) {
  */
 async function gotoTagsRoot(page: Page) {
   await gotoSection(page, 'Tags')
-  const crumb = page.locator('.breadcrumb-crumb', { hasText: 'Tags' }).first()
+  const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Tags' }).first()
   if (await crumb.count() > 0) {
     await crumb.click()
     await page.waitForTimeout(500)

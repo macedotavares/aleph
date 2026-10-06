@@ -1,25 +1,11 @@
 import type { AncestorEntry } from '@aleph/shared'
-import { ANCHOR_LABELS,
-  DAYS_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
-  PROPERTIES_BLOCK_ID,
-  TAGS_BLOCK_ID,
-} from '@aleph/shared'
-import { contentToPlainText } from '../lib/render-links.js'
+import { pathCrumbs } from '../lib/paths.js'
 import { TagChip } from './TagChip.js'
 
-// The anchors' names, one map for the app (`@aleph/shared`).
-const ROOT_LABELS = ANCHOR_LABELS
-
-function ancestorLabel(entry: AncestorEntry): string {
-  const label = ROOT_LABELS[entry.blockId]
-  if (label) return label
-  return contentToPlainText(entry.content || '').trim() || '…'
-}
-
 function buildBreadcrumb(ancestors: AncestorEntry[]): string {
-  if (ancestors.length === 0) return ''
-  const labels = ancestors.map(ancestorLabel)
+  // The rule every path follows (`lib/paths.ts`): no Library, no Pinned.
+  const labels = pathCrumbs(ancestors).map((c) => c.label)
+  if (labels.length === 0) return ''
   const joined = labels.join(' › ')
   if (joined.length <= 60) return joined
   // Drop middle crumbs first — the rightmost (immediate parent) is the

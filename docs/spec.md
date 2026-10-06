@@ -403,7 +403,7 @@ results, a tag's `Fields`, a hoisted page, the graph's preview. What differs
 by context is a decoration keyed off the block's kind and where it sits. A
 parallel component for a special case is a refactor signal.
 `docs/architecture-audit.md` tracks the exceptions left (the hoisted title,
-the sidebar's pinned tree, two breadcrumb primitives). Phase 2's read-only
+the sidebar's pinned tree). Phase 2's read-only
 SwiftUI outline is a documented exception.
 
 ### 3.12 Standing Invariants
@@ -2239,7 +2239,8 @@ the text after that `@`.
 - **Search**: a prefix match on block text, or a substring of a tag name;
   newest edit first, 20 results, clones folded into their node, the trashed
   left out. It waits 150 ms after a key. Each result shows its title, tags
-  and a breadcrumb. An empty query shows none.
+  and a breadcrumb to where it lives, never through the Library or Pinned
+  (§11.12). An empty query shows none.
 - **The list** starts with "+ Create "<query>"" ("+ Create new block" when
   nothing is typed, named "Untitled"), then the results, or "No results".
 - **Keys**: ↑/↓ move, ↑ from the first result reaches Create; Enter picks,
@@ -2299,23 +2300,36 @@ on a pill, a References entry, a global search result, a tag chip (its page),
 a pinned item. Anchors don't hoist. **Ways out**: Cmd+Shift+. up a level, a
 breadcrumb, Back.
 
-**The breadcrumbs** start at the section's anchor ("Home", "Calendar",
-"Library", "Tags", "Properties"); Root and Schema are never shown, and the
-hoisted block is the title and has no crumb. Crumbs are cut at 30 characters,
-with the full label in a tooltip only when cut. Days read "Friday, 1 May",
-tags read with spaces. At a section's root there is no bar and it takes no
-space.
+**The breadcrumbs are the way you came** through the outline
+(`docs/plans/library-out-of-paths.md`, since 2026-10-06). A hoist from a row
+continues the page's trail with the row's path; Cmd+. reads it from the rows
+around the focused one. A References entry's crumb, or a hoist under the
+entry, takes the path the entry showed. A gesture with no "from" in the
+outline is a jump, and its page has no breadcrumbs: a pill or link, a value's
+bullet, Cmd+F, the graph, a pin, a node picked in a search clause, a row in
+a link's Alt+click peek, Cmd+. with no row. Two frames stay on a jump: a year, month or day keeps Calendar ›
+year › month, and a tag's or a property's page keeps Schema › Tags or Schema
+› Properties. After the title's Move to…, the trail is the path to where the
+block went.
 
-**The path remembers where you came from.** A hoist keeps the path of the row
-it came from, or the path a References entry names; Cmd+. reads it from the
-rows around the focused one. The node's home path is used when no row is
-behind the hoist, for a value with no place of its own, and for a pill click.
-Unhoisting returns along the path, and the title flies back into its row (a
-FLIP on a spring that looks settled at 220 ms, both ways; under reduced
-motion it appears). The text leaves from the words it was and grows or
-shrinks to its new size on the way, above the rows it crosses. Whether the
-trail should mean where you came from or where the node lives, in every case,
-is an open question.
+The trail never names the Library or Pinned: the Library is a page of the
+profile menu, and Pinned is the sidebar's. A node hoisted from the Library
+page has no crumb for it; Root and Schema are never shown either. The hoisted
+block is the title and has no crumb. Crumbs are cut at 30 characters, with
+the full label in a tooltip only when cut. Days read "Friday, 1 May", tags
+read with spaces. At a section's root, and on a jump, there is no bar and it
+takes no space.
+
+Unhoisting returns along the trail, to the Library page for a node hoisted
+from it, and the title flies back into its row (a FLIP on a spring that looks
+settled at 220 ms, both ways; under reduced motion it appears). The text
+leaves from the words it was and grows or shrinks to its new size on the way,
+above the rows it crosses. On a page with no trail, Cmd+Shift+. goes Back.
+
+Behind the trail, a jump opens the node through its home path, so the
+title's row menu acts on its home placement as before, and References lists
+every place, the one the page sits on included. A jump into a node the
+Library files marks no section in the sidebar or the profile menu.
 
 **The title is a row** for ↑/↓, with the row's menu, Alt+Enter for its note,
 Cmd+Enter and `[] ` for a checkbox, and the # menu. Enter does nothing there
@@ -2325,7 +2339,9 @@ and a paste stays on one line. It is its own renderer today (audit R12).
 through the views visited this session: sections, Schema segments, graph
 focus, hoisted blocks. A new visit clears Forward. Each step back or forward
 returns the page to where it was scrolled (since 2026-10-05). Clicking a
-section in the sidebar returns to the last view you had there.
+section in the sidebar returns to the last view you walked to there: a jump
+is no visit, so the profile menu's Library opens the Library after a link
+opened a tagged node.
 
 **The Calendar** titles its levels (§6.4). A day adds Previous day, Today,
 Next day and the date picker.
@@ -2364,8 +2380,10 @@ Groups, each a disclosure with a count, in order:
    node's text in blocks that don't link to it yet, each with "Link this".
    A tag and a definition have none: their names are schema.
 
-Each entry is a clickable breadcrumb above the full row, editable. Entries
-start collapsed, can't be dragged or indented, and don't show as pills. A
+Each entry is a clickable breadcrumb above the full row, editable. The
+breadcrumb says where the entry lives: a node filed in the Library reads its
+place outside it, and a path never names the Library or Pinned (the same
+rule as every path, §11.12). Entries start collapsed, can't be dragged or indented, and don't show as pills. A
 double-click on an entry's bullet hoists along its path. Each group shows 20
 entries at a time, with "Show more…".
 
@@ -2517,12 +2535,15 @@ view is not built.
 - **The workspace switcher** at the top (§4.2): the workspace's name, and a
   menu of recent workspaces.
 - **Sections**: Home, Calendar (with "Go to Today" beside it when you are
-  elsewhere), Graph. Each remembers the last view you had in it.
+  elsewhere), Graph. Each remembers the last view you walked to in it
+  (§11.12).
 - **Pinned**, when anything is pinned: a tree of pinned blocks, collapsed by
   default; a pinned search node lists its live results. "Pin to sidebar" in
   the row menu adds one, and a right-click unpins it. A pin is a placement
-  under the Favorites anchor, and never counts as a place (§7.1). Reordering
-  pins by dragging waits on audit item R4.
+  under the Favorites anchor, and never counts as a place (§7.1). A pin
+  opens its node with no breadcrumbs (§11.12). Deleting a node's last place
+  outside the Library takes its pin too, in the same undo step (since
+  2026-10-06). Reordering pins by dragging waits on audit item R4.
 
 It resizes from 180 to 420 px (default 220), and hides and shows from the
 titlebar. Its icons take the accent; the selected row gets a fill and a

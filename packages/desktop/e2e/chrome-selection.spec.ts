@@ -30,8 +30,8 @@ test('chrome takes no selection; rows, the title and fields do', async () => {
       page.locator(selector).first().evaluate((el) => getComputedStyle(el).userSelect)
     for (const chrome of [
       '.sidebar-workspace-trigger-name',
-      '.breadcrumb-crumb',
-      '.references-entry-breadcrumb-crumb',
+      '.breadcrumb-bar .crumb',
+      '.crumbs--compact .crumb',
       '.sidebar-item-label',
     ]) {
       expect(await userSelect(chrome), chrome).toBe('none')

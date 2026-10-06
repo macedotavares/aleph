@@ -34,15 +34,40 @@ test('Home returns to its own view of a node a link opened from the Library', as
     await expect(page.locator('.hoist-title')).toHaveText('José Silva')
     await expect(crumbs).toContainText('Home')
 
+    // The link is a jump: no trail, and no section lit for a node the
+    // Library files (docs/plans/library-out-of-paths.md).
     await gotoSection(page, 'Calendar')
     await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText('José Silva')
-    await expect(crumbs).toContainText('Library')
+    await expect(crumbs).toHaveCount(0)
+    await expect(page.locator('.sidebar-item--active')).toHaveCount(0)
 
     await page.locator('.sidebar-item', { hasText: 'Home' }).first().click()
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
     await expect(crumbs).toContainText('Home')
     await expect(crumbs).not.toContainText('Library')
+  } finally {
+    await ws.close()
+  }
+})
+
+// Your steps from TASKS.md (Outliner, 2026-10-05): a tagged node created in
+// Home, linked from today. Its page opens with no Library in the
+// breadcrumbs, and Back returns to today.
+test('a link to a tagged node opens it with no trail, and Back returns to today', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Calendar')
+    await page.locator('.inline-link', { hasText: 'José Silva' }).first().click()
+    await expect(page.locator('.hoist-title')).toHaveText('José Silva')
+    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+    // References lists every place, Home's included: the page came through none.
+    await expect(page.locator('.references-section')).toContainText('Home')
+
+    await page.keyboard.press('Meta+BracketLeft')
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await expect(page.locator('.inline-link', { hasText: 'José Silva' }).first()).toBeVisible()
   } finally {
     await ws.close()
   }
