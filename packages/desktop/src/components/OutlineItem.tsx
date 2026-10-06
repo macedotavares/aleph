@@ -93,6 +93,9 @@ import { codeFromPrefix, unmakeEmptyCode } from '../services/code-block.js'
 // Every anchor: none is ever merged away, deleted or turned into something else.
 const PROTECTED_IDS = ANCHOR_BLOCK_IDS
 
+// The children of a row whose surface shows none, one array for every render.
+const NO_ROWS: never[] = []
+
 // Refcount of OutlineItem mounts per placement.id. Used by the
 // portal-cleanup effect below to distinguish a real unmount of the
 // last copy (where we want to close the portal under this host) from
@@ -519,10 +522,11 @@ export function OutlineItem({
   // the recursion is cut.
   const expansionDepth = useExpansionDepth()
   const expansionAllowed = expansionDepth < MAX_EXPANSION_DEPTH
-  // `belowSlots` is read here — it shipped with R0 declared and ignored.
-  // Every role names both slots, so this changes nothing for a tree row; a
-  // property value asks for `['children', 'references']` and so does not
-  // open into a property table nested inside a property table.
+  // `belowSlots` is read here and for the children below — it shipped with
+  // R0 declared and ignored. Every role names every slot, so this changes
+  // nothing for a tree row; a property value asks for `['children',
+  // 'references']` and so does not open into a property table nested inside
+  // a property table, and a date value for `['references']` alone.
   const portalLinkId =
     expansionAllowed && decoration.belowSlots.includes('portal')
       ? portalLinkIdFor(rowKey)
@@ -551,7 +555,12 @@ export function OutlineItem({
   // result that stops matching stays until they move on.
   const searchRegionRef = useRef<HTMLDivElement>(null)
   const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, collapsed })
-  const children = isSearchKind ? searchChildren : storedChildren
+  // A surface that leaves `children` out of its slots shows none, and the
+  // row has nothing to open: a date value links to its day
+  // (docs/plans/clones-pills-links.md, decision 6).
+  const children = !decoration.belowSlots.includes('children')
+    ? NO_ROWS
+    : isSearchKind ? searchChildren : storedChildren
   const hasChildren = children.length > 0
   // A tag's `Fields` lists the fields it inherits first (T7), so it has
   // something under it even with no bindings of its own.

@@ -648,6 +648,10 @@ function PropertyValueRow({
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)
   const decorationOverrides = {
     ...propertyValueRow({ pillable: !typedCell }),
+    // A date value is a link to its day, as a date mention is: the day is
+    // opened by its link, and the row has nothing to expand
+    // (docs/plans/clones-pills-links.md, decision 6).
+    ...(isDate ? { belowSlots: ['references' as const] } : {}),
     contentCell: isDate ? (
       <DatePropertyValue
         valueId={value.id}

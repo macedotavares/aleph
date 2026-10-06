@@ -1136,7 +1136,7 @@ a link to it.
   filed. A day placed anywhere besides its month (a clone an older build
   made, or a link line written outside Aleph) becomes, at load, a row holding
   the day's link, as a date mention writes it; a pin stays a pin. A date property's value links to the day too, labelled in ISO form
-  in the drawer.
+  in the drawer; its row opens nothing under it, and its link opens the day.
 - Calendar levels take no checkbox, appear in no search results and have no
   title menu.
 

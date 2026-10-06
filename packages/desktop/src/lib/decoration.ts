@@ -67,9 +67,8 @@ export interface Decoration {
   trailingChips: ReactNode[]
   /**
    * Inline expansion slots rendered under the row when not collapsed.
-   * The order is the render order. An empty array means the row never
-   * shows anything below it. See the note on `hoistable`: nothing reads
-   * this yet.
+   * A row whose slots leave out `children` has none to show, and nothing
+   * to open.
    */
   belowSlots: BelowSlot[]
   /**
@@ -83,10 +82,9 @@ export interface Decoration {
    * Whether the bullet is hoist-clickable. False for anchor blocks
    * that should never be hoisted away from their canonical location.
    *
-   * NOTE: declared and read by nothing, along with `belowSlots`. Both
-   * shipped with R0 ahead of their consumers. Setting either changes no
-   * behaviour today; wiring them is the `PropertyValueOutlineItem` fold,
-   * which restructures how `below` is composed.
+   * NOTE: declared and read by nothing. It shipped with R0 ahead of its
+   * consumer; setting it changes no behaviour today. (`belowSlots`, which
+   * shipped beside it, is read for the children, properties and portal.)
    */
   hoistable: boolean
   /**
