@@ -1,4 +1,23 @@
-# Clones, pills and links
+# Clones, pills and links (✅ shipped 2026-10-06)
+
+Shipped the same day, one commit per item, and one Miguel added while it
+ran: links to a tagged node take the tag's colour too (design-system D52),
+which also gave the virtual pill its tag-coloured fill. Where the build
+went past or away from what's below:
+
+- **Wrappers at load** go only when nothing links to them and they sit
+  under a plain row or Home, and they go outright, with no trash entry:
+  they hold nothing but the link (`org-sync/clone-repairs.ts`, the guards
+  shared with the blur as `cloneTarget`). On `showoff.org` the load
+  converts one row; no day clone was left.
+- **The rename's labels**: undo restores a receipt of what the relabel
+  changed (`RelabelReceipt`). Recomputing backwards had a second loss
+  besides the hand-made label: an undo that left the name empty for a
+  step emptied every mention's label.
+- **A file's rename** keeps the chip rename's rule for a taken name, the
+  next free one (`-2`, attachments, 2026-10-02), where the defaults said
+  refused; and its undo now renames the file back, which the chip rename's
+  never did.
 
 Planned 2026-10-06, from Miguel's answers the same day. One session over
 the ten open items on the clone and pill surface in `TASKS.md`. They
