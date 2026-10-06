@@ -36,6 +36,7 @@ export function ChipPicker({
 }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
+  // The `+ <noun>` button, or a single chip's label: whichever opens the picker.
   const triggerRef = useRef<HTMLButtonElement>(null)
   const selectedIds = new Set(selected.map((s) => s.id))
   const showTrigger = !single || selected.length === 0
@@ -50,6 +51,7 @@ export function ChipPicker({
         >
           {single ? (
             <button
+              ref={triggerRef}
               type="button"
               className="search-clause-chip-label"
               onClick={() => setOpen((o) => !o)}
@@ -82,6 +84,7 @@ export function ChipPicker({
       {open && (
         <PickerPopover
           anchorEl={showTrigger ? triggerRef.current : wrapRef.current}
+          trigger={triggerRef.current}
           load={load}
           isSelected={(item) => selectedIds.has(item.id)}
           onPick={(item) => {

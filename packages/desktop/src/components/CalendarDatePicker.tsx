@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { useDismiss } from '../hooks/useDismiss.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { MONTH_NAMES } from '../lib/calendar.js'
 import { popFrom } from '../lib/overlay-motion.js'
@@ -14,9 +15,8 @@ interface CalendarDatePickerProps {
   selected?: Date | null
   onPick: (year: number, month: number, day: number) => void
   onClose: () => void
-  // Element that opens this picker. Excluded from outside-click detection
-  // so the trigger's own onClick can toggle the picker closed instead of
-  // racing with mousedown that closes-then-reopens.
+  // Element that opens this picker. A press on it closes the picker, and its
+  // click doesn't open it again (`useDismiss`).
   triggerRef?: React.RefObject<HTMLElement | null>
 }
 
@@ -74,33 +74,7 @@ export function CalendarDatePicker({ anchorRect, selected, onPick, onClose, trig
     setPos({ left, top, origin: transformOrigin, popDy })
   }, [anchorRect])
 
-  useEffect(() => {
-    function onMouseDown(e: MouseEvent) {
-      const target = e.target as Node
-      if (ref.current && ref.current.contains(target)) return
-      if (triggerRef?.current && triggerRef.current.contains(target)) return
-      onClose()
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        onClose()
-      }
-    }
-    function onScroll() {
-      onClose()
-    }
-    document.addEventListener('mousedown', onMouseDown)
-    document.addEventListener('keydown', onKey, true)
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', onScroll)
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown)
-      document.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [onClose, triggerRef])
+  useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: true })
 
   const stepMonth = (delta: number) => {
     const next = startOfMonth(viewYear, viewMonth + delta)

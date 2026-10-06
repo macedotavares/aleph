@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { RemoveButton } from './buttons/RemoveButton.js'
+import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames, type NameRename } from '../hooks/useOtherNames.js'
 
@@ -11,10 +12,13 @@ import { useOtherNames, type NameRename } from '../hooks/useOtherNames.js'
 export function OtherNamesEditor({
   blockId,
   anchorEl,
+  trigger,
   onClose,
 }: {
   blockId: string
   anchorEl: HTMLElement | null
+  /** The control that opened the editor, when one did: it toggles. */
+  trigger?: HTMLElement | null
   onClose: () => void
 }) {
   const { block, main, names, setNames, makeMain } = useOtherNames(blockId)
@@ -24,7 +28,7 @@ export function OtherNamesEditor({
   useEffect(() => setDrafts(names), [namesKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState('')
   const addRef = useRef<HTMLInputElement>(null)
-  const bodyRef = useRef<HTMLDivElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
   useFocusWhenPlaced(addRef)
 
   /**
@@ -50,23 +54,11 @@ export function OtherNamesEditor({
     setAdding('')
     if (changed) await setNames(next, renamed)
   }
-  const saveRef = useRef(save)
-  saveRef.current = save
   const close = () => {
-    void saveRef.current()
+    void save()
     onClose()
   }
-  const closeRef = useRef(close)
-  closeRef.current = close
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (bodyRef.current?.contains(e.target as Node)) return
-      closeRef.current()
-    }
-    document.addEventListener('mousedown', onDown, true)
-    return () => document.removeEventListener('mousedown', onDown, true)
-  }, [])
+  useDismiss(surfaceRef, close, { trigger })
 
   const removeAt = (i: number) => {
     const { next, renamed } = typed(i)
@@ -86,16 +78,12 @@ export function OtherNamesEditor({
       e.preventDefault()
       e.stopPropagation()
       void save()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      close()
     }
   }
 
   return (
-    <PortaledAutocomplete className="other-names-editor" anchorEl={anchorEl}>
-      <div ref={bodyRef} className="other-names-body" onKeyDown={onKeyDown}>
+    <PortaledAutocomplete className="other-names-editor" anchorEl={anchorEl} surfaceRef={surfaceRef}>
+      <div className="other-names-body" onKeyDown={onKeyDown}>
         <div className="other-names-head">
           <span className="other-names-main">{block ? main : ''}</span>
           <span className="other-names-caption">main name</span>

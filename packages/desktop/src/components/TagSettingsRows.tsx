@@ -88,6 +88,7 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
       {open && (
         <PickerPopover
           anchorEl={valueRef.current}
+          trigger={valueRef.current}
           load={load}
           isSelected={(item) => parents.includes(item.id)}
           onPick={(item) => {

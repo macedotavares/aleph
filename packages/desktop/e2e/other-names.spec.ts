@@ -95,6 +95,7 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
     // Add her full name there, and make it the main one.
     await also.click()
     await expect(names).toBeVisible()
+    await expect(page.getByLabel('Add another name')).toBeFocused()
     await page.keyboard.type('Marta Pereira')
     await page.keyboard.press('Enter')
     const lines = names.getByLabel('Other name', { exact: true })

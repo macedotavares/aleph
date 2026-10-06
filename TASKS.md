@@ -126,8 +126,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Calendar & dates
 
-- [ ] [BUG] The calendar popover doesn't close when you click outside it. Filed 2026-09-30.
+- [x] [BUG] The calendar popover doesn't close when you click outside it. Filed 2026-09-30.
   Claude, 2026-09-30, filing: it closes on a mousedown outside it (`CalendarDatePicker.tsx`, the one date popover: Calendar's header, date fields, search clauses), so the miss depends on where the click lands. The title bar's spacers are drag regions, and macOS gives their clicks to the window, so the page never hears them. Where did you click?
+  Status: fixed 2026-10-06 with the popover rule (App & settings, D49). It missed two kinds of press: on the title bar, and on anything that stops a press from propagating (a row's ×, a note), since it listened in the bubble phase. Both close it now. If a click somewhere else still leaves it open, reopen this with where.
 - [ ] [BUG] In Home, ↑ and ↓ make the caret visible and move it to where you want to write; in an empty day, or one reached by Previous/Next day, they don't. Possibly a regression: "I think I was able to do this previously." Filed 2026-10-06, from the Inbox, under the "readier for input" feature (Outliner).
   Claude, 2026-10-06, filing: with nothing focused, ↑ and ↓ resume a row of the outline (`canvasHooks.ts`, `rowFocusables`), and an empty day has no row to resume, only the + row, which is not among them. Whether it worked before needs a check against an older build; a day reached by Previous/Next with rows in it should resume as Home does.
   Claude, 2026-10-06, autopilot: checked in the packaged app. A day with rows, reached by Previous day, resumes on ↓ as Home does; an empty day, today's included, resumes nothing. What ↑/↓ should do on a day with no row (make one, or take the + row) is the open part, and it is the "readier for input" feature's question too.
@@ -149,8 +150,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### App & settings
 
-- [ ] [IMPROVEMENT] Every popover closes on a click outside it. Split from the calendar popover entry, filed 2026-09-30: "i think *all* popovers should. push back if you disagree."
+- [x] [IMPROVEMENT] Every popover closes on a click outside it. Split from the calendar popover entry, filed 2026-09-30: "i think *all* popovers should. push back if you disagree."
   Claude, 2026-09-30, filing: agreed. The context menu, the pickers and the link label editor already listen for it, each on its own. One condition: a popover holding typed text (the link label editor) keeps or commits it when a click outside closes it. One dismiss rule in the overlay primitive (design-system D15) would cover every popover, the drag-region miss included.
+  Status: shipped 2026-10-06. One closing rule, `useDismiss`, in every menu, picker, the calendar, and the label and names editors (design-system D49): a press anywhere outside, the title bar included, or Escape; a press on the trigger closes it; one popover at a time. While one is open, the title bar takes clicks, so the window drags from the next press. The label editor saves on a press outside, and the names editor on any close. Left out on purpose: the @ and # menus, which follow the caret, and the Settings pane, a window by your word (D36). Checked with real clicks on the title bar in the packaged app.
 - [ ] [FEATURE] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
 
 ### Styling

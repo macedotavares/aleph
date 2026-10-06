@@ -4503,6 +4503,15 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   -webkit-app-region: no-drag;
 }
 
+/* While a popover is open, the drag regions take clicks, so a press on the
+   title bar closes it as a press anywhere else does (`useDismiss`,
+   design-system D49): macOS gives a drag region's press to the window, and
+   the page never hears it. The window drags from the next press. */
+:root[data-popover-open]
+  :is(.main-traffic-gap, .main-titlebar-drag, .sidebar-titlebar, .window-drag-strip, .workspace-setup) {
+  -webkit-app-region: no-drag;
+}
+
 /* --- Task blocks (O8) ------------------------------------------------------
    The checkbox sits between the bullet and the text, its centre on the
    row's first text line, as the reference badge and the tag pills are. It is

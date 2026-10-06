@@ -2598,6 +2598,14 @@ It casts no scrim, since the app behind it previews what it changes, and it
 behaves as a window: a click outside does nothing, its header drags it, its
 corner resizes it, and only Esc or its close button dismiss it.
 
+**Popovers** (the menus, the pickers, the calendar, the label and names
+editors) close by one rule: a press anywhere outside one, the title bar
+included, or Escape. A press on the control that opened it closes it too,
+and only one is open at a time. One holding typed text keeps it: the label
+editor saves on a press outside (Escape leaves the label as it was), and the
+names editor saves on any close. The @ and # menus follow the caret, and
+close when it leaves (since 2026-10-06, design-system D49).
+
 **Native menus**: Aleph, File, Edit, View, Window and Help. The Edit menu
 leaves out Undo and Redo on purpose (§11.6).
 

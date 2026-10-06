@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
+import { useDismiss } from '../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames } from '../hooks/useOtherNames.js'
 
@@ -26,7 +27,7 @@ export function LinkLabelEditor({
   // A label that isn't the target's name can go back to it.
   const canReset = target !== null && main !== '' && typed !== main
   const inputRef = useRef<HTMLInputElement>(null)
-  const bodyRef = useRef<HTMLDivElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
   const valueRef = useRef(value)
   valueRef.current = value
   const doneRef = useRef(false)
@@ -37,23 +38,15 @@ export function LinkLabelEditor({
     if (save) onSave(valueRef.current, { asName })
     onClose()
   }
-  const finishRef = useRef(finish)
-  finishRef.current = finish
 
   useFocusWhenPlaced(inputRef, { select: true })
 
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (bodyRef.current?.contains(e.target as Node)) return
-      finishRef.current(true)
-    }
-    document.addEventListener('mousedown', onDown, true)
-    return () => document.removeEventListener('mousedown', onDown, true)
-  }, [])
+  // A press outside, or another popover opening, saves what was typed.
+  useDismiss(surfaceRef, () => finish(true), { onEscape: () => finish(false) })
 
   return (
-    <PortaledAutocomplete className="link-label-editor" anchorEl={pill}>
-      <div ref={bodyRef} className="link-label-editor-body">
+    <PortaledAutocomplete className="link-label-editor" anchorEl={pill} surfaceRef={surfaceRef}>
+      <div className="link-label-editor-body">
         <div className="link-label-field">
           <input
             ref={inputRef}
@@ -67,10 +60,6 @@ export function LinkLabelEditor({
               if (e.key === 'Enter') {
                 e.preventDefault()
                 finish(true)
-              } else if (e.key === 'Escape') {
-                e.preventDefault()
-                e.stopPropagation()
-                finish(false)
               }
             }}
           />

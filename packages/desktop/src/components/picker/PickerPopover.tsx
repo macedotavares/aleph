@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { PortaledAutocomplete } from '../AutocompletePopups.js'
+import { useDismiss } from '../../hooks/useDismiss.js'
 import { useFocusWhenPlaced } from '../../hooks/useFocusWhenPlaced.js'
 import { Icon } from '../Icon.js'
 
@@ -18,14 +19,15 @@ export interface PickerItem {
 
 // The one searchable picker (O2, rule §10): a search box over a list, in a
 // portaled popover. Search-clause values, search-clause tags and `move to…`
-// all open this, so keyboard handling, outside-click and placement are
-// solved once.
+// all open this, so keyboard handling and placement are solved once, and it
+// closes by the popover rule (`useDismiss`).
 //
 // The caller owns what the list holds (`load`) and what a pick does
 // (`onPick`). A picker that toggles membership passes `isSelected` so a
 // chosen entry is marked; a picker that acts once closes itself in `onPick`.
 export function PickerPopover({
   anchorEl,
+  trigger,
   load,
   onPick,
   onClose,
@@ -34,6 +36,8 @@ export function PickerPopover({
   emptyText = 'No matches.',
 }: {
   anchorEl: HTMLElement | null
+  /** The control that opened the picker, when one did: it toggles. */
+  trigger?: HTMLElement | null
   load: (query: string) => Promise<PickerItem[]>
   onPick: (item: PickerItem) => void
   onClose: () => void
@@ -44,14 +48,13 @@ export function PickerPopover({
   const [query, setQuery] = useState('')
   const [items, setItems] = useState<PickerItem[] | null>(null)
   const [active, setActive] = useState(0)
+  const surfaceRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   // `load` is usually an inline closure; reading it through a ref keeps a
   // parent re-render from refetching.
   const loadRef = useRef(load)
   loadRef.current = load
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
 
   useEffect(() => {
     let cancelled = false
@@ -74,20 +77,7 @@ export function PickerPopover({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query])
 
-  // Close on a press anywhere outside the popover and its trigger. Capture
-  // phase, like `ContextMenu`, so a control that stops propagation can't
-  // leave the picker stranded open. A press on the trigger is left to the
-  // trigger, which toggles.
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (bodyRef.current?.contains(target)) return
-      if (anchorEl?.contains(target)) return
-      closeRef.current()
-    }
-    document.addEventListener('mousedown', onDown, true)
-    return () => document.removeEventListener('mousedown', onDown, true)
-  }, [anchorEl])
+  useDismiss(surfaceRef, onClose, { trigger })
 
   useFocusWhenPlaced(inputRef)
 
@@ -110,15 +100,11 @@ export function PickerPopover({
       e.preventDefault()
       const item = list[active]
       if (item) onPick(item)
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      onClose()
     }
   }
 
   return (
-    <PortaledAutocomplete className="picker-popover" anchorEl={anchorEl}>
+    <PortaledAutocomplete className="picker-popover" anchorEl={anchorEl} surfaceRef={surfaceRef}>
       <div ref={bodyRef} className="picker-body">
         <input
           ref={inputRef}

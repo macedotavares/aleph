@@ -457,6 +457,7 @@ function RelationClauseEditor({
         {picking && (
           <PickerPopover
             anchorEl={addRef.current}
+            trigger={addRef.current}
             load={(q) => searchBlockItems(q)}
             placeholder="search nodes"
             emptyText="No blocks match."

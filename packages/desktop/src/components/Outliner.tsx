@@ -633,7 +633,12 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         </button>
       )}
       {namesOpen && (
-        <OtherNamesEditor blockId={blockId} anchorEl={alsoRef.current} onClose={() => setNamesOpen(false)} />
+        <OtherNamesEditor
+          blockId={blockId}
+          anchorEl={alsoRef.current}
+          trigger={alsoRef.current}
+          onClose={() => setNamesOpen(false)}
+        />
       )}
       {noteSlot.show && (
         <BlockNote

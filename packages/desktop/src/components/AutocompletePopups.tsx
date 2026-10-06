@@ -1,7 +1,7 @@
 import { canonicalTagName, displayTagName } from '@aleph/shared'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -114,6 +114,7 @@ export function PortaledAutocomplete({
   onBlur,
   anchorEl,
   anchorOffset,
+  surfaceRef,
 }: {
   children: ReactNode
   /** Appended to the `overlay-surface` base; never replaces it. */
@@ -128,9 +129,14 @@ export function PortaledAutocomplete({
   // recorded by the editor. Anchors the popup to the `@` / `#` rather than
   // to the moving caret.
   anchorOffset?: number | null | undefined
+  // The popup's element, for a caller that closes by the popover rule
+  // (`useDismiss`): a press on the surface's padding or its scrollbar is
+  // inside it.
+  surfaceRef?: RefObject<HTMLDivElement>
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
-  const popupRef = useRef<HTMLDivElement>(null)
+  const ownRef = useRef<HTMLDivElement>(null)
+  const popupRef = surfaceRef ?? ownRef
   useOverlayLeave(popupRef)
   const capRef = useRef<number | null>(null)
   const updateRef = useRef<(() => void) | null>(null)
