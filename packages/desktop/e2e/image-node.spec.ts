@@ -162,6 +162,43 @@ test("Cmd+. on a selected chip opens the image's page; its title renames the fil
   }
 })
 
+// Miguel's report, 2026-10-06: a fresh @-mention of an image, hoisted at
+// once, opened a page titled with a chip. Until it loses focus the row is a
+// block of its own holding the link; a row that is one link with nothing
+// under it stands for its node, so its page is the node's.
+test("a fresh mention of an image, hoisted before it leaves its row, opens the image's page", async () => {
+  const ws = await open()
+  const { page } = ws
+  try {
+    // Under a new row: under Home, which holds the image already, the row
+    // could only stay a link (a node sits under a parent once).
+    await page.locator('.outline-item-add-row').last().click()
+    await page.locator('.block-editor-input:focus').waitFor()
+    await page.waitForTimeout(400)
+    await page.keyboard.type('Diary', { delay: 30 })
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(400)
+    await page.keyboard.type('@beac', { delay: 40 })
+    await page.locator('.mention-autocomplete-item').filter({ hasText: /^beach\.png/ }).first().click()
+    const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input:focus') }).first()
+    await expect(row).toHaveClass(/is-virtual-pill/)
+    await row.locator('.outline-item-bullet').dblclick()
+    await expect(page.locator('.hoist-title--file')).toHaveText('beach.png')
+    await expect(page.locator('.hoist-title .file-chip')).toHaveCount(0)
+    // One level up is Diary, where the row it left is a clone of the image
+    // now, written as a placement line.
+    await page.keyboard.press('Meta+Shift+.')
+    await expect(page.locator('.hoist-title:not(.hoist-title--file)')).toHaveText('Diary')
+    await expect(page.locator(`.outline-item-row[data-row-block-id="${IMG}"]`)).toHaveCount(1)
+    await expect(page.locator('.outline-item-row.is-virtual-pill')).toHaveCount(0)
+    await expect.poll(() => org(ws)).toMatch(new RegExp(`\\*\\*\\* Diary\\n(:[^\\n]*\\n)*\\*\\*\\*\\* \\[\\[ref:${IMG}\\]`))
+  } finally {
+    await ws.close()
+  }
+})
+
 test("a chip's right-click menu opens its page", async () => {
   const ws = await open()
   const { page } = ws

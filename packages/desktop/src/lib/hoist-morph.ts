@@ -53,6 +53,11 @@ export function recordMorphOrigin(key: string, el: Element | null | undefined): 
   origin = { key, ...morphText(el), at: performance.now() }
 }
 
+/** The origin recorded under `from` is where the text arriving under `to` starts. */
+export function rekeyMorphOrigin(from: string, to: string): void {
+  if (origin !== null && origin.key === from) origin = { ...origin, key: to }
+}
+
 /** A fresh origin recorded under `key`, if there is one. */
 export function morphOrigin(key: string): MorphText | null {
   if (origin === null || origin.key !== key) return null

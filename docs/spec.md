@@ -1530,7 +1530,8 @@ shows as a pill while you type, and on blur it turns into a reference
 placement of the node. A row like it that arrives from the file with a
 drawer of its own (written outside Aleph, or by an older build) turns at
 load, through the same checks, when nothing else is on it and nothing links
-to it; the save after the load writes it as a placement line. It stays a row holding the link when the target is a
+to it; the save after the load writes it as a placement line. Such a row stands for its node: hoisting it opens the node's page, and a
+hoist before the row loses focus converts it then, as the blur would. It stays a row holding the link when the target is a
 calendar day, the row has a note or children, it is a task, its parent
 already holds the node, it sits at the Library's top level, or it sits under
 Properties.

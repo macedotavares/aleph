@@ -2,7 +2,7 @@ import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react
 import { AnimatePresence, motion } from 'motion/react'
 import { formatOrgFileLink, generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
-import { morphOrigin, recordMorphOrigin } from '../lib/hoist-morph.js'
+import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
@@ -16,7 +16,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, recordConvertToClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { jumpTrailFrom, seenTrailFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -61,7 +61,7 @@ import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
 import { FileNodeBody, FileNodeTitle } from './FileNodePage.js'
-import { parseSoleFileLink } from '../lib/render-links.js'
+import { parseSoleFileLink, parseSoleLink } from '../lib/render-links.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
@@ -77,6 +77,22 @@ export { formatDayLabel }
 // title and lift it out of the flow: with a plain function component the ref
 // was dropped, the outgoing title kept its space for its whole exit, and the
 // incoming one sat a line lower, then jumped.
+/**
+ * The node a row stands for when its whole text is one link and nothing is
+ * under it, as a clone pill does; null for any other row.
+ */
+async function standInTarget(blockId: string): Promise<string | null> {
+  try {
+    const block = await localDataService.getBlock(blockId)
+    if ((block.kind ?? null) !== null) return null
+    const link = parseSoleLink(block.content)
+    if (link === null || link.id === blockId) return null
+    return (await localDataService.getChildren(blockId)).length === 0 ? link.id : null
+  } catch {
+    return null
+  }
+}
+
 const HoistTitle = React.forwardRef(function HoistTitle({
   blockId,
   ancestorIds,
@@ -1147,7 +1163,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
 // `OutlinerShell` so every top-level outline view gets them by default.
 export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTrailFrom, title }: OutlinerProps) {
   const { view, navigateToBlock, navigateBack, crossFade } = useNavigationContext()
-  const { primeChildren } = useDataVersion()
+  const { primeChildren, bump } = useDataVersion()
   const [hoistedBlockId, setHoistedBlockId] = useState<string>(initialHoistId ?? rootId)
   const [hoistStack, setHoistStack] = useState<string[]>(
     initialHoistStack ?? (initialHoistId && initialHoistId !== rootId ? [rootId] : [])
@@ -1198,7 +1214,30 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTra
   }, [view, rootId, initialHoistId, initialHoistStack, initialTrailFrom])
 
   const hoist = useCallback(
-    async (blockId: string, ancestorIds: string[], fullPath?: string[]) => {
+    async (requestedId: string, ancestorIds: string[], fullPath?: string[]) => {
+      // A row that is one link and nothing else draws as a pill and stands
+      // for its node, so its page is the node's (docs/plans/clones-pills-links.md):
+      // it becomes a placement of the node when it loses focus, and a hoist
+      // before that, or of a row the conversion refused, opens the node all
+      // the same. A wrapper with rows under it is a page of its own.
+      const blockId = (await standInTarget(requestedId)) ?? requestedId
+      if (blockId !== requestedId) {
+        rekeyMorphOrigin(`title:${requestedId}`, `title:${blockId}`)
+        // Leaving the row this way is its blur, which an unmount never fires:
+        // it becomes the placement it stands for, as on blur, guards and all.
+        const row = document.querySelector<HTMLElement>(
+          `.outline-item-row[data-row-block-id="${CSS.escape(requestedId)}"][data-placement-id]`,
+        )
+        const placementId = row?.dataset.placementId
+        if (placementId) {
+          try {
+            await recordConvertToClone(placementId, requestedId, blockId)
+            bump([`children:${row.dataset.parentBlockId ?? 'null'}`])
+          } catch {
+            // Refused (the parent holds the node already…): the row stays a link.
+          }
+        }
+      }
       if (blockId === hoistedRef.current) return
       // Three ways in (docs/plans/library-out-of-paths.md, §1). A walk, from a
       // row on this page: its ancestors run from the view's root, through the
@@ -1296,7 +1335,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTra
     setTrailFrom(newTrailFrom)
     setHoistedBlockId(ancestor)
     navigateToBlock(ancestor, newStack, newTrailFrom)
-  }, [navigateToBlock, primeChildren])
+  }, [navigateToBlock, primeChildren, bump])
 
   // A day to the next, or Today: the view cross-fades, as a section
   // switch does (`crossFade`), and the new day arrives whole.
