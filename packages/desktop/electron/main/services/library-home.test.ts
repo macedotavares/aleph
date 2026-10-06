@@ -16,7 +16,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { createBlock, createLinkTarget, getPlaceCount, getReferenceCount } from './blocks.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
-import { convertToClone, getBlockReferences, getChildren, isClonePlacement, reifyPlacementToWrapper } from './placements.js'
+import { convertToClone, getBlockReferences, getChildren, isClonePlacement, pinBlock, reifyPlacementToWrapper } from './placements.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
@@ -128,6 +128,15 @@ describe('the Library entry in counts and lists', () => {
       expect(getPlaceCount(ctx, CAROL)).toBe(1)
       // Alice: Home and the meeting, and her Library entry.
       expect(getPlaceCount(ctx, ALICE)).toBe(2)
+    })
+  })
+
+  it('leaves a pin out of the places an edit reaches, as the clone rule does', () => {
+    withCtx((ctx) => {
+      // Carol, pinned: Home, her Library entry, and her pin under Favorites.
+      pinBlock(ctx, CAROL)
+      expect(getPlaceCount(ctx, CAROL)).toBe(1)
+      expect(getChildren(ctx, HOME).find(c => c.block.id === CAROL)?.isClone).toBe(false)
     })
   })
 

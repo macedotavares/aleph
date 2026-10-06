@@ -62,7 +62,6 @@ import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import {
   batchCountBlockMentions,
-  batchLibraryFiled,
   batchTaggedCounts,
   batchUnlistedPlacements,
   buildAncestorPaths,
@@ -1092,11 +1091,12 @@ export function getRenderingCount(ctx: Ctx, id: string): number {
 /**
  * The places an edit to this block reaches: its renderings, less its Library
  * entry, which is the node's home and not a place the user put it
- * (docs/plans/library-home-clones.md, D3). Drives the "editing in N places"
- * warning, so a node with one place besides the Library doesn't warn.
+ * (docs/plans/library-home-clones.md, D3), and its pin, a bookmark the
+ * sidebar draws, as the clone rule leaves both out. Drives the "editing in N
+ * places" warning, so a node with one place besides them doesn't warn.
  */
 export function getPlaceCount(ctx: Ctx, id: string): number {
-  return getRenderingCount(ctx, id) - batchLibraryFiled(ctx, [id]).size
+  return getRenderingCount(ctx, id) - (batchUnlistedPlacements(ctx, [id]).get(id) ?? 0)
 }
 
 /**
