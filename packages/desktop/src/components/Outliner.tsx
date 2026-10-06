@@ -6,6 +6,7 @@ import { morphOrigin, recordMorphOrigin } from '../lib/hoist-morph.js'
 import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
+import { primeBlockProperties } from '../hooks/useBlockProperties.js'
 import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
@@ -1162,14 +1163,18 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTra
         }
         newTrailFrom = jumpTrailFrom(newStack)
       }
-      // Prefetch the hoisted block's children, so its list has them the
-      // moment the view flips and the title lands over a filled list. They
-      // fade in over `base` while the title flies (D45).
-      try {
-        primeChildren(blockId, await localDataService.getChildren(blockId), { arrive: true })
-      } catch {
-        // Best-effort: without it the list fills in a moment later.
-      }
+      // Prefetch the hoisted block's children and properties, so its list
+      // and its Properties section have them the moment the view flips and
+      // the title lands over a filled page: a section read after the flip
+      // pushed the rows down a few frames in. The rows fade in over `base`
+      // while the title flies (D45). Best-effort: without a prime, that part
+      // fills in a moment later.
+      const [children, properties] = await Promise.allSettled([
+        localDataService.getChildren(blockId),
+        localDataService.getBlockProperties(blockId),
+      ])
+      if (children.status === 'fulfilled') primeChildren(blockId, children.value, { arrive: true })
+      if (properties.status === 'fulfilled') primeBlockProperties(blockId, properties.value)
       // The title flies in from the row's text (`lib/hoist-morph.ts`). A
       // bullet records the row it belongs to; a hoist from the keyboard
       // falls back to the first rendering of the block. Read now, before
@@ -1198,13 +1203,16 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTra
     const ancestor = stack[index]
     if (ancestor === undefined) return
     const newStack = stack.slice(0, index)
-    // Prefetch the destination's children: the list has them when the view
-    // flips, and the row the title flies back into is found among them.
-    let destChildren: Awaited<ReturnType<typeof localDataService.getChildren>> | null = null
-    try {
-      destChildren = await localDataService.getChildren(ancestor)
-      primeChildren(ancestor, destChildren)
-    } catch {}
+    // Prefetch the destination's children and properties: the page has them
+    // when the view flips, and the row the title flies back into is found
+    // among the children.
+    const [children, properties] = await Promise.allSettled([
+      localDataService.getChildren(ancestor),
+      localDataService.getBlockProperties(ancestor),
+    ])
+    const destChildren = children.status === 'fulfilled' ? children.value : null
+    if (destChildren !== null) primeChildren(ancestor, destChildren)
+    if (properties.status === 'fulfilled') primeBlockProperties(ancestor, properties.value)
     // On unhoist the title flies back into its row: whichever row of the
     // destination view renders the block that was hoisted. The title's box
     // is recorded under that row's key (`lib/hoist-morph.ts`), read now,

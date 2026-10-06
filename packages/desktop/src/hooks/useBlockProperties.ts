@@ -9,20 +9,57 @@ import { useTopicVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 
+// Properties read ahead of a page switch (a hoist, a crumb, a jump), so a
+// page's Properties section lands in the same frame as its outline, whose
+// children are primed the same way (`primeChildren`). Read by the next
+// mount; dropped once a fresh read arrives, or after a moment unread.
+const PRIME_TTL_MS = 2000
+const primed = new Map<string, { properties: BlockProperty[]; at: number }>()
+
+export function primeBlockProperties(blockId: string, properties: BlockProperty[]): void {
+  primed.set(blockId, { properties, at: performance.now() })
+}
+
+function primedFor(blockId: string): BlockProperty[] | null {
+  const p = primed.get(blockId)
+  if (p === undefined) return null
+  if (performance.now() - p.at > PRIME_TTL_MS) {
+    primed.delete(blockId)
+    return null
+  }
+  return p.properties
+}
+
+const NONE: BlockProperty[] = []
+
 export function useBlockProperties(blockId: string) {
   const version = useTopicVersion(`properties:${blockId}`)
-  const [properties, setProperties] = useState<BlockProperty[]>([])
-  // The block whose properties have been read at least once.
-  const [readFor, setReadFor] = useState<string | null>(null)
+  // The last read, with the block it was for: a section that moves to
+  // another block (a hoist from one page to the next) shows nothing of the
+  // last block's while it reads the new one's, or the primed read at once.
+  const [read, setRead] = useState<{ blockId: string; properties: BlockProperty[] } | null>(() => {
+    const p = primedFor(blockId)
+    return p === null ? null : { blockId, properties: p }
+  })
+  const current = read?.blockId === blockId ? read.properties : null
+  const early = current === null ? primedFor(blockId) : null
+  const properties = current ?? early ?? NONE
+
+  const setProperties = useCallback((update: (prev: BlockProperty[]) => BlockProperty[]) => {
+    setRead(r => ({ blockId, properties: update(r?.blockId === blockId ? r.properties : primedFor(blockId) ?? []) }))
+  }, [blockId])
 
   useEffect(() => {
-    localDataService.getBlockProperties(blockId).then((read) => {
-      setProperties(read)
-      setReadFor(blockId)
+    let cancelled = false
+    localDataService.getBlockProperties(blockId).then((fresh) => {
+      if (cancelled) return
+      primed.delete(blockId)
+      setRead({ blockId, properties: fresh })
     })
+    return () => { cancelled = true }
   }, [blockId, version])
   // A row opening around this one grows once its properties are here.
-  useHoldReveal(readFor !== blockId)
+  useHoldReveal(current === null && early === null)
 
   // A field is named by its address when a value is written: an empty tag
   // field has no row yet, and its first value creates it (P3). The cells
@@ -44,7 +81,7 @@ export function useBlockProperties(blockId: string) {
       p.id === propertyId ? { ...p, values: [...p.values, newVal] } : p
     ))
     return newVal
-  }, [addressOf])
+  }, [addressOf, setProperties])
 
   const removeValue = useCallback(async (valueId: string, propertyId: string) => {
     // Capture pre-state so undo can restore the value with its original
@@ -64,7 +101,7 @@ export function useBlockProperties(blockId: string) {
     // A field a tag maps the box onto, left empty, unticks it (T9): the row
     // reads its box again.
     bridgeBump([`block:${blockId}`])
-  }, [properties, blockId, addressOf])
+  }, [properties, blockId, addressOf, setProperties])
 
   const reorderValues = useCallback(async (propertyId: string, valueIds: string[]) => {
     const prop = properties.find(p => p.id === propertyId)
@@ -80,7 +117,7 @@ export function useBlockProperties(blockId: string) {
         .filter((v): v is PropertyValue => v !== null)
       return { ...p, values: ordered }
     }))
-  }, [properties])
+  }, [properties, setProperties])
 
   // × on a field: its values go, and a field a tag of the block binds is
   // hidden on this block (P3), so it moves to the section's tray. The
@@ -90,7 +127,7 @@ export function useBlockProperties(blockId: string) {
     await localDataService.hideBlockField(blockId, propertyDefId)
     setProperties(prev => prev.filter(p => p.propertyId !== propertyDefId))
     bridgeBump([`properties:${blockId}`])
-  }, [blockId])
+  }, [blockId, setProperties])
 
   // "+ field" in the tray: the hidden field shows again, empty.
   const addProperty = useCallback(async (propertyDefId: string) => {

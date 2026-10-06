@@ -10,6 +10,8 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { primeBlockProperties } from '../hooks/useBlockProperties.js'
+import { useDataVersion } from './DataVersion.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
 export type Section = 'home' | 'calendar' | 'library' | 'schema' | 'graph'
@@ -174,6 +176,7 @@ function isSameView(a: AppView, b: AppView): boolean {
 }
 
 export function NavigationProvider({ children }: { children: React.ReactNode }) {
+  const { primeChildren } = useDataVersion()
   const [back, setBack] = useState<AppView[]>([])
   const [forward, setForward] = useState<AppView[]>([])
   const [view, setView] = useState<AppView>({ type: 'section', section: 'calendar' })
@@ -341,10 +344,18 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     } catch {
       return // In the trash, or gone: nowhere to open it.
     }
+    // The page's children and properties, read before it opens, so its
+    // outline and Properties section land together, as on a hoist.
+    const [children, properties] = await Promise.allSettled([
+      localDataService.getChildren(blockId),
+      localDataService.getBlockProperties(blockId),
+    ])
+    if (children.status === 'fulfilled') primeChildren(blockId, children.value)
+    if (properties.status === 'fulfilled') primeBlockProperties(blockId, properties.value)
     // A section's own anchor opens the section.
     if (stack.length === 0) navigateToBlock(blockId, [])
     else navigateToBlock(blockId, stack, jumpTrailFrom(stack))
-  }, [navigateToBlock])
+  }, [navigateToBlock, primeChildren])
 
   // The stacks as of the last render, to choose whether a step fades.
   const backRef = useRef(back)
