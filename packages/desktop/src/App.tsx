@@ -31,6 +31,7 @@ import { useSearchTags } from './hooks/useSearchTags.js'
 import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
 import { useHistoryScroll } from './hooks/useHistoryScroll.js'
 import { useDrawnCaret } from './hooks/useDrawnCaret.js'
+import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
 import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { SectionIcon } from './components/SectionIcon.js'
@@ -549,6 +550,7 @@ function readStoredWidth(): number {
 export default function App() {
   const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceStatus | null>(null)
   useDrawnCaret()
+  useSelectionAtoms()
 
   useEffect(() => {
     workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {

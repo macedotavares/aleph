@@ -764,3 +764,62 @@ ${drawer('aa000000-0000-4000-a000-000000000005')}**** [[ref:${node}][eu e mais]]
     await ws.close()
   }
 })
+
+test('a text selection lays its band over the chips and links it covers, and Cmd+A selects a pill', async () => {
+  const node = 'aa000000-0000-4000-a000-000000000002'
+  const row = 'aa000000-0000-4000-a000-000000000003'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+${drawer('aa000000-0000-4000-a000-000000000001')}*** Omega
+${drawer(node)}*** Went to the [[file:assets/beach.png][beach.png]] with [[id:${node}][Omega]] today
+${drawer(row)}*** Meeting
+${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
+`)
+  try {
+    const { page } = ws
+    mkdirSync(join(ws.dir, 'assets'), { recursive: true })
+    writeFileSync(join(ws.dir, 'assets', 'beach.png'), Buffer.from(PNG_BASE64, 'base64'))
+    await gotoSection(page, 'Home')
+    const editor = page.locator(`.block-editor-input[data-block-id="${row}"]`)
+    const chip = editor.locator('.file-chip')
+    const link = editor.locator('.inline-link')
+    await editor.click({ position: { x: 4, y: 8 } })
+    await page.keyboard.press('Meta+a')
+    await expect(chip).toHaveAttribute('data-in-selection', '')
+    await expect(link).toHaveAttribute('data-in-selection', '')
+
+    // The chip takes the band over its fill; the link's band is the line's,
+    // the chip's box, as the text's beside it is.
+    const look = await editor.evaluate(el => {
+      const chip = el.querySelector('.file-chip')!
+      const link = el.querySelector('.inline-link')!
+      const band = getComputedStyle(link, '::before')
+      const c = chip.getBoundingClientRect()
+      return {
+        chipBand: getComputedStyle(chip).backgroundImage,
+        top: link.getBoundingClientRect().top + parseFloat(band.top) - c.top,
+        height: parseFloat(band.height) - c.height,
+      }
+    })
+    expect(look.chipBand).toContain('gradient')
+    expect(look.top).toBe(0)
+    expect(look.height).toBe(0)
+
+    // A caret covers nothing.
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('[data-in-selection]')).toHaveCount(0)
+
+    // A node pill has no text to select: Cmd+A selects the pill, and it fills.
+    const widget = page.locator(`.pill-widget[data-block-id="${node}"]`).first()
+    const box = (await widget.boundingBox())!
+    await widget.click({ position: { x: box.width - 4, y: box.height / 2 } })
+    await expect(widget).toHaveAttribute('data-slot', 'caretRight')
+    await page.keyboard.press('Meta+a')
+    await expect(widget).toHaveAttribute('data-slot', 'selected')
+    const fill = await widget.locator('.clone-pill').evaluate(el => getComputedStyle(el).backgroundColor)
+    expect(fill).not.toBe('rgba(0, 0, 0, 0)')
+  } finally {
+    await ws.close()
+  }
+})

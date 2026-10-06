@@ -50,7 +50,8 @@
    The row is a wrapping flex container, so the colored area grows with the
    node. */
 .outline-item-row.is-selected {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  --row-selection: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: var(--row-selection);
 }
 
 /* Translucent rectangle drawn while the user is dragging. Position-fixed in
@@ -1252,10 +1253,13 @@ body.outliner-dnd-active * {
   --link-ink: color-mix(in oklab, var(--link-tint) calc(100% - var(--tint-press)), var(--ink));
   --link-edge: color-mix(in oklab, var(--link-tint) var(--tint-soft), var(--surface));
   --link-on: oklch(from var(--link-tint) clamp(0.2, (0.6 - l) * 100, 1) 0 0);
+  /* The room between the text and its line, read again by the selection's
+     band (D56). */
+  --link-pad: 1px;
   color: var(--link-ink, var(--color-accent-strong));
   text-decoration: none;
   border-bottom: 1px solid var(--link-edge, var(--accent-edge));
-  padding-bottom: 1px;
+  padding-bottom: var(--link-pad);
   text-decoration-thickness: 1px;
   text-decoration-color: var(--link-ink, var(--color-accent-strong));
   cursor: pointer !important;
@@ -1467,6 +1471,45 @@ code.inline-code {
   background: var(--color-accent);
   outline: none;
   color: var(--surface);
+}
+
+/* A text selection's band over the atoms it covers (design-system D56).
+   Chips and links are `user-select: none`, which keeps the caret out of
+   them, so `::selection` (D39) skips them; `useSelectionAtoms` marks the
+   ones a selection covers, and the band is laid over them here, the same
+   translucent accent, the atom keeping its own inks. A chip's box is its
+   line's (D55): the band is a layer over its fill. */
+.file-chip[data-in-selection] {
+  background-image: linear-gradient(var(--selection), var(--selection));
+}
+/* A link has no box of its own to fill: its band is the line's, as the
+   text's beside it is, drawn under its text. The link's box is its text's
+   height plus `--link-pad` below, so the line's top sits half the leading
+   above it. */
+.inline-link[data-in-selection=''] {
+  position: relative;
+  z-index: 0;
+}
+.inline-link[data-in-selection='']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  top: calc((100% - var(--link-pad) - 1lh) / 2);
+  height: 1lh;
+  background: var(--selection);
+  pointer-events: none;
+}
+/* A link that wraps takes the band line by line, over its own box: a
+   positioned band would span every line it is on. */
+.inline-link[data-in-selection='wrapped'] {
+  background-image: linear-gradient(var(--selection), var(--selection));
+}
+
+/* A selected row's fill (D32) over its chips, as over its text: the chip's
+   own fill would otherwise read as a hole in the row's. */
+.outline-item-row.is-selected .file-chip {
+  background-image: linear-gradient(var(--row-selection), var(--row-selection));
 }
 
 /* The tag wave (design-system D41, `lib/tag-wave.ts`): while it runs, the
@@ -1868,6 +1911,18 @@ code.inline-code {
 .outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input:focus > .inline-link,
 .outline-item-row.is-virtual-pill > .block-editor-input:focus > .inline-link {
   border-color: var(--link-edge, var(--accent-edge));
+}
+
+/* A pill in a text selection takes the band over its own box, as a chip
+   does (D56), where a link takes its line's. Before the selected rule,
+   whose fill wins. */
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link[data-in-selection],
+.outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-in-selection] {
+  background-image: linear-gradient(var(--selection), var(--selection));
+}
+.outline-item-row.is-virtual-pill > .block-title-cell > .block-editor-input > .inline-link[data-in-selection]::before,
+.outline-item-row.is-virtual-pill > .block-editor-input > .inline-link[data-in-selection]::before {
+  content: none;
 }
 
 /* Pill-selected state for virtual pills — the fill of the

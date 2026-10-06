@@ -261,6 +261,14 @@ export function PillWidget({
         }
         return
       }
+      // Cmd+A selects the pill, the whole of what the row holds, as it
+      // selects a row's text in the editor. It did nothing, so a pill showed
+      // nothing either (design-system D56).
+      if (k.toLowerCase() === 'a' && isModKey(e) && !e.shiftKey && !e.altKey) {
+        e.preventDefault()
+        setSlot('selected')
+        return
+      }
       // A modified Enter is the row's, whichever slot: the checkbox, the
       // first child. They fell to the plain Enter below and made a sibling
       // (TASKS.md, 2026-09-29). Where the surface offers neither, they do
