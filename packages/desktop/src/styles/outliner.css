@@ -1725,6 +1725,22 @@ code.inline-code {
   background: var(--pill-tint);
   color: oklch(from var(--pill-tint) clamp(0.2, (0.6 - l) * 100, 1) 0 0);
 }
+/* A pill holding a chip amid its text: the chip is a line tall, taller than
+   the text it sits in, and an inline fill or ring covers the text's height
+   alone, so the chip stuck out of the selected fill at the top and touched
+   it at the bottom (Miguel's screenshot, 2026-10-06). As an inline block the
+   pill's box is its whole line, the chip included, and the room around it
+   is about the same on every side; the negative margins give that room
+   back, so the row is as tall as the same text in an editor. The line's text
+   reaches 1px further below the chip than above it, so the bottom takes 1px
+   less (measured: 3px above the chip, 3.3px below). */
+.clone-pill:has(.file-chip):not([data-chip]) {
+  --pill-pad-block: 2px;
+  display: inline-block;
+  padding-block: var(--pill-pad-block) calc(var(--pill-pad-block) - 1px);
+  margin-block: calc(0px - var(--pill-pad-block) - var(--pill-edge)) calc(1px - var(--pill-pad-block) - var(--pill-edge));
+}
+
 /* A clone of a file node (an image row, a file row) is the file's chip,
    the same as every other place the file shows: the pill's ring, room and
    fill give way to the chip's, and the chip selects as a chip does (D40).
