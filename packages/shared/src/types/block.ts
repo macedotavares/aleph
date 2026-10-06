@@ -95,6 +95,20 @@ export interface Block {
   // written. Absent when the block names no language, which the app then
   // detects. Carried by `getBlock` and `getChildren`, like the note.
   codeHeader?: string
+  // The node's other names (docs/plans/other-names.md), in order: plain text,
+  // none empty, none equal to its content. A mention labelled with one keeps
+  // it through a rename of the content. Written as `:ALIASES:`. Absent when
+  // there are none. Carried by `getBlock` alone.
+  aliases?: string[]
+}
+
+/**
+ * A node's text and other names (docs/plans/other-names.md), as "Make main"
+ * and its undo leave them.
+ */
+export interface NodeNames {
+  content: string
+  names: string[]
 }
 
 export interface Placement {
@@ -144,6 +158,10 @@ export interface BlockWithPlacement {
   // shims, in-memory builds in tests) keep compiling — useTags falls
   // back to an async fetch when this is absent.
   tags?: string[]
+  // A search hit's other names that matched the query
+  // (docs/plans/other-names.md), set by `searchBlocks`. The @ menu lists a row
+  // for each, whose link takes that name as its label.
+  matchedNames?: string[]
   // This placement is a clone: a pill with a diamond bullet, and children
   // typed under it stay local (docs/plans/library-home-clones.md, D4). Set
   // by the outline's listing queries; absent on rows built elsewhere, which

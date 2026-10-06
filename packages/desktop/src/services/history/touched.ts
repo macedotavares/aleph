@@ -26,6 +26,8 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'setBlockKind':
       case 'setCodeHeader':
       case 'setBlockNote':
+      case 'setOtherNames':
+      case 'restoreNames':
       case 'setTaskState':
       case 'setSearchQuery':
       case 'linkUnlinkedMention':

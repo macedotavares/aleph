@@ -7,6 +7,7 @@
 import type { SemanticIndex } from './semantic-search.js'
 import type { Database } from 'better-sqlite3'
 import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
+import { readNames } from './names.js'
 
 /**
  * What every service function needs: the database, and a way to tell the
@@ -43,6 +44,7 @@ export interface BlockRow {
   note?: string | null
   task_state?: string | null
   code_header?: string | null
+  aliases?: string | null
 }
 
 export interface PlacementRow {
@@ -83,6 +85,9 @@ export function toBlock(row: BlockRow): Block {
   if (row.code_header !== undefined && row.code_header !== null && row.code_header !== '') {
     block.codeHeader = row.code_header
   }
+  // Its other names, where the query selects them (`getBlock`).
+  const aliases = readNames(row.aliases)
+  if (aliases.length > 0) block.aliases = aliases
   return block
 }
 

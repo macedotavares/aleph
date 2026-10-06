@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Placement } from '@aleph/shared'
 import { BlockContextMenu, type MenuExtra } from './BlockContextMenu.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
+import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
@@ -59,6 +60,8 @@ interface BlockMenuProps {
   extraItems?: MenuExtra[] | undefined
   /** Opens a code block's language picker (C3), where the surface draws one. */
   onPickLanguage?: (() => void) | undefined
+  /** The block's name is not the user's to give others here: a day's is its date. */
+  namesFixed?: boolean | undefined
 }
 
 /**
@@ -102,11 +105,12 @@ export function BlockMenu({
   parentBlockId,
   extraItems,
   onPickLanguage,
+  namesFixed,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
   // cell offering three of the seven entries.
-  const menuActions = useBlockMenuActions(blockId, blockKind, {
+  const { otherNamesAllowed, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
     protectedBlock,
     kindFixed: kindFixed ?? false,
     onTagPage: onTagPage ?? false,
@@ -114,6 +118,7 @@ export function BlockMenu({
     editorRef,
     placement: movablePlacement,
     onPickLanguage,
+    namesFixed: namesFixed ?? false,
   })
   const moveTo = useMoveTo()
   const editLinkLabel = useEditLinkLabel(editorRef, blockId, parentBlockId)
@@ -121,6 +126,8 @@ export function BlockMenu({
   // The selection the batch picker moves, kept past the menu's close.
   const [batchMove, setBatchMove] = useState<{ anchor: HTMLElement | null; batch: MenuBatch } | null>(null)
   const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
+  // The names editor (docs/plans/other-names.md), under the rendering.
+  const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
 
   const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
 
@@ -139,6 +146,8 @@ export function BlockMenu({
           hasNote={hasNote}
           // One block's checkbox: a selection takes Cmd+Enter instead.
           onToggleCheckbox={batch ? undefined : onToggleCheckbox}
+          // A node's names belong to one block too.
+          onOtherNames={batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current)}
           hasCheckbox={hasCheckbox}
           canDelete={canDelete}
           // On a row of a multi-selection, Delete takes the whole selection.
@@ -164,10 +173,13 @@ export function BlockMenu({
           }}
         />
       )}
+      {namesAnchor && (
+        <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => setNamesAnchor(null)} />
+      )}
       {labelPill && (
         <LinkLabelEditor
           pill={labelPill}
-          onSave={(label) => { void editLinkLabel(labelPill, label) }}
+          onSave={(label, opts) => { void editLinkLabel(labelPill, label, opts) }}
           onClose={() => setLabelPill(null)}
         />
       )}

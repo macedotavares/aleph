@@ -36,6 +36,7 @@ import {
   type OutsideEditQuestion,
 } from './outside-edit.js'
 import { adoptLegacyIndex, workspaceIndexDir } from './workspace-index.js'
+import { settleAllLabels } from './services/labels.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
 const ORG_FLUSH_DEBOUNCE_MS = 1000
@@ -415,6 +416,9 @@ export function createWorkspaceSession(
   function flush(): void {
     if (current === null) return
     try {
+      // A rename still being typed relabels before the final save
+      // (docs/plans/other-names.md).
+      settleAllLabels(current.ctx)
       current.flush()
     } catch (err) {
       console.error('[org] final sync failed:', err)

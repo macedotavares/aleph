@@ -449,6 +449,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'setBlockKind':
     case 'setCodeHeader':
     case 'setBlockNote':
+    case 'setOtherNames':
+    case 'restoreNames':
     case 'setTaskState':
     case 'setSearchQuery':
     case 'linkUnlinkedMention':
@@ -702,6 +704,19 @@ async function applyCommand(
     }
     case 'setCodeHeader': {
       await svc.setCodeHeader(cmd.blockId, dir === 'undo' ? cmd.before : cmd.after)
+      return
+    }
+    case 'setOtherNames': {
+      // A name the step renamed is renamed back, and its labels with it.
+      const target = dir === 'undo' ? cmd.before : cmd.after
+      const renamed = dir === 'undo' ? cmd.renamed.map(({ from, to }) => ({ from: to, to: from })) : cmd.renamed
+      await svc.setOtherNames(cmd.blockId, target, renamed)
+      return
+    }
+    case 'restoreNames': {
+      const target = dir === 'undo' ? cmd.before : cmd.after
+      await svc.restoreNames(cmd.blockId, target.content, target.names)
+      setBlockDomContent(cmd.blockId, target.content)
       return
     }
     case 'setBlockNote': {

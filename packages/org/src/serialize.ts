@@ -19,6 +19,7 @@
 // the placements it dropped, so the two can't disagree on a byte.
 
 import { CODE_KIND, codeTitle, formatOrgLink } from '@aleph/shared'
+import { formatAliases } from './aliases.js'
 import { flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
 import { srcBlockLines } from './src-block.js'
@@ -142,6 +143,9 @@ function renderBlock(blockId: string, data: SerializeData): string {
   out.push(`:ID: ${blockId}\n`)
   out.push(`:CREATED: ${formatOrgTimestamp(createdAt)}\n`)
   out.push(`:UPDATED: ${formatOrgTimestamp(updatedAt)}\n`)
+  // Its other names, after its times (docs/plans/other-names.md).
+  const aliases = data.aliases.get(blockId)
+  if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
   if (kind !== undefined && kind !== '') {
     out.push(`:KIND: ${kind}\n`)
     if (kind === 'search') {

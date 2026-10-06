@@ -34,6 +34,8 @@ export function useAutoRenamePills(
     // Last target content we observed for each id, after marking custom
     // pills. Used to decide which pills track which renames.
     const lastSeen = new Map<string, string>()
+    // And its other names then, to tell a swap from a rename.
+    const lastNames = new Map<string, string[]>()
 
     // Persist the editor's current DOM (with freshly renamed pill labels)
     // back to the containing block's `content` field. Uses the raw service
@@ -71,6 +73,9 @@ export function useAutoRenamePills(
         const pills = el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)
         const prev = lastSeen.get(id)
         lastSeen.set(id, newContent)
+        const names = block?.aliases ?? []
+        const prevNames = lastNames.get(id) ?? []
+        lastNames.set(id, names)
         // Classify any not-yet-classified pills against the live content.
         // A pill whose text matches the canonical at first sight is a
         // default mention (will auto-rename on future canonical edits);
@@ -85,10 +90,37 @@ export function useAutoRenamePills(
           if (pill.dataset.labelTracksTarget !== undefined) return
           pill.dataset.labelTracksTarget = pill.textContent === newContent ? 'true' : 'false'
         })
+        // One of the target's other names edited in place: the pills that
+        // said it follow, as the main process relabels the rows it can't see
+        // (docs/plans/other-names.md).
+        if (prev !== undefined && prevNames.length === names.length) {
+          const at = names.findIndex((n, i) => n !== prevNames[i])
+          const from = prevNames[at]
+          const to = names[at]
+          const one = at !== -1 && names.every((n, i) => i === at || n === prevNames[i])
+          if (one && from !== undefined && to !== undefined) {
+            let relabelled = false
+            pills.forEach(pill => {
+              if (pill.dataset.labelTracksTarget === 'true' || pill.textContent !== from) return
+              pill.textContent = to
+              relabelled = true
+            })
+            if (relabelled) persistContainingContent()
+          }
+        }
         if (prev === undefined || prev === newContent) return
         // Target was renamed — propagate to pills that track its label.
+        // Unless the old text became one of its other names: "Make main"
+        // swapped the two, and a pill keeps its words, following that name
+        // from now on (docs/plans/other-names.md). A name it had before is no
+        // swap: typing a rename passes through its other names.
+        const swapped = !prevNames.includes(prev) && names.includes(prev)
         let renamedAny = false
         pills.forEach(pill => {
+          if (swapped && pill.dataset.labelTracksTarget === 'true' && pill.textContent === prev) {
+            pill.dataset.labelTracksTarget = 'false'
+            return
+          }
           if (pill.dataset.labelTracksTarget === 'true' && pill.textContent !== newContent) {
             pill.textContent = newContent
             renamedAny = true
@@ -104,7 +136,7 @@ export function useAutoRenamePills(
       const currentIds = new Set<string>()
       pills.forEach(p => { if (p.dataset.linkId) currentIds.add(p.dataset.linkId) })
       for (const [id, unsub] of unsubs) {
-        if (!currentIds.has(id)) { unsub(); unsubs.delete(id); lastSeen.delete(id) }
+        if (!currentIds.has(id)) { unsub(); unsubs.delete(id); lastSeen.delete(id); lastNames.delete(id) }
       }
       for (const id of currentIds) {
         if (!unsubs.has(id)) {

@@ -1,12 +1,14 @@
 // Cmd+F's first group, Matches (docs/plans/s3-search-box.md): the blocks whose
-// text or note holds what is typed, then those holding most of it (a typo),
-// best first. It reads `search_fts`, the trigram index V31 keeps for Cmd+F
-// alone; the pickers keep `searchBlocks`.
+// text or note holds what is typed, or one of whose other names does
+// (docs/plans/other-names.md), then those holding most of it (a typo), best
+// first. It reads `search_fts`, the trigram index V31 keeps for Cmd+F alone;
+// the pickers keep `searchBlocks`.
 
 import { flattenOrgLabel } from '@aleph/org'
 import { CODE_KIND, type BlockWithPlacement } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { searchBlocks, searchRowsFor } from './blocks.js'
+import { nodesNamed } from './node-names.js'
 
 /** Lower case, accents off: how Matches compares text, as the index does. */
 function fold(text: string): string {
@@ -58,6 +60,8 @@ export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPla
     for (const id of ids) if (!seen.has(id)) { seen.add(id); ranked.push(id) }
   }
   take(find(quote(q)).map((c) => c.id))
+  // A node one of whose other names holds it (docs/plans/other-names.md).
+  take([...nodesNamed(ctx.db, (name) => name.includes(q)).keys()])
   // A tag whose name holds the query lists what carries it, as today.
   take(ctx.db
     .prepare(

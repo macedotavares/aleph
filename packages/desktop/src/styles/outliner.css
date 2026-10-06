@@ -683,6 +683,36 @@ body.outliner-dnd-active * {
   padding-left: 0;
 }
 
+/* The node's other names under its title (docs/plans/other-names.md):
+   "Also" in the faint ink, the names in the muted one, at the caption size.
+   Tucked under the title's own bottom margin. A click opens the names
+   editor. */
+.hoist-title-also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  margin: -8px 0 12px 0;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-leading);
+  color: var(--ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hoist-title-also-word,
+.hoist-title-also-sep {
+  color: var(--ink-faint);
+}
+
+.hoist-title-also:hover .hoist-title-also-name {
+  color: var(--ink);
+}
+
 /* Tag autocomplete inside the hoist title aligns with the title text. */
 .hoist-title-wrapper .mention-autocomplete {
   left: 0;
@@ -2170,6 +2200,13 @@ code.inline-code {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--color-text);
+}
+
+/* An other name's row (docs/plans/other-names.md): the node's main name
+   after the name typed toward, in the faint ink. */
+.suggestion-row-aside {
+  margin-left: 8px;
+  color: var(--ink-faint);
 }
 
 .suggestion-row-meta {
@@ -4116,6 +4153,97 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   z-index: 1000;
   min-width: 220px;
   padding: 4px;
+}
+
+/* Under the label's field, when the label is none of the target's names. */
+.link-label-editor-as-name {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.link-label-editor-as-name:hover {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+/* "Other names…" (docs/plans/other-names.md): the main name, a field per
+   other name with Make main and ×, and a field that adds one. Paint from
+   `.overlay-surface`. Make main and × show on the line under the pointer or
+   holding the caret. */
+.other-names-editor {
+  z-index: 1000;
+  min-width: 260px;
+  max-width: 340px;
+  padding: 4px;
+}
+
+.other-names-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.other-names-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px;
+  font-size: var(--type-caption-size);
+}
+
+.other-names-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.other-names-caption {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+}
+
+.other-names-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.other-names-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.other-names-make-main {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.other-names-make-main:hover {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.other-names-row:not(:hover, :focus-within) :is(.other-names-make-main, .remove-button) {
+  opacity: 0;
 }
 
 .picker-empty {

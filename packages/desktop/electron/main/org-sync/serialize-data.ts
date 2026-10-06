@@ -34,6 +34,7 @@ import {
   type PropertyDef,
   type SerializeData,
 } from '@aleph/org'
+import { readNames } from '../services/names.js'
 
 /**
  * Collect every `[[id:…` target in `content`.
@@ -94,6 +95,7 @@ interface RowFacts {
   closedAt: number | null
   planning: string | null
   codeHeader: string | null
+  aliases: string | null
 }
 
 interface RowRecord {
@@ -109,6 +111,7 @@ interface RowRecord {
   closed_at: number | null
   planning: string | null
   code_header: string | null
+  aliases: string | null
 }
 
 /** A placement under a parent, in insertion order (rowid). */
@@ -347,7 +350,7 @@ export class SerializeModel {
 
     for (const r of db
       .prepare(
-        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, code_header FROM blocks ' +
+        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, code_header, aliases FROM blocks ' +
           `WHERE id NOT IN (SELECT block_id FROM trash)${where('id')}`,
       )
       .all() as RowRecord[]) {
@@ -477,8 +480,12 @@ export class SerializeModel {
       closedAt: r.closed_at,
       planning: r.planning,
       codeHeader: r.code_header,
+      aliases: r.aliases,
     })
     d.blocks.set(r.id, [r.content, r.created_at, r.updated_at] as const)
+    // Its other names (docs/plans/other-names.md).
+    const aliases = readNames(r.aliases)
+    if (aliases.length > 0) d.aliases.set(r.id, aliases)
     if (r.kind !== null && r.kind !== '') d.blockKinds.set(r.id, r.kind)
     const isCode = r.kind === CODE_KIND
     if (isCode && r.code_header !== null && r.code_header !== '') d.codeHeaders.set(r.id, r.code_header)
@@ -542,6 +549,7 @@ export class SerializeModel {
       d.blocks.delete(id)
       d.blockKinds.delete(id)
       d.codeHeaders.delete(id)
+      d.aliases.delete(id)
       d.notes.delete(id)
       d.taskStates.delete(id)
       d.closedAt.delete(id)

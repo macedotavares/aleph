@@ -30,6 +30,7 @@ import { AddBlockRow } from './AddBlockRow.js'
 import { LibraryFilter, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
+import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
 import { TagChip } from './TagChip.js'
 import { useTaskActions } from '../hooks/useTaskActions.js'
@@ -157,6 +158,11 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // gives the title its Colour row (docs/plans/tag-colours.md).
   const isTagBlock = useIsTagBlock(blockId)
   const textAtFocus = useRef('')
+  // The node's other names, the "Also" line under the title, and its editor
+  // (docs/plans/other-names.md).
+  const otherNames = block?.aliases ?? []
+  const alsoRef = useRef<HTMLButtonElement>(null)
+  const [namesOpen, setNamesOpen] = useState(false)
   // A hoisted code block (C3) shows its code, coloured and read-only: it is
   // edited as its row, where Enter, Tab and the rest are the code's.
   const isCode = block?.kind === 'code'
@@ -177,26 +183,43 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // rule, `useBlockEditor`).
   useEffect(() => {
     return () => {
-      if (!saveTimer.current) return
-      clearTimeout(saveTimer.current)
-      saveTimer.current = null
-      const content = pendingSave.current
-      pendingSave.current = null
-      if (content === null) return
-      void saveContentRef.current(content)
-      settleTextEdit(blockId, content)
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current)
+        saveTimer.current = null
+        const content = pendingSave.current
+        pendingSave.current = null
+        if (content !== null) {
+          void saveContentRef.current(content)
+          settleTextEdit(blockId, content)
+        }
+      }
+      // The edit ends with the title.
+      settleLabelsRef.current()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useAutoRenamePills(ref, blockId)
 
+  // A typing save deferred a rename's labels, and the edit hasn't ended
+  // (docs/plans/other-names.md); the row editor's rule, `useBlockEditor`.
+  const labelsDeferred = useRef(false)
+  const settleLabels = useCallback(() => {
+    if (!labelsDeferred.current) return
+    labelsDeferred.current = false
+    void rawLocalDataService.settleLabels(blockId).catch(() => {})
+  }, [blockId])
+  const settleLabelsRef = useRef(settleLabels)
+  settleLabelsRef.current = settleLabels
+
   const saveContent = useCallback(
     async (content: string) => {
       // Use raw service so the typing autosave doesn't push a history entry
       // per debounce tick — the coalescer pushes one updateBlock command
       // when the typing run flushes (idle / blur / structural / pre-undo).
-      await rawLocalDataService.updateBlock(blockId, content, null)
+      // A rename's labels wait for the edit to end.
+      labelsDeferred.current = true
+      await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
       bump([`block:${blockId}`])
     },
     [blockId, bump],
@@ -291,6 +314,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       saveTimer.current = null
       void saveContent(content)
     }
+    settleLabels()
     flushTextEdit()
     // The tag menu closes with the title: Escape reaches the editor alone.
     if (tagAnchorRef.current !== -1) closeTag()
@@ -303,7 +327,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         bump()
       })
     }
-  }, [saveContent, isTagTitle, blockId, bump, closeTag])
+  }, [saveContent, settleLabels, isTagTitle, blockId, bump, closeTag])
 
 
   // Strip the `#query` text from the title and persist + apply the tag.
@@ -590,6 +614,27 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           />
         )}
       </BlockTitleText>
+      {otherNames.length > 0 && (
+        // The node's other names (docs/plans/other-names.md); a click opens
+        // the editor under the line.
+        <button
+          type="button"
+          ref={alsoRef}
+          className="hoist-title-also"
+          onClick={() => setNamesOpen(true)}
+        >
+          <span className="hoist-title-also-word">Also</span>
+          {otherNames.map((name, i) => (
+            <Fragment key={name}>
+              {i > 0 && <span className="hoist-title-also-sep" aria-hidden="true">·</span>}
+              <span className="hoist-title-also-name">{name}</span>
+            </Fragment>
+          ))}
+        </button>
+      )}
+      {namesOpen && (
+        <OtherNamesEditor blockId={blockId} anchorEl={alsoRef.current} onClose={() => setNamesOpen(false)} />
+      )}
       {noteSlot.show && (
         <BlockNote
           blockId={blockId}
@@ -673,6 +718,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           pill={menuPill}
           editorRef={ref}
           parentBlockId={parentId}
+          // A day's name is its date.
+          namesFixed={role.role === 'calendar'}
         />
       )}
       {tagDeleteDialog}

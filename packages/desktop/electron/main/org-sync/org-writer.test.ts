@@ -17,6 +17,7 @@ import {
   createBlock,
   createPropertyDefinition,
   deleteTag,
+  getBlock,
   getBlockProperties,
   getOrCreateDate,
   hideBlockField,
@@ -37,6 +38,8 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement, pinBlock, unpinBlock } from '../services/placements.js'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setTagColor } from '../services/tag-colors.js'
+import { settleLabels } from '../services/labels.js'
+import { makeMainName, setOtherNames } from '../services/other-names.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { restoreBlock } from '../services/trash.js'
 import { loadWorkspace } from './load.js'
@@ -168,6 +171,22 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('note')
       setTaskState(ctx, WRITE, 'done')
       check('task')
+    })
+  })
+
+  it('after other names set, renamed through, swapped and taken by the main name', () => {
+    return withWorkspace((ctx, check) => {
+      setOtherNames(ctx, SHARED, ['shared', 'the "shared" one'], [])
+      check('names set')
+      updateBlock(ctx, SHARED, 'A shared node, renamed', null, { labels: 'later' })
+      settleLabels(ctx, SHARED)
+      check('renamed with names')
+      makeMainName(ctx, SHARED, 'shared')
+      check('make main')
+      updateBlock(ctx, SHARED, 'the "shared" one', null)
+      check('main name took another')
+      setOtherNames(ctx, SHARED, [], [])
+      check('names cleared')
     })
   })
 
@@ -405,6 +424,13 @@ describe('a random walk over the same operations', () => {
         () => addTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
         () => removeTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
         () => setBlockNote(ctx, pick(live()), random() < 0.5 ? '' : `Note ${n}`),
+        // Other names (docs/plans/other-names.md): set, and swapped with the text.
+        () => setOtherNames(ctx, pick(live()), random() < 0.3 ? [] : [`Name ${n}`, `Other ${n}`], []),
+        () => {
+          const id = pick(live())
+          const names = getBlock(ctx, id).aliases ?? []
+          if (names.length > 0) makeMainName(ctx, id, pick(names))
+        },
         () => setTaskState(ctx, pick(live()), pick(['todo', 'done', null] as const)),
         () => pinBlock(ctx, pick(live())),
         () => {

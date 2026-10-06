@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react'
 import {
+  ANCHOR_BLOCK_IDS,
   CODE_KIND,
   CONTAINER_KINDS,
   FIELDS_KIND,
@@ -49,6 +50,12 @@ export interface BlockMenuActions {
   onTurnIntoCode?: (() => void) | undefined
   onTurnIntoText?: (() => void) | undefined
   onPickLanguage?: (() => void) | undefined
+  /**
+   * The block may have other names (docs/plans/other-names.md): not an
+   * anchor, a tag, a field, a container, a code block, a day or a block with
+   * no place of its own here. The surface opens the names editor.
+   */
+  otherNamesAllowed: boolean
 }
 
 export interface BlockMenuOptions {
@@ -76,6 +83,8 @@ export interface BlockMenuOptions {
   placement?: Placement | null | undefined
   /** Opens the code block's language picker, where the surface draws one. */
   onPickLanguage?: (() => void) | undefined
+  /** The block's name is not the user's to give others here: a day's is its date. */
+  namesFixed?: boolean
 }
 
 export function useBlockMenuActions(
@@ -86,7 +95,7 @@ export function useBlockMenuActions(
   const { bump } = useDataVersion()
   const { navigateToGraphFocused } = useNavigationContext()
   const isPinned = useIsPinned(blockId)
-  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false, editorRef, placement, onPickLanguage } = opts
+  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false, editorRef, placement, onPickLanguage, namesFixed = false } = opts
   const isSearchKind = blockKind === 'search'
   const isCodeKind = blockKind === CODE_KIND
   // A tag's heading is its name: it holds no code.
@@ -192,5 +201,7 @@ export function useBlockMenuActions(
     onTurnIntoCode: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeCode() : undefined,
     onTurnIntoText: isCodeKind && !surfaceKindFixed && placement ? () => void makeText() : undefined,
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,
+    otherNamesAllowed:
+      !protectedBlock && !ANCHOR_BLOCK_IDS.has(blockId) && !isTag && !kindIsFixed && !namesFixed && !isCodeKind && placement != null,
   }
 }

@@ -28,6 +28,8 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import * as semantic from '../services/semantic-search.js'
 import * as globalSearch from '../services/global-search.js'
 import * as codeBlocks from '../services/code-blocks.js'
+import * as labels from '../services/labels.js'
+import * as otherNames from '../services/other-names.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -47,11 +49,17 @@ export const HANDLERS: Record<string, Handler> = {
   get_place_count: (c, x) => blocks.getPlaceCount(c, a(x, 'id')),
   get_reference_count: (c, x) => blocks.getReferenceCount(c, a(x, 'id')),
   is_clone_placement: (c, x) => placements.isClonePlacement(c, a(x, 'placementId')),
-  link_unlinked_mention: (c, x) =>
-    blocks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId'), a(x, 'targetLabel')),
+  link_unlinked_mention: (c, x) => blocks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),
   create_block: (c, x) =>
     blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position')),
-  update_block: (c, x) => blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType')),
+  update_block: (c, x) =>
+    blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), { labels: a<boolean | undefined>(x, 'labelsLater') === true ? 'later' : 'now' }),
+  settle_labels: (c, x) => labels.settleLabels(c, a(x, 'id')),
+  may_have_other_names: (c, x) => otherNames.mayHaveOtherNames(c, a(x, 'id')),
+  set_other_names: (c, x) =>
+    otherNames.setOtherNames(c, a(x, 'id'), a<string[]>(x, 'names'), a<Array<{ from: string; to: string }>>(x, 'renamed')),
+  make_main_name: (c, x) => otherNames.makeMainName(c, a(x, 'id'), a(x, 'name')),
+  restore_names: (c, x) => otherNames.restoreNames(c, a(x, 'id'), a(x, 'content'), a<string[]>(x, 'names')),
   set_block_note: (c, x) => blocks.setBlockNote(c, a(x, 'id'), a(x, 'note')),
   set_task_state: (c, x) => blocks.setTaskState(c, a(x, 'id'), a(x, 'state')),
   get_block_tags: (c, x) => blocks.getBlockTags(c, a(x, 'blockId')),

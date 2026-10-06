@@ -30,6 +30,7 @@ import type {
   BlockReferences,
   BlockTag,
   BlockWithPlacement,
+  NodeNames,
   CalendarPath,
   CalendarYear,
   BoundFieldRow,
@@ -225,16 +226,8 @@ export async function getBlock(id: string): Promise<Block> {
   return invoke<Block>('get_block', { id })
 }
 
-export async function linkUnlinkedMention(
-  sourceBlockId: string,
-  targetBlockId: string,
-  targetLabel: string,
-): Promise<Block> {
-  return invoke<Block>('link_unlinked_mention', {
-    sourceBlockId,
-    targetBlockId,
-    targetLabel,
-  })
+export async function linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block> {
+  return invoke<Block>('link_unlinked_mention', { sourceBlockId, targetBlockId })
 }
 
 export async function createBlock(
@@ -255,8 +248,36 @@ export async function updateBlock(
   id: string,
   content: string,
   blockType: string | null,
+  opts: { labelsLater?: boolean } = {},
 ): Promise<Block> {
-  return invoke<Block>('update_block', { id, content, blockType })
+  return invoke<Block>('update_block', { id, content, blockType, labelsLater: opts.labelsLater === true })
+}
+
+// A node's other names (docs/plans/other-names.md), and the labels a typed
+// rename defers to the edit's end.
+
+export async function settleLabels(id: string): Promise<void> {
+  return invoke<void>('settle_labels', { id })
+}
+
+export async function mayHaveOtherNames(id: string): Promise<boolean> {
+  return invoke<boolean>('may_have_other_names', { id })
+}
+
+export async function setOtherNames(
+  id: string,
+  names: string[],
+  renamed: Array<{ from: string; to: string }>,
+): Promise<string[]> {
+  return invoke<string[]>('set_other_names', { id, names, renamed })
+}
+
+export async function makeMainName(id: string, name: string): Promise<NodeNames> {
+  return invoke<NodeNames>('make_main_name', { id, name })
+}
+
+export async function restoreNames(id: string, content: string, names: string[]): Promise<NodeNames> {
+  return invoke<NodeNames>('restore_names', { id, content, names })
 }
 
 export async function getChildren(

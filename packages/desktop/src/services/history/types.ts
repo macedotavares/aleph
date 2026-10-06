@@ -1,4 +1,4 @@
-import type { AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -137,6 +137,17 @@ export type Command =
   | { kind: 'setCodeHeader'; blockId: string; before: string | null; after: string | null }
   // A block's note (O6), one step per editing run.
   | { kind: 'setBlockNote'; blockId: string; before: string; after: string }
+  // A node's other names (docs/plans/other-names.md). `renamed` pairs a name
+  // with what it became; undo pairs them the other way.
+  | {
+      kind: 'setOtherNames'
+      blockId: string
+      before: string[]
+      after: string[]
+      renamed: Array<{ from: string; to: string }>
+    }
+  // "Make main": the node's text and other names swapped, no label changed.
+  | { kind: 'restoreNames'; blockId: string; before: NodeNames; after: NodeNames }
   // A block's checkbox added, ticked, unticked or taken off (O8).
   // `fields`: the fields a tag maps the box onto, as they were (T9).
   | { kind: 'setTaskState'; blockId: string; before: TaskState | null; after: TaskState | null; fields?: TaskFieldSnapshot[] }

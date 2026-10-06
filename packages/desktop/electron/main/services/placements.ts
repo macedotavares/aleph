@@ -49,6 +49,7 @@ import {
   ensureDefinitionRow,
   leaveProperties,
 } from './properties-anchor.js'
+import { nodeNames } from './node-names.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -1876,21 +1877,18 @@ export function getUnlinkedMentions(
     return { entries: [], total: 0 }
   }
 
-  // 1. Get block content and strip org links
-  const content = requireRow(
-    pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', blockId),
-  )
-
-  const plain = stripOrgLinks(content).trim()
-
-  // Must be >= 4 bytes. Measured in UTF-8 bytes, not characters, so a
+  // 1. The names to look for: the block's text with its links as their
+  // labels, and its other names (docs/plans/other-names.md).
+  requireRow(pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', blockId))
+  // Each must be >= 4 bytes. Measured in UTF-8 bytes, not characters, so a
   // two-character CJK title clears the bar exactly as it did before.
-  if (Buffer.byteLength(plain, 'utf8') < 4) {
+  const names = nodeNames(ctx.db, blockId).filter((n) => Buffer.byteLength(n, 'utf8') >= 4)
+  if (names.length === 0) {
     return { entries: [], total: 0 }
   }
 
-  // 2. FTS5 search for the plain text
-  const ftsQuery = ftsPhrase(plain)
+  // 2. FTS5 search for any of them
+  const ftsQuery = names.map(ftsPhrase).join(' OR ')
   const linkedMarker = `[[id:${blockId}]`
 
   const rows = rawAll(
@@ -1932,9 +1930,9 @@ export function getUnlinkedMentions(
     if (rowContent.includes(linkedMarker)) {
       continue
     }
-    // Verify whole-word match against the block's plain text content
+    // Verify a whole-word match of one name against the block's plain text
     const rowPlain = stripOrgLinks(rowContent)
-    if (!isWholeWordMatch(rowPlain, plain)) {
+    if (!names.some((name) => isWholeWordMatch(rowPlain, name))) {
       continue
     }
     filtered.push({

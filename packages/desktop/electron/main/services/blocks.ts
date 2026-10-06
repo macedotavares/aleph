@@ -55,8 +55,11 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, canonicalTagName, codeTitle, formatOrgLink, optionsApply } from '@aleph/shared'
-import { blockLabel, notCode } from './code-blocks.js'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, canonicalTagName, formatOrgLink, optionsApply } from '@aleph/shared'
+import { notCode } from './code-blocks.js'
+import { deferLabels, relabelRename, takeDeferredLabels } from './labels.js'
+import { readNames } from './names.js'
+import { foldName, nameWordStarts, nodeNames, nodesNamed } from './node-names.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -939,8 +942,34 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
     // arguments are re-ordered to match — the SQL itself is unchanged.
     [LIBRARY_BLOCK_ID, ftsQuery, tagPattern],
   )
+  const hits = canonicalizeSearchHits(ctx, rows.map(toSearchItem))
 
-  return decorateSearchItems(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
+  // A node one of its other names matches (docs/plans/other-names.md): one
+  // result per node, carrying the names that matched, in its place by date.
+  const q = foldName(query).trim()
+  const named = q === '' ? new Map<string, string[]>() : nodesNamed(db, (name) => nameWordStarts(name, q))
+  const listed = new Set(hits.map((h) => h.block.id))
+  const missing = [...named.keys()].filter((id) => !listed.has(id))
+  const extra =
+    missing.length === 0
+      ? []
+      : rawRows(
+          db,
+          `${SEARCH_ROW_SELECT} WHERE b.id IN (${missing.map(() => '?').join(',')}) ` +
+            'AND b.id NOT IN (SELECT block_id FROM trash)',
+          [LIBRARY_BLOCK_ID, ...missing],
+        ).map(toSearchItem)
+  const merged = [...hits]
+  for (const item of extra) {
+    const at = merged.findIndex((h) => h.block.updatedAt < item.block.updatedAt)
+    merged.splice(at === -1 ? merged.length : at, 0, item)
+  }
+  const items = decorateSearchItems(ctx, merged.slice(0, 20))
+  for (const item of items) {
+    const names = named.get(item.block.id)
+    if (names !== undefined) item.matchedNames = names
+  }
+  return items
 }
 
 /**
@@ -1159,7 +1188,7 @@ export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawRows(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header FROM blocks WHERE id = ?',
+    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases FROM blocks WHERE id = ?',
     [id],
   )[0]
   if (row === undefined) {
@@ -1179,6 +1208,9 @@ export function getBlock(ctx: Ctx, id: string): Block {
   if (task === 'todo' || task === 'done') block.task = task
   const codeHeader = row[8] as string | null
   if (codeHeader !== null && codeHeader !== '') block.codeHeader = codeHeader
+  // Its other names (docs/plans/other-names.md).
+  const aliases = readNames(row[9] as string | null)
+  if (aliases.length > 0) block.aliases = aliases
   return block
 }
 
@@ -1377,6 +1409,7 @@ export function updateBlock(
   id: string,
   rawContent: string,
   blockType: string | null,
+  { labels = 'now' }: { labels?: 'now' | 'later' | 'keep' } = {},
 ): Block {
   const { db } = ctx
   const now = nowMs()
@@ -1537,97 +1570,13 @@ export function updateBlock(
     updatedAt: blockRow[4] as number,
   }
 
-  // Keep block_property_values.value in sync when this block is referenced.
-  // Strip inline-link pills out of the content first: the value field is
-  // the rendered LABEL of `[[id:VALUE_BLOCK][label]]` in the holder's
-  // drawer, not a verbatim copy of the block. Storing pill source here
-  // would make the serializer wrap it again — `[[id:VALUE_BLOCK][text
-  // [[id:Y][m]]]]` — and the parser would chop at the inner `]`,
-  // splitting a single value into multiple corrupted entries.
-  //
-  // Restrict the update to values whose current label still matches the
-  // OLD canonical's label — those are default-labeled mentions that
-  // should follow the canonical. Custom labels (where value.value
-  // doesn't match the prior label) are preserved by the WHERE clause,
-  // so a user-customized property-value label survives canonical
-  // renames. An empty label is never a custom one: it is the label a
-  // value is created with before its first key, so it follows too.
-  const valueNewLabel = isCode ? codeTitle(content) : stripOrgLinks(content)
-  const valueOldLabel = isCode ? codeTitle(priorContent ?? '') : stripOrgLinks(priorContent ?? '')
-  if (valueOldLabel !== valueNewLabel) {
-    db.prepare(
-      `UPDATE block_property_values SET value = ?, updated_at = ?
-             WHERE ref_block_id = ? AND (value = ? OR value = '')`,
-    ).run(valueNewLabel, now, id, valueOldLabel)
-  }
-
-  // Label propagation across mentioning blocks. When the canonical's
-  // content changes, every block that contains `[[id:<id>][oldLabel]]`
-  // — i.e. a *default-labeled* mention — needs its saved content
-  // rewritten so the link's label catches up to the new canonical.
-  // Custom-labeled mentions (`[[id:<id>][somethingElse]]`) are
-  // left alone by the substring match: the old pattern simply doesn't
-  // appear in their content.
-  //
-  // Why this lives in the data layer rather than the runtime:
-  //   - `useAutoRenamePills` only updates pills in *mounted* rows. If
-  //     the user renames a canonical while a mentioning block is
-  //     unmounted (closed reference panel, hoisted elsewhere,
-  //     pinned-tree-only), the saved content drifts. When the row
-  //     eventually mounts, the runtime classification sees a
-  //     mismatch and treats the (now-stale) default label as custom
-  //     — auto-rename never catches up.
-  //   - Doing this in the data layer keeps the saved content the
-  //     source-of-truth invariant: default mentions ALWAYS match the
-  //     canonical's current label in storage. The classification
-  //     heuristic at mount time then works reliably.
-  //   - Custom labels (selection-mention with kept selected text;
-  //     future explicit aliases) are preserved by definition — the
-  //     substring match misses them.
-  if (priorContent !== undefined && priorContent !== null) {
-    if (priorContent !== '' && priorContent !== content) {
-      const oldLabel = blockLabel(priorContent, priorKind)
-      const newLabel = blockLabel(content, priorKind)
-      if (oldLabel !== '' && oldLabel !== newLabel) {
-        const oldPattern = formatOrgLink(id, oldLabel)
-        const newPattern = formatOrgLink(id, newLabel)
-        // A link written before labels were escaped reads the same unless its
-        // label ends in `]` or holds `]]`; that form is renamed too, and comes
-        // out escaped.
-        const legacyPattern = `[[id:${id}][${oldLabel}]]`
-        // FTS-prefilter to candidate blocks containing the id literal.
-        // Saves a full table scan; the final `includes` check below
-        // narrows to actual matches.
-        const ftsQuery = `"${id}"`
-        const candidates = rawRows(
-          db,
-          `SELECT b.id, b.content FROM blocks b
-                     WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
-                       AND b.id NOT IN (SELECT block_id FROM trash)
-                       AND ${notCode('b')}
-                       AND b.id != ?`,
-          [ftsQuery, id],
-        )
-        for (const candidate of candidates) {
-          const otherId = candidate[0] as string
-          const otherContent = candidate[1] as string
-          if (!otherContent.includes(oldPattern) && !otherContent.includes(legacyPattern)) {
-            continue
-          }
-          const updated = otherContent
-            .split(oldPattern)
-            .join(newPattern)
-            .split(legacyPattern)
-            .join(newPattern)
-          db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(
-            updated,
-            now,
-            otherId,
-          )
-        }
-      }
-    }
-  }
+  // The labels that follow the block's main name, on mentions and on values
+  // (./labels.ts). A typing save defers them to the edit's end; any other
+  // write relabels from the text they still read; a swap of names
+  // (./other-names.ts) relabels nothing.
+  const labelsFrom = takeDeferredLabels(db, id) ?? priorContent ?? ''
+  if (labels === 'later') deferLabels(db, id, labelsFrom)
+  else if (labels === 'now') relabelRename(db, id, labelsFrom, content, priorKind, now)
 
   // If this block is a property definition, update block_properties.key
   // for all properties referencing this definition.
@@ -1680,17 +1629,17 @@ export function createLinkTarget(ctx: Ctx, content: string): BlockWithPlacement 
 }
 
 /**
- * Convert the first whole-word case-insensitive occurrence of
- * `targetLabel` in `sourceBlockId`'s content into an org link
- * `[[id:<targetBlockId>][<matched text>]]`. Spans already inside an
- * existing `[[id:...]]` link are skipped, so the operation is idempotent
+ * Link the first whole-word, case-insensitive occurrence of any of the
+ * target's names in `sourceBlockId`'s content: its text, or one of its
+ * other names (docs/plans/other-names.md), the longer where two start at one
+ * place. The link is labelled with the words as written. Spans already
+ * inside an `[[id:...]]` link are skipped, so the operation is idempotent
  * against repeat clicks. Returns the updated block.
  */
 export function linkUnlinkedMention(
   ctx: Ctx,
   sourceBlockId: string,
   targetBlockId: string,
-  targetLabel: string,
 ): Block {
   const { db } = ctx
   const now = nowMs()
@@ -1709,10 +1658,16 @@ export function linkUnlinkedMention(
     throw AppError.invalidInput('a block cannot link to itself')
   }
 
-  const newContent = spliceFirstWholeWord(content, targetLabel, target)
-  if (newContent === null) {
+  let first: { start: number; end: number } | null = null
+  for (const name of nodeNames(db, target)) {
+    const at = findFirstWholeWord(content, name)
+    if (at === null) continue
+    if (first === null || at.start < first.start || (at.start === first.start && at.end > first.end)) first = at
+  }
+  if (first === null) {
     throw AppError.invalidInput('no unlinked mention found in source block')
   }
+  const newContent = spliceLink(content, first, target)
 
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(
     newContent,
@@ -1792,6 +1747,17 @@ export function spliceFirstWholeWord(
   label: string,
   targetId: string,
 ): string | null {
+  const at = findFirstWholeWord(content, label)
+  return at === null ? null : spliceLink(content, at, targetId)
+}
+
+/** `content` with the span `at` made a link to `targetId`, labelled as written. */
+function spliceLink(content: string, at: { start: number; end: number }, targetId: string): string {
+  return `${content.slice(0, at.start)}${formatOrgLink(targetId, content.slice(at.start, at.end))}${content.slice(at.end)}`
+}
+
+/** Where `spliceFirstWholeWord` would link `label` in `content`, or null. */
+function findFirstWholeWord(content: string, label: string): { start: number; end: number } | null {
   if (label === '') {
     return null
   }
@@ -1851,8 +1817,7 @@ export function spliceFirstWholeWord(
       advance()
       continue
     }
-    const matched = content.slice(i, end)
-    return `${content.slice(0, i)}${formatOrgLink(targetId, matched)}${content.slice(end)}`
+    return { start: i, end }
   }
   return null
 }

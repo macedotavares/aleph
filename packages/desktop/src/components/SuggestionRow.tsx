@@ -19,11 +19,13 @@ function buildBreadcrumb(ancestors: AncestorEntry[]): string {
 
 interface SuggestionRowProps {
   title: string
+  /** Beside the title in the faint ink: a node's main name, on a row of another of its names. */
+  aside?: string | undefined
   tags?: string[] | undefined
   ancestors?: AncestorEntry[] | undefined
 }
 
-export function SuggestionRow({ title, tags = [], ancestors = [] }: SuggestionRowProps) {
+export function SuggestionRow({ title, aside, tags = [], ancestors = [] }: SuggestionRowProps) {
   const breadcrumb = buildBreadcrumb(ancestors)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
 
@@ -31,6 +33,7 @@ export function SuggestionRow({ title, tags = [], ancestors = [] }: SuggestionRo
     <span className="suggestion-row">
       <span className="suggestion-row-title">
         {title || <em>(empty)</em>}
+        {aside !== undefined && <span className="suggestion-row-aside">{aside}</span>}
       </span>
       {hasMeta && (
         <span className="suggestion-row-meta">

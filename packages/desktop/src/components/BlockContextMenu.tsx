@@ -24,6 +24,9 @@ interface BlockContextMenuProps {
   /** "Attach file…" (A2, docs/plans/attachments.md). */
   onAttachFile?: (() => void) | undefined
   hasNote?: boolean | undefined
+  // Opens the block's names editor (docs/plans/other-names.md). Omitted where
+  // the block takes no other names.
+  onOtherNames?: (() => void) | undefined
   // Adds the row's checkbox, or takes it off (O8). Omitted where the block
   // cannot be a task. `hasCheckbox` picks "Remove checkbox".
   onToggleCheckbox?: (() => void) | undefined
@@ -76,6 +79,7 @@ export function BlockContextMenu({
   onEditNote,
   onAttachFile,
   hasNote,
+  onOtherNames,
   onToggleCheckbox,
   hasCheckbox,
   canDelete,
@@ -113,7 +117,7 @@ export function BlockContextMenu({
           <div className="block-context-menu-divider" />
         </>
       )}
-      {(onAddTag || onEditNote || onAttachFile || onToggleCheckbox) && (
+      {(onAddTag || onEditNote || onOtherNames || onAttachFile || onToggleCheckbox) && (
         <>
           {onAddTag && (
             <button
@@ -141,6 +145,18 @@ export function BlockContextMenu({
               }}
             >
               <span className="block-context-menu-label">{hasNote ? 'Edit note' : 'Add note'}</span>
+            </button>
+          )}
+          {onOtherNames && (
+            <button
+              className="block-context-menu-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onOtherNames()
+                onClose()
+              }}
+            >
+              <span className="block-context-menu-label">Other names…</span>
             </button>
           )}
           {onAttachFile && (

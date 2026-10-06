@@ -651,6 +651,8 @@ The workspace is a tree, and a graph, of blocks. A block has:
 - **A planning line**, `SCHEDULED:` or `DEADLINE:` from Emacs, kept as
   written and not editable in the app.
 - **Template marks** on a row copied from a tag's Template.
+- **Other names**, which a mention can use and a search finds it by
+  (§7.4), written as `:ALIASES:`. Not on a tag, a field or a day.
 - **An ID**, written as `:ID:` in its drawer, stable across launches.
 - **Timestamps**: when it was made, `:CREATED:`, and last edited,
   `:UPDATED:`, both in local time, to the minute. An edit to its text, note,
@@ -1580,10 +1582,34 @@ shakes (the visual bell). A double-click on the value's bullet opens the node.
 
 **Link labels.** A mention is written `[[id:uuid][label]]`. A label that
 equals its target's text follows the target's renames, in the file and on
-screen. A custom label (right-click → "Edit label", or text selected before
-typing `@`) stays; clearing it, or setting it back to the target's text,
-makes it follow again. A label holding `]` is escaped the way Org escapes it,
-with a zero-width space.
+screen. A rename typed in a row or a title relabels once, when the edit
+ends (blur, or the row going), from the text before the typing to the text
+after it, so a label the typing passes through is left alone; the app
+closing settles a rename still being typed. A custom label (right-click →
+"Edit label", or text selected before typing `@`) stays; clearing it, or
+setting it back to the target's text, makes it follow again. A label holding
+`]` is escaped the way Org escapes it, with a zero-width space.
+
+**Other names** (`docs/plans/other-names.md`). A node can go by more than
+one name: its text is its main name, and it can have others, "Marta
+Tavares" on her page and "marta" in the journal. A label equal to one of
+them follows edits of that name in the names editor, and a rename of the
+main name leaves it alone. Removing a name leaves its mentions as custom
+labels. **Make main** swaps an other name with the text, and no label
+changes: each mention keeps its words. The main name typed to equal an
+other name takes its place, and that name's mentions follow the main name.
+Names are plain text, trimmed, none empty, none equal to the text, no two
+alike. Values follow the same rules. A tag, a field definition, a day, an
+anchor, a container, a code block and a block with no place take none.
+
+They're set in one editor, a popover: the main name on top, read-only; a
+field per other name, with "Make main" and × on the line under the pointer
+or holding the caret; and a field that adds one. Enter saves; Escape or a
+click elsewhere closes, keeping what was typed. Each change is one undo
+step. It opens from the "Also" line under a page's title (§11.12), from the
+row menu's "Other names…" (§11.13), and from "Edit label": a label that is
+none of the target's names offers "Add as another name", which saves the
+label and adds the name in one step.
 
 **Days are always linked.** A date mention stays a link labelled "Friday, 25
 September", and a day is never cloned.
@@ -1840,9 +1866,9 @@ honouring the system's text services is an open item.
 
 ### 10.2 Mentions
 
-Typing `@` opens a menu that finds blocks by their text or tags; a pick
-inserts a pill, `[[id:uuid][label]]`, and "+ Create" makes a new node filed
-in the Library. A row that is nothing but a mention becomes a clone on blur
+Typing `@` opens a menu that finds blocks by their text, their other names
+or their tags; a pick inserts a pill, `[[id:uuid][label]]`, and "+ Create"
+makes a new node filed in the Library. A row that is nothing but a mention becomes a clone on blur
 (§7.2). Keys and search details are in §11.10. Mentions work in rows and value
 cells; the hoisted title and notes don't take them yet.
 
@@ -2236,13 +2262,17 @@ Rows make room under the pointer only in U3's live drag (phase 1).
 **The @ menu** opens when the text before the caret has an `@`. Its query is
 the text after that `@`.
 
-- **Search**: a prefix match on block text, or a substring of a tag name;
-  newest edit first, 20 results, clones folded into their node, the trashed
-  left out. It waits 150 ms after a key. Each result shows its title, tags
+- **Search**: a prefix match on block text, or on a word of one of a node's
+  other names (case and accents aside), or a substring of a tag name; newest
+  edit first, 20 results, clones folded into their node, the trashed left
+  out. It waits 150 ms after a key. Each result shows its title, tags
   and a breadcrumb to where it lives, never through the Library or Pinned
   (§11.12). An empty query shows none.
 - **The list** starts with "+ Create "<query>"" ("+ Create new block" when
-  nothing is typed, named "Untitled"), then the results, or "No results".
+  nothing is typed, named "Untitled"), then the results, or "No results". A
+  node an other name matched lists its own row, then a row per such name,
+  the main name beside it in faint ink; that row's pick is labelled with the
+  name.
 - **Keys**: ↑/↓ move, ↑ from the first result reaches Create; Enter picks,
   or creates when nothing is highlighted; Cmd+Enter always creates; Escape
   closes.
@@ -2293,7 +2323,9 @@ hover.
 ### 11.12 Hoisting & Breadcrumbs
 
 A hoisted page shows, in order: the breadcrumbs, the title, the block's
-Properties (or a search node's setup), its children, and References.
+other names ("Also marta · Sofi", at the caption size, hidden when there are
+none; a click opens the names editor, §7.4), the block's Properties (or a
+search node's setup), its children, and References.
 
 **Ways in**: a double-click on the bullet, Cmd+. on the focused row, a click
 on a pill, a References entry, a global search result, a tag chip (its page),
@@ -2351,7 +2383,7 @@ Not built: sticky breadcrumbs as the page scrolls, and stacked headings.
 
 Right-click on a row (Ctrl+click on the Mac), with the entries its role
 allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
-Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Pin to
+Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
 block · Turn into Fields / Turn into Template · Show in graph · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
@@ -2376,7 +2408,9 @@ Groups, each a disclosure with a count, in order:
 5. **Used by tags**, on a definition: the tags whose `Fields` bind it.
    **Extended by**, on a tag: the tags that extend it.
 6. **Unlinked mentions**, collapsed by default: whole-word matches of the
-   node's text in blocks that don't link to it yet, each with "Link this".
+   node's text or one of its other names in blocks that don't link to it
+   yet, each with "Link this", which links the first name the row holds
+   (the longer where two start at one place) with its words as written.
    A tag and a definition have none: their names are schema.
 
 Each entry is a clickable breadcrumb above the full row, editable. The
@@ -2599,7 +2633,8 @@ Cmd+F opens a search over the workspace ("Search blocks…"), ahead of the
 browser's find, with two groups under one box (S3):
 
 - **Matches**: blocks whose text or note holds what is typed, as you type:
-  the phrase first, then every word somewhere, then blocks holding most of
+  the phrase first, and nodes one of whose other names holds it, then every
+  word somewhere, then blocks holding most of
   its trigrams, so a typo still finds ("lusomra" finds Lusomar). Accents
   don't count. Two letters take a prefix search. A tag whose name holds the
   query lists what carries it. Up to 12, best match first. Matches reads an
@@ -2870,6 +2905,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :ID: <uuid>
 :CREATED: [YYYY-MM-DD Dow HH:MM]        local time
 :UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
+:ALIASES: marta "Marta T."              its other names, org-roam's quoting
 :KIND: search|code|fields|template|options
 :QUERY: <one-line JSON>                 search nodes
 :TEMPLATE_TAG: <tag>                    template copies
@@ -2883,8 +2919,11 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
 `:TYPE:`, `:MULTI:`, and `:VALUES: fixed` and `:SUGGEST: false` only
 when they differ from the defaults. The reserved keys are `ID CREATED UPDATED
-SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED HIDDEN VALUES SUGGEST KIND QUERY
-TEMPLATE_TAG TEMPLATE_SOURCE`, case-sensitive. The two times read in four
+ALIASES SCHEMA_KEYS SCHEMA TYPE MULTI REQUIRED HIDDEN VALUES SUGGEST KIND
+QUERY TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS TASK
+TASK_FIELD TASK_DONE TASK_TODO`, case-sensitive. `:ALIASES:` separates names
+by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
+two, as org-roam writes `:ROAM_ALIASES:`. The two times read in four
 forms (with or without the time, RFC 3339, epoch milliseconds) and are
 written in the first, in local time. A `:CREATED:` written in UTC before
 2026-09-29 reads as local, shifted once by the UTC offset.
@@ -2960,7 +2999,7 @@ connection for the org writer. Each workspace keeps its own (§4.2).
 
 | Table | Holds |
 |---|---|
-| `blocks` | `id`, `content`, `note`, `kind`, `task_state`, `closed_at`, `planning`, `template_tag`, `template_source_id`, `created_at`, `updated_at` (and `type`, always empty) |
+| `blocks` | `id`, `content`, `note`, `kind`, `task_state`, `closed_at`, `planning`, `template_tag`, `template_source_id`, `code_header`, `aliases` (a JSON array, NULL for none), `created_at`, `updated_at` (and `type`, always empty) |
 | `placements` | `id`, `block_id`, `parent_id` (a block), `position` (TEXT), `is_reference`, `created_at`; one per block and parent |
 | `block_tags` | `block_id`, `tag` (the name) |
 | `block_properties` | one row per block and field holding a value (an empty field is read from the block's tags): `key`, `property_id`, `source` (`tag` when a tag of the block binds it at the last load or open, `adhoc` otherwise) |

@@ -1,4 +1,5 @@
 export { parse, parsePreamble } from './parse.js'
+export { formatAliases, parseAliases } from './aliases.js'
 export { serialize } from './serialize.js'
 export {
   emptySerializeData,

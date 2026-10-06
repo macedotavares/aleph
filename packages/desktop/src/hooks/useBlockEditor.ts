@@ -172,10 +172,22 @@ export function useBlockEditor({
   // the editor so the user can change it. Any other failure propagates as
   // before.
   const [nameTaken, setNameTaken] = useState(false)
+  // A typing save deferred a rename's labels, and the edit hasn't ended.
+  const labelsDeferred = useRef(false)
+  // The edit ended: the labels the typing deferred follow, once. Sent after
+  // the last save, which the main process takes first.
+  const settleLabels = useCallback(() => {
+    if (!labelsDeferred.current) return
+    labelsDeferred.current = false
+    void rawLocalDataService.settleLabels(blockId).catch(() => {})
+  }, [blockId])
   const saveContent = useCallback(
     async (content: string) => {
       try {
-        await rawLocalDataService.updateBlock(blockId, content, null)
+        // A typing save: a rename's labels wait for the edit to end
+        // (`settleLabels`, docs/plans/other-names.md).
+        labelsDeferred.current = true
+        await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
       } catch (err) {
         if (NAME_TAKEN.test(String(err))) {
           setNameTaken(true)
@@ -439,16 +451,22 @@ export function useBlockEditor({
   // was typed in the last 300 ms, from the file too (TASKS.md, 2026-09-30).
   const saveContentRef = useRef(saveContent)
   saveContentRef.current = saveContent
+  const settleLabelsRef = useRef(settleLabels)
+  settleLabelsRef.current = settleLabels
   useEffect(() => {
     return () => {
-      if (!saveTimer.current) return
-      clearTimeout(saveTimer.current)
-      saveTimer.current = null
-      const content = pendingSave.current
-      pendingSave.current = null
-      if (content === null) return
-      void saveContentRef.current(content)
-      settleTextEdit(blockId, content)
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current)
+        saveTimer.current = null
+        const content = pendingSave.current
+        pendingSave.current = null
+        if (content !== null) {
+          void saveContentRef.current(content)
+          settleTextEdit(blockId, content)
+        }
+      }
+      // The edit ends with the row.
+      settleLabelsRef.current()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -614,6 +632,7 @@ export function useBlockEditor({
       saveTimer.current = null
       void saveContent(content)
     }
+    settleLabels()
     flushTextEdit()
     // A menu open on the row closes with it. Nothing else could once the
     // row has lost the keys: Escape reaches the editor alone. A click on a
@@ -621,7 +640,7 @@ export function useBlockEditor({
     // so it lands before this runs.
     if (isMentionOpenRef.current) closeMention()
     if (isTagOpenRef.current) closeTag()
-  }, [divRef, saveContent, closeMention, closeTag])
+  }, [divRef, saveContent, settleLabels, closeMention, closeTag])
 
   const handleKeyDown = useCallback(
     async (e: React.KeyboardEvent<HTMLDivElement>) => {

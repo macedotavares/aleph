@@ -23,6 +23,7 @@ import type {
   BlockReferences,
   BlockTag,
   BlockWithPlacement,
+  NodeNames,
   SemanticStatus,
   CalendarPath,
   CalendarYear,
@@ -96,18 +97,32 @@ async function announcesTag<T>(call: Promise<T>, blockId: string, tag: string): 
 // Interface — hooks program against this, never against ipc.ts directly.
 export interface LocalDataService {
   getBlock(id: string): Promise<Block>
-  linkUnlinkedMention(
-    sourceBlockId: string,
-    targetBlockId: string,
-    targetLabel: string,
-  ): Promise<Block>
+  /** Link the first of the target's names the row holds, as written. */
+  linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block>
   createBlock(
     content: string,
     blockType: string | null,
     parentId: string | null,
     position: string,
   ): Promise<BlockWithPlacement>
-  updateBlock(id: string, content: string, blockType: string | null): Promise<Block>
+  /**
+   * `labelsLater`: a typing save, whose rename the labels follow once the
+   * edit ends, at `settleLabels` (docs/plans/other-names.md).
+   */
+  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean }): Promise<Block>
+  /** The edit of `id`'s text ended: the labels its typing deferred follow. */
+  settleLabels(id: string): Promise<void>
+  /** Whether the block may have other names: not a tag, a field, a day or a block with no place. */
+  mayHaveOtherNames(id: string): Promise<boolean>
+  /**
+   * Set the node's other names; `renamed` pairs a name with what it became,
+   * and the labels that said it follow. Returns the names kept.
+   */
+  setOtherNames(id: string, names: string[], renamed: Array<{ from: string; to: string }>): Promise<string[]>
+  /** One of its other names becomes its text, and the text an other name. No label changes. */
+  makeMainName(id: string, name: string): Promise<NodeNames>
+  /** Its text and other names at once, relabelling nothing: undo of Make main. */
+  restoreNames(id: string, content: string, names: string[]): Promise<NodeNames>
   getChildren(parentId: string | null): Promise<BlockWithPlacement[]>
   /** Several parents' children in one round trip, in the order asked. */
   getChildrenOf(parentIds: (string | null)[]): Promise<BlockWithPlacement[][]>
@@ -291,16 +306,16 @@ class ElectronLocalDataService implements LocalDataService {
   revealAsset(relPath: string) { return ipc.revealAsset(relPath) }
   getAssetWidth(blockId: string, path: string) { return ipc.getAssetWidth(blockId, path) }
   setAssetWidth(blockId: string, path: string, width: number | null) { return ipc.setAssetWidth(blockId, path, width) }
-  linkUnlinkedMention(sourceBlockId: string, targetBlockId: string, targetLabel: string) {
-    return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
+  linkUnlinkedMention(sourceBlockId: string, targetBlockId: string) {
+    return ipc.linkUnlinkedMention(sourceBlockId, targetBlockId)
   }
   createBlock(content: string, blockType: string | null, parentId: string | null, position: string) {
     const call = ipc.createBlock(content, blockType, parentId, position)
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
   createLinkTarget(content: string) { return touchesLibrary(ipc.createLinkTarget(content)) }
-  updateBlock(id: string, content: string, blockType: string | null) {
-    return ipc.updateBlock(id, content, blockType)
+  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean }) {
+    return ipc.updateBlock(id, content, blockType, opts)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
@@ -470,6 +485,13 @@ class ElectronLocalDataService implements LocalDataService {
   clearGraphPositions() { return ipc.clearGraphPositions() }
   setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
   setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
+  settleLabels(id: string) { return ipc.settleLabels(id) }
+  mayHaveOtherNames(id: string) { return ipc.mayHaveOtherNames(id) }
+  setOtherNames(id: string, names: string[], renamed: Array<{ from: string; to: string }>) {
+    return ipc.setOtherNames(id, names, renamed)
+  }
+  makeMainName(id: string, name: string) { return ipc.makeMainName(id, name) }
+  restoreNames(id: string, content: string, names: string[]) { return ipc.restoreNames(id, content, names) }
   getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
   executeSearchQuery(blockId: string, query: SearchQuery) {

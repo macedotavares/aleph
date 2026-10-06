@@ -6,6 +6,7 @@ import type {
   AddedTag,
   PropertyValueCount,
   Block,
+  NodeNames,
   BoundFieldRow,
   SettledTagChild,
   PromotedAdhocKey,
@@ -291,7 +292,7 @@ export class RecordedLocalDataService implements LocalDataService {
     return result
   }
 
-  async updateBlock(id: string, content: string, blockType: string | null): Promise<Block> {
+  async updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean }): Promise<Block> {
     let before = ''
     let beforeKind: BlockKind | null = null
     try {
@@ -301,7 +302,7 @@ export class RecordedLocalDataService implements LocalDataService {
     } catch {
       // Block missing — let the raw call raise the real error.
     }
-    const result = await this.raw.updateBlock(id, content, blockType)
+    const result = await this.raw.updateBlock(id, content, blockType, opts)
     rebaseTextEdit(id, content)
     if (before !== content || beforeKind !== (blockType as BlockKind | null)) {
       push({
@@ -346,17 +347,13 @@ export class RecordedLocalDataService implements LocalDataService {
     return result
   }
 
-  async linkUnlinkedMention(
-    sourceBlockId: string,
-    targetBlockId: string,
-    targetLabel: string,
-  ): Promise<Block> {
+  async linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block> {
     let beforeContent = ''
     try {
       const prev = await this.raw.getBlock(sourceBlockId)
       beforeContent = prev.content
     } catch {}
-    const result = await this.raw.linkUnlinkedMention(sourceBlockId, targetBlockId, targetLabel)
+    const result = await this.raw.linkUnlinkedMention(sourceBlockId, targetBlockId)
     rebaseTextEdit(sourceBlockId, result.content)
     push({
       kind: 'linkUnlinkedMention',
@@ -424,6 +421,32 @@ export class RecordedLocalDataService implements LocalDataService {
       blockId,
     )
   }
+
+  // Other names (docs/plans/other-names.md). The labels a typed rename
+  // deferred are no undo step: they follow the text the step records.
+  settleLabels(id: string) { return this.raw.settleLabels(id) }
+  mayHaveOtherNames(id: string) { return this.raw.mayHaveOtherNames(id) }
+
+  async setOtherNames(id: string, names: string[], renamed: Array<{ from: string; to: string }>): Promise<string[]> {
+    let before: string[] = []
+    try {
+      before = (await this.raw.getBlock(id)).aliases ?? []
+    } catch {}
+    const after = await this.raw.setOtherNames(id, names, renamed)
+    if (JSON.stringify(before) !== JSON.stringify(after)) push({ kind: 'setOtherNames', blockId: id, before, after, renamed }, id)
+    return after
+  }
+
+  async makeMainName(id: string, name: string): Promise<NodeNames> {
+    const prev = await this.raw.getBlock(id)
+    const before: NodeNames = { content: prev.content, names: prev.aliases ?? [] }
+    const after = await this.raw.makeMainName(id, name)
+    rebaseTextEdit(id, after.content)
+    push({ kind: 'restoreNames', blockId: id, before, after }, id)
+    return after
+  }
+
+  restoreNames(id: string, content: string, names: string[]) { return this.raw.restoreNames(id, content, names) }
 
   async setCodeHeader(blockId: string, header: string | null): Promise<void> {
     let before: string | null = null

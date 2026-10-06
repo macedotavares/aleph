@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchBlocks } from './useSearchBlocks.js'
 import { useSearchTags } from './useSearchTags.js'
-import { formatBlockLabel } from '../lib/calendar.js'
 import { isModKey } from '../lib/keys.js'
+import { mentionRows, type MentionRow } from '../lib/mention-rows.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -35,7 +34,8 @@ import { isModKey } from '../lib/keys.js'
 // the value cell owned its own editor.
 
 export interface MentionTagPopups {
-  mentionResults: BlockWithPlacement[]
+  /** The @ menu's rows: a node's own, then one per other name that matched. */
+  mentionResults: MentionRow[]
   selectedMentionIndex: number
   setSelectedMentionIndex: (n: number) => void
   tagResults: string[]
@@ -63,7 +63,8 @@ export function useMentionTagPopups({
   /** Cmd+Enter, or Enter with nothing highlighted: mint a block and mention it. */
   createAndMentionBlock: () => void | Promise<void>
 }): MentionTagPopups {
-  const mentionResults = useSearchBlocks(mentionQuery)
+  const found = useSearchBlocks(mentionQuery)
+  const mentionResults = useMemo(() => mentionRows(found), [found])
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => {
     setSelectedMentionIndex(mentionResults.length > 0 ? 0 : -1)
@@ -117,9 +118,9 @@ export function useMentionTagPopups({
           if (selectedMentionIndex === -1) {
             void createAndMentionBlock()
           } else {
-            const r = mentionResults[selectedMentionIndex]
+            const row = mentionResults[selectedMentionIndex]
             // Same label as a click on the suggestion (`MentionAutocomplete`).
-            if (r) insertMention(r.block.id, formatBlockLabel(r.block.content, r.ancestors) || r.block.id.slice(0, 8))
+            if (row) insertMention(row.result.block.id, row.label)
           }
           return true
         }

@@ -13,7 +13,6 @@ import { ClonedBlockEntry } from './ClonedBlockEntry.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { localDataService } from '../services/local-data-service.js'
-import { contentToPlainText } from '../lib/render-links.js'
 import { formatPropertyName } from '../lib/property-display.js'
 import { SPRING } from '../lib/motion.js'
 
@@ -55,16 +54,12 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
   const { bump } = useDataVersion()
 
   // Convert one unlinked text mention into a real `[[id:...]]` link in
-  // the source block. Fetch the hoisted block's content on click rather
-  // than relying on a useBlock effect — avoids a stale-empty-label race
-  // when the user clicks before the hoisted block has loaded.
+  // the source block. The main process finds which of the node's names the
+  // row holds (docs/plans/other-names.md).
   const handleLinkMention = useCallback(
     async (sourceBlockId: string) => {
       try {
-        const target = await localDataService.getBlock(blockId)
-        const targetLabel = contentToPlainText(target.content || '')
-        if (!targetLabel) return
-        await localDataService.linkUnlinkedMention(sourceBlockId, blockId, targetLabel)
+        await localDataService.linkUnlinkedMention(sourceBlockId, blockId)
         // Refresh the source block's editor (its content changed) and
         // reload the references panel so the entry moves out of
         // "Unlinked mentions" into "Mentioned in".

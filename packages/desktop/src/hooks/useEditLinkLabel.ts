@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
-import { flushTextEdit } from '../services/history/index.js'
+import { flushTextEdit, historyStore } from '../services/history/index.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { contentToPlainText } from '../lib/render-links.js'
 
@@ -14,14 +14,15 @@ import { contentToPlainText } from '../lib/render-links.js'
  * renamed; that is how an edit survives a rename. An empty label, or one
  * equal to the target's text, goes back to tracking it. Brackets are kept,
  * escaped the way Org writes a label, so none closes the link early.
+ * A label that is one of the target's other names follows that name.
  */
 export function useEditLinkLabel(
   editorRef: React.RefObject<HTMLElement | null>,
   blockId: string,
   parentBlockId: string | null | undefined,
-): (pill: HTMLElement, label: string) => Promise<void> {
+): (pill: HTMLElement, label: string, opts?: { asName?: boolean }) => Promise<void> {
   const { bump } = useDataVersion()
-  return useCallback(async (pill, label) => {
+  const edit = useCallback(async (pill: HTMLElement, label: string) => {
     const editor = editorRef.current
     const targetId = pill.dataset.linkId
     if (!editor || !targetId || !editor.contains(pill)) return
@@ -41,4 +42,18 @@ export function useEditLinkLabel(
     if (parentBlockId) topics.push(`children:${parentBlockId}`)
     bump(topics)
   }, [editorRef, blockId, parentBlockId, bump])
+
+  // With `asName`, the label also becomes one of the target's other names
+  // (docs/plans/other-names.md): one undo step for the two.
+  return useCallback(async (pill, label, opts = {}) => {
+    const targetId = pill.dataset.linkId
+    const name = label.trim()
+    if (opts.asName !== true || !targetId || name === '') return edit(pill, label)
+    await historyStore.batch('label-as-name', async () => {
+      await edit(pill, name)
+      const names = (await localDataService.getBlock(targetId)).aliases ?? []
+      if (!names.includes(name)) await localDataService.setOtherNames(targetId, [...names, name], [])
+    }, blockId)
+    bump([`block:${targetId}`])
+  }, [edit, blockId, bump])
 }

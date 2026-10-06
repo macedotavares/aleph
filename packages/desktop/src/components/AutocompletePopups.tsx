@@ -12,6 +12,7 @@ import { chromeInset } from '../lib/chrome.js'
 import { isModKey } from '../lib/keys.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
+import type { MentionRow } from '../lib/mention-rows.js'
 import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
 import { entryKey, type FieldEntry } from '../hooks/useFieldNamePicker.js'
 
@@ -367,7 +368,7 @@ export function MentionAutocomplete({
   onCreateBlock,
   anchorOffset,
 }: {
-  results: BlockWithPlacement[]
+  results: MentionRow[]
   selectedIndex: number
   query: string
   onSelect: (id: string, label: string) => void
@@ -402,25 +403,27 @@ export function MentionAutocomplete({
       {results.length === 0 && query !== '' && (
         <div className="mention-autocomplete-empty">No results</div>
       )}
-      {results.map((r, i) => {
-        // The suggestion row and the inserted link carry the same label. A
-        // day reads as its title ("Friday, 8 May", no "Today"), since a date
-        // stays a link, and the link is all the row will show. Any
-        // other block inserts its plain content, which is what
-        // useAutoRenamePills treats as a "default-labeled" pill (label
-        // matches canonical → tracks future renames). A day is never renamed.
-        const display = formatBlockLabel(r.block.content, r.ancestors)
+      {results.map((row, i) => {
+        // The suggestion row and the inserted link carry the same label
+        // (`mentionRows`). A day reads as its title ("Friday, 8 May", no
+        // "Today"), since a date stays a link, and the link is all the row
+        // will show. Any other block inserts its plain content, which is
+        // what useAutoRenamePills treats as a "default-labeled" pill (label
+        // matches canonical → tracks future renames). A day is never
+        // renamed. A row of one of the node's other names inserts that name,
+        // with the main name beside it (docs/plans/other-names.md).
+        const r = row.result
         return (
           <button
-            key={r.block.id}
+            key={`${r.block.id}:${row.mainName === undefined ? '' : row.label}`}
             ref={el => { itemRefs.current[i] = el }}
             className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
             onMouseDown={(e) => {
               e.preventDefault()
-              onSelect(r.block.id, display || r.block.id.slice(0, 8))
+              onSelect(r.block.id, row.label)
             }}
           >
-            <SuggestionRow title={display} tags={r.tags} ancestors={r.ancestors} />
+            <SuggestionRow title={row.label} aside={row.mainName} tags={r.tags} ancestors={r.ancestors} />
           </button>
         )
       })}

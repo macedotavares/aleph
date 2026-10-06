@@ -41,6 +41,8 @@ import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calenda
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
+import { blockLabel } from '../services/code-blocks.js'
+import { namesColumn, normalizeNames } from '../services/names.js'
 import { renameTag, rewriteSavedQueries } from '../services/blocks.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { inheritedTagFields, loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
@@ -485,13 +487,14 @@ function loadBlockTree(
   lookups: PropLookups,
 ): void {
   const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, code_header, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, code_header, aliases, created_at, updated_at) ' +
+      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
       'ON CONFLICT(id) DO UPDATE SET ' +
       'content = excluded.content, type = excluded.type, kind = excluded.kind, ' +
       'template_tag = excluded.template_tag, template_source_id = excluded.template_source_id, ' +
       'note = excluded.note, task_state = excluded.task_state, closed_at = excluded.closed_at, ' +
-      'planning = excluded.planning, code_header = excluded.code_header, updated_at = excluded.updated_at',
+      'planning = excluded.planning, code_header = excluded.code_header, aliases = excluded.aliases, ' +
+      'updated_at = excluded.updated_at',
   )
   const insertSearchQuery = db.prepare(
     'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)',
@@ -702,6 +705,12 @@ function loadBlockTree(
       block.planning,
       // A code block's header (C3); the parser reads one under no other kind.
       block.codeHeader,
+      // Its other names (docs/plans/other-names.md). A tag's name is schema
+      // and a calendar block's its date: theirs are dropped, and the next
+      // save leaves them out.
+      parentId === TAGS_BLOCK_ID || ownDate !== null
+        ? null
+        : namesColumn(normalizeNames(block.aliases, blockLabel(block.content, block.kind))),
       blockCreatedAt,
       blockUpdatedAt,
     )

@@ -54,6 +54,12 @@ export interface SerializeData {
    * Blocks with none are absent.
    */
   hiddenFields: Map<string, string[]>
+  /**
+   * blockId -> its other names, in order, written as `:ALIASES:`
+   * (docs/plans/other-names.md). Blocks with none are absent. The tag and
+   * definition writers synthesise their headings and write none.
+   */
+  aliases: Map<string, string[]>
   /** Synthesised children of the Properties anchor. */
   propDefs: PropertyDef[]
   /** [tag, [propertyId, propertyName][]] ordered by tag ASC then position ASC. */
@@ -111,6 +117,7 @@ export function emptySerializeData(): SerializeData {
     referencePlacements: new Set(),
     blockProps: new Map(),
     hiddenFields: new Map(),
+    aliases: new Map(),
     propDefs: [],
     tagProps: [],
     requiredByContainer: new Map(),

@@ -29,6 +29,11 @@ export interface OrgBlock {
   codeHeader: string | null
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
+  /**
+   * `:ALIASES:`, the node's other names (docs/plans/other-names.md), in the
+   * order written. Empty when there are none.
+   */
+  aliases: string[]
   /** From the trailing `  :a:b:` suffix, in file order. */
   tags: string[]
   /** Epoch ms from `:CREATED:`. Null on absent or unparseable. */
@@ -135,6 +140,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'ID',
   'CREATED',
   'UPDATED',
+  'ALIASES',
   'SCHEMA_KEYS',
   'SCHEMA',
   'TYPE',

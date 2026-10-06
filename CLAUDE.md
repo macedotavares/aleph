@@ -149,7 +149,8 @@ load and a save. See `packages/org/src/serialize.ts` for the format contract.
    a stable identity and keeps its times across launches: plain rows, tag
    blocks, calendar years, months and days, containers, definitions and
    anchors alike. The drawer then carries whatever else the block has, in a
-   fixed key order: `:KIND:`, `:QUERY:`, the template marks, `:REQUIRED:`,
+   fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
+   `docs/plans/other-names.md`), `:KIND:`, `:QUERY:`, the template marks, `:REQUIRED:`,
    `:HIDDEN:` (the tag fields × took off this block, by their drawer keys,
    `docs/plans/p3-tag-changes-without-a-row-per-block.md`), and one line per
    property value. An empty field writes nothing: a block's fields are read

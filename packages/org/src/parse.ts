@@ -34,6 +34,7 @@
 // `DEADLINE:` on the planning line are kept; and the lines before the first
 // heading are the file's preamble (`parsePreamble`).
 
+import { parseAliases } from './aliases.js'
 import { parseHeadingTags } from './heading-tags.js'
 import { parseTaskKeyword } from './task-keyword.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
@@ -119,6 +120,7 @@ interface Accum {
   tags: string[]
   createdAt: number | null
   updatedAt: number | null
+  aliases: string[]
   properties: Array<[string, string]>
   schemaKeys: string[]
   schemaIds: string[]
@@ -162,6 +164,7 @@ function emptyAccum(): Accum {
     tags: [],
     createdAt: null,
     updatedAt: null,
+    aliases: [],
     properties: [],
     schemaKeys: [],
     schemaIds: [],
@@ -217,6 +220,7 @@ export function parse(content: string): OrgBlock[] {
       tags: cur.tags,
       createdAt: cur.createdAt,
       updatedAt: cur.updatedAt,
+      aliases: cur.aliases,
       properties: cur.properties,
       schemaKeys: cur.schemaKeys,
       schemaIds: cur.schemaIds,
@@ -319,6 +323,9 @@ export function parse(content: string): OrgBlock[] {
         cur.createdAt = parseCreatedValue(t.slice(':CREATED:'.length))
       } else if (t.startsWith(':UPDATED:')) {
         cur.updatedAt = parseCreatedValue(t.slice(':UPDATED:'.length))
+      } else if (t.startsWith(':ALIASES:')) {
+        // The node's other names (docs/plans/other-names.md).
+        cur.aliases = parseAliases(t.slice(':ALIASES:'.length))
       } else if (t.startsWith(':SCHEMA_KEYS:')) {
         cur.schemaKeys = t
           .slice(':SCHEMA_KEYS:'.length)
