@@ -1,7 +1,10 @@
 // The drawn caret stands where the native caret would
 // (docs/plans/u3c-drawn-caret.md). Each check paints the native caret red,
 // hides the drawn one's paint (its box stays), finds the red pixels in a
-// screenshot and compares: within a pixel and a half across, two down.
+// screenshot and compares centres: within a pixel and a half across, two
+// down. The native caret is the glyph box tall and the drawn one its line,
+// so their centres meet and their ends don't; the last test holds the drawn
+// one to the selection band's height.
 //
 // The hard case is a soft wrap, where a line's end and the next line's
 // start are one offset. Chromium puts the caret on the upper line after a
@@ -13,7 +16,7 @@ import { CLONE_ROW, gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
 // Short words fill the first line; the long word can't fit on the second,
 // so the second line ends short and its end is a wrap the arrows can land on.
@@ -27,6 +30,12 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** ${LONG}
 *** António
 ${drawer(ANT)}*** Ideas
 **** first idea
+*** run ~npm install~ now
+***
+${drawer('00000000-0000-0000-0000-0000000000c2', ':KIND: code\n')}#+begin_src python
+def greet(name):
+    return name
+#+end_src
 `
 
 async function paintNativeRed(page: Page) {
@@ -36,14 +45,14 @@ async function paintNativeRed(page: Page) {
   })
 }
 
-interface Bar { cx: number; top: number }
+interface Bar { cx: number; cy: number }
 
 async function drawnCaret(page: Page): Promise<Bar | null> {
   return page.evaluate(() => {
     const c = document.querySelector<HTMLElement>('.drawn-caret')
     if (!c || getComputedStyle(c).display === 'none') return null
     const r = c.getBoundingClientRect()
-    return { cx: r.left + r.width / 2, top: r.top }
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }
   })
 }
 
@@ -67,7 +76,7 @@ async function nativeCaret(page: Page): Promise<Bar | null> {
       const g = canvas.getContext('2d')!
       g.drawImage(img, 0, 0)
       const d = g.getImageData(0, 0, img.width, img.height).data
-      let x0 = Infinity, x1 = -1, y0 = Infinity
+      let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1
       for (let y = 0; y < img.height; y++) {
         for (let x = 0; x < img.width; x++) {
           const k = (y * img.width + x) * 4
@@ -75,10 +84,11 @@ async function nativeCaret(page: Page): Promise<Bar | null> {
             x0 = Math.min(x0, x)
             x1 = Math.max(x1, x)
             y0 = Math.min(y0, y)
+            y1 = Math.max(y1, y)
           }
         }
       }
-      return x1 < 0 ? null : { cx: area.x + (x0 + x1 + 1) / 2, top: area.y + y0 }
+      return x1 < 0 ? null : { cx: area.x + (x0 + x1 + 1) / 2, cy: area.y + (y0 + y1 + 1) / 2 }
     }, { b64: png.toString('base64'), area })
     if (bar) return bar
     await page.waitForTimeout(100)
@@ -92,7 +102,7 @@ async function settledCaret(page: Page): Promise<Bar | null> {
   for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(80)
     const now = await drawnCaret(page)
-    const still = drawn !== null && now !== null && drawn.cx === now.cx && drawn.top === now.top
+    const still = drawn !== null && now !== null && drawn.cx === now.cx && drawn.cy === now.cy
     drawn = now
     if (still) break
   }
@@ -109,12 +119,12 @@ async function expectAligned(page: Page, label: string) {
     drawn = await settledCaret(page)
     native = await nativeCaret(page)
     const after = await drawnCaret(page)
-    if (drawn && after && Math.abs(after.cx - drawn.cx) < 0.5 && Math.abs(after.top - drawn.top) < 0.5) break
+    if (drawn && after && Math.abs(after.cx - drawn.cx) < 0.5 && Math.abs(after.cy - drawn.cy) < 0.5) break
   }
   expect(drawn, `${label}: a drawn caret`).not.toBeNull()
   expect(native, `${label}: a native caret`).not.toBeNull()
   expect(Math.abs(drawn!.cx - native!.cx), `${label}: across (drawn ${drawn!.cx}, native ${native!.cx})`).toBeLessThanOrEqual(1.5)
-  expect(Math.abs(drawn!.top - native!.top), `${label}: down (drawn ${drawn!.top}, native ${native!.top})`).toBeLessThanOrEqual(2)
+  expect(Math.abs(drawn!.cy - native!.cy), `${label}: down (drawn ${drawn!.cy}, native ${native!.cy})`).toBeLessThanOrEqual(2)
 }
 
 const editor = (page: Page, text: RegExp) => page.locator('.block-editor-input', { hasText: text }).first()
@@ -145,6 +155,65 @@ function linesOf(page: Page) {
     }
     return { lines, right: el.getBoundingClientRect().right }
   })
+}
+
+/**
+ * The drawn caret's ends, then the selection band's over one character
+ * beside it: selection painted green (code is coloured, some of it red),
+ * its green rows found in a screenshot.
+ */
+async function caretAndBand(page: Page) {
+  const caret = await settledCaret(page)
+  expect(caret, 'a drawn caret').not.toBeNull()
+  const box = await page.evaluate(() => {
+    const r = document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect()
+    return { top: r.top, bottom: r.bottom, cx: r.left + r.width / 2 }
+  })
+  await page.evaluate(() => {
+    const el = document.activeElement
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const at = el.selectionEnd ?? 0
+      if (at < el.value.length) el.setSelectionRange(at, at + 1)
+      else el.setSelectionRange(at - 1, at)
+    } else {
+      const sel = getSelection()!
+      sel.modify('extend', 'forward', 'character')
+      if (sel.isCollapsed) sel.modify('extend', 'backward', 'character')
+    }
+  })
+  const area = { x: Math.max(0, box.cx - 14), y: Math.max(0, box.top - 14), width: 28, height: box.bottom - box.top + 28 }
+  await page.waitForTimeout(100)
+  const png = await page.screenshot({ clip: area, scale: 'css' })
+  const band = await page.evaluate(async ({ b64, area }) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${b64}`
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const g = canvas.getContext('2d')!
+    g.drawImage(img, 0, 0)
+    const d = g.getImageData(0, 0, img.width, img.height).data
+    let y0 = Infinity, y1 = -1
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        const k = (y * img.width + x) * 4
+        if (d[k + 1]! > 200 && d[k]! < 60 && d[k + 2]! < 60) {
+          y0 = Math.min(y0, y)
+          y1 = Math.max(y1, y)
+        }
+      }
+    }
+    return y1 < 0 ? null : { top: area.y + y0, bottom: area.y + y1 + 1 }
+  }, { b64: png.toString('base64'), area })
+  return { caret: box, band }
+}
+
+async function expectBandTall(page: Page, label: string) {
+  const { caret, band } = await caretAndBand(page)
+  expect(band, `${label}: a selection band`).not.toBeNull()
+  expect(Math.abs(caret.top - band!.top), `${label}: top (caret ${caret.top}, band ${band!.top})`).toBeLessThanOrEqual(1)
+  expect(Math.abs(caret.bottom - band!.bottom), `${label}: bottom (caret ${caret.bottom}, band ${band!.bottom})`).toBeLessThanOrEqual(1)
 }
 
 test.describe('the drawn caret', () => {
@@ -289,7 +358,7 @@ test.describe('the drawn caret', () => {
           const w = document.activeElement as HTMLElement
           const pill = w.querySelector('.clone-pill')!.getBoundingClientRect()
           const c = document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect()
-          return { slot: w.dataset.slot, caretLeft: c.left, caretRight: c.right, pillLeft: pill.left, pillRight: pill.right, dy: Math.abs(c.top - pill.top) }
+          return { slot: w.dataset.slot, caretLeft: c.left, caretRight: c.right, pillLeft: pill.left, pillRight: pill.right }
         })
 
       await expect.poll(async () => (await geometry()).slot).toBe('caretRight')
@@ -363,7 +432,7 @@ test.describe('the drawn caret', () => {
       await editor(page, /^Row number 3$/).click()
       await page.waitForTimeout(300)
 
-      // Each frame: the caret's centre and top against the selection's box.
+      // Each frame: the caret's centre against the selection's box.
       const sample = (ms: number) =>
         page.evaluate((ms) => new Promise<{ dx: number; dy: number; top: number }[]>((resolve) => {
           const out: { dx: number; dy: number; top: number }[] = []
@@ -377,7 +446,7 @@ test.describe('the drawn caret', () => {
               r.collapse(true)
               const b = [...r.getClientRects()].filter((q) => q.height > 0).pop()
               const cr = c.getBoundingClientRect()
-              if (b) out.push({ dx: cr.left + cr.width / 2 - b.left, dy: cr.top - b.top, top: b.top })
+              if (b) out.push({ dx: cr.left + cr.width / 2 - b.left, dy: cr.top + cr.height / 2 - (b.top + b.height / 2), top: b.top })
             }
             if (performance.now() - t0 < ms) requestAnimationFrame(tick)
             else resolve(out)
@@ -405,6 +474,76 @@ test.describe('the drawn caret', () => {
         expect(Math.abs(f.dx)).toBeLessThanOrEqual(1)
         expect(Math.abs(f.dy)).toBeLessThanOrEqual(1)
       }
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('is as tall as the selection band, on a row, beside a pill, in code, a note, the title and a field', async () => {
+    const ws = await launchWith(ORG)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await page.addStyleTag({ content: '::selection { background: rgb(0, 255, 0) !important; }' })
+
+      // The long row's second line.
+      await editor(page, /^one two/).click()
+      const { lines } = await linesOf(page)
+      await collapseAt(page, lines[1]!.start + 4)
+      await expectBandTall(page, 'a wrapped row')
+
+      // Just after an inline pill.
+      await editor(page, /^Talk to/).click()
+      await page.evaluate(() => {
+        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('Talk to'))!
+        getSelection()!.collapse(el, [...el.childNodes].indexOf(el.querySelector('.inline-link')!) + 1)
+      })
+      await expectBandTall(page, 'after an inline pill')
+
+      // Inside inline code, set in another face on the row's lines.
+      await editor(page, /^run /).click()
+      await page.evaluate(() => {
+        const code = document.querySelector('code.inline-code')!
+        const text = [...code.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!
+        getSelection()!.collapse(text, 2)
+      })
+      await expectBandTall(page, 'inline code')
+
+      // A code block's second line, at its own line height.
+      await page.locator('.block-editor-input[data-code]').click()
+      await page.evaluate(() => {
+        const el = document.querySelector<HTMLElement>('.block-editor-input[data-code]')!
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let text: Node | null
+        while ((text = walk.nextNode()) && !text.textContent!.includes('return'));
+        getSelection()!.collapse(text!, text!.textContent!.indexOf('return') + 8)
+      })
+      await expectBandTall(page, 'a code block')
+
+      // A note.
+      await editor(page, /^Ideas$/).click()
+      await page.keyboard.press('Alt+Enter')
+      await page.keyboard.type('a short note')
+      await page.keyboard.press('ArrowLeft')
+      await expectBandTall(page, 'a note')
+
+      // The hoisted title.
+      await page.locator('.outline-item-row', { has: editor(page, /^Ideas$/) }).locator('.outline-item-bullet').first().dblclick()
+      await expect(page.locator('.hoist-title')).toHaveText('Ideas')
+      await page.waitForTimeout(400)
+      await page.evaluate(() => {
+        const t = document.querySelector<HTMLElement>('.hoist-title')!
+        t.focus()
+        getSelection()!.collapse(t.firstChild!, 2)
+      })
+      await expectBandTall(page, 'the hoisted title')
+
+      // The search box.
+      await page.keyboard.press('Meta+f')
+      await expect(page.locator('.global-search-input')).toBeFocused()
+      await page.keyboard.type('coisas')
+      await page.keyboard.press('ArrowLeft')
+      await expectBandTall(page, 'the search box')
     } finally {
       await ws.close()
     }

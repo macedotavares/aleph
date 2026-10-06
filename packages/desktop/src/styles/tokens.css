@@ -365,11 +365,11 @@
   --motion-mark: 600ms;
 
   /* ── Caret ─────────────────────────────────────────────────────────────
-     Drawn, 3px wide at the base text size and fully rounded, in the
-     accent (D47). It breathes: it fades to `--caret-floor` and back over
+     Drawn, 2px wide at the base text size, fully rounded and as tall as
+     its line, in the accent (D47). It breathes: it fades to `--caret-floor` and back over
      `--caret-breath`. Typing or moving it holds it solid (`useDrawnCaret`).
      Under reduced motion it blinks as the system draws it. See global.css. */
-  --caret-width: calc(3px * var(--type-scale));
+  --caret-width: calc(2px * var(--type-scale));
   --caret-color: var(--accent);
   --caret-breath: 1.2s;
   --caret-floor: 12%;

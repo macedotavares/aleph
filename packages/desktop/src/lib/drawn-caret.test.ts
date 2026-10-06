@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { atWrap, chooseCaretBox, type CaretBox } from './drawn-caret.js'
+import { atWrap, chooseCaretBox, toLine, type CaretBox } from './drawn-caret.js'
 
 // A wrapped row's lines, 22px apart, each 18px of glyph box. The caret at a
 // wrap is either at the end of one line or the start of the next.
@@ -45,5 +45,17 @@ describe('chooseCaretBox', () => {
     // line, on the upper line's end.
     expect(chooseCaretBox(wrap, { kind: 'vertical', dir: 'up', fromTop: 144 })).toBe(wrap.after)
     expect(chooseCaretBox(wrap, { kind: 'vertical', dir: 'up', fromTop: 122 })).toBe(wrap.before)
+  })
+})
+
+describe('toLine', () => {
+  it('grows a glyph box to its line, half the leading above and half below', () => {
+    expect(toLine({ x: 40, top: 124.5, height: 17.5 }, 22.5)).toEqual({ x: 40, top: 122, height: 22.5 })
+  })
+
+  it('leaves a box its line is no taller than, or a normal line height', () => {
+    const b = { x: 40, top: 100, height: 18 }
+    expect(toLine(b, 16)).toBe(b)
+    expect(toLine(b, NaN)).toBe(b)
   })
 })

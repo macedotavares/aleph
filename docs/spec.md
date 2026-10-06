@@ -1906,7 +1906,7 @@ One row, in order:
 |---|---|
 | Default | — |
 | Hover | nothing on the row; what it reveals (the reference count, a chip's cross) switches instantly |
-| Focused | the caret, drawn 3px wide with rounded ends in the accent colour, breathing (fading to 12% and back over 1.2 s, solid while you type or move), and the bullet one ink step up; no background. Every caret in the app is the same drawn one, in rows, titles, pills, notes and text fields |
+| Focused | the caret, drawn 2px wide with rounded ends in the accent colour and as tall as the selection band, breathing (fading to 12% and back over 1.2 s, solid while you type or move), and the bullet one ink step up; no background. Every caret in the app is the same drawn one, in rows, titles, pills, notes and text fields |
 | Selected | the accent at 12% behind the row |
 | Collapsed | a faint disc behind the bullet |
 | Hoisted | the block becomes the page's title, under its breadcrumbs |

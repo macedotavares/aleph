@@ -1,5 +1,5 @@
 // The caret is drawn (docs/plans/u3c-drawn-caret.md, design-system D47):
-// 3px, rounded, in the accent, one element for every surface. It breathes
+// 2px, rounded, in the accent, one element for every surface. It breathes
 // beside the focused text only, typing holds it solid for a moment, and
 // reduced motion hands it the system's blink. Where it stands is
 // `drawn-caret.spec.ts`.
@@ -50,7 +50,7 @@ async function home(page: Page) {
 }
 
 test.describe('the caret', () => {
-  test('is drawn 3px and rounded in the accent, breathes, and holds still while you type', async () => {
+  test('is drawn 2px and rounded in the accent, breathes, and holds still while you type', async () => {
     const ws = await launchWith(LIST)
     try {
       const { page } = ws
@@ -62,8 +62,8 @@ test.describe('the caret', () => {
         count: 1,
         beside: true,
         shown: 'block',
-        width: '3px',
-        radius: '1.5px',
+        width: '2px',
+        radius: '1px',
         accent: true,
         animation: 'aleph-caret-breathe',
         held: false,
@@ -91,7 +91,7 @@ test.describe('the caret', () => {
       await page.locator('.block-editor-input', { hasText: /^mais coisas$/ }).click()
       await page.keyboard.press('ArrowUp')
       await expect(page.locator('.pill-widget')).toBeFocused()
-      await expect.poll(() => caretLook(page)).toMatchObject({ count: 1, shown: 'block', width: '3px', accent: true })
+      await expect.poll(() => caretLook(page)).toMatchObject({ count: 1, shown: 'block', width: '2px', accent: true })
     } finally {
       await ws.close()
     }

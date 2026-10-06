@@ -1,7 +1,8 @@
 // Where the drawn caret goes (docs/plans/u3c-drawn-caret.md).
 //
-// The native caret is hidden and one element is drawn in its place, 3px and
-// rounded (design-system D47). This file measures: the caret's box for the
+// The native caret is hidden and one element is drawn in its place, 2px,
+// rounded and as tall as the selection band: its line, or an input's glyph
+// box (design-system D47). This file measures: the caret's box for the
 // focused element, in client coordinates. `useDrawnCaret` places it.
 //
 // The browser keeps the selection; only the paint moves. The one thing the
@@ -13,7 +14,7 @@
 
 import { sideRect } from './caret-lines.js'
 
-/** The caret's box: the boundary's x, and the glyph box's top and height. */
+/** The caret's box: the boundary's x, and its band's top and height. */
 export interface CaretBox {
   x: number
   top: number
@@ -78,11 +79,63 @@ function box(r: DOMRect, x = r.left): CaretBox {
 }
 
 /**
- * The places of a caret at (`node`, `offset`). A collapsed range gives both
- * at a wrap (the upper line's end, then the next line's start) and one
+ * A glyph box grown to its line, as tall as the selection band: Chromium
+ * paints a selection over the whole line box, half the leading above the
+ * glyphs and half below. `lineHeight` is in the box's pixels; NaN (a
+ * `normal` line height) or a line no taller than the glyphs leaves it.
+ */
+export function toLine(b: CaretBox, lineHeight: number): CaretBox {
+  if (!(lineHeight > b.height)) return b
+  return { x: b.x, top: b.top - (lineHeight - b.height) / 2, height: lineHeight }
+}
+
+
+/** How much `el` is drawn scaled by, mid-morph. */
+function scaleOf(el: HTMLElement): number {
+  return el.offsetWidth > 0 ? el.getBoundingClientRect().width / el.offsetWidth : 1
+}
+
+/** A block's lines, in client pixels: the first one's top, and their height. */
+interface Lines {
+  top: number
+  height: number
+}
+
+/**
+ * The lines of the block that holds `node`: an inline element (a link,
+ * inline code) sits on its block's lines, which stack from the block's
+ * content box.
+ */
+function linesAt(node: Node, root: HTMLElement): Lines {
+  let el = node instanceof Element ? node : node.parentElement
+  while (el && el !== root && /^(inline|contents)$/.test(getComputedStyle(el).display)) el = el.parentElement
+  const block = el instanceof HTMLElement ? el : root
+  const cs = getComputedStyle(block)
+  const scale = scaleOf(root)
+  const top = block.getBoundingClientRect().top + (block.clientTop + parseFloat(cs.paddingTop) - block.scrollTop) * scale
+  return { top, height: parseFloat(cs.lineHeight) * scale }
+}
+
+/**
+ * A glyph box grown onto its block's line. Half the leading either side is
+ * exact for the block's own face; a run in another (inline code) sits a
+ * pixel off, so the box takes the line it is that close to. A line grown
+ * past the rest puts the ones below off the grid, and they keep the
+ * estimate.
+ */
+function onLine(b: CaretBox, lines: Lines): CaretBox {
+  const grown = toLine(b, lines.height)
+  if (grown === b) return b
+  const top = lines.top + Math.round((grown.top - lines.top) / lines.height) * lines.height
+  return Math.abs(top - grown.top) <= 2 ? { ...grown, top } : grown
+}
+
+/**
+ * The glyph boxes of a caret at (`node`, `offset`). A collapsed range gives
+ * both at a wrap (the upper line's end, then the next line's start) and one
  * elsewhere; beside a pill it gives none, and the neighbours are measured.
  */
-export function placesAt(node: Node, offset: number): CaretPlaces {
+function placesAt(node: Node, offset: number): CaretPlaces {
   const r = document.createRange()
   r.setStart(node, offset)
   r.collapse(true)
@@ -153,7 +206,7 @@ interface ContentBox {
 /** The element's content box in client coordinates, and its scale. */
 function contentBox(el: HTMLElement, cs: CSSStyleDeclaration): ContentBox {
   const r = el.getBoundingClientRect()
-  const scale = el.offsetWidth > 0 ? r.width / el.offsetWidth : 1
+  const scale = scaleOf(el)
   const padL = parseFloat(cs.paddingLeft)
   const padT = parseFloat(cs.paddingTop)
   return {
@@ -191,12 +244,16 @@ function measureInMirror(el: HTMLElement, text: string, offset: number, singleLi
   const node = m.firstChild!
   const origin = m.getBoundingClientRect()
   const places = placesAt(node, Math.min(offset, shown.length))
+  // An input's selection band is its glyph box: Chromium lays its one line
+  // out at a normal line height, whatever the field's own.
+  const lineHeight = singleLine ? NaN : parseFloat(cs.lineHeight) * content.scale
   const map = (b: CaretBox | null): CaretBox | null =>
-    b && {
+    b &&
+    toLine({
       x: content.left + (b.x - origin.left - scroll.left) * content.scale,
       top: content.top + (b.top - origin.top - scroll.top) * content.scale,
       height: b.height * content.scale,
-    }
+    }, lineHeight)
   return { before: map(places.before), after: map(places.after) }
 }
 
@@ -210,7 +267,22 @@ export function fieldPlaces(el: CaretField): CaretPlaces | null {
   })
 }
 
-/** The caret's place in an editor with no text to measure: its first line's start. */
-export function emptyEditorPlaces(el: HTMLElement): CaretPlaces {
-  return measureInMirror(el, '', 0, false, { left: 0, top: 0 })
+// ── Editors and slots ──────────────────────────────────────────────────────
+
+/**
+ * The places of the caret at (`node`, `offset`) in the editor `el`. An
+ * editor with no text to measure has it at its first line's start.
+ */
+export function editorPlaces(el: HTMLElement, node: Node, offset: number): CaretPlaces {
+  const { before, after } = placesAt(node, offset)
+  if (!before && !after) return measureInMirror(el, '', 0, false, { left: 0, top: 0 })
+  const lines = linesAt(node, el)
+  return { before: before && onLine(before, lines), after: after && onLine(after, lines) }
+}
+
+/** The caret's place in a pill or the + row: the slot marker `el` holds. */
+export function slotPlaces(el: HTMLElement, slot: Element): CaretPlaces {
+  const r = slot.getBoundingClientRect()
+  const b = onLine({ x: r.left + r.width / 2, top: r.top, height: r.height }, linesAt(slot, el))
+  return { before: b, after: b }
 }

@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 import {
   chooseCaretBox,
-  emptyEditorPlaces,
+  editorPlaces,
   fieldPlaces,
   isMeasuredField,
-  placesAt,
+  slotPlaces,
   type CaretBox,
   type CaretIntent,
   type CaretPlaces,
@@ -126,8 +126,7 @@ export function useDrawnCaret(): void {
         const sel = window.getSelection()
         if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !sel.focusNode || !el.contains(sel.focusNode)) return null
         const position = { el, node: sel.focusNode, offset: sel.focusOffset }
-        const places = placesAt(sel.focusNode, sel.focusOffset)
-        return { places: places.before || places.after ? places : emptyEditorPlaces(el), position }
+        return { places: editorPlaces(el, sel.focusNode, sel.focusOffset), position }
       }
       if (source === 'field') {
         const places = fieldPlaces(el as HTMLInputElement | HTMLTextAreaElement)
@@ -136,9 +135,7 @@ export function useDrawnCaret(): void {
       }
       const slot = el.querySelector('[data-caret-slot]')
       if (!slot) return null
-      const r = slot.getBoundingClientRect()
-      const b = { x: r.left + r.width / 2, top: r.top, height: r.height }
-      return { places: { before: b, after: b }, position: { el, node: slot, offset: 0 } }
+      return { places: slotPlaces(el, slot), position: { el, node: slot, offset: 0 } }
     }
 
     /** Put the caret's centre on `b`'s x, wherever its containing block is. */

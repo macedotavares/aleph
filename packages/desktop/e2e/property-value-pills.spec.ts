@@ -134,11 +134,13 @@ test.describe('a field left empty', () => {
       await emptyStage(page)
       await expect(addRowOf(page)).toBeFocused()
       await expect(page.locator('.outline-item-add-row:focus ~ .drawn-caret')).toBeVisible()
-      // Drawn over the row's slot, where its text would start.
+      // Drawn over the row's slot, where its text would start: centred on
+      // it, and as tall as its line.
       const offSlot = await page.evaluate(() => {
         const slot = document.querySelector('.outline-item-add-row:focus [data-caret-slot]')!.getBoundingClientRect()
         const caret = document.querySelector('.drawn-caret')!.getBoundingClientRect()
-        return Math.max(Math.abs(caret.left + caret.width / 2 - (slot.left + slot.width / 2)), Math.abs(caret.top - slot.top))
+        const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+        return Math.max(Math.abs(centre(caret).x - centre(slot).x), Math.abs(centre(caret).y - centre(slot).y))
       })
       expect(offSlot).toBeLessThanOrEqual(1)
       // The row above is the key pill, where Backspace would take the
