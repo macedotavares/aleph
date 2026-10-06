@@ -5,7 +5,7 @@ highlighting; a block has a copy button. In IBM Plex Mono." Your answers the
 same day: code blocks allow line breaks; IBM Plex Mono, yes, "just remember
 to tokenize typography as well. I want it flexible, scalable and efficient."
 
-**Status: C1 and C2 shipped 2026-10-05; C3 planned.** Three stages, one PR each: C1 the type
+**Status: C1 and C2 shipped 2026-10-05, C3 2026-10-06.** Three stages, one PR each: C1 the type
 tokens and the code face, C2 inline code, C3 code blocks. The four
 questions at the end were answered the same day: C1 now, then U3c, then C2
 and C3; the type roles as proposed; backticks for inline code; and a code
@@ -375,3 +375,62 @@ Cmd+E, the marks' Backspace and Delete, the composition anchor), and
 `e2e/inline-code.spec.ts` (typing, the caret at each edge, the keys,
 Cmd+E and its undo, Enter, copy, the menus, a composition, and the file
 read back).
+
+**C3, code blocks** (2026-10-06). As designed above. What the packaged app
+showed on the way, and what the design didn't say:
+
+- **The editor's shape.** One text node and a trailing `<br>`, as designed.
+  The caret lands on every line, an empty one included, and ↑/↓ step
+  through the lines, a wrapped one's two halves too, and leave from the
+  first and last (measured on each line's start). A caret placed after
+  the `<br>` would start a text node of its own, so the editor never puts
+  one there (`setCursorAtEnd`), and reading the code ignores every `<br>`:
+  the editor writes each line break as a `\n` and blocks the browser's.
+- **One source for the kind and the text.** The row read its kind from
+  the live block, falling back to its list, and its text from the live
+  block alone; for a moment the kind said code while the text was the
+  row's, and the editor took that text as code ("Turn into code block"
+  showed a link's raw syntax; undoing "Turn into text" showed one line).
+  Both now come from one block. A typing run opened on the editor's text
+  before it switched shape starts from the text the switch writes
+  (`restartTextEdit`): without it, two undos after a run of conversions
+  brought back the first line alone.
+- **Enter on a line of indent alone** leaves that line empty and carries
+  the indent on, as editors do, so a run of Enters leaves no trailing
+  spaces.
+- **Detection.** highlight.js's relevance on short code is low and noisy:
+  a two-line TypeScript snippet scored 8 as CSS, a line of prose 3 as CSS.
+  A guess counts at 3 and up, and only a point clear of the runner-up,
+  JavaScript and TypeScript, and C and C++, counting as kin. A wrong guess
+  on a tiny snippet is still possible; the label says "auto", and one pick
+  fixes it in the file.
+- **A clone** of a code block stays a code block, with the diamond bullet
+  (the `code` role is not pillable), editable in every place.
+- **A heading with no text and tags** (`***   :tag:`) lost its tags at
+  load: the parser trimmed the space that opens the two before them. A
+  tagged code block's heading is exactly that, so the parser now finds the
+  tags first. Older than C3; any empty tagged row had it.
+- **Writes that would have edited code.** The template follow-ups copied a
+  source's text into copies of any kind, which would have put code in a
+  plain row's heading; copies now follow only within their kind, and follow
+  their source into code and out of it. Leaving code makes the text one
+  heading line. And the writer never puts a line break in a heading,
+  whatever reaches it.
+- **Measured.** highlight.js's core and the sixteen grammars, 85 KB
+  minified (27 KB gzipped), bundled. Typing in a 600-line block keeps to a
+  frame per key (median 17.5 ms with the frame's wait). ``` finishes through
+  a composition too, since a backtick is a dead key on a Portuguese
+  keyboard.
+
+Tests: `src-block.test.ts` (the escape, the round trip of code that reads
+as structure, what Emacs writes, uniorg reading the block), `code-block.test.ts`
+in shared (languages, headers, the title), `code-blocks.test.ts` (the
+index: loads, no link scanned, template copies, the header),
+`org-writer.test.ts` (a directed case and code in the random walk),
+`kept-index.test.ts` (code blocks made, given a language, tagged, cloned,
+copied by a template and turned back), `code-edit.test.ts`,
+`code-highlight.test.ts`, `code-editor.test.ts`, and
+`e2e/code-blocks.spec.ts` (```, lines and indent, Cmd+Enter, the file
+read back; the caret on each line and ↑/↓; colours, detection, the
+picker and the copy; the menu's conversions and undo; Backspace in an
+empty block).

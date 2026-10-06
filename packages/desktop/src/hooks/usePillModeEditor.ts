@@ -58,6 +58,8 @@ export interface UsePillModeEditorProps {
   // the editable mode opens with. The hook re-renders the pill's inner
   // HTML when this changes (and we're not currently in edit mode).
   blockContent: string
+  // A code block's editor (C3): its seed is the code as text.
+  code?: boolean
   // Count surfaced in the "editing in N places" badge. Caller chooses
   // — typically `placementCount` for outline rows and a derived
   // `renderingCount` for property-value rows.
@@ -137,6 +139,7 @@ export function usePillModeEditor({
   isPill,
   isVirtualPill = false,
   blockContent,
+  code = false,
   warningCount,
   onDetach,
   onReifyOnType,
@@ -177,12 +180,12 @@ export function usePillModeEditor({
   const editorShown = !(isPill && !isEditingPill)
   const [seed, setSeed] = useState(() => ({
     shown: editorShown,
-    html: { __html: renderEditorHtml(blockContent) },
+    html: { __html: renderEditorHtml(blockContent, { code }) },
   }))
   if (seed.shown !== editorShown) {
     setSeed({
       shown: editorShown,
-      html: editorShown ? { __html: renderEditorHtml(blockContent) } : seed.html,
+      html: editorShown ? { __html: renderEditorHtml(blockContent, { code }) } : seed.html,
     })
   }
   const initialEditorHtml = seed.html

@@ -92,6 +92,21 @@
      ground, a selected row's included, and in both themes from one
      declaration. */
   --code-ground: color-mix(in srgb, var(--ink) 7%, transparent);
+  /* A code block's colours (C3, D46): the eight that highlight.js's scopes
+     fold into (lib/code-highlight.ts), painted over the text by the
+     browser's highlight API. GitHub's Primer syntax hues, three of the light
+     ones darkened to hold on the code ground: measured on it, every colour
+     is 4.5:1 and up in both themes, the comment the quietest (4.6 light,
+     4.6 dark). `light-dark()` pairs, as the tag swatches are: the theme
+     blocks below carry no copies. */
+  --code-keyword: light-dark(#cf222e, #ff7b72);
+  --code-string: light-dark(#0a3069, #a5d6ff);
+  --code-number: light-dark(#0550ae, #79c0ff);
+  --code-comment: light-dark(#636c76, #8b949e);
+  --code-title: light-dark(#7340d0, #d2a8ff);
+  --code-type: light-dark(#953800, #ffa657);
+  --code-attr: light-dark(#116329, #7ee787);
+  --code-meta: light-dark(#424a53, #b1bac4);
   /* The wash behind a modal. It dims the page so the dialog is clearly the
      thing in hand, and stays translucent so the page is still THERE — a
      search with no visible context behind it is a different screen, not a

@@ -269,6 +269,26 @@ export function defaultsFor(role: BlockRole): Decoration {
         referenceCount: true,
         task: false,
       }
+    case 'code':
+      // A code block (C3): a row, but its text is code. It never dresses as
+      // a pill (a clone stays a code block, its lines whole), and it takes
+      // no checkbox, since Cmd+Enter leaves it.
+      return {
+        bullet: 'block',
+        contentLabel: null,
+        contentCell: null,
+        trailingChips: [],
+        belowSlots: ['children', 'properties', 'references', 'portal'],
+        motion: true,
+        hoistable: true,
+        editors: true,
+        structural: true,
+        pillable: false,
+        draggable: true,
+        notes: true,
+        referenceCount: true,
+        task: false,
+      }
     case 'property-definition':
       return {
         bullet: 'block',

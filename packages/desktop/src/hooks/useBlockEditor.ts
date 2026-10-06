@@ -5,6 +5,7 @@ import { localDataService, rawLocalDataService } from '../services/local-data-se
 import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   anchorComposition,
+  applyCodeEdit,
   caretInInlineCode,
   charInInlineCode,
   deleteTagQuery,
@@ -16,6 +17,8 @@ import {
   insertContentAtCursor,
   insertPillAtCursor,
   linkifyAfterInput,
+  codeSelection,
+  normalizeCode,
   elementEndOffsets,
   releaseCompositionAnchors,
   repairInlineCode,
@@ -37,7 +40,9 @@ import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { isModKey } from '../lib/keys.js'
 import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
+import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
+import { indent, indentUnit, insertText, newline, outdent } from '../lib/code-edit.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 
@@ -98,6 +103,19 @@ interface UseBlockEditorProps {
   // "[] " or "TODO " typed first on the row (O8): the prefix is already
   // gone from the text when this runs.
   onTaskPrefix?: (() => void) | undefined
+  // A code block's editor (C3, docs/plans/code-and-type.md): the code as
+  // typed, over many lines. Enter adds a line, Tab and Shift+Tab indent,
+  // and nothing in it is a link, a menu or inline code.
+  code?: boolean
+  // The code block's language as the highlighter reads it, for its indent.
+  codeLanguage?: string | null
+  // Cmd+Enter in a code block: out of it, to a new row after it.
+  onCodeExit?: (() => void) | undefined
+  // Backspace in an empty code block: a plain row again.
+  onCodeEmptyBackspace?: (() => void) | undefined
+  // "```" typed alone on a plain row (C3): it becomes a code block. The
+  // backticks are already gone from the text when this runs.
+  onCodePrefix?: (() => void | Promise<void>) | undefined
 }
 
 /** The main process's refusal of a property name another one has. */
@@ -126,6 +144,11 @@ export function useBlockEditor({
   singleRow = false,
   onToggleTask,
   onTaskPrefix,
+  code = false,
+  codeLanguage = null,
+  onCodeExit,
+  onCodeEmptyBackspace,
+  onCodePrefix,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
@@ -188,6 +211,107 @@ export function useBlockEditor({
     settleTextEdit(blockId, content)
   }, [blockId, divRef, saveContent])
 
+  // The save 300 ms after the last edit; the typing run holds the text
+  // until then.
+  const scheduleSave = useCallback((serialized: string) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    pendingSave.current = serialized
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null
+      pendingSave.current = null
+      saveContent(serialized)
+    }, 300)
+  }, [saveContent])
+
+  // An edit in a code block, the browser's or the editor's own (C3).
+  const codeChanged = useCallback(() => {
+    const el = divRef.current
+    if (!el) return
+    const serialized = serializeEditorDOM(el)
+    updateTextEdit(blockId, serialized, null)
+    scheduleSave(serialized)
+  }, [blockId, divRef, scheduleSave])
+
+  // A code block's keys (C3). True when the key was the code block's;
+  // arrows, moves and Cmd+Shift+Backspace stay the row's.
+  const handleCodeKey = useCallback((e: React.KeyboardEvent<HTMLDivElement>, el: HTMLDivElement): boolean => {
+    const code = serializeEditorDOM(el)
+    const sel = codeSelection(el)
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      // Cmd+Enter leaves for a new row after the block; Alt+Enter opens the
+      // note and Shift+Enter makes a first child, as on any row.
+      if (isModKey(e) || e.altKey || e.shiftKey) {
+        closeTypingRun()
+        if (isModKey(e)) handlersRef.current.onCodeExit?.()
+        else if (e.altKey) handlersRef.current.onAltEnter?.()
+        else handlersRef.current.onShiftEnter()
+        return true
+      }
+      if (sel !== null) {
+        applyCodeEdit(el, newline(code, sel.start, sel.end))
+        codeChanged()
+      }
+      return true
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      if (sel !== null) {
+        const unit = indentUnit(code, codeLanguageRef.current)
+        applyCodeEdit(el, (e.shiftKey ? outdent : indent)(code, sel.start, sel.end, unit))
+        codeChanged()
+      }
+      return true
+    }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !(isModKey(e) && e.shiftKey)) {
+      // Empty, the block becomes a plain row again; at its edges a key
+      // that would join it to a row rings instead.
+      if (e.key === 'Backspace' && code === '') {
+        e.preventDefault()
+        closeTypingRun()
+        handlersRef.current.onCodeEmptyBackspace?.()
+        return true
+      }
+      const atEdge = sel !== null && sel.start === sel.end && (e.key === 'Backspace' ? sel.start === 0 : sel.end === code.length)
+      if (atEdge) {
+        e.preventDefault()
+        ringRowBell(el)
+      }
+      return true
+    }
+    // No inline code inside code.
+    if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') {
+      e.preventDefault()
+      ringRowBell(el)
+      return true
+    }
+    // An `@` over a selection is typed, as every other key.
+    return e.key === '@'
+  }, [closeTypingRun, codeChanged])
+
+  // "```" typed alone on a plain row (C3): the backticks go, and the row
+  // becomes a code block. A ref, so the composition's end can ask too: a
+  // backtick is a dead key on many layouts.
+  const onCodePrefixRef = useRef(onCodePrefix)
+  onCodePrefixRef.current = onCodePrefix
+  const codePrefixRef = useRef<() => boolean>(() => false)
+  codePrefixRef.current = () => {
+    const el = divRef.current
+    const fire = onCodePrefixRef.current
+    if (!el || !fire || codeRef.current) return false
+    if ((el.textContent ?? '') !== '```' || getCursorOffset(el) !== 3) return false
+    el.textContent = ''
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    pendingSave.current = null
+    // The backticks were never text: the typing closes on the row without them.
+    settleTextEdit(blockId, '')
+    void fire()
+    return true
+  }
+
   // Mention state: non-null while the user is typing an @mention query.
   const [mentionQuery, setMentionQuery] = useState<string | null>(null)
   // Mirrors mentionAnchorRef / tagAnchorRef as state so the popups can
@@ -225,6 +349,10 @@ export function useBlockEditor({
 
   const singleRowRef = useRef(singleRow)
   singleRowRef.current = singleRow
+  const codeRef = useRef(code)
+  codeRef.current = code
+  const codeLanguageRef = useRef(codeLanguage)
+  codeLanguageRef.current = codeLanguage
   const holdSplitTailRef = useRef(holdSplitTail)
   holdSplitTailRef.current = holdSplitTail
 
@@ -244,6 +372,8 @@ export function useBlockEditor({
     onMultiLinePaste,
     onDeleteInstance,
     onToggleTask,
+    onCodeExit,
+    onCodeEmptyBackspace,
   })
   useEffect(() => {
     handlersRef.current = {
@@ -261,6 +391,8 @@ export function useBlockEditor({
       onMultiLinePaste,
       onDeleteInstance,
       onToggleTask,
+      onCodeExit,
+      onCodeEmptyBackspace,
     }
   })
 
@@ -295,12 +427,7 @@ export function useBlockEditor({
         return
       }
       // Default: caret at end.
-      const range = document.createRange()
-      const sel = window.getSelection()
-      range.selectNodeContents(el)
-      range.collapse(false)
-      sel?.removeAllRanges()
-      sel?.addRange(range)
+      setCursorAtEnd(el)
     }
     ctx.registerBlock(blockId, focusFn)
     return () => ctx.unregisterBlock(blockId)
@@ -400,6 +527,16 @@ export function useBlockEditor({
     }
   }, [divRef, blockId, saveContent])
 
+  // A surface about to change the row (the menu's "Turn into code block")
+  // asks for the pending save first, so it reads the row as typed.
+  useEffect(() => {
+    const el = divRef.current
+    if (!el) return
+    const onFlush = () => closeTypingRun()
+    el.addEventListener(FLUSH_EDIT_EVENT, onFlush)
+    return () => el.removeEventListener(FLUSH_EDIT_EVENT, onFlush)
+  }, [divRef, closeTypingRun])
+
   // A composition (an accent's dead key, an input method) beside a code
   // span's hidden mark starts on an anchor of its own, so what is being
   // composed shows, and the repair waits for it to end (C2,
@@ -408,9 +545,15 @@ export function useBlockEditor({
   useEffect(() => {
     const el = divRef.current
     if (!el) return
-    const onCompositionStart = () => anchorComposition(el)
+    // A code block has no marks: its composition is the browser's own, and
+    // its end may finish typing "```" on a plain row (C3).
+    const onCompositionStart = () => {
+      if (!codeRef.current) anchorComposition(el)
+    }
     const onCompositionEnd = () => {
+      if (codeRef.current) return
       releaseCompositionAnchors()
+      if (codePrefixRef.current()) return
       if (repairInlineCode(el)) linkifyAfterInput(el)
     }
     el.addEventListener('compositionstart', onCompositionStart)
@@ -463,7 +606,8 @@ export function useBlockEditor({
     const el = divRef.current
     if (!el) return
     // Leaving the row ends the word being typed: a URL there is a link now.
-    syncAutoLinks(el, null)
+    // In code it stays text (C3).
+    if (!codeRef.current) syncAutoLinks(el, null)
     const content = serializeEditorDOM(el)
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
@@ -502,6 +646,10 @@ export function useBlockEditor({
         el.blur()
         return
       }
+
+      // A code block's own keys (C3). Arrows, moves and Cmd+Shift+Backspace
+      // go on to the row's handling below.
+      if (codeRef.current && handleCodeKey(e, el)) return
 
       // While the selection-mention popup is open, the editor still has focus
       // until the popup's input takes over via autoFocus. Any keystroke that
@@ -739,12 +887,23 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, divRef, blockId, closeMention, closeTag, closeTypingRun, saveContent, selectRowFrom],
+    [ctx, divRef, blockId, closeMention, closeTag, closeTypingRun, saveContent, selectRowFrom, handleCodeKey],
   )
 
   const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
     const el = divRef.current
     if (!el) return
+    // A code block: the browser's edit put back in shape, and saved. No
+    // trigger, link or inline code reads it (C3).
+    if (codeRef.current) {
+      // A composition's DOM is the browser's until it ends.
+      if (!(e.nativeEvent as InputEvent).isComposing) normalizeCode(el)
+      codeChanged()
+      return
+    }
+    // "```" alone on a plain row makes it a code block (C3), before inline
+    // code reads the backticks.
+    if (!(e.nativeEvent as InputEvent).isComposing && codePrefixRef.current()) return
     // Ensure a trailing text node when the last child is an atomic
     // (`contenteditable="false"`) pill span. Without it, browsers can't
     // anchor the caret immediately after the pill and snap it to the
@@ -833,15 +992,8 @@ export function useBlockEditor({
     // the last debounced save.
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
-
-    if (saveTimer.current) clearTimeout(saveTimer.current)
-    pendingSave.current = serialized
-    saveTimer.current = setTimeout(() => {
-      saveTimer.current = null
-      pendingSave.current = null
-      saveContent(serialized)
-    }, 300)
-  }, [blockId, divRef, closeMention, closeTag, saveContent, onSearchPrefix, onTaskPrefix])
+    scheduleSave(serialized)
+  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onTaskPrefix, scheduleSave, codeChanged])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
   // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands
@@ -897,6 +1049,19 @@ export function useBlockEditor({
       if (!el) return
       const text = e.clipboardData.getData('text/plain')
       if (text == null) return
+      // A code block takes a paste as typed, line breaks and all (C3). A
+      // file has nowhere to go in code.
+      if (codeRef.current) {
+        e.preventDefault()
+        const sel = codeSelection(el)
+        if (text === '' || sel === null) {
+          if (e.clipboardData.files.length > 0) ringRowBell(el)
+          return
+        }
+        applyCodeEdit(el, insertText(serializeEditorDOM(el), sel.start, sel.end, text.replace(/\r\n?/gu, '\n')))
+        codeChanged()
+        return
+      }
       if (handleFilePaste(e)) return
       e.preventDefault()
       // The rows the paste becomes, line endings from any system read alike:
@@ -954,7 +1119,7 @@ export function useBlockEditor({
       setEditorContent(el, joinContent(head, textToContent(firstLine)))
       handlersRef.current.onMultiLinePaste?.({ head, tail, lines })
     },
-    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, codeChanged],
   )
 
   // contentEditable's spec-defined editing operations (insertParagraph,
@@ -969,6 +1134,19 @@ export function useBlockEditor({
     if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
       e.preventDefault()
     }
+    // Nor does code take the browser's formatting (Cmd+B, Cmd+I), and a
+    // drop lands as typed, as a paste does (C3).
+    if (codeRef.current && inputType.startsWith('format')) e.preventDefault()
+    if (codeRef.current && inputType === 'insertFromDrop') {
+      e.preventDefault()
+      const el = divRef.current
+      const text = (e.nativeEvent as InputEvent).dataTransfer?.getData('text/plain') ?? ''
+      const sel = el ? codeSelection(el) : null
+      if (el && sel && text !== '') {
+        applyCodeEdit(el, insertText(serializeEditorDOM(el), sel.start, sel.end, text.replace(/\r\n?/gu, '\n')))
+        codeChanged()
+      }
+    }
     // "? " is how a search node is often typed. The `?` fires the trigger
     // on its own, so the space that follows would open the new title with
     // a blank. Drop it; any other first key starts the title. The typed
@@ -979,7 +1157,7 @@ export function useBlockEditor({
     if (afterSearchPrefix && (e as unknown as { data?: string }).data === ' ') {
       e.preventDefault()
     }
-  }, [])
+  }, [divRef, codeChanged])
 
   return {
     nameTaken,

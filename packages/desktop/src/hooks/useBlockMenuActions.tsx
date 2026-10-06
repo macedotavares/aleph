@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import {
+  CODE_KIND,
   CONTAINER_KINDS,
   FIELDS_KIND,
   PROPERTIES_BLOCK_ID,
   TEMPLATE_KIND,
   type BlockKind,
+  type Placement,
   type TagContainerKind,
 } from '@aleph/shared'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
@@ -14,6 +16,9 @@ import { PINNED_BUMP_TOPIC, useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
 import { materializeSearchAsPlain } from '../services/search-node.js'
+import { flushEdit, turnIntoCode, turnIntoText } from '../services/code-block.js'
+import { serializeEditorDOM } from '../lib/editor-dom.js'
+import { useIsTagBlock } from './useTagColors.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -39,6 +44,11 @@ export interface BlockMenuActions {
   onTurnIntoPlain?: (() => void) | undefined
   onTurnIntoFields?: (() => void) | undefined
   onTurnIntoTemplate?: (() => void) | undefined
+  // Code blocks (C3): a plain row into one, one back into rows, and its
+  // language picker.
+  onTurnIntoCode?: (() => void) | undefined
+  onTurnIntoText?: (() => void) | undefined
+  onPickLanguage?: (() => void) | undefined
 }
 
 export interface BlockMenuOptions {
@@ -57,6 +67,15 @@ export interface BlockMenuOptions {
    * depends on which containers the tag already has.
    */
   onTagPage?: boolean
+  /**
+   * The editor holding the block's text, when the surface has one: a kind
+   * change that rewrites the text saves what it holds first, and reads it.
+   */
+  editorRef?: RefObject<HTMLElement | null> | undefined
+  /** Where "Turn into text" puts a code block's further lines: after this placement. */
+  placement?: Placement | null | undefined
+  /** Opens the code block's language picker, where the surface draws one. */
+  onPickLanguage?: (() => void) | undefined
 }
 
 export function useBlockMenuActions(
@@ -67,8 +86,11 @@ export function useBlockMenuActions(
   const { bump } = useDataVersion()
   const { navigateToGraphFocused } = useNavigationContext()
   const isPinned = useIsPinned(blockId)
-  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false } = opts
+  const { protectedBlock = false, kindFixed: surfaceKindFixed = false, onKindChanged, onTagPage = false, editorRef, placement, onPickLanguage } = opts
   const isSearchKind = blockKind === 'search'
+  const isCodeKind = blockKind === CODE_KIND
+  // A tag's heading is its name: it holds no code.
+  const isTag = useIsTagBlock(blockId)
   // A container (Fields, Template, Options) is identified by its kind, so
   // turning one into a search node would erase a tag's schema, its template
   // or a property's options in one click. A definition is written as a
@@ -123,6 +145,30 @@ export function useBlockMenuActions(
     bump()
   }, [blockId, bump, onKindChanged])
 
+  // The text as the row holds it now: its pending save goes first, so the
+  // kind change lands after it (C3).
+  const currentText = useCallback(async (): Promise<string> => {
+    const editor = editorRef?.current
+    if (editor) {
+      flushEdit(editor)
+      return serializeEditorDOM(editor)
+    }
+    return (await localDataService.getBlock(blockId)).content
+  }, [blockId, editorRef])
+
+  const makeCode = useCallback(async () => {
+    await turnIntoCode(blockId, await currentText())
+    onKindChanged?.()
+    bump([`block:${blockId}`])
+  }, [blockId, bump, currentText, onKindChanged])
+
+  const makeText = useCallback(async () => {
+    if (!placement) return
+    await turnIntoText(blockId, await currentText(), placement)
+    onKindChanged?.()
+    bump([`block:${blockId}`, `children:${placement.parentId}`])
+  }, [blockId, bump, currentText, onKindChanged, placement])
+
   const canPin = !protectedBlock && blockId !== PROPERTIES_BLOCK_ID
 
   return {
@@ -139,9 +185,12 @@ export function useBlockMenuActions(
         }
       : undefined,
     onShowInGraph: protectedBlock ? undefined : () => navigateToGraphFocused(blockId),
-    onTurnIntoSearch: !isSearchKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
+    onTurnIntoSearch: !isSearchKind && !isCodeKind && !protectedBlock && !kindIsFixed ? turnIntoSearch : undefined,
     onTurnIntoPlain: isSearchKind && !surfaceKindFixed ? turnIntoPlain : undefined,
     onTurnIntoFields: promotions.includes(FIELDS_KIND) ? () => turnIntoContainer(FIELDS_KIND) : undefined,
     onTurnIntoTemplate: promotions.includes(TEMPLATE_KIND) ? () => turnIntoContainer(TEMPLATE_KIND) : undefined,
+    onTurnIntoCode: blockKind === null && !protectedBlock && !kindIsFixed && !isTag ? () => void makeCode() : undefined,
+    onTurnIntoText: isCodeKind && !surfaceKindFixed && placement ? () => void makeText() : undefined,
+    onPickLanguage: isCodeKind ? onPickLanguage : undefined,
   }
 }

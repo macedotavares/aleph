@@ -1149,6 +1149,28 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, C3 — code blocks (✅ shipped 2026-10-06)
+
+Moved from `docs/roadmap.md`'s queue rationale when it shipped:
+
+- **C3 last.** Code blocks (rows of kind `code`, with line breaks,
+  highlighting and a copy button), on C1's code face and C2's reading and
+  writing of code. The phase ends on it; its exit is a judgement of feel, as
+  the polish's is.
+
+What shipped ([`plans/code-and-type.md`](../plans/code-and-type.md), C3):
+a code block is a row of kind `code` whose text is its code, written as an
+Org source block under an empty heading, its header (`#+begin_src python
+:results output`) kept as written in a new column. ``` on an empty row or
+"Turn into code block" makes one; Enter adds a line with its indent, Tab and
+Shift+Tab indent, Cmd+Enter leaves for a new row, and "Turn into text" or
+Backspace in an empty block turns it back. highlight.js colours it through
+the browser's highlight API, in sixteen languages, detected or picked from
+its label; a button copies the code. Code holds no links: every scanner
+that reads links out of text leaves code blocks out, and a code block goes
+by its first line where one line names it. A heading with no text kept its
+tags only from here (an older parser bug).
+
 ## Phase 1, C2 — inline code (✅ shipped 2026-10-05)
 
 Moved from `docs/roadmap.md`'s queue rationale when it shipped:

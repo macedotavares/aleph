@@ -56,6 +56,8 @@ import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
 import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
+import { CodeBlockTools } from './CodeBlockTools.js'
+import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
@@ -153,6 +155,11 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   // gives the title its Colour row (docs/plans/tag-colours.md).
   const isTagBlock = useIsTagBlock(blockId)
   const textAtFocus = useRef('')
+  // A hoisted code block (C3) shows its code, coloured and read-only: it is
+  // edited as its row, where Enter, Tab and the rest are the code's.
+  const isCode = block?.kind === 'code'
+  const codeLanguage = useCodeBlock(ref, isCode, block?.codeHeader ?? null, block?.content ?? '')
+  const [languagePickerOpen, setLanguagePickerOpen] = useState(false)
 
   // Paint initial content exactly once, when the block first loads.
   // After that the DOM owns the content — same pattern as useBlockEditor.
@@ -541,7 +548,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           data-title-row=""
           data-task-count={taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined}
           data-placeholder={block?.kind === 'search' ? UNTITLED_SEARCH_LABEL : undefined}
-          contentEditable
+          data-code={isCode ? '' : undefined}
+          contentEditable={!isCode}
           suppressContentEditableWarning
           spellCheck={false}
           onKeyDown={handleKeyDown}
@@ -564,6 +572,16 @@ const HoistTitle = React.forwardRef(function HoistTitle({
             linkifyAfterInput(e.currentTarget, { wrapAll: true })
           }}
         />
+        {isCode && (
+          <CodeBlockTools
+            blockId={blockId}
+            header={block?.codeHeader ?? null}
+            language={codeLanguage}
+            editorRef={ref}
+            pickerOpen={languagePickerOpen}
+            onPickerOpenChange={setLanguagePickerOpen}
+          />
+        )}
       </BlockTitleText>
       {noteSlot.show && (
         <BlockNote

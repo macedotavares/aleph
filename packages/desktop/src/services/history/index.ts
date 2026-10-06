@@ -9,6 +9,7 @@ export {
   updateTextEdit,
   settleTextEdit,
   flushTextEdit,
+  restartTextEdit,
   untrackTextEdits,
 } from './text-edit-coalesce.js'
 export {

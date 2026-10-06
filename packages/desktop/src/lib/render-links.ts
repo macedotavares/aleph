@@ -14,6 +14,7 @@ export function escapeHtml(s: string): string {
 
 import {
   UNTITLED_SEARCH_LABEL,
+  codeTitle,
   findBacktickSpans,
   isImageFileName,
   readInline,
@@ -216,6 +217,9 @@ function tokenize(content: string): Token[] {
 }
 
 function flattenLabel(content: string): string {
+  // Content with a line break is a code block's (C3): it goes by its first
+  // line with text, as written, since code holds no links.
+  if (content.includes('\n')) return codeTitle(content)
   return tokenize(content).map((t) => (t.type === 'text' || t.type === 'code' ? t.value : t.label)).join('')
 }
 
@@ -325,6 +329,7 @@ export function contentToVisibleText(content: string): string {
  * `UNTITLED_SEARCH_LABEL`; every other block reads as its content.
  */
 export function blockTitleText(block: { content: string; kind?: string | null }): string {
+  if (block.kind === 'code') return codeTitle(block.content)
   const text = flattenLabel(block.content)
   return block.kind === 'search' && text.trim() === '' ? UNTITLED_SEARCH_LABEL : text
 }

@@ -51,12 +51,14 @@ export const CONTAINER_KINDS: readonly BlockKind[] = [
 // Detection priority (first match wins):
 //   1. anchor — block.id matches an anchor UUID
 //   2. search — block.kind === 'search'
-//   3. calendar — DAYS_BLOCK_ID appears in the ancestor chain
-//   4. property-definition — placement.parent_id === PROPERTIES_BLOCK_ID
-//   5. regular — default
+//   3. code — block.kind === 'code' (C3)
+//   4. calendar — DAYS_BLOCK_ID appears in the ancestor chain
+//   5. property-definition — placement.parent_id === PROPERTIES_BLOCK_ID
+//   6. regular — default
 export type BlockRole =
   | { role: 'regular' }
   | { role: 'search' }
+  | { role: 'code' }
   | { role: 'property-definition' }
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }
   | { role: 'anchor'; anchor: 'root' | 'home' | 'library' | 'days' | 'tags' | 'properties' | 'schema' }

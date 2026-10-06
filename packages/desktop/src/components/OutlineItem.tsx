@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
+import { isImageFileName, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, CODE_KIND, FIELDS_KIND, TEMPLATE_KIND, UNTITLED_SEARCH_LABEL, generateKeyBetween, canonicalTagName, displayTagName } from '@aleph/shared'
 import { PINNED_BUMP_TOPIC } from '../hooks/usePinnedBlocks.js'
 import type { CalendarMeta } from '../lib/calendar.js'
 import { formatDayLabel } from '../lib/calendar.js'
@@ -86,6 +86,9 @@ import { useTaskActions } from '../hooks/useTaskActions.js'
 import { countTasks } from '../lib/task.js'
 import { useIsPinned } from '../hooks/usePinnedBlocks.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
+import { useCodeBlock } from '../hooks/useCodeBlock.js'
+import { CodeBlockTools } from './CodeBlockTools.js'
+import { codeFromPrefix, unmakeEmptyCode } from '../services/code-block.js'
 
 // Every anchor: none is ever merged away, deleted or turned into something else.
 const PROTECTED_IDS = ANCHOR_BLOCK_IDS
@@ -322,6 +325,14 @@ export function OutlineItem({
   // reason. The cost is one extra `getBlock` per row on bumps; cheap.
   // Early, because the task state below reads it too (O8).
   const { block: liveBlock } = useBlock(item.block.id)
+  // A code block (C3, docs/plans/code-and-type.md): its kind, header and
+  // code from one source, the live block once it has loaded, else the
+  // row's list. Taken from both, the kind could flip before the text did,
+  // and the editor took the old text as code.
+  const codeSource = liveBlock ?? item.block
+  const isCodeKind = codeSource.kind === CODE_KIND
+  const codeHeader = codeSource.codeHeader ?? null
+  const [languagePickerOpen, setLanguagePickerOpen] = useState(false)
 
   // A task's checkbox (O8). Content only, and only where the row has a
   // placement: a tag block and a container (`Fields`, `Template`, `Options`)
@@ -691,7 +702,9 @@ export function OutlineItem({
 
   // A1 + normal Enter: create sibling above (cursor at start) or split block.
   const handleEnter = useCallback(
-    async (head: string, tail: string) => {
+    // `below`: the new row goes after this one even when the text is empty,
+    // as Cmd+Enter leaves a code block (C3).
+    async (head: string, tail: string, opts: { below?: boolean } = {}) => {
     // A property value has no placement, and every structural operation
     // below is expressed in placement terms. `decoration.structural` is
     // false for such a row so these are unreachable there; the guard says
@@ -723,7 +736,7 @@ export function OutlineItem({
           // "cursor stays" behavior left the caret stranded at position 0
           // of the unchanged row with no visible indication that a new
           // row appeared above.
-          if (head === '') {
+          if (head === '' && !opts.below) {
             const prevSibling = siblings[selfIndex - 1]
             const created = await localDataService.createBlock(
               '',
@@ -1428,6 +1441,18 @@ export function OutlineItem({
     ? () => rowGestures.onShiftEnter!(rowContextRef.current)
     : handleShiftEnter
 
+  // A code block's colours, language and editor shape (C3).
+  const codeLanguage = useCodeBlock(divRef, isCodeKind, codeHeader, codeSource.content)
+  // A plain row in the tree can become one by typing ```.
+  const canBecomeCode =
+    item.placement !== null &&
+    decoration.editors &&
+    decoration.contentCell === null &&
+    (item.block.kind ?? null) === null &&
+    !PROTECTED_IDS.has(item.block.id) &&
+    !isTagBlock &&
+    !isPropertyDefinition
+
   const {
     nameTaken,
     handleKeyDown,
@@ -1499,6 +1524,24 @@ export function OutlineItem({
     // and marquee Delete (handleDeleteBlock), so undo + focus restoration
     // are identical.
     onDeleteInstance: onDeleteRow,
+    code: isCodeKind,
+    codeLanguage: codeLanguage.id,
+    // Cmd+Enter leaves a code block for a new row after it, as Enter at the
+    // end of any row makes one.
+    onCodeExit: () => {
+      const code = divRef.current ? serializeEditorDOM(divRef.current) : ''
+      if (rowGestures?.onEnter) rowGestures.onEnter(code, '', rowContextRef.current)
+      else void handleEnter(code, '', { below: true })
+    },
+    onCodeEmptyBackspace: () => {
+      void unmakeEmptyCode(item.block.id).then(() => bump([`block:${item.block.id}`, `children:${parentBlockId}`]))
+    },
+    onCodePrefix: canBecomeCode
+      ? async () => {
+          await codeFromPrefix(item.block.id)
+          bump([`block:${item.block.id}`, `children:${parentBlockId}`])
+        }
+      : undefined,
   })
 
   useAutoRenamePills(divRef, item.block.id, parentBlockId)
@@ -2073,6 +2116,7 @@ export function OutlineItem({
     // A tag row shows its name with spaces (`displayTagName`); the block
     // keeps the Org form, and leaving the row stores it (`commitTagName`).
     blockContent: isTagBlock ? displayTagName(liveBlockContent) : liveBlockContent,
+    code: isCodeKind,
     warningCount: livePlaceCount,
     onDetach: onDeleteRow,
     onReifyOnType: onReifyOnTypeRow,
@@ -2260,7 +2304,8 @@ export function OutlineItem({
       return
     }
     // Clone detection: if sole content is a block reference and no children, convert to clone.
-    if (!hasChildren) {
+    // A code block's code is never a link (C3).
+    if (!hasChildren && !isCodeKind) {
       const soleLink = parseSoleLink(content)
       if (soleLink && soleLink.id !== item.block.id) {
         try {
@@ -2272,7 +2317,7 @@ export function OutlineItem({
         }
       }
     }
-  }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent])
+  }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
@@ -2425,7 +2470,7 @@ export function OutlineItem({
     onClose: closeMenu,
     anchorRef: menuRowRef,
     blockId: item.block.id,
-    blockKind: item.block.kind ?? null,
+    blockKind: isCodeKind ? CODE_KIND : (item.block.kind ?? null),
     protectedBlock: PROTECTED_IDS.has(item.block.id),
     onTagPage: Boolean(tagContext) && (parentKind == null || parentKind === TEMPLATE_KIND),
     onKindChanged: () => {
@@ -2451,7 +2496,9 @@ export function OutlineItem({
         ]
       : menuExtras,
     onEditNote: decoration.notes ? openNote : undefined,
-    onAttachFile: decoration.editors && decoration.contentCell === null ? () => void attachFiles() : undefined,
+    // A file has nowhere to go in code (C3).
+    onAttachFile: decoration.editors && decoration.contentCell === null && !isCodeKind ? () => void attachFiles() : undefined,
+    onPickLanguage: isCodeKind ? () => setLanguagePickerOpen(true) : undefined,
     hasNote: blockNote !== '',
     onToggleCheckbox: taskable ? taskActions.toggleCheckbox : undefined,
     hasCheckbox: taskState !== null,
@@ -2552,13 +2599,14 @@ export function OutlineItem({
       dndDisabled={!decoration.draggable}
           notTreePosition={!decoration.structural}
       pillMode={isPill || isVirtualPill}
-      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null
+      {...((isPill && isEditingPill) || isVirtualPill || taskState !== null || isCodeKind
         ? {
             rowClassName: [
               isPill && isEditingPill ? 'is-pill-editing' : null,
               isVirtualPill ? 'is-virtual-pill' : null,
               taskState !== null ? 'has-task' : null,
               taskState === 'done' ? 'is-task-done' : null,
+              isCodeKind ? 'is-code-block' : null,
             ].filter(Boolean).join(' '),
           }
         : {})}
@@ -2643,6 +2691,7 @@ export function OutlineItem({
               data-block-id={item.block.id}
               className="block-editor-input"
               data-placeholder={isSearchKind ? UNTITLED_SEARCH_LABEL : undefined}
+              data-code={isCodeKind ? '' : undefined}
               contentEditable
               suppressContentEditableWarning
               spellCheck={false}
@@ -2676,6 +2725,16 @@ export function OutlineItem({
               // in the first frame. useBlockEditor's mount effect skips its
               // own write when the DOM is already populated.
               dangerouslySetInnerHTML={initialEditorHtml}
+            />
+          )}
+          {isCodeKind && decoration.contentCell === null && (
+            <CodeBlockTools
+              blockId={item.block.id}
+              header={codeHeader}
+              language={codeLanguage}
+              editorRef={divRef}
+              pickerOpen={languagePickerOpen}
+              onPickerOpenChange={setLanguagePickerOpen}
             />
           )}
         </BlockTitleText>

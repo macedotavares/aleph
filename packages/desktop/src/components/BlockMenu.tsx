@@ -56,6 +56,8 @@ interface BlockMenuProps {
   /** The block the rendering sits under, refreshed after a label edit. */
   parentBlockId: string | null
   extraItems?: MenuExtra[] | undefined
+  /** Opens a code block's language picker (C3), where the surface draws one. */
+  onPickLanguage?: (() => void) | undefined
 }
 
 /**
@@ -98,6 +100,7 @@ export function BlockMenu({
   editorRef,
   parentBlockId,
   extraItems,
+  onPickLanguage,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
@@ -107,6 +110,9 @@ export function BlockMenu({
     kindFixed: kindFixed ?? false,
     onTagPage: onTagPage ?? false,
     onKindChanged,
+    editorRef,
+    placement: movablePlacement,
+    onPickLanguage,
   })
   const moveTo = useMoveTo()
   const editLinkLabel = useEditLinkLabel(editorRef, blockId, parentBlockId)

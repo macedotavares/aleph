@@ -58,7 +58,11 @@ export function getBlockRole(
   // 2. Search — by data-layer kind.
   if (block.kind === 'search') return { role: 'search' }
 
-  // 3. Calendar — DAYS_BLOCK_ID appears in the ancestor chain.
+  // 3. Code (C3) — by data-layer kind too: a code block is one wherever it
+  //    sits.
+  if (block.kind === 'code') return { role: 'code' }
+
+  // 4. Calendar — DAYS_BLOCK_ID appears in the ancestor chain.
   //    Depth from Days determines year/month/day: parent of a year is Days,
   //    parent of a month is a year, parent of a day is a month.
   //    Ancestors come in root → parent order, so the index of Days tells
@@ -72,7 +76,7 @@ export function getBlockRole(
     // Deeper than day — treat children of a day as regular.
   }
 
-  // 4. Property definition. When the caller knows whether the block is one,
+  // 5. Property definition. When the caller knows whether the block is one,
   //    that answer is final. Position is only a guess, and guessing true is
   //    how a row created under Properties — or typed in `Fields` before it
   //    bound — drew the "has hidden settings" bullet and then opened into
@@ -83,6 +87,6 @@ export function getBlockRole(
     return { role: 'property-definition' }
   }
 
-  // 5. Default.
+  // 6. Default.
   return { role: 'regular' }
 }

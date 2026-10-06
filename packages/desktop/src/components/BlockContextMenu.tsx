@@ -42,6 +42,11 @@ interface BlockContextMenuProps {
   // A row on a tag page that can become the tag's Fields or Template.
   onTurnIntoFields?: (() => void) | undefined
   onTurnIntoTemplate?: (() => void) | undefined
+  // Code blocks (C3): a plain row into one; a code block's language, and
+  // the block back into rows.
+  onTurnIntoCode?: (() => void) | undefined
+  onTurnIntoText?: (() => void) | undefined
+  onPickLanguage?: (() => void) | undefined
   // Pin or unpin to the sidebar. Mutually exclusive — caller passes
   // whichever matches the current pin state. Hidden for anchor blocks.
   onPin?: (() => void) | undefined
@@ -80,6 +85,9 @@ export function BlockContextMenu({
   onTurnIntoPlain,
   onTurnIntoFields,
   onTurnIntoTemplate,
+  onTurnIntoCode,
+  onTurnIntoText,
+  onPickLanguage,
   onPin,
   onUnpin,
   onShowInGraph,
@@ -222,6 +230,42 @@ export function BlockContextMenu({
           }}
         >
           <span className="block-context-menu-label">Turn into plain block</span>
+        </button>
+      )}
+      {onPickLanguage && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onPickLanguage()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Language…</span>
+        </button>
+      )}
+      {onTurnIntoCode && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onTurnIntoCode()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Turn into code block</span>
+        </button>
+      )}
+      {onTurnIntoText && (
+        <button
+          className="block-context-menu-item"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onTurnIntoText()
+            onClose()
+          }}
+        >
+          <span className="block-context-menu-label">Turn into text</span>
         </button>
       )}
       {onTurnIntoFields && (

@@ -598,6 +598,32 @@ body.outliner-dnd-active * {
   line-height: var(--type-title-leading);
 }
 
+/* A hoisted code block (C3): its code where the title goes, at the body's
+   size on the code ground, read-only; it is edited as its row. */
+.hoist-title-morph:has(> .hoist-title[data-code]) {
+  position: relative;
+  display: block;
+}
+
+.hoist-title[data-code] {
+  font-family: var(--font-code);
+  font-size: var(--type-body-size);
+  font-weight: var(--weight-regular);
+  line-height: var(--type-code-leading);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--space-3) var(--space-4);
+  background: var(--code-ground);
+  border-radius: var(--radius-sm);
+  tab-size: 4;
+}
+
+.hoist-title-morph:hover > .code-block-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .tag-view-rename-error,
 .tag-schema-rename-error {
   font-size: var(--type-body-size);
@@ -1182,6 +1208,115 @@ code.inline-code {
 
 .code-mark::selection {
   color: transparent;
+}
+
+/* A code block (C3, docs/plans/code-and-type.md): a row whose text is code,
+   in the code face on the code ground, its lines as typed and wrapped. The
+   bullet and the row's badges sit on the first code line, which the ground's
+   padding moves down: `--row-first-line-center` is the code's, and the
+   bullet's toggle (1.5em tall, the alignment contract above) drops by the
+   padding and the difference between the two line boxes. */
+.outline-item-row.is-code-block {
+  --code-pad-y: var(--space-3);
+  --row-first-line-center: calc(var(--code-pad-y) + var(--type-code-size) * var(--type-code-leading) / 2);
+}
+
+.outline-item-row.is-code-block > .outline-item-toggle {
+  margin-top: calc(var(--code-pad-y) + (var(--type-code-size) * var(--type-code-leading) - 1.5em) / 2);
+}
+
+.outline-item-row.is-code-block > .block-title-cell {
+  position: relative;
+}
+
+.block-editor-input[data-code] {
+  font-family: var(--font-code);
+  font-size: var(--type-code-size);
+  line-height: var(--type-code-leading);
+  font-synthesis-weight: none;
+  padding: var(--code-pad-y, var(--space-3)) var(--space-4);
+  background: var(--code-ground);
+  border-radius: var(--radius-sm);
+  tab-size: 4;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* The colours: ranges of the text, painted by `CSS.highlights`. */
+::highlight(code-keyword) { color: var(--code-keyword); }
+::highlight(code-string) { color: var(--code-string); }
+::highlight(code-number) { color: var(--code-number); }
+::highlight(code-comment) { color: var(--code-comment); }
+::highlight(code-title) { color: var(--code-title); }
+::highlight(code-type) { color: var(--code-type); }
+::highlight(code-attr) { color: var(--code-attr); }
+::highlight(code-meta) { color: var(--code-meta); }
+
+/* The language and the copy button, at the ground's top right, on hover.
+   They sit over the end of a long first line, on a ground of their own. */
+.code-block-tools {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: linear-gradient(var(--code-ground), var(--code-ground)), var(--surface);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+  user-select: none;
+}
+
+.block-title-cell:hover > .code-block-tools,
+.code-block-tools.is-shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.code-block-language,
+.code-block-copy {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+}
+
+.code-block-language:hover,
+.code-block-copy:hover,
+.code-block-language[aria-expanded='true'] {
+  background: var(--surface-hover);
+  color: var(--ink-muted);
+}
+
+.code-block-language-auto {
+  margin-left: var(--space-2);
+  color: var(--ink-ghost);
+}
+
+.code-block-copy {
+  justify-content: center;
+  width: 22px;
+  padding: 0;
+}
+
+.code-block-copy .icon {
+  font-size: var(--icon-sm);
+}
+
+/* Sixteen languages and Auto: the picker scrolls in a short window. */
+.code-language-menu {
+  max-height: min(420px, calc(100vh - var(--space-8)));
+  overflow-y: auto;
 }
 
 /* Attachment chips (A1, docs/plans/attachments.md) — a `[[file:…]]` link

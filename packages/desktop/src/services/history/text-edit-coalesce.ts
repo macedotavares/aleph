@@ -198,6 +198,20 @@ export function rebaseTextEdit(blockId: string, content: string): void {
 }
 
 /**
+ * The editor's text was written from the block itself, not typed: a code
+ * block's editor switching shape with its kind (C3). A run on the block
+ * that holds no typing yet starts from that text, so a focus taken on the
+ * text before the write measures nothing against it.
+ */
+export function restartTextEdit(blockId: string, content: string): void {
+  lastCommittedAfter.set(blockId, content)
+  if (active && active.blockId === blockId && active.before === active.after) {
+    active.before = content
+    active.after = content
+  }
+}
+
+/**
  * A command the typing in `blockId` caused, undone with it: the node a
  * mention made goes with the mention. With no run on the block, a step of its
  * own.

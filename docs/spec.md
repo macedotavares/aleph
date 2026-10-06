@@ -691,6 +691,35 @@ A block's text is Org heading text: plain text, with links inside it.
 Heading text never holds a line break; a paste of several lines becomes
 several rows.
 
+**A code block** is a row whose text is code, over as many lines as it
+needs (C3, `docs/plans/code-and-type.md`). In the file it is an empty
+heading with `:KIND: code` in its drawer and an Org source block after the
+drawer, its lines as typed with Org's comma escape; its note follows
+`#+end_src`. What follows `#+begin_src` (the language, then any switches
+and header arguments Emacs added) is kept as written.
+
+- **Making one.** ```` ``` ```` typed alone on a plain row, or "Turn into
+  code block" in a row's menu (a link reads as its label). "Turn into
+  text" keeps the first line in the row and makes a row of each further
+  line with text; Backspace in an empty code block makes it a plain row.
+  Each is one undo step.
+- **Editing.** Enter adds a line with the line's indent; Tab and Shift+Tab
+  indent the selected lines (the block's own indent, else 4 spaces for
+  Python, a tab for Go, 2 for the rest); Cmd+Enter leaves for a new row
+  after the block; ↑/↓ leave from the first and last line. A paste lands
+  as typed. Code holds no links, pills, chips, inline code, web addresses
+  or menus. Long lines wrap.
+- **Look.** The code face on the code ground, coloured by highlight.js
+  through the browser's highlight API, in sixteen languages. The language
+  is the header's, or detected when it names none (shown as "auto", and
+  never written); the block's language label opens a picker, as does
+  "Language…" in its menu. A button copies the code alone.
+- **Elsewhere.** A code block goes by its first line with text: a pill's
+  label, breadcrumbs, a link's label in the file, the graph. Search reads
+  the whole code. No scanner reads links out of code: a code block
+  mentions nothing. A clone stays a code block; the hoisted title shows
+  the code, read-only. A template copy keeps the kind and the header.
+
 **Emacs.** The file is valid Org and reads in Emacs, with caveats recorded
 in `docs/plans/emacs-org-file.md`:
 
@@ -2821,7 +2850,7 @@ Dow HH:MM]` in local time on a done task, then any `SCHEDULED: <…>` and
 :ID: <uuid>
 :CREATED: [YYYY-MM-DD Dow HH:MM]        local time
 :UPDATED: [YYYY-MM-DD Dow HH:MM]        the last edit, local time
-:KIND: search|fields|template|options
+:KIND: search|code|fields|template|options
 :QUERY: <one-line JSON>                 search nodes
 :TEMPLATE_TAG: <tag>                    template copies
 :TEMPLATE_SOURCE: <uuid>                template copies
