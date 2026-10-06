@@ -109,26 +109,30 @@ export function OtherNamesEditor({
               value={draft}
               onChange={(e) => setDrafts((d) => d.map((v, j) => (j === i ? e.target.value : v)))}
             />
-            <button
-              type="button"
-              className="other-names-make-main"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void makeMainAt(i)}
-            >
-              Make main
-            </button>
-            <RemoveButton title="Remove this name" onClick={() => removeAt(i)} />
+            <span className="other-names-actions">
+              <button
+                type="button"
+                className="other-names-make-main"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void makeMainAt(i)}
+              >
+                Make main
+              </button>
+              <RemoveButton title="Remove this name" onClick={() => removeAt(i)} />
+            </span>
           </div>
         ))}
-        <input
-          ref={addRef}
-          type="text"
-          className="input other-names-input"
-          aria-label="Add another name"
-          placeholder="Add another name"
-          value={adding}
-          onChange={(e) => setAdding(e.target.value)}
-        />
+        <div className="other-names-row">
+          <input
+            ref={addRef}
+            type="text"
+            className="input other-names-input"
+            aria-label="Add another name"
+            placeholder="Add another name"
+            value={adding}
+            onChange={(e) => setAdding(e.target.value)}
+          />
+        </div>
       </div>
     </PortaledAutocomplete>
   )

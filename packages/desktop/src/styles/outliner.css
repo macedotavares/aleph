@@ -4176,28 +4176,30 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   background: var(--accent-wash);
 }
 
-/* "Other names…" (docs/plans/other-names.md): the main name, a field per
-   other name with Make main and ×, and a field that adds one. Paint from
-   `.overlay-surface`. Make main and × show on the line under the pointer or
-   holding the caret. */
+/* "Other names…" (docs/plans/other-names.md): the main name, then one field
+   per other name and one that adds a name, every field the same row at full
+   width. Make main and × sit inside a name's field at its right end, on the
+   line under the pointer or holding the caret. Paint from `.overlay-surface`. */
 .other-names-editor {
   z-index: 1000;
   min-width: 260px;
   max-width: 340px;
-  padding: 4px;
+  padding: var(--space-4);
 }
 
 .other-names-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-3);
 }
 
+/* The main name lines up with the text in the fields below: their border
+   and padding. */
 .other-names-head {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  padding: 2px 4px;
+  gap: var(--space-5);
+  padding: 0 calc(var(--space-4) + 1px);
   font-size: var(--type-caption-size);
 }
 
@@ -4215,14 +4217,37 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .other-names-row {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .other-names-input {
+  /* No width of its own: the popover's width comes from its floor and the
+     main name, so the room the actions take on hover moves nothing. */
   flex: 1;
+  width: 0;
   min-width: 0;
+}
+
+.other-names-actions {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.other-names-row:not(:hover, :focus-within) .other-names-actions {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Room for the two while they show: Make main at the caption size, the
+   20px ×, and the gaps. */
+.other-names-row:is(:hover, :focus-within):has(.other-names-actions) .other-names-input {
+  padding-right: 104px;
 }
 
 .other-names-make-main {
@@ -4240,10 +4265,6 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .other-names-make-main:hover {
   color: var(--accent);
   background: var(--accent-wash);
-}
-
-.other-names-row:not(:hover, :focus-within) :is(.other-names-make-main, .remove-button) {
-  opacity: 0;
 }
 
 .picker-empty {
