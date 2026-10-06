@@ -75,8 +75,9 @@ today.
   from the row under it, sets `trailFrom` to 0. You came by that path, and
   you saw it. `navigateAbsolute` keeps the path the entry showed; today it
   swaps in the crumb's home path.
-- **`BreadcrumbBar`** draws `hoistStack.slice(trailFrom)`, with the
-  Library and the non-navigable anchors left out.
+- **`BreadcrumbBar`** draws `hoistStack.slice(trailFrom)`, with Pinned
+  and the non-navigable anchors left out, and the Library only on a walk
+  from the Library page (see "As built").
 - **Unhoist** (Cmd+Shift+., deleting the title) goes up the stack while
   the trail has an entry, which can be the Library page when you came from
   it. On a page with no trail, it goes Back.
@@ -84,9 +85,8 @@ today.
   place is on the trail. On a jump it leaves out nothing. Today, a jump to
   a node in Home › People hides that place from References, and with the
   trail gone nothing on the page would show it.
-- **Sections.** No section remembers a jump, so Home's sidebar row
-  returns to where you walked in it. (The profile menu's Library opens on
-  its list: see "As built".)
+- **Sections.** No section remembers a jump, so the profile menu's
+  Library and Home's sidebar row return to where you walked in them.
   `isSameView` compares `trailFrom` too. A jump whose root is the Library
   or Pinned marks no section, so the profile menu's Library is unmarked on
   a tagged node's page. A jump whose root is Home or Calendar marks it, as
@@ -101,7 +101,7 @@ today.
 | A References entry's crumb, or a hoist under the entry | The entry's path, Library left out |
 | A link or pill in any row's text (question 1) | None |
 | Cmd+F, the graph, a pin, a value's bullet, Cmd+. with no row | None |
-| A row hoisted from the Library page | None ("Library" alone); unhoist returns to the Library page |
+| A row hoisted from the Library page | Library (see "As built"); unhoist returns to the Library page |
 | A tag's or a property's page | Schema › Tags or Schema › Properties (decided 2026-10-05) |
 | A day's page, from anywhere | Calendar › year › month: the Calendar's frame |
 | The title's Move to… | The path to where you moved it, Library left out (as today) |
@@ -198,11 +198,20 @@ it's taken off by hand: no launch-time sweep.
 - **The primitive's classes**: `.crumbs` and `.crumb`, with `.crumbs--compact`
   for a References entry; the page's trail alone carries `.breadcrumb-bar`,
   so a selector for the trail never finds an entry's path.
-- **The profile menu's Library opens on its list every time** (fixed the
-  same day, from your report). The design had the Library remember the
-  last page walked to from it, as Home and Calendar do; with no Library
-  crumb on that page, the list was out of reach after you left and came
-  back. Schema keeps its memory: its pages start with a "Schema" crumb.
+- **The profile menu's Library returns to the last page walked to in
+  it**, as Home and Calendar do. Briefly it opened on its list every time
+  (from your report the same day: with no Library crumb on that page, the
+  list was out of reach); the crumb below made that unnecessary, and you
+  asked for the memory back.
+- **A walk from the Library page starts its trail with "Library"** (your
+  word, the same day: "the back button and the user menu item are not
+  elegant alternatives"). This reverses "one with Library alone
+  disappears" for the trail, and only there: you came through the
+  Library, so the trail says so. A path in a list still leaves it out, and
+  a path you saw there (a References entry's, the place Move to… sent a
+  block) starts its trail past a Library or Pinned at its head
+  (`seenTrailFrom`), so the crumb appears only after the Library page.
+  `isLeftOutOfTrail` is the trail's rule, `isLeftOutOfPaths` the lists'.
 - **After Move to… from the title**, the trail is the path to the
   destination (the menu hands it over), so a tagged node moved into "Ideas"
   reads "… › Ideas"; its home path would have named the Library.

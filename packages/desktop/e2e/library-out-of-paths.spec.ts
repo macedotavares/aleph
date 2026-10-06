@@ -64,26 +64,48 @@ test("a search result's path names where the node lives, never the Library", asy
   }
 })
 
-test('a node hoisted from the Library page shows no Library, and unhoists back to it', async () => {
+// Your word, 2026-10-06: a page visited from the Library has a Library
+// crumb, the way back to the list.
+test('a node hoisted from the Library page has a Library crumb back to the list', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
     await gotoSection(page, 'Library')
     await page.locator(`.outline-item-row[data-row-block-id="${ZEFERINO}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Zeferino')
-    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+    const crumbs = page.locator('.breadcrumb-bar .crumb')
+    await expect(crumbs).toHaveText(['Library'])
 
-    // Up the stack: the Library page, where the hoist came from.
-    await page.locator('.hoist-title').click()
-    await page.keyboard.press('Meta+Shift+.')
+    // One level further down, the trail runs on.
+    await page.locator('.outline-item-row', { hasText: 'a note under Zeferino' }).first().locator('.outline-item-bullet').first().dblclick()
+    await expect(crumbs).toHaveText(['Library', 'Zeferino'])
+
+    await crumbs.first().click()
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(page.locator('.section-title', { hasText: 'Library' })).toBeVisible()
   } finally {
     await ws.close()
   }
 })
 
+test('a node Cmd+F opened, filed in the Library, has no Library crumb', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await page.keyboard.press('Meta+f')
+    await page.locator('.global-search-input').fill('a note under')
+    await page.locator('.global-search-item', { hasText: 'a note under Zeferino' }).first().click()
+    await expect(page.locator('.hoist-title')).toHaveText('a note under Zeferino')
+    await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 // Your steps, 2026-10-06: Library, hoist a node, visit Home, Library again.
-test('the menu opens the Library on its list after a node hoisted from it', async () => {
+// The menu returns to the node, as Home's row does, and its Library crumb
+// leads to the list.
+test('the menu returns to a node hoisted from the Library, whose crumb leads to the list', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
@@ -92,7 +114,8 @@ test('the menu opens the Library on its list after a node hoisted from it', asyn
     await expect(page.locator('.hoist-title')).toHaveText('Zeferino')
     await gotoSection(page, 'Home')
     await gotoSection(page, 'Library')
-    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await expect(page.locator('.hoist-title')).toHaveText('Zeferino')
+    await page.locator('.breadcrumb-bar .crumb', { hasText: 'Library' }).click()
     await expect(page.locator('.section-title', { hasText: 'Library' })).toBeVisible()
   } finally {
     await ws.close()

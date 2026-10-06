@@ -13,7 +13,7 @@ import {
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/shared'
-import { NavigationProvider, jumpTrailFrom, useNavigationContext } from './NavigationContext.js'
+import { NavigationProvider, jumpTrailFrom, seenTrailFrom, useNavigationContext } from './NavigationContext.js'
 
 type Nav = ReturnType<typeof useNavigationContext>
 
@@ -45,6 +45,14 @@ describe('jumpTrailFrom', () => {
     expect(jumpTrailFrom([TAGS_BLOCK_ID])).toBe(0)
     expect(jumpTrailFrom([PROPERTIES_BLOCK_ID])).toBe(0)
     expect(jumpTrailFrom([TAGS_BLOCK_ID, 'tag', 'fields'])).toBe(3)
+  })
+})
+
+describe('seenTrailFrom', () => {
+  it("starts a path you saw past a Library or Pinned at its head: you didn't come through them", () => {
+    expect(seenTrailFrom([LIBRARY_BLOCK_ID, 'zeferino'])).toBe(1)
+    expect(seenTrailFrom([FAVORITES_BLOCK_ID, 'x'])).toBe(1)
+    expect(seenTrailFrom([HOME_BLOCK_ID, 'people'])).toBe(0)
   })
 })
 
@@ -89,9 +97,7 @@ describe('a jump', () => {
 })
 
 describe('a walk', () => {
-  // The profile menu opens the Library on its list whatever this remembers
-  // (ProfileMenu.test.tsx).
-  it('from the Library page is in the Library, and the section remembers it', () => {
+  it('from the Library page is in the Library, and the Library returns to it', () => {
     const { nav } = mount()
     act(() => nav().navigateToBlock('x', [LIBRARY_BLOCK_ID]))
     expect(nav().activeSection).toBe('library')

@@ -2312,16 +2312,16 @@ year › month, and a tag's or a property's page keeps Schema › Tags or Schema
 › Properties. After the title's Move to…, the trail is the path to where the
 block went.
 
-The trail never names the Library or Pinned: the Library is a page of the
-profile menu, and Pinned is the sidebar's. A node hoisted from the Library
-page has no crumb for it; Root and Schema are never shown either. The hoisted
+The trail names the Library only for a page you walked to from the Library
+page, where "Library" is its first crumb and the way back to the list. No
+other trail names it: a jump has none, and a path you saw in References
+starts past it. Pinned, Root and Schema are never shown. The hoisted
 block is the title and has no crumb. Crumbs are cut at 30 characters, with
 the full label in a tooltip only when cut. Days read "Friday, 1 May", tags
 read with spaces. At a section's root, and on a jump, there is no bar and it
 takes no space.
 
-Unhoisting returns along the trail, to the Library page for a node hoisted
-from it, and the title flies back into its row (a FLIP on a spring that looks
+Unhoisting returns along the trail, and the title flies back into its row (a FLIP on a spring that looks
 settled at 220 ms, both ways; under reduced motion it appears). The text
 leaves from the words it was and grows or shrinks to its new size on the way,
 above the rows it crosses. On a page with no trail, Cmd+Shift+. goes Back.
@@ -2339,9 +2339,8 @@ and a paste stays on one line. It is its own renderer today (audit R12).
 through the views visited this session: sections, Schema segments, graph
 focus, hoisted blocks. A new visit clears Forward. Each step back or forward
 returns the page to where it was scrolled (since 2026-10-05). Clicking a
-section in the sidebar returns to the last view you walked to there; a jump
-is no visit. The profile menu's Library opens on its list every time: no
-trail names it, so a page walked to from it has no crumb back.
+section in the sidebar, or the Library or Schema in the profile menu,
+returns to the last view you walked to there; a jump is no visit.
 
 **The Calendar** titles its levels (§6.4). A day adds Previous day, Today,
 Next day and the date picker.
@@ -2382,8 +2381,8 @@ Groups, each a disclosure with a count, in order:
 
 Each entry is a clickable breadcrumb above the full row, editable. The
 breadcrumb says where the entry lives: a node filed in the Library reads its
-place outside it, and a path never names the Library or Pinned (the same
-rule as every path, §11.12). Entries start collapsed, can't be dragged or indented, and don't show as pills. A
+place outside it, and a path in a list never names the Library or Pinned
+(§11.12). Entries start collapsed, can't be dragged or indented, and don't show as pills. A
 double-click on an entry's bullet hoists along its path. Each group shows 20
 entries at a time, with "Show more…".
 

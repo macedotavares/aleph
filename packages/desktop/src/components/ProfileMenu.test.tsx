@@ -85,20 +85,26 @@ describe('ProfileMenu', () => {
     expect(screen.getByTestId('active-section')).toHaveTextContent('schema')
   })
 
-  it('opens the Library on its list, after a page walked to from it', () => {
-    // Filed 2026-10-06: a node hoisted from the Library page has no Library
-    // crumb, so a menu that returned to it left the list out of reach.
+  it('returns the Library to the page walked to from it, and to its list after a jump', () => {
+    // A page walked to from the Library has a "Library" crumb back to the
+    // list, so the menu returns there, as Home does (2026-10-06). A node a
+    // link opened is no visit: the Library opens on its list.
     let nav: ReturnType<typeof useNavigationContext> | null = null
     function Grab() {
       nav = useNavigationContext()
       return null
     }
     render(<><ProfileMenu onOpenSettings={() => {}} /><Grab /></>)
+    act(() => nav!.navigateToBlock('jose', [LIBRARY_BLOCK_ID], 1))
+    press(trigger())
+    press(items()[0] as HTMLElement)
+    expect(nav!.view).toEqual({ type: 'section', section: 'library' })
+
     act(() => nav!.navigateToBlock('solaris', [LIBRARY_BLOCK_ID]))
     act(() => nav!.navigateToSection('home'))
     press(trigger())
     press(items()[0] as HTMLElement)
-    expect(nav!.view).toEqual({ type: 'section', section: 'library' })
+    expect(nav!.view).toMatchObject({ type: 'block', blockId: 'solaris', trailFrom: 0 })
   })
 
   it('hands Settings to the shell and closes', () => {

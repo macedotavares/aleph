@@ -9,7 +9,7 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { formatDayLabel, MONTH_NAMES } from '../lib/calendar.js'
-import { isLeftOutOfPaths } from '../lib/paths.js'
+import { isLeftOutOfTrail } from '../lib/paths.js'
 import { CrumbItem, CrumbTrail } from './Crumbs.js'
 
 // The anchors' names, one map for the app (`@aleph/shared`).
@@ -82,9 +82,9 @@ interface BreadcrumbBarProps {
 }
 
 /**
- * The trail above a page: the way you came through the outline, the Library
- * and Pinned left out (`lib/paths.ts`). A jump (a link, Cmd+F, the graph, a
- * pin) shows none.
+ * The trail above a page: the way you came through the outline, Pinned left
+ * out (`lib/paths.ts`). It starts with "Library" only for a page walked to
+ * from the Library page. A jump (a link, Cmd+F, the graph, a pin) shows none.
  */
 export function BreadcrumbBar({ hoistStack, trailFrom, rootId, onNavigate }: BreadcrumbBarProps) {
   const { navigateToSection } = useNavigationContext()
@@ -95,7 +95,7 @@ export function BreadcrumbBar({ hoistStack, trailFrom, rootId, onNavigate }: Bre
   const inSchema = rootId === TAGS_BLOCK_ID || rootId === PROPERTIES_BLOCK_ID
   const visible = hoistStack
     .map((blockId, index) => ({ blockId, index }))
-    .filter((c) => c.index >= trailFrom && !isLeftOutOfPaths(c.blockId))
+    .filter((c) => c.index >= trailFrom && !isLeftOutOfTrail(c.blockId))
 
   // When the breadcrumb walks the calendar tree, fetch the year and month
   // blocks once here so the day-node crumb (index 3 in stack) can render as

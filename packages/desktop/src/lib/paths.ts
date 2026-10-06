@@ -19,6 +19,16 @@ export function isLeftOutOfPaths(blockId: string): boolean {
   return blockId === LIBRARY_BLOCK_ID || blockId === FAVORITES_BLOCK_ID || NON_NAVIGABLE_ANCHOR_IDS.has(blockId)
 }
 
+/**
+ * A block the trail above a page never names: Pinned, Root and Schema. The
+ * Library is the one difference from a list's path: a page you walked to
+ * from the Library page starts its trail with it, so it has a way back
+ * (TASKS.md, 2026-10-06). Any other way in starts the trail past it.
+ */
+export function isLeftOutOfTrail(blockId: string): boolean {
+  return blockId === FAVORITES_BLOCK_ID || NON_NAVIGABLE_ANCHOR_IDS.has(blockId)
+}
+
 /** One crumb of a path, with its index in the full path for navigation. */
 export interface PathCrumb {
   index: number

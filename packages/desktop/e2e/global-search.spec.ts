@@ -50,9 +50,15 @@ const titles = (page: Page) => page.locator('.global-search-item .suggestion-row
 const labels = (page: Page) => page.locator('.global-search-group-label').allInnerTexts()
 const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
 
-/** The Library's own page: the menu opens it on its list every time. */
+/**
+ * The Library's own page. The menu returns to the last page walked to in
+ * it, whose first crumb is "Library"; a result Cmd+F opened is a jump, which
+ * the Library doesn't remember.
+ */
 async function libraryRoot(page: Page): Promise<void> {
   await gotoSection(page, 'Library')
+  const crumb = page.locator('.breadcrumb-bar .crumb', { hasText: 'Library' }).first()
+  if (await crumb.count() > 0) await crumb.click()
   await expect(page.locator('.section-title', { hasText: 'Library' })).toBeVisible()
 }
 

@@ -17,7 +17,7 @@ import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
-import { jumpTrailFrom, useNavigationContext } from '../contexts/NavigationContext.js'
+import { jumpTrailFrom, seenTrailFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
@@ -1153,7 +1153,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTra
       let newTrailFrom: number
       if (cameFrom !== null && !cameFrom.includes(blockId)) {
         newStack = cameFrom
-        newTrailFrom = seen !== null ? 0 : Math.min(trailFromRef.current, cameFrom.length)
+        newTrailFrom = seen !== null ? seenTrailFrom(seen) : Math.min(trailFromRef.current, cameFrom.length)
       } else {
         try {
           newStack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
@@ -1235,7 +1235,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTra
   // A crumb on a References entry's path: the path the entry showed, up to
   // the crumb, is the way you came (docs/plans/library-out-of-paths.md, §1).
   const navigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
-    navigateToBlock(blockId, fullPath)
+    navigateToBlock(blockId, fullPath, seenTrailFrom(fullPath))
   }, [navigateToBlock])
 
   // calendarDepth: 0=root, 1=year, 2=month, 3=day, >3=inside a day block
@@ -1276,8 +1276,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialTra
     try {
       const stack = [...(await localDataService.getBlockBreadcrumbs(destinationId)).ancestors, destinationId]
       setHoistStack(stack)
-      setTrailFrom(0)
-      navigateToBlock(blockId, stack)
+      setTrailFrom(seenTrailFrom(stack))
+      navigateToBlock(blockId, stack, seenTrailFrom(stack))
     } catch {
       // Gone meanwhile; nothing to follow.
     }

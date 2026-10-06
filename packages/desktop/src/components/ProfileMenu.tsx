@@ -111,12 +111,11 @@ export function ProfileMenu({ onOpenSettings }: { onOpenSettings: () => void }) 
                 aria-current={activeSection === section ? 'page' : undefined}
                 className={activeSection === section ? 'app-menu-item is-selected' : 'app-menu-item'}
                 onClick={() => {
-                  // The Library opens on its list every time. No trail names
-                  // it (docs/plans/library-out-of-paths.md), so a page walked
-                  // to from it has no crumb back, and returning there left
-                  // the list out of reach. Schema returns to where you were:
-                  // its pages start with a "Schema" crumb.
-                  navigateToSection(section, section === 'library' ? { resetToRoot: true } : undefined)
+                  // Back to where you were, as the sidebar's sections do: a
+                  // page walked to from the Library starts its trail with a
+                  // "Library" crumb, the way to the list
+                  // (docs/plans/library-out-of-paths.md).
+                  navigateToSection(section)
                   close()
                 }}
               >

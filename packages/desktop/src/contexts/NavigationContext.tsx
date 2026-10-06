@@ -114,6 +114,17 @@ function sectionOf(view: AppView): Section | null {
 }
 
 /**
+ * Where the trail starts on a path you saw (a References entry's, or the
+ * place Move to… sent a block): all of it, but for a Library or Pinned at
+ * its head. You didn't come through those; a list's path leaves them out,
+ * and only a walk from the Library page itself starts its trail with
+ * "Library" (docs/plans/library-out-of-paths.md, §1).
+ */
+export function seenTrailFrom(path: string[]): number {
+  return path[0] === LIBRARY_BLOCK_ID || path[0] === FAVORITES_BLOCK_ID ? 1 : 0
+}
+
+/**
  * Where a jump's trail starts in the stack it opens with: at its end, so no
  * trail, except on a page with a frame of its own. A year, month or day keeps
  * Calendar › year › month, and a tag or a property keeps Schema › Tags or
