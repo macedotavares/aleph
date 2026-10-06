@@ -107,10 +107,21 @@ describe('historyStore', () => {
         args: ['b1', 'before', null],
       })
       await historyStore.redo()
-      expect(recorder.calls.at(-1)).toEqual({
-        method: 'updateBlock',
-        args: ['b1', 'after', null],
-      })
+      // The write, then what its labels changed, kept for the next undo.
+      expect(recorder.calls.slice(-2)).toEqual([
+        { method: 'updateBlock', args: ['b1', 'after', null] },
+        { method: 'takeRelabelReceipt', args: ['b1'] },
+      ])
+    })
+
+    // docs/plans/clones-pills-links.md: a step that learned what its rename's
+    // labels changed puts back exactly that, and relabels nothing itself.
+    it("puts back a rename's labels from the step, and relabels nothing on its own", async () => {
+      const receipt = { blockId: 'b1', content: 'after', texts: [{ id: 'm', before: 'x [[id:b1][before]]', after: 'x [[id:b1][after]]' }], values: [], names: null }
+      historyStore.run({ kind: 'updateBlock', blockId: 'b1', before: 'before', after: 'after', beforeKind: null, afterKind: null, labels: [receipt] })
+      await historyStore.undo()
+      expect(recorder.calls).toContainEqual({ method: 'updateBlock', args: ['b1', 'before', null, { keepLabels: true }] })
+      expect(recorder.calls).toContainEqual({ method: 'restoreLabels', args: [receipt] })
     })
 
     it('clears the redo stack when a new command is run', async () => {
@@ -406,7 +417,7 @@ describe('historyStore', () => {
       expect(recorder.calls).toEqual([])
 
       await historyStore.redo()
-      expect(methods(recorder)).toEqual(['restoreBlock:row', 'updateBlock:row', 'bindTypedFieldRow:row', 'restoreBlock:blank'])
+      expect(methods(recorder)).toEqual(['restoreBlock:row', 'updateBlock:row', 'takeRelabelReceipt:row', 'bindTypedFieldRow:row', 'restoreBlock:blank'])
     })
 
     it('takes the blank the last pick opened out of that pick', async () => {

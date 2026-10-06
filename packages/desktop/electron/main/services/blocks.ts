@@ -57,7 +57,7 @@ import {
 } from '@aleph/org'
 import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, canonicalTagName, formatOrgLink, optionsApply } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
-import { deferLabels, relabelRename, takeDeferredLabels } from './labels.js'
+import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { readNames } from './names.js'
 import { foldName, nameWordStarts, nodeNames, nodesNamed } from './node-names.js'
 import { AppError, nowMs, type Ctx } from './context.js'
@@ -1574,9 +1574,17 @@ export function updateBlock(
   // (./labels.ts). A typing save defers them to the edit's end; any other
   // write relabels from the text they still read; a swap of names
   // (./other-names.ts) relabels nothing.
+  // What the relabel changed is kept for the step that records this write
+  // (`takeRelabelReceipt`); `keep` is undo's, which puts labels back itself.
   const labelsFrom = takeDeferredLabels(db, id) ?? priorContent ?? ''
-  if (labels === 'later') deferLabels(db, id, labelsFrom)
-  else if (labels === 'now') relabelRename(db, id, labelsFrom, content, priorKind, now)
+  if (labels === 'later') {
+    deferLabels(db, id, labelsFrom)
+    keepRelabelReceipt(db, id, undefined)
+  } else if (labels === 'now') {
+    keepRelabelReceipt(db, id, relabelRename(db, id, labelsFrom, content, priorKind, now))
+  } else {
+    keepRelabelReceipt(db, id, undefined)
+  }
 
   // If this block is a property definition, update block_properties.key
   // for all properties referencing this definition.

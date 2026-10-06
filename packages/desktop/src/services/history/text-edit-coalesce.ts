@@ -1,4 +1,4 @@
-import type { BlockKind } from '@aleph/shared'
+import type { BlockKind, RelabelReceipt } from '@aleph/shared'
 import { historyStore } from './history-store.js'
 import type { Command } from './types.js'
 
@@ -11,6 +11,8 @@ interface ActiveRun {
   // What the typing did besides the text, undone with it: the node a mention
   // made (`attachToTextEdit`).
   attached: Command[]
+  // What the rename's labels changed, once the edit ended (`attachRelabel`).
+  labels?: RelabelReceipt[]
   // Typing in or deleting: a switch ends the step (`noteTextEditInput`).
   kind?: InputKind
   // When the run's last input came (`Date.now`): a pause ends the step.
@@ -68,6 +70,7 @@ function commit() {
       after: run.after,
       beforeKind: run.beforeKind,
       afterKind: run.afterKind,
+      ...(run.labels !== undefined ? { labels: run.labels } : {}),
     })
   }
   if (commands.length > 0) historyStore.record('typing', commands, run.blockId)
@@ -222,6 +225,19 @@ export function attachToTextEdit(blockId: string, command: Command): void {
     return
   }
   historyStore.record(command.kind, [command], blockId)
+}
+
+/**
+ * What a typed rename's labels changed, from `settleLabels`: undone with the
+ * step that wrote the name (docs/plans/clones-pills-links.md). `content` is
+ * the text the labels followed to, so a receipt never joins another step.
+ */
+export function attachRelabel(blockId: string, content: string, receipt: RelabelReceipt | null): void {
+  if (active && active.blockId === blockId) {
+    if (active.after === content) active.labels = [...(active.labels ?? []), ...(receipt === null ? [] : [receipt])]
+    return
+  }
+  historyStore.attachRelabel(blockId, content, receipt)
 }
 
 /** Force-commit the active runs, text and note, if any. */

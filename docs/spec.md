@@ -2188,6 +2188,8 @@ dead key, doesn't split it.
   rows it seeded.
 - Renaming a tag is one step. A pick in a fixed-options cell is the step; the
   typing that filtered it isn't.
+- Undoing a rename puts back exactly the labels it changed (mentions, values)
+  and an other name it took, and touches no label the user wrote.
 - A note keeps its own step per visit, and while focused it uses the
   textarea's native undo, as the tag field and pickers do.
 
@@ -2201,8 +2203,8 @@ been fetched again.
 Covered by `e2e/undo-gestures.spec.ts` (49 gestures, each undone, redone and
 undone again, then read back from the file after a reload) and
 `e2e/undo-coverage.spec.ts`. Pinning, unpinning and a tag's colour are steps
-since 2026-10-05. Not recorded yet: graph positions, removing a key from a
-block's Properties, and a pill's automatic rename.
+since 2026-10-05, and a rename's labels since 2026-10-06. Not recorded yet:
+graph positions, and removing a key from a block's Properties.
 
 ### 11.7 Paste Handling
 

@@ -1,4 +1,5 @@
 import type {
+  RelabelReceipt,
   AssetStorageStats,
   SetTagTaskResult,
   TagTaskInfo,
@@ -107,11 +108,16 @@ export interface LocalDataService {
   ): Promise<BlockWithPlacement>
   /**
    * `labelsLater`: a typing save, whose rename the labels follow once the
-   * edit ends, at `settleLabels` (docs/plans/other-names.md).
+   * edit ends, at `settleLabels` (docs/plans/other-names.md). `keepLabels`:
+   * undo's write, which puts the labels back itself (`restoreLabels`).
    */
-  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean }): Promise<Block>
-  /** The edit of `id`'s text ended: the labels its typing deferred follow. */
-  settleLabels(id: string): Promise<void>
+  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean; keepLabels?: boolean }): Promise<Block>
+  /** The edit of `id`'s text ended: the labels its typing deferred follow. Returns what changed. */
+  settleLabels(id: string): Promise<RelabelReceipt | null>
+  /** What the last write of `id`'s text relabelled, taken once (docs/plans/clones-pills-links.md). */
+  takeRelabelReceipt(id: string): Promise<RelabelReceipt | null>
+  /** Put back what a rename's relabel changed. */
+  restoreLabels(receipt: RelabelReceipt): Promise<void>
   /** Whether the block may have other names: not a tag, a field, a day or a block with no place. */
   mayHaveOtherNames(id: string): Promise<boolean>
   /**
@@ -314,7 +320,7 @@ class ElectronLocalDataService implements LocalDataService {
     return parentId === PROPERTIES_BLOCK_ID ? touchesDefinitions(call) : call
   }
   createLinkTarget(content: string) { return touchesLibrary(ipc.createLinkTarget(content)) }
-  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean }) {
+  updateBlock(id: string, content: string, blockType: string | null, opts?: { labelsLater?: boolean; keepLabels?: boolean }) {
     return ipc.updateBlock(id, content, blockType, opts)
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
@@ -486,6 +492,8 @@ class ElectronLocalDataService implements LocalDataService {
   setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
   setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
   settleLabels(id: string) { return ipc.settleLabels(id) }
+  takeRelabelReceipt(id: string) { return ipc.takeRelabelReceipt(id) }
+  restoreLabels(receipt: RelabelReceipt) { return ipc.restoreLabels(receipt) }
   mayHaveOtherNames(id: string) { return ipc.mayHaveOtherNames(id) }
   setOtherNames(id: string, names: string[], renamed: Array<{ from: string; to: string }>) {
     return ipc.setOtherNames(id, names, renamed)

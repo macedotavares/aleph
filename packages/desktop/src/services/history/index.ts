@@ -1,5 +1,6 @@
 export { historyStore } from './history-store.js'
 export {
+  attachRelabel,
   attachToTextEdit,
   beginNoteEdit,
   breakTextEdit,

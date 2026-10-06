@@ -1,4 +1,5 @@
 import type {
+  RelabelReceipt,
   SetTagTaskResult,
   TagTaskSetting,
   TaskBoxChange,
@@ -304,6 +305,9 @@ export class RecordedLocalDataService implements LocalDataService {
     }
     const result = await this.raw.updateBlock(id, content, blockType, opts)
     rebaseTextEdit(id, content)
+    // What the write's relabel changed, for undo to put back. A deferred
+    // relabel arrives later, from `settleLabels` (`attachRelabel`).
+    const receipt = opts?.labelsLater === true ? undefined : await this.raw.takeRelabelReceipt(id)
     if (before !== content || beforeKind !== (blockType as BlockKind | null)) {
       push({
         kind: 'updateBlock',
@@ -312,6 +316,7 @@ export class RecordedLocalDataService implements LocalDataService {
         after: content,
         beforeKind,
         afterKind: (blockType as BlockKind | null) ?? beforeKind,
+        ...(receipt !== undefined ? { labels: receipt ? [receipt] : [] } : {}),
       }, id)
     }
     return result
@@ -423,8 +428,11 @@ export class RecordedLocalDataService implements LocalDataService {
   }
 
   // Other names (docs/plans/other-names.md). The labels a typed rename
-  // deferred are no undo step: they follow the text the step records.
+  // deferred are no undo step of their own: what they changed joins the
+  // step that records the text (`attachRelabel`).
   settleLabels(id: string) { return this.raw.settleLabels(id) }
+  takeRelabelReceipt(id: string) { return this.raw.takeRelabelReceipt(id) }
+  restoreLabels(receipt: RelabelReceipt) { return this.raw.restoreLabels(receipt) }
   mayHaveOtherNames(id: string) { return this.raw.mayHaveOtherNames(id) }
 
   async setOtherNames(id: string, names: string[], renamed: Array<{ from: string; to: string }>): Promise<string[]> {

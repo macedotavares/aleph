@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { attachRelabel, beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   anchorComposition,
   applyCodeEdit,
@@ -176,11 +176,18 @@ export function useBlockEditor({
   const labelsDeferred = useRef(false)
   // The edit ended: the labels the typing deferred follow, once. Sent after
   // the last save, which the main process takes first.
+  // What they changed joins the step that wrote the name, for undo to put
+  // back (docs/plans/clones-pills-links.md).
   const settleLabels = useCallback(() => {
     if (!labelsDeferred.current) return
     labelsDeferred.current = false
-    void rawLocalDataService.settleLabels(blockId).catch(() => {})
-  }, [blockId])
+    const el = divRef.current
+    const content = el ? serializeEditorDOM(el) : null
+    void rawLocalDataService.settleLabels(blockId).then((receipt) => {
+      const named = receipt?.content ?? content
+      if (named !== null) attachRelabel(blockId, named, receipt)
+    }).catch(() => {})
+  }, [blockId, divRef])
   const saveContent = useCallback(
     async (content: string) => {
       try {

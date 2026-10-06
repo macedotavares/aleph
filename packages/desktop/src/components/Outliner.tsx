@@ -16,7 +16,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
-import { beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { jumpTrailFrom, seenTrailFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -207,7 +207,12 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   const settleLabels = useCallback(() => {
     if (!labelsDeferred.current) return
     labelsDeferred.current = false
-    void rawLocalDataService.settleLabels(blockId).catch(() => {})
+    const el = ref.current
+    const content = el ? serializeEditorDOM(el) : null
+    void rawLocalDataService.settleLabels(blockId).then((receipt) => {
+      const named = receipt?.content ?? content
+      if (named !== null) attachRelabel(blockId, named, receipt)
+    }).catch(() => {})
   }, [blockId])
   const settleLabelsRef = useRef(settleLabels)
   settleLabelsRef.current = settleLabels

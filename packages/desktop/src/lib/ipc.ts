@@ -1,4 +1,5 @@
 import type {
+  RelabelReceipt,
   AssetStorageStats,
   SavedAsset,
   AddedTag,
@@ -248,16 +249,27 @@ export async function updateBlock(
   id: string,
   content: string,
   blockType: string | null,
-  opts: { labelsLater?: boolean } = {},
+  opts: { labelsLater?: boolean; keepLabels?: boolean } = {},
 ): Promise<Block> {
-  return invoke<Block>('update_block', { id, content, blockType, labelsLater: opts.labelsLater === true })
+  const labels = opts.labelsLater === true ? 'later' : opts.keepLabels === true ? 'keep' : 'now'
+  return invoke<Block>('update_block', { id, content, blockType, labels })
+}
+
+/** What the last write of `id`'s text relabelled, taken once (docs/plans/clones-pills-links.md). */
+export async function takeRelabelReceipt(id: string): Promise<RelabelReceipt | null> {
+  return invoke<RelabelReceipt | null>('take_relabel_receipt', { id })
+}
+
+/** Put back what a rename's relabel changed. */
+export async function restoreLabels(receipt: RelabelReceipt): Promise<void> {
+  return invoke<void>('restore_labels', { receipt })
 }
 
 // A node's other names (docs/plans/other-names.md), and the labels a typed
 // rename defers to the edit's end.
 
-export async function settleLabels(id: string): Promise<void> {
-  return invoke<void>('settle_labels', { id })
+export async function settleLabels(id: string): Promise<RelabelReceipt | null> {
+  return invoke<RelabelReceipt | null>('settle_labels', { id })
 }
 
 export async function mayHaveOtherNames(id: string): Promise<boolean> {

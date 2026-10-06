@@ -67,6 +67,39 @@ test('a rename typed in a row relabels once, and keeps a label typed by hand', a
   }
 })
 
+// docs/plans/clones-pills-links.md: undo used to relabel backwards, so the
+// mention that followed her other name took the old main name, and the other
+// name the rename took stayed gone.
+test('undo of a rename typed to one of her other names puts back every label, and the name', async () => {
+  const ws = await launchWith(org(':ALIASES: Marta\n'))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await editor(page, MARTA).click()
+    await page.keyboard.press('End')
+    for (let i = 0; i < 'marta'.length; i++) await page.keyboard.press('Backspace')
+    await page.keyboard.type('Marta', { delay: 40 })
+    await settle(page)
+    expect(file(ws)).toContain(`*** Jantar com [[id:${MARTA}][Marta]] hoje`)
+    expect(file(ws)).not.toContain(':ALIASES:')
+
+    // Two steps: the typing, then the deleting. The first leaves her name
+    // empty for a moment, and no label empties with it.
+    await page.keyboard.press('Meta+z')
+    await settle(page)
+    expect(file(ws)).not.toContain(`[[id:${MARTA}][]]`)
+    await page.keyboard.press('Meta+z')
+    await settle(page)
+    const text = file(ws)
+    expect(text).toContain('*** marta\n')
+    expect(text).toContain(':ALIASES: Marta\n')
+    expect(text).toContain(`*** Jantar com [[id:${MARTA}][marta]] hoje`)
+    expect(text).toContain(`*** Liguei à [[id:${MARTA}][Marta]]`)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('other names: set from the menu, shown as Also, and Make main keeps every mention', async () => {
   const ws = await launchWith(org())
   const { page } = ws

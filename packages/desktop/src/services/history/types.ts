@@ -1,4 +1,4 @@
-import type { AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
+import type { RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, SearchQuery, SettledTagChild } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -10,6 +10,10 @@ export type Command =
       after: string
       beforeKind: BlockKind | null
       afterKind: BlockKind | null
+      // What the rename's labels changed, oldest first: undo writes `before`
+      // and puts these back, and nothing else (docs/plans/clones-pills-links.md).
+      // Absent when it was never learned: undo then relabels backwards.
+      labels?: RelabelReceipt[]
     }
   // The forward path was a `createBlock(content, type, parent, position)` whose
   // result we captured. Undo trashes the block; redo restores it (trash is a

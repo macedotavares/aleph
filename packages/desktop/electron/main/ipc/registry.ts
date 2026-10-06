@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, GraphPosition, SearchQuery } from '@aleph/shared'
+import type { BlockKind, GraphPosition, RelabelReceipt, SearchQuery } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -53,8 +53,10 @@ export const HANDLERS: Record<string, Handler> = {
   create_block: (c, x) =>
     blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position')),
   update_block: (c, x) =>
-    blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), { labels: a<boolean | undefined>(x, 'labelsLater') === true ? 'later' : 'now' }),
+    blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), { labels: a<'now' | 'later' | 'keep' | undefined>(x, 'labels') ?? 'now' }),
   settle_labels: (c, x) => labels.settleLabels(c, a(x, 'id')),
+  take_relabel_receipt: (c, x) => labels.takeRelabelReceipt(c.db, a(x, 'id')),
+  restore_labels: (c, x) => labels.restoreLabels(c, a<RelabelReceipt>(x, 'receipt')),
   may_have_other_names: (c, x) => otherNames.mayHaveOtherNames(c, a(x, 'id')),
   set_other_names: (c, x) =>
     otherNames.setOtherNames(c, a(x, 'id'), a<string[]>(x, 'names'), a<Array<{ from: string; to: string }>>(x, 'renamed')),

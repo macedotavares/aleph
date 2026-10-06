@@ -1,3 +1,4 @@
+import type { RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
@@ -256,6 +257,25 @@ class HistoryStore {
     }
   }
 
+  /**
+   * What a typed rename's labels changed, learned when the edit ended
+   * (`settleLabels`): it joins the newest step that wrote the block's text
+   * to the name the labels followed. Null says the labels changed nothing,
+   * so undo relabels nothing either.
+   */
+  attachRelabel(blockId: string, content: string, receipt: RelabelReceipt | null): void {
+    const batches = this.active ? [this.active, ...[...this.past].reverse()] : [...this.past].reverse()
+    for (const batch of batches) {
+      for (let i = batch.commands.length - 1; i >= 0; i--) {
+        const cmd = batch.commands[i]!
+        if (cmd.kind !== 'updateBlock' || cmd.blockId !== blockId) continue
+        if (cmd.after !== content) return
+        cmd.labels = [...(cmd.labels ?? []), ...(receipt === null ? [] : [receipt])]
+        return
+      }
+    }
+  }
+
   /** Drop all history. Caller-controlled; not invoked automatically today. */
   clear(): void {
     this.past = []
@@ -503,7 +523,18 @@ async function applyCommand(
     case 'updateBlock': {
       const target = dir === 'undo' ? cmd.before : cmd.after
       const targetKind = dir === 'undo' ? cmd.beforeKind : cmd.afterKind
-      await svc.updateBlock(cmd.blockId, target, targetKind)
+      if (dir === 'undo' && cmd.labels !== undefined) {
+        // The labels the rename changed go back as they were, and only
+        // those (docs/plans/clones-pills-links.md).
+        await svc.updateBlock(cmd.blockId, target, targetKind, { keepLabels: true })
+        for (const receipt of [...cmd.labels].reverse()) await svc.restoreLabels(receipt)
+      } else {
+        await svc.updateBlock(cmd.blockId, target, targetKind)
+        if (dir === 'redo') {
+          const receipt = await svc.takeRelabelReceipt(cmd.blockId)
+          cmd.labels = receipt ? [receipt] : []
+        }
+      }
       // Mirror the change to any rendered editor for the same block so
       // contenteditable doesn't repaint the stale text on the next React tick.
       setBlockDomContent(cmd.blockId, target)

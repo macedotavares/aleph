@@ -14,18 +14,22 @@
 // before the first deferred save to the text it has now.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, codeTitle, formatOrgLink } from '@aleph/shared'
+import { CODE_KIND, codeTitle, formatOrgLink, type RelabelReceipt } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { blockLabel, notCode } from './code-blocks.js'
 import { nowMs, type Ctx } from './context.js'
 import { namesColumn, readNames } from './names.js'
 import { stripOrgLinks } from './placements.js'
 
+/** One label's change: a block's text, or a value's label, before and after. */
+type Change = { id: string; before: string; after: string }
+
 /**
  * Every `[[id:<id>][from]]` in another block's text, as `[[id:<id>][to]]`.
- * A link with any other label is left alone: the match misses it.
+ * A link with any other label is left alone: the match misses it. Returns
+ * each text it changed.
  */
-export function rewriteMentionLabels(db: Database, id: string, from: string, to: string, now: number): string[] {
+export function rewriteMentionLabels(db: Database, id: string, from: string, to: string, now: number): Change[] {
   if (from === '' || from === to) return []
   const oldPattern = formatOrgLink(id, from)
   const newPattern = formatOrgLink(id, to)
@@ -44,12 +48,12 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
         AND b.id != ?`,
   ).all(`"${id}"`, id) as Array<{ id: string; content: string }>
   const update = statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?')
-  const touched: string[] = []
+  const touched: Change[] = []
   for (const candidate of candidates) {
     if (!candidate.content.includes(oldPattern) && !candidate.content.includes(legacyPattern)) continue
     const updated = candidate.content.split(oldPattern).join(newPattern).split(legacyPattern).join(newPattern)
     update.run(updated, now, candidate.id)
-    touched.push(candidate.id)
+    touched.push({ id: candidate.id, before: candidate.content, after: updated })
   }
   return touched
 }
@@ -57,35 +61,99 @@ export function rewriteMentionLabels(db: Database, id: string, from: string, to:
 /**
  * The values pointing at `id` labelled `from` take `to`. With `orEmpty`, an
  * empty label too: it is the label a value is made with before its first
- * key, never a custom one.
+ * key, never a custom one. Returns each label it changed.
  */
-export function rewriteValueLabels(db: Database, id: string, from: string, to: string, now: number, orEmpty: boolean): void {
-  if (from === to) return
-  statement(
-    db,
-    `UPDATE block_property_values SET value = ?, updated_at = ?
-      WHERE ref_block_id = ? AND (value = ?${orEmpty ? " OR value = ''" : ''})`,
-  ).run(to, now, id, from)
+export function rewriteValueLabels(db: Database, id: string, from: string, to: string, now: number, orEmpty: boolean): Change[] {
+  if (from === to) return []
+  const which = `WHERE ref_block_id = ? AND (value = ?${orEmpty ? " OR value = ''" : ''})`
+  const rows = statement(db, `SELECT id, value FROM block_property_values ${which}`).all(id, from) as Array<{
+    id: string
+    value: string
+  }>
+  if (rows.length === 0) return []
+  statement(db, `UPDATE block_property_values SET value = ?, updated_at = ? ${which}`).run(to, now, id, from)
+  return rows.map((r) => ({ id: r.id, before: r.value, after: to }))
 }
 
 /**
  * The block's main name went from `fromContent` to `toContent`: the labels
  * that followed it follow. Another name the main name now equals is
- * dropped, and its labels follow the main name from here on.
+ * dropped, and its labels follow the main name from here on. Returns what
+ * changed, for undo to put back (`restoreLabels`), or null when nothing did.
  */
-export function relabelRename(db: Database, id: string, fromContent: string, toContent: string, kind: string | null, now: number): void {
-  if (fromContent === toContent) return
+export function relabelRename(
+  db: Database,
+  id: string,
+  fromContent: string,
+  toContent: string,
+  kind: string | null,
+  now: number,
+): RelabelReceipt | null {
+  if (fromContent === toContent) return null
   const isCode = kind === CODE_KIND
   // A value's label is the target's plain text, a code block's its title.
   const valueFrom = isCode ? codeTitle(fromContent) : stripOrgLinks(fromContent)
   const valueTo = isCode ? codeTitle(toContent) : stripOrgLinks(toContent)
-  rewriteValueLabels(db, id, valueFrom, valueTo, now, true)
-  if (fromContent !== '') rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now)
+  const values = rewriteValueLabels(db, id, valueFrom, valueTo, now, true)
+  const texts = fromContent !== '' ? rewriteMentionLabels(db, id, blockLabel(fromContent, kind), blockLabel(toContent, kind), now) : []
   const main = blockLabel(toContent, kind)
-  const names = readNames(statement(db, 'SELECT aliases FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null)
+  const column = statement(db, 'SELECT aliases FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null
+  const names = readNames(column)
+  let namesChange: RelabelReceipt['names'] = null
   if (names.includes(main)) {
-    statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(namesColumn(names.filter((n) => n !== main)), id)
+    const after = namesColumn(names.filter((n) => n !== main))
+    statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ?').run(after, id)
+    namesChange = { before: column, after }
   }
+  if (texts.length === 0 && values.length === 0 && namesChange === null) return null
+  return { blockId: id, content: toContent, texts, values, names: namesChange }
+}
+
+/**
+ * Put back what a rename's relabel changed, as it was: a text or a label
+ * changed since is left as it is now.
+ */
+export function restoreLabels(ctx: Ctx, receipt: RelabelReceipt): void {
+  const { db } = ctx
+  const now = nowMs()
+  db.transaction(() => {
+    const text = statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ? AND content = ?')
+    for (const t of receipt.texts) text.run(t.before, now, t.id, t.after)
+    const value = statement(db, 'UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ? AND value = ?')
+    for (const v of receipt.values) value.run(v.before, now, v.id, v.after)
+    if (receipt.names !== null) {
+      statement(db, 'UPDATE blocks SET aliases = ? WHERE id = ? AND aliases IS ?').run(
+        receipt.names.before,
+        receipt.blockId,
+        receipt.names.after,
+      )
+    }
+  })()
+  ctx.requestOrgSync()
+}
+
+// --- what the last relabel changed, for the step that made it ---------------
+
+/** Per open index: block id -> what the last write of its text relabelled. */
+const receipts = new WeakMap<Database, Map<string, RelabelReceipt | null>>()
+
+/** What a write of `id`'s text relabelled, null for nothing; undefined forgets it. */
+export function keepRelabelReceipt(db: Database, id: string, receipt: RelabelReceipt | null | undefined): void {
+  let map = receipts.get(db)
+  if (map === undefined) {
+    map = new Map()
+    receipts.set(db, map)
+  }
+  if (receipt === undefined) map.delete(id)
+  else map.set(id, receipt)
+}
+
+/** What the last write of `id`'s text relabelled, taken once. */
+export function takeRelabelReceipt(db: Database, id: string): RelabelReceipt | null {
+  const map = receipts.get(db)
+  const receipt = map?.get(id) ?? null
+  map?.delete(id)
+  return receipt
 }
 
 // --- labels that wait for the edit's end -----------------------------------
@@ -116,16 +184,17 @@ export function takeDeferredLabels(db: Database, id: string): string | undefined
   return from
 }
 
-/** The edit ended: the labels the typing deferred follow, once. */
-export function settleLabels(ctx: Ctx, id: string): void {
+/** The edit ended: the labels the typing deferred follow, once. Returns what changed. */
+export function settleLabels(ctx: Ctx, id: string): RelabelReceipt | null {
   const from = takeDeferredLabels(ctx.db, id)
-  if (from === undefined) return
+  if (from === undefined) return null
   const row = statement(ctx.db, 'SELECT content, kind FROM blocks WHERE id = ?').get(id) as
     | { content: string; kind: string | null }
     | undefined
-  if (row === undefined) return
-  ctx.db.transaction(() => relabelRename(ctx.db, id, from, row.content, row.kind, nowMs()))()
+  if (row === undefined) return null
+  const receipt = ctx.db.transaction(() => relabelRename(ctx.db, id, from, row.content, row.kind, nowMs()))()
   ctx.requestOrgSync()
+  return receipt
 }
 
 /** Every block whose labels still wait: the workspace is closing. */
