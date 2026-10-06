@@ -1692,6 +1692,14 @@ code.inline-code {
   background: var(--color-accent);
   color: var(--surface);
 }
+/* A tagged node's pill fills with its tag colour, the blend its bullet
+   takes for several tags (design-system D51). The label goes white or
+   near-black by the fill's lightness, the side the accent's own label is
+   on in each theme: several tag colours are pale in the dark one. */
+.clone-pill[data-tinted][data-selected="true"] {
+  background: var(--pill-tint);
+  color: oklch(from var(--pill-tint) clamp(0.2, (0.6 - l) * 100, 1) 0 0);
+}
 /* The fill reaches the edge: a ring around it would read as a halo. */
 .pill-widget:focus .clone-pill[data-selected="true"] {
   border-color: transparent;

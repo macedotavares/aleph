@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
 import { renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
@@ -68,6 +68,9 @@ export interface PillWidgetProps {
   // content: without this the pill treated a click on one as a click on
   // itself, filled solid with the accent, and went nowhere.
   onLinkMouseDown?: (e: ReactMouseEvent<HTMLElement>) => void
+  // The node's tag colour, as its bullet takes it (the blend for several
+  // tags): the fill the pill takes while selected. Unset, the accent.
+  tint?: string | undefined
 }
 
 /**
@@ -102,6 +105,7 @@ export function PillWidget({
   onShiftEnter,
   onToggleTask,
   onLinkMouseDown,
+  tint,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
@@ -347,6 +351,8 @@ export function PillWidget({
         className="clone-pill"
         contentEditable={false}
         data-selected={slot === 'selected' ? 'true' : undefined}
+        data-tinted={tint !== undefined ? '' : undefined}
+        style={tint !== undefined ? ({ '--pill-tint': tint } as CSSProperties) : undefined}
         dangerouslySetInnerHTML={{ __html: renderLinksHTML(content) }}
       />
       {slot === 'caretRight' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}

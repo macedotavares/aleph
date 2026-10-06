@@ -84,9 +84,10 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Properties & tags
 
-- [ ] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
+- [x] [IMPROVEMENT] Make the clone pill's fill match the node's tag (if it is tagged, of course). Filed 2026-09-30.
   Claude, 2026-09-30, autopilot: which fill? A clone pill has none at rest, by design (`outliner.css`, `.clone-pill`: an unfocused clone reads as any row, and the diamond bullet is its only mark); its one fill is the accent it takes while selected. That selected fill in the tag's colour (the blend, for several tags) is small. A fill at rest, the chip's wash, reverses the design. Which one?
   Your answer, 2026-10-06: the selected fill, in the tag's colour (the blend for several tags); nothing at rest. Picked up in [`docs/plans/clones-pills-links.md`](docs/plans/clones-pills-links.md).
+  Status: done 2026-10-06. A selected clone pill fills with its node's tag colour, the blend its bullet takes for several tags; an untagged node's keeps the accent, and nothing changes at rest. The label goes white or near-black by the fill's lightness, since several tag colours are pale in the dark theme. Checked in the packaged app in both themes (design-system D51). A sole link still being typed (the virtual pill) keeps the accent: its row doesn't know the target's tags.
 - [ ] [FEATURE] Default values and system variables in properties.
 - [ ] [QUESTION] Hand-made `Fields` rows, the two cases left from the item above. A row typed "Fields" inside a tag's Template stays template content ("Turn into Fields" does the promotion). A row typed "Fields" on a tag that already has Fields goes into Template, and its rows are copied onto tagged nodes. Refuse it, merge its rows into the existing Fields, or keep it as now?
 - [ ] [IMPROVEMENT] Locale-aware display of numbers in read-only views.

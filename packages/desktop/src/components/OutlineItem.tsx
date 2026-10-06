@@ -2660,6 +2660,7 @@ export function OutlineItem({
                 onDetach={onDetachOverride ?? onDeleteRow}
                 onNextCell={rowGestures?.onNextCell}
                 onLinkMouseDown={handleLinkHoist}
+                tint={bulletTint}
               />
             ) : (
               // Keyed so React never recycles the editor div into this one.
@@ -2682,6 +2683,7 @@ export function OutlineItem({
                   onShiftEnter={onShiftEnterRow}
                   onToggleTask={taskActions.cmdEnter}
                   onLinkMouseDown={handleLinkHoist}
+                  tint={bulletTint}
                 />
                 {tagInputOpen && tagInputInline && tagInputField}
               </div>
