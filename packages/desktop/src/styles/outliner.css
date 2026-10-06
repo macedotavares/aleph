@@ -1420,7 +1420,14 @@ code.inline-code {
    editor the way a pill is. Click behaviour (open, expand) is A2. */
 .file-chip {
   display: inline-flex;
-  align-items: center;
+  /* The chip's baseline is its label's, so it sits on the line's baseline
+     like the text around it and its box is the line's box: adding a chip
+     to a row moves nothing (design-system D55). With every item centred,
+     the chip took its baseline from its first item, the thumbnail, whose
+     baseline is its bottom edge: the label floated above the row's text and
+     the line grew. The thumbnail is centred on its own (`.file-chip-thumb`),
+     out of the baseline. */
+  align-items: baseline;
   gap: var(--space-2);
   padding: 0 var(--space-3);
   /* Two chips glued with no character between still read as two: a
@@ -1508,6 +1515,7 @@ code.inline-code {
   border-radius: 3px;
   object-fit: cover;
   flex: none;
+  align-self: center;
 }
 
 .file-chip-label {
@@ -1727,18 +1735,16 @@ code.inline-code {
 }
 /* A pill holding a chip amid its text: the chip is a line tall, taller than
    the text it sits in, and an inline fill or ring covers the text's height
-   alone, so the chip stuck out of the selected fill at the top and touched
-   it at the bottom (Miguel's screenshot, 2026-10-06). As an inline block the
-   pill's box is its whole line, the chip included, and the room around it
-   is about the same on every side; the negative margins give that room
-   back, so the row is as tall as the same text in an editor. The line's text
-   reaches 1px further below the chip than above it, so the bottom takes 1px
-   less (measured: 3px above the chip, 3.3px below). */
+   alone, so the chip stuck out of the selected fill (Miguel's screenshot,
+   2026-10-06). As an inline block the pill's box is its whole line, the
+   chip included, with the same room on every side; the negative margins
+   give that room back, so the line keeps its height and baseline and the
+   ring bleeds past it. */
 .clone-pill:has(.file-chip):not([data-chip]) {
   --pill-pad-block: 2px;
   display: inline-block;
-  padding-block: var(--pill-pad-block) calc(var(--pill-pad-block) - 1px);
-  margin-block: calc(0px - var(--pill-pad-block) - var(--pill-edge)) calc(1px - var(--pill-pad-block) - var(--pill-edge));
+  padding-block: var(--pill-pad-block);
+  margin-block: calc(0px - var(--pill-pad-block) - var(--pill-edge));
 }
 
 /* A clone of a file node (an image row, a file row) is the file's chip,

@@ -7,7 +7,7 @@
 // at the bottom).
 
 import { expect, test } from '@playwright/test'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { VALUE_EDITING, gotoSection, launchWith } from './workspace.js'
@@ -687,6 +687,79 @@ test('two chips traverse left to right and back, and both dress while open', asy
     await expect
       .poll(() => orgText(ws.dir))
       .toContain('[[file:assets/eu.jpeg][eu.jpeg]][[file:assets/Workshop.jpeg][Workshop.jpeg]]')
+  } finally {
+    await ws.close()
+  }
+})
+
+test("a chip sits on its row's baseline, and a pill holding one wraps it evenly", async () => {
+  // A plain row, a chip with a thumbnail and one without amid text, and a
+  // clone of a node whose text holds a chip (design-system D54, D55).
+  const node = 'aa000000-0000-4000-a000-000000000003'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
+${drawer('aa000000-0000-4000-a000-000000000001')}*** Went to the [[file:assets/beach.png][beach.png]] today
+${drawer('aa000000-0000-4000-a000-000000000002')}*** eu e mais [[file:assets/beach.png][beach.png]]
+${drawer(node)}*** a [[file:assets/notes.pdf][notes.pdf]] here
+${drawer('aa000000-0000-4000-a000-000000000004')}*** Meeting
+${drawer('aa000000-0000-4000-a000-000000000005')}**** [[ref:${node}][eu e mais]]
+`)
+  try {
+    const { page } = ws
+    mkdirSync(join(ws.dir, 'assets'), { recursive: true })
+    writeFileSync(join(ws.dir, 'assets', 'beach.png'), Buffer.from(PNG_BASE64, 'base64'))
+    await gotoSection(page, 'Home')
+    await expect(page.locator('.file-chip-thumb').first()).toBeVisible()
+
+    // Every row is as tall as a plain one, and its text, a chip's label
+    // included, starts the same distance from the row's top.
+    const rows = await page.evaluate(() => {
+      const glyphTop = (el: Element) => {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let n: Node | null
+        while ((n = walk.nextNode())) {
+          if (!(n.textContent ?? '').trim()) continue
+          const range = document.createRange()
+          range.selectNodeContents(n)
+          return range.getBoundingClientRect().top
+        }
+        return NaN
+      }
+      return [...document.querySelectorAll('.outline-item-row')].flatMap(row => {
+        const cell = row.querySelector('.block-editor-input, .pill-widget')
+        if (!cell || !(row as HTMLElement).offsetParent) return []
+        const top = row.getBoundingClientRect().top
+        const label = cell.querySelector('.file-chip-label')
+        return [{
+          text: cell.textContent,
+          height: row.getBoundingClientRect().height,
+          text0: glyphTop(cell) - top,
+          label: label ? glyphTop(label) - top : null,
+        }]
+      })
+    })
+    const plain = rows.find(r => r.text === 'Alpha')!
+    expect(rows.filter(r => r.label !== null).length).toBe(3)
+    for (const r of rows) {
+      expect(r.height, r.text ?? '').toBe(plain.height)
+      expect(r.text0, r.text ?? '').toBe(plain.text0)
+      if (r.label !== null) expect(r.label, r.text ?? '').toBe(plain.text0)
+    }
+
+    // Selected, the clone's pill has the same room above the chip as below.
+    const widget = page.locator('.pill-widget', { hasText: 'eu e mais' }).first()
+    const box = (await widget.boundingBox())!
+    await widget.click({ position: { x: box.width - 4, y: box.height / 2 } })
+    await page.keyboard.press('ArrowLeft')
+    await expect(widget).toHaveAttribute('data-slot', 'selected')
+    const room = await widget.evaluate(el => {
+      const pill = el.querySelector('.clone-pill')!.getBoundingClientRect()
+      const chip = el.querySelector('.file-chip')!.getBoundingClientRect()
+      return { above: chip.top - pill.top, below: pill.bottom - chip.bottom }
+    })
+    expect(room.above).toBeGreaterThan(0)
+    expect(room.below).toBe(room.above)
   } finally {
     await ws.close()
   }
