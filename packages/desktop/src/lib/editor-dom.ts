@@ -21,19 +21,12 @@
 import {
   formatOrgFileLink,
   formatOrgLink,
-  readInline,
-  unescapeOrgLabel,
   writeInline,
   type InlinePiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { AUTO_LINK_HINT, backtickPieces, fileChipHtml, inlineCodeHtml, linkifyTextToHtml, splitUrlSegments } from './render-links.js'
+import { AUTO_LINK_HINT, backtickPieces, fileChipHtml, inlineCodeHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, type LinkPiece } from './render-links.js'
 
-// A label may hold a `]` that Org's escape follows with a zero-width space
-// (`escapeOrgLabel`); an unescaped `]]` still ends it. `id:` links draw as
-// pills, `file:` links as attachment chips (docs/plans/attachments.md) —
-// both atomic, both round-tripped by `serializeEditorDOM`.
-const LINK_RE = /\[\[(id|file):([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]/g
 // Zero-width space. Appended after a trailing pill so the browser has a
 // text node to anchor the caret against — without it, moving the cursor
 // past the last pill renders the caret at the container edge. Stripped
@@ -41,31 +34,11 @@ const LINK_RE = /\[\[(id|file):([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]/g
 const ZWSP = '\u200B'
 const ZWSP_RE = /\u200B/g
 
-/** What a row's content holds, in order, as the editor draws it. */
-type ContentPiece =
-  | { kind: 'text'; text: string }
-  | { kind: 'code'; text: string; mark: OrgCodeMark }
-  | { kind: 'link'; id: string; label: string }
-  | { kind: 'file'; path: string; label: string }
-
-/** `content` as pieces: its links, and the text between them read for inline code. */
-function drawnPieces(content: string): ContentPiece[] {
-  const out: ContentPiece[] = []
-  LINK_RE.lastIndex = 0
-  let last = 0
-  let m: RegExpExecArray | null
-  while ((m = LINK_RE.exec(content)) !== null) {
-    if (m.index > last) out.push(...readInline(content, last, m.index))
-    const label = unescapeOrgLabel(m[3]!)
-    out.push(m[1] === 'file' ? { kind: 'file', path: m[2]!, label } : { kind: 'link', id: m[2]!, label })
-    last = m.index + m[0].length
-  }
-  if (last < content.length) out.push(...readInline(content, last, content.length))
-  return out
-}
-
-/** Append `pieces` to `parent` as the editor's nodes: text (URLs linked), code, pills and chips. */
-function appendPieces(parent: Node, pieces: readonly ContentPiece[]): void {
+/** Append `pieces` to `parent` as the editor's nodes: text (URLs linked), code, pills and chips.
+ * `id:` links draw as pills, `file:` links as attachment chips
+ * (docs/plans/attachments.md), both atomic, both round-tripped by
+ * `serializeEditorDOM`. */
+function appendPieces(parent: Node, pieces: readonly LinkPiece[]): void {
   for (const p of pieces) {
     if (p.kind === 'text') appendLinkifiedText(parent, p.text)
     else if (p.kind === 'code') parent.appendChild(buildInlineCode(p.text, p.mark))
@@ -94,7 +67,7 @@ export function renderEditorHtml(content: string, opts: { code?: boolean } = {})
   if (opts.code) return codeHtml(content)
   let html = ''
   let lastWasPill = false
-  for (const p of drawnPieces(content)) {
+  for (const p of linkPieces(content)) {
     if (p.kind === 'text') html += linkifyTextToHtml(p.text)
     else if (p.kind === 'code') html += inlineCodeHtml(p.text, p.mark)
     else if (p.kind === 'file') html += fileChipHtml(p.path, p.label)
@@ -125,7 +98,7 @@ export function setEditorContent(el: HTMLElement, content: string): void {
     return
   }
   while (el.firstChild) el.removeChild(el.firstChild)
-  appendPieces(el, drawnPieces(content))
+  appendPieces(el, linkPieces(content))
   ensureTrailingTextNode(el)
 }
 
@@ -539,7 +512,7 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
   const sel = window.getSelection()
   if (!sel) return
   const fragment = document.createDocumentFragment()
-  appendPieces(fragment, drawnPieces(content))
+  appendPieces(fragment, linkPieces(content))
   const last = fragment.lastChild
   if (sel.rangeCount === 0) {
     el.appendChild(fragment)

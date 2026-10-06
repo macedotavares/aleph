@@ -216,6 +216,28 @@ function tokenize(content: string): Token[] {
   return out
 }
 
+/** What a row's content holds, in order: text, inline code, and links. */
+export type LinkPiece =
+  | { kind: 'text'; text: string }
+  | { kind: 'code'; text: string; mark: OrgCodeMark }
+  | { kind: 'link'; id: string; label: string }
+  | { kind: 'file'; path: string; label: string }
+
+/**
+ * `content` as pieces, read the one way every renderer reads a row's links:
+ * the editor's first paint and its writes, the static renderers, and plain
+ * text. A label holding a link reads flattened, so the outer link is the
+ * one pill.
+ */
+export function linkPieces(content: string): LinkPiece[] {
+  return tokenize(content).map((t): LinkPiece => {
+    if (t.type === 'text') return { kind: 'text', text: t.value }
+    if (t.type === 'code') return { kind: 'code', text: t.value, mark: t.mark }
+    if (t.type === 'file') return { kind: 'file', path: t.path, label: t.label }
+    return { kind: 'link', id: t.id, label: t.label }
+  })
+}
+
 function flattenLabel(content: string): string {
   // Content with a line break is a code block's (C3): it goes by its first
   // line with text, as written, since code holds no links.

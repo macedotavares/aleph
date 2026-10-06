@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { renderLinksHTML } from './render-links.js'
 import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, splitAtCursor, syncAutoLinks } from './editor-dom.js'
 
 const ZWSP = '​'
@@ -190,6 +191,25 @@ describe('a link label that holds a ]', () => {
     pill.textContent = 'a]]b]'
     el.appendChild(pill)
     expect(serializeEditorDOM(el)).toBe(`[[id:W][a]${ZWSP}]b]${ZWSP}]]`)
+  })
+})
+
+// One reader of a row's links (TASKS.md, 2026-10-05): a label holding a
+// link, which only a hand edit writes, reads as one pill with the label
+// flattened, in the editor as in the static renderer.
+describe('a link label that holds a link', () => {
+  const nested = 'see [[id:X][about [[id:Y][Yolanda]] here]] now'
+
+  it('draws one pill, the label flattened, on both seed paths and in the static renderer', () => {
+    const still = document.createElement('div')
+    still.innerHTML = renderLinksHTML(nested)
+    for (const el of [seed(nested), imperative(nested), still]) {
+      const pills = el.querySelectorAll<HTMLElement>('.inline-link')
+      expect(pills).toHaveLength(1)
+      expect(pills[0]!.dataset.linkId).toBe('X')
+      expect(pills[0]!.textContent).toBe('about Yolanda here')
+      expect(el.textContent?.replaceAll(ZWSP, '')).toBe('see about Yolanda here now')
+    }
   })
 })
 
