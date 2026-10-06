@@ -170,8 +170,9 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 - [ ] [FEATURE] Reorder pinned nodes by dragging from anywhere on the item, animated live. The search clause rendering work is the reference.
   Looked at 2026-09-27, not built: the pinned tree draws its own rows (`PinnedNode`), the parallel renderer the audit files as R4, and CLAUDE.md §10 says to consolidate before building next to one. The move itself is ready (a pin is a placement under Favorites, and `recordMovePlacement` undoes it). Two ways: R4 first, so the rows are `OutlineItem`s and drag comes with them; or drag on `PinnedNode` now, knowing R4 redoes it. Your call.
 
-- [ ] [BUG] After following a link to a tagged node (the steps under "Following a link to a tagged node", Outliner), clicking Home in the sidebar does nothing. Filed 2026-10-05, from the Inbox.
+- [x] [BUG] After following a link to a tagged node (the steps under "Following a link to a tagged node", Outliner), clicking Home in the sidebar does nothing. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing, read from the code and not reproduced: a sidebar item returns to the last view inside its section (`sectionViewsRef`), and a click whose target is the view on screen does nothing (`isSameView`). If the link's page counts as Home's last view, Home returns to it. Reproduce first.
+  Status: fixed 2026-10-06, autopilot. Reproduced with José hoisted in Home before the link was followed: Home's row returned to that node, and the navigation read José under Home and José under the Library as one view, since it compared block ids alone, so the click did nothing. A block seen from two sections is two views now: Home opens José under Home. A click on the section you're already in still does nothing, by the rule that a sidebar row returns to where you were in it. Checked by `sidebar-return.spec.ts`.
 
 ### App & settings
 

@@ -109,7 +109,10 @@ function isSameView(a: AppView, b: AppView): boolean {
     // history stack records the focus change.
     return a.focusBlockId === (b as typeof a).focusBlockId
   }
-  if (a.type === 'block' && b.type === 'block') return a.blockId === b.blockId
+  // A block seen from two sections is two views: a tagged node opened by a
+  // link sits under the Library, the same node hoisted in Home under Home.
+  // Read as one, Home's sidebar row, returning to that node, did nothing.
+  if (a.type === 'block' && b.type === 'block') return a.blockId === b.blockId && a.rootId === b.rootId
   return false
 }
 
