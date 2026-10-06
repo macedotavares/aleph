@@ -13,9 +13,10 @@ import {
 // Keys that move nothing alone: they leave the line a gesture chose.
 const MODIFIERS = new Set(['Shift', 'Meta', 'Control', 'Alt', 'CapsLock', 'Fn'])
 
-// How long the caret stays solid after it last moved. The system caret waits
-// about as long before it starts blinking again.
-const CARET_HOLD_MS = 600
+// How long the caret stays solid after it last moved, before the breath
+// starts on its fade (Miguel's pick, 2026-10-06: 600 ms, and the breath's own
+// solid half second after it, read as a long pause).
+const CARET_HOLD_MS = 350
 
 /** Where a focused element's caret is measured from. */
 type CaretSource = 'editor' | 'field' | 'slot'
@@ -56,7 +57,7 @@ function samePosition(a: Position | null, b: Position): boolean {
  * fading out under the letter you just typed. Every selection change marks
  * the focused element with `data-caret-hold`, which pauses the loop at full
  * strength; the mark lifts once the caret has been still for
- * `CARET_HOLD_MS`, and the loop starts again from full. Mounted once, for
+ * `CARET_HOLD_MS`, and the loop starts again on its fade. Mounted once, for
  * the whole app.
  */
 export function useDrawnCaret(): void {

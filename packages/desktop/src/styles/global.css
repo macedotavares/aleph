@@ -146,17 +146,17 @@ input[type='number'],
   display: none;
 }
 /* The breath, measured frame by frame from a recording of iA Writer's
-   caret (2026-10-06): over a second, solid for 520 ms, an ease out over
-   130 ms, gone for 220 ms, an ease back over 130 ms. It starts solid, so a
-   caret that has just stopped moving stays put before it fades. */
+   caret (2026-10-06): over a second, an ease out over 130 ms, gone for
+   220 ms, an ease back over 130 ms, solid for 520 ms. It starts on the
+   fade: the hold has kept the caret solid since it last moved. */
 @keyframes aleph-caret-breathe {
   0%,
-  52%,
+  48%,
   100% {
     opacity: 1;
   }
-  65%,
-  87% {
+  13%,
+  35% {
     opacity: var(--caret-floor);
   }
 }
@@ -194,12 +194,12 @@ input[type='number'],
 }
 @keyframes aleph-native-caret-breathe {
   0%,
-  52%,
+  48%,
   100% {
     caret-color: var(--caret-color);
   }
-  65%,
-  87% {
+  13%,
+  35% {
     caret-color: color-mix(in srgb, var(--caret-color) var(--caret-floor), transparent);
   }
 }
