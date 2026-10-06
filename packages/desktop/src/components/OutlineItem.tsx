@@ -1463,6 +1463,7 @@ export function OutlineItem({
     handlePaste,
     handleFilePaste,
     handleCopy,
+    handleCut,
     mentionQuery,
     mentionAnchor,
     insertMention,
@@ -2715,6 +2716,7 @@ export function OutlineItem({
                 handlePillDoubleClick()
               }}
               onCopy={handleCopy}
+              onCut={handleCut}
               onPaste={e => {
                 // Files land as attachments on every surface; a gesture's
                 // own paste (a value cell's single line) takes the rest.

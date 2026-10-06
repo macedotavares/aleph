@@ -1043,6 +1043,22 @@ export function useBlockEditor({
     [divRef],
   )
 
+  // Cut keeps them too: the clipboard gets what a copy would, and the
+  // selection goes through the editor's own input path, so the row saves and
+  // undoes it as typing. A plain selection keeps the native cut.
+  const handleCut = useCallback(
+    (e: React.ClipboardEvent<HTMLDivElement>) => {
+      const el = divRef.current
+      if (!el) return
+      const serialized = serializeSelection(el)
+      if (serialized === null) return
+      e.preventDefault()
+      e.clipboardData.setData('text/plain', serialized)
+      document.execCommand('delete')
+    },
+    [divRef],
+  )
+
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
       const el = divRef.current
@@ -1169,6 +1185,7 @@ export function useBlockEditor({
     handlePaste,
     handleFilePaste,
     handleCopy,
+    handleCut,
     mentionQuery,
     mentionAnchor,
     insertMention,
