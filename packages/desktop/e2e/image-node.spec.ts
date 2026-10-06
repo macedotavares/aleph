@@ -86,6 +86,40 @@ test('a clone of an image selects as the chip, with no pill around it', async ()
   }
 })
 
+// Miguel's report, 2026-10-06: a click on a clone's chip didn't open or
+// close its figure; it took double-clicks and leaving the row. The clone's
+// chip only selected the pill.
+test("a click on a clone's chip opens and closes its figure; a double-click renames the file", async () => {
+  const ws = await open()
+  const { page } = ws
+  try {
+    const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
+    const row = meeting.locator(`.outline-item-row[data-row-block-id="${IMG}"]`).first()
+    if (!(await row.isVisible())) await meeting.locator('.outline-item-bullet').first().click()
+    // The clone is Meeting's one row: its figure is Meeting's one figure.
+    const figure = meeting.locator('.attachment-image')
+    const chip = row.locator('.file-chip')
+    // A sole image's figure is open by default, and its chip says so.
+    await expect(figure).toHaveCount(1)
+    await expect(chip).toHaveAttribute('data-open', 'true')
+    await chip.click()
+    await expect(figure).toHaveCount(0)
+    await expect(chip).not.toHaveAttribute('data-open', 'true')
+    await chip.click()
+    await expect(figure).toHaveCount(1)
+    await chip.click()
+    await expect(figure).toHaveCount(0)
+
+    await chip.dblclick()
+    await expect(chip).toHaveAttribute('data-renaming', 'true')
+    // The double-click toggled nothing on the way.
+    await expect(figure).toHaveCount(0)
+    await page.keyboard.press('Escape')
+  } finally {
+    await ws.close()
+  }
+})
+
 test("Cmd+. on a selected chip opens the image's page; its title renames the file, and undo names it back", async () => {
   const ws = await open()
   const { page } = ws

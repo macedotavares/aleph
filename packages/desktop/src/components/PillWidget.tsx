@@ -71,6 +71,14 @@ export interface PillWidgetProps {
   // The node's tag colour, as its bullet takes it (the blend for several
   // tags): the fill the pill takes while selected. Unset, the accent.
   tint?: string | undefined
+  // A clone of a file node is the file's chip (docs/plans/clones-pills-links.md),
+  // and its chip answers as a chip does anywhere: a click toggles its figure
+  // (an image) or opens the file, once the double-click window has passed;
+  // a double-click renames the file.
+  onChipClick?: ((path: string) => void) | undefined
+  onChipRename?: ((chip: HTMLElement) => void) | undefined
+  // Whether that chip's figure shows: an open chip is tinted (design-system D40).
+  chipOpen?: boolean | undefined
 }
 
 /**
@@ -106,6 +114,9 @@ export function PillWidget({
   onToggleTask,
   onLinkMouseDown,
   tint,
+  onChipClick,
+  onChipRename,
+  chipOpen = false,
 }: PillWidgetProps) {
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
@@ -146,6 +157,25 @@ export function PillWidget({
 
   // Click maps to a slot by comparing the click x to the pill's box.
   const handleMouseDown = useCallback((e: ReactMouseEvent) => {
+    // A file's chip, the pill of a clone of a file node: the press selects
+    // it, and the click acts once no second press comes. A right-click is
+    // the row's menu.
+    const chip = onChipClick ? (e.target as HTMLElement).closest<HTMLElement>('.file-chip[data-file-path]') : null
+    if (chip && onChipClick) {
+      if (e.button !== 0 || chip.dataset['renaming'] === 'true') return
+      e.preventDefault()
+      rootRef.current?.focus()
+      setSlot('selected')
+      cancelPendingLink()
+      // The second press of a double-click: the rename takes it.
+      if (e.detail > 1) return
+      const path = chip.dataset['filePath']!
+      pendingLink.current = window.setTimeout(() => {
+        pendingLink.current = null
+        onChipClick(path)
+      }, DOUBLE_CLICK_GRACE_MS)
+      return
+    }
     // A link inside the pill is a link first. The handler calls
     // preventDefault once it has claimed the gesture, which is also what
     // stops the browser painting a selection over the words.
@@ -184,7 +214,25 @@ export function PillWidget({
     if (e.clientX < rect.left) setSlot('caretLeft')
     else if (e.clientX > rect.right) setSlot('caretRight')
     else setSlot('selected')
-  }, [readOnly, onLinkMouseDown, onEditCanonical, cancelPendingLink])
+  }, [readOnly, onLinkMouseDown, onEditCanonical, cancelPendingLink, onChipClick])
+
+  // The chip is drawn from the content's HTML, so its open mark is set on it
+  // after each draw, as a row's editor marks its own chips.
+  useEffect(() => {
+    const chip = pillRef.current?.querySelector<HTMLElement>('.file-chip')
+    if (!chip) return
+    if (chipOpen) chip.dataset['open'] = 'true'
+    else delete chip.dataset['open']
+  }, [chipOpen, content])
+
+  const handleDoubleClick = useCallback((e: ReactMouseEvent) => {
+    const chip = onChipRename ? (e.target as HTMLElement).closest<HTMLElement>('.file-chip[data-file-path]') : null
+    if (chip && onChipRename) {
+      onChipRename(chip)
+      return
+    }
+    onEditCanonical?.()
+  }, [onChipRename, onEditCanonical])
 
   const handleKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
@@ -342,7 +390,7 @@ export function PillWidget({
       onMouseDown={handleMouseDown}
       onKeyDown={handleKeyDown}
       onFocus={handleFocus}
-      onDoubleClick={onEditCanonical}
+      onDoubleClick={handleDoubleClick}
       data-readonly={readOnly ? 'true' : undefined}
     >
       {slot === 'caretLeft' && !readOnly && <span className="caret-slot" data-caret-slot="" aria-hidden />}

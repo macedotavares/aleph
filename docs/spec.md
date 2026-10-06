@@ -551,7 +551,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   row, a file row. A mention of it draws as its chip, the same chip, and
   the same figure, as every other place the file shows, while the file
   keeps `[[id:…]]`, so the node's References list it. A clone of it is
-  its chip with no pill around it, selected as a chip is. Its page opens
+  its chip with no pill around it, and answers as the chip does anywhere:
+  selected as a chip is, a click opening or closing its figure, a
+  double-click renaming the file. Its page opens
   with Cmd+. on a selected chip or the chip's "Open image page" (or "Open
   file page"): the title is the file's name as plain text, its extension
   quieter and out of reach, the image under it (or the file's chip, which

@@ -898,7 +898,9 @@ function setBlockDomContent(blockId: string, content: string): void {
     heldDomWrites.push(() => setBlockDomContent(blockId, content))
     return
   }
-  const el = document.querySelector<HTMLDivElement>(`[data-block-id="${cssEscape(blockId)}"]`)
+  // An editor: a clone at rest is a pill widget, which draws its text from
+  // the block, and whose DOM is React's (docs/plans/clones-pills-links.md).
+  const el = document.querySelector<HTMLDivElement>(`[data-block-id="${cssEscape(blockId)}"]:not([data-pill-widget])`)
   if (!el) return
   // Rebuild the DOM via setEditorContent so `[[id:UUID][label]]` segments
   // become atomic pill spans again. A plain `textContent = content` dump

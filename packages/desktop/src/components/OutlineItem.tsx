@@ -1974,6 +1974,18 @@ export function OutlineItem({
     [onChipRenamed, clearChipSelection, settleChipClick],
   )
 
+  // A clone of a file node is its chip (PillWidget): a click on it toggles
+  // the image's figure under the row, or opens any other file, as the
+  // chip's click does in a row's text (docs/plans/clones-pills-links.md).
+  const cloneChipOpen = soleImage !== null && (chipOverrides.get(soleImage.path) ?? true)
+  const clickCloneChip = useCallback(
+    (path: string) => {
+      if (isImageFileName(path)) toggleChip(path)
+      else void localDataService.openAsset(path)
+    },
+    [toggleChip],
+  )
+
   // The row menu's "Attach file…" (`useAttachFiles`, shared with the title).
   const attachFiles = useAttachFiles(divRef, item.block.id, liveBlockContent, [
     `block:${item.block.id}`,
@@ -2689,6 +2701,9 @@ export function OutlineItem({
                 onNextCell={rowGestures?.onNextCell}
                 onLinkMouseDown={handleLinkHoist}
                 tint={bulletTint}
+                onChipClick={clickCloneChip}
+                onChipRename={renameChip}
+                chipOpen={cloneChipOpen}
               />
             ) : (
               // Keyed so React never recycles the editor div into this one.
@@ -2712,6 +2727,9 @@ export function OutlineItem({
                   onToggleTask={taskActions.cmdEnter}
                   onLinkMouseDown={handleLinkHoist}
                   tint={bulletTint}
+                  onChipClick={clickCloneChip}
+                  onChipRename={renameChip}
+                  chipOpen={cloneChipOpen}
                 />
                 {tagInputOpen && tagInputInline && tagInputField}
               </div>
