@@ -4,7 +4,7 @@
 // alone; the pickers keep `searchBlocks`.
 
 import { flattenOrgLabel } from '@aleph/org'
-import type { BlockWithPlacement } from '@aleph/shared'
+import { CODE_KIND, type BlockWithPlacement } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { searchBlocks, searchRowsFor } from './blocks.js'
 
@@ -29,7 +29,7 @@ const TYPO_FLOOR = 0.34
 /** How many candidates the index hands over for scoring. */
 const CANDIDATES = 400
 
-type Candidate = { id: string; content: string; note: string; rank: number }
+type Candidate = { id: string; content: string; kind: string | null; note: string; rank: number }
 
 export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPlacement[] {
   const q = fold(query)
@@ -42,7 +42,7 @@ export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPla
   const find = (match: string): Candidate[] =>
     ctx.db
       .prepare(
-        `SELECT b.id, b.content, b.note, bm25(search_fts) AS rank
+        `SELECT b.id, b.content, b.kind, b.note, bm25(search_fts) AS rank
            FROM search_fts JOIN blocks b ON b.rowid = search_fts.rowid
           WHERE search_fts MATCH ? AND b.id NOT IN (SELECT block_id FROM trash)
           ORDER BY rank LIMIT ${CANDIDATES}`,
@@ -72,7 +72,8 @@ export function searchMatches(ctx: Ctx, query: string, limit = 12): BlockWithPla
     const typos = find(grams.map(quote).join(' OR '))
       .filter((c) => !seen.has(c.id))
       .map((c) => {
-        const own = trigrams(`${flattenOrgLabel(c.content)} ${c.note}`)
+        // A code block's whole code is its text (C3).
+        const own = trigrams(`${c.kind === CODE_KIND ? c.content : flattenOrgLabel(c.content)} ${c.note}`)
         return { id: c.id, share: grams.filter((g) => own.has(g)).length / grams.length, rank: c.rank }
       })
       .filter((c) => c.share >= TYPO_FLOOR)

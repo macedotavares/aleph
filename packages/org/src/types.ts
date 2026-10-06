@@ -17,8 +17,16 @@ export interface OrgTagTask {
 export interface OrgBlock {
   /** Star count. `* Root` is level 1. */
   level: number
-  /** Heading text with the supertag suffix already stripped. */
+  /**
+   * Heading text with the supertag suffix already stripped. A code block's
+   * (`:KIND: code`, C3) is its code: the lines of its source block.
+   */
   content: string
+  /**
+   * A code block's header: what follows `#+begin_src`, the language first,
+   * as written. Null when it names none, and on every other heading.
+   */
+  codeHeader: string | null
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /** From the trailing `  :a:b:` suffix, in file order. */

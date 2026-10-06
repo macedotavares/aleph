@@ -29,6 +29,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
+import { notCode } from './code-blocks.js'
 
 const PLUCK = { pluck: true }
 
@@ -90,7 +91,7 @@ function readLinkIndex(db: Database): LinkIndex {
   const rows = db
     .prepare(
       'SELECT id, content, id IN (SELECT block_id FROM trash) AS trashed FROM blocks ' +
-        "WHERE instr(content, '[[id:') > 0",
+        `WHERE instr(content, '[[id:') > 0 AND ${notCode('blocks')}`,
     )
     .all() as Array<{ id: string; content: string; trashed: number }>
   const linkedFrom = new Map<string, string[]>()
@@ -120,7 +121,7 @@ export function standIns(db: Database, blockId: string, links?: LinkIndex): stri
   const rows = statement(
     db,
     "SELECT id, content FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 " +
-      'AND id != ? AND id NOT IN (SELECT block_id FROM trash)',
+      `AND id != ? AND id NOT IN (SELECT block_id FROM trash) AND ${notCode('blocks')}`,
   ).all(blockId, blockId) as Array<{ id: string; content: string }>
   return rows.filter(r => parseOrgLink(r.content.trim())?.uuid === blockId).map(r => r.id)
 }
@@ -165,7 +166,7 @@ function hasReferencePlaceOutside(db: Database, blockId: string, live: Set<strin
 function linkedFromContent(db: Database, blockId: string, live: Set<string>, links?: LinkIndex): boolean {
   if (links !== undefined) return (links.linkedFrom.get(blockId) ?? []).some(id => live.has(id))
   const rows = db
-    .prepare("SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ?")
+    .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
     .pluck()
     .all(blockId, blockId) as string[]
   return rows.some(id => live.has(id))
@@ -188,7 +189,7 @@ function mentionedFromOutside(db: Database, blockId: string, live: Set<string>):
       .all(blockId) as string[],
   )
   const rows = db
-    .prepare("SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ?")
+    .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
     .pluck()
     .all(blockId, blockId) as string[]
   return rows.some(id => live.has(id) && !below.has(id))

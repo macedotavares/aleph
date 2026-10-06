@@ -411,12 +411,27 @@ export class RecordedLocalDataService implements LocalDataService {
 
   async setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
     let before: BlockKind | null = null
+    let beforeHeader: string | null = null
     try {
       const prev = await this.raw.getBlock(blockId)
       before = prev.kind
+      beforeHeader = prev.codeHeader ?? null
     } catch {}
     await this.raw.setBlockKind(blockId, kind)
-    push({ kind: 'setBlockKind', blockId, before, after: kind }, blockId)
+    // A code block's header goes with its kind (C3), so undo brings it back.
+    push(
+      { kind: 'setBlockKind', blockId, before, after: kind, ...(beforeHeader !== null ? { beforeHeader } : {}) },
+      blockId,
+    )
+  }
+
+  async setCodeHeader(blockId: string, header: string | null): Promise<void> {
+    let before: string | null = null
+    try {
+      before = (await this.raw.getBlock(blockId)).codeHeader ?? null
+    } catch {}
+    await this.raw.setCodeHeader(blockId, header)
+    push({ kind: 'setCodeHeader', blockId, before, after: header }, blockId)
   }
 
   async setSearchQuery(blockId: string, query: SearchQuery): Promise<void> {

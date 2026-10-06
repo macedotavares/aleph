@@ -18,9 +18,10 @@
 // keeps an `OwnLinesCache` across saves runs the same walk and renders only
 // the placements it dropped, so the two can't disagree on a byte.
 
-import { formatOrgLink } from '@aleph/shared'
+import { CODE_KIND, codeTitle, formatOrgLink } from '@aleph/shared'
 import { flattenOrgLabel } from './links.js'
 import { noteBodyLines } from './note.js'
+import { srcBlockLines } from './src-block.js'
 import { taskKeywordPrefix } from './task-keyword.js'
 import { formatOrgTimestamp } from './timestamp.js'
 import {
@@ -83,7 +84,9 @@ function starsFor(level: number): string {
 function renderLinkLine(blockId: string, parentId: string, data: SerializeData): string {
   const content = data.blocks.get(blockId)?.[0] ?? ''
   const scheme = data.referencePlacements.has(placementKey(blockId, parentId)) ? 'ref' : 'id'
-  return ` ${formatOrgLink(blockId, flattenOrgLabel(content), scheme)}\n`
+  // A code block goes by its first line (C3): its code is no label.
+  const label = data.blockKinds.get(blockId) === CODE_KIND ? codeTitle(content) : flattenOrgLabel(content)
+  return ` ${formatOrgLink(blockId, label, scheme)}\n`
 }
 
 /** A block's heading, planning line, drawer and note, after the stars. */
@@ -106,7 +109,13 @@ function renderBlock(blockId: string, data: SerializeData): string {
   // creates empty blocks routinely (a fresh bullet has empty content).
   // A task's keyword goes between the stars and the text (O8).
   const task = data.taskStates.get(blockId)
-  out.push(` ${taskKeywordPrefix(task)}${content}${tagSuffix}\n`)
+  // A code block's heading has no text (C3): its code is the source block
+  // after the drawer. Any other heading is one line, whatever reached it: a
+  // line break there would end the heading and start a note.
+  const kind = data.blockKinds.get(blockId)
+  const isCode = kind === CODE_KIND
+  const text = isCode ? '' : content.replaceAll('\n', ' ')
+  out.push(` ${taskKeywordPrefix(task)}${text}${tagSuffix}\n`)
   // When it was done (O8b), and when it is scheduled or due: Org's planning
   // line, directly under the heading and before the drawer, as Emacs writes
   // it.
@@ -118,7 +127,6 @@ function renderBlock(blockId: string, data: SerializeData): string {
   ].filter(p => p !== null).join(' ')
   if (planningLine !== '') out.push(`${planningLine}\n`)
 
-  const kind = data.blockKinds.get(blockId)
   const templateTag = data.templateTags.get(blockId)
   const templateSource = data.templateSources.get(blockId)
   const props = data.blockProps.get(blockId)
@@ -164,6 +172,8 @@ function renderBlock(blockId: string, data: SerializeData): string {
   // them onto one line is lossy for free text containing whitespace.
   for (const [key, value] of props ?? []) out.push(`:${key}: ${value}\n`)
   out.push(':END:\n')
+  // A code block's code, as Org's source block, before its note.
+  if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
   // The note: body lines after the drawer, before the children.
   for (const line of noteBodyLines(note)) out.push(`${line}\n`)
   return out.join('')

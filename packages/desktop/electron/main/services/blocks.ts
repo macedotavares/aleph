@@ -55,7 +55,8 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, MONTH_NAMES, canonicalTagName, formatOrgLink, optionsApply } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, MONTH_NAMES, canonicalTagName, codeTitle, formatOrgLink, optionsApply } from '@aleph/shared'
+import { blockLabel, notCode } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -186,9 +187,11 @@ export function deepCopySubtree(
   templateTag: string | null,
 ): void {
   const { db } = ctx
+  // A code block's copy is a code block (C3): its kind and header go with it.
   const children = rawRows(
     db,
-    'SELECT b.id, b.content, p.position ' +
+    'SELECT b.id, b.content, p.position, ' +
+      `CASE WHEN b.kind = '${CODE_KIND}' THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -203,9 +206,9 @@ export function deepCopySubtree(
     const newBlockId = randomUUID()
     statement(
       db,
-      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
-        'VALUES (?, ?, NULL, ?, ?, ?, ?)',
-    ).run(newBlockId, content, templateTag, srcChildId, now, now)
+      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, created_at, updated_at) ' +
+        'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)',
+    ).run(newBlockId, content, templateTag, srcChildId, child[3] ?? null, child[4] ?? null, now, now)
     const newPlacementId = randomUUID()
     statement(
       db,
@@ -1153,7 +1156,7 @@ export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
 export function getBlock(ctx: Ctx, id: string): Block {
   const row = rawRows(
     ctx.db,
-    'SELECT id, content, type, created_at, updated_at, kind, note, task_state FROM blocks WHERE id = ?',
+    'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header FROM blocks WHERE id = ?',
     [id],
   )[0]
   if (row === undefined) {
@@ -1171,6 +1174,8 @@ export function getBlock(ctx: Ctx, id: string): Block {
   if (note !== '') block.note = note
   const task = row[7] as string | null
   if (task === 'todo' || task === 'done') block.task = task
+  const codeHeader = row[8] as string | null
+  if (codeHeader !== null && codeHeader !== '') block.codeHeader = codeHeader
   return block
 }
 
@@ -1373,6 +1378,11 @@ export function updateBlock(
   const { db } = ctx
   const now = nowMs()
 
+  // A code block's content is its code, as typed (C3): nothing in it is a
+  // link, so nothing is canonicalised and no sole link is trimmed.
+  const priorKind = scalar<string | null>(db, 'SELECT kind FROM blocks WHERE id = ?', [id]) ?? null
+  const isCode = priorKind === CODE_KIND
+
   // Every link in the incoming content has to name an identity, not a
   // rendering of one. The mention picker matches on content, and a wrapper's
   // content carries the canonical's label verbatim, so `@lara` offers the
@@ -1380,7 +1390,7 @@ export function updateBlock(
   // alone, picking the wrong one lands here and is written straight to disk —
   // that is how ACME.org ended up with a "lara" whose two halves link to each
   // other and to no canonical at all. See ./canonical.ts.
-  const linked = canonicalizeContentLinks(db, rawContent, id)
+  const linked = isCode ? rawContent : canonicalizeContentLinks(db, rawContent, id)
 
   // Two tag blocks sharing a name are one tag in every lookup and two rows
   // in the Tags outline. Same rule, same inline refusal, as definitions.
@@ -1404,7 +1414,7 @@ export function updateBlock(
   // wrapper (TASKS.md, Xavier, 2026-10-02).
   const soleTrimmed = linked.trim()
   const normalized =
-    soleTrimmed !== linked && soleLinkTarget(soleTrimmed) !== null ? soleTrimmed : linked
+    !isCode && soleTrimmed !== linked && soleLinkTarget(soleTrimmed) !== null ? soleTrimmed : linked
   const content = orgName !== '' ? orgName : normalized
   if (isTagRow > 0 && content.trim() !== '') {
     const taken =
@@ -1474,11 +1484,13 @@ export function updateBlock(
   // and the bullet-but-no-content rendering bug returns.
   if (priorContent !== undefined && priorContent !== null) {
     if (priorContent !== content) {
+      // Only a copy of the same kind: code never lands in a plain row's
+      // heading, nor a row's text in a code block (C3).
       db.prepare(
         'UPDATE blocks SET content = ?, updated_at = ? ' +
-          'WHERE template_source_id = ? AND content = ? ' +
+          'WHERE template_source_id = ? AND content = ? AND kind IS ? ' +
           'AND id NOT IN (SELECT block_id FROM trash)',
-      ).run(content, now, id, priorContent)
+      ).run(content, now, id, priorContent, priorKind)
     }
   }
 
@@ -1537,8 +1549,8 @@ export function updateBlock(
   // so a user-customized property-value label survives canonical
   // renames. An empty label is never a custom one: it is the label a
   // value is created with before its first key, so it follows too.
-  const valueNewLabel = stripOrgLinks(content)
-  const valueOldLabel = stripOrgLinks(priorContent ?? '')
+  const valueNewLabel = isCode ? codeTitle(content) : stripOrgLinks(content)
+  const valueOldLabel = isCode ? codeTitle(priorContent ?? '') : stripOrgLinks(priorContent ?? '')
   if (valueOldLabel !== valueNewLabel) {
     db.prepare(
       `UPDATE block_property_values SET value = ?, updated_at = ?
@@ -1571,8 +1583,8 @@ export function updateBlock(
   //     substring match misses them.
   if (priorContent !== undefined && priorContent !== null) {
     if (priorContent !== '' && priorContent !== content) {
-      const oldLabel = flattenOrgLabel(priorContent)
-      const newLabel = flattenOrgLabel(content)
+      const oldLabel = blockLabel(priorContent, priorKind)
+      const newLabel = blockLabel(content, priorKind)
       if (oldLabel !== '' && oldLabel !== newLabel) {
         const oldPattern = formatOrgLink(id, oldLabel)
         const newPattern = formatOrgLink(id, newLabel)
@@ -1589,6 +1601,7 @@ export function updateBlock(
           `SELECT b.id, b.content FROM blocks b
                      WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
                        AND b.id NOT IN (SELECT block_id FROM trash)
+                       AND ${notCode('b')}
                        AND b.id != ?`,
           [ftsQuery, id],
         )
@@ -1621,8 +1634,8 @@ export function updateBlock(
 
   // A row that stood in for a block (its whole content one link) and no
   // longer does, or starts to: that block's places changed.
-  const stoodFor = soleLinkTarget(priorContent ?? '')
-  const standsFor = soleLinkTarget(content)
+  const stoodFor = isCode ? null : soleLinkTarget(priorContent ?? '')
+  const standsFor = isCode ? null : soleLinkTarget(content)
   if (stoodFor !== standsFor) {
     reconcileLibraryFiling(ctx, ...[stoodFor, standsFor].filter((t): t is string => t !== null))
   }

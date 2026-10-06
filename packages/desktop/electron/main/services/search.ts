@@ -4,12 +4,13 @@
 // outliner to render as children of the search node.
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
-import { ANCHOR_BLOCK_IDS, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, holdsMeaningClause, meaningUnderNot, tagFilterParts } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, DAYS_BLOCK_ID, DEFAULT_SEARCH_LIMIT, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, holdsMeaningClause, meaningUnderNot, tagFilterParts } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, ftsPhrase } from './placements.js'
+import { notCode } from './code-blocks.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -382,7 +383,8 @@ function linksToSql(target: string, params: string[]): string {
   // The FTS phrase narrows by the id; `instr` confirms it is a link and not
   // the id typed as text.
   params.push(ftsPhrase(target), `[[id:${target}]`)
-  return '(b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) AND instr(b.content, ?) > 0)'
+  // A code block's code holds no links (C3).
+  return `(b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?) AND instr(b.content, ?) > 0 AND ${notCode('b')})`
 }
 
 /** A placement of the bound block sits under `b`. Binds one `?`. */
@@ -674,16 +676,62 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
   ) {
     throw AppError.invalidInput('A property cannot be turned into a search node.')
   }
+  // A tag block is written as a tag, whose heading is its name: it has no
+  // room for code (C3).
+  if (
+    normalized === CODE_KIND &&
+    ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)').pluck().get(blockId, TAGS_BLOCK_ID) === 1
+  ) {
+    throw AppError.invalidInput('A tag cannot be turned into a code block.')
+  }
 
+  // A code block's header goes with its kind (C3).
   const info = ctx.db
-    .prepare('UPDATE blocks SET kind = ?, updated_at = ? WHERE id = ?')
-    .run(normalized, now, blockId)
+    .prepare(
+      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, updated_at = ? WHERE id = ?`,
+    )
+    .run(normalized, normalized, now, blockId)
   if (info.changes === 0) {
     throw AppError.notFound(blockId)
   }
 
   if (normalized === null) {
     ctx.db.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(blockId)
+  }
+
+  // A template copy follows its source while nobody edits it (spec §7.1),
+  // into a code block and out of one: its text alone following would put
+  // code in a plain row's heading.
+  const followers: string[] = []
+  if (current === CODE_KIND || normalized === CODE_KIND) {
+    followers.push(
+      ...(ctx.db
+        .prepare(
+          'SELECT id FROM blocks WHERE template_source_id = ? AND kind IS ? ' +
+            'AND content = (SELECT content FROM blocks WHERE id = ?) ' +
+            'AND id NOT IN (SELECT block_id FROM trash)',
+        )
+        .pluck()
+        .all(blockId, current, blockId) as string[]),
+    )
+    const follow = ctx.db.prepare(
+      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, updated_at = ? WHERE id = ?`,
+    )
+    for (const id of followers) follow.run(normalized, normalized, now, id)
+  }
+
+  // Code that leaves a code block becomes a heading's text, which is one
+  // line with no spaces at its ends: what the file holds, and what a load
+  // reads back. "Turn into text" sets the first line before it changes the
+  // kind, so undo restores the code whole; this keeps any other path honest.
+  if (current === CODE_KIND && normalized !== CODE_KIND) {
+    const read = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+    const write = ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?')
+    for (const id of [blockId, ...followers]) {
+      const content = read.get(id) as string
+      const line = content.replaceAll('\n', ' ').replace(/^\s+|\s+$/gu, '')
+      if (line !== content) write.run(line, id)
+    }
   }
 
   ctx.requestOrgSync()

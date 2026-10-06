@@ -6,12 +6,19 @@
 import { flattenOrgLabel } from '@aleph/org'
 import {
   ANCHOR_BLOCK_IDS,
+  CODE_KIND,
   DAYS_BLOCK_ID,
   SCHEMA_BLOCK_ID,
   formatDayLabel,
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { canonicalParents } from './placements.js'
+import { blockLabel } from './code-blocks.js'
+
+/** A row's text as meaning reads it: a code block's whole code (C3), any other row's heading. */
+function textOf(row: { content: string; kind: string | null }): string {
+  return row.kind === CODE_KIND ? row.content : flattenOrgLabel(row.content)
+}
 
 export interface SemanticDocument {
   blockId: string
@@ -117,7 +124,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
         seen.add(child)
         const row = byId.get(child)
         if (row === undefined) continue
-        const text = [flattenOrgLabel(row.content).trim(), row.note.trim()].filter(Boolean).join(' ')
+        const text = [textOf(row).trim(), row.note.trim()].filter(Boolean).join(' ')
         if (text !== '') out.push(text)
         walk(child)
       }
@@ -164,12 +171,12 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
       const year = Number(byId.get(chain[1]!)?.content ?? '')
       return formatDayLabel(Number(row.content), month, year)
     }
-    return flattenOrgLabel(row.content).trim() || null
+    return blockLabel(row.content, row.kind).trim() || null
   }
 
   return rows.map((row) => {
     const chain = ancestors(row.id)
-    const heading = flattenOrgLabel(row.content).trim()
+    const heading = textOf(row).trim()
     const note = row.note.trim()
     const excludedBy: ExclusionRule[] = []
     if (ANCHOR_BLOCK_IDS.has(row.id)) excludedBy.push('anchor')

@@ -13,7 +13,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org'
-import { generateNKeysBetween } from '@aleph/shared'
+import { CODE_KIND, generateNKeysBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { insertBlocksIndexedInBulk } from './full-text.js'
 
@@ -22,6 +22,9 @@ interface SourceRow {
   id: string
   content: string
   position: string
+  /** A code block's kind and header (C3), which its copies keep; null on any other row. */
+  code: string | null
+  header: string | null
   children: SourceRow[]
 }
 
@@ -35,7 +38,8 @@ interface SourceRow {
 function readSource(db: Database, parentId: string): SourceRow[] {
   const rows = statement(
     db,
-    'SELECT b.id AS id, b.content AS content, p.position AS position ' +
+    'SELECT b.id AS id, b.content AS content, p.position AS position, ' +
+      `CASE WHEN b.kind = '${CODE_KIND}' THEN b.kind END AS code, b.code_header AS header ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -116,15 +120,15 @@ export function broadcastTemplate(
   const source = readSource(db, sourceParent)
   if (source.length === 0 || targets.length === 0) return
 
-  const blocks: Array<[id: string, content: string, sourceId: string]> = []
+  const blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null]> = []
   const placements: Array<[id: string, blockId: string, parentId: string, position: string]> = []
-  const backfill: Array<[id: string, content: string]> = []
+  const backfill: Array<[id: string, content: string, kind: string | null]> = []
   const renumber: string[] = []
 
   /** A new copy of `row` and everything under it, under `parentId`. */
   const copy = (row: SourceRow, parentId: string, position: string): void => {
     const id = randomUUID()
-    blocks.push([id, row.content, row.id])
+    blocks.push([id, row.content, row.id, row.code, row.code === null ? null : row.header])
     placements.push([randomUUID(), id, parentId, position])
     for (const child of row.children) copy(child, id, child.position)
   }
@@ -166,7 +170,7 @@ export function broadcastTemplate(
         }
         place()
         after = existing.position
-        if (existing.content === '') backfill.push([existing.id, row.content])
+        if (existing.content === '') backfill.push([existing.id, row.content, row.code])
         if (row.children.length > 0) next.push({ parent: existing.id, rows: row.children, top: false })
       }
       place()
@@ -178,9 +182,9 @@ export function broadcastTemplate(
     insertBlocksIndexedInBulk(db, () => {
       statement(
         db,
-        'INSERT INTO blocks (id, content, type, template_tag, template_source_id, created_at, updated_at) ' +
+        'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, created_at, updated_at) ' +
           "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), NULL, ?, " +
-          "json_extract(j.value, '$[2]'), ?, ? FROM json_each(?) j",
+          "json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'), json_extract(j.value, '$[4]'), ?, ? FROM json_each(?) j",
       ).run(tag, now, now, JSON.stringify(blocks))
       statement(
         db,
@@ -192,9 +196,10 @@ export function broadcastTemplate(
   }
   // Copies left empty by an earlier seeding pass (when the row was created
   // empty and named afterwards) take its text. Bounded to "the copy is
-  // empty", so text the user wrote is never overwritten.
-  const fill = statement(db, "UPDATE blocks SET content = ?, updated_at = ? WHERE id = ? AND content = ''")
-  for (const [id, content] of backfill) fill.run(content, now, id)
+  // empty", so text the user wrote is never overwritten, and to a copy of
+  // its row's kind, so code never lands in a plain row (C3).
+  const fill = statement(db, "UPDATE blocks SET content = ?, updated_at = ? WHERE id = ? AND content = '' AND kind IS ?")
+  for (const [id, content, kind] of backfill) fill.run(content, now, id, kind)
   for (const parent of renumber) promoteTemplateChildrenToTop(db, parent)
 }
 

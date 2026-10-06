@@ -13,7 +13,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 import type { GraphData, GraphEdge, GraphNode, GraphPosition } from '@aleph/shared'
-import { FIELDS_KIND, UNTITLED_SEARCH_LABEL, displayTagName, formatDayLabel, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, UNTITLED_SEARCH_LABEL, codeTitle, displayTagName, formatDayLabel, plainInline } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 
 const NODE_LABEL_MAX_CHARS = 80
@@ -274,12 +274,15 @@ export function getGraphData(ctx: Ctx): GraphData {
   // every bound property as nodes. Edges that touch one are left out, so a
   // property shows only where something else links to it.
   const fieldsContainers = new Set<string>()
+  // A code block's code holds no links (C3), and it goes by its first line.
+  const codeBlockIds = new Set<string>()
   {
     const rows = conn.prepare('SELECT id, content, kind FROM blocks').all() as BlockContentRow[]
     for (const { id, content, kind } of rows) {
       blockContent.set(id, content)
       if (kind === 'search') searchBlockIds.add(id)
       if (kind === FIELDS_KIND) fieldsContainers.add(id)
+      if (kind === CODE_KIND) codeBlockIds.add(id)
     }
   }
 
@@ -290,7 +293,7 @@ export function getGraphData(ctx: Ctx): GraphData {
   // link target. See `isPureMentionBlock` for the precise rule.
   const pureMentionBlocks = new Set<string>()
   for (const [id, content] of blockContent) {
-    if (isPureMentionBlock(content)) {
+    if (!codeBlockIds.has(id) && isPureMentionBlock(content)) {
       pureMentionBlocks.add(id)
     }
   }
@@ -320,7 +323,7 @@ export function getGraphData(ctx: Ctx): GraphData {
   // Inline links live only in block content text. Scan once, build edges
   // wherever a `[[id:UUID]]` reference points at a block we know about.
   for (const [owner, content] of blockContent) {
-    if (content.length === 0) continue
+    if (content.length === 0 || codeBlockIds.has(owner)) continue
     for (const target of extractInlineLinkTargets(content)) {
       if (blockContent.has(target)) {
         rawEdgeSet.add(pairKey(owner, target))
@@ -399,8 +402,9 @@ export function getGraphData(ctx: Ctx): GraphData {
       continue
     }
     const raw = blockContent.get(id) ?? ''
-    // Links as their labels, inline code as its text (C2).
-    const rendered = plainInline(renderInlineLinks(raw))
+    // Links as their labels, inline code as its text (C2); a code block by
+    // its first line (C3).
+    const rendered = codeBlockIds.has(id) ? codeTitle(raw) : plainInline(renderInlineLinks(raw))
     const trimmed = rendered.trim()
     const empty = searchBlockIds.has(id) ? UNTITLED_SEARCH_LABEL : '(empty)'
     const label = trimmed.length === 0 ? empty : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)

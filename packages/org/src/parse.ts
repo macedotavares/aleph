@@ -37,9 +37,10 @@
 import { parseHeadingTags } from './heading-tags.js'
 import { parseTaskKeyword } from './task-keyword.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
+import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
-import type { TaskState } from '@aleph/shared'
+import { CODE_KIND, type TaskState } from '@aleph/shared'
 
 /**
  * Rust's `str::lines()`: split on \n, drop one trailing \r per line, and do
@@ -142,6 +143,15 @@ interface Accum {
   bodyLines: number
   /** The first of those was the planning line. */
   planningRead: boolean
+  /**
+   * A code block's source block (C3): the begin line's indent while inside
+   * it, null outside. Only a `:KIND: code` heading's first one is read.
+   */
+  srcIndent: string | null
+  /** The source block was read, so a later one is note text. */
+  srcRead: boolean
+  codeLines: string[]
+  codeHeader: string | null
 }
 
 function emptyAccum(): Accum {
@@ -174,6 +184,10 @@ function emptyAccum(): Accum {
     planning: null,
     bodyLines: 0,
     planningRead: false,
+    srcIndent: null,
+    srcRead: false,
+    codeLines: [],
+    codeHeader: null,
   }
 }
 
@@ -190,9 +204,15 @@ export function parse(content: string): OrgBlock[] {
   let hasBlock = false
 
   const push = (): void => {
+    // A code block's content is its code (C3). Text on its heading, which
+    // only Emacs writes, opens the note; a code heading with no source block
+    // keeps its heading text as the code.
+    const isCode = cur.kind === CODE_KIND && cur.srcRead
+    const noteLines = isCode && cur.content !== '' ? [cur.content, ...cur.noteLines] : cur.noteLines
     blocks.push({
       level: cur.level,
-      content: cur.content,
+      content: isCode ? cur.codeLines.join('\n') : cur.content,
+      codeHeader: isCode ? cur.codeHeader : null,
       id: cur.id,
       tags: cur.tags,
       createdAt: cur.createdAt,
@@ -213,7 +233,7 @@ export function parse(content: string): OrgBlock[] {
       color: cur.color,
       extends: cur.extends,
       tagTask: cur.tagTask,
-      note: normalizeNote(cur.noteLines.join('\n')),
+      note: normalizeNote(noteLines.join('\n')),
       task: cur.task,
       closedAt: cur.closedAt,
       planning: cur.planning,
@@ -222,6 +242,16 @@ export function parse(content: string): OrgBlock[] {
 
   for (const line of rustLines(content)) {
     const t = trimEnd(line)
+
+    // Inside a code block's source block, every line is code until
+    // `#+end_src`, written as typed: no drawer, no planning line, no note.
+    // A heading still ends it, as it ends any block in Org: the writer's
+    // comma escape keeps a line of code from reading as one.
+    if (hasBlock && cur.srcIndent !== null && !isHeading(t)) {
+      if (isSrcEnd(t)) cur.srcIndent = null
+      else cur.codeLines.push(readSrcLine(line, cur.srcIndent))
+      continue
+    }
 
     if (t.startsWith('*')) {
       let stars = 0
@@ -233,8 +263,11 @@ export function parse(content: string): OrgBlock[] {
         // would shift every block's drawer by one.
         if (hasBlock) push()
 
-        const raw = trimStart(t.slice(stars))
-        const { content: headingText, tags } = parseHeadingTags(raw)
+        // The tags come off before the space after the stars does: on a
+        // heading with no text (`***   :tag:`, a tagged code block's), that
+        // space is the first of the two before the tags.
+        const { content: tagless, tags } = parseHeadingTags(t.slice(stars))
+        const headingText = trimStart(tagless)
         // The task keyword comes first on the heading, before its text (O8).
         const { task, content: headingContent } = parseTaskKeyword(headingText)
         cur = emptyAccum()
@@ -372,6 +405,14 @@ export function parse(content: string): OrgBlock[] {
       // A line with no second ':' is dropped, as is anything not starting
       // with ':'.
     } else if (hasBlock) {
+      // A code heading's first source block is its code (C3).
+      const begin = cur.kind === CODE_KIND && !cur.srcRead ? readSrcBegin(t) : null
+      if (begin !== null) {
+        cur.srcIndent = begin.indent
+        cur.srcRead = true
+        cur.codeHeader = begin.header
+        continue
+      }
       // Anything else under a heading is its note (O6). Lines before the
       // first heading belong to no block and are dropped.
       cur.noteLines.push(unescapeNoteLine(t))

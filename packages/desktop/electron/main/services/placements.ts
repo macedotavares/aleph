@@ -14,6 +14,7 @@ import {
   NON_NAVIGABLE_ANCHOR_IDS,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
+  codeTitle,
   formatOrgLink,
 } from '@aleph/shared'
 import type {
@@ -31,6 +32,7 @@ import { PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from 
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
+import { isCodeBlock, notCode } from './code-blocks.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
   getTagContainer,
@@ -174,6 +176,7 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
+         AND ${notCode('b')}
          GROUP BY b.id))
        + (SELECT COUNT(*) FROM block_property_values bpv
          JOIN block_properties bp ON bp.id = bpv.property_id
@@ -313,6 +316,7 @@ function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: n
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id NOT IN (SELECT block_id FROM trash)
+         AND ${notCode('b')}
          GROUP BY b.id`,
       LIBRARY_BLOCK_ID,
       FAVORITES_BLOCK_ID,
@@ -407,6 +411,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
          JOIN placements p ON p.block_id = b.id
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id NOT IN (SELECT block_id FROM trash)
+         AND ${notCode('b')}
          GROUP BY b.id
        UNION ALL
        SELECT b.id, b.content, COUNT(bpv.id)
@@ -459,7 +464,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
 // b.id, b.content, b.type, b.created_at, b.updated_at,
 // p.id, p.block_id, p.parent_id, p.position, p.created_at,
 // placement_count, prop_value_refs, b.kind, tags_csv, p.is_reference,
-// b.template_tag, b.note, b.task_state
+// b.template_tag, b.note, b.task_state, b.code_header
 type ChildRow = [
   string,
   string,
@@ -478,6 +483,7 @@ type ChildRow = [
   number,
   string | null,
   string,
+  string | null,
   string | null,
 ]
 
@@ -501,7 +507,8 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
                 p.is_reference,
                 b.template_tag,
                 b.note,
-                b.task_state
+                b.task_state,
+                b.code_header
          FROM placements p
          JOIN blocks b ON b.id = p.block_id
          WHERE p.parent_id IS ?
@@ -527,6 +534,7 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
         template_tag: row[15],
         note: row[16],
         task_state: row[17],
+        code_header: row[18],
       }),
       placement: toPlacement({
         id: row[5],
@@ -1062,7 +1070,8 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
   // make local; minting a second wrapper around it would produce a wrapper of
   // a wrapper and strand the children on the inner one. Hand the row back as
   // it is. See ./canonical.ts.
-  if (soleLinkTarget(canonicalContent) !== null) {
+  const canonicalIsCode = isCodeBlock(ctx.db, canonicalId)
+  if (!canonicalIsCode && soleLinkTarget(canonicalContent) !== null) {
     return {
       block: toBlock({
         id: canonicalId,
@@ -1089,7 +1098,7 @@ export function reifyPlacementToWrapper(ctx: Ctx, placementId: string): BlockWit
     }
   }
 
-  const label = flattenOrgLabel(canonicalContent)
+  const label = canonicalIsCode ? codeTitle(canonicalContent) : flattenOrgLabel(canonicalContent)
   const wrapperContent = formatOrgLink(canonicalId, label)
 
   // 3. Insert the wrapper block W. created_at and updated_at are the same
@@ -1438,6 +1447,7 @@ export function getBlockReferences(
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
+         AND ${notCode('b')}
          AND (p.parent_id IS NULL OR p.parent_id != ?)
          AND (p.parent_id IS NOT ? OR NOT EXISTS (
            SELECT 1 FROM placements o WHERE o.block_id = b.id AND o.parent_id IS NOT ? AND o.parent_id IS NOT ?))
@@ -1865,6 +1875,7 @@ export function getUnlinkedMentions(
          AND b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND b.id NOT IN (SELECT id FROM property_definitions)
+         AND ${notCode('b')}
          ORDER BY b.updated_at DESC`,
     ftsQuery,
     blockId,

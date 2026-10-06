@@ -130,7 +130,11 @@ export type Command =
       blockId: string
       before: BlockKind | null
       after: BlockKind | null
+      // A code block's header as it was (C3): leaving code clears it.
+      beforeHeader?: string
     }
+  // A code block's header (C3): its language, then what else it keeps.
+  | { kind: 'setCodeHeader'; blockId: string; before: string | null; after: string | null }
   // A block's note (O6), one step per editing run.
   | { kind: 'setBlockNote'; blockId: string; before: string; after: string }
   // A block's checkbox added, ticked, unticked or taken off (O8).

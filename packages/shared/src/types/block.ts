@@ -15,12 +15,17 @@ export type PrimitiveType =
 /**
  * Data-layer kind, from the `:KIND:` drawer key.
  *
- * `search` gives a block a `block_search_queries` row. The other three are
- * system CONTAINERS, and they are identified by kind for a reason: by name
- * would mean a typo in Emacs destroys a tag's schema, by position would mean
- * a reorder does.
+ * `search` gives a block a `block_search_queries` row. `code` makes the
+ * block a code block (C3, docs/plans/code-and-type.md): its content is the
+ * code, written as an Org source block under an empty heading. The other
+ * three are system CONTAINERS, and they are identified by kind for a reason:
+ * by name would mean a typo in Emacs destroys a tag's schema, by position
+ * would mean a reorder does.
  */
-export type BlockKind = 'search' | 'options' | 'fields' | 'template'
+export type BlockKind = 'search' | 'code' | 'options' | 'fields' | 'template'
+
+/** A code block (C3): its content is the code, over as many lines as it needs. */
+export const CODE_KIND = 'code' satisfies BlockKind
 
 /** The container holding a property definition's options. */
 export const OPTIONS_KIND = 'options' satisfies BlockKind
@@ -83,6 +88,11 @@ export interface Block {
   // Absent on a plain block. Carried by `getBlock` and `getChildren`, like
   // the note.
   task?: TaskState
+  // A code block's header (C3): what follows `#+begin_src` in the file, the
+  // language first, then any switches and header arguments Emacs added, as
+  // written. Absent when the block names no language, which the app then
+  // detects. Carried by `getBlock` and `getChildren`, like the note.
+  codeHeader?: string
 }
 
 export interface Placement {

@@ -772,6 +772,11 @@ export async function setBlockKind(blockId: string, kind: BlockKind | null): Pro
   return invoke<void>('set_block_kind', { blockId, kind })
 }
 
+// A code block's header (C3): its language, then what else Emacs gave it.
+export async function setCodeHeader(blockId: string, header: string | null): Promise<void> {
+  return invoke<void>('set_code_header', { blockId, header })
+}
+
 export async function getSearchQuery(blockId: string): Promise<SearchQuery | null> {
   return invoke<SearchQuery | null>('get_search_query', { blockId })
 }

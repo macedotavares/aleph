@@ -252,6 +252,8 @@ export interface LocalDataService {
   saveGraphPositions(positions: GraphPosition[]): Promise<void>
   clearGraphPositions(): Promise<void>
   setBlockKind(blockId: string, kind: BlockKind | null): Promise<void>
+  /** A code block's header (C3): its language first; null names none. */
+  setCodeHeader(blockId: string, header: string | null): Promise<void>
   getSearchQuery(blockId: string): Promise<SearchQuery | null>
   setSearchQuery(blockId: string, query: SearchQuery): Promise<void>
   executeSearchQuery(blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]>
@@ -467,6 +469,7 @@ class ElectronLocalDataService implements LocalDataService {
   saveGraphPositions(positions: GraphPosition[]) { return ipc.saveGraphPositions(positions) }
   clearGraphPositions() { return ipc.clearGraphPositions() }
   setBlockKind(blockId: string, kind: BlockKind | null) { return ipc.setBlockKind(blockId, kind) }
+  setCodeHeader(blockId: string, header: string | null) { return ipc.setCodeHeader(blockId, header) }
   getSearchQuery(blockId: string) { return ipc.getSearchQuery(blockId) }
   setSearchQuery(blockId: string, query: SearchQuery) { return ipc.setSearchQuery(blockId, query) }
   executeSearchQuery(blockId: string, query: SearchQuery) {

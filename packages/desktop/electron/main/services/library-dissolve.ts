@@ -22,6 +22,7 @@ import { statement } from '../db/statements.js'
 import { liveBlocks, reconcileLibraryFiling, standIns } from './library-filing.js'
 import { stripOrgLinks } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { notCode } from './code-blocks.js'
 
 interface Place {
   id: string
@@ -48,7 +49,7 @@ function outsidePlaces(db: Database, blockId: string, live: Set<string>): Place[
 function mentioning(db: Database, blockId: string, live: Set<string>, skip: Set<string>): string[] {
   return (
     db
-      .prepare("SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ?")
+      .prepare(`SELECT id FROM blocks WHERE instr(content, '[[id:' || ? || ']') > 0 AND id != ? AND ${notCode('blocks')}`)
       .pluck()
       .all(blockId, blockId) as string[]
   ).filter(id => live.has(id) && !skip.has(id))

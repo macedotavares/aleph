@@ -30,8 +30,10 @@ import {
   updateBlock,
 } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
+import { setCodeHeader } from '../services/code-blocks.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
+import { setBlockKind } from '../services/search.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace, syncWorkspace } from './sync.js'
 
@@ -80,7 +82,7 @@ const SOURCE =
 function snapshot(db: Database) {
   const all = <T>(sql: string) => db.prepare(sql).all() as T[]
   const blocks = all<Record<string, unknown>>(
-    'SELECT id, content, kind, template_tag, template_source_id, note, task_state FROM blocks ORDER BY id',
+    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header FROM blocks ORDER BY id',
   )
   // Ties broken by insertion, as the writer breaks them: seeding an anchor
   // the file lacks can give it a position another row already has.
@@ -306,5 +308,32 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     })
     expect(path).toBe('rebuilt')
     expectSame(kept, rebuilt)
+  })
+
+  it('after code blocks: made, given a language, tagged, cloned, copied by a template, and one undone (C3)', () => {
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        setBlockKind(ctx, STEP, 'code')
+        updateBlock(ctx, STEP, `def f():\n    return "[[id:${PERSON}][Ana]]"\n\n* not a heading\n#+end_src\n`, null)
+        setCodeHeader(ctx, STEP, 'python :results output')
+        addTag(ctx, STEP, 'snippet')
+        createPlacement(ctx, STEP, HOME, 'zz')
+        setBlockKind(ctx, TEMPLATE_ROW, 'code')
+        updateBlock(ctx, TEMPLATE_ROW, 'echo one\necho two', null)
+        addTag(ctx, PROJECT, 'task')
+      },
+      ctx => {
+        setBlockKind(ctx, DETAIL, 'code')
+        updateBlock(ctx, DETAIL, '  x  ', null)
+        setCodeHeader(ctx, DETAIL, 'sh')
+        setBlockKind(ctx, DETAIL, null)
+        setBlockKind(ctx, PERSON, 'code')
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.blocks.filter(b => b['kind'] === 'code').map(b => b['code_header'])).toContain('python :results output')
+    // The template row's copy on the project is a code block too.
+    expect(kept.blocks.filter(b => b['kind'] === 'code' && b['content'] === 'echo one\necho two')).toHaveLength(2)
   })
 })

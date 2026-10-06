@@ -447,6 +447,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'addTag':
     case 'removeTag':
     case 'setBlockKind':
+    case 'setCodeHeader':
     case 'setBlockNote':
     case 'setTaskState':
     case 'setSearchQuery':
@@ -696,6 +697,11 @@ async function applyCommand(
     case 'setBlockKind': {
       const target = dir === 'undo' ? cmd.before : cmd.after
       await svc.setBlockKind(cmd.blockId, target)
+      if (dir === 'undo' && cmd.beforeHeader !== undefined) await svc.setCodeHeader(cmd.blockId, cmd.beforeHeader)
+      return
+    }
+    case 'setCodeHeader': {
+      await svc.setCodeHeader(cmd.blockId, dir === 'undo' ? cmd.before : cmd.after)
       return
     }
     case 'setBlockNote': {

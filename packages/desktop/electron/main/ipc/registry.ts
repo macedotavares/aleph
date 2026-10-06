@@ -27,6 +27,7 @@ import * as libraryDissolve from '../services/library-dissolve.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import * as semantic from '../services/semantic-search.js'
 import * as globalSearch from '../services/global-search.js'
+import * as codeBlocks from '../services/code-blocks.js'
 
 /** Anything the renderer can send. Handlers narrow it themselves. */
 type Args = Record<string, never> | Record<string, unknown>
@@ -190,6 +191,8 @@ export const HANDLERS: Record<string, Handler> = {
 
   // --- search nodes ---------------------------------------------------------
   set_block_kind: (c, x) => search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')),
+  // --- code blocks (C3) ------------------------------------------------------
+  set_code_header: (c, x) => codeBlocks.setCodeHeader(c, a(x, 'blockId'), a<string | null>(x, 'header')),
   get_search_query: (c, x) => search.getSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
     search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),

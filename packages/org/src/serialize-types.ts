@@ -62,6 +62,11 @@ export interface SerializeData {
   requiredByContainer: Map<string, string[]>
   blockKinds: Map<string, string>
   blockSearchQueries: Map<string, string>
+  /**
+   * Code block id -> its header (C3): what follows `#+begin_src`, the
+   * language first. A code block that names no language is absent.
+   */
+  codeHeaders: Map<string, string>
   templateTags: Map<string, string>
   templateSources: Map<string, string>
   /** blockId -> its note (O6), normalised. Blocks with no note are absent. */
@@ -111,6 +116,7 @@ export function emptySerializeData(): SerializeData {
     requiredByContainer: new Map(),
     blockKinds: new Map(),
     blockSearchQueries: new Map(),
+    codeHeaders: new Map(),
     templateTags: new Map(),
     templateSources: new Map(),
     notes: new Map(),

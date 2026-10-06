@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { formatOrgLink, isTagColorName, type TaskState } from '@aleph/shared'
+import { CODE_KIND, formatOrgLink, isTagColorName, type TaskState } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -93,6 +93,7 @@ interface RowFacts {
   taskState: string | null
   closedAt: number | null
   planning: string | null
+  codeHeader: string | null
 }
 
 interface RowRecord {
@@ -107,6 +108,7 @@ interface RowRecord {
   task_state: string | null
   closed_at: number | null
   planning: string | null
+  code_header: string | null
 }
 
 /** A placement under a parent, in insertion order (rowid). */
@@ -345,7 +347,7 @@ export class SerializeModel {
 
     for (const r of db
       .prepare(
-        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning FROM blocks ' +
+        'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, code_header FROM blocks ' +
           `WHERE id NOT IN (SELECT block_id FROM trash)${where('id')}`,
       )
       .all() as RowRecord[]) {
@@ -474,9 +476,12 @@ export class SerializeModel {
       taskState: r.task_state,
       closedAt: r.closed_at,
       planning: r.planning,
+      codeHeader: r.code_header,
     })
     d.blocks.set(r.id, [r.content, r.created_at, r.updated_at] as const)
     if (r.kind !== null && r.kind !== '') d.blockKinds.set(r.id, r.kind)
+    const isCode = r.kind === CODE_KIND
+    if (isCode && r.code_header !== null && r.code_header !== '') d.codeHeaders.set(r.id, r.code_header)
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)
@@ -487,9 +492,10 @@ export class SerializeModel {
       // A source is a heading of its own, never a value's line (`ownLine`).
       if (bump(this.sourceCount, r.template_source_id, 1)) touched.add(r.template_source_id)
     }
-    // Linked ids, scanned from content in memory, no extra query.
+    // Linked ids, scanned from content in memory, no extra query. A code
+    // block's code holds no links (C3).
     const targets = new Set<string>()
-    collectLinkedIds(r.content, targets)
+    if (!isCode) collectLinkedIds(r.content, targets)
     if (targets.size > 0) {
       this.outContent.set(r.id, [...targets])
       for (const t of targets) {
@@ -535,6 +541,7 @@ export class SerializeModel {
       this.rows.delete(id)
       d.blocks.delete(id)
       d.blockKinds.delete(id)
+      d.codeHeaders.delete(id)
       d.notes.delete(id)
       d.taskStates.delete(id)
       d.closedAt.delete(id)

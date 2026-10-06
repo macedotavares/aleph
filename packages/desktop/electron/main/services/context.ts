@@ -42,6 +42,7 @@ export interface BlockRow {
   template_source_id?: string | null
   note?: string | null
   task_state?: string | null
+  code_header?: string | null
 }
 
 export interface PlacementRow {
@@ -78,6 +79,10 @@ export function toBlock(row: BlockRow): Block {
   if (row.note !== undefined && row.note !== null && row.note !== '') block.note = row.note
   // The same two queries carry the task state (O8).
   if (row.task_state === 'todo' || row.task_state === 'done') block.task = row.task_state
+  // And a code block's header (C3).
+  if (row.code_header !== undefined && row.code_header !== null && row.code_header !== '') {
+    block.codeHeader = row.code_header
+  }
   return block
 }
 

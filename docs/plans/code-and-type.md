@@ -204,6 +204,84 @@ semantic index read code as its text, with no markers (`flattenOrgLabel`,
   to a rebuild (`kept-index.test.ts`), and e2e for typing, highlighting,
   copy and undo.
 
+### C3 design (2026-10-06)
+
+Read from the code before building; what the packaged app shows goes in
+"As built".
+
+**The data.** `kind = 'code'`, and `content` holds the code, newlines and
+all: the editor, the autosave, undo, full-text search and the semantic index
+already work on `content`. A new column, `code_header` (V36), holds what
+follows `#+begin_src`: the language first, then any switches and header
+arguments Emacs added (`python :results output`), as written, so an Emacs
+edit survives a save. Null means no language: the app detects one to colour
+the code and writes none. A guess never goes into the file.
+
+**In the file.** The heading stays empty, the drawer carries `:KIND: code`,
+and the source block follows it, its lines as typed (trailing spaces and
+blank lines included) with Org's comma escape: a line whose first
+non-blank text is `*` or `#+`, after any commas, gets one more comma
+(`org-escape-code-in-string`). The note, if any, comes after `#+end_src`.
+Empty code writes no lines between the markers.
+
+Reading, only under a `:KIND: code` heading: the first `#+begin_src` …
+`#+end_src` (any case, any indent) is the code, inside it nothing is a
+heading or a drawer, and the begin line's own indent comes off each line
+that has it. What Emacs alone writes is kept: text on the heading becomes
+the note's first line, other body lines are the note, and a code heading
+with no source block holds its heading text as the code. Only a code
+heading reads a source block as code; anywhere else one stays note text,
+as today.
+
+**Editing.** One row editor, in a code mode (`data-code` on the editable,
+the `code` flag on `useBlockEditor`). Enter adds a line. Tab indents the
+selected lines, or inserts an indent at the caret; Shift+Tab outdents. The
+indent is the block's own (tabs, or the smallest run of leading spaces),
+else 4 spaces for Python and 2 for the rest. Cmd+Enter leaves for a new row
+after the block, Escape leaves as it does any row, and ↑/↓ leave from the
+first and last line. Backspace in an empty block makes it a plain row
+again; Backspace at the start of a block with code, and Delete at its end,
+ring the bell (no merge). A paste lands as typed, newlines kept. A code
+block holds no links, pills, chips, inline code, URLs or menus: `@`, `#`,
+`?`, a typed task box and Cmd+E do nothing there. Tags still come through the tag
+input and the menu, since they live on the heading. Long lines wrap.
+
+**Making and unmaking.** ```` ``` ```` typed on an empty plain row makes it
+a code block, the caret inside. "Turn into code block" in a plain row's
+menu turns its text into code (a link reads as its label). A code block's
+menu has "Language", with Auto and the bundled languages, and "Turn into
+text", which keeps the first line in the row and makes a row after it of
+each further line that holds text. Each is one undo step.
+
+**Look.** The code face on the code ground, rounded, padded; the bullet on
+the first line. On hover, at the top right, the language (dim, "auto"
+when detected) and a copy button, which copies the code alone and shows a
+tick for a moment.
+
+**Highlighting.** highlight.js's core and sixteen grammars (Bash, C, C++,
+CSS, Emacs Lisp, Go, Java, JavaScript, JSON, Markdown, Python, Rust, SQL,
+TypeScript, XML/HTML, YAML), mapped to Org's names (`sh`, `C`,
+`emacs-lisp`, `js`). Its scopes fold into eight colour tokens, light and
+dark. The ranges go to `CSS.highlights`, one `Highlight` per colour shared
+by every block. Detection (`highlightAuto` over the bundle) runs when the
+block mounts and after typing rests; below a relevance floor the code
+stays uncoloured.
+
+**Names.** A code block is named by its first line with text: pill labels,
+breadcrumbs, link labels in the file, the graph. Content with a newline is
+a code block, so the label readers (`flattenOrgLabel`,
+`contentToPlainText`) take its first line, and nothing else has to know
+the kind. Search (Cmd+F, full text, meaning) reads the whole code.
+
+**Code holds no links.** The scanners that read `[[id:` out of content
+skip code blocks: mention counts, backlinks, the graph's edges, unlinked
+mentions, label renames, link canonicalising on save, the sole-link
+stand-in at the writer, and the clone dressing in the row. A code block
+can still be mentioned, cloned and tagged.
+
+**Elsewhere.** The hoisted title of a code block shows the code, read-only;
+it is edited as its row. A template copy keeps the kind and the header.
+
 ## The rules
 
 - **Org is the source of truth.** Inline code and code blocks are written

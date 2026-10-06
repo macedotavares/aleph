@@ -9,7 +9,7 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
-import { escapeOrgLabel, plainInline, unescapeOrgLabel } from '@aleph/shared'
+import { codeTitle, escapeOrgLabel, plainInline, unescapeOrgLabel } from '@aleph/shared'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -118,8 +118,12 @@ function walkFileLink(bytes: Uint8Array, start: number): [number, number, number
  * its text, with no markers (C2, docs/plans/code-and-type.md), found in the
  * text between links with the links' brackets around it, as the editor
  * finds it.
+ *
+ * Content with a line break is a code block's (C3): it goes by its first
+ * line with text, as written, since code holds no links.
  */
 export function flattenOrgLabel(s: string): string {
+  if (s.includes('\n')) return codeTitle(s)
   const bytes = toBytes(s)
   const parts: string[] = []
 

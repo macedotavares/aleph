@@ -23,6 +23,7 @@
 // docs/plans/canonical-link-targets.md.
 
 import type { Database } from 'better-sqlite3'
+import { CODE_KIND } from '@aleph/shared'
 import { parseSolePlacementHeading, unescapeOrgLabel, walkLink } from '@aleph/org'
 
 const enc = new TextEncoder()
@@ -58,9 +59,11 @@ export function soleLinkTarget(content: string | null | undefined): string | nul
  * A trashed or missing target also ends the walk — the last live block wins.
  */
 export function resolveCanonicalTarget(db: Database, id: string): string {
+  // A code block's code is no link (C3): it is never a wrapper, whatever it holds.
   const liveContent = db
     .prepare<[string], string>(
-      'SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
+      `SELECT CASE WHEN kind = '${CODE_KIND}' THEN '' ELSE content END FROM blocks ` +
+        'WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
     )
     .pluck()
 

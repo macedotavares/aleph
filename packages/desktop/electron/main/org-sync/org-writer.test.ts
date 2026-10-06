@@ -32,6 +32,7 @@ import {
   updateTagPropertyRequired,
 } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
+import { setCodeHeader } from '../services/code-blocks.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement, pinBlock, unpinBlock } from '../services/placements.js'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
@@ -313,6 +314,23 @@ describe('a save that reads what changed writes what a full render writes', () =
       check('kind')
     })
   })
+
+  it('after a code block made, its code and header changed, cloned, and turned back (C3)', () => {
+    return withWorkspace((ctx, check) => {
+      setBlockKind(ctx, STEP, 'code')
+      check('kind')
+      updateBlock(ctx, STEP, `def f():\n    return 1\n* star\n[[id:${PERSON}][Ana]]`, null)
+      check('code')
+      setCodeHeader(ctx, STEP, 'python')
+      check('header')
+      createPlacement(ctx, STEP, HOME, 'zz')
+      check('cloned')
+      updateBlock(ctx, STEP, '\n  print(2)', null)
+      check('the first line changed, which names the clone')
+      setBlockKind(ctx, STEP, null)
+      check('turned back')
+    })
+  })
 })
 
 describe('a tag change writes what it touches (P3)', () => {
@@ -402,6 +420,20 @@ describe('a random walk over the same operations', () => {
         () => hideBlockField(ctx, pick(live()), STATUS),
         () => showBlockField(ctx, pick(live()), STATUS),
         () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'note', DIRECTOR),
+        // Code blocks (C3): made, written, named a language, and turned back.
+        () => {
+          const id = pick(live())
+          setBlockKind(ctx, id, 'code')
+          updateBlock(ctx, id, `line ${n}\n  * star\n[[id:${pick(live())}][x]]\n`, null)
+          if (random() < 0.5) setCodeHeader(ctx, id, pick(['python', 'sh :results output', null]))
+        },
+        () => {
+          const codes = ctx.db
+            .prepare("SELECT id FROM blocks WHERE kind = 'code' AND id NOT IN (SELECT block_id FROM trash) ORDER BY id")
+            .pluck()
+            .all() as string[]
+          if (codes.length > 0) setBlockKind(ctx, pick(codes), null)
+        },
       ]
       for (n = 0; n < 2000; n++) {
         // A statement's native memory goes back when the process yields, as
