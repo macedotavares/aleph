@@ -38,6 +38,7 @@ import {
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
+import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { reconcileAllLibraryFiling } from '../services/library-filing.js'
 import { migrateToSearchResult } from '../services/search-result-sources.js'
 import { stripOrgLinks } from '../services/placements.js'
@@ -1284,6 +1285,13 @@ function runRepairPasses(
   // 13b. The calendar in date order. Days used to go in the order they were
   //      first visited; an older file is put in order here, once.
   sortCalendar(db)
+
+  // 13c. The clone surface's two repairs (./clone-repairs.ts): a day placed
+  //      outside its month becomes a row holding its link, and a row that is
+  //      one link and nothing else becomes a placement of the node, as its
+  //      blur would make it. After the calendar settles, before filing.
+  convertDayClonesToLinks(db)
+  convertSoleLinkWrappers(db)
 
   // 14. Relabel values saved with an empty label. A value typed into after
   //     `+` made it kept the empty label it was created with, so the drawer

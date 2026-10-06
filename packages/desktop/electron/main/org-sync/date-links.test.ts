@@ -143,8 +143,10 @@ describe('a day an older build filed in the Library', () => {
     withDb(FILED_BODY_IN_CALENDAR, ctx => {
       expect(parentsOf(ctx, DAY)).not.toContain(LIBRARY_BLOCK_ID)
       expect(contents(ctx, DAY)).toEqual(['breakfast with Ana'])
-      // The clone the mention made is the user's data, and stays.
-      expect(parentsOf(ctx, DAY)).toContain(NEXT_DAY)
+      // The clone the mention made becomes the row a date mention makes now
+      // (docs/plans/clones-pills-links.md, decision 7).
+      expect(parentsOf(ctx, DAY)).not.toContain(NEXT_DAY)
+      expect(contents(ctx, NEXT_DAY)).toEqual(['a note', LINK])
     })
   })
 
@@ -153,6 +155,38 @@ describe('a day an older build filed in the Library', () => {
     expect(text).not.toContain(`[[id:${DAY}]`)
     // Nothing links to the day any more, so it goes back to a plain heading.
     expect(withoutPropertyDrawers(text)).toContain('**** September\n***** 24\n****** breakfast with Ana\n')
+  })
+})
+
+// A day cloned before dates became links (2026-09-25), as `showoff.org`'s
+// `25` row in 26 September: the load makes its row a block holding the
+// day's link, labelled as a date mention is, and the next save writes that
+// block with a drawer, so a second load finds the same row.
+describe('a day clone from before dates were links', () => {
+  const CLONED = SOURCE + `****** [[ref:${DAY}][24]]\n`
+
+  it('becomes a row holding the link at load, and the day keeps one place', () => {
+    withDb(CLONED, ctx => {
+      expect(parentsOf(ctx, DAY)).toHaveLength(1)
+      expect(contents(ctx, NEXT_DAY)).toEqual(['a note', LINK])
+      // The day is still the day, body and all.
+      expect(contents(ctx, DAY)).toEqual(['breakfast with Ana'])
+    })
+  })
+
+  it('is written as that row, and reads back the same', () => {
+    const text = withDb(CLONED, ctx => serializeWorkspace(ctx.db))
+    expect(text).toContain(`****** ${LINK}\n:PROPERTIES:\n`)
+    expect(text).not.toContain(`[[ref:${DAY}]`)
+    const again = withDb(text, ctx => serializeWorkspace(ctx.db))
+    expect(again).toBe(text)
+  })
+
+  it('leaves a pinned day alone', () => {
+    const PINNED = SOURCE + `** Favorites\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000006\n:CREATED: ${STAMP}\n:END:\n*** [[id:${DAY}][24]]\n`
+    withDb(PINNED, ctx => {
+      expect(parentsOf(ctx, DAY)).toContain('00000000-0000-0000-0000-000000000006')
+    })
   })
 })
 

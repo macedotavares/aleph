@@ -1133,7 +1133,9 @@ a link to it.
   to navigate to a day.").
 - **A day is the one original of its date.** Every date mention links to it,
   labelled with the day's title without "Today". It is never cloned and never
-  filed. A date property's value links to the day too, labelled in ISO form
+  filed. A day placed anywhere besides its month (a clone an older build
+  made, or a link line written outside Aleph) becomes, at load, a row holding
+  the day's link, as a date mention writes it; a pin stays a pin. A date property's value links to the day too, labelled in ISO form
   in the drawer.
 - Calendar levels take no checkbox, appear in no search results and have no
   title menu.
@@ -1512,7 +1514,10 @@ has two or more places, each place shows it as a clone (§7.4).
 
 **A lone @-mention becomes a clone.** A row whose whole text is one mention
 shows as a pill while you type, and on blur it turns into a reference
-placement of the node. It stays a row holding the link when the target is a
+placement of the node. A row like it that arrives from the file with a
+drawer of its own (written outside Aleph, or by an older build) turns at
+load, through the same checks, when nothing else is on it and nothing links
+to it; the save after the load writes it as a placement line. It stays a row holding the link when the target is a
 calendar day, the row has a note or children, it is a task, its parent
 already holds the node, it sits at the Library's top level, or it sits under
 Properties.

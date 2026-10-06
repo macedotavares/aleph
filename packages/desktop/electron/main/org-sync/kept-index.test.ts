@@ -136,6 +136,15 @@ function session(...acts: Array<(ctx: Ctx) => void>): {
   kept: ReturnType<typeof snapshot>
   rebuilt: ReturnType<typeof snapshot>
 } {
+  return sessionOf(SOURCE, ...acts)
+}
+
+/** `session`, from another first file. */
+function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
+  path: LaunchPath
+  kept: ReturnType<typeof snapshot>
+  rebuilt: ReturnType<typeof snapshot>
+} {
   const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
   const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), build: 'b' }
   const open = (dir: string) => {
@@ -145,7 +154,7 @@ function session(...acts: Array<(ctx: Ctx) => void>): {
   }
   const org = join(root, 'w.org')
   try {
-    writeFileSync(org, SOURCE)
+    writeFileSync(org, source)
     for (const act of acts) {
       const db = open(join(root, 'kept')).db
       act({ db, requestOrgSync: () => markIndexDirty(db) })
@@ -196,6 +205,29 @@ const placementOf = (ctx: Ctx, blockId: string, parentId: string) =>
     .get(blockId, parentId) as string
 
 describe('an index opened without a load is the one a rebuild makes', () => {
+  // The load's clone repairs (./clone-repairs.ts) are part of what a
+  // rebuild makes, so a kept index already carries them.
+  it('after a load that turned a sole-link row into a clone and a day clone into a link', () => {
+    const DAY = 'fd000000-0000-4000-a000-000000000010'
+    const withRepairs =
+      SOURCE.replace(
+        h(5, 'A detail', DETAIL),
+        h(5, 'A detail', DETAIL) + h(4, `[[id:${PERSON}][Ana]]`, 'fd000000-0000-4000-a000-000000000011') +
+          `**** [[ref:${DAY}][24]]\n`,
+      ) +
+      h(2, 'Calendar', '00000000-0000-0000-0000-000000000003') +
+      h(3, '2026', 'fd000000-0000-4000-a000-000000000012') +
+      h(4, 'September', 'fd000000-0000-4000-a000-000000000013') +
+      h(5, '24', DAY)
+    const { path, kept, rebuilt } = sessionOf(withRepairs, ctx => {
+      updateBlock(ctx, STEP, 'A first step', null)
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.file).toContain('Thursday, 24 September')
+    expect(kept.file).not.toContain('fd000000-0000-4000-a000-000000000011')
+  })
+
   it('after edits: text, a new row, a tag, a value, a task ticked', () => {
     const { path, kept, rebuilt } = session(ctx => {
       updateBlock(ctx, STEP, 'A first step', null)

@@ -827,29 +827,19 @@ type JoinedRow = [
 
 // --- clone conversion ------------------------------------------------------
 
-export function convertToClone(
+/**
+ * The block a row whose whole text links to `requestedBlockId` would become
+ * a placement of, or a throw when it stays a row holding the link. The
+ * guards every conversion shares: the blur's (`convertToClone`) and the
+ * load's (`convertSoleLinkWrappers`, ../org-sync/sole-link-wrappers.ts).
+ * Every caller treats a throw as "leave the row as a link".
+ */
+export function cloneTarget(
   ctx: Ctx,
-  containerPlacementId: string,
+  parentId: string | null,
+  containerBlockId: string,
   requestedBlockId: string,
-  // Whether the new placement is a reference (`[[ref:…]]`), as an @-mention
-  // makes it. The undo of a wrapper passes what the place was before, so a
-  // node's own placement comes back as its own (`[[id:…]]`).
-  asReference = true,
-): BlockWithPlacement {
-  const now = nowMs()
-
-  // 1. Read the container placement to get parent_id, position, and container block_id.
-  const containerRow = rawGet(
-    ctx,
-    'SELECT parent_id, position, block_id FROM placements WHERE id = ?',
-    containerPlacementId,
-  ) as [string | null, string, string] | undefined
-  if (containerRow === undefined) {
-    throw AppError.notFound(containerPlacementId)
-  }
-  const parentId = containerRow[0]
-  const position = containerRow[1]
-  const containerBlockId = containerRow[2]
+): string {
   // A row under Properties is a definition; turning it into a clone of
   // something else would trash the definition and put a non-definition in
   // its place (./properties-anchor.ts).
@@ -857,7 +847,7 @@ export function convertToClone(
     throw AppError.invalidInput('A property cannot be turned into a clone.')
   }
 
-  // 2. Check referenced block exists and is not trashed.
+  // 1. Check referenced block exists and is not trashed.
   const refExists =
     countOr(
       ctx,
@@ -869,7 +859,7 @@ export function convertToClone(
     throw AppError.notFound(requestedBlockId)
   }
 
-  // 2b. A placement names an identity. The link that got us here may point at
+  // 1b. A placement names an identity. The link that got us here may point at
   // a wrapper — a block that is itself nothing but a link — in which case the
   // placement has to be of the block behind it, or the row becomes a clone of
   // a clone. Collapsing onto the container itself is the degenerate version of
@@ -879,7 +869,7 @@ export function convertToClone(
     throw AppError.invalidInput('a block cannot be a clone of itself')
   }
 
-  // 2c. A date is linked. It is never cloned: the day under Calendar is the
+  // 1c. A date is linked. It is never cloned: the day under Calendar is the
   // one original, and a row that mentions it stays a row holding the link. Every
   // caller treats the throw as "leave the row as a link"; the serializer
   // gives such a row a drawer so a reload keeps it one. See
@@ -888,8 +878,8 @@ export function convertToClone(
     throw AppError.invalidInput('a calendar date can only be linked')
   }
 
-  // 2d. The conversion trashes the row, and a row with a note (O6) would take
-  // its note with it. It stays a block holding the link, as 2c's rows do.
+  // 1d. The conversion trashes the row, and a row with a note (O6) would take
+  // its note with it. It stays a block holding the link, as 1c's rows do.
   const containerNote = rawGet(ctx, 'SELECT note FROM blocks WHERE id = ?', containerBlockId) as
     | [string]
     | undefined
@@ -904,15 +894,15 @@ export function convertToClone(
     throw AppError.invalidInput('a task stays a block of its own')
   }
 
-  // 2e. A mention of the row's own ancestor, the parent it sits under
+  // 1e. A mention of the row's own ancestor, the parent it sits under
   // included, would place that block inside itself: cut off from every
   // root, as a move into itself would be (`movePlacement` refuses it the
-  // same way). The row stays a block holding the link, as 2c's rows do.
+  // same way). The row stays a block holding the link, as 1c's rows do.
   if (parentId !== null && isInsideItself(ctx.db, referencedBlockId, parentId)) {
     throw AppError.invalidInput('a block cannot be placed inside itself')
   }
 
-  // 3. The one collision to look for: the container's parent already holds a
+  // 2. The one collision to look for: the container's parent already holds a
   // placement of the ref (e.g. linking to a search node that already lives
   // in Today from another block in Today), which `UNIQUE(block_id,
   // parent_id)` would refuse. (The other, a second Library placement, went
@@ -943,7 +933,35 @@ export function convertToClone(
     throw AppError.invalidInput('The Library files itself.')
   }
 
-  // 4. Insert a placement at the container's slot. New placements created
+  return referencedBlockId
+}
+
+export function convertToClone(
+  ctx: Ctx,
+  containerPlacementId: string,
+  requestedBlockId: string,
+  // Whether the new placement is a reference (`[[ref:…]]`), as an @-mention
+  // makes it. The undo of a wrapper passes what the place was before, so a
+  // node's own placement comes back as its own (`[[id:…]]`).
+  asReference = true,
+): BlockWithPlacement {
+  const now = nowMs()
+
+  // 1. Read the container placement to get parent_id, position, and container block_id.
+  const containerRow = rawGet(
+    ctx,
+    'SELECT parent_id, position, block_id FROM placements WHERE id = ?',
+    containerPlacementId,
+  ) as [string | null, string, string] | undefined
+  if (containerRow === undefined) {
+    throw AppError.notFound(containerPlacementId)
+  }
+  const parentId = containerRow[0]
+  const position = containerRow[1]
+  const containerBlockId = containerRow[2]
+  const referencedBlockId = cloneTarget(ctx, parentId, containerBlockId, requestedBlockId)
+
+  // 2. Insert a placement at the container's slot. New placements created
   // here are *references* (is_reference=1) — the user @-mentioned the
   // canonical somewhere it didn't already live, and adding children at this
   // location should reify it locally rather than propagating to the
@@ -959,7 +977,7 @@ export function convertToClone(
   const resolvedCreatedAt = now
   const resolvedIsReference = asReference
 
-  // 5. Trash the container block.
+  // 3. Trash the container block.
   ctx.db
     .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
     .run(containerBlockId, now)
@@ -968,10 +986,10 @@ export function convertToClone(
   // A new place: the rule files the block when it now has two.
   reconcileLibraryFiling(ctx, referencedBlockId)
 
-  // 6. Org sync.
+  // 4. Org sync.
   ctx.requestOrgSync()
 
-  // 7. Return new BlockWithPlacement.
+  // 5. Return new BlockWithPlacement.
   const placementCount = countOr(
     ctx,
     1,

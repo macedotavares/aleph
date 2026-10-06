@@ -1,4 +1,11 @@
-# Sole-link wrappers convert at load
+# Sole-link wrappers convert at load (✅ shipped 2026-10-06)
+
+Shipped with [`clones-pills-links.md`](./clones-pills-links.md):
+`org-sync/clone-repairs.ts`, the guards shared with the blur through
+`cloneTarget`. Two gates beyond the ones below: the row goes only when
+nothing links to it (a link elsewhere would bring it back empty at the next
+load), and only under a plain parent or Home. It goes outright, with no
+trash entry, since it holds nothing but the link.
 
 Planned 2026-10-04, from Xavier's trailing-space report (TASKS.md,
 2026-10-02) and its diagnosis. Part 1, normalisation, shipped the same
