@@ -82,6 +82,23 @@ test('a node hoisted from the Library page shows no Library, and unhoists back t
   }
 })
 
+// Your steps, 2026-10-06: Library, hoist a node, visit Home, Library again.
+test('the menu opens the Library on its list after a node hoisted from it', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Library')
+    await page.locator(`.outline-item-row[data-row-block-id="${ZEFERINO}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Zeferino')
+    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Library')
+    await expect(page.locator('.hoist-title')).toHaveCount(0)
+    await expect(page.locator('.section-title', { hasText: 'Library' })).toBeVisible()
+  } finally {
+    await ws.close()
+  }
+})
+
 test("a pin goes with the node's last place, and undo brings both back", async () => {
   const ws = await launchWith(ORG)
   try {

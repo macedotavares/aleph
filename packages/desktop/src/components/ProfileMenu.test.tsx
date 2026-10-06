@@ -10,7 +10,8 @@
 // the two are driven together.
 
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { fireEvent, render as renderUi, screen } from '@testing-library/react'
+import { act, fireEvent, render as renderUi, screen } from '@testing-library/react'
+import { LIBRARY_BLOCK_ID } from '@aleph/shared'
 import type { ReactElement } from 'react'
 import { NavigationProvider, useNavigationContext } from '../contexts/NavigationContext.js'
 import { ProfileMenu } from './ProfileMenu.js'
@@ -82,6 +83,22 @@ describe('ProfileMenu', () => {
     expect(items()[0]).toHaveAttribute('aria-current', 'page')
     press(items()[1] as HTMLElement)
     expect(screen.getByTestId('active-section')).toHaveTextContent('schema')
+  })
+
+  it('opens the Library on its list, after a page walked to from it', () => {
+    // Filed 2026-10-06: a node hoisted from the Library page has no Library
+    // crumb, so a menu that returned to it left the list out of reach.
+    let nav: ReturnType<typeof useNavigationContext> | null = null
+    function Grab() {
+      nav = useNavigationContext()
+      return null
+    }
+    render(<><ProfileMenu onOpenSettings={() => {}} /><Grab /></>)
+    act(() => nav!.navigateToBlock('solaris', [LIBRARY_BLOCK_ID]))
+    act(() => nav!.navigateToSection('home'))
+    press(trigger())
+    press(items()[0] as HTMLElement)
+    expect(nav!.view).toEqual({ type: 'section', section: 'library' })
   })
 
   it('hands Settings to the shell and closes', () => {

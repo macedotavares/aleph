@@ -84,8 +84,9 @@ today.
   place is on the trail. On a jump it leaves out nothing. Today, a jump to
   a node in Home › People hides that place from References, and with the
   trail gone nothing on the page would show it.
-- **Sections.** No section remembers a jump, so the profile menu's
-  Library and Home's sidebar row return to where you walked in them.
+- **Sections.** No section remembers a jump, so Home's sidebar row
+  returns to where you walked in it. (The profile menu's Library opens on
+  its list: see "As built".)
   `isSameView` compares `trailFrom` too. A jump whose root is the Library
   or Pinned marks no section, so the profile menu's Library is unmarked on
   a tagged node's page. A jump whose root is Home or Calendar marks it, as
@@ -197,6 +198,11 @@ it's taken off by hand: no launch-time sweep.
 - **The primitive's classes**: `.crumbs` and `.crumb`, with `.crumbs--compact`
   for a References entry; the page's trail alone carries `.breadcrumb-bar`,
   so a selector for the trail never finds an entry's path.
+- **The profile menu's Library opens on its list every time** (fixed the
+  same day, from your report). The design had the Library remember the
+  last page walked to from it, as Home and Calendar do; with no Library
+  crumb on that page, the list was out of reach after you left and came
+  back. Schema keeps its memory: its pages start with a "Schema" crumb.
 - **After Move to… from the title**, the trail is the path to the
   destination (the menu hands it over), so a tagged node moved into "Ideas"
   reads "… › Ideas"; its home path would have named the Library.

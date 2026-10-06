@@ -50,11 +50,7 @@ const titles = (page: Page) => page.locator('.global-search-item .suggestion-row
 const labels = (page: Page) => page.locator('.global-search-group-label').allInnerTexts()
 const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
 
-/**
- * The Library's own page. The menu reopens the last node walked to in it;
- * a result Cmd+F opened is a jump, which no section remembers
- * (docs/plans/library-out-of-paths.md, §1).
- */
+/** The Library's own page: the menu opens it on its list every time. */
 async function libraryRoot(page: Page): Promise<void> {
   await gotoSection(page, 'Library')
   await expect(page.locator('.section-title', { hasText: 'Library' })).toBeVisible()

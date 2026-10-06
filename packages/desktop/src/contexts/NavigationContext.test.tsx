@@ -89,7 +89,9 @@ describe('a jump', () => {
 })
 
 describe('a walk', () => {
-  it('from the Library page is in the Library, and the Library returns to it', () => {
+  // The profile menu opens the Library on its list whatever this remembers
+  // (ProfileMenu.test.tsx).
+  it('from the Library page is in the Library, and the section remembers it', () => {
     const { nav } = mount()
     act(() => nav().navigateToBlock('x', [LIBRARY_BLOCK_ID]))
     expect(nav().activeSection).toBe('library')

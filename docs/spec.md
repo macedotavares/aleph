@@ -2339,9 +2339,9 @@ and a paste stays on one line. It is its own renderer today (audit R12).
 through the views visited this session: sections, Schema segments, graph
 focus, hoisted blocks. A new visit clears Forward. Each step back or forward
 returns the page to where it was scrolled (since 2026-10-05). Clicking a
-section in the sidebar returns to the last view you walked to there: a jump
-is no visit, so the profile menu's Library opens the Library after a link
-opened a tagged node.
+section in the sidebar returns to the last view you walked to there; a jump
+is no visit. The profile menu's Library opens on its list every time: no
+trail names it, so a page walked to from it has no crumb back.
 
 **The Calendar** titles its levels (§6.4). A day adds Previous day, Today,
 Next day and the date picker.
