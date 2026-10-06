@@ -712,8 +712,12 @@ export function useOutlinerDnD({
       let insertBeforePlacementId = target.insertBeforePlacementId
       // The list the clone sat in, where the wrapper now sits.
       let wrapperHostTopic: string | null = null
+      let wrappedNodeTopic: string | null = null
       if (newParentPlacementId !== null && await localDataService.isClonePlacement(newParentPlacementId)) {
         const wrapper = await recordReifyPlacementToWrapper(newParentPlacementId, newParentId)
+        // A wrapper with rows under it is no place of the node: its other
+        // rows ask the clone rule again.
+        wrappedNodeTopic = `block:${newParentId}`
         newParentId = wrapper.block.id
         newParentPlacementId = wrapper.placement.id
         insertBeforePlacementId = null
@@ -773,6 +777,7 @@ export function useOutlinerDnD({
       const topics = new Set<string>()
       topics.add(`children:${newParentId}`)
       if (wrapperHostTopic !== null) topics.add(wrapperHostTopic)
+      if (wrappedNodeTopic !== null) topics.add(wrappedNodeTopic)
       for (const p of state.startParentBlockIds) topics.add(`children:${p}`)
       bump([...topics])
       if (state.draggedBlockIds[0]) {

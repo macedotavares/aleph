@@ -950,9 +950,11 @@ export function OutlineItem({
         // A wrapper takes this row's slot in the list it sits in, which has
         // to land too, as it does for reify-on-type: without it the clone's
         // row stayed on screen and the child under the wrapper never showed.
+        // A wrapper with a child is no place of the node, so the node's
+        // other rows ask the clone rule again (`block:`).
         bump(parent === item
           ? [`children:${parent.block.id}`]
-          : [`children:${parentBlockId}`, `children:${parent.block.id}`])
+          : [`children:${parentBlockId}`, `children:${parent.block.id}`, `block:${item.block.id}`])
       }, item.block.id)
     } finally {
       isProcessing.current = false
@@ -1237,7 +1239,11 @@ export function OutlineItem({
         // forcePendingFocus, not requestFocus: the block unmounts from this parent and
         // remounts under target, so the focusMap entry for this block is stale.
         ctx.forcePendingFocus(item.block.id, caretCol)
-        bump([`children:${parentBlockId}`, `children:${target.block.id}`])
+        // A wrapper with a child is no place of the node: its other rows
+        // ask the clone rule again.
+        bump(target === prevSibling
+          ? [`children:${parentBlockId}`, `children:${target.block.id}`]
+          : [`children:${parentBlockId}`, `children:${target.block.id}`, `block:${prevSibling.block.id}`])
       }, item.block.id)
     } finally {
       // Defer reset: bump() schedules a re-render that unmounts this element and

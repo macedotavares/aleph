@@ -584,6 +584,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
       if (rows.length === 0) return
       const keys = selectedIdsRef.current
       const touched = new Set<string>()
+      const nodes = new Set<string>()
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-indent', async () => {
           for (const row of rows) {
@@ -602,6 +603,9 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             // moved rows don't appear under every place of the node
             // (single-row Tab's rule, docs/plans/library-home-clones.md, D4).
             if (await localDataService.isClonePlacement(target.placement.id)) {
+              // A wrapper with a child is no place of the node: its other
+              // rows ask the clone rule again.
+              nodes.add(target.block.id)
               target = await recordReifyPlacementToWrapper(
                 target.placement.id,
                 target.block.id,
@@ -614,7 +618,7 @@ export function useSelectionActions(containerRef: React.RefObject<HTMLDivElement
             touched.add(parentId).add(target.block.id)
           }
         })
-        bump([...touched].map((id) => `children:${id}`))
+        bump([...[...touched].map((id) => `children:${id}`), ...[...nodes].map((id) => `block:${id}`)])
       })
     }
 

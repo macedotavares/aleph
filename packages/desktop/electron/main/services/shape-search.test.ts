@@ -86,8 +86,9 @@ describe('the Shape criterion', () => {
 
 // The places the clone rule counts (TASKS.md, "Places are counted three
 // ways", 2026-09-29): a pin is a bookmark and a trashed parent no place,
-// and a stand-in's place (a wrapper, a row whose whole text is a link to
-// the node) is one of the node's.
+// and a stand-in's place (a row whose whole text is a link to the node) is
+// one of the node's while nothing is under it. A wrapper with children is
+// no place (docs/plans/clones-pills-links.md, decision 2).
 const PINNED = 'sh000000-0000-4000-a000-000000000011'
 const BINNED = 'sh000000-0000-4000-a000-000000000012'
 const OLD_PARENT = 'sh000000-0000-4000-a000-000000000013'
@@ -137,8 +138,11 @@ describe('in more than one place counts what the clone rule counts', () => {
       expect(await run(ctx, shape('multi-placed'))).not.toContain('Binned')
     }))
 
-  it("a stand-in's place is the node's", () =>
+  it("a wrapper with children is no place, and one with none is the node's", () =>
     withPlaces(async (ctx) => {
+      expect(await run(ctx, shape('multi-placed'))).not.toContain('Wrapped')
+      const child = ctx.db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get('typed under the clone') as string
+      trashBlock(ctx, child)
       expect(await run(ctx, shape('multi-placed'))).toContain('Wrapped')
     }))
 })

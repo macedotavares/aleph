@@ -184,12 +184,33 @@ describe('the clone rule', () => {
     })
   })
 
-  it("keeps counting a place that became a wrapper, so the node's other rows stay clones", () => {
+  // A wrapper counts while it draws as a pill, with nothing under it; once a
+  // child is typed under it, it is a plain row holding a link, and no place
+  // (docs/plans/clones-pills-links.md, decision 2). Filing still counts it.
+  it("counts a place that became a wrapper while it has no children, and not after", () => {
     withCtx(ctx => {
       const meeting = idOf(ctx, 'Meeting')
-      reifyPlacementToWrapper(ctx, placementUnder(ctx, ALICE, meeting))
+      const wrapper = reifyPlacementToWrapper(ctx, placementUnder(ctx, ALICE, meeting))
       expect(placementUnder(ctx, ALICE, meeting)).toBeUndefined()
       expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(true)
+      const child = createBlock(ctx, 'what she said', null, wrapper.block.id, 'a0')
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(false)
+      expect(getChildren(ctx, HOME).find(c => c.block.id === ALICE)?.isClone).toBe(false)
+      // Filing counts the wrapper: she keeps her Library entry.
+      expect(placementUnder(ctx, ALICE, LIBRARY)).toBeDefined()
+      // Its last child gone, the wrapper counts again.
+      deleteRendering(ctx, child.placement.id)
+      expect(isClonePlacement(ctx, placementUnder(ctx, ALICE, HOME))).toBe(true)
+    })
+  })
+
+  it("keeps an untagged node in the Library when its other place became a wrapper with children", () => {
+    withCtx(ctx => {
+      const meeting = idOf(ctx, 'Meeting')
+      const wrapper = reifyPlacementToWrapper(ctx, placementUnder(ctx, DORA, meeting))
+      createBlock(ctx, 'what she said', null, wrapper.block.id, 'a0')
+      expect(placementUnder(ctx, DORA, LIBRARY)).toBeDefined()
+      expect(isClonePlacement(ctx, placementUnder(ctx, DORA, HOME))).toBe(false)
     })
   })
 

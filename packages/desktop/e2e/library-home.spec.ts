@@ -121,7 +121,11 @@ test("a tagged node written in Home draws as the node, and a child typed under i
   }
 })
 
-test('in two places outside the Library, both are clones: a pill each, and a child typed under either stays there', async () => {
+// A wrapper with children is no place of the node
+// (docs/plans/clones-pills-links.md, decision 2): once a child is typed under
+// the mention, the row it wraps draws as a plain row holding a link, and
+// Alice's row in Home is her one place again, so it is the node.
+test('in two places outside the Library, both are clones; a child typed under one makes the other the node again', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -138,17 +142,20 @@ test('in two places outside the Library, both are clones: a pill each, and a chi
     await expect(diamond(alice)).toHaveCount(1)
     await expect(alice.locator('.block-reference-count')).toHaveCount(1)
 
-    // The empty row below the mention: Tab, and what she says.
+    // The empty row below the mention: Tab, and what she says. The mention
+    // becomes a wrapper with a child: a plain row holding the link.
     await page.keyboard.press('Tab')
     await page.waitForTimeout(600)
     await page.keyboard.type('what she said', { delay: 20 })
-    // And under her row in Home: a new row after the pill, Tab, a note.
-    await alice.locator('.clone-pill').click()
-    await page.keyboard.press('ArrowRight')
-    await page.keyboard.press('Enter')
-    await page.waitForTimeout(400)
-    await page.keyboard.press('Tab')
-    await page.waitForTimeout(600)
+    await expect(leads.locator('.clone-pill')).toHaveCount(0)
+    await expect(diamond(leads)).toHaveCount(0)
+    // Her row in Home is the node again, at once.
+    await expect(alice.locator('.clone-pill')).toHaveCount(0)
+    await expect(diamond(alice)).toHaveCount(0)
+    await expect(alice.locator('.block-editor-input')).toHaveText(/^Alice/)
+
+    // A child typed under her row in Home goes into the node.
+    await childRowOf(page, 'Alice')
     await page.keyboard.type('a note in Home', { delay: 20 })
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
@@ -157,9 +164,8 @@ test('in two places outside the Library, both are clones: a pill each, and a chi
     const library = section(text, '** Library', '** Tags')
     expect(library).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
     expect(library).not.toContain('what she said')
-    expect(library).not.toContain('a note in Home')
+    expect(library).toContain('a note in Home')
     expect(section(text, '*** Leads Weekly', '** Library')).toContain('what she said')
-    expect(section(text, '** Home', '*** Leads Weekly')).toContain('a note in Home')
   } finally {
     await ws.close()
   }

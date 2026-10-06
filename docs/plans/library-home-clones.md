@@ -124,7 +124,10 @@ two kinds apart.
 - **Search results draw as the node.** A result row carries the node's
   Library entry when it has one, so under the rule it is the node: a plain
   row, children into the node.
-- **A wrapper is still a place.** An indent under a clone turns that place
+- **A wrapper is still a place.** Reversed 2026-10-06
+  ([`clones-pills-links.md`](./clones-pills-links.md), decision 2): a
+  wrapper counts only while nothing is under it, and the Library's filing
+  still counts it. As first built: an indent under a clone turns that place
   into a wrapper, a block of its own. Counting placements alone, the node's
   other row went back to being the node the moment the first child was
   typed. The rule counts stand-ins, as filing does.

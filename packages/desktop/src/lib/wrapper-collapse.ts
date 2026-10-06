@@ -38,6 +38,9 @@ export async function maybeCollapseWrapper(
     if (soleLink.id === parentBlockId) return // self-link — never collapse
     const remaining = await localDataService.getChildren(parentBlockId)
     if (remaining.length > 0) return
+    // Emptied, the wrapper is one of the node's places again, collapsed or
+    // not: the node's other rows ask the clone rule again.
+    bumpFn([`block:${soleLink.id}`])
     await recordConvertToClone(parentPlacementId, parentBlockId, soleLink.id)
     // Refresh the wrapper's parent so the row swaps from "wrapper W" to
     // "placement of X" without waiting for a stray blur to retrigger

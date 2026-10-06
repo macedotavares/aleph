@@ -1542,13 +1542,20 @@ which is the way out, and the undo of that move.
 - the node is not filed, and the row is a reference placement with at least
   one other place.
 
+A place is a placement outside the Library and Favorites, under a live
+parent, or a row whose whole text is one link to the node while nothing is
+under it (it draws as a pill). A wrapper with children typed under it draws
+as a plain row holding the link, as a mention in text does, and is no
+place; the Library's filing still counts it (§7.3).
+
 A Library entry is never a clone. The rule runs in the main process for
 every row it returns, and live in the row while you edit.
 
 **At rest**, a clone's text is a pill. It takes focus and a caret drawn on
 either side, and its text is read-only until a double-click. It reads like plain text. The diamond bullet is its one
-permanent mark, focus draws an accent outline around the text, and a
-selected pill fills with the accent.
+permanent mark, focus draws a hairline around the text, and a selected
+pill fills with its node's tag colour (the bullet's blend for several), or
+the accent for an untagged node.
 
 **Editing through a clone:**
 
@@ -1561,7 +1568,9 @@ selected pill fills with the accent.
   now a mention.
 - **Children typed under a clone** go into a local wrapper. Tab or
   Shift+Enter under a clone first turns the placement into a new block that
-  links to the node and owns the local children. When its last child goes,
+  links to the node and owns the local children. The wrapper draws as a
+  plain row holding the link and is no place of the node, so a node left
+  with one other place is the node there again. When its last child goes,
   the wrapper folds back into a placement of the node.
 - **Enter** makes an empty sibling above or below, by the caret's side; it
   never splits the node. **`#`** tags the node itself.

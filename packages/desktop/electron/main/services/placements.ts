@@ -276,11 +276,15 @@ function cloneRule(parentId: string | null, isReference: boolean, places: number
 
 /**
  * Each block's places outside the Library, and whether it is filed there. A
- * place is one of the block's placements, or one of a stand-in's: a row
- * whose whole content is a link to it, such as the wrapper an indent under a
- * clone makes. A pin is a bookmark and a trashed parent is no place, so
- * neither counts. The same places the Library's filing counts
- * (`placesOutsideLibrary`), found through the text index in one query.
+ * place is one of the block's placements, or one of a stand-in's while it
+ * has no children: a row whose whole content is a link to it, which draws
+ * as a pill. A wrapper with children typed under it draws as a plain row
+ * holding a link, as a mention in text does, and is no place
+ * (docs/plans/clones-pills-links.md, decision 2). A pin is a bookmark and a
+ * trashed parent is no place, so neither counts. The Library's filing
+ * counts every stand-in (`placesOutsideLibrary`), so a node whose only
+ * place is a wrapper keeps its entry. Found through the text index in one
+ * query.
  */
 function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: number; filed: boolean }> {
   const out = new Map<string, { places: number; filed: boolean }>()
@@ -318,6 +322,8 @@ function batchPlaceCounts(ctx: Ctx, blockIds: string[]): Map<string, { places: n
          WHERE b.rowid IN (SELECT rowid FROM blocks_fts WHERE blocks_fts MATCH ?)
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND ${notCode('b')}
+         AND NOT EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id
+                          AND cp.block_id NOT IN (SELECT block_id FROM trash))
          GROUP BY b.id`,
       LIBRARY_BLOCK_ID,
       FAVORITES_BLOCK_ID,

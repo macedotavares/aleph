@@ -347,8 +347,9 @@ function shapeSql(shape: ShapeFilter): string {
   // The places the clone rule counts (`batchPlaceCounts`, placements.ts), so
   // the criterion and the diamond bullet agree: a placement under a live
   // parent other than the Library (filing's, D3) and Favorites (a pin is a
-  // bookmark), and each such placement of a stand-in, a row whose whole text
-  // is one link to the block (a wrapper under a clone). The sole-link test
+  // bookmark), and each such placement of a stand-in with no live children,
+  // a row whose whole text is one link to the block, drawn as a pill. A
+  // wrapper with children is no place. The sole-link test
   // reads the first `]]` as the link's end; a label keeps its brackets
   // escaped, so none closes it early.
   const place = (p: string) =>
@@ -358,6 +359,8 @@ function shapeSql(shape: ShapeFilter): string {
     `((SELECT COUNT(*) FROM placements sp WHERE sp.block_id = b.id AND ${place('sp')})` +
     ` + (SELECT COUNT(*) FROM blocks si JOIN placements sip ON sip.block_id = si.id` +
     ` WHERE si.id != b.id AND si.id NOT IN (SELECT block_id FROM trash)` +
+    ` AND NOT EXISTS (SELECT 1 FROM placements sic WHERE sic.parent_id = si.id` +
+    ` AND sic.block_id NOT IN (SELECT block_id FROM trash))` +
     ` AND trim(si.content) LIKE '[[id:' || b.id || ']%'` +
     ` AND instr(trim(si.content), ']]') = length(trim(si.content)) - 1` +
     ` AND ${place('sip')})) > 1`
