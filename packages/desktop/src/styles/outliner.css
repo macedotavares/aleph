@@ -455,6 +455,35 @@ body.outliner-dnd-active * {
   color: var(--ink-faint);
 }
 
+/* Under a row, its space below is padding, and its box reaches 1px into the
+   row's bottom margin: the same layout, and room for the guide line below to
+   run through to the children's (the next rule). Always, since the note sets
+   its own height when it mounts, and a padding that changed with the
+   children open would leave that height a pixel off. */
+.block-note--row {
+  margin-bottom: -1px;
+  padding-bottom: calc(var(--space-1) + 1px);
+}
+
+/* The guide under a row with its children open starts at the bullet's line,
+   as on a row with nothing under its text: beside a note or an image under
+   the text, the line runs down their left. The indent they take is padding
+   here, and the line is painted at the guide's x (9px, the children's
+   `::before`), since the children's body clips anything reaching up. */
+.outline-item:not(.block-properties-item):has(> .outline-item-children) > .outline-item-row > :is(.block-note--row, .attachment-previews) {
+  flex-basis: calc(100% - 9px);
+  margin-left: 9px;
+  padding-left: 15px;
+  background: linear-gradient(var(--surface-active), var(--surface-active)) 0 0 / 1px 100% no-repeat;
+}
+
+/* Images last under the text reach into the row's 1px bottom margin too,
+   so the line meets the children's without a break. */
+.outline-item:not(.block-properties-item):has(> .outline-item-children) > .outline-item-row > .attachment-previews:last-child {
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+}
+
 /* Under a hoisted or calendar title: the text size, flush with the title. */
 .block-note--title {
   flex: none;
@@ -4154,6 +4183,10 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
    portal. */
 .portal-view .outline-item-children::before {
   display: none;
+}
+
+.portal-view .outline-item-row > :is(.block-note--row, .attachment-previews) {
+  background: none;
 }
 
 .portal-view-loading {
