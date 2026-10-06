@@ -29,9 +29,6 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Outliner
 
-- [x] [FEATURE] A node's other names. Renaming "marta" to "Marta Pereira" rewrote every mention of her, mid-sentence in personal entries included, where the full name reads wrong. A node now goes by more than one name, and a mention keeps the name it was written with. Filed 2026-10-06, from the session.
-  Your answers, 2026-10-06: other names only, with no prompt on a rename; kept as a drawer key, `:ALIASES:`; "Also" on screen; none on tags, fields or days.
-  Status: shipped 2026-10-06 ([`docs/plans/other-names.md`](docs/plans/other-names.md)). "Other names…" in the row menu, the "Also" line under a page's title, or "Add as another name" in Edit label opens the names editor; Make main swaps a name with the text and changes no mention. The @ menu, unlinked mentions and Cmd+F find a node by any of its names. A rename typed in a row or a title now relabels once, when the edit ends, so it no longer sweeps up a label of your own that the typing passed through ("Marta" on the way to "Marta Pereira"). Her mentions already say "Marta Pereira": rename her back to "marta", which brings them back, then add "Marta Pereira" as another name and make it main.
 - [ ] [BUG] Scrolling the language list of a code block closes it. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: the list is a `ContextMenu` (`CodeBlockTools.tsx`), and `ContextMenu` closes on any scroll in the window, heard in the capture phase (`ContextMenu.tsx:87–95`), its own list's scroll included. A scroll inside the menu should leave it open; every menu long enough to scroll has the same trap.
 - [ ] [IMPROVEMENT] The Edit label popover's padding: too small and uneven between the surface's edge and the field, and far too big on the right. Filed 2026-10-06, from the Inbox.
