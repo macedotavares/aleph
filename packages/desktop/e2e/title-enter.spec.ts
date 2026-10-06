@@ -49,14 +49,14 @@ test('Enter at the end of the title adds a first row and takes the caret there',
     await expect(page.locator('.hoist-title')).toHaveText('Projeto')
 
     // At the end, a row at the top, holding the caret; typing goes there.
+    // Typed straight after the key, before the new row has the caret (it
+    // takes it 8 to 26 ms later): the keys wait and go there, as a row's
+    // Enter's do.
     await page.keyboard.press('Meta+ArrowRight')
     await page.keyboard.press('Enter')
-    await expect.poll(() => rows(page)).toEqual(['', 'first', 'second'])
-    // The new row takes the caret a frame or so after it is on screen; a key
-    // typed before that goes to the title (TASKS.md, filed with U3c).
-    await expect(page.locator('.outline-item-row .block-editor-input').first()).toBeFocused()
-    await page.keyboard.type('zero', { delay: 30 })
+    await page.keyboard.type('zero')
     await expect.poll(() => rows(page)).toEqual(['zero', 'first', 'second'])
+    await expect(page.locator('.outline-item-row .block-editor-input').first()).toBeFocused()
     await expect(page.locator('.hoist-title')).toHaveText('Projeto')
   } finally {
     await ws.close()

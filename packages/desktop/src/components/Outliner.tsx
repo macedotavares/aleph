@@ -45,6 +45,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { anchorComposition, caretInInlineCode, charInInlineCode, deleteTagQuery, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
+import { holdEnterTyping } from '../lib/enter-hold.js'
 import { isModKey } from '../lib/keys.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -403,7 +404,12 @@ const HoistTitle = React.forwardRef(function HoistTitle({
       const atEnd = el !== null && window.getSelection()?.isCollapsed === true
         && getCursorOffset(el) === (el.textContent ?? '').length
       const plainChildren = block?.kind !== 'search' && !isTagTitle && !isTagBlock && role.role !== 'property-definition'
-      if (atEnd && plainChildren) void addFirstChild()
+      if (el !== null && atEnd && plainChildren) {
+        // The new row takes the caret a few frames after the key; what is
+        // typed meanwhile waits and goes there, as a row's Enter does (U3a).
+        const hold = holdEnterTyping(el)
+        addFirstChild().then((id) => hold.landIn(id), () => hold.release())
+      }
       return
     }
     // The title is the row above the first one: ArrowUp / ArrowDown move
