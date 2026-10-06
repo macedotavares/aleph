@@ -302,6 +302,17 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.hidden).toEqual([])
   })
 
+  it('after the definition a tag\'s checkbox maps onto goes to the trash', () => {
+    const { kept, rebuilt } = session(ctx => {
+      deletePropertyDefinition(ctx, STATUS)
+      // The first save names none of the trashed definition's blocks: its
+      // options went with the field, though only the definition is in the
+      // trash (the index keeps the setting, for undo).
+      expect(serializeWorkspace(ctx.db)).not.toMatch(/:TASK_(FIELD|DONE|TODO):/)
+    })
+    expectSame(kept, rebuilt)
+  })
+
   it('after a tag is deleted, by a rebuild', () => {
     const { path, kept, rebuilt } = session(ctx => {
       deleteTag(ctx, 'task')

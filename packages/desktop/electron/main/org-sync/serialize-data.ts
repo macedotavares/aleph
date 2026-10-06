@@ -950,7 +950,16 @@ function readGlobals(db: Database): Globals {
         'WHERE p.parent_id = ? AND t.tag_id NOT IN (SELECT block_id FROM trash)',
     )
     .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; mode: string; field_id: string | null; done_id: string | null; todo_id: string | null }>) {
-    tagTasks.set(r.tag_id, { mode: r.mode, field: link(r.field_id), done: link(r.done_id), todo: link(r.todo_id) })
+    // Done and Not done are options of the field: with the field gone (its
+    // definition in the trash, kept in the index for undo), the file names
+    // neither, so the first save writes what a load of it reads back.
+    const field = link(r.field_id)
+    tagTasks.set(r.tag_id, {
+      mode: r.mode,
+      field,
+      done: field === null ? null : link(r.done_id),
+      todo: field === null ? null : link(r.todo_id),
+    })
   }
 
   return {
