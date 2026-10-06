@@ -550,7 +550,11 @@ that holds pills or chips puts their canonical syntax on the clipboard
 - **A file node** is a row whose whole text is one file link: an image
   row, a file row. A mention of it draws as its chip, the same chip, and
   the same figure, as every other place the file shows, while the file
-  keeps `[[id:…]]`, so the node's References list it. A clone of it is
+  keeps `[[id:…]]`, so the node's References list it. A copied chip
+  pasted alone on a row joins the file node holding its file when the row
+  loses focus, as a mention does (the oldest such node, through the same
+  checks); an image row a load finds holding a file another already holds
+  stays its own node. A clone of it is
   its chip with no pill around it, and answers as the chip does anywhere:
   selected as a chip is, a click opening or closing its figure, a
   double-click renaming the file. Its page opens

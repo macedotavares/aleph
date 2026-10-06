@@ -398,6 +398,7 @@ export class RecordedLocalDataService implements LocalDataService {
   listTagColors() { return this.raw.listTagColors() }
   listTaggedBlocks() { return this.raw.listTaggedBlocks() }
   listFileNodes() { return this.raw.listFileNodes() }
+  fileNodeFor(path: string, exceptId: string) { return this.raw.fileNodeFor(path, exceptId) }
   // Choosing a colour is outside undo (docs/plans/tag-colours.md), like a pin.
   async setTagColor(tagId: string, color: string) {
     const before = (await this.raw.listTagColors()).find(c => c.tagId === tagId)?.color

@@ -175,6 +175,8 @@ export interface LocalDataService {
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
   listFileNodes(): Promise<FileNode[]>
+  /** The file node a row holding `path` alone stands for (the oldest other one), or null. */
+  fileNodeFor(path: string, exceptId: string): Promise<string | null>
   setTagColor(tagId: string, color: string): Promise<void>
   /** The tags a tag extends and the tags below it (T7). */
   getTagExtends(tagId: string): Promise<TagExtends>
@@ -375,6 +377,7 @@ class ElectronLocalDataService implements LocalDataService {
   listTagColors() { return ipc.listTagColors() }
   listTaggedBlocks() { return ipc.listTaggedBlocks() }
   listFileNodes() { return ipc.listFileNodes() }
+  fileNodeFor(path: string, exceptId: string) { return ipc.fileNodeFor(path, exceptId) }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }

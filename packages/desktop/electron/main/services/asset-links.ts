@@ -34,6 +34,29 @@ export function listFileNodes(ctx: Ctx): FileNode[] {
 }
 
 /**
+ * The file node a row holding the file at `path` alone stands for: the
+ * oldest live one, the row itself left out. A copied chip pasted alone on a
+ * row joins it on blur, as a mention does (docs/plans/clones-pills-links.md,
+ * Miguel's word of 2026-10-06: "do what I mean"). Null when no other node
+ * holds the file.
+ */
+export function fileNodeFor(ctx: Ctx, path: string, exceptId: string): string | null {
+  const rows = ctx.db
+    .prepare(
+      `SELECT id, content FROM blocks
+        WHERE kind IS NULL AND id != ? AND instr(content, ?) > 0
+          AND id NOT IN (SELECT block_id FROM trash)
+        ORDER BY created_at, rowid`,
+    )
+    .all(exceptId, `[[file:${path}][`) as Array<{ id: string; content: string }>
+  for (const { id, content } of rows) {
+    const m = SOLE_FILE_LINK.exec(content.trim())
+    if (m !== null && m[1] === path) return id
+  }
+  return null
+}
+
+/**
  * Every link to `from` names `to`; a label that said the old file name says
  * the new one, and any other label stays. Trashed blocks too, so a restore
  * brings back a working image. A resized width follows its file. Returns the

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { relinkAsset } from './asset-links.js'
+import { fileNodeFor, relinkAsset } from './asset-links.js'
 import { getBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { trashBlock } from './trash.js'
@@ -62,6 +62,25 @@ describe('a renamed attachment', () => {
       relinkAsset(ctx, 'assets/beach.png', 'assets/praia.png')
       expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(COPY)).toContain('assets/praia.png')
       expect(ctx.db.prepare('SELECT path FROM asset_widths WHERE block_id = ?').pluck().get(ROW)).toBe('assets/praia.png')
+    })
+  })
+})
+
+// A copied chip pasted alone on a row joins the node holding its file
+// (docs/plans/clones-pills-links.md, "do what I mean").
+describe('the node a pasted file link joins', () => {
+  it('is the file node holding the file, never the row itself, nor a row with more text', () => {
+    withCtx(ctx => {
+      expect(fileNodeFor(ctx, 'assets/beach.png', 'pasted')).toBe(ROW)
+      expect(fileNodeFor(ctx, 'assets/beach.png', ROW)).toBeNull()
+      expect(fileNodeFor(ctx, 'assets/praia.png', 'pasted')).toBeNull()
+    })
+  })
+
+  it('is none once that node is in the trash', () => {
+    withCtx(ctx => {
+      trashBlock(ctx, ROW)
+      expect(fileNodeFor(ctx, 'assets/beach.png', 'pasted')).toBeNull()
     })
   })
 })

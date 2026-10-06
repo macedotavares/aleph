@@ -485,6 +485,11 @@ export async function listTagColors(): Promise<TagColor[]> {
   return invoke<TagColor[]>('list_tag_colors')
 }
 
+/** The file node a row holding `path` alone stands for, the row left out. */
+export async function fileNodeFor(path: string, exceptId: string): Promise<string | null> {
+  return invoke<string | null>('file_node_for', { path, exceptId })
+}
+
 /** Every file node: a block whose whole text is one file link (docs/plans/clones-pills-links.md). */
 export async function listFileNodes(): Promise<FileNode[]> {
   return invoke<FileNode[]>('list_file_nodes')

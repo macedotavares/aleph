@@ -2347,6 +2347,22 @@ export function OutlineItem({
           // Referenced block may not exist or is trashed — skip conversion silently.
         }
       }
+      // A file a node already holds, alone on the row (a copied chip pasted
+      // into it): the row joins that node, as a mention does, through the
+      // same guards (docs/plans/clones-pills-links.md, "do what I mean").
+      const soleFile = parseSoleFileLink(content)
+      if (soleFile !== null) {
+        const node = await localDataService.fileNodeFor(soleFile.path, item.block.id)
+        if (node !== null) {
+          try {
+            await recordConvertToClone(rowKey, item.block.id, node)
+            bump([`children:${parentBlockId}`])
+            return
+          } catch {
+            // Refused (the parent holds the node already…): the row keeps the file.
+          }
+        }
+      }
     }
   }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind])
 

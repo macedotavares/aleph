@@ -199,6 +199,40 @@ test("a fresh mention of an image, hoisted before it leaves its row, opens the i
   }
 })
 
+// Miguel's word, 2026-10-06 ("do what I mean"): a copied chip pasted alone
+// on a row is the image, as a mention of it is: on leaving the row it joins
+// the image's node, where it used to make a second node of the same file.
+test("a copied chip pasted alone on a row joins the image's node", async () => {
+  const ws = await open()
+  const { page } = ws
+  try {
+    await page.locator('.outline-item-add-row').last().click()
+    await page.locator('.block-editor-input:focus').waitFor()
+    await page.waitForTimeout(400)
+    await page.keyboard.type('Diary', { delay: 30 })
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(400)
+    await page.evaluate(() => {
+      const data = new DataTransfer()
+      data.setData('text/plain', '[[file:assets/beach.png][beach.png]]')
+      document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    })
+    await page.waitForTimeout(400)
+    await page.locator('.section-title').click()
+    const diary = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Diary$/ }) }).first()
+    await expect(diary.locator(`.outline-item-row[data-row-block-id="${IMG}"]`)).toHaveCount(1)
+    await expect.poll(() => org(ws)).toMatch(new RegExp(`\\*\\*\\* Diary\\n(:[^\\n]*\\n)*\\*\\*\\*\\* \\[\\[ref:${IMG}\\]`))
+    // One undo makes it the pasted file again.
+    await page.keyboard.press('Meta+z')
+    await expect(diary.locator(`.outline-item-row[data-row-block-id="${IMG}"]`)).toHaveCount(0)
+    await expect(diary.locator('.file-chip')).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
 test("a chip's right-click menu opens its page", async () => {
   const ws = await open()
   const { page } = ws
