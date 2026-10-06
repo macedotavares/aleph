@@ -310,7 +310,7 @@ function CalendarSection() {
 // is held still for the other half of it). Its one prop is a ref, which
 // never changes; what it shows comes from contexts.
 const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObject<HTMLElement | null> }) {
-  const { view, navigateToSection } = useNavigationContext()
+  const { view, navigateToSection, navigateToBlock } = useNavigationContext()
   // Back and Forward give a view back its scroll (`useHistoryScroll`).
   useHistoryScroll(mainEl)
   const { bump } = useDataVersion()
@@ -320,10 +320,20 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
 
   // Cmd/Ctrl+1, 2, 3 open the sidebar's sections in its order: Home,
   // Calendar, Graph. Like a click on the row, from anywhere, the caret in a
-  // row included.
+  // row included. Cmd+Shift+2 opens Today, as the Calendar row's Today
+  // button does, wherever Calendar was left. The key is read by its place,
+  // since Shift+2 types a different character on each layout.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (!isModKey(e) || e.shiftKey || e.altKey) return
+      if (!isModKey(e) || e.altKey) return
+      if (e.shiftKey) {
+        if (e.code !== 'Digit2') return
+        e.preventDefault()
+        void localDataService.getOrCreateToday().then((path) =>
+          navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId]),
+        )
+        return
+      }
       const section = SIDEBAR_SECTIONS[Number(e.key) - 1]
       if (!/^[1-9]$/.test(e.key) || section === undefined) return
       e.preventDefault()
@@ -331,7 +341,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [navigateToSection])
+  }, [navigateToSection, navigateToBlock])
 
   // Cmd/Ctrl+F opens global search. We intercept it before the WebView's
   // built-in find-in-page so the modal owns the shortcut.

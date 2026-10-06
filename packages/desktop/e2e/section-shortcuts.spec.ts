@@ -36,3 +36,30 @@ test('Cmd+1, 2, 3 open the sidebar sections, even from a row being edited', asyn
     await ws.close()
   }
 })
+
+test('Cmd+Shift+2 opens Today, where Cmd+2 returns to the day left', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Calendar')
+    const day = page.locator('.app-main .section-title')
+    await expect(day).toHaveText(/^Today, /)
+    await page.locator('.calendar-nav-btn', { hasText: 'Previous day' }).click()
+    await expect(day).not.toHaveText(/^Today, /)
+    const yesterday = await day.textContent()
+
+    await page.keyboard.press('Meta+1')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
+    await page.keyboard.press('Meta+2')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
+    await expect(day).toHaveText(yesterday!)
+
+    await page.keyboard.press('Meta+1')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
+    await page.keyboard.press('Meta+Shift+Digit2')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
+    await expect(day).toHaveText(/^Today, /)
+  } finally {
+    await ws.close()
+  }
+})
