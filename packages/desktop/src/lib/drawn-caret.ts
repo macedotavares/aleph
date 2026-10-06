@@ -1,7 +1,7 @@
 // Where the drawn caret goes (docs/plans/u3c-drawn-caret.md).
 //
-// The native caret is hidden and one element is drawn in its place, 2px,
-// rounded and as tall as the selection band: its line, or an input's glyph
+// The native caret is hidden and one element is drawn in its place, 2px
+// (2.5px on a 2× display), rounded and as tall as the selection band: its line, or an input's glyph
 // box (design-system D47). This file measures: the caret's box for the
 // focused element, in client coordinates. `useDrawnCaret` places it.
 //

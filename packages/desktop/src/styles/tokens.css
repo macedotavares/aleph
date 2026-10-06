@@ -365,14 +365,17 @@
   --motion-mark: 600ms;
 
   /* ── Caret ─────────────────────────────────────────────────────────────
-     Drawn, 2px wide at the base text size, fully rounded and as tall as
-     its line, in the accent (D47). It breathes: it fades to `--caret-floor` and back over
-     `--caret-breath`. Typing or moving it holds it solid (`useDrawnCaret`).
-     Under reduced motion it blinks as the system draws it. See global.css. */
+     Drawn, fully rounded and as tall as its line, in the accent (D47): 2px
+     wide at the base text size, 2.5px on a 2× display (below), each a
+     whole number of device pixels. It breathes as iA Writer's caret does:
+     each `--caret-breath`, solid, a soft fade to `--caret-floor`, a moment
+     there and a soft fade back (global.css has the measured shape). Typing
+     or moving it holds it solid (`useDrawnCaret`). Under reduced motion it
+     blinks as the system draws it. */
   --caret-width: calc(2px * var(--type-scale));
   --caret-color: var(--accent);
-  --caret-breath: 1.2s;
-  --caret-floor: 12%;
+  --caret-breath: 1s;
+  --caret-floor: 0%;
 
   /* ══════════════════════════════════════════════════════════════════════
      ALIASES — the earlier literal names, mapped onto the semantic layer.
@@ -537,6 +540,15 @@
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.05);
     --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.06);
     --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+}
+
+/* On a 2× display the caret is 2.5px, five device pixels. At 1× that would
+   be two pixels and a half-covered third, soft on one side, so it stays 2px
+   there. */
+@media (min-resolution: 2dppx) {
+  :root {
+    --caret-width: calc(2.5px * var(--type-scale));
   }
 }
 

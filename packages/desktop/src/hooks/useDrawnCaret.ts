@@ -140,10 +140,12 @@ export function useDrawnCaret(): void {
 
     /** Put the caret's centre on `b`'s x, wherever its containing block is. */
     const place = (b: CaretBox): boolean => {
-      const width = caret.offsetWidth
-      if (width === 0) return false
       // Where translate(0, 0) puts it, and the scale of a parent mid-morph.
       const r = caret.getBoundingClientRect()
+      if (r.width === 0) return false
+      // Its own width unrounded: `offsetWidth` reads 2.5px as 3, and the
+      // scale came out a fifth short.
+      const width = parseFloat(getComputedStyle(caret).width)
       const scale = r.width / width
       const originX = r.left - translate.x * scale
       const originY = r.top - translate.y * scale
@@ -233,6 +235,20 @@ export function useDrawnCaret(): void {
       })
     }
 
+    // A move to a display of another density changes the caret's width and
+    // the pixels it snaps to: measure it again there.
+    let density: MediaQueryList | null = null
+    function watchDensity() {
+      density?.removeEventListener('change', onDensity)
+      density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      density.addEventListener('change', onDensity)
+    }
+    function onDensity() {
+      watchDensity()
+      schedule()
+    }
+    watchDensity()
+
     // ── The hold ──────────────────────────────────────────────────────────
     let held: HTMLElement | null = null
     let holdTimer: number | undefined
@@ -319,6 +335,7 @@ export function useDrawnCaret(): void {
       window.removeEventListener('focus', schedule)
       window.removeEventListener('blur', schedule)
       document.fonts.removeEventListener('loadingdone', schedule)
+      density?.removeEventListener('change', onDensity)
       if (frame !== 0) cancelAnimationFrame(frame)
       resizes.disconnect()
       mutations.disconnect()

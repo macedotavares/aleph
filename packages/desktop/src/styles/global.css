@@ -109,13 +109,14 @@ input[type='number'],
 }
 
 /* The caret is drawn (docs/plans/u3c-drawn-caret.md, design-system D47):
-   2px, rounded, as tall as its line (the selection band's height), in the
-   accent. `useDrawnCaret` marks the focused text `data-caret-drawn`,
-   which hides its native caret, and places one
+   2px (2.5px on a 2× display), rounded, as tall as its line (the selection
+   band's height), in the accent. `useDrawnCaret` marks the focused text
+   `data-caret-drawn`, which hides its native caret, and places one
    `.drawn-caret` where the native caret would be, as the last child of the
    focused element's parent. `:focus ~` shows it only beside the focused
    element, so a copy of a row or an overlay taken as it leaves never shows
-   one. It breathes on opacity: it fades to `--caret-floor` and back.
+   one. It breathes on opacity, as iA Writer's caret does: solid, a soft
+   fade to `--caret-floor`, a moment there, and a soft fade back.
    Typing or moving the caret holds it solid: `data-caret-hold` sits on the
    focused element for a moment after each change, and the loop starts
    again from full strength when it lifts. */
@@ -144,12 +145,18 @@ input[type='number'],
 :focus:has([data-selected='true']) ~ .drawn-caret {
   display: none;
 }
+/* The breath, measured frame by frame from a recording of iA Writer's
+   caret (2026-10-06): over a second, solid for 520 ms, an ease out over
+   130 ms, gone for 220 ms, an ease back over 130 ms. It starts solid, so a
+   caret that has just stopped moving stays put before it fades. */
 @keyframes aleph-caret-breathe {
   0%,
+  52%,
   100% {
     opacity: 1;
   }
-  50% {
+  65%,
+  87% {
     opacity: var(--caret-floor);
   }
 }
@@ -187,10 +194,12 @@ input[type='number'],
 }
 @keyframes aleph-native-caret-breathe {
   0%,
+  52%,
   100% {
     caret-color: var(--caret-color);
   }
-  50% {
+  65%,
+  87% {
     caret-color: color-mix(in srgb, var(--caret-color) var(--caret-floor), transparent);
   }
 }

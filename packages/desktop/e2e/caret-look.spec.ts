@@ -1,5 +1,6 @@
 // The caret is drawn (docs/plans/u3c-drawn-caret.md, design-system D47):
-// 2px, rounded, in the accent, one element for every surface. It breathes
+// 2.5px on a 2× display and 2px at 1×, rounded, in the accent, one element
+// for every surface. It breathes
 // beside the focused text only, typing holds it solid for a moment, and
 // reduced motion hands it the system's blink. Where it stands is
 // `drawn-caret.spec.ts`.
@@ -50,7 +51,7 @@ async function home(page: Page) {
 }
 
 test.describe('the caret', () => {
-  test('is drawn 2px and rounded in the accent, breathes, and holds still while you type', async () => {
+  test('is drawn 2.5px and rounded in the accent, breathes, and holds still while you type', async () => {
     const ws = await launchWith(LIST)
     try {
       const { page } = ws
@@ -62,8 +63,8 @@ test.describe('the caret', () => {
         count: 1,
         beside: true,
         shown: 'block',
-        width: '2px',
-        radius: '1px',
+        width: '2.5px',
+        radius: '1.25px',
         accent: true,
         animation: 'aleph-caret-breathe',
         held: false,
@@ -91,7 +92,41 @@ test.describe('the caret', () => {
       await page.locator('.block-editor-input', { hasText: /^mais coisas$/ }).click()
       await page.keyboard.press('ArrowUp')
       await expect(page.locator('.pill-widget')).toBeFocused()
-      await expect.poll(() => caretLook(page)).toMatchObject({ count: 1, shown: 'block', width: '2px', accent: true })
+      await expect.poll(() => caretLook(page)).toMatchObject({ count: 1, shown: 'block', width: '2.5px', accent: true })
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('is 2px at 1×, and re-centres on its boundary when the density changes', async () => {
+    const ws = await launchWith(LIST)
+    try {
+      const { page } = ws
+      await home(page)
+      await page.locator('.block-editor-input', { hasText: /^Alpha$/ }).first().click()
+      await page.evaluate(() => {
+        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent === 'Alpha')!
+        getSelection()!.collapse(el.firstChild!, 2)
+      })
+      // The caret's centre against the boundary it stands on.
+      const placed = () =>
+        page.evaluate(() => {
+          const c = document.querySelector<HTMLElement>('.drawn-caret')
+          const sel = getSelection()
+          if (!c || !sel?.focusNode) return { width: null, off: Infinity }
+          const r = document.createRange()
+          r.setStart(sel.focusNode, sel.focusOffset)
+          const b = c.getBoundingClientRect()
+          return { width: getComputedStyle(c).width, off: Math.abs(b.left + b.width / 2 - r.getClientRects()[0]!.left) }
+        })
+      await expect.poll(async () => (await placed()).width).toBe('2.5px')
+      await expect.poll(async () => (await placed()).off).toBeLessThanOrEqual(0.5)
+
+      // A move to a 1× display, with no key pressed after it.
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 1, mobile: false })
+      await expect.poll(async () => (await placed()).width).toBe('2px')
+      await expect.poll(async () => (await placed()).off).toBeLessThanOrEqual(0.5)
     } finally {
       await ws.close()
     }
