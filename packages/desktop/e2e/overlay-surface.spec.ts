@@ -184,3 +184,42 @@ test.describe('overlays are painted', () => {
     }
   })
 })
+
+// Filed 2026-10-06: opening Cmd+F darkened the page, then blurred it. The
+// container faded in, and an element whose opacity is under 1 is the backdrop
+// root for everything inside it, so the scrim's blur and the modal's glass
+// had nothing to blur until the fade ended (D38). The blurring layers fade
+// themselves; the container never does.
+test("Cmd+F's scrim blurs as it darkens: the container never fades", async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Library')
+    const sampling = page.evaluate(() => new Promise<Array<{ container: number; scrim: number }>>((resolve) => {
+      const samples: Array<{ container: number; scrim: number }> = []
+      const start = performance.now()
+      const tick = () => {
+        const backdrop = document.querySelector('.global-search-backdrop')
+        if (backdrop) {
+          samples.push({
+            container: parseFloat(getComputedStyle(backdrop).opacity),
+            scrim: parseFloat(getComputedStyle(backdrop, '::before').opacity),
+          })
+        }
+        if (performance.now() - start < 600) requestAnimationFrame(tick)
+        else resolve(samples)
+      }
+      requestAnimationFrame(tick)
+    }))
+    await page.keyboard.press('Meta+f')
+    const samples = await sampling
+    expect(samples.length).toBeGreaterThan(0)
+    expect(samples.every((s) => s.container === 1)).toBe(true)
+    // The scrim itself fades in.
+    expect(samples.some((s) => s.scrim < 1)).toBe(true)
+    expect(samples[samples.length - 1]!.scrim).toBe(1)
+    await page.keyboard.press('Escape')
+  } finally {
+    await ws.close()
+  }
+})

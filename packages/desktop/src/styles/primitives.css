@@ -439,7 +439,7 @@
   animation: aleph-leave var(--motion-quick) var(--ease-out) forwards;
 }
 .confirm-backdrop[data-leaving],
-.global-search-backdrop[data-leaving] {
+.global-search-backdrop[data-leaving]::before {
   animation: aleph-fade-out var(--motion-quick) var(--ease-out) forwards;
 }
 

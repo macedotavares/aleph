@@ -138,6 +138,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Search
 
+- [x] [BUG] Opening Cmd+F darkens the page first and blurs it after: a staggered scrim. "I think this used to work ok." Filed 2026-10-06.
+  Status: fixed 2026-10-06. A regression from 2026-10-01, when the scrim's blur moved onto a layer inside the backdrop so the modal's glass could reach the page (D38): the backdrop kept the fade-in, and an element fading is the backdrop root for what it holds, so the blur and the modal's glass had nothing to blur until the fade ended. The scrim layer and the modal now fade themselves, in and out. Checked by `overlay-surface.spec.ts`.
 - [ ] [FEATURE] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
 - [ ] [IMPROVEMENT] An option to show breadcrumbs on a search node's results. Filed 2026-10-05, from the Inbox.
   Claude, 2026-10-05, filing: References already draws one, each entry's path above it (`ListedBlockEntry`, `showBreadcrumb`), so this is that decoration on the result rows (rule §10). A result's path says where the node lives, so it doesn't clash with the view's trail, which your answer under Outliner makes the way you came. Two things for the plan. Which path for a node with several places: the canonical rule puts the Library first, and hiding the Library pulls the other way. And where the option lives: a setting on a search node rides its `:QUERY:` line or a drawer key, to reach the file.

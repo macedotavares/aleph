@@ -1973,12 +1973,15 @@ code.inline-code {
 }
 
 /* Global search modal — Cmd+F overlay */
+/* No fade of its own: an element whose opacity is under 1 is the backdrop
+   root for everything inside it, so while this container faded in, the
+   scrim's blur and the modal's glass had nothing behind them to blur. The
+   page darkened first and blurred only when the fade ended (filed
+   2026-10-06). The scrim layer and the modal fade themselves, and an
+   element's own opacity applies after its own blur. */
 .global-search-backdrop {
   position: fixed;
   inset: 0;
-  /* The scrim fades in; the blur's radius never animates, which is the
-     costly part (docs/plans/ui-polish.md, the inventory). */
-  animation: aleph-fade-in var(--motion-base) var(--ease-out);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1996,7 +1999,9 @@ code.inline-code {
    a blur on the container would cut the modal's own glass (D38) off from
    the page and cap what shows through it at this wash's 2px. The backdrop's
    z-index makes it a stacking context, so -1 sits this between the page and
-   the modal. */
+   the modal. The wash and its blur fade in together; the blur's radius
+   never animates, which is the costly part (docs/plans/ui-polish.md, the
+   inventory). */
 .global-search-backdrop::before {
   content: '';
   position: absolute;
@@ -2005,6 +2010,7 @@ code.inline-code {
   background: var(--scrim);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
 }
 
 .global-search-modal {
