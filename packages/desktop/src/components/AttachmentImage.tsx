@@ -28,7 +28,8 @@ interface AttachmentImageProps {
   /** The saved width, fetched by the parent before the figure opens. */
   initialWidth: number | null
   onFullScreen: () => void
-  onDelete: () => void
+  /** The hover menu's Delete; a figure without it offers none (the image page). */
+  onDelete?: (() => void) | undefined
   /** A thumb drag ended; the parent keeps its copy of the width current. */
   onWidthSaved: (path: string, width: number) => void
 }
@@ -114,15 +115,17 @@ export function AttachmentImage({
         >
           <Icon name="folder_open" size={16} />
         </button>
-        <button
-          type="button"
-          className="attachment-image-btn"
-          aria-label="Delete"
-          title="Delete"
-          onClick={onDelete}
-        >
-          <Icon name="delete" size={16} />
-        </button>
+        {onDelete !== undefined && (
+          <button
+            type="button"
+            className="attachment-image-btn"
+            aria-label="Delete"
+            title="Delete"
+            onClick={onDelete}
+          >
+            <Icon name="delete" size={16} />
+          </button>
+        )}
       </div>
       <div className="attachment-image-thumb" onPointerDown={onThumbPointerDown} aria-label="Resize" />
     </div>

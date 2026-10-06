@@ -13,6 +13,31 @@ export interface SavedAsset {
   fileName: string
 }
 
+/**
+ * A file node: a block whose whole text is one `[[file:…]]` link, an image
+ * row or a file row. A mention of it draws as its chip, and hoisting it
+ * opens its page (docs/plans/clones-pills-links.md).
+ */
+export interface FileNode {
+  id: string
+  path: string
+  label: string
+}
+
+/** A block's text after a rename moved the links in it. */
+export interface RelinkedText {
+  id: string
+  content: string
+}
+
+/**
+ * What renaming an attachment returns: its new path and name, and every
+ * block text whose links followed (docs/plans/clones-pills-links.md).
+ */
+export interface RenamedAsset extends SavedAsset {
+  touched: RelinkedText[]
+}
+
 /** `[[file:assets/NAME][LABEL]]`, the label escaped as Org writes it. */
 export function formatOrgFileLink(relPath: string, label: string): string {
   return `[[file:${relPath}][${escapeOrgLabel(label)}]]`

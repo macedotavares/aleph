@@ -25,7 +25,8 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { AUTO_LINK_HINT, backtickPieces, fileChipHtml, inlineCodeHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, type LinkPiece } from './render-links.js'
+import { AUTO_LINK_HINT, backtickPieces, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, type LinkPiece } from './render-links.js'
+import { fileNodeOf } from './file-nodes.js'
 
 // Zero-width space. Appended after a trailing pill so the browser has a
 // text node to anchor the caret against — without it, moving the cursor
@@ -71,7 +72,7 @@ export function renderEditorHtml(content: string, opts: { code?: boolean } = {})
     if (p.kind === 'text') html += linkifyTextToHtml(p.text)
     else if (p.kind === 'code') html += inlineCodeHtml(p.text, p.mark)
     else if (p.kind === 'file') html += fileChipHtml(p.path, p.label)
-    else html += `<span class="inline-link" data-link-id="${escapeAttr(p.id)}" contenteditable="false">${escapeText(p.label)}</span>`
+    else html += linkHtml(p.id, p.label)
     lastWasPill = p.kind === 'link' || p.kind === 'file'
   }
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
@@ -245,6 +246,9 @@ export function ensureTrailingTextNode(el: HTMLElement): void {
 }
 
 function buildPill(id: string, label: string): HTMLSpanElement {
+  // A mention of a file node is its chip (docs/plans/clones-pills-links.md).
+  const node = fileNodeOf(id)
+  if (node !== undefined) return buildFileChip(node.path, node.label, id)
   const span = document.createElement('span')
   span.className = 'inline-link'
   span.dataset.linkId = id
@@ -255,9 +259,9 @@ function buildPill(id: string, label: string): HTMLSpanElement {
 
 /** An attachment chip, atomic like a pill. Built from the same HTML as
  * `fileChipHtml` so the first paint and the imperative write agree. */
-function buildFileChip(path: string, label: string): HTMLSpanElement {
+function buildFileChip(path: string, label: string, linkId?: string): HTMLSpanElement {
   const holder = document.createElement('div')
-  holder.innerHTML = fileChipHtml(path, label)
+  holder.innerHTML = fileChipHtml(path, label, linkId)
   return holder.firstChild as HTMLSpanElement
 }
 
@@ -857,6 +861,10 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
       }
       if (!(child instanceof HTMLElement)) return
       if (child.classList.contains('inline-link') && child.dataset['linkId']) {
+        const label = child.textContent ?? ''
+        island(child, { kind: 'link', id: child.dataset['linkId'], label, node: child }, label)
+      } else if (child.classList.contains('file-chip') && child.dataset['linkId']) {
+        // A mention of a file node, drawn as its chip: written as the link.
         const label = child.textContent ?? ''
         island(child, { kind: 'link', id: child.dataset['linkId'], label, node: child }, label)
       } else if (child.classList.contains('file-chip') && child.dataset['filePath']) {

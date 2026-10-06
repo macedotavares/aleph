@@ -1,0 +1,124 @@
+// The page of a file node: an image row or a file row, hoisted
+// (docs/plans/clones-pills-links.md, Miguel's answers of 2026-10-04). Its
+// title is the file's name as plain text, the extension shown and locked,
+// and renaming it renames the file, every link to it following. The image
+// shows under the title; any other file, its chip, which opens it.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { isImageFileName } from '@aleph/shared'
+import { localDataService } from '../services/local-data-service.js'
+import { AttachmentImage } from './AttachmentImage.js'
+import { AttachmentLightbox } from './AttachmentLightbox.js'
+
+/** A file name's stem and extension: `beach.png` → `beach`, `.png`. */
+function splitName(name: string): { stem: string; ext: string } {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? { stem: name.slice(0, dot), ext: name.slice(dot) } : { stem: name, ext: '' }
+}
+
+/** The hoisted title of a file node: the stem typed over, the extension kept. */
+export function FileNodeTitle({ path }: { path: string }) {
+  const { stem, ext } = splitName(path.slice(path.lastIndexOf('/') + 1))
+  const stemRef = useRef<HTMLSpanElement>(null)
+  const settled = useRef(false)
+  useEffect(() => {
+    settled.current = false
+    if (stemRef.current && stemRef.current.textContent !== stem) stemRef.current.textContent = stem
+  }, [stem])
+
+  const restore = useCallback(() => {
+    if (stemRef.current) stemRef.current.textContent = stem
+  }, [stem])
+  const commit = useCallback(() => {
+    if (settled.current) return
+    const typed = (stemRef.current?.textContent ?? '').trim()
+    if (typed === '' || typed === stem) {
+      restore()
+      return
+    }
+    settled.current = true
+    // A name already taken takes the next free one (`renameAsset`).
+    void localDataService.renameAsset(path, `${typed}${ext}`).catch(() => {
+      settled.current = false
+      restore()
+    })
+  }, [path, stem, ext, restore])
+
+  return (
+    <div className="hoist-title hoist-title--file">
+      <span
+        ref={stemRef}
+        className="hoist-title-stem"
+        // A true editable, so the canvas reads a press on it as text and
+        // the drawn caret takes it; a paste lands as one line of plain text.
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={false}
+        onPaste={(e) => {
+          e.preventDefault()
+          const text = e.clipboardData.getData('text/plain').replace(/[\r\n]+/g, ' ')
+          document.execCommand('insertText', false, text)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            stemRef.current?.blur()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            settled.current = true
+            restore()
+            stemRef.current?.blur()
+            settled.current = false
+          }
+        }}
+        onBlur={commit}
+      >
+        {stem}
+      </span>
+      {ext !== '' && <span className="hoist-title-ext">{ext}</span>}
+    </div>
+  )
+}
+
+/** What shows under a file node's title: its image, or its file's chip. */
+export function FileNodeBody({ blockId, path, label }: { blockId: string; path: string; label: string }) {
+  const image = isImageFileName(path)
+  const [width, setWidth] = useState<number | null | undefined>(undefined)
+  const [lightbox, setLightbox] = useState(false)
+  useEffect(() => {
+    if (!image) return
+    let cancelled = false
+    localDataService
+      .getAssetWidth(blockId, path)
+      .then((w) => { if (!cancelled) setWidth(w) })
+      .catch(() => { if (!cancelled) setWidth(null) })
+    return () => { cancelled = true }
+  }, [image, blockId, path])
+
+  if (!image) {
+    return (
+      <div className="file-node-body">
+        <button type="button" className="file-chip" onClick={() => void localDataService.openAsset(path)}>
+          <span className="file-chip-label">{label}</span>
+        </button>
+      </div>
+    )
+  }
+  // The figure opens once its width is known, as a row's does.
+  if (width === undefined) return null
+  return (
+    <div className="file-node-body">
+      <AttachmentImage
+        key={path}
+        blockId={blockId}
+        path={path}
+        label={label}
+        initialWidth={width}
+        onFullScreen={() => setLightbox(true)}
+        onWidthSaved={(_, w) => setWidth(w)}
+      />
+      {lightbox && <AttachmentLightbox path={path} label={label} onClose={() => setLightbox(false)} />}
+    </div>
+  )
+}
+

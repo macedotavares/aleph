@@ -3,7 +3,8 @@ import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
 import { getCursorOffset, setCursorAt, setEditorContent } from '../../lib/editor-dom.js'
-import { contentToVisibleText } from '../../lib/render-links.js'
+import { contentToVisibleText, parseSoleFileLink } from '../../lib/render-links.js'
+import { updateFileNodes } from '../../lib/file-nodes.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { touchedBy } from './touched.js'
 
@@ -39,6 +40,11 @@ class HistoryStore {
   /** And so a replayed text becomes the baseline of the typing after it. */
   setRebaseTextEdit(fn: (blockId: string, content: string) => void) {
     this.rebaseTextEditFn = fn
+  }
+
+  /** A text written outside the editors is the baseline of the typing after it. */
+  rebaseText(blockId: string, content: string): void {
+    this.rebaseTextEditFn(blockId, content)
   }
 
   /** Add a single command to the current batch (or start a one-shot batch). */
@@ -454,6 +460,26 @@ function caretIn(blockId: string | null): number | null {
   return getCursorOffset(el)
 }
 
+/** A path's last segment: an attachment's file name. */
+function fileNameOf(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/**
+ * Block texts written outside the editors (a rename's links): every open
+ * editor of each block shows its new text, which is the baseline the typing
+ * after it is measured from.
+ */
+export function mirrorBlockTexts(texts: ReadonlyArray<{ id: string; content: string }>, rebase: (id: string, content: string) => void): void {
+  // A file node's chip is drawn from the registry: it learns the new file
+  // first, or the redrawn editors would write the old name back.
+  updateFileNodes(texts.map((t) => ({ id: t.id, file: parseSoleFileLink(t.content) })))
+  for (const t of texts) {
+    rebase(t.id, t.content)
+    setBlockDomContent(t.id, t.content)
+  }
+}
+
 function cssEscape(s: string): string {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(s)
   return s.replace(/"/g, '\\"')
@@ -461,6 +487,8 @@ function cssEscape(s: string): string {
 
 function primaryBlockIdForCommand(cmd: Command): string | null {
   switch (cmd.kind) {
+    case 'renameAsset':
+      return cmd.blocks[0] ?? null
     case 'updateBlock':
     case 'createBlock':
     case 'trashBlock':
@@ -520,6 +548,16 @@ async function applyCommand(
   dir: 'undo' | 'redo',
 ): Promise<void> {
   switch (cmd.kind) {
+    case 'renameAsset': {
+      // The file goes back to its name, or to the next free one if that was
+      // taken since; redo goes on from wherever undo left it.
+      const [from, to] = dir === 'undo' ? [cmd.to, cmd.from] : [cmd.from, cmd.to]
+      const renamed = await svc.renameAsset(from, fileNameOf(to))
+      if (dir === 'undo') cmd.from = renamed.relPath
+      else cmd.to = renamed.relPath
+      mirrorBlockTexts(renamed.touched, (id, content) => historyStore.rebaseText(id, content))
+      return
+    }
     case 'updateBlock': {
       const target = dir === 'undo' ? cmd.before : cmd.after
       const targetKind = dir === 'undo' ? cmd.beforeKind : cmd.afterKind

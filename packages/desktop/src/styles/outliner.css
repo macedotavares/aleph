@@ -639,6 +639,21 @@ body.outliner-dnd-active * {
   line-height: var(--type-title-leading);
 }
 
+/* A file node's page (docs/plans/clones-pills-links.md): the file's name
+   as plain text, no chip and no thumbnail. The stem is typed over; the
+   extension stays, quieter, and can't be reached. The image, or the file's
+   chip, sits under the title. */
+.hoist-title--file .hoist-title-stem {
+  outline: none;
+}
+.hoist-title--file .hoist-title-ext {
+  color: var(--ink-faint);
+  user-select: none;
+}
+.file-node-body {
+  margin: 0 0 var(--space-5) 0;
+}
+
 /* A hoisted code block (C3): its code where the title goes, at the body's
    size on the code ground, read-only; it is edited as its row. */
 .hoist-title-morph:has(> .hoist-title[data-code]) {
@@ -1709,6 +1724,25 @@ code.inline-code {
 .clone-pill[data-tinted][data-selected="true"] {
   background: var(--pill-tint);
   color: oklch(from var(--pill-tint) clamp(0.2, (0.6 - l) * 100, 1) 0 0);
+}
+/* A clone of a file node (an image row, a file row) is the file's chip,
+   the same as every other place the file shows: the pill's ring, room and
+   fill give way to the chip's, and the chip selects as a chip does (D40).
+   docs/plans/clones-pills-links.md. */
+.clone-pill[data-chip] {
+  --pill-pad: 0px;
+  --pill-edge: 0px;
+}
+.pill-widget:focus .clone-pill[data-chip],
+.clone-pill[data-chip][data-selected="true"] {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+.pill-widget:focus .clone-pill[data-chip][data-selected="true"] .file-chip {
+  background: var(--color-accent);
+  outline: none;
+  color: var(--surface);
 }
 /* The fill reaches the edge: a ring around it would read as a halo. */
 .pill-widget:focus .clone-pill[data-selected="true"] {

@@ -35,8 +35,8 @@ import type {
 } from '@aleph/shared'
 import type * as tauri from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
-import { historyStore } from './history-store.js'
-import { rebaseTextEdit } from './text-edit-coalesce.js'
+import { historyStore, mirrorBlockTexts } from './history-store.js'
+import { flushTextEdit, rebaseTextEdit } from './text-edit-coalesce.js'
 import type { Command } from './types.js'
 import { bridgeBump } from '../data-version-bridge.js'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
@@ -62,7 +62,18 @@ export class RecordedLocalDataService implements LocalDataService {
   pickAttachments() { return this.raw.pickAttachments() }
   assetStorageStats() { return this.raw.assetStorageStats() }
   trashUnusedAssets() { return this.raw.trashUnusedAssets() }
-  renameAsset(relPath: string, newName: string) { return this.raw.renameAsset(relPath, newName) }
+  // A rename is a step (docs/plans/clones-pills-links.md): the typing so far
+  // is one before it, and the texts its links moved in are the baseline of
+  // the typing after it.
+  async renameAsset(relPath: string, newName: string) {
+    flushTextEdit()
+    const renamed = await this.raw.renameAsset(relPath, newName)
+    if (renamed.relPath === relPath) return renamed
+    mirrorBlockTexts(renamed.touched, rebaseTextEdit)
+    push({ kind: 'renameAsset', from: relPath, to: renamed.relPath, blocks: renamed.touched.map((t) => t.id) }, null)
+    bridgeBump(renamed.touched.map((t) => `block:${t.id}`))
+    return renamed
+  }
   openAsset(relPath: string) { return this.raw.openAsset(relPath) }
   revealAsset(relPath: string) { return this.raw.revealAsset(relPath) }
   getAssetWidth(blockId: string, path: string) { return this.raw.getAssetWidth(blockId, path) }
@@ -386,6 +397,7 @@ export class RecordedLocalDataService implements LocalDataService {
   renameTag(oldName: string, newName: string) { return this.raw.renameTag(oldName, newName) }
   listTagColors() { return this.raw.listTagColors() }
   listTaggedBlocks() { return this.raw.listTaggedBlocks() }
+  listFileNodes() { return this.raw.listFileNodes() }
   // Choosing a colour is outside undo (docs/plans/tag-colours.md), like a pin.
   async setTagColor(tagId: string, color: string) {
     const before = (await this.raw.listTagColors()).find(c => c.tagId === tagId)?.color

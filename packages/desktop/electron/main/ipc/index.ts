@@ -9,11 +9,12 @@
 // unchanged.
 
 import { dialog, ipcMain, nativeTheme, shell } from 'electron'
-import { isThemePreference } from '@aleph/shared'
+import { isThemePreference, type RenamedAsset } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, unusedAssetFiles } from '../services/assets.js'
+import { relinkAsset } from '../services/asset-links.js'
 import { AppError } from '../services/context.js'
 import {
   adoptWorkspace,
@@ -138,15 +139,14 @@ export function registerIpc(deps: IpcDeps): void {
     for (const file of files) await shell.trashItem(file)
     return files.length
   })
-  ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string) => {
+  ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string): RenamedAsset => {
     const dir = deps.getWorkspaceDir()
     if (dir === null) throw AppError.invalidInput('No workspace is open')
     const renamed = renameAsset(dir, relPath, newName)
-    // A resized width follows its file: the key is (block, path).
-    if (renamed.relPath !== relPath) {
-      deps.getCtx()?.db.prepare('UPDATE asset_widths SET path = ? WHERE path = ?').run(renamed.relPath, relPath)
-    }
-    return renamed
+    // Every link to the file follows it, and its widths (./services/asset-links.ts).
+    const ctx = deps.getCtx()
+    const touched = ctx !== null ? relinkAsset(ctx, relPath, renamed.relPath) : []
+    return { ...renamed, touched }
   })
   ipcMain.handle('aleph:open_asset', (_e, relPath: string) => {
     const file = requireAsset(deps, relPath)

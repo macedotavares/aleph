@@ -58,8 +58,9 @@ import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolv
 import { getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
-import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeFileLink, textToContent } from '../lib/render-links.js'
+import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, withFileNodes } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
+import { chipPageId } from '../lib/file-nodes.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { useAutoRenamePills } from '../hooks/useAutoRenamePills.js'
 import { usePillModeEditor } from '../hooks/usePillModeEditor.js'
@@ -1892,7 +1893,9 @@ export function OutlineItem({
   useEffect(() => {
     setEditorLiveContent(null)
   }, [liveBlockContent])
-  const attachmentsContent = editorLiveContent ?? liveBlockContent
+  // A mention of a file node reads as its file, so its figure shows as
+  // every other place of the file does (docs/plans/clones-pills-links.md).
+  const attachmentsContent = withFileNodes(editorLiveContent ?? liveBlockContent)
   const soleFile = parseSoleFileLink(attachmentsContent)
   const soleImage = soleFile !== null && isImageFileName(soleFile.path) ? soleFile : null
   const toggleChip = useCallback(
@@ -1946,8 +1949,9 @@ export function OutlineItem({
       void localDataService.openAsset(path)
     }
   }
-  // A renamed file: persist the row through the editor's input path and
-  // carry the per-path toggle to the new path.
+  // A renamed file: the main process moved its links, this row's among them
+  // (docs/plans/clones-pills-links.md); carry the per-path toggle to the new
+  // path.
   const onChipRenamed = useCallback(
     (renamed: ChipRenameResult | null) => {
       if (renamed === null) return
@@ -1958,9 +1962,8 @@ export function OutlineItem({
         next.delete(renamed.from)
         return next
       })
-      divRef.current?.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }))
     },
-    [divRef],
+    [],
   )
   const renameChip = useCallback(
     (chip: HTMLElement) => {
@@ -1998,11 +2001,11 @@ export function OutlineItem({
         return
       }
       void (async () => {
-        await localDataService.updateBlock(item.block.id, removeFileLink(attachmentsContent, path), null)
+        await localDataService.updateBlock(item.block.id, removeAttachmentLink(editorLiveContent ?? liveBlockContent, path), null)
         bump([`block:${item.block.id}`, `children:${parentBlockId}`])
       })()
     },
-    [divRef, attachmentsContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
+    [divRef, editorLiveContent, liveBlockContent, item.block.id, parentBlockId, bump, soleImage?.path, children.length, blockNote, onDeleteRow],
   )
   removeLinkRef.current = removeLink
 
@@ -2459,6 +2462,8 @@ export function OutlineItem({
   }, [rowGestures, onHoist])
 
   const menuChipRef = useRef<HTMLElement | null>(null)
+  // The page the menu's chip opens, when a file node holds its file.
+  const [menuChipPage, setMenuChipPage] = useState<string | null>(null)
   const handleRowContextMenu = useCallback((e: ReactMouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     menuRowRef.current = e.currentTarget
@@ -2468,12 +2473,13 @@ export function OutlineItem({
     setMenuPill(pill && !isVirtualPill && divRef.current?.contains(pill) ? pill : null)
     const chip = e.target instanceof Element ? e.target.closest<HTMLElement>('.file-chip[data-file-path]') : null
     menuChipRef.current = chip && divRef.current?.contains(chip) ? chip : null
+    setMenuChipPage(menuChipRef.current ? chipPageId(menuChipRef.current, item.block.id) : null)
     setMenuPos({ x: e.clientX, y: e.clientY })
     setMenuMultiTagIds(selectedTagTargets(rowKey, selectedIds))
     const batch =
       selectedIds.size > 1 && selectedIds.has(rowKey) ? selectionActionsRef.current?.selectedBlockIds() ?? [] : []
     setMenuBatch(batch.length > 1 ? batch : null)
-  }, [rowKey, selectedIds, isVirtualPill, divRef])
+  }, [rowKey, selectedIds, isVirtualPill, divRef, item.block.id])
   const closeMenu = useCallback(() => setMenuPos(null), [])
   // `move to…` needs a placement to move: a property value has none, and
   // protected blocks stay where they are.
@@ -2502,6 +2508,13 @@ export function OutlineItem({
     extraItems: menuChipRef.current
       ? [
           ...(menuExtras ?? []),
+          // The file's page, when a node holds it (docs/plans/clones-pills-links.md).
+          ...(menuChipPage !== null
+            ? [{
+                label: isImageFileName(menuChipRef.current.dataset['filePath'] ?? '') ? 'Open image page' : 'Open file page',
+                onSelect: () => onHoist(menuChipPage, []),
+              }]
+            : []),
           {
             label: 'Rename file…',
             onSelect: () => {

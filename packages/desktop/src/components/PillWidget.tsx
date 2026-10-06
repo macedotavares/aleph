@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
-import { renderLinksHTML } from '../lib/render-links.js'
+import { parseSoleFileLink, renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
 import { isModKey } from '../lib/keys.js'
@@ -352,6 +352,9 @@ export function PillWidget({
         contentEditable={false}
         data-selected={slot === 'selected' ? 'true' : undefined}
         data-tinted={tint !== undefined ? '' : undefined}
+        // A clone of a file node is the file's chip, with no pill around it
+        // (docs/plans/clones-pills-links.md).
+        data-chip={parseSoleFileLink(content) !== null ? '' : undefined}
         style={tint !== undefined ? ({ '--pill-tint': tint } as CSSProperties) : undefined}
         dangerouslySetInnerHTML={{ __html: renderLinksHTML(content) }}
       />

@@ -42,7 +42,7 @@ describe('renderEditorHtml', () => {
   it('emits a pill span for an inline link', () => {
     const html = renderEditorHtml('[[id:abc-123][My Block]]')
     expect(html).toBe(
-      `<span class="inline-link" data-link-id="abc-123" contenteditable="false">My Block</span>${ZWSP}`,
+      `<span class="inline-link" contenteditable="false" data-link-id="abc-123">My Block</span>${ZWSP}`,
     )
   })
 

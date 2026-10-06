@@ -543,8 +543,19 @@ that holds pills or chips puts their canonical syntax on the clipboard
   opens, ephemeral; a sole image's figure is open by default. Any other
   file's chip opens it in the OS default app. A double-click, or the row
   menu's "Rename file…", edits the chip's label in place — stem selected,
-  extension kept — renaming the file in `assets/` and the link with it,
-  the resized width following.
+  extension kept — renaming the file in `assets/` and every link to it,
+  in any block (a mention's label too), the resized width following; a
+  name already taken takes the next free one, and one undo names the file
+  back with its links.
+- **A file node** is a row whose whole text is one file link: an image
+  row, a file row. A mention of it draws as its chip, the same chip, and
+  the same figure, as every other place the file shows, while the file
+  keeps `[[id:…]]`, so the node's References list it. A clone of it is
+  its chip with no pill around it, selected as a chip is. Its page opens
+  with Cmd+. on a selected chip or the chip's "Open image page" (or "Open
+  file page"): the title is the file's name as plain text, its extension
+  quieter and out of reach, the image under it (or the file's chip, which
+  opens it), and typing a new name over the title renames the file.
 - **The figure** is one rendering everywhere: height capped until resized,
   the pointer a magnifier — a click anywhere on the image opens the
   frosted lightbox (Esc or a click closes it) — and on hover, Show in

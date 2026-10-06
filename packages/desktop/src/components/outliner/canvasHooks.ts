@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { chipPageId } from '../../lib/file-nodes.js'
 import { LIBRARY_BLOCK_ID, generateKeyBetween, type TaskState } from '@aleph/shared'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
@@ -1029,6 +1030,15 @@ export function useOutlinerShortcuts(
     }
 
     function hoistFocused() {
+      // A selected chip opens its file's page, as a jump: no trail, as a
+      // pill's click (docs/plans/clones-pills-links.md).
+      const active = document.activeElement
+      const chip = active instanceof HTMLElement ? active.querySelector<HTMLElement>('.file-chip[data-selected="true"]') : null
+      const page = chip ? chipPageId(chip, active instanceof HTMLElement ? active.dataset['blockId'] : undefined) : null
+      if (chip && page) {
+        ctxRef.current.onHoistFocused(page, null, chip)
+        return
+      }
       const row = ensureFocusedRow()
       if (!row) return
       const blockId = row.dataset.rowBlockId

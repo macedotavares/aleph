@@ -58,7 +58,10 @@ const api = {
     ipcRenderer.invoke('aleph:pick_attachments'),
   assetStorageStats: (): Promise<unknown> => ipcRenderer.invoke('aleph:asset_storage_stats'),
   trashUnusedAssets: (): Promise<number> => ipcRenderer.invoke('aleph:trash_unused_assets'),
-  renameAsset: (relPath: string, newName: string): Promise<{ relPath: string; fileName: string }> =>
+  renameAsset: (
+    relPath: string,
+    newName: string,
+  ): Promise<{ relPath: string; fileName: string; touched: Array<{ id: string; content: string }> }> =>
     ipcRenderer.invoke('aleph:rename_asset', relPath, newName),
   openAsset: (relPath: string): Promise<void> => ipcRenderer.invoke('aleph:open_asset', relPath),
   revealAsset: (relPath: string): Promise<void> => ipcRenderer.invoke('aleph:reveal_asset', relPath),

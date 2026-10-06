@@ -4,6 +4,15 @@ import type { RelabelReceipt, AddedTag, FieldAddress, SetTagTaskResult, TaskBoxC
 // without further reads. Replay uses the raw (non-recording) data service.
 export type Command =
   | {
+      // An attachment's file renamed, and every link to it with it
+      // (docs/plans/clones-pills-links.md): undo renames it back. `blocks`
+      // are the texts the links moved in, for the mark.
+      kind: 'renameAsset'
+      from: string
+      to: string
+      blocks: string[]
+    }
+  | {
       kind: 'updateBlock'
       blockId: string
       before: string

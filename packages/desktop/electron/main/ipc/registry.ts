@@ -19,6 +19,7 @@ import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
+import * as assetLinks from '../services/asset-links.js'
 import * as tagExtends from '../services/tag-extends.js'
 import * as tagTasks from '../services/tag-tasks.js'
 import * as adhoc from '../services/adhoc-properties.js'
@@ -74,6 +75,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
   list_tagged_blocks: c => tagColors.listTaggedBlocks(c),
+  list_file_nodes: c => assetLinks.listFileNodes(c),
   set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),

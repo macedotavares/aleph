@@ -16,6 +16,7 @@ import {
   UNTITLED_SEARCH_LABEL,
   codeTitle,
   findBacktickSpans,
+  formatOrgFileLink,
   isImageFileName,
   readInline,
   unescapeOrgLabel,
@@ -25,6 +26,7 @@ import {
 } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { IS_MAC } from './keys.js'
+import { fileNodeOf } from './file-nodes.js'
 
 /** A URL link's tooltip: a plain click edits it, so say how it opens. */
 export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl-click to open'
@@ -374,9 +376,53 @@ export function renderLinksHTML(content: string): string {
       if (t.type === 'text') return linkifyTextToHtml(t.value)
       if (t.type === 'code') return inlineCodeHtml(t.value, t.mark)
       if (t.type === 'file') return fileChipHtml(t.path, t.label)
-      return `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(t.id)}">${escapeHtml(t.label)}</span>`
+      return linkHtml(t.id, t.label)
     })
     .join('')
+}
+
+/**
+ * One `[[id:…]]` link as drawn: a pill, or, when it names a file node, that
+ * file's chip, carrying the link's id so it is written back as the link
+ * (docs/plans/clones-pills-links.md).
+ */
+export function linkHtml(id: string, label: string): string {
+  const node = fileNodeOf(id)
+  if (node !== undefined) return fileChipHtml(node.path, node.label, id)
+  return `<span class="inline-link" contenteditable="false" data-link-id="${escapeHtml(id)}">${escapeHtml(label)}</span>`
+}
+
+/**
+ * `content` with each mention of a file node read as that node's file link:
+ * what a row's figures are drawn from, so a mention of an image shows the
+ * image as every other place of it does. Read only: it is never written.
+ */
+export function withFileNodes(content: string): string {
+  if (!content.includes('[[id:')) return content
+  let changed = false
+  const pieces = contentPieces(content).map((p): InlinePiece => {
+    if (p.kind !== 'raw' || !p.text.startsWith('[[id:')) return p
+    const node = fileNodeOf(p.text.slice(5, p.text.indexOf(']')))
+    if (node === undefined) return p
+    changed = true
+    return { kind: 'raw', text: formatOrgFileLink(node.path, node.label) }
+  })
+  return changed ? writeInline(pieces) : content
+}
+
+/**
+ * `content` with its first attachment of the file at `path` taken out: a
+ * `[[file:…]]` link, or a mention of a file node holding that file. The
+ * figure's Delete, on the text as stored.
+ */
+export function removeAttachmentLink(content: string, path: string): string {
+  if (content.includes(`[[file:${path}][`)) return removeFileLink(content, path)
+  const pieces = contentPieces(content)
+  const at = pieces.findIndex(
+    (p) => p.kind === 'raw' && p.text.startsWith('[[id:') && fileNodeOf(p.text.slice(5, p.text.indexOf(']')))?.path === path,
+  )
+  if (at < 0) return content
+  return writeInline(pieces.filter((_, i) => i !== at)).replace(/  +/g, ' ').trim()
 }
 
 /**
@@ -400,11 +446,13 @@ export function assetUrl(relPath: string): string {
 /** An attachment drawn in text: a chip with the file's name, and a small
  * thumbnail when it is an image (docs/plans/attachments.md). Atomic in the
  * editor, as a pill is. */
-export function fileChipHtml(path: string, label: string): string {
+export function fileChipHtml(path: string, label: string, linkId?: string): string {
   const thumb = isImageFileName(path)
     ? `<img class="file-chip-thumb" src="${escapeHtml(assetUrl(path))}" alt="" draggable="false">`
     : ''
-  return `<span class="file-chip" contenteditable="false" data-file-path="${escapeHtml(path)}">${thumb}<span class="file-chip-label">${escapeHtml(label)}</span></span>`
+  // A mention of a file node is the node's chip, and keeps the link's id.
+  const link = linkId === undefined ? '' : ` data-link-id="${escapeHtml(linkId)}"`
+  return `<span class="file-chip" contenteditable="false" data-file-path="${escapeHtml(path)}"${link}>${thumb}<span class="file-chip-label">${escapeHtml(label)}</span></span>`
 }
 
 /**

@@ -60,6 +60,8 @@ import { TagAutocomplete } from './AutocompletePopups.js'
 import { BlockMenu } from './BlockMenu.js'
 import { BlockTagInput } from './BlockTagInput.js'
 import { CodeBlockTools } from './CodeBlockTools.js'
+import { FileNodeBody, FileNodeTitle } from './FileNodePage.js'
+import { parseSoleFileLink } from '../lib/render-links.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
@@ -95,6 +97,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   onRelocated: (destinationId: string) => void
 }, forwardedRef: React.ForwardedRef<HTMLDivElement>) {
   const { block } = useBlock(blockId)
+  // A file node (an image row, a file row) titles its page with the file's name.
+  const fileTitle = block && (block.kind ?? null) === null ? parseSoleFileLink(block.content) : null
   const ref = useRef<HTMLDivElement>(null)
   const { bump } = useDataVersion()
   const ctx = useOutlinerContext()
@@ -575,6 +579,13 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         ].filter(Boolean).join(' ')}
       >
         {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
+        {fileTitle !== null ? (
+          // A file node's page: the file's name as its title
+          // (docs/plans/clones-pills-links.md). Its own element, carrying no
+          // block id, so nothing that writes the block's text into its
+          // editors reaches it, and the title's editor effects find no ref.
+          <FileNodeTitle path={fileTitle.path} />
+        ) : (
         <div
           ref={ref}
           className="hoist-title"
@@ -608,6 +619,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
             linkifyAfterInput(e.currentTarget, { wrapAll: true })
           }}
         />
+        )}
         {isCode && (
           <CodeBlockTools
             blockId={blockId}
@@ -619,6 +631,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           />
         )}
       </BlockTitleText>
+      {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}
       {otherNames.length > 0 && (
         // The node's other names (docs/plans/other-names.md); a click opens
         // the editor under the line.

@@ -163,6 +163,10 @@ first; `assets/` is created inside it.
    chip's single click waits out the double-click window so a rename
    never flickers the figure. A rename is one row edit to undo; the
    file on disk keeps its new name, as the bytes sit outside history.
+   Revised 2026-10-06 ([`clones-pills-links.md`](./clones-pills-links.md)):
+   that undo left the link naming a file that was gone. A rename now moves
+   every link to the file, in any block, and is its own undo step, which
+   renames the file back.
 
 2. **A2 — the hands** (✅ shipped 2026-10-02). A file dragged from the
    OS drops onto a row at the pointer's caret, through the paste path

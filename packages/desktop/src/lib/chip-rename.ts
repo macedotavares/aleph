@@ -2,9 +2,10 @@
 // menu's "Rename file…". The chip's own label becomes editable in place —
 // no popup, the chip is the editor — with the stem selected, Enter or blur
 // committing and Escape restoring. The commit renames the file on disk
-// (`renameAsset`, which keeps the extension and suffixes collisions) and
-// rewrites this chip's path, label and thumbnail; the caller persists the
-// row through the editor's input path and migrates any per-path UI state.
+// (`renameAsset`, which keeps the extension and suffixes collisions), and
+// the main process moves every link to it, in this row and any other, as
+// one undo step (docs/plans/clones-pills-links.md); the open editors show
+// the new text. The caller migrates any per-path UI state.
 
 import { localDataService } from '../services/local-data-service.js'
 import { assetUrl } from './render-links.js'
@@ -30,6 +31,7 @@ export function beginChipRename(
   const cleanup = () => {
     label.removeEventListener('keydown', onKeyDown)
     label.removeEventListener('blur', onBlur)
+    label.removeEventListener('input', keepInput)
     label.contentEditable = 'false'
     delete chip.dataset['renaming']
   }
@@ -76,9 +78,12 @@ export function beginChipRename(
     }
   }
   const onBlur = () => commit()
+  // The name being typed is no edit of the row: the rename is the step.
+  const keepInput = (e: Event) => e.stopPropagation()
 
   label.addEventListener('keydown', onKeyDown)
   label.addEventListener('blur', onBlur)
+  label.addEventListener('input', keepInput)
   label.focus()
 
   // Select the stem, so typing replaces the name and keeps the extension.

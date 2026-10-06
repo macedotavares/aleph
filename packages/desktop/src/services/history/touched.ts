@@ -34,6 +34,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'renameTag':
         blocks.add(c.blockId)
         break
+      case 'renameAsset':
+        for (const id of c.blocks) blocks.add(id)
+        break
       case 'createPlacement':
       case 'removePlacement':
         // A placement put back gets a new id, so its block names the row.

@@ -1,5 +1,7 @@
 import type {
+  FileNode,
   RelabelReceipt,
+  RenamedAsset,
   TaggedBlock,
   AssetStorageStats,
   SetTagTaskResult,
@@ -171,6 +173,8 @@ export interface LocalDataService {
   listTagColors(): Promise<TagColor[]>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
   listTaggedBlocks(): Promise<TaggedBlock[]>
+  /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
+  listFileNodes(): Promise<FileNode[]>
   setTagColor(tagId: string, color: string): Promise<void>
   /** The tags a tag extends and the tags below it (T7). */
   getTagExtends(tagId: string): Promise<TagExtends>
@@ -291,8 +295,8 @@ export interface LocalDataService {
   assetStorageStats(): Promise<AssetStorageStats>
   /** Move every unused attachment to the OS trash; how many went (A3). */
   trashUnusedAssets(): Promise<number>
-  /** Rename an attachment's file; the caller rewrites the link (A2). */
-  renameAsset(relPath: string, newName: string): Promise<SavedAsset>
+  /** Rename an attachment's file; every link to it follows, in any block. */
+  renameAsset(relPath: string, newName: string): Promise<RenamedAsset>
   /** Open an attachment in its OS default app (A2). */
   openAsset(relPath: string): Promise<void>
   /** Show an attachment in the system's file manager (A2). */
@@ -370,6 +374,7 @@ class ElectronLocalDataService implements LocalDataService {
   renameTag(oldName: string, newName: string) { return ipc.renameTag(oldName, newName) }
   listTagColors() { return ipc.listTagColors() }
   listTaggedBlocks() { return ipc.listTaggedBlocks() }
+  listFileNodes() { return ipc.listFileNodes() }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }

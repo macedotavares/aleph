@@ -19,6 +19,7 @@ import {
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
 import { TagColorsProvider } from './contexts/TagColorsContext.js'
 import { LinkTints } from './components/LinkTints.js'
+import { FileNodesProvider } from './contexts/FileNodesContext.js'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { localDataService } from './services/local-data-service.js'
@@ -659,6 +660,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     <NavigationProvider>
       <PropertyDefinitionsProvider>
       <TagColorsProvider>
+      <FileNodesProvider>
       <LinkTints />
       <div
         ref={layoutRef}
@@ -690,6 +692,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           </div>
         </main>
       </div>
+      </FileNodesProvider>
       </TagColorsProvider>
       </PropertyDefinitionsProvider>
     </NavigationProvider>

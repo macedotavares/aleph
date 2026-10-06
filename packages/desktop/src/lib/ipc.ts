@@ -1,5 +1,7 @@
 import type {
+  FileNode,
   RelabelReceipt,
+  RenamedAsset,
   TaggedBlock,
   AssetStorageStats,
   SavedAsset,
@@ -81,7 +83,7 @@ declare global {
       pickAttachments(): Promise<SavedAsset[]>
       assetStorageStats(): Promise<AssetStorageStats>
       trashUnusedAssets(): Promise<number>
-      renameAsset(relPath: string, newName: string): Promise<SavedAsset>
+      renameAsset(relPath: string, newName: string): Promise<RenamedAsset>
       openAsset(relPath: string): Promise<void>
       revealAsset(relPath: string): Promise<void>
       pickExistingWorkspace(): Promise<string | null>
@@ -135,8 +137,8 @@ export async function trashUnusedAssets(): Promise<number> {
   return window.aleph.trashUnusedAssets()
 }
 
-/** Rename an attachment's file; the caller rewrites the link (A2). */
-export async function renameAsset(relPath: string, newName: string): Promise<SavedAsset> {
+/** Rename an attachment's file; every link to it follows (docs/plans/clones-pills-links.md). */
+export async function renameAsset(relPath: string, newName: string): Promise<RenamedAsset> {
   return window.aleph.renameAsset(relPath, newName)
 }
 
@@ -481,6 +483,11 @@ export async function removeTag(blockId: string, tag: string): Promise<TaskBoxCh
 /** Every live tag's colour (docs/plans/tag-colours.md). */
 export async function listTagColors(): Promise<TagColor[]> {
   return invoke<TagColor[]>('list_tag_colors')
+}
+
+/** Every file node: a block whose whole text is one file link (docs/plans/clones-pills-links.md). */
+export async function listFileNodes(): Promise<FileNode[]> {
+  return invoke<FileNode[]>('list_file_nodes')
 }
 
 /** Every live block that carries a tag, with its tags (docs/plans/clones-pills-links.md). */
