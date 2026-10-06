@@ -4149,18 +4149,72 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 }
 
 .link-label-editor {
-  /* "Edit label" under a link pill. Paint from `.overlay-surface`. */
+  /* "Edit label" under a link pill. Paint from `.overlay-surface`. The
+     names editor's measures: 8px around, 6px between, a field at full
+     width. */
   z-index: 1000;
-  min-width: 220px;
-  padding: 4px;
+  min-width: 260px;
+  max-width: 340px;
+  padding: var(--space-4);
+}
+
+.link-label-editor-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.link-label-field {
+  position: relative;
+  display: flex;
+}
+
+.link-label-field .input {
+  /* No width of its own: the popover sizes from its floor. */
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+/* Room for the reset button while it shows. */
+.link-label-field:has(.link-label-reset) .input {
+  padding-right: 32px;
+}
+
+.link-label-reset {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  margin: auto 0;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.link-label-reset:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.link-label-reset .icon {
+  font-size: var(--icon-sm);
 }
 
 /* Under the label's field, when the label is none of the target's names. */
 .link-label-editor-as-name {
   display: block;
   width: 100%;
-  margin-top: 4px;
-  padding: 4px 8px;
+  /* Its text lines up with the field's. */
+  padding: 4px calc(var(--space-4) + 1px);
   background: none;
   border: none;
   border-radius: var(--radius-sm);

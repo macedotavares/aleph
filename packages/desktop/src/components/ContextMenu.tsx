@@ -28,7 +28,7 @@ interface ContextMenuProps {
 let closeOpenMenu: (() => void) | null = null
 
 // Generic right-click / contextual popup primitive. Portals to <body>,
-// closes on outside-mousedown or Escape, and clamps within the viewport
+// closes on outside-mousedown, Escape or a scroll outside it, and clamps within the viewport
 // after measuring its own size on first paint. It grows from (x, y), wherever
 // the clamp put it, and leaves back towards it.
 export function ContextMenu({ x, y, onClose, children, className, anchorRef }: ContextMenuProps) {
@@ -84,7 +84,10 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef }: C
         onClose()
       }
     }
-    function onScroll() {
+    // The page moving under the menu closes it; the menu's own list
+    // scrolling doesn't (a code block's languages, TASKS.md 2026-10-06).
+    function onScroll(e: Event) {
+      if (e.target instanceof Node && ref.current?.contains(e.target)) return
       onClose()
     }
     // Capture phase: triggers and rows stop mousedown propagation (to keep

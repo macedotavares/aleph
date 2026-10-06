@@ -29,12 +29,15 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Outliner
 
-- [ ] [BUG] Scrolling the language list of a code block closes it. Filed 2026-10-06, from the Inbox.
+- [x] [BUG] Scrolling the language list of a code block closes it. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: the list is a `ContextMenu` (`CodeBlockTools.tsx`), and `ContextMenu` closes on any scroll in the window, heard in the capture phase (`ContextMenu.tsx:87–95`), its own list's scroll included. A scroll inside the menu should leave it open; every menu long enough to scroll has the same trap.
-- [ ] [IMPROVEMENT] The Edit label popover's padding: too small and uneven between the surface's edge and the field, and far too big on the right. Filed 2026-10-06, from the Inbox.
+  Status: fixed 2026-10-06. A menu now closes on a scroll outside it alone, so its own list scrolls (`ContextMenu`, every menu long enough to scroll). Checked in the packaged app: the language list scrolled 109px and stayed open, and a scroll of the page still closes it.
+- [x] [IMPROVEMENT] The Edit label popover's padding: too small and uneven between the surface's edge and the field, and far too big on the right. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: `.link-label-editor` pads 4px around a field that keeps its own width inside a popover at least 220px wide, which is probably the gap on the right. Other names (2026-10-06) added "Add as another name" under the field; the fix covers it too.
-- [ ] [IMPROVEMENT] A reset icon in the Edit label popover that puts the label back to the linked node's text. Split from the entry above, filed 2026-10-06.
+  Status: fixed 2026-10-06. The names editor's measures: 8px around, 6px between, the field at the popover's full width, so the gap on the right is gone, and "Add as another name" lines up with the field's text (design-system D48). Checked in the packaged app.
+- [x] [IMPROVEMENT] A reset icon in the Edit label popover that puts the label back to the linked node's text. Split from the entry above, filed 2026-10-06.
   Claude, 2026-10-06, filing: clearing the field does it today ("empty means the target's text"), with nothing on screen saying so; the icon makes it visible. With other names, the text it goes back to is the node's main name.
+  Status: shipped 2026-10-06. An arrow at the end of the field, shown while the label differs from the node's name, puts the name back in the field; Enter or a click elsewhere saves it, Escape keeps the label as it was. Checked in the packaged app; `link-label.spec.ts` passes.
 
 - [ ] [IMPROVEMENT] A bullet's click opens its row at once, so a second click that hoists catches the row halfway through opening, and the hoist's animation starts from there. It's noticeable. Make the row wait again, for a shorter time than before: a quick double-click hoists straight away; a slower one that still counts as a double-click gets the interrupted opening, hopefully rarely. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: this revisits U3b's "a click on a bullet collapses at once" (2026-10-05, `docs/plans/u3b-rows-undo-views.md`). The bullet used to wait 250 ms for a second press, and a row answered about 350 ms late; now it toggles on mouse-up, and a second press within 250 ms hoists. Any wait comes back on every single click, at its new length, and the double-clicks slower than the wait still see the interrupted opening. The number to pick is the wait. Another way to weigh first: keep the instant opening, and let the second press put the row back closed at once, with no animation, before the hoist starts; whether that jump reads worse than the interruption needs a look in the app.

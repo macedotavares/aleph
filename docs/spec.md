@@ -1587,7 +1587,10 @@ ends (blur, or the row going), from the text before the typing to the text
 after it, so a label the typing passes through is left alone; the app
 closing settles a rename still being typed. A custom label (right-click →
 "Edit label", or text selected before typing `@`) stays; clearing it, or
-setting it back to the target's text, makes it follow again. A label holding
+setting it back to the target's text, makes it follow again. While the label
+differs from the target's text, a reset button at the end of Edit label's
+field puts the text back in the field, which Enter or a click elsewhere
+saves. A label holding
 `]` is escaped the way Org escapes it, with a zero-width space.
 
 **Other names** (`docs/plans/other-names.md`). A node can go by more than

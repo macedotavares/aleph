@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
+import { Icon } from './Icon.js'
 import { useFocusWhenPlaced } from '../hooks/useFocusWhenPlaced.js'
 import { useOtherNames } from '../hooks/useOtherNames.js'
 
 // The field "Edit label" opens under a link pill. Enter or a click
 // elsewhere saves; Escape leaves the label as it was. Empty means "use the
-// target's text again" (see `useEditLinkLabel`). A label that is none of the
+// target's text again" (see `useEditLinkLabel`), and so does the reset
+// button in the field, shown while the label differs. A label that is none of the
 // target's names can become one of them, "Add as another name"
 // (docs/plans/other-names.md).
 export function LinkLabelEditor({
@@ -21,6 +23,8 @@ export function LinkLabelEditor({
   const { block: target, main, names } = useOtherNames(pill.dataset.linkId ?? '')
   const typed = value.trim()
   const offerName = target !== null && typed !== '' && typed !== main && !names.includes(typed)
+  // A label that isn't the target's name can go back to it.
+  const canReset = target !== null && main !== '' && typed !== main
   const inputRef = useRef<HTMLInputElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const valueRef = useRef(value)
@@ -49,26 +53,45 @@ export function LinkLabelEditor({
 
   return (
     <PortaledAutocomplete className="link-label-editor" anchorEl={pill}>
-      <div ref={bodyRef}>
-        <input
-          ref={inputRef}
-          type="text"
-          className="input"
-          aria-label="Link label"
-          value={value}
-          placeholder="the target's name"
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              finish(true)
-            } else if (e.key === 'Escape') {
-              e.preventDefault()
-              e.stopPropagation()
-              finish(false)
-            }
-          }}
-        />
+      <div ref={bodyRef} className="link-label-editor-body">
+        <div className="link-label-field">
+          <input
+            ref={inputRef}
+            type="text"
+            className="input"
+            aria-label="Link label"
+            value={value}
+            placeholder="the target's name"
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                finish(true)
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation()
+                finish(false)
+              }
+            }}
+          />
+          {canReset && (
+            // Back to the target's name, in the field: Enter or a click
+            // elsewhere saves it, Escape keeps the label as it was.
+            <button
+              type="button"
+              className="link-label-reset"
+              title={`Back to "${main}"`}
+              aria-label="Back to the target's name"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setValue(main)
+                inputRef.current?.focus()
+              }}
+            >
+              <Icon name="arrow_counterclockwise" size={16} />
+            </button>
+          )}
+        </div>
         {offerName && (
           <button
             type="button"
