@@ -874,7 +874,9 @@ body.outliner-dnd-active * {
   background: none;
   border: none;
   padding: 0;
-  color: var(--danger);
+  /* Neutral until the pointer is on it, so the chip under the pointer
+     doesn't flash red; the red says what a click there does. */
+  color: var(--ink-muted);
   cursor: pointer;
   display: none;
 }
@@ -888,7 +890,7 @@ body.outliner-dnd-active * {
 }
 
 .block-tag-remove:hover {
-  color: var(--danger-hover);
+  color: var(--danger);
 }
 
 /* Read-only variant: used inside suggestion rows, where the chip is a

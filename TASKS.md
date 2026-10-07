@@ -179,7 +179,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Styling
 
-- [ ] [IMPROVEMENT] A tag chip's × is a neutral colour until hovered. Filed 2026-10-07, from the Inbox.
+- [x] [IMPROVEMENT] A tag chip's × is a neutral colour until hovered. Filed 2026-10-07, from the Inbox.
+  Status: done 2026-10-07. With the pointer on the chip the × is `--ink-muted`, and it turns `--danger` only under the pointer, where it used to be red the moment the chip was hovered. Light and dark checked in the packaged app; `e2e/tag-chip.spec.ts` holds both colours. Design-system D27.
 - [x] [BUG] Maroon and Navy in dark mode are anything but. You know I followed Carbon's nomenclature, but they need adjusting. Filed 2026-10-07, from the Inbox.
   Claude, 2026-10-07, filing: in dark, `--tag-maroon` is `#fff1f1` (Carbon Red 10, a near-white pink) and `--tag-navy` is `#bae6ff` (Cyan 20, a pale sky), both in `tokens.css`. Carbon lifts its two darkest entries to its palest for dark. The fix is two hexes that read as a deep red and a deep blue on the dark surface, clear of red (`#fa4d56`), pink and blue (`#4589ff`), and still legible as a bullet and a chip's wash. Light stays as it is, and the file keeps the names.
   Status: done 2026-10-07. In dark, maroon is `#b05551` and navy `#4671b7`: a muted deep red and a muted deep blue, at the lightness of purple, teal and pink (the dark set's darkest, about 3:1 on the surface; Carbon's own deep reds and blues fall to 2.2:1), with a low chroma that keeps them apart from red, pink and blue. Checked as chips and bullets in the packaged app beside red, pink, magenta, blue, cyan, purple and teal. Light is unchanged. `tokens.css`, design-system's tag colours table.

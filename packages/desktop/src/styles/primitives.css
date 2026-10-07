@@ -295,7 +295,8 @@
    `TagChip` sets on itself (docs/plans/tag-colours.md). The wash is one
    token that both fills read, the resting background here and D27's hover
    layer below, so the two can't drift. Unset, the tint falls back to the
-   accent and the chip looks as it did. The cross stays `--danger`. */
+   accent and the chip looks as it did. The cross is neutral ink, red under
+   the pointer (outliner.css). */
 .block-tag {
   --tag-wash: color-mix(in oklab, var(--tag-tint, var(--accent)) var(--tag-wash-mix), var(--surface));
   background: var(--tag-wash);

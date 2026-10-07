@@ -43,6 +43,21 @@ test('on hover the cross sits outside the fill, and the chip keeps its width', a
     const box = (await cross.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(hovered.chip.x + look.fillLeft + 0.5)
     expect(look.underline).toBe('none')
+
+    // The cross is neutral ink while the chip is hovered, and red under the
+    // pointer (2026-10-07).
+    const colourOf = (token: string) => page.evaluate((t) => {
+      const probe = document.createElement('span')
+      probe.style.color = `var(${t})`
+      document.body.appendChild(probe)
+      const c = getComputedStyle(probe).color
+      probe.remove()
+      return c
+    }, token)
+    const crossColour = () => cross.evaluate((el) => getComputedStyle(el).color)
+    expect(await crossColour()).toBe(await colourOf('--ink-muted'))
+    await cross.hover()
+    await expect.poll(crossColour).toBe(await colourOf('--danger'))
   } finally {
     await ws.close()
   }
