@@ -1148,7 +1148,8 @@ in it is not written: a day survives with children, a note, tags, values, or
 a link to it.
 
 - **Today's node** is made when the app opens, and the app opens on it.
-  Choosing another opening view is not built.
+  Today is the date on the user's clock, in local time, wherever the app
+  reads it. Choosing another opening view is not built.
 - **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September",
   and "Today, Friday, 25 September" for today.
 - **Moving about**: "Previous day", "Today" and "Next day" on a day, and a
@@ -1166,10 +1167,8 @@ a link to it.
 - Calendar levels take no checkbox, appear in no search results and have no
   title menu.
 
-Today's node is chosen by the UTC date while its title reads local time, so
-the two disagree near midnight; that is filed as a bug. Not built: natural
-language dates, a continuous-scroll calendar, and datetree names Emacs can
-capture into.
+Not built: natural language dates, a continuous-scroll calendar, and
+datetree names Emacs can capture into.
 
 ### 6.5 Schema
 

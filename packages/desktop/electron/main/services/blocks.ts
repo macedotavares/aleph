@@ -3272,7 +3272,7 @@ export function getOrCreateToday(ctx: Ctx): CalendarPath {
   const now = nowMs()
 
   // Get current date
-  const today = chronoToday()
+  const today = localToday()
   const yearStr = String(today[0])
   const monthStr = monthName(today[1])
   const dayStr = String(today[2])
@@ -3297,7 +3297,7 @@ export function getOrCreateToday(ctx: Ctx): CalendarPath {
  */
 export function peekToday(ctx: Ctx): CalendarPath | null {
   const { db } = ctx
-  const today = chronoToday()
+  const today = localToday()
   const yearStr = String(today[0])
   const monthStr = monthName(today[1])
   const dayStr = String(today[2])
@@ -3351,30 +3351,12 @@ export function getOrCreateDate(
 }
 
 /**
- * Today as `[year, month, day]`, derived from the Unix timestamp — i.e. in
- * **UTC**, not local time. Keep it that way: switching to local time would
- * move the day block a user lands on near midnight, and every day block
- * already on disk was created against this basis.
- *
- * The conversion is Howard Hinnant's `civil_from_days`.
+ * Today as `[year, month, day]` on the user's clock (local time), the date
+ * the day's title, the Today button and search's `today` read.
  */
-function chronoToday(): [number, number, number] {
-  // Use system time to get today's date
-  const now = Math.trunc(Date.now() / 1000)
-  // Simple date calculation from Unix timestamp
-  const daysSinceEpoch = Math.trunc(now / 86400)
-  const z = daysSinceEpoch + 719468
-  const era = Math.trunc((z >= 0 ? z : z - 146096) / 146097)
-  const doe = z - era * 146097
-  const yoe = Math.trunc(
-    (doe - Math.trunc(doe / 1460) + Math.trunc(doe / 36524) - Math.trunc(doe / 146096)) / 365,
-  )
-  const y = yoe + era * 400
-  const doy = doe - (365 * yoe + Math.trunc(yoe / 4) - Math.trunc(yoe / 100))
-  const mp = Math.trunc((5 * doy + 2) / 153)
-  const d = doy - Math.trunc((153 * mp + 2) / 5) + 1
-  const m = mp < 10 ? mp + 3 : mp - 9
-  return [m <= 2 ? y + 1 : y, m, d]
+function localToday(): [number, number, number] {
+  const now = new Date()
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
 }
 
 /** `depth`: 1 for a year, 2 for a month, 3 for a day. */
