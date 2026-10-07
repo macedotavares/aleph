@@ -151,5 +151,9 @@ describe('a kept walk', () => {
     expect(dayWalks(w.ctx, ...w.day)[0]!.kept?.block.id).toBe(trail)
     trashBlock(w.ctx, trail)
     expect(walksTo(w.ctx, D)[0]!.kept).toBeNull()
+    // Kept again, after an undo: the live trail.
+    const again = createBlock(w.ctx, 'Why D', null, HOME, generateKeyBetween('a9', null)).block.id
+    rememberKeptWalk(w.ctx, { key: walk.key, end: D, trailId: again })
+    expect(walksTo(w.ctx, D)[0]!.kept?.block.id).toBe(again)
   })
 })

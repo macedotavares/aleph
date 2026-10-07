@@ -68,20 +68,22 @@ function show(
   end: string,
   keptWalks: KeptWalk[],
 ): ShownWalk | null {
-  const k = keptWalks.find(x => x.key === walk.key && x.end === end)
-  const rows = getBlockRows(ctx, [...steps.map(s => s.block), ...(k !== undefined ? [k.trailId] : [])])
+  // Every trail kept from it, the latest first: a trashed one reads as unkept.
+  const trails = keptWalks.filter(x => x.key === walk.key && x.end === end).map(x => x.trailId)
+  const rows = getBlockRows(ctx, [...steps.map(s => s.block), ...trails])
   const shown = steps.flatMap(s => {
     const row = rows.get(s.block)
     return row === undefined ? [] : [{ block: s.block, at: s.at, stop: s.stop, row }]
   })
   if (!shown.some(s => s.stop)) return null
+  const trail = trails.find(id => rows.has(id))
   return {
     key: walk.key,
     at: walk.at,
     end,
     steps: shown,
     made: walk.endings.length > 0,
-    kept: k !== undefined ? (rows.get(k.trailId) ?? null) : null,
+    kept: trail !== undefined ? rows.get(trail)! : null,
   }
 }
 

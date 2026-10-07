@@ -1,8 +1,9 @@
 // Making and unmaking trails (TR1, docs/plans/trails.md), and choosing the
 // workspace's trail tag, each one undo step. Every surface goes through
-// here: the row menu's entries, Settings › Trails, and later Keep (TR3).
+// here: the row menu's entries, Settings › Trails, and Keep (TR3).
 
-import { TRAIL_KIND, type TrailTag } from '@aleph/shared'
+import { TRAIL_KIND, generateKeyBetween, type BlockWithPlacement, type ShownWalk, type TrailTag } from '@aleph/shared'
+import { blockTitleText } from '../lib/render-links.js'
 import { historyStore } from './history/index.js'
 import { localDataService } from './local-data-service.js'
 
@@ -41,4 +42,43 @@ export async function chooseTrailTag(tag: TrailTag | null): Promise<void> {
     await localDataService.setTrailTag(tag?.tagId ?? null)
     for (const id of trails) await localDataService.addTag(id, tag!.name)
   }, tag?.tagId ?? before?.tagId ?? null)
+}
+
+/**
+ * Keep a walk as a trail (TR3): a row at the end of the day the walk
+ * started, made if needed, named as the node it ends at (its plain text: a
+ * row that is one link stands in for its node), its stops placed in order
+ * with that node last, and the trail tag. One undo step; the walk log then
+ * remembers the walk by its trail, outside history, since a trashed trail
+ * reads as unkept anyway.
+ *
+ * `stops`: the steps chosen, in the walk's order.
+ */
+export async function keepWalk(walk: ShownWalk, stops: string[]): Promise<BlockWithPlacement> {
+  const started = new Date(walk.at)
+  const day = await localDataService.getOrCreateDate(started.getFullYear(), started.getMonth() + 1, started.getDate())
+  const [rows, trailTag, end] = await Promise.all([
+    localDataService.getChildren(day.dayId),
+    localDataService.getTrailTag(),
+    localDataService.getBlock(walk.end),
+  ])
+  const order = [...stops.filter(id => id !== walk.end), walk.end]
+  const trail = await historyStore.batch('keep-walk', async () => {
+    const made = await localDataService.createBlock(
+      blockTitleText(end),
+      null,
+      day.dayId,
+      generateKeyBetween(rows.at(-1)?.placement.position ?? null, null),
+    )
+    await localDataService.setBlockKind(made.block.id, TRAIL_KIND)
+    let position: string | null = null
+    for (const id of order) {
+      position = generateKeyBetween(position, null)
+      await localDataService.createPlacement(id, made.block.id, position)
+    }
+    if (trailTag !== null) await localDataService.addTag(made.block.id, trailTag.name)
+    return made
+  })
+  await localDataService.rememberKeptWalk({ key: walk.key, end: walk.end, trailId: trail.block.id })
+  return { ...trail, block: { ...trail.block, kind: TRAIL_KIND } }
 }

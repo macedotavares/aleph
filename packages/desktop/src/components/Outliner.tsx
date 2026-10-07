@@ -1,4 +1,4 @@
-import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { formatOrgFileLink, generateKeyBetween, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, canonicalTagName, displayTagName, type TagContainerKind } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
@@ -65,6 +65,8 @@ import { parseSoleFileLink, parseSoleLink, untitledLabel } from '../lib/render-l
 import { useTrailWalk } from '../hooks/useTrailWalk.js'
 import { useTrailKeys } from '../hooks/useTrailKeys.js'
 import { TrailBar } from './TrailBar.js'
+import { CameBy } from './CameBy.js'
+import { DayWalks } from './DayWalks.js'
 import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
@@ -680,6 +682,8 @@ const HoistTitle = React.forwardRef(function HoistTitle({
           onClose={() => setNamesOpen(false)}
         />
       )}
+      {/* The walks that came by this node and made something here (TR3). */}
+      <CameBy blockId={blockId} onHoist={onHoist} />
       {noteSlot.show && (
         <BlockNote
           blockId={blockId}
@@ -1016,6 +1020,21 @@ function useCalendarContext(rootId: string, hoistStack: string[], hoistedBlockId
   return meta
 }
 
+/** The date a day's page is for, from its day, month and year blocks; null off a day. */
+function useDayDate(dayId: string | null, hoistStack: string[]): Date | null {
+  const { block: day } = useBlock(dayId ?? '')
+  const { block: year } = useBlock(dayId !== null ? (hoistStack[1] ?? '') : '')
+  const { block: month } = useBlock(dayId !== null ? (hoistStack[2] ?? '') : '')
+  return useMemo(() => {
+    if (dayId === null || !day) return null
+    return parseDateFromCalendar(
+      year ? parseInt(year.content, 10) : new Date().getFullYear(),
+      month?.content ?? '',
+      parseInt(day.content, 10),
+    )
+  }, [dayId, day, year, month])
+}
+
 interface CalendarTitleProps {
   hoistedBlockId: string
   hoistStack: string[]
@@ -1037,11 +1056,7 @@ function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }:
   const { block: monthBlock } = useBlock(monthBlockId ?? '')
 
   const isDay = calendarDepth === 3
-  const currentDate = isDay && hoistedBlock ? parseDateFromCalendar(
-    yearBlock ? parseInt(yearBlock.content, 10) : new Date().getFullYear(),
-    monthBlock?.content ?? '',
-    parseInt(hoistedBlock.content, 10),
-  ) : null
+  const currentDate = useDayDate(isDay ? hoistedBlockId : null, hoistStack)
 
   const navigateByOffset = useCallback(async (offsetDays: number) => {
     if (!currentDate || !onNavigateToDate) return
@@ -1401,6 +1416,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     : -1
   const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle
+  const dayDate = useDayDate(calendarDepth === 3 ? hoistedBlockId : null, hoistStack)
 
   // Wrappers that adapt hoist/unhoist to the keyboard-shortcut shape (no
   // ancestors / fullPath needed — `hoist` resolves the canonical chain via
@@ -1495,6 +1511,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
         onHoist={hoist}
         calendarMeta={calendarMeta}
       />
+      {dayDate !== null && (
+        // The day's walks (TR3), between its outline and References.
+        <DayWalks key={`walks-${hoistedBlockId}`} date={dayDate} onHoist={hoist} />
+      )}
       {hoistedBlockId !== rootId && (
         <ReferencesSection
           key={`refs-${hoistedBlockId}`}

@@ -108,3 +108,96 @@ test('views, rows and writes are recorded with their page, and the switch stops 
     await ws.close()
   }
 })
+
+// Came by and Keep (TR3): a walk recorded here, read under the rules. A
+// write on a page keeps it as a stop, and a row written on the last page
+// is what the walk made; nothing reaches the file until the walk is kept.
+const id3 = (n: number) => `wk300000-0000-4000-a000-${String(n).padStart(12, '0')}`
+const NODES = ['Node A', 'Node B', 'Node C', 'Node D'].map((name, i) => ({ name, id: id3(i + 1), row: id3(i + 11) }))
+const TRAIL_TAG = id3(30)
+const WALK_ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}${NODES.map(n => `*** ${n.name}\n${drawer(n.id)}**** note on ${n.name}\n${drawer(n.row)}`).join('')}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** reading
+:PROPERTIES:
+:ID: ${TRAIL_TAG}
+:CREATED: ${STAMP}
+:TRAILS: on
+:END:
+`
+
+test('a walk that made something shows as Came by, and Keep makes it a trail on its day', async () => {
+  const ws = await launchWith(WALK_ORG)
+  const page = ws.page
+  const org = () => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+  const open = async (id: string, name: string) => {
+    await rowOf(page, id).locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title').last()).toHaveText(name)
+  }
+  try {
+    await gotoSection(page, 'Home')
+    for (const n of NODES.slice(0, 3)) {
+      await open(n.id, n.name)
+      await rowOf(page, n.row).locator('.block-editor-input').click()
+      await page.keyboard.press('End')
+      await page.keyboard.type(' read')
+      await expect.poll(() => log(ws.dir).some(e => e.kind === 'action' && e.block === n.row)).toBe(true)
+      await page.keyboard.press('Meta+[')
+    }
+    const d = NODES[3]!
+    await open(d.id, d.name)
+    await rowOf(page, d.row).locator('.block-editor-input').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('A thought from the walk')
+    await expect.poll(() => log(ws.dir).some(e => e.kind === 'action' && e.detail?.['channel'] === 'create_block')).toBe(true)
+    // Read as the page opens: on D now, nothing yet.
+    await expect(page.locator('.came-by')).toHaveCount(0)
+    await page.keyboard.press('Meta+[')
+    await open(d.id, d.name)
+
+    const cameBy = page.locator('.came-by')
+    await expect(cameBy).toHaveText(/Came by\s*4 stops/)
+    await cameBy.click()
+    const steps = page.locator('.came-by-walks .walk-step')
+    await expect(steps).toHaveCount(4)
+    expect(await steps.evaluateAll(els =>
+      els.map(el => el.querySelector<HTMLElement>('.outline-item-row')?.dataset['rowBlockId']))).toEqual(NODES.map(n => n.id))
+    expect(org()).not.toMatch(/:KIND: trail/)
+
+    // Keep: the walk's row becomes the trail's, its text selected; one undo takes it back.
+    await page.locator('.came-by-walks .walk-entry-foot .btn', { hasText: 'Keep as trail' }).click()
+    const kept = page.locator('.came-by-walks .walk-entry--kept')
+    await expect(kept).toHaveCount(1)
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(d.name)
+    await page.keyboard.press('Meta+z')
+    await expect(kept).toHaveCount(0)
+    await expect(page.locator('.came-by-walks .walk-entry-foot .btn', { hasText: 'Keep as trail' })).toBeVisible()
+
+    await page.locator('.came-by-walks .walk-entry-foot .btn', { hasText: 'Keep as trail' }).click()
+    await expect(kept).toHaveCount(1)
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(d.name)
+    await page.keyboard.type('Why D')
+    await expect(kept.locator('.block-editor-input').first()).toHaveText('Why D')
+
+    // In the file: a trail on today's day, its stops in order, with the trail tag.
+    await expect.poll(org, { timeout: 5000 }).toMatch(/\*+ Why D +:reading:\n:PROPERTIES:[\s\S]*?:KIND: trail[\s\S]*?:END:\n/)
+    const file = org()
+    // Each stop by its id, as a placement line or written in full there.
+    const ids = new Set(NODES.map(n => n.id))
+    const stops = [...file.slice(file.indexOf('Why D')).matchAll(/\[\[id:([^\]]+)\]|:ID: (\S+)/g)]
+      .map(m => m[1] ?? m[2]).filter(x => x !== undefined && ids.has(x))
+    expect([...new Set(stops)]).toEqual(NODES.map(n => n.id))
+    const today = new Date()
+    expect(file).toMatch(new RegExp(`\\*\\* ${today.getFullYear()}[\\s\\S]*\\*\\*\\*\\* ${today.getDate()}\\n[\\s\\S]*Why D`))
+
+    // The day's Walks section lists the walk, by its trail.
+    await page.keyboard.press('Escape')
+    await gotoSection(page, 'Calendar')
+    const walks = page.locator('.day-walks')
+    await expect(walks.locator('.references-heading')).toHaveText('Walks')
+    await expect(walks.locator('.walk-entry--kept .block-editor-input').first()).toHaveText('Why D')
+  } finally {
+    await ws.close()
+  }
+})

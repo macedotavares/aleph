@@ -104,6 +104,11 @@
         "regular"
       ]
     },
+    "edit": {
+      "16": [
+        "regular"
+      ]
+    },
     "flowchart": {
       "16": [
         "regular",
@@ -178,6 +183,11 @@
     },
     "settings": {
       "20": [
+        "regular"
+      ]
+    },
+    "subtract": {
+      "16": [
         "regular"
       ]
     },

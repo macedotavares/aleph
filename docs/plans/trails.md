@@ -5,7 +5,7 @@ We May Think" on 2026-10-06, and a conversation in another Claude chat on
 how trails could be found and cleaned up by themselves
 (<https://claude.ai/share/f3d52e73-9d16-426a-8cf0-6fac4bcd5382>).
 
-**Status: planned 2026-10-07; TR1 and TR2 shipped the same day, TR3 planned for the build** (As
+**Status: planned 2026-10-07; TR1, TR2 and TR3 shipped the same day** (As
 built under each). Three stages, one PR each, in phase 1 before its exit: TR1 the trail
 node, TR2 recording, TR3 Came by and Keep.
 
@@ -546,6 +546,51 @@ walks and count against an index, a making gone, kept walks. The renderer's
 Keep on a test data service: the trail on its day, its stops, its tag, one
 undo. `e2e/walks.spec.ts` gains a walk recorded in the packaged app, Came
 by on the node made at its end, the day's Walks, and Keep.
+
+### TR3 as built (2026-10-07)
+
+Where the build departs from the text above, or settles what it left open:
+
+- **The walk to a node puts it last.** A page written on at a later visit
+  (A → D → B → C → D, a row on D) runs A → B → C → D: the stops whose first
+  visit came before the making, in order, the node moved to the end. A node
+  made and never opened follows the page it was made on.
+- **A text save counts where it was typed.** A save that lands on the next
+  page (TR2 as built) counts for the page its row last held the caret on,
+  read from the row's span.
+- **A making stands while it is in the outline**: live, with text, and with
+  a place that reaches Root through nothing trashed, so a row under a
+  trashed row made nothing. A making on a day's page has no step; the nodes
+  it made still reach their Came by.
+- **The log names links.** A text save that adds links logs the nodes they
+  name (`linked`), and a fold keeps every save's; a save that only relabels
+  folds apart from edits, so an edit after one isn't lost with it.
+- **What the rules ask of a node** is `walk-facts.ts`, over the part of a
+  SQLite connection better-sqlite3 and `node:sqlite` share, so the replay
+  script runs the app's own rules (`scripts/walks.ts`, by `tsx`). Each
+  reading asks the log for the open walk's events alone: a closed walk's
+  are kept in memory.
+- **Came by's walks open framed**, as the inline References panel is: the
+  walk's rows read apart from the page's own below them.
+- **The toggle** is an outline chip at the row's end, there while the
+  pointer is on the row, `+` on a dropped step and `−` on a stop. The node
+  the walk ends at has none.
+- **A kept walk's row** shows its stops and time at the row's end.
+- **Kept again after an undo.** `kept_walks` keeps every trail kept from a
+  walk, read newest first, and a walk reads by the latest live one.
+- **A stop opens where the node lives**, a jump, from the walk's rows and
+  from a kept trail's rows alike: no trail bar. The trail's own page, and
+  References' junction, walk it.
+- `getBlockRows`, a batched `getBlockRow`, builds a walk's rows in one read.
+
+Tests: `walk-rules.test.ts` (26: breaks, steps, dwell, peeks, revisits,
+the undo's writes, makings, the walk to a node and its threshold, the day),
+`walks.test.ts` (Came by and its count, a making gone, the day, a kept walk
+and a walk kept again), `walk-log.test.ts` (`linked` across a fold, the
+relabel fold), `walk-label.test.ts`, and `e2e/walks.spec.ts`: a walk in the
+packaged app, Came by on the page written at its end, Keep with its text
+selected, its undo, Keep again, the trail on today's day in the file with
+its stops and the trail tag, and the day's Walks section.
 
 ## Later phases
 

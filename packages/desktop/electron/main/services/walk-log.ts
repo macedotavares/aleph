@@ -1,7 +1,7 @@
 // The walk log (TR2, docs/plans/trails.md): what Aleph records as you move
 // through the workspace, in `walks.db` beside the index. Nothing here reaches
 // the org file or the index; TR3 reads the log into walks under rules of its
-// own, and `scripts/walks.mjs` prints it.
+// own, and `scripts/walks.ts` prints it.
 //
 // The renderer reports views, peeks, the row holding the caret, and undo and
 // redo (`report`). The main process adds the writes, after each call returns
@@ -46,7 +46,7 @@ export interface WalkLog {
    * `fromId` up, when given, which a reader that keeps the rest asks for.
    */
   events(since: number, fromId?: number): LoggedEvent[]
-  /** The walks kept as trails (TR3). */
+  /** The walks kept as trails (TR3), the latest first. */
   keptWalks(): KeptWalk[]
   /** Remember a walk kept as a trail. */
   keep(kept: KeptWalk): void
@@ -248,7 +248,8 @@ export function createWalkLog(db: Database, opts: WalkLogOptions): WalkLog {
 
     keptWalks() {
       if (!open) return []
-      return (db.prepare('SELECT walk_key AS key, end_block AS "end", trail_id AS trailId FROM kept_walks').all() as KeptWalk[])
+      // Newest first: a walk kept again, after an undo, reads by its latest trail.
+      return (db.prepare('SELECT walk_key AS key, end_block AS "end", trail_id AS trailId FROM kept_walks ORDER BY kept_at DESC, rowid DESC').all() as KeptWalk[])
     },
 
     keep(kept) {

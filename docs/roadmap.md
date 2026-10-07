@@ -43,7 +43,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, and TR2, recording walks, shipped the same day. X1, export, is deferred and T8, the table view, parked. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day, which ends the queue. X1, export, is deferred and T8, the table view, parked. |
 | **2 — Mobile companion** | Not started. Four decisions taken; six questions before M1. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list only. |
@@ -127,7 +127,7 @@ Tabs, a command palette, versioning and functions wait, in no phase yet
 ### Queue
 
 ```
-U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3
+U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3 ✅ → S4 ✅ → P2 ✅ → P3 ✅ → U3b ✅ → C1 ✅ → U3c ✅ → C2 ✅ → C3 ✅ → TR1 ✅ → TR2 ✅ → TR3 ✅
 ```
 
 Rationale:
@@ -147,13 +147,7 @@ Rationale:
 - **U3c** (✅ shipped 2026-10-05; its rationale is archived).
 - **C2** (✅ shipped 2026-10-05; its rationale is archived).
 - **C3** (✅ shipped 2026-10-06; its rationale is archived).
-- **Trails before the exit** (the author's call, 2026-10-07). TR1 first:
-  a trail made by hand works on its own, and TR3 needs the kind to keep a
-  walk into. TR2 shipped 2026-10-07 with nothing to see. Its plan had two
-  weeks of its log set TR3's numbers; the author dropped that wait the same
-  day, since sessions while Aleph is being built say nothing about real use.
-  TR3's numbers are first guesses, tested on hand-written logs and tuned
-  once Aleph is in real use.
+- **Trails before the exit** (✅ shipped 2026-10-07; its rationale is archived).
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -470,7 +464,7 @@ clean a walk up stay pliable, tuned on the author's own walks.
 |---|---|---|---|
 | TR1 | The trail node (✅ shipped 2026-10-07; its write-up is archived) | M | ✅ |
 | TR2 | Recording (✅ shipped 2026-10-07; its write-up is archived) | S, then two weeks of use | ✅ |
-| TR3 | Came by and Keep: the walk rules as data, a Walks section on each day, the caption line, a kept walk becomes a trail on its day | M | |
+| TR3 | Came by and Keep (✅ shipped 2026-10-07; its write-up is archived) | M | ✅ |
 
 ### Parked in phase 1
 

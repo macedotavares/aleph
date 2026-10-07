@@ -1149,6 +1149,35 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, TR3 — Came by and Keep (✅ shipped 2026-10-07)
+
+Moved from `docs/roadmap.md`'s TR table when it shipped:
+
+| TR3 | Came by and Keep: the walk rules as data, a Walks section on each day, the caption line, a kept walk becomes a trail on its day | M |
+
+The queue's rationale for the trails, moved with it:
+
+- **Trails before the exit** (the author's call, 2026-10-07). TR1 first:
+  a trail made by hand works on its own, and TR3 needs the kind to keep a
+  walk into. TR2 shipped 2026-10-07 with nothing to see. Its plan had two
+  weeks of its log set TR3's numbers; the author dropped that wait the same
+  day, since sessions while Aleph is being built say nothing about real use.
+  TR3's numbers are first guesses, tested on hand-written logs and tuned
+  once Aleph is in real use.
+
+What shipped ([`plans/trails.md`](../plans/trails.md), TR3 for the build
+and TR3 as built): the walk rules as data in `walk-rules.ts`, a pure
+`compressWalk` tested on hand-written logs, and `walks.ts` reading a node's
+Came by and a day's walks. Every making has its Came by, counted from the
+walk's start (the author's answer). Came by is a caption line under a
+node's title that opens the walks framed in the page; a day's page lists
+its walks above References; a walk opens to its steps as live rows, the
+dropped ones dimmed, each brought in or taken out by a chip. Keep makes a
+trail at the end of the walk's day in one undo step, and the walk's row
+becomes the trail's, its text selected. The log names the links a save
+adds. `pnpm walks --walks` and `--rules` run the app's rules on the log.
+The two weeks of walks before TR3 were dropped at the author's word.
+
 ## Phase 1, TR2 — recording walks (✅ shipped 2026-10-07)
 
 Moved from `docs/roadmap.md`'s TR table when it shipped:

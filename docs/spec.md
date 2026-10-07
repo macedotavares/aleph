@@ -2579,11 +2579,43 @@ its stops under it, which Emacs reads as a heading with links.
   stretches of 10 s or more, lock and sleep, and the workspace opening and
   closing. Events older than 14 days go when the workspace opens.
   Settings › Trails › Record walks turns it off (on by default; an app
-  preference). Nothing shows it yet: `pnpm walks` in `packages/desktop`
-  prints it, day by day, with titles.
-
-"Came by" and Keep, which read walks out of the log, are TR3's, still to
-build.
+  preference). `pnpm walks` in `packages/desktop` prints it, day by day,
+  with titles; `--walks` prints the walks below, and `--rules` what other
+  numbers would read.
+- **Walks** (TR3). The rules read the log into walks each time, as data in
+  `walk-rules.ts` with a line on why each, so a changed rule reads every walk
+  anew. A walk runs between breaks: 30 minutes without input in Aleph, the
+  workspace opening or closing, recording turned off. Each view of a node's
+  page and each peek is a step; a section's page, the calendar, the schema
+  and the graph never are. A step stays as a stop with a write on it, or 20 s
+  of focus without idle; a node visited again is one step, at its first
+  visit. A row written, or a link made (typed into a row, a clone placed, a
+  mention linked, a value naming a node), is something made, while what it
+  made stands. Numbers are first guesses, to tune once Aleph is in real use.
+- **Came by.** On a node's page, a caption line under the title and its
+  other names, for the walks of the last 14 days that made something on this
+  node, or made the node, with 3 stops before it. The walk to it runs from
+  the walk's start to the latest making there, the node last. "Came by 5
+  stops" with one walk, "Came by 3 walks" with several, a kept walk by its
+  trail's name ("· 2 more walks" beside it). It is read when the page opens
+  and holds while you stay. A click opens the walks under the line, framed
+  as an inline References panel, and closes them.
+- **The day's walks.** A day's page shows a Walks section below its outline,
+  above References: that day's walks of 3 stops or more, newest first, a
+  pencil on those that made something. View state; none for a day past the
+  log's 14 days.
+- **A walk, shown.** One row for both doors: "First → Last · 5 stops", its
+  time (with its date where days list together), the pencil. Opened, its
+  steps as node rows, live and editable, a stop opening its node where it
+  lives; the steps the rules dropped dimmed in place. A row's chip on hover
+  brings a step in or takes it out, for the session. "Keep as trail" at the
+  foot.
+- **Keep.** A trail at the end of the day the walk started, named as the node
+  it ends at (plain text), its stops placed in order with that node last, and
+  the trail tag: one undo step. The walk's row becomes the trail's own, its
+  text selected, so you name it by typing. `walks.db` remembers the walk by
+  its trail; a trashed trail reads as unkept, and a walk kept again reads by
+  the latest.
 
 ---
 ## 12. Visual Graph
