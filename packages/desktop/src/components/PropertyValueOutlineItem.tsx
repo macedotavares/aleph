@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Block, PrimitiveType, PropertyValue, ValuesMode } from '@aleph/shared'
-import { generateKeyBetween, keepsOnlyAPick, suggestionsApply, displayTagName, formatOrgLink } from '@aleph/shared'
+import {
+  ANCHOR_BLOCK_IDS,
+  SCHEMA_BLOCK_ID,
+  generateKeyBetween,
+  keepsOnlyAPick,
+  suggestionsApply,
+  displayTagName,
+  formatOrgLink,
+} from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { usePropertyValueSuggestions } from '../hooks/usePropertyValueSuggestions.js'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
@@ -29,6 +37,7 @@ import {
   optionNamedBy,
   pickValue,
   restoreValue,
+  tagAndPick,
   type ValueRef,
 } from '../services/property-picks.js'
 import { PropertyValueSuggestAutocomplete } from './AutocompletePopups.js'
@@ -55,6 +64,9 @@ import { DatePropertyValue } from './DatePropertyValue.js'
 //     decoration's content-cell slot.
 //   - Saved values and a fixed Options list are offered as you type, and a
 //     fixed property keeps only a pick (docs/plans/select-property-picker.md).
+//     There the list is the one picker: `@` opens no mention list, and a
+//     search result also lists the nodes outside its source, which a pick
+//     gives the source's tag.
 //   - A mismatch chip when the text does not parse as the declared type.
 //   - The bullet hoists by the block's canonical path, because this row's
 //     view ancestors run through whatever block holds the property.
@@ -72,6 +84,8 @@ const replacing = new Map<string, ValueRef>()
 interface PropertyValueOutlineItemProps {
   value: PropertyValue
   propertyId: string
+  /** The block whose field this value is in. */
+  holderId: string
   /** Null for an ad-hoc key, which has no definition to suggest from. */
   propertyDefId: string | null
   propertyType?: PrimitiveType
@@ -121,6 +135,7 @@ export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
 function PropertyValueRow({
   value,
   propertyId,
+  holderId,
   propertyDefId,
   propertyType,
   propertyMulti,
@@ -430,8 +445,10 @@ function PropertyValueRow({
     wantSuggestions && optionsConstrained && !anyNode ? propertyDefId : null,
     propertyType,
   )
+  // A cell that keeps only a pick opens no mention list, so an `@` typed
+  // there out of habit is no part of the name.
+  const typedName = contentToPlainText(currentText).trim().replace(/^@+\s*/, '')
   // Any node: the search an @-mention runs, on what has been typed.
-  const typedName = contentToPlainText(currentText).trim()
   const anyNodeResults = useSearchBlocks(wantSuggestions && anyNode ? typedName : null)
   const choices = useMemo(
     () => (anyNode ? anyNodeResults.map(r => r.block) : resolvedOptions.map(ro => ro.block.block)),
@@ -439,12 +456,12 @@ function PropertyValueRow({
   )
   const ambientSuggestResults = usePropertyValueSuggestions(
     propertyDefId ?? '',
-    wantSuggestions && suggestSaved ? currentText : '',
+    wantSuggestions && suggestSaved ? (optionsConstrained ? typedName : currentText) : '',
     blockId,
     wantSuggestions && suggestSaved && propertyDefId !== null,
   )
   const suggestResults = useMemo(() => {
-    const q = currentText.trim().toLowerCase()
+    const q = typedName.toLowerCase()
     const matches = (b: Block): boolean =>
       b.id !== blockId && (q.length === 0 || (b.content ?? '').toLowerCase().includes(q))
     if (!optionsConstrained) return ambientSuggestResults
@@ -456,7 +473,31 @@ function PropertyValueRow({
     // own option list is the inference trap coming back through the editor.
     const seen = new Set(options.map(b => b.id))
     return [...options, ...ambientSuggestResults.filter(b => !seen.has(b.id))]
-  }, [optionsConstrained, suggestSaved, ambientSuggestResults, choices, anyNode, currentText, blockId])
+  }, [optionsConstrained, suggestSaved, ambientSuggestResults, choices, anyNode, typedName, blockId])
+
+  // A search result whose source asks for a tag also lists the other nodes
+  // the typed name finds, after its own: a pick gives one the tag, which
+  // puts it among the source's results. Without them a node made inline and
+  // never tagged was offered only as a new node of the same name, and the
+  // @-mention that found it was dropped when the cell was left.
+  const offersOutside = searchResult && propertySourceTag !== null
+  const outsideFound = useSearchBlocks(wantSuggestions && offersOutside && typedName !== '' ? typedName : null)
+  const outsideResults = useMemo(() => {
+    if (!offersOutside) return []
+    const listed = new Set([...choices, ...suggestResults].map(b => b.id))
+    return outsideFound
+      .filter(r =>
+        r.block.id !== blockId &&
+        // The block whose field this is: "1:1 Joana" finds itself by name,
+        // and is updated last, so it came first, where Enter picks.
+        r.block.id !== holderId &&
+        !listed.has(r.block.id) &&
+        // A node, with a place: a value's own block has none.
+        r.placementCount > 0 &&
+        !ANCHOR_BLOCK_IDS.has(r.block.id) &&
+        !(r.ancestors ?? []).some(a => a.blockId === SCHEMA_BLOCK_ID))
+      .map(r => r.block)
+  }, [offersOutside, outsideFound, choices, suggestResults, blockId, holderId])
 
   // A name that is none of the choices is offered as a new one, last in the
   // list. A fixed property adds it to Options. A search result makes a node:
@@ -473,8 +514,11 @@ function PropertyValueRow({
     !isOptionName(choices, typedName)
       ? typedName
       : null
-  // The rows the arrows walk: the matches, then the new option.
-  const suggestRowCount = suggestResults.length + (newOptionName !== null ? 1 : 0)
+  // The rows the arrows walk: the matches, the nodes outside, then the new
+  // option.
+  const outsideStart = suggestResults.length
+  const createIndex = outsideStart + outsideResults.length
+  const suggestRowCount = createIndex + (newOptionName !== null ? 1 : 0)
 
   const [selectedSuggestIndex, setSelectedSuggestIndex] = useState(0)
   // The popup captures Enter only once the user has moved into the list with
@@ -487,7 +531,7 @@ function PropertyValueRow({
   useEffect(() => {
     setSelectedSuggestIndex(0)
     setSuggestNavigated(false)
-  }, [suggestResults])
+  }, [suggestResults, outsideResults])
 
   const applySuggestion = useCallback(async (b: Block) => {
     isProcessing.current = true
@@ -506,6 +550,19 @@ function PropertyValueRow({
       requestAnimationFrame(() => { isProcessing.current = false })
     }
   }, [value.id, blockId, currentText, optionsConstrained, bump])
+
+  const pickOutside = useCallback(async (b: Block) => {
+    if (propertySourceTag === null) return
+    isProcessing.current = true
+    try {
+      await tagAndPick(value.id, propertySourceTag, b, replacing.get(value.id))
+      replacing.delete(value.id)
+      edited.current = false
+      bump()
+    } finally {
+      requestAnimationFrame(() => { isProcessing.current = false })
+    }
+  }, [propertySourceTag, value.id, bump])
 
   const addOption = useCallback(async (name: string) => {
     if (propertyDefId === null) return
@@ -574,7 +631,13 @@ function PropertyValueRow({
           void applySuggestion(b)
           return true
         }
-        if (newOptionName !== null && selectedSuggestIndex === suggestResults.length) {
+        const outside = outsideResults[selectedSuggestIndex - outsideStart]
+        if (outside) {
+          e.preventDefault()
+          void pickOutside(outside)
+          return true
+        }
+        if (newOptionName !== null && selectedSuggestIndex === createIndex) {
           e.preventDefault()
           void addOption(newOptionName)
           return true
@@ -589,7 +652,8 @@ function PropertyValueRow({
     },
     [
       suggestOpen, suggestResults, suggestRowCount, selectedSuggestIndex, suggestNavigated,
-      enterPicks, newOptionName, applySuggestion, addOption,
+      enterPicks, newOptionName, applySuggestion, addOption, outsideResults, outsideStart,
+      createIndex, pickOutside,
     ],
   )
 
@@ -647,7 +711,7 @@ function PropertyValueRow({
 
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)
   const decorationOverrides = {
-    ...propertyValueRow({ pillable: !typedCell }),
+    ...propertyValueRow({ pillable: !typedCell, mentions: !optionsConstrained }),
     // A date value is a link to its day, as a date mention is: the day is
     // opened by its link, and the row has nothing to expand
     // (docs/plans/clones-pills-links.md, decision 6).
@@ -709,6 +773,11 @@ function PropertyValueRow({
             results={suggestResults}
             selectedIndex={selectedSuggestIndex}
             onSelect={applySuggestion}
+            outside={outsideResults.length === 0 || propertySourceTag === null ? null : {
+              blocks: outsideResults,
+              tag: displayTagName(propertySourceTag),
+              onPick: (b) => { void pickOutside(b) },
+            }}
             create={newOptionName === null ? null : {
               label: !searchResult
                 ? `Add "${newOptionName}" to options`

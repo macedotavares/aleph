@@ -938,12 +938,20 @@ type. Choosing the type asks for a tag at once and writes the search
 "Nodes tagged <tag>" under the definition, so a node tagged later joins the
 choices and a clause added to that search narrows them. With no search, any
 node is a value, found as you type, and the Type row reads "Search result ·
-Any node" until a search exists. The cell keeps only a pick. A name that
-matches no node is offered last: `New #project "Mercury"` when the search
-asks for a tag, which creates the node with it; `New "Mercury"` with no
-search, a plain node filed in the Library as a link target; nothing when the
-search asks for no tag. A file written with the old Values · Nodes tagged
-loads as a search result, its search moved under the definition.
+Any node" until a search exists. The cell keeps only a pick. When the search
+asks for a tag, the other nodes the typed name finds follow its own, each
+marked `+ #project`: a pick gives the node the tag and picks it, as one undo
+step (a node made inline and never tagged). The block that holds the field
+is not offered. A name that matches no node is offered last:
+`New #project "Mercury"` when the search asks for a tag, which creates the
+node with it; `New "Mercury"` with no search, a plain node filed in the
+Library as a link target; nothing when the search asks for no tag. A file
+written with the old Values · Nodes tagged loads as a search result, its
+search moved under the definition.
+
+In a cell that keeps only a pick (Fixed options, Search result) the field's
+list is the one picker: `@` opens no mention list, and a leading `@` is no
+part of the typed name.
 
 **Suggest saved** lists the values already used for the field. With Fixed
 options it lists the options first, then the saved values; picking a saved
@@ -2309,7 +2317,9 @@ mouse**, a drag from empty space or out of a row's text draws a marquee after
 takes the range from the anchor; Cmd+drag adds a marquee. A Cmd or Shift
 click on a link, a tag, a bullet or a button keeps that element's own
 meaning. Escape or a plain click clears, and a hoist or a section switch
-clears too.
+clears too. A field's name in a block's properties table is never part of a
+selection: its row is the definition's place in Properties, so a selection
+over a table takes its values only.
 
 **Acting on a selection**, each as one undo step:
 

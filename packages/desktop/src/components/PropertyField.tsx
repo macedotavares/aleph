@@ -138,6 +138,7 @@ export function PropertyField({
           key={`${v.id}:${v.refBlockId ?? ''}`}
           value={v}
           propertyId={property.id}
+          holderId={property.blockId}
           propertyDefId={property.propertyId}
           propertyType={property.propertyType}
           propertyMulti={property.propertyMulti}

@@ -92,3 +92,28 @@ shipped; `TASKS.md` checks the item.
   list before Enter, as a person would.
 - **Picks in freeform properties are undoable too**, through the same
   `pickValue`.
+
+## The list is the one picker (2026-10-07)
+
+Found in the packaged app: in a Search result cell sourced from `#colega`,
+`@catarina santos` opened the mention list, which offers any node. The pick
+(an untagged node, made inline) went in as a link, the field's list kept
+reading the `@` text and offered `New #colega "@catarina santos"`, Enter on
+the link added a sibling value, and leaving the cell dropped the link, since
+it was none of the choices. The value was lost without a word.
+
+Decided with the user: in a cell that keeps only a pick, the field's list is
+the one picker.
+
+- **`@` opens no mention list** there (the decoration's `mentions`), and a
+  leading `@` is no part of the typed name.
+- **A search result whose search asks for a tag lists the nodes outside it**
+  that the typed name finds, after its own, each marked `+ #colega`. A pick
+  gives the node the tag and picks it, one undo step (`tagAndPick`). The tag
+  shows before the pick, which answers the backlog's question about the
+  automatic tag feeling intrusive for this case. The block that holds the
+  field is left out: it finds itself by name, and is the last updated.
+- Fixed options are unchanged.
+
+Beside it, in every cell: a mention fires no input event, so the row now
+re-reads itself after one (`rereadRow`), as it did already after a tag.

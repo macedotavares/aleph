@@ -74,6 +74,23 @@ export async function createTaggedAndPick(
 }
 
 /**
+ * A node outside the search's results, given the tag and picked, as one
+ * undo step: a node made inline and never tagged, picked by name from the
+ * cell's list. The tag puts it among the search's results.
+ */
+export async function tagAndPick(
+  valueId: string,
+  tag: string,
+  node: Block,
+  prior: ValueRef | undefined,
+): Promise<void> {
+  await historyStore.batch('tag-and-pick-value', async () => {
+    await localDataService.addTag(node.id, tag)
+    await pickValue(valueId, prior, node)
+  }, valueId)
+}
+
+/**
  * Typing on a pick starts over: a draft holding the typed character, bound
  * to the value outside history. Only the pick that ends the edit is an
  * undo step.

@@ -145,6 +145,13 @@ export interface Decoration {
    * the keyword.
    */
   task: boolean
+  /**
+   * Whether `@` opens the mention list. Off in a value cell of a field that
+   * keeps only a pick (fixed options, a search result): the field's own
+   * list is the one picker there, and a mention offered any node, which
+   * leaving the cell then dropped when it was none of the field's choices.
+   */
+  mentions: boolean
 }
 
 /**
@@ -190,7 +197,7 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
  * would have shadowed that, quietly reintroducing the §10a case B gap that
  * `useBlockMenuActions` closed on 2026-09-23.
  *
- * So a value row is any block, on a surface that takes six capabilities away:
+ * So a value row is any block, on a surface that takes seven capabilities away:
  *
  * - `structural` — Tab would reparent a placement the row does not have.
  * - `draggable` — values reorder through `onReorderValues`, by keyboard. It
@@ -203,13 +210,15 @@ export function listingRow(opts: { editors: boolean }): Partial<Decoration> {
  * - `notes` — a value block has no place in the outline, so no heading in the
  *   org file to carry a note (O6).
  * - `task` — the same reason: no heading for the keyword (O8).
+ * - `mentions` in a field that keeps only a pick: the field's own list is
+ *   the picker, and it offers only what the field keeps.
  *
  * `editors` stays TRUE. A value row shows its subtree — children and the
  * references panel — so by `listingRow`'s own rule it is a place where the
  * block is configured, and a definition that turns up as a value should show
  * what it shows everywhere else.
  */
-export function propertyValueRow(opts: { pillable: boolean }): Partial<Decoration> {
+export function propertyValueRow(opts: { pillable: boolean; mentions: boolean }): Partial<Decoration> {
   return {
     motion: false,
     structural: false,
@@ -219,6 +228,7 @@ export function propertyValueRow(opts: { pillable: boolean }): Partial<Decoratio
     belowSlots: ['children', 'references'],
     notes: false,
     task: false,
+    mentions: opts.mentions,
   }
 }
 
@@ -251,6 +261,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         notes: true,
         referenceCount: true,
         task: true,
+        mentions: true,
       }
     case 'search':
       return {
@@ -270,6 +281,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         notes: true,
         referenceCount: true,
         task: false,
+        mentions: true,
       }
     case 'code':
       // A code block (C3): a row, but its text is code. It never dresses as
@@ -290,6 +302,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         notes: true,
         referenceCount: true,
         task: false,
+        mentions: true,
       }
     case 'property-definition':
       return {
@@ -308,6 +321,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         notes: true,
         referenceCount: true,
         task: false,
+        mentions: true,
       }
     case 'calendar':
       return {
@@ -332,6 +346,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         notes: true,
         referenceCount: true,
         task: false,
+        mentions: true,
       }
     case 'anchor':
       return {
@@ -355,6 +370,7 @@ export function defaultsFor(role: BlockRole): Decoration {
         notes: true,
         referenceCount: true,
         task: false,
+        mentions: true,
       }
   }
 }

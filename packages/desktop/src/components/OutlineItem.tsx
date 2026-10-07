@@ -434,9 +434,9 @@ export function OutlineItem({
   const noteRef = useRef('')
   // Alt+Enter from the editor or the pill; set once the note's state exists.
   const openNoteRef = useRef<() => void>(() => {})
-  // Re-reads whether the row is only a link, for callbacks declared above
-  // `refreshVirtualPill`; set once it exists.
-  const refreshVirtualPillRef = useRef<() => void>(() => {})
+  // Re-reads the row as typing does, for callbacks declared above
+  // `rereadRow`; set once it exists.
+  const rereadRowRef = useRef<() => void>(() => {})
   const ctx = useOutlinerContext()
   const { bump } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
@@ -1598,6 +1598,7 @@ export function OutlineItem({
           bump([`block:${item.block.id}`, `children:${parentBlockId}`])
         }
       : undefined,
+    mentions: decoration.mentions,
   })
 
   useAutoRenamePills(divRef, item.block.id, parentBlockId)
@@ -1687,7 +1688,7 @@ export function OutlineItem({
       // With the query gone, a row that is only a link stands for its target
       // (a mention just made): the tag goes there, as `#` on a pill does.
       // Removing the query fires no input event, so the row re-reads itself.
-      refreshVirtualPillRef.current()
+      rereadRowRef.current()
       const link = divRef.current ? parseSoleLink(serializeEditorDOM(divRef.current)) : null
       if (link != null && link.id !== item.block.id) {
         await historyStore.batch('add-tag-to-link-target', () => localDataService.addTag(link.id, tag), link.id)
@@ -1707,15 +1708,22 @@ export function OutlineItem({
     void applyTagAndAdd(tag)
   }, [tagQuery, applyTagAndAdd])
 
+  // A mention goes in with no input event, so the row re-reads itself: a
+  // value cell's list went on filtering on the `@query` it replaced.
+  const insertMentionAndReread = useCallback((id: string, label: string) => {
+    insertMention(id, label)
+    rereadRowRef.current()
+  }, [insertMention])
+
   const createAndMentionBlock = useCallback(async () => {
     if (mentionQuery === null) return
     const label = mentionQuery || 'Untitled'
     // A link target with no place: the Library files it (O7). It goes with
     // the mention on undo, a part of the typing that made it.
     const newBlock = await rawLocalDataService.createLinkTarget(label)
-    insertMention(newBlock.block.id, label)
+    insertMentionAndReread(newBlock.block.id, label)
     attachToTextEdit(item.block.id, { kind: 'createBlock', blockId: newBlock.block.id })
-  }, [item.block.id, mentionQuery, insertMention])
+  }, [item.block.id, mentionQuery, insertMentionAndReread])
 
   // Tag and mention popups: results, selection and key capture, shared with
   // the value cell through `useMentionTagPopups`. What is left here is the
@@ -1731,7 +1739,7 @@ export function OutlineItem({
   } = useMentionTagPopups({
     mentionQuery,
     tagQuery,
-    insertMention,
+    insertMention: insertMentionAndReread,
     applyTagAndAdd,
     createTagFromQuery,
     createAndMentionBlock,
@@ -2143,7 +2151,6 @@ export function OutlineItem({
     const link = parseSoleLink(live)
     setSoleLinkTarget(link != null && link.id !== item.block.id ? link.id : null)
   }, [decoration.pillable, hasChildren, item.block.id])
-  refreshVirtualPillRef.current = refreshVirtualPill
   const soleLinkIsDate = useIsCalendarBlock(soleLinkTarget)
   const isVirtualPill = soleLinkTarget !== null && soleLinkIsDate === false
   // The bullet's shape says what the block is (lib/bullet-glyph.ts); a
@@ -2222,10 +2229,9 @@ export function OutlineItem({
     if (row?.getAttribute('data-placement-id') === placementId) ctx.settleMove(item.block.id)
   }, [ctx, item.block.id, placementId, placementPosition])
 
-  const handleInputWithCloneWarning = useCallback((e: React.FormEvent<HTMLDivElement>) => {
-    editedSinceFocusRef.current = true
-    tickCloneWarning()
-    handleInput(e)
+  // What the row does with the editor's text once it changes: typed, or put
+  // there with no input event (a mention, a tag query taken out).
+  const rereadRow = useCallback(() => {
     // Re-evaluate the sole-link state from live DOM so the row flips
     // into / out of the virtual-pill visual on the same input tick
     // — no waiting for the 300ms autosave roundtrip.
@@ -2234,7 +2240,15 @@ export function OutlineItem({
     setEditorLiveContent(prev => (prev !== null || hasLinks(live) ? live : prev))
     rowGestures?.onEditorInput?.(live)
     if (fieldPickerEnabled) fieldPicker.onInput(live)
-  }, [tickCloneWarning, handleInput, refreshVirtualPill, rowGestures, fieldPickerEnabled, fieldPicker, divRef])
+  }, [refreshVirtualPill, rowGestures, fieldPickerEnabled, fieldPicker, divRef])
+  rereadRowRef.current = rereadRow
+
+  const handleInputWithCloneWarning = useCallback((e: React.FormEvent<HTMLDivElement>) => {
+    editedSinceFocusRef.current = true
+    tickCloneWarning()
+    handleInput(e)
+    rereadRow()
+  }, [tickCloneWarning, handleInput, rereadRow])
 
   // Click on the empty space of a pill row (outside the pill content,
   // bullet, and rowExtras) → focus the pill's editor cell AND park the
@@ -2891,7 +2905,7 @@ export function OutlineItem({
               results={mentionResults}
               selectedIndex={selectedMentionIndex}
               query={mentionQuery}
-              onSelect={insertMention}
+              onSelect={insertMentionAndReread}
               onCreateBlock={createAndMentionBlock}
               anchorOffset={mentionAnchor}
             />

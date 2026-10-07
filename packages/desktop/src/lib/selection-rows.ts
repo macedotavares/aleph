@@ -7,11 +7,15 @@ const ROW_SELECTOR = '.outline-item-row[data-row-key]'
 /**
  * Rows that are on screen in the outline, in the order they appear. Rows
  * inside a search node's setup panel are part of a clause, not of the
- * outline; rows under a collapsed parent have no box.
+ * outline. A field's name in a properties table heads the field, and its
+ * row is its definition's place in Properties: deleted with a selection,
+ * that place went, and every table the field heads drew it as a key no tag
+ * binds. Rows under a collapsed parent have no box.
  */
 export function visibleRows(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(ROW_SELECTOR)).filter(
-    (row) => !row.closest('.search-setup-panel') && row.getClientRects().length > 0,
+    (row) =>
+      !row.closest('.search-setup-panel, .property-table-key') && row.getClientRects().length > 0,
   )
 }
 

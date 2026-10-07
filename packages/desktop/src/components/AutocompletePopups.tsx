@@ -499,17 +499,26 @@ export function PropertyValueSuggestAutocomplete({
   results,
   selectedIndex,
   onSelect,
+  outside = null,
   create = null,
 }: {
   results: Block[]
   selectedIndex: number
   onSelect: (block: Block) => void
   /**
-   * A typed name the property does not have yet, offered last, at index
-   * `results.length`: added to its options, or made a node with its tag.
+   * Nodes outside a search result's source with the typed name, after the
+   * results: each says the tag a pick gives it.
+   */
+  outside?: { blocks: Block[]; tag: string; onPick: (block: Block) => void } | null
+  /**
+   * A typed name the property does not have yet, offered last, after the
+   * results and the outside nodes: added to its options, or made a node
+   * with its tag.
    */
   create?: { label: string; onCreate: () => void } | null
 }) {
+  const outsideBlocks = outside?.blocks ?? []
+  const createIndex = results.length + outsideBlocks.length
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   useEffect(() => {
@@ -533,10 +542,26 @@ export function PropertyValueSuggestAutocomplete({
           </button>
         )
       })}
+      {outside !== null && outsideBlocks.map((b, j) => {
+        const i = results.length + j
+        return (
+          <button
+            key={b.id}
+            ref={el => { itemRefs.current[i] = el }}
+            className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+            onMouseDown={(e) => { e.preventDefault(); outside.onPick(b) }}
+          >
+            <span className="property-name-suggestion">
+              <span className="property-name-suggestion-label">{contentToPlainText(b.content)}</span>
+              <span className="property-name-suggestion-type">+ #{outside.tag}</span>
+            </span>
+          </button>
+        )
+      })}
       {create !== null && (
         <button
-          ref={el => { itemRefs.current[results.length] = el }}
-          className={`mention-autocomplete-create${selectedIndex === results.length ? ' mention-autocomplete-item--selected' : ''}`}
+          ref={el => { itemRefs.current[createIndex] = el }}
+          className={`mention-autocomplete-create${selectedIndex === createIndex ? ' mention-autocomplete-item--selected' : ''}`}
           onMouseDown={(e) => { e.preventDefault(); create.onCreate() }}
         >
           + {create.label}

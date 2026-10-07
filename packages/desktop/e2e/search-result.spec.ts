@@ -18,12 +18,12 @@ const TAG_PROJECT = '{"kind":"tag","op":"has-any","tags":["project"]}'
 const OPEN_TASKS = '{"kind":"task","state":"todo"}'
 
 /**
- * `project` on `#task`, declared four ways: plain text; the old Values ·
+ * `project` on `#task`, declared five ways: plain text; the old Values ·
  * Nodes tagged #project, as a file written before search results holds it;
  * a search result with no search; a search result whose search asks for no
- * tag.
+ * tag; a search result whose search asks for #project.
  */
-type Declared = 'text' | 'old-tagged' | 'any-node' | 'untagged-search'
+type Declared = 'text' | 'old-tagged' | 'any-node' | 'untagged-search' | 'tagged-search'
 const declaration: Record<Declared, string> = {
   text: d(PROJECT, ':TYPE: text\n:MULTI: false\n'),
   'old-tagged': d(PROJECT, ':TYPE: text\n:MULTI: false\n:VALUES: tagged\n') +
@@ -32,6 +32,8 @@ const declaration: Record<Declared, string> = {
   'any-node': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n'),
   'untagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
     `**** Open tasks\n${d('tv000000-0000-4000-a000-000000000042', query(OPEN_TASKS))}`,
+  'tagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
+    `**** Nodes tagged project\n${d('tv000000-0000-4000-a000-000000000043', query(TAG_PROJECT))}`,
 }
 const workspace = (declared: Declared) => `* Root
 ${d('00000000-0000-0000-0000-000000000001')}** Home
@@ -188,6 +190,49 @@ test('a search that asks for no tag offers no new node', async () => {
     await page.keyboard.type('Mercury')
     await page.waitForTimeout(400)
     await expect(page.locator('.mention-autocomplete-create')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a node outside the search is listed with the tag a pick gives it, and @ opens no mention list', async () => {
+  const ws = await launchWith(workspace('tagged-search'))
+  const { page } = ws
+  const rexHeading = () => (libraryOf(ws).split('*** Rex')[1] ?? '').split('\n')[0]
+  try {
+    await startProjectValue(page)
+    // Rex is a #client, outside the search. `@` is typed out of habit: the
+    // field's list is the picker here, and the name is what follows it.
+    await page.keyboard.type('@Re')
+    const outside = popup(page).locator('.mention-autocomplete-item')
+    await expect(outside.locator('.property-name-suggestion-label')).toHaveText(['Rex'])
+    await expect(outside.locator('.property-name-suggestion-type')).toHaveText(['+ #project'])
+    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New #project "Re"')
+    await expect(page.locator('.mention-autocomplete-create', { hasText: '+ Create' })).toHaveCount(0)
+
+    await page.keyboard.press('Enter')
+    await expect(projectCell(page).locator('.property-field-values .clone-pill')).toHaveText('Rex')
+    await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:tv000000-0000-4000-a000-000000000022\]\[Rex\]\]/)
+    await expect.poll(rexHeading).toMatch(/\s:(client:project|project:client):$/)
+
+    // One step: the tag and the pick go together.
+    await page.keyboard.press('Meta+z')
+    await expect.poll(() => launchDrawer(ws)).not.toContain('[Rex]]')
+    await expect.poll(rexHeading).toMatch(/\s:client:$/)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the block whose field it is is not offered as its own value', async () => {
+  const ws = await launchWith(workspace('tagged-search'))
+  const { page } = ws
+  try {
+    await startProjectValue(page)
+    // Launch holds the field, and finds itself by name.
+    await page.keyboard.type('Lau')
+    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New #project "Lau"')
+    await expect(popup(page).locator('.property-name-suggestion')).toHaveCount(0)
   } finally {
     await ws.close()
   }

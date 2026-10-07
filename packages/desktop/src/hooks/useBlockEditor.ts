@@ -127,6 +127,9 @@ interface UseBlockEditorProps {
   // "```" typed alone on a plain row (C3): it becomes a code block. The
   // backticks are already gone from the text when this runs.
   onCodePrefix?: (() => void | Promise<void>) | undefined
+  // Whether `@` opens the mention list. Off in a value cell whose field
+  // keeps only a pick: the field's own list picks there.
+  mentions?: boolean
 }
 
 /** The main process's refusal of a property name another one has. */
@@ -162,6 +165,7 @@ export function useBlockEditor({
   onCodeExit,
   onCodeEmptyBackspace,
   onCodePrefix,
+  mentions = true,
 }: UseBlockEditorProps) {
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
@@ -739,7 +743,7 @@ export function useBlockEditor({
       // popup lets the user refine further. Don't gate on Alt/Option —
       // many keyboard layouts (Portuguese, German, etc.) produce `@` via
       // Option+2 or AltGr+Q, where `e.altKey` is true.
-      if (e.key === '@' && !e.metaKey && !e.ctrlKey) {
+      if (mentions && e.key === '@' && !e.metaKey && !e.ctrlKey) {
         const range = getSelectionRange(el)
         if (range && range.start !== range.end && range.label.length > 0) {
           e.preventDefault()
@@ -960,7 +964,7 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, divRef, blockId, closeMention, closeTag, closeTypingRun, saveContent, selectRowFrom, handleCodeKey],
+    [ctx, divRef, blockId, closeMention, closeTag, closeTypingRun, saveContent, selectRowFrom, handleCodeKey, mentions],
   )
 
   const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
@@ -1031,6 +1035,8 @@ export function useBlockEditor({
     let trigger = prefix > 0 || pasted ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el))
     // Inside code, typing stays text: no menu (C2).
     if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursorOffset))) trigger = null
+    // Where mentions are off, `@` is a character like any other.
+    if (trigger?.kind === 'mention' && !mentions) trigger = null
     if (trigger?.kind === 'tag') {
       setTagQuery(trigger.query)
       tagAnchorRef.current = trigger.index
@@ -1066,7 +1072,7 @@ export function useBlockEditor({
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     scheduleSave(serialized)
-  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onTaskPrefix, scheduleSave, codeChanged])
+  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onTaskPrefix, scheduleSave, codeChanged, mentions])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
   // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands

@@ -277,3 +277,55 @@ test('a marquee dragged to the bottom edge scrolls and keeps selecting', async (
     await ws.close()
   }
 })
+
+test('a selection over a properties table takes the values and leaves the field names', async () => {
+  const PROJECT = 'se000000-0000-4000-a000-000000000001'
+  const PEOPLE = 'se000000-0000-4000-a000-000000000002'
+  const def = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:TYPE: text\n:MULTI: false\n:END:\n`
+  const ws = await launchWith(`${HEAD}*** Meeting  :meeting:
+:PROPERTIES:
+:ID: se000000-0000-4000-a000-000000000010
+:CREATED: ${STAMP}
+:project: Apollo
+:people: Joana
+:END:
+** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** meeting
+**** Fields
+:PROPERTIES:
+:ID: se000000-0000-4000-a000-000000000011
+:CREATED: ${STAMP}
+:KIND: fields
+:END:
+***** [[ref:${PROJECT}][project]]
+***** [[ref:${PEOPLE}][people]]
+** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** project
+${def(PROJECT)}*** people
+${def(PEOPLE)}`)
+  const { page } = ws
+  const names = page.locator('.property-table-key')
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
+    await page.waitForTimeout(600)
+    await expect(names.locator('.outline-item-bullet')).toHaveCount(2)
+
+    // From the last value, Shift+↑ past the start of its text selects rows:
+    // the two values, never the names between them. (One more press takes
+    // the page's title.)
+    await page.locator('.property-field-values .block-editor-input', { hasText: /^Joana$/ }).click()
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowUp')
+    await expect.poll(() => selected(page)).toEqual(['Apollo', 'Joana'])
+
+    // Deleting them leaves each name its definition's place in Properties:
+    // as a row, the name went, and the table drew the field as a key no
+    // tag binds, with no bullet.
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('.property-field-values .block-editor-input', { hasText: /^(Apollo|Joana)$/ })).toHaveCount(0)
+    await expect(names.locator('.outline-item-bullet')).toHaveCount(2)
+    await expect(names.locator('.clone-pill')).toHaveText(['project', 'people'])
+  } finally {
+    await ws.close()
+  }
+})
