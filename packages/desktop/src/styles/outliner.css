@@ -529,12 +529,12 @@ body.outliner-dnd-active * {
 }
 
 /* Where the property table and the removed-field tray above it start, one
-   value so they line up. 8px left of the disclosure triangle's column,
-   where they sat until 2026-09-27: under the Properties heading they read
-   as indented one step too far. Both are blocks, so their right edges stay
-   put. */
+   value so they line up: the table's outline under the left of the
+   Properties heading's chevron (2026-10-07). Under the heading's label, a
+   step in from the chevron, they read as indented one level too far. Both
+   are blocks, so their right edges stay put. */
 .block-properties-item {
-  --properties-inset: -3px;
+  --properties-inset: -18px;
 }
 
 .outliner-empty {
@@ -3480,7 +3480,7 @@ code.inline-code {
 }
 
 /* The chips of fields removed from this block, above the table. A flow row:
-   its left edge is the table's (both indent 5px to the disclosure triangle),
+   its left edge is the table's (both under the heading's chevron),
    and the chips sit 8px from the label above and from the table below — the
    distance the label keeps from the table when there is no tray. The table
    brings 4px of that as its own top margin. */
