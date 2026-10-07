@@ -546,10 +546,19 @@ body.outliner-dnd-active * {
 
 
 /* A path's crumbs (`Crumbs.tsx`): the path above a hoisted page
-   (`.breadcrumb-bar`), and in compact form a References entry's path. */
+   (`.breadcrumb-bar`), and in compact form a References entry's path. One
+   line: crumbs that don't fit fold into the `…` after the first
+   (`lib/crumb-fold.ts`), and the row clips at its end when even the first,
+   the `…` and the last don't. */
 .crumbs {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  /* Clipped across only, and a ring's width past the edge, so a focused
+     crumb's ring shows whole. */
+  overflow-x: clip;
+  overflow-clip-margin: 4px;
+  min-width: 0;
   align-items: center;
   gap: 2px;
   padding: 0 0 8px 0;
@@ -566,7 +575,45 @@ body.outliner-dnd-active * {
   gap: 2px;
 }
 
-.crumb {
+/* Each crumb keeps its own width, so the fold reads it whatever is folded. */
+.crumb-slot,
+.crumb-more-slot {
+  display: flex;
+  flex: none;
+}
+
+/* A folded crumb, or the `…` while nothing folds: out of the flow and
+   unseen, still measured. */
+.crumb-slot--folded {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.crumb-more {
+  display: inline-flex;
+  align-items: center;
+}
+
+.crumb-more .icon {
+  font-size: var(--type-body-size);
+}
+
+/* The folded crumbs, listed in the `…`'s popover as the app menu's items
+   (primitives.css aliases `.crumb-menu .crumb` onto `.app-menu-item`). */
+.crumb-menu .crumb-segment {
+  display: block;
+}
+
+.crumb-menu .crumb-sep {
+  display: none;
+}
+
+/* The `…` looks like a crumb and isn't one: it names no place. */
+.crumb,
+.crumb-more {
   background: none;
   border: none;
   padding: 2px 4px;
@@ -576,7 +623,9 @@ body.outliner-dnd-active * {
   border-radius: var(--radius-sm);
 }
 
-.crumb:hover {
+.crumb:hover,
+.crumb-more:hover,
+.crumb-more[aria-expanded='true'] {
   background: var(--color-surface-2);
   color: var(--color-text);
 }
@@ -587,6 +636,11 @@ body.outliner-dnd-active * {
   padding: 0;
   margin-left: 0;
   color: var(--ink-ghost);
+}
+
+.crumbs--compact .crumb-more {
+  padding: 1px 3px;
+  border-radius: 2px;
 }
 
 .crumbs--compact .crumb {

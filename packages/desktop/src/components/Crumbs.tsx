@@ -1,6 +1,9 @@
-import type { ReactNode } from 'react'
+import { Children, isValidElement, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { AncestorEntry } from '@aleph/shared'
+import { crumbsToFold } from '../lib/crumb-fold.js'
 import { pathCrumbs } from '../lib/paths.js'
+import { ContextMenu } from './ContextMenu.js'
 import { Icon } from './Icon.js'
 
 // The one breadcrumb primitive (architecture audit V5): the path above a
@@ -10,9 +13,108 @@ import { Icon } from './Icon.js'
 /**
  * A path's frame: full above a page, where it is the page's path
  * (`.breadcrumb-bar`), or compact above a References entry.
+ *
+ * It stays on one line. When the crumbs don't fit, the ones after the first
+ * fold into a `…` that lists them in a popover, and as many of the last as
+ * fit stay (`lib/crumb-fold.ts`). A folded crumb stays in the row, out of
+ * its flow and unseen, so its width is read as the others' are, whatever
+ * is folded: the fold never chases its own tail. A change of room or of a
+ * crumb's label (each loads its own) folds again before the frame paints.
  */
 export function CrumbPath({ compact = false, children }: { compact?: boolean; children: ReactNode }) {
-  return <nav className={compact ? 'crumbs crumbs--compact' : 'crumbs breadcrumb-bar'}>{children}</nav>
+  const items = Children.toArray(children)
+  const navRef = useRef<HTMLElement>(null)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const [folded, setFolded] = useState(0)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+
+  const fit = () => {
+    const nav = navRef.current
+    if (!nav) return
+    const slots = [...nav.querySelectorAll<HTMLElement>(':scope > .crumb-slot')]
+    const more = nav.querySelector<HTMLElement>(':scope > .crumb-more-slot')
+    const gap = parseFloat(getComputedStyle(nav).columnGap) || 0
+    setFolded(
+      crumbsToFold(
+        slots.map(s => s.getBoundingClientRect().width),
+        more?.getBoundingClientRect().width ?? 0,
+        gap,
+        nav.clientWidth,
+      ),
+    )
+  }
+  const fitRef = useRef(fit)
+  fitRef.current = fit
+
+  // After every render (the crumbs changed), and whenever the room or a
+  // crumb's width changes.
+  useLayoutEffect(() => fitRef.current())
+  const observer = useRef<ResizeObserver | null>(null)
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    if (!nav) return
+    observer.current ??= new ResizeObserver(() => flushSync(() => fitRef.current()))
+    const ro = observer.current
+    ro.disconnect()
+    ro.observe(nav)
+    for (const slot of nav.querySelectorAll(':scope > .crumb-slot')) ro.observe(slot)
+  })
+  useLayoutEffect(() => () => observer.current?.disconnect(), [])
+
+  const hidden = (i: number) => i >= 1 && i <= folded
+  const openMenu = () => {
+    const r = moreRef.current?.getBoundingClientRect()
+    if (r) setMenu({ x: r.left, y: r.bottom + 4 })
+  }
+
+  // The `…` sits after the first crumb, measured even while nothing folds.
+  const more = (
+    <span key="crumb-more" className={folded > 0 ? 'crumb-more-slot' : 'crumb-more-slot crumb-slot--folded'} aria-hidden={folded === 0 || undefined}>
+      <span className="crumb-segment">
+        <button
+          ref={moreRef}
+          type="button"
+          className="crumb-more"
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
+          aria-label={`${folded} more`}
+          onClick={() => (menu ? setMenu(null) : openMenu())}
+        >
+          <Icon name="more_horizontal" size={16} />
+        </button>
+        <span className="crumb-sep"><Icon name="chevron_right" size={12} /></span>
+      </span>
+    </span>
+  )
+  const row: ReactNode[] = []
+  items.forEach((item, i) => {
+    row.push(
+      <span
+        key={isValidElement(item) && item.key !== null ? item.key : i}
+        className={hidden(i) ? 'crumb-slot crumb-slot--folded' : 'crumb-slot'}
+        aria-hidden={hidden(i) || undefined}
+      >
+        {item}
+      </span>,
+    )
+    if (i === 0) row.push(more)
+  })
+
+  return (
+    <nav ref={navRef} className={compact ? 'crumbs crumbs--compact' : 'crumbs breadcrumb-bar'}>
+      {row}
+      {menu && folded > 0 && (
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} anchorRef={moreRef} className="app-menu crumb-menu">
+          {/* A pick closes the list once it has opened the place: on the way
+              up, since a close on the way down unmounts the crumb before its
+              own click runs. */}
+          <div role="menu" onClick={() => setMenu(null)}>
+            {items.slice(1, folded + 1)}
+          </div>
+        </ContextMenu>
+      )}
+    </nav>
+  )
 }
 
 /** One crumb and the chevron after it. With no `onClick` it names a place it can't open. */

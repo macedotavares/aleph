@@ -759,7 +759,8 @@
   font-size: var(--type-caption-size);
 }
 
-.app-menu-item {
+.app-menu-item,
+.crumb-menu .crumb {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -776,7 +777,8 @@
   cursor: pointer;
 }
 
-.app-menu-item:hover {
+.app-menu-item:hover,
+.crumb-menu .crumb:hover {
   background: var(--surface-hover);
 }
 

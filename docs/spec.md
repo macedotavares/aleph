@@ -2444,7 +2444,10 @@ page, where "Library" is its first crumb and the way back to the list. No
 other path names it: a jump has none, and one you saw in References
 starts past it. Pinned, Root and Schema are never shown. The hoisted
 block is the title and has no crumb. Crumbs are cut at 30 characters, with
-the full label in a tooltip only when cut. Days read "Friday, 1 May", tags
+the full label in a tooltip only when cut. A path stays on one line, above a
+page and in References alike: when it doesn't fit, the crumbs after the first
+fold into a `…`, as many of the last as fit stay, and a click on the `…`
+lists the folded ones; a pick opens the place. Days read "Friday, 1 May", tags
 read with spaces. At a section's root, and on a jump, there is no bar and it
 takes no space.
 
