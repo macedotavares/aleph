@@ -231,12 +231,15 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   // Only the main column takes part (`.app-main`, named while a fade runs;
   // primitives.css), and the page under the fade takes clicks. A hoist and
   // an unhoist keep their morph and don't fade; the graph keeps its own
-  // fade, so a switch into or out of it doesn't either.
+  // fade, so a switch into or out of it doesn't either. Nor does a switch
+  // under the Settings window: a fade's pictures draw above the whole
+  // window, so they covered it, and its frosted glass can't blur a picture
+  // of its own. Behind it the view switches at once (TASKS.md, 2026-10-08).
   const viewGate = useMemo(() => createViewGate(), [])
   const fading = useRef<{ skipTransition: () => void } | null>(null)
   const crossFade = useCallback((update: () => void) => {
     const start = (document as { startViewTransition?: StartViewTransition }).startViewTransition
-    if (typeof start !== 'function') {
+    if (typeof start !== 'function' || document.querySelector('.settings-pane') !== null) {
       update()
       return
     }

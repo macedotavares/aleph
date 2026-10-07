@@ -137,4 +137,27 @@ test.describe('views cross-fade', () => {
       await ws.close()
     }
   })
+
+  // The pictures draw above the whole window, Settings included, and its
+  // frosted glass can't blur a picture of its own (TASKS.md, 2026-10-08).
+  test('a switch under the Settings window runs no fade, and the window stays on top', async () => {
+    const ws = await launchWith(SOURCE)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Home')
+      await page.keyboard.press('Meta+,')
+      await expect(page.locator('.settings-pane')).toBeVisible()
+      const frames = await record(page, 500, () => sidebar(page, 'Calendar').click())
+      expect(frames.some((f) => f.fading)).toBe(false)
+      await expect(page.locator('.block-editor-input', { hasText: "Today's note" })).toBeVisible()
+      await expect(page.locator('.settings-pane')).toBeVisible()
+      // Closed, a switch fades again.
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.settings-pane')).toHaveCount(0)
+      const after = await record(page, 500, () => sidebar(page, 'Home').click())
+      expect(after.some((f) => f.fading)).toBe(true)
+    } finally {
+      await ws.close()
+    }
+  })
 })
