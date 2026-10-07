@@ -31,7 +31,12 @@ const ORG = `* Root
 :ID: 00000000-0000-0000-0000-000000000002
 :CREATED: ${STAMP}
 :END:
-${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm beat. off to bed")}${block(SHOP, 'Loja online Lusomar')}${block(MEETING, 'Reunião de equipa', 'Decidimos as acções da próxima semana')}${block(COD, 'Receita de bacalhau com natas')}${block(DRAFT, 'Escrever sobre')}`
+${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm beat. off to bed")}${block(SHOP, 'Loja online Lusomar')}${block(MEETING, 'Reunião de equipa', 'Decidimos as acções da próxima semana')}${block(COD, 'Receita de bacalhau com natas')}${block(DRAFT, 'Escrever sobre')}** Home
+:PROPERTIES:
+:ID: 00000000-0000-0000-0000-000000000008
+:CREATED: ${STAMP}
+:END:
+`
 
 async function indexed(page: Page): Promise<void> {
   await expect.poll(async () => {
@@ -49,6 +54,17 @@ async function openSearch(page: Page, query: string): Promise<void> {
 const titles = (page: Page) => page.locator('.global-search-item .suggestion-row-title').allInnerTexts()
 const labels = (page: Page) => page.locator('.global-search-group-label').allInnerTexts()
 const org = (ws: Workspace) => readFileSync(join(ws.dir, 'workspace.org'), 'utf8')
+/** Home's part of the file: its heading to the end, Home being the last section. */
+const home = (ws: Workspace) => org(ws).split('\n** Home\n')[1] ?? ''
+/** The rows of the page in view with no text. */
+const emptyRows = (page: Page) => page.locator('.block-editor-input', { hasText: /^$/ }).count()
+
+/** A new empty row on Home, from the + at its end, with the caret in it. */
+async function newRowOnHome(page: Page): Promise<void> {
+  await gotoSection(page, 'Home')
+  await page.locator('.outline-item-add-row').last().click()
+  await expect(page.locator('.block-editor-input:focus')).toHaveText('')
+}
 
 /**
  * The Library's own page. The menu returns to the last page walked to in
@@ -115,6 +131,47 @@ test('Cmd+Enter links the result at the caret of the row being edited, and undo 
   await expect.poll(() => org(ws), { timeout: 10_000 }).toContain(`*** Escrever sobre a [[id:${SHOP}][Loja online Lusomar]]`)
   await ws.page.keyboard.press('Meta+z')
   await expect.poll(() => org(ws), { timeout: 10_000 }).not.toContain(`[[id:${SHOP}]`)
+  // Reopened for the afterEach's Escape.
+  await ws.page.keyboard.press('Meta+f')
+})
+
+// TASKS.md, 2026-10-08: the box took the caret, and the empty row the + had
+// just made went to the trash on its way out, leaving Cmd+Enter nothing to
+// link into.
+test('Cmd+Enter links the result into an empty row the + just made', async () => {
+  await newRowOnHome(ws.page)
+  await openSearch(ws.page, 'loja online')
+  await expect(ws.page.locator('.global-search-footer')).toContainText('insert a link')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
+  await ws.page.keyboard.press('Meta+Enter')
+  await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
+  await expect.poll(() => home(ws), { timeout: 10_000 }).toContain(`[[id:${SHOP}]`)
+  // Reopened for the afterEach's Escape.
+  await ws.page.keyboard.press('Meta+f')
+})
+
+test('Escape from the box puts the caret back in the empty row it was opened from', async () => {
+  await newRowOnHome(ws.page)
+  const before = await emptyRows(ws.page)
+  await openSearch(ws.page, 'loja')
+  await ws.page.keyboard.press('Escape')
+  await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
+  await expect(ws.page.locator('.block-editor-input:focus')).toHaveText('')
+  expect(await emptyRows(ws.page)).toBe(before)
+  await ws.page.keyboard.type('voltei')
+  await expect(ws.page.locator('.block-editor-input:focus')).toHaveText('voltei')
+  // Reopened for the afterEach's Escape.
+  await ws.page.keyboard.press('Meta+f')
+})
+
+test('opening a result from an empty row leaves no empty row behind', async () => {
+  await newRowOnHome(ws.page)
+  await openSearch(ws.page, 'bacalhau')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Receita de bacalhau com natas')
+  await ws.page.keyboard.press('Enter')
+  await expect(ws.page.locator('.hoist-title')).toHaveText('Receita de bacalhau com natas')
+  await gotoSection(ws.page, 'Home')
+  await expect.poll(() => emptyRows(ws.page)).toBe(0)
   // Reopened for the afterEach's Escape.
   await ws.page.keyboard.press('Meta+f')
 })

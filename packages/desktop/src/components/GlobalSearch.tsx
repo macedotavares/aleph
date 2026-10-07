@@ -8,7 +8,7 @@ import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { isModKey } from '../lib/keys.js'
-import { insertLinkAt, type InsertTarget } from '../lib/insert-link.js'
+import { insertLinkAt, releaseInsertTarget, type InsertTarget } from '../lib/insert-link.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { Icon } from './Icon.js'
 
@@ -50,6 +50,23 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
     inputRef.current?.focus()
   }, [])
 
+  // The row the box holds goes back to its blur when the box closes by any
+  // way not below (lib/insert-link.ts); a release already made is a no-op.
+  // A link on its way (Cmd+Enter) lands in the row after the box is gone.
+  const linking = useRef(false)
+  useEffect(() => () => {
+    if (insertTarget !== null && !linking.current) releaseInsertTarget(insertTarget, false)
+  }, [insertTarget])
+
+  /** Close with no link: back to the row (Escape), or let its blur run. */
+  const leave = useCallback(
+    (back: boolean) => {
+      if (insertTarget !== null) releaseInsertTarget(insertTarget, back)
+      onClose()
+    },
+    [insertTarget, onClose],
+  )
+
   useEffect(() => {
     setSelectedIndex(0)
   }, [query])
@@ -61,6 +78,8 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
   const openResult = useCallback(
     async (result: BlockWithPlacement) => {
       const id = result.block.id
+      // The row the box holds settles before the view it sits in goes.
+      if (insertTarget !== null) releaseInsertTarget(insertTarget, false)
       // Tag-anchor blocks (children of the Tags section) represent tags,
       // not user content. Hoisting into one yields an empty page rooted
       // at the Tags container — the breadcrumb collapses to "Home" and
@@ -80,7 +99,7 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
       await jumpToBlock(id, 'search')
       onClose()
     },
-    [jumpToBlock, navigateToTag, onClose],
+    [jumpToBlock, navigateToTag, onClose, insertTarget],
   )
 
   // Cmd+Enter: a link to the result, at the caret of the row being edited.
@@ -89,6 +108,7 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
     (result: BlockWithPlacement) => {
       if (insertTarget === null || isTagBlock(result)) return
       const label = formatBlockLabel(result.block.content, result.ancestors) || result.block.id.slice(0, 8)
+      linking.current = true
       onClose()
       requestAnimationFrame(() => insertLinkAt(insertTarget, result.block.id, label))
     },
@@ -99,7 +119,7 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        onClose()
+        leave(true)
         return
       }
       if (e.key === 'ArrowDown') {
@@ -121,7 +141,7 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
         return
       }
     },
-    [results, selectedIndex, openResult, insertResult, onClose],
+    [results, selectedIndex, openResult, insertResult, leave],
   )
 
   const row = (r: BlockWithPlacement, i: number) => {
@@ -153,7 +173,7 @@ export function GlobalSearch({ onClose, insertTarget = null }: GlobalSearchProps
       ref={backdropRef}
       className="global-search-backdrop"
       onMouseDown={e => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) leave(false)
       }}
     >
       <div className="global-search-modal" role="dialog" aria-label="Search">

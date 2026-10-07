@@ -57,6 +57,7 @@ import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
 import { getCursorOffsetWithin, removeFileChipFromEditor, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
+import { isHeldForInsert, SETTLE_BLUR_EVENT } from '../lib/insert-link.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { recordMorphOrigin } from '../lib/hoist-morph.js'
 import { contentToVisibleText, hasLinks, joinContent, parseSoleFileLink, parseSoleLink, reifiedPillContent, removeAttachmentLink, textToContent, untitledLabel, withFileNodes } from '../lib/render-links.js'
@@ -2288,6 +2289,9 @@ export function OutlineItem({
     resetPillOnBlur()
     handleEditorBlur()
     fieldPicker.onBlur()
+    // Cmd+F, opened over this row, holds it: the box may link into it, and
+    // the policy below runs when the box lets it go (lib/insert-link.ts).
+    if (isHeldForInsert(divRef.current)) return
     // What happens NEXT is policy, and a surface can own it. The tree's is
     // auto-trash an empty block, collapse a spent wrapper, convert a sole
     // link into a clone. A value cell removes the empty value and rebinds a
@@ -2419,6 +2423,15 @@ export function OutlineItem({
       }
     }
   }, [applyPendingCut, handleEditorBlur, resetPillOnBlur, item.block.id, item.block.kind, rowKey, item.placement?.position, liveRenderingCount, divRef, bump, tags, tagsLoaded, ctx, hasChildren, parentBlockId, parentPlacementId, grandparentBlockId, isSearchKind, parentKind, rowGestures, isTagBlock, tagContext, ensureExpanded, deleteEmptyRow, liveBlockContent, isCodeKind])
+
+  // The box let the row go with no link: the blur it held runs now.
+  useEffect(() => {
+    const el = divRef.current
+    if (!el) return
+    const onSettle = () => { void handleBlur() }
+    el.addEventListener(SETTLE_BLUR_EVENT, onSettle)
+    return () => el.removeEventListener(SETTLE_BLUR_EVENT, onSettle)
+  }, [divRef, handleBlur])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh

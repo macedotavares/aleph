@@ -357,6 +357,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     function onKeyDown(e: KeyboardEvent) {
       if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
+        // Pressed again in the open box, it keeps the row the box holds.
+        if (document.querySelector('.global-search-modal') !== null) return
         setInsertTarget(captureInsertTarget())
         setSearchOpen(true)
       }

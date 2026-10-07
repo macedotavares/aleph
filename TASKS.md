@@ -19,8 +19,6 @@ behind Next up, and each stage's design notes, live in
 
 Phase 1's queue, local single player, from [`docs/roadmap.md`](docs/roadmap.md) (set 2026-09-29). Each stage is one PR, planned in `docs/plans/` first.
 
-**[CRITICAL]** first: Cmd+Enter on a Cmd+F result adds nothing to an empty row (Search, below).
-
 1. **C1** ✅ shipped 2026-10-05, typography as one set of role tokens, and IBM Plex Mono as the code face ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)). Its entry, "Typography fully tokenized", is in [`docs/archive/done.md`](docs/archive/done.md).
 2. **U3c** ✅ shipped 2026-10-05, the drawn caret: 3 px, rounded ends, the accent, one caret drawn by text and pills alike ([`docs/plans/u3c-drawn-caret.md`](docs/plans/u3c-drawn-caret.md)). Its entry, "Style the caret", is in [`docs/archive/done.md`](docs/archive/done.md).
 3. **C2** ✅ shipped 2026-10-05, inline code: backticks or Cmd+E, `~code~` in the file ([`docs/plans/code-and-type.md`](docs/plans/code-and-type.md)).
@@ -122,7 +120,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### Search
 
-- [ ] [BUG] [CRITICAL] I'm unable to add to an empty row via Cmd+Enter in Search Results. Click "+" → Cmd+F → type in search → Select result → Cmd+Enter → No-op. Filed 2026-10-08, from the Inbox.
+- [x] [BUG] [CRITICAL] I'm unable to add to an empty row via Cmd+Enter in Search Results. Click "+" → Cmd+F → type in search → Select result → Cmd+Enter → No-op. Filed 2026-10-08, from the Inbox.
+  Status: fixed 2026-10-08. The box took the caret, and the empty row the + had just made went to the trash on its way out, as any blank row does on blur; Cmd+Enter then sent the link to a row that was gone. While Cmd+F is open over a row, that row's blur waits: Cmd+Enter links into it, Escape puts the caret back where it was (it used to go nowhere), and opening a result or clicking outside the box runs the blur then, so no empty row is left behind. Cmd+F pressed again in the open box keeps the row. `e2e/global-search.spec.ts`.
 - [ ] [IMPROVEMENT] Search is broken or half-baked at best. Filed 2026-10-06, from the Inbox.
   Claude, 2026-10-06, filing: which search, and what does it get wrong? There are four: Cmd+F (Matches and By meaning), the @ menu and the other pickers (a prefix match on words, newest edit first), search nodes (clauses), and unlinked mentions. A query that fails, with what you expected it to find, makes this a bug to fix. Other names (2026-10-06) made Cmd+F, the pickers and unlinked mentions find a node by any of its names.
 - [ ] [FEATURE] [ASK FIRST] Clauses relative to the search node ("this node's parent", "the page this sits on"), so a search node in a tag template works on every tagged block.
