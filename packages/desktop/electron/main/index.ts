@@ -24,6 +24,8 @@ import { answerWithoutAsking, outsideEditAlert, type OutsideEditQuestion } from 
 import { APP_MODEL } from '@aleph/embeddings'
 import { startSemanticIndex } from './services/semantic-search.js'
 import { DEFAULT_WINDOW_SIZE, placeOnDisplays, readWindowState, writeWindowState } from './window-state.js'
+import { preferenceStore } from './preferences.js'
+import { watchAttention } from './walk-attention.js'
 
 // Must run before anything reads the app name, including the default menu and
 // `app.getPath('userData')`. In a packaged build the name comes from the
@@ -129,6 +131,9 @@ function createWindow(): BrowserWindow {
   win.on('close', keepState)
 
   if (!BACKGROUND) win.once('ready-to-show', () => win.show())
+
+  // The window's focus and idle time, for the walk log (TR2).
+  watchAttention(win, () => session?.getCtx()?.walks ?? null)
 
   // Development affordance: capture the window's own pixels to a file and
   // quit. Uses the renderer's compositor rather than a screen grab, so it
@@ -246,7 +251,13 @@ function bootstrap(): void {
       ...files,
     })
   }
-  const current = createWorkspaceSession(appDataDir, buildStamp(), startSemantic, outsideEditPrompts)
+  const current = createWorkspaceSession(
+    appDataDir,
+    buildStamp(),
+    startSemantic,
+    outsideEditPrompts,
+    preferenceStore(appDataDir),
+  )
   session = current
 
   registerIpc({

@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import type { BlockKind, GraphPosition, RelabelReceipt, SearchQuery } from '@aleph/shared'
+import type { BlockKind, GraphPosition, RelabelReceipt, SearchQuery, WalkReport } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as placements from '../services/placements.js'
@@ -228,6 +228,11 @@ export const HANDLERS: Record<string, Handler> = {
   semantic_status: (c) => semantic.semanticStatus(c),
   execute_search_query: (c, x) =>
     search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+
+  // --- the walk log (TR2, docs/plans/trails.md) -------------------------------
+  record_walk_event: (c, x) => c.walks?.report(a<WalkReport>(x, 'report')),
+  get_record_walks: c => c.walks?.isRecording() ?? false,
+  set_record_walks: (c, x) => c.walks?.setRecording(a<boolean>(x, 'on')),
 }
 
 export const CHANNEL_NAMES = Object.keys(HANDLERS)

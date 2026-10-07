@@ -95,12 +95,12 @@ describe('ProfileMenu', () => {
       return null
     }
     render(<><ProfileMenu onOpenSettings={() => {}} /><Grab /></>)
-    act(() => nav!.navigateToBlock('jose', [LIBRARY_BLOCK_ID], 1))
+    act(() => nav!.navigateToBlock('jose', [LIBRARY_BLOCK_ID], 1, 'link'))
     press(trigger())
     press(items()[0] as HTMLElement)
     expect(nav!.view).toEqual({ type: 'section', section: 'library' })
 
-    act(() => nav!.navigateToBlock('solaris', [LIBRARY_BLOCK_ID]))
+    act(() => nav!.navigateToBlock('solaris', [LIBRARY_BLOCK_ID], 0, 'link'))
     act(() => nav!.navigateToSection('home'))
     press(trigger())
     press(items()[0] as HTMLElement)

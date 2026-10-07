@@ -502,8 +502,9 @@ app data.
   which reloads; there is no relaunch (P1).
 - **App data** lives in the user-data directory (on macOS,
   `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
-  folder and the recents), `workspaces/<key>/` (one per recent workspace:
-  its index, `index.db`; its semantic vectors, `vectors.db`;
+  folder and the recents), `app-preferences.json` (Record walks, §11.15),
+  `workspaces/<key>/` (one per recent workspace: its index, `index.db`; its
+  semantic vectors, `vectors.db`; its walk log, `walks.db`;
   `workspace.json`, naming its folder and file; `last-open.json`, how the
   last open went), and crash and startup logs. `<key>` is a hash of the
   workspace folder's real path. A workspace that leaves the recents takes
@@ -2559,8 +2560,21 @@ its stops under it, which Emacs reads as a heading with links.
 - **No Template rows.** A trail takes a tag's fields and colour, and none of
   its Template's rows, however it gets the tag: they would read as stops.
 - **Finding trails.** The Kind criterion (§6.7).
+- **The walk log** (TR2). Aleph records where you go and what you do there,
+  in `walks.db` beside the index: a file of its own, which no rebuild
+  touches, and never the workspace file. Each view with the gesture that
+  opened it (a hoist, a link, Cmd+F, Back, a section…), each peek, the row
+  holding the caret as a span, each write as the IPC call it was (the
+  channel, its block, what it made, the page on screen; a repeat folds into
+  one event, an undo's writes are marked), the window's focus, idle
+  stretches of 10 s or more, lock and sleep, and the workspace opening and
+  closing. Events older than 14 days go when the workspace opens.
+  Settings › Trails › Record walks turns it off (on by default; an app
+  preference). Nothing shows it yet: `pnpm walks` in `packages/desktop`
+  prints it, day by day, with titles.
 
-Recording walks (TR2) and "Came by" with Keep (TR3) are planned, not built.
+"Came by" and Keep, which read walks out of the log, are TR3's, still to
+build.
 
 ---
 ## 12. Visual Graph

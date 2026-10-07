@@ -37,6 +37,8 @@ import {
 } from './outside-edit.js'
 import { adoptLegacyIndex, workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { settleAllLabels } from './services/labels.js'
+import { openWalkLog, type WalkLog } from './services/walk-log.js'
+import type { PreferenceStore } from './preferences.js'
 
 /** How long the flusher waits for quiet before writing the org file. */
 const ORG_FLUSH_DEBOUNCE_MS = 1000
@@ -107,6 +109,8 @@ export function createWorkspaceSession(
   build: string,
   startSemantic?: StartSemanticIndex,
   prompts: OutsideEditPrompts = UNASKED,
+  /** The app's preferences, for the walk log; without them, as in tests, none is kept. */
+  preferences?: PreferenceStore,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -172,6 +176,15 @@ export function createWorkspaceSession(
     // Vectors beside the index, in a file no rebuild touches
     // (docs/plans/s2-semantic-index.md).
     const semantic = startSemantic?.({ indexPath: join(dir, DB_FILENAME), vectorsPath: join(dir, 'vectors.db') }) ?? null
+    // The walk log, in a file of its own beside them (TR2, docs/plans/trails.md).
+    let walks: WalkLog | null = null
+    if (preferences !== undefined) {
+      try {
+        walks = openWalkLog(dir, { preferences })
+      } catch (err) {
+        console.error('[walks] the log failed to open; nothing is recorded:', err)
+      }
+    }
     // From here every write the session makes is recorded for the writer:
     // the open's own writes are in the file already.
     const writer = new OrgWriter(db)
@@ -408,6 +421,7 @@ export function createWorkspaceSession(
         ...(semantic === null ? {} : { semantic }),
         serializeData: () => writer.currentData(),
         workspace: workspaceKey(next.dir ?? orgPath),
+        ...(walks === null ? {} : { walks }),
       },
       orgPath,
       release: lock.release,
@@ -440,6 +454,7 @@ export function createWorkspaceSession(
     current.cancel()
     current = null
     semantic?.stop()
+    ctx.walks?.close()
     try {
       writer.uninstall()
       ctx.db.close()

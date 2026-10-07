@@ -5,6 +5,7 @@
 // exactly as the Tauri command wrappers did.
 
 import type { SemanticIndex } from './semantic-search.js'
+import type { WalkLog } from './walk-log.js'
 import type { Database } from 'better-sqlite3'
 import type { Block, BlockKind, Placement, PrimitiveType } from '@aleph/shared'
 import type { SerializeData } from '@aleph/org'
@@ -32,6 +33,8 @@ export interface Ctx {
   serializeData?: () => SerializeData
   /** The open workspace's key, which a copy of rows stamps on its payload. */
   workspace?: string
+  /** The open workspace's walk log (TR2, docs/plans/trails.md); absent in tests. */
+  walks?: WalkLog
 }
 
 /** Milliseconds since the epoch. Matches the Rust `now_ms`. */

@@ -3,7 +3,7 @@
 // Library or Pinned, and no section remembers it, so the profile menu's
 // Library still opens the Library after a link opened a tagged node.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
 import {
   DAYS_BLOCK_ID,
@@ -12,7 +12,12 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
+  type WalkReport,
 } from '@aleph/shared'
+
+// The walk log's reports, caught here (TR2, docs/plans/trails.md).
+const reports = vi.hoisted(() => [] as WalkReport[])
+vi.mock('../services/walks.js', () => ({ reportWalk: (r: WalkReport) => { reports.push(r) } }))
 import { NavigationProvider, jumpPathFrom, seenPathFrom, useNavigationContext } from './NavigationContext.js'
 
 type Nav = ReturnType<typeof useNavigationContext>
@@ -63,7 +68,7 @@ describe('a jump', () => {
     expect(nav().activeSection).toBe('library')
     act(() => nav().navigateToSection('home'))
     // A link opens José, filed in the Library.
-    act(() => nav().navigateToBlock('jose', [LIBRARY_BLOCK_ID], 1))
+    act(() => nav().navigateToBlock('jose', [LIBRARY_BLOCK_ID], 1, 'link'))
     expect(nav().activeSection).toBeNull()
     act(() => nav().navigateToSection('library'))
     expect(nav().view).toEqual({ type: 'section', section: 'library' })
@@ -71,15 +76,15 @@ describe('a jump', () => {
 
   it('into Pinned marks no section', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('tarefas', [FAVORITES_BLOCK_ID], 1))
+    act(() => nav().navigateToBlock('tarefas', [FAVORITES_BLOCK_ID], 1, 'link'))
     expect(nav().activeSection).toBeNull()
   })
 
   it('into Home marks Home, and Home keeps returning to where you walked', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('projects', [HOME_BLOCK_ID]))
+    act(() => nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist'))
     act(() => nav().navigateToSection('calendar'))
-    act(() => nav().navigateToBlock('aleph', [HOME_BLOCK_ID, 'projects'], 2))
+    act(() => nav().navigateToBlock('aleph', [HOME_BLOCK_ID, 'projects'], 2, 'link'))
     expect(nav().activeSection).toBe('home')
     act(() => nav().navigateToSection('calendar'))
     act(() => nav().navigateToSection('home'))
@@ -88,8 +93,8 @@ describe('a jump', () => {
 
   it('to the page on screen, walked to, is a view of its own', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('jose', [HOME_BLOCK_ID]))
-    act(() => nav().navigateToBlock('jose', [HOME_BLOCK_ID], 1))
+    act(() => nav().navigateToBlock('jose', [HOME_BLOCK_ID], 0, 'hoist'))
+    act(() => nav().navigateToBlock('jose', [HOME_BLOCK_ID], 1, 'link'))
     expect(nav().view).toMatchObject({ blockId: 'jose', pathFrom: 1 })
     act(() => nav().navigateBack())
     expect(nav().view).toMatchObject({ blockId: 'jose', pathFrom: 0 })
@@ -99,10 +104,30 @@ describe('a jump', () => {
 describe('a walk', () => {
   it('from the Library page is in the Library, and the Library returns to it', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('x', [LIBRARY_BLOCK_ID]))
+    act(() => nav().navigateToBlock('x', [LIBRARY_BLOCK_ID], 0, 'hoist'))
     expect(nav().activeSection).toBe('library')
     act(() => nav().navigateToSection('home'))
     act(() => nav().navigateToSection('library'))
     expect(nav().view).toMatchObject({ type: 'block', blockId: 'x', pathFrom: 0 })
+  })
+})
+
+describe('the walk log', () => {
+  it('hears each view once, with the gesture that opened it', () => {
+    reports.length = 0
+    const { nav } = mount()
+    act(() => nav().navigateToSection('home'))
+    act(() => nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist'))
+    act(() => nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist'))
+    act(() => nav().navigateBack())
+    act(() => nav().navigateForward())
+    expect(reports.map(r => r.kind === 'view' && [r.via, r.block])).toEqual([
+      ['launch', DAYS_BLOCK_ID],
+      ['section', HOME_BLOCK_ID],
+      ['hoist', 'projects'],
+      ['back', HOME_BLOCK_ID],
+      ['forward', 'projects'],
+    ])
+    expect(reports[2]).toMatchObject({ stack: [HOME_BLOCK_ID], pathFrom: 0 })
   })
 })

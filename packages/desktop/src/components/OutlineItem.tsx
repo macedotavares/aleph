@@ -2987,7 +2987,7 @@ export function OutlineItem({
               blockId={item.block.id}
               currentParentId={parentBlockId || null}
               onHoist={onHoist}
-              onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath))}
+              onNavigateAbsolute={(targetId, fullPath) => navigateToBlock(targetId, fullPath, seenPathFrom(fullPath), 'reference')}
             />
           )}
           {hasInheritedFields && !collapsed && (

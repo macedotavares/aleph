@@ -8,8 +8,12 @@ import {
   PROPERTIES_BLOCK_ID,
   SCHEMA_BLOCK_ID,
   TAGS_BLOCK_ID,
+  type WalkReport,
+  type WalkVia,
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { reportWalk } from '../services/walks.js'
+import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { primeBlockProperties } from '../hooks/useBlockProperties.js'
 import { useDataVersion } from './DataVersion.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
@@ -54,6 +58,9 @@ export type AppView =
 /** How the current view was reached: Back and Forward give back its scroll. */
 export type NavigationMove = 'push' | 'back' | 'forward'
 
+/** The jumps: a gesture with no "from" in the outline, by where it started. */
+export type JumpVia = Extract<WalkVia, 'link' | 'search' | 'pin' | 'graph-node' | 'clause'>
+
 interface NavigationContextValue {
   view: AppView
   lastMove: NavigationMove
@@ -65,13 +72,16 @@ interface NavigationContextValue {
   navigateToSchemaSegment: (segment: SchemaSegment) => void
   navigateToGraphFocused: (blockId: string) => void
   navigateToTag: (tag: string) => void
-  /** Opens a block through `fullPath`, the path starting at `pathFrom` (all of it by default). */
-  navigateToBlock: (blockId: string, fullPath: string[], pathFrom?: number) => void
+  /**
+   * Opens a block through `fullPath`, the path starting at `pathFrom`. `via`
+   * is the gesture, for the walk log (TR2, docs/plans/trails.md).
+   */
+  navigateToBlock: (blockId: string, fullPath: string[], pathFrom: number, via: WalkVia) => void
   /**
    * Opens a block from a gesture with no "from" in the outline: where it
    * lives, with no path. Back returns to the page you left.
    */
-  jumpToBlock: (blockId: string) => Promise<void>
+  jumpToBlock: (blockId: string, via: JumpVia) => Promise<void>
   navigateBack: () => void
   navigateForward: () => void
   canGoBack: boolean
@@ -113,6 +123,21 @@ function sectionOf(view: AppView): Section | null {
   if (view.type === 'section') return view.section
   if ((view.rootId === LIBRARY_BLOCK_ID || view.rootId === FAVORITES_BLOCK_ID) && view.pathFrom > 0) return null
   return sectionForRoot(view.rootId)
+}
+
+/** The page's node, for the walk log: the hoisted block, a section's anchor, the graph's focus. */
+function viewReport(view: AppView, via: WalkVia): WalkReport {
+  const at = Date.now()
+  if (view.type === 'block') {
+    return { kind: 'view', at, via, block: view.blockId, stack: view.hoistStack, pathFrom: view.pathFrom }
+  }
+  const block =
+    view.section === 'graph' ? (view.focusBlockId ?? null)
+    : view.section === 'home' ? HOME_BLOCK_ID
+    : view.section === 'calendar' ? DAYS_BLOCK_ID
+    : view.section === 'library' ? LIBRARY_BLOCK_ID
+    : SEGMENT_ROOT[view.segment ?? 'tags']
+  return { kind: 'view', at, via, block, section: view.section }
 }
 
 /**
@@ -186,6 +211,18 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   const viewRef = useRef(view)
   viewRef.current = view
 
+  // The walk log (TR2, docs/plans/trails.md): each view, with the gesture
+  // that opened it. The row holding the caret splits at the change, so each
+  // part of its span is on its page.
+  const viaRef = useRef<WalkVia>('launch')
+  const reportedRef = useRef<AppView | null>(null)
+  useEffect(() => {
+    if (reportedRef.current === view) return
+    reportedRef.current = view
+    splitRowSpan()
+    reportWalk(viewReport(view, viaRef.current))
+  }, [view])
+
   // Section switches, Back and Forward, and the Calendar's days cross-fade
   // over `base` (docs/plans/u3b-rows-undo-views.md, item 4; design-system
   // D45). A view transition shows a picture of the old view, applies the
@@ -254,11 +291,12 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
   // Any forward navigation pushes current onto back and clears the forward
   // stack — matches browser/Finder semantics. No-op if the target is the
   // same view (prevents duplicate history entries from re-clicking).
-  const pushView = useCallback((next: AppView, opts?: { fade?: boolean }) => {
+  const pushView = useCallback((next: AppView, via: WalkVia, opts?: { fade?: boolean }) => {
     if (isSameView(viewRef.current, next)) return
     const apply = () => {
       const current = viewRef.current
       if (isSameView(current, next)) return
+      viaRef.current = via
       setBack(b => [...b, current])
       setForward([])
       setLastMove('push')
@@ -275,21 +313,21 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     // view — used by breadcrumb clicks where the user explicitly wants the
     // section index, not their previous spot inside it.
     if (opts?.resetToRoot) {
-      pushView(sectionRoot(section), { fade: true })
+      pushView(sectionRoot(section), 'section', { fade: true })
       return
     }
     const remembered = sectionViewsRef.current[section]
-    pushView(remembered ?? sectionRoot(section), { fade: true })
+    pushView(remembered ?? sectionRoot(section), 'section', { fade: true })
   }, [pushView])
 
   // Switching segments keeps the user inside the Schema section but changes
   // the outliner root, so it is a navigation like any other.
   const navigateToSchemaSegment = useCallback((segment: SchemaSegment) => {
-    pushView({ type: 'section', section: 'schema', segment }, { fade: true })
+    pushView({ type: 'section', section: 'schema', segment }, 'section', { fade: true })
   }, [pushView])
 
   const navigateToGraphFocused = useCallback((blockId: string) => {
-    pushView({ type: 'section', section: 'graph', focusBlockId: blockId })
+    pushView({ type: 'section', section: 'graph', focusBlockId: blockId }, 'graph')
   }, [pushView])
 
   // A tag page IS the tag block, hoisted in the ordinary outliner
@@ -313,31 +351,31 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         // under "Cloned in".
         hoistStack: [TAGS_BLOCK_ID],
         pathFrom: 0,
-      })
+      }, 'tag')
     })
   }, [pushView])
 
-  const navigateToBlock = useCallback((blockId: string, fullPath: string[], pathFrom = 0) => {
+  const navigateToBlock = useCallback((blockId: string, fullPath: string[], pathFrom: number, via: WalkVia) => {
     // Clicking a breadcrumb all the way back to the section root → treat it
     // as a section navigation so we don't end up with an empty hoist stack.
     // Calendar is the exception: its section view auto-jumps to today's day
     // node, but a breadcrumb click on "Calendar" means "show me the calendar
     // root". Push a block view at the root so the today-default is bypassed.
     if (fullPath.length === 0) {
-      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 })
-      else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' })
-      else if (blockId === HOME_BLOCK_ID) pushView({ type: 'section', section: 'home' })
-      else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'schema', segment: 'properties' })
+      if (blockId === DAYS_BLOCK_ID) pushView({ type: 'block', rootId: DAYS_BLOCK_ID, blockId: DAYS_BLOCK_ID, hoistStack: [], pathFrom: 0 }, via)
+      else if (blockId === LIBRARY_BLOCK_ID) pushView({ type: 'section', section: 'library' }, via)
+      else if (blockId === HOME_BLOCK_ID) pushView({ type: 'section', section: 'home' }, via)
+      else if (blockId === PROPERTIES_BLOCK_ID) pushView({ type: 'section', section: 'schema', segment: 'properties' }, via)
       else if (blockId === TAGS_BLOCK_ID || blockId === SCHEMA_BLOCK_ID) {
-        pushView({ type: 'section', section: 'schema', segment: 'tags' })
+        pushView({ type: 'section', section: 'schema', segment: 'tags' }, via)
       }
       return
     }
     const rootId = fullPath[0]!
-    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) })
+    pushView({ type: 'block', rootId, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }, via)
   }, [pushView])
 
-  const jumpToBlock = useCallback(async (blockId: string) => {
+  const jumpToBlock = useCallback(async (blockId: string, via: JumpVia) => {
     let stack: string[]
     try {
       stack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
@@ -353,8 +391,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (children.status === 'fulfilled') primeChildren(blockId, children.value)
     if (properties.status === 'fulfilled') primeBlockProperties(blockId, properties.value)
     // A section's own anchor opens the section.
-    if (stack.length === 0) navigateToBlock(blockId, [])
-    else navigateToBlock(blockId, stack, jumpPathFrom(stack))
+    if (stack.length === 0) navigateToBlock(blockId, [], 0, via)
+    else navigateToBlock(blockId, stack, jumpPathFrom(stack), via)
   }, [navigateToBlock, primeChildren])
 
   // The stacks as of the last render, to choose whether a step fades.
@@ -368,6 +406,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (!target) return
     const apply = () => {
       const current = viewRef.current
+      viaRef.current = 'back'
       setBack(b => {
         const prev = b[b.length - 1]
         if (!prev) return b
@@ -387,6 +426,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
     if (!target) return
     const apply = () => {
       const current = viewRef.current
+      viaRef.current = 'forward'
       setForward(f => {
         const next = f[0]
         if (!next) return f

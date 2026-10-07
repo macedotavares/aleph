@@ -5,8 +5,8 @@ We May Think" on 2026-10-06, and a conversation in another Claude chat on
 how trails could be found and cleaned up by themselves
 (<https://claude.ai/share/f3d52e73-9d16-426a-8cf0-6fac4bcd5382>).
 
-**Status: planned 2026-10-07; TR1 shipped the same day** (As built under
-TR1). Three stages, one PR each, in phase 1 before its exit: TR1 the trail
+**Status: planned 2026-10-07; TR1 and TR2 shipped the same day** (As
+built under each). Three stages, one PR each, in phase 1 before its exit: TR1 the trail
 node, TR2 recording, TR3 Came by and Keep.
 
 ## Your answers (2026-10-07)
@@ -298,6 +298,63 @@ prints the last days' walks: the raw events, the walks under the current
 rules, and with a second rules file, what changes between the two. Each
 stop shows its title, its time, and what kept it. A tuning session: you
 mark the walks you'd have kept, a rule changes, the script runs again.
+
+### TR2 as built (2026-10-07)
+
+Where the build departs from the text above, or settles what it left open:
+
+- **The log is a file of its own, `walks.db`**, beside the index in the
+  workspace's app-data folder, as `vectors.db` is (your pick, 2026-10-07).
+  Two things in the code ruled out a table in the index. Every new build
+  rebuilds the index into a fresh file (`rebuildInto`), so the log would
+  have been copied across at every `pnpm package`, and lost to Rebuild
+  Index or a corrupt index. And every write on the index's connection
+  bumps `total_changes()`, the key of T7's tag-lineage cache, so each event
+  would have emptied it. `walks.db` keeps its own schema version, with its
+  migrations in `db/walks/` (rule §6). No rebuild touches it, and leaving a
+  workspace's recents removes the folder, the log with it.
+- **The gesture** is `via` on each view event, one word per way in:
+  `hoist` (a row on the page), `reference` (a path you can see), `link`,
+  `search`, `pin`, `graph-node` and `clause` (the jumps, by where they
+  started), `up` (a crumb on the page's own path), `back`, `forward`,
+  `section`, `day`, `trail` (a step), `tag`, `graph` (Show in graph),
+  `follow` (the page followed its node after Move to…), and `launch`. TR3's
+  rules group them.
+- **Spans are one event**, written when they end: `at` is the start, and
+  `ms` the length. A row holding the caret, an idle stretch, an undo or a
+  redo. A span still open at quit is written then. A view change splits the
+  row's span, so each part carries its page.
+- **Idle** is recorded from 10 s up: while the window has focus,
+  `powerMonitor`'s idle time is read every 5 s, and a stretch of 10 s or
+  more is one `idle` span. Every rule TR3 might want sits above that floor.
+  Screen lock, sleep and wake are events too.
+- **An action repeated** on the same block by the same call, with nothing
+  between, extends the last event (a count and a last time) so typing in a
+  row is one event.
+- **A write's page** is the page on screen when it landed. Text saves
+  300 ms after the last key, or when its row goes, and the old page stays
+  until the new one has loaded, so a save still pending when you leave
+  lands on the next page. The row's span, split at the view, keeps the page
+  it was typed on: TR3's rules read typing from the spans.
+- **Undo and redo** tell the log as they start and as they end: the writes
+  between carry the step (`step: undo`), and one span is kept. A save of the
+  text a row already holds isn't logged, since an undo sets the editor's
+  text and its save follows.
+- **The switch** is "Record walks", On or Off, in Settings › Trails. It's
+  an app preference, in `app-preferences.json` in app data, since the main
+  process records half the events. Off, nothing is written; what was
+  recorded goes after 14 days as before.
+- **The replay script** prints the raw log, day by day, with titles. The
+  rules, and the comparison of two rules files, come with TR3, which
+  writes the rules. `pnpm walks` in `packages/desktop`, with `--days`,
+  `--only`, `--json`, `--workspace` and `--data`; it reads with Node's own
+  SQLite, since better-sqlite3 there is built for Electron.
+
+Tests: `walk-log.test.ts` (the page stamp, folding, a placement read before
+it goes, idle stretches, the switch, retention, undo's writes),
+`walk-channels.test.ts` (every channel named), `NavigationContext.test.tsx`
+(each view with its gesture), and `e2e/walks.spec.ts` (views, a row, a
+write and the switch, across a relaunch, in the packaged app).
 
 ## TR3 — Came by and Keep (M)
 

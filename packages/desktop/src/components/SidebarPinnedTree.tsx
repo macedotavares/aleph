@@ -100,7 +100,7 @@ function PinnedNode({ block, depth, isRoot }: { block: BlockWithPlacement; depth
   // A pin opens its node as a jump: where it lives, with no path, so
   // Pinned is never a breadcrumb (docs/plans/library-out-of-paths.md, §1).
   const navigate = useCallback(() => {
-    void jumpToBlock(block.block.id)
+    void jumpToBlock(block.block.id, 'pin')
   }, [block.block.id, jumpToBlock])
 
   // Unpin is only meaningful at the top level of the sidebar tree —

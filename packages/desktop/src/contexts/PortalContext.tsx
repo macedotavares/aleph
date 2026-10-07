@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { reportWalk } from '../services/walks.js'
 
 // Portal view: an in-place editable peek into a block referenced by a link
 // pill. Keyed by *host placement id* (not block id) so the same canonical
@@ -66,6 +67,26 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }
       return next
     })
+  }, [])
+
+  // Each peek opened and closed, for the walk log (TR2, docs/plans/trails.md).
+  // Leaving the view closes what is open.
+  const reportedRef = useRef<ReadonlyMap<string, string>>(new Map())
+  useEffect(() => {
+    const before = reportedRef.current
+    const at = Date.now()
+    for (const [host, block] of before) {
+      if (portals.get(host) !== block) reportWalk({ kind: 'peek', at, block, host, open: false })
+    }
+    for (const [host, block] of portals) {
+      if (before.get(host) !== block) reportWalk({ kind: 'peek', at, block, host, open: true })
+    }
+    reportedRef.current = portals
+  }, [portals])
+  useEffect(() => () => {
+    const at = Date.now()
+    for (const [host, block] of reportedRef.current) reportWalk({ kind: 'peek', at, block, host, open: false })
+    reportedRef.current = new Map()
   }, [])
 
   const portalLinkIdFor = useCallback(

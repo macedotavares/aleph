@@ -63,15 +63,25 @@ export function registerIpc(deps: IpcDeps): void {
       throw new Error(`No workspace is open; cannot handle ${channel}`)
     }
     try {
+      // A write is logged for the walk log once it returns (TR2,
+      // docs/plans/trails.md); a read, or a call that fails, is not.
+      const logged = ctx.walks?.beforeCall(ctx.db, channel, args ?? {}) ?? null
       const out = handler(ctx, args ?? {})
       // An async handler fails later, past this try: its failure gets the
       // same wrapping and logging.
       if (out instanceof Promise) {
-        return out.catch((err: unknown) => {
-          console.error(`[ipc] ${channel}(${summariseArgs(args)}) failed:`, err)
-          throw ipcFailure(channel, args, err)
-        })
+        return out.then(
+          (value: unknown) => {
+            logged?.(value)
+            return value
+          },
+          (err: unknown) => {
+            console.error(`[ipc] ${channel}(${summariseArgs(args)}) failed:`, err)
+            throw ipcFailure(channel, args, err)
+          },
+        )
       }
+      logged?.(out)
       return out
     } catch (err) {
       // Logged here as well as thrown: the renderer may swallow a rejection

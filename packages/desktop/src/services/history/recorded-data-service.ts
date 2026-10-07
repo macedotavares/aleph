@@ -1,4 +1,5 @@
 import type {
+  WalkReport,
   RelabelReceipt,
   SetTagTaskResult,
   TagTaskSetting,
@@ -428,6 +429,10 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   getTrailTag() { return this.raw.getTrailTag() }
   listTrailsWithoutTag(tagId: string) { return this.raw.listTrailsWithoutTag(tagId) }
+  // The walk log and its switch are no undo steps.
+  recordWalkEvent(report: WalkReport) { return this.raw.recordWalkEvent(report) }
+  getRecordWalks() { return this.raw.getRecordWalks() }
+  setRecordWalks(on: boolean) { return this.raw.setRecordWalks(on) }
   async setTrailTag(tagId: string | null) {
     const before = (await this.raw.getTrailTag())?.tagId ?? null
     await this.raw.setTrailTag(tagId)

@@ -14,6 +14,8 @@ function recordingService(): Recorder {
   const handler: ProxyHandler<LocalDataService> = {
     get(_, prop) {
       const method = String(prop)
+      // The step's span for the walk log is no write it replays.
+      if (method === 'recordWalkEvent') return () => Promise.resolve()
       return (...args: unknown[]) => {
         calls.push({ method, args })
         // Some methods need a non-undefined return shape.
@@ -350,6 +352,7 @@ describe('historyStore', () => {
       const flaky: ProxyHandler<LocalDataService> = {
         get: (_, prop) => {
           const method = String(prop)
+          if (method === 'recordWalkEvent') return () => Promise.resolve()
           return (..._args: unknown[]) => {
             // Make `removePlacement` fail (e.g. the placement was already gone).
             if (method === 'removePlacement') {

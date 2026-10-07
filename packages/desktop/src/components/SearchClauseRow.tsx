@@ -403,7 +403,7 @@ function RelationClauseEditor({
   // The picked node shows no path, so opening it, or anything under it, is
   // a jump: where it lives, with no path, and Back returns to the search
   // node (docs/plans/library-out-of-paths.md, §1).
-  const hoist = useCallback((blockId: string) => { void jumpToBlock(blockId) }, [jumpToBlock])
+  const hoist = useCallback((blockId: string) => { void jumpToBlock(blockId, 'clause') }, [jumpToBlock])
 
   return (
     <div className="search-clause-body">

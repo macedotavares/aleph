@@ -1149,6 +1149,22 @@ moved:
   `archive/fixes-and-improvements.md:39–58`). Part 0's Part B names motion
   (`:39`); this Part carries that thread.
 
+## Phase 1, TR2 — recording walks (✅ shipped 2026-10-07)
+
+Moved from `docs/roadmap.md`'s TR table when it shipped:
+
+| TR2 | Recording: walks logged locally, a switch, a replay script; nothing else on screen | S, then two weeks of use |
+
+What shipped ([`plans/trails.md`](../plans/trails.md), TR2 as built): the
+walk log, `walks.db` beside the index (a file of its own, by the author's
+pick: every new build rebuilds the index, and its writes would have emptied
+T7's cache). The renderer reports views with their gesture, peeks, the row
+holding the caret, and undo and redo; the IPC dispatcher logs every write
+by a map of the channels that fails a test when one is missing; the main
+process adds focus, idle stretches, lock and sleep, and opening and
+closing. Settings › Trails › Record walks turns it off. `pnpm walks`
+prints the log. TR3 waits for two weeks of it.
+
 ## Phase 1, TR1 — the trail node (✅ shipped 2026-10-07)
 
 Moved from `docs/roadmap.md`'s TR table when it shipped:

@@ -6,6 +6,7 @@ import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC } from '../../services/data-version-bridge.js'
 import { PickerPopover, type PickerItem } from '../picker/PickerPopover.js'
 import { TagChip } from '../TagChip.js'
+import { SegmentedControl } from '../buttons/SegmentedControl.js'
 
 // Settings › Trails (TR1, docs/plans/trails.md): the workspace's trail tag,
 // one tag or none, which every trail takes. Your word, 2026-10-07: a
@@ -13,13 +14,38 @@ import { TagChip } from '../TagChip.js'
 // will be chosen. The picker lists the tags and makes a new one from what is
 // typed. A choice applies at once, as the theme does, and is one undo step
 // in the outline (`chooseTrailTag`).
+//
+// Below it, Record walks (TR2): the walk log's switch, on by default, an
+// app preference the main process keeps.
 
 const NONE = 'none'
+
+type Recording = 'on' | 'off'
+
+const RECORDING_SEGMENTS = [
+  { id: 'on', label: 'On' },
+  { id: 'off', label: 'Off' },
+] as const
 
 export function TrailsSection() {
   const [tag, setTag] = useState<TrailTag | null | undefined>(undefined)
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const [recording, setRecording] = useState<Recording | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    localDataService
+      .getRecordWalks()
+      .then((on) => { if (!cancelled) setRecording(on ? 'on' : 'off') })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  const record = (next: Recording) => {
+    setRecording(next)
+    void localDataService.setRecordWalks(next === 'on').catch(() => {})
+  }
 
   // Read again after every main-process write: an undo in the outline, or a
   // rename of the tag, shows here while the pane is open.
@@ -81,6 +107,21 @@ export function TrailsSection() {
           Every trail takes this tag: the trails you have when you choose it, and each one you make after.
         </span>
       </div>
+
+      {recording !== null && (
+        <div className="settings-field">
+          <div className="settings-field-label">Record walks</div>
+          <SegmentedControl
+            segments={RECORDING_SEGMENTS}
+            value={recording}
+            onChange={record}
+            label="Record walks"
+          />
+          <span className="settings-storage-note">
+            Aleph keeps where you go and what you do there for 14 days, on this computer only. Nothing reaches the workspace file.
+          </span>
+        </div>
+      )}
 
       {open && (
         <PickerPopover

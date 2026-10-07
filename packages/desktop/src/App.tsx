@@ -33,6 +33,7 @@ import { useScrolledUnderChrome } from './hooks/useScrolledUnderChrome.js'
 import { useHistoryScroll } from './hooks/useHistoryScroll.js'
 import { useDrawnCaret } from './hooks/useDrawnCaret.js'
 import { useSelectionAtoms } from './hooks/useSelectionAtoms.js'
+import { useRowFocusLog } from './hooks/useRowFocusLog.js'
 import { TooltipLayer } from './components/TooltipLayer.js'
 import { SECTION_LABELS, SIDEBAR_SECTIONS } from './lib/sections.js'
 import { SectionIcon } from './components/SectionIcon.js'
@@ -160,7 +161,7 @@ function CalendarTodayButton() {
   const onClick = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation()
     const path = await localDataService.getOrCreateToday()
-    navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId])
+    navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId], 0, 'day')
   }, [navigateToBlock])
 
   if (isOnToday) return null
@@ -337,7 +338,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         if (e.code !== 'Digit2') return
         e.preventDefault()
         void localDataService.getOrCreateToday().then((path) =>
-          navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId]),
+          navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId], 0, 'day'),
         )
         return
       }
@@ -552,6 +553,7 @@ export default function App() {
   const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceStatus | null>(null)
   useDrawnCaret()
   useSelectionAtoms()
+  useRowFocusLog()
 
   useEffect(() => {
     workspaceService.getStatus().then(setWorkspaceStatus).catch(err => {

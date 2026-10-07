@@ -374,7 +374,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // no path (docs/plans/library-out-of-paths.md, §1). A value with no place
   // of its own opens under the block that holds it.
   const openBlock = useCallback((id: string) => {
-    void jumpToBlock(id)
+    void jumpToBlock(id, 'graph-node')
   }, [jumpToBlock])
   // Alt+hover preview of a block node's first level (GraphNodePreview). It
   // stays up while the pointer is on the node or on the preview itself, so

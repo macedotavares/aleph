@@ -1,5 +1,6 @@
 import type {
   FileNode,
+  WalkReport,
   RelabelReceipt,
   RenamedAsset,
   TaggedBlock,
@@ -575,6 +576,20 @@ export async function getTrailTag(): Promise<TrailTag | null> {
 
 export async function setTrailTag(tagId: string | null): Promise<void> {
   return invoke<void>('set_trail_tag', { tagId })
+}
+
+/** An event for the walk log (TR2, docs/plans/trails.md). Nothing comes back. */
+export async function recordWalkEvent(report: WalkReport): Promise<void> {
+  return invoke<void>('record_walk_event', { report })
+}
+
+/** Settings › Trails › Record walks. */
+export async function getRecordWalks(): Promise<boolean> {
+  return invoke<boolean>('get_record_walks')
+}
+
+export async function setRecordWalks(on: boolean): Promise<void> {
+  return invoke<void>('set_record_walks', { on })
 }
 
 /** The live trails that don't carry the tag: what turning its New trails on tags. */

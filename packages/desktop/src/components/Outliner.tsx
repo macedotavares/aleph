@@ -11,7 +11,7 @@ import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
-import type { SearchQuery } from '@aleph/shared'
+import type { SearchQuery, WalkVia } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -1276,9 +1276,12 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       })()
       let newStack: string[]
       let newPathFrom: number
+      // The gesture, for the walk log (TR2, docs/plans/trails.md).
+      let via: WalkVia = 'link'
       if (cameFrom !== null && !cameFrom.includes(blockId)) {
         newStack = cameFrom
         newPathFrom = seen !== null ? seenPathFrom(seen) : Math.min(pathFromRef.current, cameFrom.length)
+        via = seen !== null ? 'reference' : 'hoist'
       } else {
         try {
           newStack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
@@ -1311,13 +1314,13 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       }
       // A section anchor (a link to Home) opens the section.
       if (newStack.length === 0) {
-        navigateToBlock(blockId, [])
+        navigateToBlock(blockId, [], 0, via)
         return
       }
       setHoistStack(newStack)
       setPathFrom(newPathFrom)
       setHoistedBlockId(blockId)
-      navigateToBlock(blockId, newStack, newPathFrom)
+      navigateToBlock(blockId, newStack, newPathFrom, via)
     },
     [navigateToBlock, primeChildren],
   )
@@ -1349,7 +1352,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
     setHoistStack(newStack)
     setPathFrom(newPathFrom)
     setHoistedBlockId(ancestor)
-    navigateToBlock(ancestor, newStack, newPathFrom)
+    navigateToBlock(ancestor, newStack, newPathFrom, 'up')
   }, [navigateToBlock, primeChildren, bump])
 
   // A day to the next, or Today: the view cross-fades, as a section
@@ -1360,14 +1363,14 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       setHoistStack(newStack)
       setPathFrom(0)
       setHoistedBlockId(path.dayId)
-      navigateToBlock(path.dayId, newStack)
+      navigateToBlock(path.dayId, newStack, 0, 'day')
     })
   }, [rootId, navigateToBlock, crossFade])
 
   // A crumb on a References entry's path: the path the entry showed, up to
   // the crumb, is the way you came (docs/plans/library-out-of-paths.md, §1).
   const navigateAbsolute = useCallback((blockId: string, fullPath: string[]) => {
-    navigateToBlock(blockId, fullPath, seenPathFrom(fullPath))
+    navigateToBlock(blockId, fullPath, seenPathFrom(fullPath), 'reference')
   }, [navigateToBlock])
 
   // Walking a trail (TR1, docs/plans/trails.md): the page is a stop when its
@@ -1387,7 +1390,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       setHoistStack(stack)
       setPathFrom(newPathFrom)
       setHoistedBlockId(stopId)
-      navigateToBlock(stopId, stack, newPathFrom)
+      navigateToBlock(stopId, stack, newPathFrom, 'trail')
     })
   }, [navigateToBlock, primeChildren, crossFade])
   useTrailKeys(trailWalk, hoistStack, hoistedBlockId, openStop)
@@ -1431,7 +1434,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
       const stack = [...(await localDataService.getBlockBreadcrumbs(destinationId)).ancestors, destinationId]
       setHoistStack(stack)
       setPathFrom(seenPathFrom(stack))
-      navigateToBlock(blockId, stack, seenPathFrom(stack))
+      navigateToBlock(blockId, stack, seenPathFrom(stack), 'follow')
     } catch {
       // Gone meanwhile; nothing to follow.
     }

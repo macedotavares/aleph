@@ -22,6 +22,7 @@
     "test:semantic": "ALEPH_EVAL=1 vitest run --project main semantic-eval",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test:e2e": "playwright test",
+    "walks": "node scripts/walks.mjs",
     "fetch-model": "node scripts/fetch-model.mjs"
   },
   "dependencies": {

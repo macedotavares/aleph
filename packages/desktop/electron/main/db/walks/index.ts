@@ -1,0 +1,38 @@
+// walks.db: the walk log, beside the workspace's index (TR2,
+// docs/plans/trails.md). A file of its own, as vectors.db is, so no rebuild
+// of the index touches it and its writes leave the index's connection alone.
+//
+// Its schema version is SQLite's `user_version`. One file per migration
+// (rule §6), each run once, in order, past the stored version.
+
+import Database from 'better-sqlite3'
+import type { Database as Db } from 'better-sqlite3'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { v01 } from './v01.js'
+
+export const WALKS_DB_FILENAME = 'walks.db'
+
+const MIGRATIONS: Array<(db: Db) => void> = [v01]
+
+export function migrateWalksDb(db: Db): void {
+  const version = db.pragma('user_version', { simple: true }) as number
+  for (let v = version; v < MIGRATIONS.length; v++) {
+    db.transaction(() => {
+      MIGRATIONS[v]!(db)
+      db.pragma(`user_version = ${v + 1}`)
+    })()
+  }
+}
+
+/** Open (creating if needed) the walk log in the index folder `dir`. */
+export function openWalksDb(dir: string): Db {
+  mkdirSync(dir, { recursive: true })
+  const db = new Database(join(dir, WALKS_DB_FILENAME))
+  db.pragma('journal_mode = WAL')
+  // A log: an event lost to a power cut costs nothing, and a commit that
+  // waits on the disk would sit on every keystroke's write.
+  db.pragma('synchronous = NORMAL')
+  migrateWalksDb(db)
+  return db
+}

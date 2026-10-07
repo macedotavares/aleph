@@ -1,0 +1,257 @@
+// Which IPC calls are actions, for the walk log (TR2, docs/plans/trails.md).
+//
+// Every channel the renderer can call is named here, as a read or as a write
+// with how to read its block. A write is logged after it returns; a read is
+// not, and neither is Aleph's upkeep the renderer asks for after an edit of
+// yours (labels settling, a tag child settling, a day or a tag made to open
+// it). The upkeep the services run on their own makes no call, so the log
+// holds what you did. `walk-channels.test.ts` fails on a channel added or
+// renamed in `ipc/registry.ts` and not named here.
+//
+// The app-level channels in `ipc/index.ts` aren't here: they open
+// workspaces, and copy, open and rename files. A file's rename relinks its
+// mentions, upkeep that follows the file.
+
+import type { Database } from 'better-sqlite3'
+import { statement } from '../db/statements.js'
+
+type Args = Record<string, unknown>
+
+/** What a write acted on, as the log records it. */
+export interface ActionTarget {
+  /** The node the call acted on. */
+  block: string | null
+  /** The parent it acted under, where the call names one. */
+  parent?: string | null
+  /** Nodes the call made. */
+  made?: string[]
+  /** Whatever else names what changed: a tag, a kind, where a row went. */
+  detail?: Record<string, unknown>
+}
+
+/** A placement's node and parent, read before the call moves or removes it. */
+export interface Placed {
+  block: string
+  parent: string | null
+}
+
+export interface WriteChannel {
+  /** The argument holding the placement the call acts on. */
+  placement?: string
+  /** True when the call, read before it runs, would change nothing: it isn't logged. */
+  unchanged?: (index: Database, args: Args) => boolean
+  target: (args: Args, result: unknown, placed: Placed | null) => ActionTarget
+}
+
+/** Not logged: a read, or upkeep after an edit that was logged itself. */
+export const READ = 'read' as const
+export const UPKEEP = 'upkeep' as const
+
+export type ChannelUse = typeof READ | typeof UPKEEP | WriteChannel
+
+function str(v: unknown): string | null {
+  return typeof v === 'string' ? v : null
+}
+
+function field(v: unknown, key: string): unknown {
+  return v !== null && typeof v === 'object' ? (v as Record<string, unknown>)[key] : undefined
+}
+
+/** A write on the node named by `key`, with `extra` from the other arguments. */
+function on(key: string, extra?: (x: Args) => Record<string, unknown>): WriteChannel {
+  return { target: x => ({ block: str(x[key]), ...(extra ? { detail: extra(x) } : {}) }) }
+}
+
+/** A write on the placement named by `key`. */
+function placed(key: string, extra?: (x: Args) => Record<string, unknown>): WriteChannel {
+  return {
+    placement: key,
+    target: (x, _r, p) => ({ block: p?.block ?? null, parent: p?.parent ?? null, ...(extra ? { detail: extra(x) } : {}) }),
+  }
+}
+
+/** A write with no single node: what it names goes in the detail. */
+function about(extra: (x: Args) => Record<string, unknown>): WriteChannel {
+  return { target: x => ({ block: null, detail: extra(x) }) }
+}
+
+/** A write that hands back a receipt, an undo's or a redo's: the channel says it all. */
+const RECEIPT: WriteChannel = { target: () => ({ block: null }) }
+
+/** A `BlockWithPlacement` the call made. */
+function madeRow(result: unknown): ActionTarget {
+  const block = str(field(field(result, 'block'), 'id'))
+  const parent = str(field(field(result, 'placement'), 'parentId'))
+  return { block, parent, made: block === null ? [] : [block] }
+}
+
+/** The rows a paste or a duplicate made (`PastedRows`). */
+function madeRows(result: unknown): ActionTarget {
+  const rows = field(result, 'rows')
+  const made = Array.isArray(rows) ? rows.map(r => str(field(r, 'blockId'))).filter((id): id is string => id !== null) : []
+  return { block: made[0] ?? null, made }
+}
+
+export const CHANNELS: Record<string, ChannelUse> = {
+  // --- blocks ---------------------------------------------------------------
+  get_block: READ,
+  get_placement_count: READ,
+  get_rendering_count: READ,
+  get_place_count: READ,
+  get_reference_count: READ,
+  is_clone_placement: READ,
+  link_unlinked_mention: on('sourceBlockId', x => ({ to: x['targetBlockId'] })),
+  create_block: { target: (x, r) => ({ ...madeRow(r), parent: str(x['parentId']) }) },
+  // A save of the text a row already holds is no edit: an undo sets the
+  // editor's text, and its save follows.
+  update_block: {
+    ...on('id'),
+    unchanged: (index, x) => {
+      const row = statement(index, 'SELECT content, type FROM blocks WHERE id = ?').get(x['id']) as
+        | { content: string; type: string | null }
+        | undefined
+      return row !== undefined && row.content === x['content'] && row.type === (x['blockType'] ?? null)
+    },
+  },
+  settle_labels: UPKEEP,
+  take_relabel_receipt: READ,
+  restore_labels: RECEIPT,
+  may_have_other_names: READ,
+  set_other_names: on('id'),
+  make_main_name: on('id'),
+  restore_names: on('id'),
+  set_block_note: on('id'),
+  set_task_state: on('id', x => ({ state: x['state'] })),
+  get_block_tags: READ,
+  add_tag: on('blockId', x => ({ tag: x['tag'] })),
+  remove_tag: on('blockId', x => ({ tag: x['tag'] })),
+  rename_tag: about(x => ({ tag: x['oldName'], to: x['newName'] })),
+  delete_tag: about(x => ({ tag: x['tag'] })),
+  unbind_typed_field_row: { target: x => ({ block: str(field(x['bound'], 'placeholderId')) }) },
+  get_tag_usage: READ,
+  get_or_create_tag_block: UPKEEP,
+  list_tag_colors: READ,
+  list_tagged_blocks: READ,
+  list_file_nodes: READ,
+  file_node_for: READ,
+  set_tag_color: on('tagId', x => ({ color: x['color'] })),
+  get_trail_tag: READ,
+  set_trail_tag: on('tagId'),
+  list_trails_without_tag: READ,
+  get_tag_extends: READ,
+  set_tag_extends: on('tagId'),
+  get_inherited_tag_fields: READ,
+  get_tag_task: READ,
+  set_tag_task: on('tagId'),
+  undo_tag_task: on('tagId'),
+  restore_task_fields: RECEIPT,
+  search_blocks: READ,
+  recent_blocks: READ,
+  find_property_owner: READ,
+  get_blocks_by_tag: READ,
+  search_tags: READ,
+  get_tags_with_properties: READ,
+  get_tag_schema: READ,
+  remove_schema_property: about(x => ({ tag: x['tag'], key: x['key'] })),
+  add_tag_property: on('propertyId', x => ({ tag: x['tag'] })),
+  remove_tag_property: on('propertyId', x => ({ tag: x['tag'] })),
+  update_tag_property_required: on('propertyId', x => ({ tag: x['tag'] })),
+  reorder_tag_properties: about(x => ({ tag: x['tag'] })),
+  get_missing_required_props: READ,
+  get_block_properties: READ,
+  add_property_value: {
+    target: x => ({ block: str(field(x['field'], 'blockId')), detail: { property: field(x['field'], 'propertyId'), ref: x['refBlockId'] ?? null } }),
+  },
+  rebind_property_value_ref: about(x => ({ value: x['valueId'], ref: x['newRefBlockId'] })),
+  remove_property_value: about(x => ({ value: x['valueId'] })),
+  hide_block_field: on('blockId', x => ({ property: x['propertyId'] })),
+  show_block_field: on('blockId', x => ({ property: x['propertyId'] })),
+  reorder_property_values: about(x => ({ property: x['propertyId'] })),
+  get_block_row: READ,
+  get_property_value_counts: READ,
+  get_property_value_suggestions: READ,
+  create_property_definition: {
+    target: (_x, r) => {
+      const id = str(field(r, 'id'))
+      return { block: id, made: id === null ? [] : [id] }
+    },
+  },
+  update_property_definition: on('id'),
+  delete_property_definition: on('id'),
+  get_options_container: READ,
+  bind_typed_field_row: on('blockId'),
+  promote_adhoc_key: about(x => ({ key: x['key'] })),
+  unpromote_adhoc_key: RECEIPT,
+  search_field_candidates: READ,
+  add_tag_slot_row: {
+    target: (x, r) => ({ ...madeRow(field(r, 'row')), detail: { tag: x['tagBlockId'], slot: x['kind'] } }),
+  },
+  tag_child_promotions: READ,
+  promote_tag_child: on('blockId', x => ({ slot: x['kind'] })),
+  settle_tag_child: UPKEEP,
+  unsettle_tag_child: RECEIPT,
+  get_property_definitions: READ,
+  get_property_definition: READ,
+  get_or_create_today: UPKEEP,
+  peek_today: READ,
+  get_or_create_date: UPKEEP,
+  get_calendar_tree: READ,
+  get_day_child_counts: READ,
+  is_calendar_block: READ,
+
+  // --- placements -----------------------------------------------------------
+  get_children: READ,
+  get_children_of: READ,
+  create_placement: { target: x => ({ block: str(x['blockId']), parent: str(x['parentId']) }) },
+  move_placement: placed('placementId', x => ({ to: x['newParentId'] })),
+  remove_placement: placed('placementId'),
+  delete_rendering: placed('placementId'),
+  dissolve_library_node: on('blockId'),
+  undissolve_library_node: RECEIPT,
+  paste_rows: { target: (_x, r) => madeRows(r) },
+  undo_paste_rows: RECEIPT,
+  redo_paste_rows: RECEIPT,
+  duplicate_rows: { target: (_x, r) => madeRows(r) },
+  library_node_usage: READ,
+  create_link_target: { target: (_x, r) => madeRow(r) },
+  get_block_references: READ,
+  get_unlinked_mentions: READ,
+  convert_to_clone: placed('containerPlacementId', x => ({ to: x['referencedBlockId'] })),
+  reify_placement_to_wrapper: placed('placementId'),
+  get_block_ancestors: READ,
+  get_block_breadcrumbs: READ,
+  pin_block: on('blockId'),
+  unpin_block: on('blockId'),
+  get_pinned_blocks: READ,
+
+  // --- trash ----------------------------------------------------------------
+  trash_block: on('blockId'),
+  restore_block: on('blockId'),
+  list_trash: READ,
+  is_block_trashed: READ,
+
+  // --- graph: positions are the graph's layout, kept as collapse is ---------
+  get_graph_data: READ,
+  get_graph_positions: READ,
+  save_graph_positions: UPKEEP,
+  clear_graph_positions: UPKEEP,
+
+  // --- attachments ----------------------------------------------------------
+  get_asset_width: READ,
+  set_asset_width: on('blockId', x => ({ width: x['width'] ?? null })),
+
+  // --- search nodes, code blocks, Cmd+F ---------------------------------------
+  set_block_kind: on('blockId', x => ({ kind: x['kind'] ?? null })),
+  set_code_header: on('blockId'),
+  get_search_query: READ,
+  set_search_query: on('blockId'),
+  search_matches: READ,
+  semantic_search: READ,
+  semantic_status: READ,
+  execute_search_query: READ,
+
+  // --- the walk log ---------------------------------------------------------
+  record_walk_event: READ,
+  get_record_walks: READ,
+  set_record_walks: UPKEEP,
+}

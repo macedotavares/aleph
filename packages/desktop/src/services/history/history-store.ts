@@ -239,12 +239,14 @@ class HistoryStore {
     const batch = this.past.pop()
     if (!batch) return
     this.busy = true
+    const at = this.reportStep('undo')
     try {
       const writes = await this.replayHoldingText(batch.commands, 'undo')
       this.future.push(batch)
       await this.land(batch, writes, 'undo')
     } finally {
       this.busy = false
+      this.reportStep('undo', at)
     }
   }
 
@@ -254,13 +256,29 @@ class HistoryStore {
     const batch = this.future.pop()
     if (!batch) return
     this.busy = true
+    const at = this.reportStep('redo')
     try {
       const writes = await this.replayHoldingText(batch.commands, 'redo')
       this.past.push(batch)
       await this.land(batch, writes, 'redo')
     } finally {
       this.busy = false
+      this.reportStep('redo', at)
     }
+  }
+
+  /**
+   * The step's start, and its end once given the start, for the walk log
+   * (TR2, docs/plans/trails.md): the writes it replays between are marked as
+   * its own. Sent and forgotten; the calls arrive in order.
+   */
+  private reportStep(step: 'undo' | 'redo', startedAt?: number): number {
+    const now = Date.now()
+    const report = startedAt === undefined
+      ? { kind: 'history' as const, at: now, step, phase: 'start' as const }
+      : { kind: 'history' as const, at: startedAt, step, phase: 'end' as const, ms: now - startedAt }
+    void this.rawService?.recordWalkEvent?.(report)?.catch(() => {})
+    return now
   }
 
   /**

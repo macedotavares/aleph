@@ -1,4 +1,5 @@
 import type {
+  WalkReport,
   FileNode,
   RelabelReceipt,
   RenamedAsset,
@@ -183,6 +184,11 @@ export interface LocalDataService {
   setTrailTag(tagId: string | null): Promise<void>
   /** The live trails that don't carry the tag. */
   listTrailsWithoutTag(tagId: string): Promise<string[]>
+  /** An event for the walk log (TR2, docs/plans/trails.md). */
+  recordWalkEvent(report: WalkReport): Promise<void>
+  /** Settings › Trails › Record walks. */
+  getRecordWalks(): Promise<boolean>
+  setRecordWalks(on: boolean): Promise<void>
   /** Every live block that carries a tag, with its tags: what tints a link to it. */
   listTaggedBlocks(): Promise<TaggedBlock[]>
   /** Every file node: a block whose whole text is one file link, drawn as its chip where mentioned. */
@@ -404,6 +410,9 @@ class ElectronLocalDataService implements LocalDataService {
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTrailTag() { return ipc.getTrailTag() }
   setTrailTag(tagId: string | null) { return ipc.setTrailTag(tagId) }
+  recordWalkEvent(report: WalkReport) { return ipc.recordWalkEvent(report) }
+  getRecordWalks() { return ipc.getRecordWalks() }
+  setRecordWalks(on: boolean) { return ipc.setRecordWalks(on) }
   listTrailsWithoutTag(tagId: string) { return ipc.listTrailsWithoutTag(tagId) }
   getTagExtends(tagId: string) { return ipc.getTagExtends(tagId) }
   setTagExtends(tagId: string, parents: string[]) { return ipc.setTagExtends(tagId, parents) }
