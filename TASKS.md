@@ -161,6 +161,8 @@ After phase 1: the mobile companion (phase 2, six questions before M1), publishi
 
 ### App & settings
 
+- [ ] [BUG] Back and Forward from the keyboard (Cmd+[ and Cmd+]) probably never fire on a Portuguese layout. There `[` and `]` are typed with Option (Opt+8, Opt+9), and the handler (`App.tsx:68`) skips any chord with Option held. Read from the code 2026-10-07, while choosing TR1's step keys; not yet checked with the layout. Filed by Claude.
+  Claude, 2026-10-07, filing: the fix needs ground truth first: what `key` the event carries for Cmd+Opt+8 on that layout. Any new chord built on a bracket meets the same problem.
 - [ ] [FEATURE] [ASK FIRST] UI translation, starting with Portuguese (PT) and French, built so another language is a data change. Chosen in the settings pane.
 - [ ] [FEATURE] [ASK FIRST] A command palette and slash commands: every action by name from one box, and a `/` menu in a row, as Obsidian, Notion and Tana (Cmd+K) have. In the roadmap's Unscheduled list. Today the typed triggers (`@`, `#`, `?`, `[] `, three backticks) and the row menu cover part of it. Filed 2026-10-07, from the comparison with other tools.
 - [ ] [FEATURE] [ASK FIRST] Tabs, split view and a second window: more than one view open at a time, as Obsidian's tabs and splits, Tana's panels and Notion's tabs give. In the roadmap's Unscheduled list (spec §13.1). One view shows at a time today, with Back and Forward. Filed 2026-10-07, from the comparison with other tools.
